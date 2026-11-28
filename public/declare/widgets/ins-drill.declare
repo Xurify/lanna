@@ -16,7 +16,7 @@ App [
         surface: 0xFFFFFF, control: 0xF5F5F3, controlHovered: 0xEDEDEA, controlPressed: 0xE3E3DF,
         text: 0x16181B, textMuted: 0x656B72, line: 0xE8E8E5,
         controlCornerRadius: 10, buttonHeight: 44, disabledOpacity: 0.45 } },
-    fill = { app.night ? 0x101214 : 0xFFFFFF },
+    fill = { app.night ? 0x1C1F22 : 0xFFFFFF },
     textColor = { app.night ? 0xECEDEE : 0x16181B },
 
     layout: SimpleLayout [ axis = y, spacing = 14, align = start ],
@@ -50,7 +50,7 @@ App [
                     "meaning": "in front of the house"
                 },
                 {
-                    "sentence": "Hovorím s ___.",
+                    "sentence": "Hovorím so ___.",
                     "gloss": "I am talking with my sister.",
                     "options": ["sestrou", "sestru", "sestre"],
                     "answer": 0,

@@ -211,6 +211,7 @@ export function Chat({
 				chatId,
 				syncFromServer: record.syncFromServer,
 				openSetup: setup.openSetup,
+				sendReply: sendActions.sendQuickReply,
 			}}
 		>
 			<SessionMermaidContext.Provider

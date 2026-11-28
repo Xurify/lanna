@@ -28,6 +28,7 @@ export * from "./asked-about.ts";
 export * from "./chat-board.ts";
 export * from "./attached-pdf.ts";
 export * from "./chat-answers.ts";
+export * from "./practice-widgets.ts";
 export * from "./chat-analysis.ts";
 export * from "./chat-lines.ts";
 export * from "./chat-export.ts";

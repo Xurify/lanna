@@ -1,12 +1,12 @@
 /**
- * Seeds one chat each for the two Declare-widget fences, for screenshots of
+ * Seeds one chat for each Declare-widget fence, for screenshots of
  * the practice widget (public/declare/):
  *
  *   LANNA_DATA_DIR=<an empty folder> tsx scripts/seed-declare-chat.ts
  *
- * A "quiz" fence (the tutor's data for the fixed drill) and a "declare"
- * fence (a full Declare program). Start the app against the same folder
- * (LANNA_DATA_DIR=<folder> npm run dev) and open the two chats.
+ * The quiz, order and match fences (the tutor's data for a fixed drill) and a
+ * "declare" fence (a full Declare program). Start the app against the same folder
+ * (LANNA_DATA_DIR=<folder> npm run dev) and open the chats.
  *
  * Refuses a folder that already has chats, so it can never touch your own
  * sessions.
@@ -67,7 +67,7 @@ const quizRows = [
 				hint: "pred takes the instrumental",
 			},
 			{
-				sentence: "Hovorím s ___.",
+				sentence: "Hovorím so ___.",
 				gloss: "I am talking with my sister.",
 				options: ["sestrou", "sestru", "sestre"],
 				answer: 0,
@@ -105,11 +105,49 @@ stores.chatStore.saveMessages(quiz.id, [
 	assistant("A quick drill on the same choice:\n\n```quiz\n" + JSON.stringify(quizRows[0], null, 2) + "\n```"),
 ]);
 
+const orderRows = {
+	title: "Where the pronoun goes",
+	rows: [
+		{
+			words: ["Zajtra", "ti", "zavolám."],
+			extra: ["ťa"],
+			meaning: "I will call you tomorrow.",
+			hint: "ti sits in second place",
+		},
+		{ words: ["Včera", "som", "ho", "videl."], meaning: "I saw him yesterday.", hint: "som comes before ho" },
+		{ words: ["Nemám", "čas."], extra: ["nie"], meaning: "I don't have time." },
+	],
+};
+const order = createChat(titleFromPrompt("Word order drill"), "chat");
+stores.chatStore.saveMessages(order.id, [
+	newUserMessage("Drill me on where the short pronouns go."),
+	assistant("Build each sentence:\n\n```order\n" + JSON.stringify(orderRows, null, 2) + "\n```"),
+]);
+
+const matchRows = {
+	title: "The instrumental after prepositions",
+	rows: [
+		{ left: "s kamarátom", right: "with a friend" },
+		{ left: "pred domom", right: "in front of the house" },
+		{ left: "so sestrou", right: "with my sister" },
+		{ left: "za mestom", right: "outside the town" },
+		{ left: "nad stolom", right: "above the table" },
+	],
+};
+const match = createChat(titleFromPrompt("Matching drill"), "chat");
+stores.chatStore.saveMessages(match.id, [
+	newUserMessage("Test me on these phrases."),
+	assistant("Match each phrase to its meaning:\n\n```match\n" + JSON.stringify(matchRows, null, 2) + "\n```"),
+]);
+
 const program = createChat(titleFromPrompt("Declare program widget"), "chat");
 stores.chatStore.saveMessages(program.id, [
 	newUserMessage("Can you make me a small interactive drill?"),
 	assistant("Here is one as a full Declare program:\n\n```declare\n" + drill + "\n```"),
 ]);
 
-console.log(`Seeded ${quiz.id} (quiz fence) and ${program.id} (declare fence) into ${dir}`);
-fs.writeFileSync(path.join(dir, "declare-chats.json"), JSON.stringify({ quiz: quiz.id, program: program.id }));
+console.log(`Seeded the quiz, order, match and declare chats into ${dir}`);
+fs.writeFileSync(
+	path.join(dir, "declare-chats.json"),
+	JSON.stringify({ quiz: quiz.id, order: order.id, match: match.id, program: program.id }),
+);

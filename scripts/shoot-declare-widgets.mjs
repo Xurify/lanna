@@ -30,7 +30,7 @@ const seed = spawnSync("bun", ["scripts/seed-declare-chat.ts"], {
 });
 if (seed.status !== 0) process.exit(seed.status ?? 1);
 const manifest = JSON.parse(fs.readFileSync(path.join(dataDir, "declare-chats.json"), "utf-8"));
-const routes = [`declare-quiz=/chat/${manifest.quiz}`, `declare-program=/chat/${manifest.program}`];
+const routes = ["quiz", "order", "match", "program"].map((name) => `declare-${name}=/chat/${manifest[name]}`);
 
 const result = spawnSync(
 	process.execPath,

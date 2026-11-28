@@ -1,0 +1,235 @@
+// order — build the sentence from its words. The tutor writes only the data
+// (an ```order fence); host.html provides it as "data", with:
+//   data     { title, rows: [{ words[], extra?[], meaning, hint? }] }
+//   palette  Lanna's --q-* colours as numbers, live
+//   asked    true once the chat has sent the result to the tutor
+//   error    why the data did not load
+// postToHost("ask", { answers }) carries the first round's sentences up to the chat.
+
+include [ "kit.declare" ]
+
+App [
+    p: object = { app.hostProvided("palette", DAY_PALETTE) },
+    theme = { { ...SanFrancisco,
+        accent: app.p.teal, accentHovered: app.p.teal2, accentPressed: app.p.teal2, accentTextColor: app.p.onTeal,
+        surface: app.p.card, control: app.p.well, controlHovered: app.p.well2, controlPressed: app.p.line2,
+        text: app.p.ink, textMuted: app.p.ink3, line: app.p.line,
+        controlCornerRadius: 10, buttonHeight: 40, disabledOpacity: 0.5 } },
+    fill = { app.p.card },
+    textColor = { app.p.ink },
+    fontFamily = { [app.geist, "Segoe UI", "system-ui", "sans-serif"] },
+    geist: Font [ wait = 600, FontFace [ src = "/declare/fonts/Geist-Variable.woff2", weight = range(100, 900) ] ],
+
+    data: object = { app.hostProvided("data", { title: "", rows: [] }) },
+    failure: string = { app.hostProvided("error", "") },
+    asked: boolean = { app.hostProvided("asked", false) },
+
+    narrow: boolean = { app.width < 520 },
+    layout: SimpleLayout [ axis = y, spacing = 0, align = start ],
+    padding = { app.narrow ? 16 : 20 },
+
+    rows: object = { app.data.rows ?? [] },
+    total: number = { app.rows.length },
+
+    order: object = { app.rows.map((r, i) => i) },
+    pos: number = 0,
+    placed: array = [],
+    checked: boolean = false,
+    answers: array = [],
+    firstAnswers: array = [],
+    round: number = 1,
+
+    done: boolean = { app.total > 0 && app.pos >= app.order.length },
+    cur: object = { app.rows[app.order[app.pos]] ?? {} },
+    target: string = { (app.cur.words ?? []).join(" ") },
+    pool: object = { [...(app.cur.words ?? []), ...(app.cur.extra ?? [])].map((w) => "" + w) },
+    mix: object = { mixedOrder(app.pool.length, app.target + "|" + app.pos + "|" + app.round) },
+    built: string = { app.placed.map((j) => app.pool[app.mix[j]]).join(" ") },
+    right: boolean = { app.checked && app.built == app.target },
+    score: number = { app.answers.filter((a, k) => a == app.rows[app.order[k]].words.join(" ")).length },
+    last: boolean = { app.pos + 1 >= app.order.length },
+    roundTag: string = { app.round == 1 ? "" : "Round " + app.round + (app.done ? "" : " · ") },
+    stepTag: string = { !app.done ? (app.pos + 1) + " of " + app.order.length : app.round == 1 ? "Done" : "" },
+    firstMisses: number = { app.firstAnswers.filter((a, k) => a != app.rows[k].words.join(" ")).length },
+    full: boolean = { app.placed.length >= (app.cur.words ?? []).length },
+
+    put(j: number) {
+        if (app.checked || app.placed.includes(j)) return
+        app.placed = [...app.placed, j]
+    },
+    takeBack(at: number) {
+        if (app.checked) return
+        app.placed = app.placed.filter((j, k) => k != at)
+    },
+    check() {
+        if (app.checked || app.placed.length == 0) return
+        app.checked = true
+        app.answers = [...app.answers, app.built]
+    },
+    next() {
+        if (!app.checked) return
+        if (app.last && app.round == 1) app.firstAnswers = app.answers
+        app.pos = app.pos + 1, app.placed = [], app.checked = false
+    },
+    retryMissed() {
+        app.order = app.order.filter((r, k) => app.answers[k] != app.rows[r].words.join(" "))
+        app.pos = 0, app.placed = [], app.checked = false, app.answers = [], app.round = app.round + 1
+    },
+    again() {
+        app.order = app.rows.map((r, i) => i)
+        app.pos = 0, app.placed = [], app.checked = false, app.answers = [], app.round = app.round + 1
+    },
+    ask() {
+        if (app.asked || app.firstAnswers.length == 0) return
+        app.postToHost("ask", { answers: app.firstAnswers })
+    },
+
+    keyEnter() -> boolean {
+        if (app.done) return false
+        if (app.checked) app.next()
+        else if (app.placed.length > 0) app.check()
+        else return false
+        return true
+    },
+    keyBack() -> boolean {
+        if (app.done || app.checked || app.placed.length == 0) return false
+        app.takeBack(app.placed.length - 1)
+        return true
+    },
+    keyBindings = { [ ({ key: "Enter", command: "keyEnter" }), ({ key: "Backspace", command: "keyBack" }) ] },
+
+    progress: Dataset [ contents = { { rows: app.order.map((r, k) => ({
+        id: k,
+        tone: k < app.answers.length ? (app.answers[k] == app.rows[r].words.join(" ") ? "right" : "wrong")
+            : k == app.pos ? "now" : "later" })) } } ],
+
+    line: Dataset [ contents = { { rows: app.placed.map((j, k) => ({ id: j, at: k, label: app.pool[app.mix[j]] })) } } ],
+    bank: Dataset [ contents = { { rows: app.mix.map((m, j) => ({ id: j, label: app.pool[m] })) } } ],
+
+    missed: Dataset [ contents = { { rows: app.order
+        .map((r, k) => ({ id: k, row: app.rows[r], given: "" + (app.answers[k] ?? "") }))
+        .filter((m) => m.given != m.row.words.join(" "))
+        .map((m) => ({ id: m.id, target: m.row.words.join(" "), meaning: "" + (m.row.meaning ?? ""), given: m.given })) } } ],
+
+    head: Head [ visible = { app.total > 0 || app.failure != "" },
+        title = { app.data.title != "" ? app.data.title : "Word order" },
+        status = { app.total == 0 ? "" : app.roundTag + app.stepTag } ],
+
+    bar: View [ width = 100%, padding = [10, 0, 0, 0],
+        visible = { app.total > 0 },
+        datapath = { app.progress.value },
+        layout: SimpleLayout [ axis = x, spacing = 4 ],
+        Seg [ datapath = :rows[], tone = { "" + :tone }, count = { app.order.length } ]
+        ],
+
+    empty: Note [ padding = [20, 0, 4, 0],
+        visible = { app.total == 0 && app.failure == "" }, text = "This drill has no items." ],
+    failed: Note [ padding = [20, 0, 4, 0], textColor = { app.p.miss },
+        visible = { app.failure != "" }, text = { app.failure } ],
+
+    play: View [ width = 100%, visible = { app.total > 0 && !app.done },
+        layout: SimpleLayout [ axis = y, spacing = 0 ],
+        Lead [ padding = [22, 0, 0, 0], text = { "“" + (app.cur.meaning ?? "") + "”" } ],
+        Note [ padding = [6, 0, 0, 0], text = "Put the words in order." ],
+
+        answer: View [ width = 100%, padding = [18, 0, 10, 0],
+            layout: SimpleLayout [ axis = y, spacing = 0 ],
+            slots: View [ width = 100%, height = { Math.max(44, this.contentHeight) },
+                datapath = { app.line.value },
+                layout: WrappingLayout [ spacing = 8, rowSpacing = 8 ],
+                Chip [ datapath = :rows[], label = { "" + :label },
+                    isRight = { app.right }, isWrong = { app.checked && !app.right },
+                    disabled = { app.checked },
+                    onClick() { app.takeBack(:at) } ]
+                ],
+            hint: Note [ ignoreLayout = true, y = 10, visible = { app.placed.length == 0 },
+                text = { app.touchFirst ? "Tap the words below." : "Click the words below, or Tab and Space." } ],
+            rule: View [ width = 100%, height = 1, fill = { app.p.line2 } ]
+            ],
+
+        pile: View [ width = 100%, padding = [6, 0, 0, 0],
+            visible = { !app.checked },
+            datapath = { app.bank.value },
+            layout: WrappingLayout [ spacing = 8, rowSpacing = 8 ],
+            Chip [ datapath = :rows[], label = { "" + :label },
+                resting = { app.placed.includes(rowIndex) },
+                disabled = { app.placed.includes(rowIndex) },
+                onClick() { app.put(rowIndex) } ]
+            ],
+
+        verdict: View [ width = 100%, padding = [6, 0, 0, 0],
+            visible = { app.checked },
+            accessibilityLive = polite,
+            layout: SimpleLayout [ axis = y, spacing = 4 ],
+            Text [ width = 100%, fontSize = 15, fontWeight = 600, lineHeight = 1.4,
+                textColor = { app.right ? app.p.teal2 : app.p.miss },
+                text = { app.right ? "Right." : "It is: " + app.target } ],
+            Text [ width = 100%, fontSize = 14, lineHeight = 1.4, textColor = { app.p.ink2 },
+                visible = { !app.right && (app.cur.hint ?? "") != "" },
+                text = { "" + (app.cur.hint ?? "") } ]
+            ],
+
+        foot: View [ width = 100%, padding = [16, 0, 0, 0], height = 56,
+            layout: SimpleLayout [ axis = x, spacing = 12, align = center ],
+            Text [ flexes = true, fontSize = 13, textColor = { app.p.ink3 },
+                text = { app.touchFirst ? "" : app.checked ? "Enter for the next one" : "Enter to check, Backspace takes a word back" } ],
+            Button [ label = "Check", primary = true, padH = 18,
+                visible = { !app.checked }, disabled = { !app.full },
+                onClick() { app.check() } ],
+            Button [ label = { app.last ? "See how it went" : "Next" }, primary = true, padH = 18,
+                visible = { app.checked }, onClick() { app.next() } ]
+            ]
+        ],
+
+    end: View [ width = 100%, visible = { app.done },
+        layout: SimpleLayout [ axis = y, spacing = 0 ],
+        Lead [ padding = [22, 0, 0, 0], numeralWidth = tabular,
+            text = { app.score == app.order.length
+                ? (app.order.length == 1 ? "Right." : "All " + app.order.length + " right.")
+                : app.score + " of " + app.order.length + " right." } ],
+        Note [ padding = [6, 0, 0, 0],
+            text = { app.score == app.order.length
+                ? (app.round > 1 ? "The missed ones are right now." : "Ask the tutor for a harder round, or run it again.")
+                : "Missed this time:" } ],
+
+        misses: View [ width = 100%, padding = [12, 0, 0, 0],
+            visible = { app.score < app.order.length },
+            datapath = { app.missed.value },
+            layout: SimpleLayout [ axis = y, spacing = 8 ],
+            Missed [ datapath = :rows[] ]
+            ],
+
+        actions: View [ width = 100%, padding = [20, 0, 0, 0],
+            layout: SimpleLayout [ axis = { app.narrow ? "y" : "x" }, spacing = { app.narrow ? 8 : 10 } ],
+            Action [ label = { "Retry the " + (app.order.length - app.score == 1 ? "missed one" : (app.order.length - app.score) + " missed") },
+                primary = true, visible = { app.score < app.order.length },
+                onClick() { app.retryMissed() } ],
+            Action [ primary = { app.score == app.order.length },
+                visible = { app.firstAnswers.length > 0 },
+                disabled = { app.asked },
+                label = { app.asked ? "Sent to the tutor" : app.firstMisses > 0 ? "Ask the tutor about it" : "Ask for a harder round" },
+                onClick() { app.ask() } ],
+            Action [ label = "Start over", onClick() { app.again() } ]
+            ]
+        ]
+    ]
+
+class Chip extends Tile [
+    label: string = "",
+    accessibilityLabel = { label },
+    height = 44,
+    width = { this.t.width + 30 },
+    t: TextLabel [ x = 15, maxLines = 1, fontSize = 18, fontWeight = 500,
+        textColor = { classroot.ink }, text = { classroot.label } ]
+    ]
+
+class Missed [
+    width = 100%,
+    cornerRadius = 10, fill = { app.p.well },
+    padding = [12, 14, 12, 14],
+    layout: SimpleLayout [ axis = y, spacing = 3 ],
+    Text [ width = 100%, fontSize = 17, fontWeight = 600, lineHeight = 1.35, textColor = { app.p.teal2 },
+        text = { "" + :target } ],
+    Text [ width = 100%, fontSize = 14, lineHeight = 1.4, textColor = { app.p.ink3 },
+        text = { "“" + :meaning + "”. You wrote " + :given + "." } ]
+    ]

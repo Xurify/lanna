@@ -168,7 +168,13 @@ describe("the source-derived segment list", () => {
 		const chat = effectivePromptSegments("chat", {});
 		assert.deepEqual(
 			chat.map((s) => s.path),
-			["chat/10-chat.md", "language/10-slovak.md", "shared/10-voice.md", "shared/15-accuracy.md"],
+			[
+				"chat/10-chat.md",
+				"chat/12-practice-widgets.md",
+				"language/10-slovak.md",
+				"shared/10-voice.md",
+				"shared/15-accuracy.md",
+			],
 		);
 		assert.equal(chat[0]!.shared, false, "the agent's own fragment is not shared");
 		assert.equal(chat[0]!.sourceText.length > 0, true, "the chat doctrine text loads");

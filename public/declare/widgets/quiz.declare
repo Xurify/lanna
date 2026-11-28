@@ -1,122 +1,234 @@
-// quiz — Lanna's fixed practice widget. The chat's tutor writes only the
-// data (a ```quiz fence: title + rows); this program renders and grades it.
-// The host page (host.html) fetches the data and provides it as "quiz";
-// "night" carries Lanna's Day/Night. Rows:
-//   { sentence, gloss, options[3], answer, full, meaning, hint? }
+// quiz — pick the form that fills the blank. The tutor writes only the data
+// (a ```quiz fence); host.html provides it as "data", with:
+//   data     { title, rows: [{ sentence, gloss, options[], answer, full, meaning, hint? }] }
+//   palette  Lanna's --q-* colours as numbers, live
+//   asked    true once the chat has sent the result to the tutor
+//   error    why the data did not load
+// postToHost("ask", { picks }) carries the first round's picks up to the chat.
+
+include [ "kit.declare" ]
 
 App [
-    night: boolean = { app.hostProvided("night", app.systemDark) },
-    theme = { app.night
-        ? { ...SanFranciscoDark,
-            accent: 0x4CBDB7, accentHovered: 0x7BD3CE, accentPressed: 0x7BD3CE, accentTextColor: 0x06201F,
-            surface: 0x1C1F22, control: 0x24282C, controlHovered: 0x2D3236, controlPressed: 0x383E43,
-            text: 0xECEDEE, textMuted: 0x9399A0, line: 0x2F3438,
-            controlCornerRadius: 10, buttonHeight: 44, disabledOpacity: 0.45 }
-        : { ...SanFrancisco,
-            accent: 0x0D6764, accentHovered: 0x0A5452, accentPressed: 0x0A5452, accentTextColor: 0xFFFFFF,
-            surface: 0xFFFFFF, control: 0xF5F5F3, controlHovered: 0xEDEDEA, controlPressed: 0xE3E3DF,
-            text: 0x16181B, textMuted: 0x656B72, line: 0xE8E8E5,
-            controlCornerRadius: 10, buttonHeight: 44, disabledOpacity: 0.45 } },
-    fill = { app.night ? 0x101214 : 0xFFFFFF },
-    textColor = { app.night ? 0xECEDEE : 0x16181B },
+    p: object = { app.hostProvided("palette", DAY_PALETTE) },
+    theme = { { ...SanFrancisco,
+        accent: app.p.teal, accentHovered: app.p.teal2, accentPressed: app.p.teal2, accentTextColor: app.p.onTeal,
+        surface: app.p.card, control: app.p.well, controlHovered: app.p.well2, controlPressed: app.p.line2,
+        text: app.p.ink, textMuted: app.p.ink3, line: app.p.line,
+        controlCornerRadius: 10, buttonHeight: 40, disabledOpacity: 0.5 } },
+    fill = { app.p.card },
+    textColor = { app.p.ink },
+    fontFamily = { [app.geist, "Segoe UI", "system-ui", "sans-serif"] },
+    geist: Font [ wait = 600, FontFace [ src = "/declare/fonts/Geist-Variable.woff2", weight = range(100, 900) ] ],
+    tagViews = { { Gap: Gap } },
 
-    data: object = { app.hostProvided("quiz", { title: "", rows: [] }) },
+    data: object = { app.hostProvided("data", { title: "", rows: [] }) },
     failure: string = { app.hostProvided("error", "") },
+    asked: boolean = { app.hostProvided("asked", false) },
 
-    layout: SimpleLayout [ axis = y, spacing = 14, align = start ],
-    padding = 20,
+    narrow: boolean = { app.width < 520 },
+    tileRoom: number = { (app.width - 2 * app.pad - 10 * (app.options.length - 1)) / Math.max(1, app.options.length) },
+    stacked: boolean = { app.narrow || app.options.some((o) =>
+        measureText("" + o, { fontSize: 19, fontWeight: 500, fontFamily: [app.geist, "sans-serif"] }).width + 100 > app.tileRoom) },
+    layout: SimpleLayout [ axis = y, spacing = 0, align = start ],
+    pad: number = { app.narrow ? 16 : 20 },
+    padding = { app.pad },
 
-    rows: object = { data.rows },
-    total: number = { rows.length },
-    idx: number = 0,
-    picked: number = -1,
-    score: number = 0,
-    finished: boolean = false,
-    cur: object = { rows[idx] ?? {} },
-    right: boolean = { picked >= 0 && picked == cur.answer },
+    rows: object = { app.data.rows ?? [] },
+    total: number = { app.rows.length },
+
+    order: object = { app.rows.map((r, i) => i) },
+    pos: number = 0,
+    picks: array = [],
+    firstPicks: array = [],
+    round: number = 1,
+
+    done: boolean = { app.total > 0 && app.pos >= app.order.length },
+    cur: object = { app.rows[app.order[app.pos]] ?? {} },
+    options: object = { app.cur.options ?? [] },
+    picked: number = { app.pos < app.picks.length ? app.picks[app.pos] : -1 },
+    answered: boolean = { app.picked >= 0 },
+    right: boolean = { app.answered && app.picked == app.cur.answer },
+    score: number = { app.picks.filter((v, k) => v == app.rows[app.order[k]].answer).length },
+    last: boolean = { app.pos + 1 >= app.order.length },
+    roundTag: string = { app.round == 1 ? "" : "Round " + app.round + (app.done ? "" : " · ") },
+    stepTag: string = { !app.done ? (app.pos + 1) + " of " + app.order.length : app.round == 1 ? "Done" : "" },
+    firstMisses: number = { app.firstPicks.filter((v, k) => v != app.rows[k].answer).length },
 
     pick(i: number) {
-        if (picked >= 0) return
-        picked = i
-        if (i == cur.answer) score = score + 1
+        if (app.answered || app.done || i >= app.options.length) return
+        app.picks = [...app.picks, i]
     },
     next() {
-        if (idx + 1 >= total) { finished = true } else { idx = idx + 1, picked = -1 }
+        if (!app.answered) return
+        if (app.last && app.round == 1) app.firstPicks = app.picks
+        app.pos = app.pos + 1
+    },
+    retryMissed() {
+        app.order = app.order.filter((r, k) => app.picks[k] != app.rows[r].answer)
+        app.pos = 0, app.picks = [], app.round = app.round + 1
     },
     again() {
-        idx = 0, picked = -1, score = 0, finished = false
+        app.order = app.rows.map((r, i) => i)
+        app.pos = 0, app.picks = [], app.round = app.round + 1
+    },
+    ask() {
+        if (app.asked || app.firstPicks.length == 0) return
+        app.postToHost("ask", { picks: app.firstPicks })
     },
 
-    head: View [ width = 100%,
-        layout: SimpleLayout [ axis = x, spacing = 8 ],
-        Text [ flexes = true, fontSize = 13, fontWeight = semibold,
-            visible = { data.title != "" }, text = { data.title },
-            textColor = { provided("theme").textMuted } ],
-        Text [ fontSize = 13, text = { finished ? "done" : (idx + 1) + " of " + total },
-            visible = { total > 0 }, textColor = { provided("theme").textMuted } ]
+    keyPick(i: number) -> boolean {
+        if (app.done || app.answered || i >= app.options.length) return false
+        app.pick(i)
+        return true
+    },
+    keyNext() -> boolean {
+        if (!app.answered || app.done) return false
+        app.next()
+        return true
+    },
+    keyBindings = { [
+        ({ code: "Digit1", command: "keyPick", args: [0] }), ({ code: "Numpad1", command: "keyPick", args: [0] }),
+        ({ code: "Digit2", command: "keyPick", args: [1] }), ({ code: "Numpad2", command: "keyPick", args: [1] }),
+        ({ code: "Digit3", command: "keyPick", args: [2] }), ({ code: "Numpad3", command: "keyPick", args: [2] }),
+        ({ code: "Digit4", command: "keyPick", args: [3] }), ({ code: "Numpad4", command: "keyPick", args: [3] }),
+        ({ key: "Enter", command: "keyNext" }) ] },
+
+    progress: Dataset [ contents = { { rows: app.order.map((r, k) => ({
+        id: k,
+        tone: k < app.picks.length ? (app.picks[k] == app.rows[r].answer ? "right" : "wrong")
+            : k == app.pos ? "now" : "later" })) } } ],
+
+    choices: Dataset [ contents = { { rows: app.options.map((o, i) => ({ id: i, label: "" + o })) } } ],
+
+    missed: Dataset [ contents = { { rows: app.order
+        .map((r, k) => ({ id: k, row: app.rows[r], given: app.picks[k] }))
+        .filter((m) => m.given != m.row.answer)
+        .map((m) => ({ id: m.id,
+            html: blankHtml(m.row.sentence ?? "", "" + m.row.options[m.row.answer]),
+            meaning: "" + (m.row.meaning ?? ""),
+            given: "" + (m.row.options[m.given] ?? "") })) } } ],
+
+    head: Head [ visible = { app.total > 0 || app.failure != "" },
+        title = { app.data.title != "" ? app.data.title : "Practice" },
+        status = { app.total == 0 ? "" : app.roundTag + app.stepTag } ],
+
+    bar: View [ width = 100%, padding = [10, 0, 0, 0],
+        visible = { app.total > 0 },
+        datapath = { app.progress.value },
+        layout: SimpleLayout [ axis = x, spacing = 4 ],
+        Seg [ datapath = :rows[], tone = { "" + :tone }, count = { app.order.length } ]
         ],
 
-    empty: Text [ fontSize = 14, textColor = { provided("theme").textMuted },
-        visible = { total == 0 && failure == "" }, text = "No items in this quiz." ],
-    failed: Text [ width = 100%, wrap = true, fontSize = 14,
-        visible = { failure != "" }, text = { failure },
-        textColor = { app.night ? 0xF0867B : 0xB42318 } ],
+    empty: Note [ padding = [20, 0, 4, 0],
+        visible = { app.total == 0 && app.failure == "" }, text = "This drill has no items." ],
+    failed: Note [ padding = [20, 0, 4, 0], textColor = { app.p.miss },
+        visible = { app.failure != "" }, text = { app.failure } ],
 
-    prompt: Text [ width = 100%, wrap = true, fontSize = 21, fontWeight = semibold,
-        visible = { !finished }, text = { cur.sentence } ],
-    gloss: Text [ width = 100%, wrap = true, fontSize = 13,
-        visible = { !finished }, text = { cur.gloss },
-        textColor = { provided("theme").textMuted } ],
+    play: View [ width = 100%, visible = { app.total > 0 && !app.done },
+        layout: SimpleLayout [ axis = y, spacing = 0 ],
+        prompt: HTMLText [ width = 100%, padding = [22, 0, 0, 0],
+            fontSize = { app.narrow ? 24 : 28 }, fontWeight = 600, lineHeight = 1.3, letterSpacing = -0.4,
+            textStyles = { { Hit: { ...Hit, textColor: app.p.teal2 } } },
+            html = { blankHtml(app.cur.sentence ?? "", app.answered ? "" + app.options[app.cur.answer] : "") } ],
+        gloss: Note [ padding = [6, 0, 0, 0], visible = { (app.cur.gloss ?? "") != "" },
+            text = { "" + (app.cur.gloss ?? "") } ],
 
-    verdict: Text [ width = 100%, wrap = true, fontSize = 14, fontWeight = semibold,
-        visible = { picked >= 0 && !finished },
-        text = { right ? "Correct — " + cur.full + " = “" + cur.meaning + "”"
-                       : "It is " + cur.full + (cur.hint != null ? " — " + cur.hint : ".") },
-        textColor = { right ? (app.night ? 0x7BD3CE : 0x0D6764) : (app.night ? 0xF0867B : 0xB42318) } ],
+        list: View [ width = 100%, padding = [20, 0, 0, 0],
+            datapath = { app.choices.value },
+            layout: SimpleLayout [ axis = { app.stacked ? "y" : "x" }, spacing = 10 ],
+            Choice [ datapath = :rows[] ]
+            ],
 
-    options: View [ width = 100%, visible = { !finished },
-        layout: SimpleLayout [ axis = x, spacing = 10 ],
-        Option [ label = { cur.options?.[0] ?? "" }, tag = 0, flexes = true,
-            pickedAt = { picked }, answerAt = { cur.answer }, onClick() { pick(0) } ],
-        Option [ label = { cur.options?.[1] ?? "" }, tag = 1, flexes = true,
-            pickedAt = { picked }, answerAt = { cur.answer }, onClick() { pick(1) } ],
-        Option [ label = { cur.options?.[2] ?? "" }, tag = 2, flexes = true,
-            pickedAt = { picked }, answerAt = { cur.answer }, onClick() { pick(2) } ]
+        verdict: View [ width = 100%, padding = [16, 0, 0, 0],
+            visible = { app.answered },
+            accessibilityLive = polite,
+            layout: SimpleLayout [ axis = y, spacing = 4 ],
+            Text [ width = 100%, fontSize = 15, fontWeight = 600, lineHeight = 1.4,
+                textColor = { app.right ? app.p.teal2 : app.p.miss },
+                text = { (app.right ? "Right: " : "It is ") + app.cur.full + ", “" + app.cur.meaning + "”." } ],
+            Text [ width = 100%, fontSize = 14, lineHeight = 1.4, textColor = { app.p.ink2 },
+                visible = { !app.right && (app.cur.hint ?? "") != "" },
+                text = { "" + (app.cur.hint ?? "") } ]
+            ],
+
+        foot: View [ width = 100%, padding = [16, 0, 0, 0], height = 56,
+            visible = { app.answered },
+            layout: SimpleLayout [ axis = x, spacing = 12, align = center ],
+            Text [ flexes = true, fontSize = 13, textColor = { app.p.ink3 },
+                text = { app.touchFirst ? "" : "Enter for the next one" } ],
+            Button [ label = { app.last ? "See how it went" : "Next" }, primary = true, padH = 18,
+                onClick() { app.next() } ]
+            ]
         ],
 
-    nextBtn: Button [ label = "Next", primary = true,
-        visible = { picked >= 0 && !finished }, onClick() { next() } ],
+    end: View [ width = 100%, visible = { app.done },
+        layout: SimpleLayout [ axis = y, spacing = 0 ],
+        Lead [ padding = [22, 0, 0, 0], numeralWidth = tabular,
+            text = { app.score == app.order.length
+                ? (app.order.length == 1 ? "Right." : "All " + app.order.length + " right.")
+                : app.score + " of " + app.order.length + " right." } ],
+        Note [ padding = [6, 0, 0, 0],
+            text = { app.score == app.order.length
+                ? (app.round > 1 ? "The missed ones are right now." : "Ask the tutor for a harder round, or run it again.")
+                : "Missed this time:" } ],
 
-    done: View [ width = 100%, visible = { finished },
-        layout: SimpleLayout [ axis = y, spacing = 10, align = center ],
-        Text [ fontSize = 24, fontWeight = bold, text = { score + " of " + total } ],
-        Text [ fontSize = 14, wrap = true, width = 100%,
-            textAlign = center,
-            textColor = { provided("theme").textMuted },
-            text = { score == total ? "All of them — nicely done." : "Missed ones come back in review." } ],
-        Button [ label = "Again", primary = true, onClick() { again() } ]
+        misses: View [ width = 100%, padding = [12, 0, 0, 0],
+            visible = { app.score < app.order.length },
+            datapath = { app.missed.value },
+            layout: SimpleLayout [ axis = y, spacing = 8 ],
+            Missed [ datapath = :rows[] ]
+            ],
+
+        actions: View [ width = 100%, padding = [20, 0, 0, 0],
+            layout: SimpleLayout [ axis = { app.narrow ? "y" : "x" }, spacing = { app.narrow ? 8 : 10 } ],
+            Action [ label = { "Retry the " + (app.order.length - app.score == 1 ? "missed one" : (app.order.length - app.score) + " missed") },
+                primary = true, visible = { app.score < app.order.length },
+                onClick() { app.retryMissed() } ],
+            Action [ primary = { app.score == app.order.length },
+                visible = { app.firstPicks.length > 0 },
+                disabled = { app.asked },
+                label = { app.asked ? "Sent to the tutor" : app.firstMisses > 0 ? "Ask the tutor about it" : "Ask for a harder round" },
+                onClick() { app.ask() } ],
+            Action [ label = "Start over", onClick() { app.again() } ]
+            ]
         ]
     ]
 
-class Option extends Button [
-    tag: number = 0,
-    pickedAt: number = -1,
-    answerAt: number = -1,
+class Choice extends Tile [
+    accessibilityLabel = { "" + :label },
+    n: number = { rowIndex },
+    isRight = { app.answered && n == app.cur.answer },
+    isWrong = { app.answered && n == app.picked && n != app.cur.answer },
+    resting = { app.answered },
+    disabled = { app.answered },
 
-    padH = 8,
-    fontSize = 14,
+    width = { app.stacked ? parent.width : app.tileRoom },
+    height = { app.narrow ? 52 : 56 },
 
-    isRight: boolean = { pickedAt >= 0 && tag == answerAt },
-    isWrong: boolean = { pickedAt >= 0 && tag != answerAt && tag == pickedAt },
+    onClick() { app.pick(n) },
+    press() { app.pick(n) },
 
-    disabled = { pickedAt >= 0 },
+    row: View [ x = 14, width = { parent.width - 28 }, height = 100%,
+        layout: SimpleLayout [ axis = x, spacing = 12, align = center ],
+        key: View [ width = 22, height = 22, cornerRadius = 6, visible = { !app.touchFirst },
+            fill = { app.p.well }, stroke = { Stroke(1, app.p.line2) },
+            TextLabel [ x = center, fontSize = 12, fontWeight = 600, textColor = { app.p.ink3 },
+                text = { "" + (classroot.n + 1) } ] ],
+        word: TextLabel [ flexes = true, maxLines = 1, fontSize = 19, fontWeight = 500,
+            textColor = { classroot.ink }, text = { "" + :label } ],
+        CheckIcon [ iconSize = 18, visible = { classroot.isRight }, ink = { app.p.teal2 } ],
+        CloseIcon [ iconSize = 16, visible = { classroot.isWrong }, ink = { app.p.miss } ]
+        ]
+    ]
 
-    right: State [ applied = { isRight },
-        fill = { app.night ? 0x143634 : 0xE8F2F1 },
-        stroke = { Stroke(1, app.night ? 0x1F5552 : 0xBCD8D5) },
-        ink = { app.night ? 0x7BD3CE : 0x0A5452 } ],
-    wrong: State [ applied = { isWrong },
-        fill = { app.night ? 0x40231F : 0xFBECEB },
-        stroke = { Stroke(1, app.night ? 0x59332E : 0xF2C6C1) },
-        ink = { app.night ? 0xF0867B : 0xB42318 } ]
+class Missed [
+    width = 100%,
+    cornerRadius = 10, fill = { app.p.well },
+    padding = [12, 14, 12, 14],
+    layout: SimpleLayout [ axis = y, spacing = 3 ],
+    HTMLText [ width = 100%, fontSize = 17, fontWeight = 550, lineHeight = 1.35,
+        textStyles = { { Hit: { ...Hit, textColor: app.p.teal2 } } },
+        html = { "" + :html } ],
+    Text [ width = 100%, fontSize = 14, lineHeight = 1.4, textColor = { app.p.ink3 },
+        text = { "“" + :meaning + "”. You picked " + :given + "." } ]
     ]
