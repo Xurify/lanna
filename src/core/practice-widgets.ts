@@ -114,6 +114,90 @@ export function matchReport(rows: readonly MatchRow[], slips: unknown): string |
 	return `I matched the pairs: ${rows.length - slipped.length} of ${rows.length} first try. I paired ${listed(misses)}. Why?`;
 }
 
+export type DrillChecker = (sentence: string) => string | null;
+
+export interface VettedDrill {
+	source: string;
+	dropped: string[];
+}
+
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}'’-]+/gu) ?? [];
+
+function repeatsAWord(sentence: string): string | null {
+	const ws = words(sentence);
+	const at = ws.findIndex((w, i) => i > 0 && w === ws[i - 1]);
+	return at > 0 ? `“${ws[at]}” twice in a row` : null;
+}
+
+function quizProblem(row: QuizRow & Record<string, unknown>, check?: DrillChecker): string | null {
+	const keys = row.options.map((o) => o.trim().toLowerCase());
+	if (new Set(keys).size !== keys.length) return "two options are the same";
+	const at = row.sentence.search(/_{2,}/);
+	if (at < 0) return "no ___ blank";
+	const around = new Set(words(row.sentence.replace(/_{2,}/, " ")));
+	const repeated = words(row.options[row.answer]!).find((w) => around.has(w));
+	if (repeated) return `the answer repeats “${repeated}”, which the sentence already has`;
+	const filled = row.sentence.replace(/_{2,}/, row.options[row.answer]!);
+	return repeatsAWord(filled) ?? (check ? check(filled) : null);
+}
+
+function orderProblem(row: OrderRow, check?: DrillChecker): string | null {
+	const sentence = row.words.join(" ");
+	return repeatsAWord(sentence) ?? (check ? check(sentence) : null);
+}
+
+export function vetPracticeDrill(kind: PracticeWidget, source: string, check?: DrillChecker): VettedDrill | null {
+	let data: { rows?: unknown[] } & Record<string, unknown>;
+	try {
+		data = JSON.parse(source);
+	} catch {
+		return null;
+	}
+	if (!data || !Array.isArray(data.rows)) return null;
+	const dropped: string[] = [];
+	const keep = (row: unknown, problem: string | null, label: string) => {
+		if (problem) dropped.push(`${label}: ${problem}`);
+		return !problem;
+	};
+	let rows: unknown[];
+	if (kind === "quiz") {
+		rows = data.rows.filter((row) => {
+			const parsed = parseQuizRows(JSON.stringify({ rows: [row] }))?.[0];
+			if (!parsed) return keep(row, "not a complete quiz row", "a row");
+			return keep(row, quizProblem({ ...(row as Record<string, unknown>), ...parsed }, check), parsed.sentence);
+		});
+	} else if (kind === "order") {
+		rows = data.rows.flatMap((row) => {
+			const parsed = parseOrderRows(JSON.stringify({ rows: [row] }))?.[0];
+			if (!parsed) return keep(row, "not a complete order row", "a row") ? [row] : [];
+			if (!keep(row, orderProblem(parsed, check), parsed.meaning)) return [];
+			const own = new Set(parsed.words.map((w) => w.toLowerCase()));
+			const extra = (row as { extra?: unknown }).extra;
+			const extras = Array.isArray(extra)
+				? extra.filter((e) => typeof e === "string" && !own.has(e.toLowerCase()))
+				: [];
+			return [{ ...(row as Record<string, unknown>), extra: extras }];
+		});
+	} else {
+		const lefts = new Set<string>();
+		const rights = new Set<string>();
+		rows = data.rows.filter((row) => {
+			const parsed = parseMatchRows(JSON.stringify({ rows: [row] }))?.[0];
+			if (!parsed) return keep(row, "not a complete pair", "a pair");
+			const l = parsed.left.trim().toLowerCase();
+			const r = parsed.right.trim().toLowerCase();
+			const duplicate = lefts.has(l) || rights.has(r);
+			lefts.add(l);
+			rights.add(r);
+			return keep(row, duplicate ? "an item that appears twice" : null, parsed.left);
+		});
+	}
+	const vetted: Record<string, unknown> = { ...data, rows };
+	if (rows.length === 0 && dropped.length > 0)
+		vetted.notice = "This drill had mistakes in it, so it is not shown. Ask the tutor for a new one.";
+	return { source: JSON.stringify(vetted), dropped };
+}
+
 export function practiceReport(kind: PracticeWidget, source: string, payload: unknown): string | null {
 	const field = (name: string) =>
 		payload && typeof payload === "object" ? (payload as Record<string, unknown>)[name] : undefined;

@@ -116,7 +116,7 @@ App [
         ],
 
     empty: Note [ padding = [20, 0, 4, 0],
-        visible = { app.total == 0 && app.failure == "" }, text = "This drill has no pairs." ],
+        visible = { app.total == 0 && app.failure == "" }, text = { "" + (app.data.notice ?? "This drill has no pairs.") } ],
     failed: Note [ padding = [20, 0, 4, 0], textColor = { app.p.miss },
         visible = { app.failure != "" }, text = { app.failure } ],
 

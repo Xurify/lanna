@@ -76,6 +76,7 @@ export function DeclareWidget({
 }) {
 	const chat = useContext(ChatActionsContext);
 	const [url, setUrl] = useState<string | null>(null);
+	const [stored, setStored] = useState(source);
 	const [error, setError] = useState<string | null>(null);
 	const [attempt, setAttempt] = useState(0);
 	const [ready, setReady] = useState(false);
@@ -124,7 +125,7 @@ export function DeclareWidget({
 				setContentH(Math.min(Math.max(Math.ceil(data.h) + BOTTOM_ROOM, MIN_HEIGHT), MAX_HEIGHT));
 			}
 			if (data?.type === "declare-post" && data.topic === "ask" && practice && chat && !asked) {
-				const text = practiceReport(practice, source, data.payload);
+				const text = practiceReport(practice, stored, data.payload);
 				if (!text) return;
 				chat.sendReply(text);
 				setAsked(true);
@@ -133,7 +134,7 @@ export function DeclareWidget({
 		};
 		window.addEventListener("message", onMessage);
 		return () => window.removeEventListener("message", onMessage);
-	}, [practice, source, chat, asked]);
+	}, [practice, stored, chat, asked]);
 
 	useEffect(() => {
 		if (incomplete) return;
@@ -141,16 +142,18 @@ export function DeclareWidget({
 		setUrl(null);
 		setError(null);
 		setReady(false);
-		fetch("/api/declare-widget", {
+		fetch(practice ? `/api/declare-widget?kind=${practice}` : "/api/declare-widget", {
 			method: "POST",
 			headers: { "content-type": "text/plain" },
 			body: source,
 		})
 			.then(async (res) => {
 				if (!res.ok) throw new Error(`the widget store answered ${res.status}`);
-				const body = (await res.json()) as { url?: string };
+				const body = (await res.json()) as { url?: string; source?: string };
 				if (!body.url) throw new Error("the widget store returned no url");
-				if (!cancelled) setUrl(body.url);
+				if (cancelled) return;
+				setStored(body.source ?? source);
+				setUrl(body.url);
 			})
 			.catch((e) => {
 				if (!cancelled) setError(e instanceof Error ? e.message : String(e));
@@ -158,7 +161,7 @@ export function DeclareWidget({
 		return () => {
 			cancelled = true;
 		};
-	}, [source, incomplete, attempt]);
+	}, [source, practice, incomplete, attempt]);
 
 	if (error !== null) {
 		return (
