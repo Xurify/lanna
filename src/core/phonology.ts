@@ -353,6 +353,16 @@ export function createEarGymExercise(pair: PhonologyPair, seed: number = 0): Ear
 
 export const EAR_GYM_ROUND = 10;
 
+// Two per pair heard right, and five more for a round with every pair heard right:
+// a round is ten taps, so it stays well under the 50 XP of a Listen session.
+export const EAR_GYM_XP_PER_RIGHT = 2;
+export const EAR_GYM_XP_PERFECT = 5;
+
+export function earGymXp(correct: number, total: number): number {
+	if (total <= 0) return 0;
+	return correct * EAR_GYM_XP_PER_RIGHT + (correct === total ? EAR_GYM_XP_PERFECT : 0);
+}
+
 export function pickRoundPairs(pool: readonly PhonologyPair[], size: number, rand: () => number): PhonologyPair[] {
 	if (pool.length === 0) return [];
 	if (pool.length === 1) return Array.from({ length: size }, () => pool[0]!);
