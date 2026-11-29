@@ -155,3 +155,4 @@ export * from "./speak-live.ts";
 export * from "./speaking-analysis.ts";
 export * from "./learner-pdfs.ts";
 export * from "./learner-images.ts";
+export { vetDrillForActiveLanguage } from "./practice-drill.ts";

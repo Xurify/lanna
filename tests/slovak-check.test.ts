@@ -46,6 +46,27 @@ describe("the Slovak checker", () => {
 		}
 	});
 
+	it("puts sa/si before a short dative and the auxiliary second after a pronoun", () => {
+		assert.deepEqual(checkSlovak("Mi sa páči ten film.").issues[0]?.fix, "Sa mi");
+		assert.deepEqual(checkSlovak("Páči mi sa to.").issues[0]?.fix, "sa mi");
+		assert.deepEqual(checkSlovak("Kúpil mu si auto?").issues[0]?.fix, "si mu");
+		assert.deepEqual(checkSlovak("Ja čítal som knihu.").issues[0]?.fix, "Ja som čítal");
+		assert.deepEqual(checkSlovak("My boli sme doma.").issues[0]?.fix, "My sme boli");
+		for (const ok of [
+			"Nám sa to páči.",
+			"Jej sa to nepáči.",
+			"Im sa páčilo v Bratislave.",
+			"Zdá sa mi, že prší.",
+			"Daj mi, prosím, vodu.",
+			"Ja som čítal knihu.",
+			"Čítal som knihu.",
+			"My sme boli doma.",
+			"Ty si môj brat.",
+		]) {
+			assert.deepEqual(rules(ok), [], ok);
+		}
+	});
+
 	it("knows nie je is two words and Slovak has no ř, ě, ů", () => {
 		assert.deepEqual(checkSlovak("Môj brat nieje doma.").issues[0]?.fix, "nie je");
 		assert.deepEqual(rules("To je řeka."), ["czech-letter"]);

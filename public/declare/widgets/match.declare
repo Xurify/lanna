@@ -1,0 +1,210 @@
+// match — pair each item with its partner. The tutor writes only the data
+// (a ```match fence); host.html provides it as "data", with:
+//   data     { title, rows: [{ left, right }] }
+//   palette  Lanna's --q-* colours as numbers, live
+//   asked    true once the chat has sent the result to the tutor
+//   error    why the data did not load
+// postToHost("ask", { slips }) carries the first round's wrong pairings,
+// [left row, right row] each, up to the chat.
+
+include [ "kit.declare" ]
+
+App [
+    p: object = { app.hostProvided("palette", DAY_PALETTE) },
+    theme = { { ...SanFrancisco,
+        accent: app.p.teal, accentHovered: app.p.teal2, accentPressed: app.p.teal2, accentTextColor: app.p.onTeal,
+        surface: app.p.card, control: app.p.well, controlHovered: app.p.well2, controlPressed: app.p.line2,
+        text: app.p.ink, textMuted: app.p.ink3, line: app.p.line,
+        controlCornerRadius: 10, buttonHeight: 40, disabledOpacity: 0.5 } },
+    fill = { app.p.card },
+    textColor = { app.p.ink },
+    fontFamily = { [app.geist, "Segoe UI", "system-ui", "sans-serif"] },
+    geist: Font [ wait = 600, FontFace [ src = "/declare/fonts/Geist-Variable.woff2", weight = range(100, 900) ] ],
+
+    data: object = { app.hostProvided("data", { title: "", rows: [] }) },
+    failure: string = { app.hostProvided("error", "") },
+    asked: boolean = { app.hostProvided("asked", false) },
+
+    narrow: boolean = { app.width < 520 },
+    layout: SimpleLayout [ axis = y, spacing = 0, align = start ],
+    padding = { app.narrow ? 16 : 20 },
+
+    rows: object = { app.data.rows ?? [] },
+    total: number = { app.rows.length },
+
+    active: object = { app.rows.map((r, i) => i) },
+    leftOrder: object = { app.active },
+    rightOrder: object = { mixedOrder(app.active.length, "R" + app.round + app.total).map((k) => app.active[k]) },
+    selL: number = -1,
+    selR: number = -1,
+    flashL: number = -1,
+    flashR: number = -1,
+    matched: array = [],
+    slips: array = [],
+    firstSlips: array = [],
+    firstDone: boolean = false,
+    round: number = 1,
+
+    done: boolean = { app.total > 0 && app.matched.length >= app.active.length },
+    slipped: object = { app.slips.map((s) => s[0]).filter((l, k, all) => all.indexOf(l) == k) },
+    clean: number = { app.active.length - app.slipped.length },
+    firstMisses: number = { app.firstSlips.length },
+
+    pickL(i: number) {
+        if (app.matched.includes(i)) return
+        app.selL = app.selL == i ? -1 : i
+        app.tryPair()
+    },
+    pickR(i: number) {
+        if (app.matched.includes(i)) return
+        app.selR = app.selR == i ? -1 : i
+        app.tryPair()
+    },
+    pickSide(side: string, i: number) {
+        if (side == "left") { app.pickL(i) } else { app.pickR(i) }
+    },
+    tryPair() {
+        if (app.selL < 0 || app.selR < 0) return
+        const l = app.selL, r = app.selR
+        app.selL = -1, app.selR = -1
+        if (l == r) {
+            app.matched = [...app.matched, l]
+            if (app.matched.length >= app.active.length && app.round == 1 && !app.firstDone) {
+                app.firstSlips = app.slips, app.firstDone = true
+            }
+        } else {
+            app.slips = [...app.slips, [l, r]]
+            app.flashL = l, app.flashR = r
+            afterDelay(650, () => { app.flashL = -1, app.flashR = -1 })
+        }
+    },
+    retryMissed() {
+        app.active = app.slipped
+        app.matched = [], app.slips = [], app.selL = -1, app.selR = -1, app.round = app.round + 1
+    },
+    again() {
+        app.active = app.rows.map((r, i) => i)
+        app.matched = [], app.slips = [], app.selL = -1, app.selR = -1, app.round = app.round + 1
+    },
+    ask() {
+        if (app.asked || !app.firstDone) return
+        app.postToHost("ask", { slips: app.firstSlips })
+    },
+
+    progress: Dataset [ contents = { { rows: app.active.map((l, k) => ({
+        id: k,
+        tone: k < app.matched.length ? (app.slipped.includes(app.matched[k]) ? "wrong" : "right") : "later" })) } } ],
+
+    lefts: Dataset [ contents = { { rows: app.leftOrder.map((i) => ({ id: i, label: "" + app.rows[i].left })) } } ],
+    rights: Dataset [ contents = { { rows: app.rightOrder.map((i) => ({ id: i, label: "" + app.rows[i].right })) } } ],
+
+    missed: Dataset [ contents = { { rows: app.slipped.map((l) => ({
+        id: l,
+        pair: app.rows[l].left + " = " + app.rows[l].right,
+        given: app.slips.filter((s) => s[0] == l).map((s) => "" + app.rows[s[1]].right).join("”, “") })) } } ],
+
+    head: Head [ visible = { app.total > 0 || app.failure != "" },
+        title = { app.data.title != "" ? app.data.title : "Match the pairs" },
+        status = { app.total == 0 ? "" : (app.round > 1 ? "Round " + app.round + " · " : "")
+            + app.matched.length + " of " + app.active.length } ],
+
+    bar: View [ width = 100%, padding = [10, 0, 0, 0],
+        visible = { app.total > 0 },
+        datapath = { app.progress.value },
+        layout: SimpleLayout [ axis = x, spacing = 4 ],
+        Seg [ datapath = :rows[], tone = { "" + :tone }, count = { app.active.length } ]
+        ],
+
+    empty: Note [ padding = [20, 0, 4, 0],
+        visible = { app.total == 0 && app.failure == "" }, text = { "" + (app.data.notice ?? "This drill has no pairs.") } ],
+    failed: Note [ padding = [20, 0, 4, 0], textColor = { app.p.miss },
+        visible = { app.failure != "" }, text = { app.failure } ],
+
+    play: View [ width = 100%, visible = { app.total > 0 && !app.done },
+        layout: SimpleLayout [ axis = y, spacing = 0 ],
+        Note [ padding = [18, 0, 0, 0],
+            text = { app.touchFirst ? "Tap one on each side." : "Click one on each side, or Tab and Space." } ],
+        board: View [ width = 100%, padding = [14, 0, 0, 0],
+            layout: SimpleLayout [ axis = x, spacing = 12 ],
+            left: View [ width = { (parent.width - 12) / 2 },
+                datapath = { app.lefts.value },
+                layout: SimpleLayout [ axis = y, spacing = 8 ],
+                Pair [ datapath = :rows[], side = "left", id = { :id }, label = { "" + :label } ]
+                ],
+            right: View [ width = { (parent.width - 12) / 2 },
+                datapath = { app.rights.value },
+                layout: SimpleLayout [ axis = y, spacing = 8 ],
+                Pair [ datapath = :rows[], side = "right", id = { :id }, label = { "" + :label } ]
+                ]
+            ],
+        Text [ width = 100%, padding = [14, 0, 0, 0], fontSize = 14, lineHeight = 1.4,
+            accessibilityLive = polite, textColor = { app.p.miss },
+            visible = { app.flashL >= 0 },
+            text = { app.flashL >= 0 ? "Not that one: " + app.rows[app.flashL].left + " goes with something else." : "" } ]
+        ],
+
+    end: View [ width = 100%, visible = { app.done },
+        layout: SimpleLayout [ axis = y, spacing = 0 ],
+        Lead [ padding = [22, 0, 0, 0], numeralWidth = tabular,
+            text = { app.clean == app.active.length
+                ? "All " + app.active.length + " matched first try."
+                : app.clean + " of " + app.active.length + " first try." } ],
+        Note [ padding = [6, 0, 0, 0],
+            text = { app.clean == app.active.length
+                ? (app.round > 1 ? "The slips are matched now." : "Ask the tutor for a harder set, or run it again.")
+                : "Slipped this time:" } ],
+
+        misses: View [ width = 100%, padding = [12, 0, 0, 0],
+            visible = { app.clean < app.active.length },
+            datapath = { app.missed.value },
+            layout: SimpleLayout [ axis = y, spacing = 8 ],
+            Slip [ datapath = :rows[] ]
+            ],
+
+        actions: View [ width = 100%, padding = [20, 0, 0, 0],
+            layout: SimpleLayout [ axis = { app.narrow ? "y" : "x" }, spacing = { app.narrow ? 8 : 10 } ],
+            Action [ label = { "Retry the " + plural(app.slipped.length, "slip", "slips") },
+                primary = true, visible = { app.slipped.length >= 2 },
+                onClick() { app.retryMissed() } ],
+            Action [ primary = { app.slipped.length < 2 },
+                visible = { app.firstDone },
+                disabled = { app.asked },
+                label = { app.asked ? "Sent to the tutor" : app.firstMisses > 0 ? "Ask the tutor about it" : "Ask for a harder set" },
+                onClick() { app.ask() } ],
+            Action [ label = "Start over", onClick() { app.again() } ]
+            ]
+        ]
+    ]
+
+class Pair extends Tile [
+    side: string = "left",
+    id: number = -1,
+    label: string = "",
+    accessibilityLabel = { label },
+    isMatched: boolean = { app.matched.includes(id) },
+    isWrong = { side == "left" ? app.flashL == id : app.flashR == id },
+    isPicked = { side == "left" ? app.selL == id : app.selR == id },
+    disabled = { isMatched },
+    paired: State [ applied = { isMatched }, fill = { app.p.tealWash }, stroke = { Stroke(1, app.p.tealLine) },
+        ink = { app.p.teal2 } ],
+    width = 100%,
+    height = { Math.max(52, this.t.height + 24) },
+
+    onClick() { app.pickSide(side, id) },
+    press() { app.pickSide(side, id) },
+
+    t: Text [ x = 14, y = center, width = { parent.width - 28 }, maxLines = 3,
+        fontSize = { app.narrow ? 16 : 17 }, fontWeight = 500, lineHeight = 1.3,
+        textColor = { classroot.ink }, text = { classroot.label } ]
+    ]
+
+class Slip [
+    width = 100%,
+    cornerRadius = 10, fill = { app.p.well },
+    padding = [12, 14, 12, 14],
+    layout: SimpleLayout [ axis = y, spacing = 3 ],
+    Text [ width = 100%, fontSize = 17, fontWeight = 600, lineHeight = 1.35, textColor = { app.p.teal2 },
+        text = { "" + :pair } ],
+    Text [ width = 100%, fontSize = 14, lineHeight = 1.4, textColor = { app.p.ink3 },
+        text = { "You paired it with “" + :given + "”." } ]
+    ]

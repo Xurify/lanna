@@ -32,14 +32,8 @@ const { appendChatAnswer, readChatAnswers } = await import("../src/store/chat-an
 const { POST } = await import("../app/api/chats/route.ts");
 const { writeSettings } = await import("../src/store/settings.ts");
 const { chatStore } = await import("../src/store/chats.ts");
-const {
-	CHAT_THINKING_LEVEL,
-	chatScore,
-	quickReplies,
-	endsWithQuestion,
-	REPLIES_TO_A_QUESTION,
-	REPLIES_AFTER_AN_ANSWER,
-} = await import("../src/core/index.ts");
+const { chatScore, quickReplies, endsWithQuestion, REPLIES_TO_A_QUESTION, REPLIES_AFTER_AN_ANSWER } =
+	await import("../src/core/index.ts");
 
 const CHAT_TOOLS = new Set([
 	"pose",
@@ -202,7 +196,7 @@ describe("the chat's score", () => {
 });
 
 describe("POST /api/chats with kind chat", () => {
-	it("marks the record and stamps the strong slot's model at the chat's low thinking level", async () => {
+	it("marks the record and stamps the strong slot's model and thinking level", async () => {
 		writeSettings({
 			version: 1,
 			models: {
@@ -222,7 +216,7 @@ describe("POST /api/chats with kind chat", () => {
 		assert.equal(record?.kind, "chat");
 		assert.deepEqual(record?.settings, {
 			model: { provider: "anthropic", id: "claude-haiku-5-5" },
-			thinkingLevel: CHAT_THINKING_LEVEL,
+			thinkingLevel: "high",
 		});
 	});
 

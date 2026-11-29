@@ -115,3 +115,4 @@ Read the reply once more and fix it if any answer is no:
 3. Is there at most one question, and can the learner answer it from what this chat has already shown?
 4. Is its answer absent from this reply and its drawing?
 5. Does the verdict match the grade?
+6. With a practice widget: no `pose`, no graded question in the prose, and its answers appear nowhere else.

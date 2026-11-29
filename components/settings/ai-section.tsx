@@ -41,7 +41,7 @@ import { MenuOption, ModelMenuList, ThinkingMenuList } from "./model-menu";
 
 /** Display identity per slot. The roster is the row hint. */
 const SLOT_META: Record<ModelSlotName, { label: string; roster: string }> = {
-	strong: { label: "Strong", roster: "The main model for your sessions: Learn a topic" },
+	strong: { label: "Strong", roster: "The main model for your sessions: Chat and Learn a topic" },
 	cheap: { label: "Cheap", roster: "Speak, Read, Why? and practice, plus grading" },
 	vision: { label: "Vision", roster: "The assistant that reads long or scanned PDFs" },
 };

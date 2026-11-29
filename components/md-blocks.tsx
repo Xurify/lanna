@@ -35,6 +35,8 @@ import { MERMAID_FONT_SIZE, renderMermaid } from "@/components/mermaid-render";
 import { SpokenPhrase, spokenInOther, spokenText } from "@/components/speech";
 import { MermaidError } from "@/components/mermaid-error";
 import { SketchFigure } from "@/components/sketch-figure";
+import { DeclareWidget } from "@/components/declare-widget";
+import { isPracticeWidget } from "@/src/core";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { chartSize, useSessionMermaid } from "@/components/session-overlay";
 import { Hint } from "@/components/ui/hint";
@@ -254,6 +256,8 @@ function MarkdownCode(props: ComponentProps<"code"> & ExtraProps) {
 
 	if (language === "mermaid") return <MermaidInline chart={source} />;
 	if (language === "svg") return <SketchFigure source={source} incomplete={incomplete} />;
+	if (language === "declare" || isPracticeWidget(language))
+		return <DeclareWidget source={source} mode={language} incomplete={incomplete} />;
 
 	const startMatch = /startLine=(\d+)/.exec(meta);
 	const startLine = startMatch ? Number.parseInt(startMatch[1]!, 10) : undefined;

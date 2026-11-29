@@ -1,0 +1,98 @@
+// kit — what Lanna's practice widgets (quiz, order, match) share: the Day
+// palette for a standalone run, the house look of a tile, the progress bar,
+// the end-screen buttons and the blank in a sentence. Every view reads the
+// palette from app.p, which the host provides live.
+
+style Hit [ fontWeight = bold ]
+
+script {
+    const DAY_PALETTE = {
+        bg: 0xFFFFFF, card: 0xFFFFFF, well: 0xF5F5F3, well2: 0xEDEDEA, line: 0xE8E8E5, line2: 0xD8D9D5,
+        ink: 0x16181B, ink2: 0x3F444A, ink3: 0x656B72, teal: 0x0D6764, teal2: 0x0A5452,
+        tealWash: 0xE8F2F1, tealLine: 0xBCD8D5, onTeal: 0xFFFFFF, miss: 0xB42318, missWash: 0xFBECEB }
+
+    function blankHtml(sentence: string, word: string): string {
+        const s = "" + sentence
+        const at = s.indexOf("___")
+        if (at < 0) return escapeHtml(s)
+        let end = at
+        while (end < s.length && s.charAt(end) == "_") end = end + 1
+        const mid = word == "" ? "<Gap/>" : "<span class='Hit'>" + escapeHtml(word) + "</span>"
+        return escapeHtml(s.slice(0, at)) + mid + escapeHtml(s.slice(end))
+    }
+
+    function mixedOrder(n: number, salt: string): number[] {
+        const keyed: { i: number, k: number }[] = []
+        for (let i = 0; i < n; i++) {
+            let h = 2166136261
+            const s = salt + "#" + i
+            for (let c = 0; c < s.length; c++) h = Math.imul(h ^ s.charCodeAt(c), 16777619) >>> 0
+            keyed.push({ i: i, k: h })
+        }
+        keyed.sort((a, b) => a.k - b.k)
+        const out = keyed.map((x) => x.i)
+        let same = true
+        for (let i = 0; i < n; i++) if (out[i] != i) same = false
+        if (same && n > 1) out.push(out.shift() as number)
+        return out
+    }
+
+    function plural(n: number, one: string, many: string): string {
+        return n == 1 ? "1 " + one : n + " " + many
+    }
+}
+
+class Seg [
+    tone: string = "later",
+    count: number = 1,
+    height = 4, cornerRadius = 2,
+    width = { (parent.width - 4 * (count - 1)) / Math.max(1, count) },
+    fill = { ({ right: app.p.teal, wrong: app.p.miss, now: app.p.ink2, later: app.p.line })[tone] }
+    ]
+
+class Gap [
+    width = 76, height = { app.narrow ? 22 : 26 },
+    rule: View [ y = { parent.height - 3 }, width = 100%, height = 2.5, cornerRadius = 1.25, fill = { app.p.ink3 } ]
+    ]
+
+class Action extends Button [
+    padH = 18,
+    width = { app.narrow ? parent.width : this._natural + this._sides }
+    ]
+
+class Head [
+    title: string = "",
+    status: string = "",
+    width = 100%, height = 20,
+    layout: SimpleLayout [ axis = x, spacing = 12, align = center ],
+    Text [ flexes = true, maxLines = 1, fontSize = 13, fontWeight = 550, text = { classroot.title } ],
+    Text [ fontSize = 13, numeralWidth = tabular, textColor = { app.p.ink3 }, text = { classroot.status } ]
+    ]
+
+class Lead extends Text [
+    width = 100%, fontSize = { app.narrow ? 24 : 28 }, fontWeight = 600, letterSpacing = -0.4, lineHeight = 1.25
+    ]
+
+class Note extends Text [
+    width = 100%, fontSize = 15, lineHeight = 1.4, textColor = { app.p.ink3 }
+    ]
+
+class Tile extends Control [
+    isRight: boolean = false,
+    isWrong: boolean = false,
+    isPicked: boolean = false,
+    resting: boolean = false,
+    ink: Color = { app.p.ink },
+
+    cornerRadius = 10,
+    fill = { pressed ? app.p.well2 : hovered && !disabled ? app.p.well : app.p.card },
+    stroke = { Stroke(1, app.p.line2) },
+    opacity = { resting ? 0.5 : 1 },
+    cursor = { disabled ? "" : "pointer" },
+
+    picked: State [ applied = { isPicked }, fill = { app.p.well2 }, stroke = { Stroke(1.5, app.p.ink2) } ],
+    right: State [ applied = { isRight }, fill = { app.p.tealWash }, stroke = { Stroke(1.5, app.p.teal) },
+        ink = { app.p.teal2 }, opacity = 1 ],
+    wrong: State [ applied = { isWrong }, fill = { app.p.missWash }, stroke = { Stroke(1.5, app.p.miss) },
+        ink = { app.p.miss }, opacity = 1 ]
+    ]

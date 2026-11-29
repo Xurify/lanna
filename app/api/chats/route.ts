@@ -9,7 +9,7 @@ import {
 	stores,
 	titleFromPrompt,
 } from "@/src/server";
-import { CHAT_THINKING_LEVEL, type ChatListItem } from "@/src/core";
+import type { ChatListItem } from "@/src/core";
 
 /** The session picker's list: record-derived summaries (phase, pending
  *  question) + live liveness — a running turn marks the session busy
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
 	if (slot?.model) {
 		stores.chatStore.saveSettings(chat.id, {
 			model: { provider: slot.model.provider, id: slot.model.id },
-			thinkingLevel: kind === "chat" && tutorUnit === "" ? CHAT_THINKING_LEVEL : slot.thinkingLevel,
+			...(slot.thinkingLevel && { thinkingLevel: slot.thinkingLevel }),
 		});
 	}
 	return Response.json({ id: chat.id, title: chat.title });

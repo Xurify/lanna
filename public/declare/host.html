@@ -1,0 +1,91 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Declare widget</title>
+		<style>
+			html,
+			body {
+				margin: 0;
+				height: 100%;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="host" style="width: 100%; height: 100%"></div>
+		<script>
+			// The chat's iframe is sandboxed (allow-scripts only, opaque origin), so every
+			// request back to this origin is cross-origin: next.config answers the CORS
+			// and CORP headers for /declare/* and the widget-source route.
+			// `w` is a full Declare program to boot; `d` is the data for one of the fixed
+			// widgets named by `k` (widgets/<k>.declare), fetched here and provided as "data".
+			// `p` is the chat's palette at mount; later changes arrive as messages.
+			// The program takes the whole frame (no data-declare-embed): an embedded
+			// Declare app leaves the keyboard to its page and would hear no keys.
+			const params = new URLSearchParams(location.search);
+			const host = document.getElementById("host");
+			let palette = null;
+			try {
+				palette = JSON.parse(params.get("p") ?? "null");
+			} catch {}
+			const provides = { night: params.get("night") === "1" };
+			if (palette) provides.palette = palette;
+			const hex = (n) => "#" + n.toString(16).padStart(6, "0");
+			document.body.style.background = palette ? hex(palette.card) : provides.night ? "#1c1f22" : "#ffffff";
+		</script>
+		<script type="module">
+			const WIDGETS = ["quiz", "order", "match"];
+			const dataUrl = params.get("d");
+			const kind = WIDGETS.includes(params.get("k")) ? params.get("k") : "quiz";
+			const main = dataUrl ? `/declare/widgets/${kind}.declare` : params.get("w");
+			if (dataUrl) {
+				try {
+					const res = await fetch(dataUrl);
+					if (!res.ok) throw new Error(res.status);
+					provides.data = await res.json();
+				} catch (e) {
+					provides.error = "The drill's data did not load.";
+					console.error("[declare] widget data:", e);
+				}
+			}
+			if (main) {
+				const boot = (await import("/declare/bundles/declare-boot.js")).default;
+				// Boot resolves when the program is up (or null, after it showed why it
+				// could not): the one "ready" signal the parent waits on.
+				const tenant = await boot({
+					main,
+					provides,
+					onPost: ({ topic, payload }) => parent.postMessage({ type: "declare-post", topic, payload }, "*"),
+				});
+				window.addEventListener("message", (e) => {
+					if (e.source !== parent || !tenant) return;
+					const msg = e.data;
+					if (msg?.type !== "declare-provide" || typeof msg.name !== "string") return;
+					tenant.provide(msg.name, msg.value);
+					if (msg.name === "palette") document.body.style.background = hex(msg.value.card);
+				});
+				// The app fills the frame whatever its content needs, so the chat
+				// would show blank room under a short drill: measure the content
+				// rows and keep reporting as they change (an answer adds a line).
+				let sent = 0;
+				const report = () => {
+					const root = host.firstElementChild;
+					if (!root) return;
+					let bottom = 0;
+					for (const child of root.children) bottom = Math.max(bottom, child.getBoundingClientRect().bottom);
+					const h = Math.ceil(bottom - root.getBoundingClientRect().top);
+					if (h > 0 && h !== sent) {
+						sent = h;
+						parent.postMessage({ type: "declare-size", h }, "*");
+					}
+				};
+				const repaint = () => requestAnimationFrame(report);
+				new MutationObserver(repaint).observe(host, { childList: true, subtree: true, attributes: true });
+				document.fonts?.ready.then(repaint);
+				report();
+				parent.postMessage({ type: "declare-ready", ok: tenant != null }, "*");
+			}
+		</script>
+	</body>
+</html>
