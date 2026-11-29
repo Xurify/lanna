@@ -109,11 +109,12 @@ export interface AgentBuildOptions {
 	appContent?: string;
 }
 
-function makeTurnStopper() {
+function makeTurnStopper(sentBack: ReadonlySet<string>) {
 	return (context: {
 		message: { content: Array<{ type: string; id?: string; name?: string; text?: string }> };
 		toolResults: Array<{ toolCallId: string; isError?: boolean }>;
 	}): boolean => {
+		if (context.toolResults.some((r) => sentBack.has(r.toolCallId))) return false;
 		if (closesChatReply(context.message.content)) {
 			const failed = context.toolResults
 				.filter((r) => r.isError)
@@ -129,7 +130,8 @@ function makeTurnStopper() {
 function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[]) {
 	const engine = opts.engine;
 	if (!engine) throw new Error("no configured model for the chat agent — set your model slots (settings → models)");
-	const stopper = makeTurnStopper();
+	const sentBack = new Set<string>();
+	const stopper = makeTurnStopper(sentBack);
 	// The learner profile (onboarding, 2026-10-28): what the app knows —
 	// goal, pace, first language, placement, the lesson ledger — joins
 	// the composition as a trailing block, read fresh per build so a
@@ -163,10 +165,13 @@ function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[])
 		finishTurn: (turn) => (stopper(turn) ? { action: "end" } : undefined),
 		beforeToolCall: async ({ toolCall, assistantMessage, context }) => {
 			if (toolCall.name !== "pose" && toolCall.name !== "grade") return undefined;
-			const turn = [...context.messages, assistantMessage];
+			const turn =
+				context.messages.at(-1) === assistantMessage ? context.messages : [...context.messages, assistantMessage];
 			if (!turnHasReplyText(turn)) return { block: true, reason: REPLY_FIRST };
 			const slip = opts.checkReply ? ownSlipOf(turn, opts.checkReply) : null;
-			return slip ? { block: true, reason: slip } : undefined;
+			if (!slip) return undefined;
+			sentBack.add(toolCall.id);
+			return { block: true, reason: slip };
 		},
 		// Wave C (2026-09-26, owner correction same day): markers handed to a
 		// live run drain from pi's STEERING queue — the lesson loop is one

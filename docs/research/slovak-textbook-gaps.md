@@ -133,6 +133,6 @@ Two earlier eval edits had never reached slovak.wiki, and slovak.wiki had since 
 
 ## What is not done
 
-- The eval sets test the first pass's rules; nothing in them tests the second pass's additions, so the rerun after the sync shows only that nothing broke ([slovak-accuracy-eval.md](slovak-accuracy-eval.md)).
+- The second-pass set (`EVAL_SET=second`) covers most of the 14 rows; the frames for _dočkať sa_, _vzdať sa_, _hlasovať_ and the _platiť_ prefixes have no item ([slovak-accuracy-eval.md](slovak-accuracy-eval.md)).
 - The Cvičebnica scan ends before its answer key, so its exercises were read without their answers.
 - OCR misreads were caught by agents checking page images where the text was unclear, not by a full proofread. Every example in the edits was checked against Slovak grammar, not only against the OCR.

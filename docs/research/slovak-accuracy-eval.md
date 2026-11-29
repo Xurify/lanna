@@ -222,3 +222,17 @@ The production set (`EVAL_SET=produce`, 17 translations) asks for Slovak whose n
 
 Every _bez mňa_ is gone, and three runs earlier without the learner-side note showed the same (4 errors to 1 on the production set). At low effort without the skill the check halves nothing: 16 errors became 10, and three revised answers still said _bez mňa_, so the check needs the skill's rules to act on. After the second textbook pass was synced, the same `:own` config made 1 error of 51 on the production set (_Príď zajtra za mnou_, correct and now accepted), 1 of 78 on the textbook set (the choice) and 2 of 168 on the base set, one a correct _Päť ľudí čaká_ rejected, for $0.085 in all.
 
+
+### The second textbook pass, measured, and the check in the real chat loop
+
+The second-pass set (`EVAL_SET=second`, 28 items) tests what the full Tesseract read added: _Taliani_, _Angličania_, _polí_, _múzeí_, _ihrísk_, _priateliek_ vs. _kamarátok_, _Agassiho_, _Dostojevského_, _aby_ + past, _opýtať sa_ + genitive, _zľaknúť sa_ + genitive, _obviniť z_, _investovať do_, _považovať za_, _tráviť čas_ + instrumental and _školenie_. The "before" run used the skill as it was before the sync (commit `d0601bbd`). Haiku medium, skill and note, 3 runs each:
+
+| Skill | Errors of 84 | Cost |
+| --- | --- | --- |
+| before the second pass | 5 | $0.033 |
+| after | 0 | $0.029 |
+| after, with `:own` | 0 | $0.017 |
+
+The old skill fixed _Opýtal som sa informátorke_ to the accusative _informátorku_ every time (the reference had no frame for _opýtať sa_), and declined _Agassi_ only once in three runs. The other new rows the model already got right.
+
+The chat eval (`scripts/eval-chat.ts`) now wires the own-reply check as the server does and counts the replies it sent back. Haiku medium wrote _bezo mňa_ in both new scenarios, even when told to use the Czech form, so the check had nothing to fire on. A scripted run of the real chat loop (`tests/own-reply-check.test.ts`) found what the eval's rerun could not: after the check held a `pose`, the turn ended because the reply already had text and a record call, so the tutor never added its correction line. A sent-back call now keeps the turn open, and the note no longer lists each slip twice.

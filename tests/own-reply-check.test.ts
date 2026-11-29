@@ -5,11 +5,13 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ownSlipOf } from "../src/agent/teacher-agent.ts";
+import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { createChatAgent, ownSlipOf } from "../src/agent/teacher-agent.ts";
 import { ownReplyNote } from "../src/core/slovak-check.ts";
 
 const said = (text: string) => ({ role: "user", content: text });
 const wrote = (text: string) => ({ role: "assistant", content: [{ type: "text", text }] });
+const POSE = { answer: "They left without me.", focus: "bezo mňa" };
 const sentBack = (text: string) => ({ role: "toolResult", content: [{ type: "text", text }] });
 
 describe("the check on the tutor's own reply", () => {
@@ -27,6 +29,36 @@ describe("the check on the tutor's own reply", () => {
 			ownSlipOf(turn, (r, l) => ownReplyNote(r, l)),
 			null,
 		);
+	});
+
+	it("holds a pose in the real chat loop, hands the model the fix, and lets the corrected reply commit", async () => {
+		const seen: string[] = [];
+		const faux = createFauxCore({});
+		faux.setResponses([
+			() =>
+				fauxAssistantMessage(
+					[fauxText("Odišli bez mňa. Now you: translate it."), fauxToolCall("pose", POSE, { id: "p1" })],
+					{ stopReason: "toolUse" },
+				),
+			(context) => {
+				seen.push(JSON.stringify(context.messages.at(-1)));
+				return fauxAssistantMessage([fauxText("Correction: *bezo mňa*."), fauxToolCall("pose", POSE, { id: "p2" })], {
+					stopReason: "toolUse",
+				});
+			},
+			() => fauxAssistantMessage([fauxText("")]),
+		]);
+		const posed: string[] = [];
+		const agent = createChatAgent(
+			{ answers: { record: () => {} } },
+			{ engine: { model: faux.getModel(), streamFn: faux.streamSimple }, checkReply: ownReplyNote },
+		);
+		agent.subscribe((event) => {
+			if (event.type === "tool_execution_end" && !event.isError) posed.push(event.toolName);
+		});
+		await agent.prompt({ role: "user", content: "How do I say they left without me?", timestamp: Date.now() });
+		assert.equal(seen[0]!.match(/bez mňa → bezo mňa/g)?.length, 1, "the model is told the fix, once");
+		assert.deepEqual(posed, ["pose"], "only the corrected reply commits");
 	});
 
 	it("ignores what the learner wrote earlier in the chat", () => {
