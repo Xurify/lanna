@@ -34,7 +34,8 @@ interface SlovakIssue {
 		| "numeral-gender"
 		| "clitic-order"
 		| "experiencer-case"
-		| "plural-only-numeral";
+		| "plural-only-numeral"
+		| "past-agreement";
 	/** The text as written. */
 	found: string;
 	/** What standard Slovak writes instead, when there is one answer. */
@@ -176,6 +177,43 @@ const DATIVE_BEFORE_REFLEXIVE = /(?<!\p{L})(mi|ti|mu)\s+(sa)(?!\p{L})|(?<!\p{L})
 
 /** Ja, ty, my or vy opens the clause, so the auxiliary stands second, before the past form. */
 const AUXILIARY_AFTER_PAST = /(?<!\p{L})(ja|ty|my|vy)\s+(\p{L}{2,}l[aoi]?)\s+(som|si|sme|ste)(?!\p{L})/giu;
+
+/** "sme" is always "we", so a past form beside it ends in -li. Nouns ending in -l (hotel, festival) are skipped through the dictionary. */
+const SINGULAR_PAST_WITH_SME =
+	/(?<!\p{L})(?:(\p{L}*[aeiouy]l[ao]?)( +)(sme)|(sme)( +)(\p{L}*[aeiouy]l[ao]?))(?!\p{L})/giu;
+
+const PREPOSITIONS = new Set([
+	"na",
+	"do",
+	"v",
+	"vo",
+	"za",
+	"pre",
+	"cez",
+	"o",
+	"po",
+	"pri",
+	"pod",
+	"nad",
+	"pred",
+	"k",
+	"ku",
+	"s",
+	"so",
+	"z",
+	"zo",
+	"od",
+	"u",
+	"bez",
+]);
+
+/** čítal → čítali, robila → robili, bol → boli; -ol and -iel forms drop the vowel (mohol → mohli, išiel → išli), so they get no fix. */
+function pluralPast(past: string): string | null {
+	const stem = past.replace(/[ao]$/u, (end, at) => (past[at - 1] === "l" ? "" : end));
+	if (stem.toLocaleLowerCase("sk") === "bol") return `${stem}i`;
+	if (/(ol|iel)$/iu.test(stem)) return null;
+	return `${stem}i`;
+}
 
 const GENDERS = new Set(["feminine", "neuter", "masculine-animate", "masculine-inanimate"]);
 
@@ -334,6 +372,23 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 		});
 
 	if (lookup) {
+		for (const m of clean.matchAll(SINGULAR_PAST_WITH_SME)) {
+			const past = m[1] ?? m[6]!;
+			const before = clean
+				.slice(0, m.index)
+				.match(/(\p{L}+)\s*$/u)?.[1]
+				?.toLocaleLowerCase("sk");
+			if (lookup.genders(past.toLocaleLowerCase("sk")).length > 0 || (m[1] && before && PREPOSITIONS.has(before)))
+				continue;
+			const plural = pluralPast(past);
+			issues.push({
+				rule: "past-agreement",
+				found: m[0],
+				...(plural ? { fix: m[1] ? `${plural}${m[2]}${m[3]}` : `${m[4]}${m[5]}${plural}` } : {}),
+				why: `With "sme" the past form is plural: "čítali sme", "boli sme", never "čítal sme".`,
+			});
+		}
+
 		for (let i = 0; i < words.length; i++) {
 			const num = lower[i]!;
 			if (num !== "dva" && num !== "dve" && num !== "dvaja") continue;

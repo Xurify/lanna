@@ -250,3 +250,34 @@ Until now the own-reply check ran only when a reply held a `pose` or `grade` cal
 | own-slip, note says "do not write it again" | 8 | 8 of 8 | 3 | 0 of 3 (one restated the question in a line) |
 
 The held-pose follow-up used to write the whole quiz a second time below the first, so the learner read it twice. Telling the model the learner already sees the reply fixed that in these runs. A form the tutor rejects (`say: bez mňa` in "I won't accept…") no longer reaches the word list, because the board drops phrases the checker would fix.
+
+## Is every reason in an explanation true? (2026-11-29)
+
+The earlier tables grade the one point a question asks about. A reply also gives reasons and examples along the way, and a wrong one teaches a wrong rule as well as a wrong form. `scripts/grade-chat-claims.ts` lists every claim in a reply (rules, reasons, examples, comparisons with Czech) and has Claude Opus 5.5 mark each one right, wrong or doubtful. It grades each reply separately, against the item's rubric, `grammar-core` and the expected chapter. `scripts/eval/chat-explain-fresh.json` holds 14 questions written before any fix and never used for tuning: negation and case, svoj, comparatives, the imperative, genitive plural, the vocative, the conditional, ktorý, -ovať verbs, the locative after k, smiať sa, possessives, the instrumental plural.
+
+The tutor is Claude Haiku 5.5 (medium) in the chat agent, with the own-reply check. Each question was asked 3 times. Count: replies with at least one wrong claim.
+
+| Set | Before | After the first fix |
+| --- | --- | --- |
+| main (10 questions) | 5 of 30 | 7 of 30 |
+| heldout (7) | 7 of 21 | 5 of 21 |
+| fresh (14) | 11 of 42 | 14 of 42 |
+| **all** | **23 of 93 (25%)** | **26 of 93 (28%)** |
+
+Both columns were graded the same way, through the `claude` CLI. The API grader had given 5, 6 and 11 for the "before" column, so the grader is stable to within a reply or two.
+
+**The first fix did not help.** It replaced whole-chapter reads with a passage search (`slovak_reference` with `query`, `src/core/reference-search.ts`) and told the tutor to say "it is simply the rule" when no passage covered a point. The tutor searched in 76 of 93 replies. The failures came from two sources:
+
+- **Retrieval put the wrong passage on top.** For "locative v parku" the first hit was "Genitive singular -a or -u is lexical". The tutor then taught that the locative ending is lexical and that "there is no reliable rule", when -u after k, g, h, ch is the rule. Table rows had been indexed without their header, so a query naming the case could not reach a row, and *imperative* matched *impersonal*.
+- **"It is simply the rule" turned into "there is no rule".** The fallback wording invited a denial in exactly the cases where retrieval missed.
+
+**What changed after that**, all of it deterministic and covered by tests:
+
+- Search: table rows carry their heading and header, stems drop case-ending vowels (pošta, poštu, pošte → post), longer words keep more letters (imperative ≠ impersonal), a short query needs only one hit, and a match in a heading counts twice. Locative, genitive plural, imperative and vocative queries now lead with their own section (`tests/reference-search.test.ts`).
+- The fallback tells the tutor to explain from the passage whose heading names the point, search again or read the chapter, and if still nothing, give examples and say it is not certain of the reason, "never claim there is no rule".
+- A new checker rule, `past-agreement`, catches a singular past form beside *sme* (*čítal sme* → `čítali sme`), the second most common slip in the graded replies. It runs only with the dictionary, which rules out nouns in -l (hotel, festival), and skips a word after a preposition (*Na gril sme*). Run over the bundled lexicon, the audio script and every reference chapter, it gives 0 false hits. Without the rule, the own-reply check had caught *Ja čítal som* and had the tutor correct it in the same turn, but *čítal sme* got through.
+- One rubric was wrong: the fresh `instrumental-pl` item had called *so ženami* an error, but *so* goes before ž too. Two graders flagged it, and it is fixed in both graded columns above.
+
+**Not measured yet:** the tutor with the improved search. The Anthropic API key hit its usage limit on 2026-11-29 and opens again on 2026-12-01, and the eval tutor runs on that key. To rerun: `EVAL_REPS=3 tsx scripts/eval-chat-explain.ts <dir> anthropic/claude-haiku-5-5:medium` for each `EVAL_SET`, then `GRADER=cli:claude-opus-5-5 tsx scripts/grade-chat-claims.ts out.json <results>`.
+
+Errors that remain in the graded replies are mostly reasons that are too broad, not wrong forms: "the ending follows the gender" (it follows the declension pattern), "an -ie- is inserted in žien" (the stem vowel lengthens), "drop -ovať to get pracuj-" (-ova- becomes -uj-), and *mamine auto* for `mamino auto`. A program cannot check these. They need retrieval that returns the passage stating the right rule.

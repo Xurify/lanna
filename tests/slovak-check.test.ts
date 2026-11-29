@@ -226,6 +226,19 @@ describe("the Slovak checker", () => {
 		assert.deepEqual(checkSlovak("Mám dva psy.", real).issues, []);
 	});
 
+	it("wants a plural past form beside sme, and leaves nouns in -l alone", async () => {
+		const { slovakLookup } = await import("../src/agent/lexicon.ts");
+		const real = slovakLookup("slovak")!;
+		const fixes = (text: string) => checkSlovak(text, real).issues.map((i) => i.fix);
+		assert.deepEqual(fixes("Včera čítal sme knihu."), ["čítali sme"]);
+		assert.deepEqual(fixes("Včera sme robila úlohu."), ["sme robili"]);
+		assert.deepEqual(fixes("Bol sme doma."), ["Boli sme"]);
+		assert.deepEqual(fixes("Mohol sme ísť."), [undefined], "-ol forms drop a vowel, so no fix is guessed");
+		assert.deepEqual(fixes("Boli sme v hoteli, kde sme hrali."), []);
+		assert.deepEqual(fixes("Na gril sme kúpili drevené uhlie."), []);
+		assert.deepEqual(fixes("Vy ste čítal."), []);
+	});
+
 	it("has nothing to say about a sentence it cannot judge", () => {
 		assert.equal(checkerNote(checkSlovak("Hlavnými aktérmi príbehu sú dve deti.", lookup)), null);
 	});

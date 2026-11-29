@@ -31,6 +31,8 @@ if (!outDir || configArgs.length === 0 || !process.env.LANNA_DATA_DIR) {
 const { initAuthEnv } = await import("../src/server/keys.ts");
 const { piEngineForSpec } = await import("../src/agent/models.ts");
 const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
+const { checkSlovak, checkerNote, ownReplyNote } = await import("../src/core/slovak-check.ts");
+const { referencePassages } = await import("../src/agent/tools/language.ts");
 initAuthEnv();
 
 const SKILL_DIR = path.join(ROOT, ".claude/skills/slovak-language");
@@ -80,17 +82,30 @@ for (const config of configArgs) {
 	const ask = async ({ item, rep }: (typeof runs)[number]) => {
 		const agent = createChatAgent(
 			{ answers: { record: () => {} } },
-			{ engine: piEngineForSpec({ provider, id, thinkingLevel }), appContent: VARIANTS[variant] },
+			{
+				engine: piEngineForSpec({ provider, id, thinkingLevel }),
+				appContent: VARIANTS[variant],
+				noteLearnerText: (text) => checkerNote(checkSlovak(text)),
+				checkReply: ownReplyNote,
+			},
 		);
 		const tools: string[] = [];
 		const chapters: string[] = [];
+		const queries: string[] = [];
 		let input = 0;
 		let output = 0;
 		let cost = 0;
 		agent.subscribe((event) => {
 			if (event.type === "tool_execution_start") {
 				tools.push(event.toolName);
-				if (event.toolName === "slovak_reference") chapters.push((event.args as { topic?: string }).topic ?? "?");
+				if (event.toolName === "slovak_reference") {
+					const { topic, query } = event.args as { topic?: string; query?: string };
+					if (topic) chapters.push(topic);
+					if (query) {
+						queries.push(query);
+						for (const [, found] of referencePassages(query).matchAll(/^\[(.+?) · /gmu)) chapters.push(found!);
+					}
+				}
 			}
 			if (event.type === "message_end" && event.message.role === "assistant") {
 				const usage = (event.message as { usage?: Usage }).usage;
@@ -115,7 +130,8 @@ for (const config of configArgs) {
 			question: item.question,
 			rubric: item.rubric,
 			expectedChapter: item.ref,
-			chapters,
+			chapters: [...new Set(chapters)],
+			queries,
 			tools,
 			inputTokens: input,
 			outputTokens: output,
@@ -130,9 +146,10 @@ for (const config of configArgs) {
 	fs.writeFileSync(path.join(outDir, `${config.replace(/[/:]/g, "_")}.json`), JSON.stringify(results, null, 1));
 	const sum = (f: (r: (typeof results)[number]) => number) => results.reduce((a, r) => a + f(r), 0);
 	const read = results.filter((r) => r.chapters.length > 0).length;
+	const searched = results.filter((r) => r.queries.length > 0).length;
 	const rightChapter = results.filter((r) => r.chapters.includes(r.expectedChapter)).length;
 	const times = results.map((r) => r.ms).sort((a, b) => a - b);
 	console.log(
-		`${config} | ${results.length} answers | read a chapter ${read} (right one ${rightChapter}) | input ${Math.round(sum((r) => r.inputTokens) / results.length)} tok/answer | output ${Math.round(sum((r) => r.outputTokens) / results.length)} | $${(sum((r) => r.costUsd) / results.length).toFixed(4)}/answer | median ${(times[times.length >> 1]! / 1000).toFixed(1)} s, max ${(times.at(-1)! / 1000).toFixed(1)} s`,
+		`${config} | ${results.length} answers | searched ${searched}, reached a chapter ${read} (the expected one ${rightChapter}) | input ${Math.round(sum((r) => r.inputTokens) / results.length)} tok/answer | output ${Math.round(sum((r) => r.outputTokens) / results.length)} | $${(sum((r) => r.costUsd) / results.length).toFixed(4)}/answer | median ${(times[times.length >> 1]! / 1000).toFixed(1)} s, max ${(times.at(-1)! / 1000).toFixed(1)} s`,
 	);
 }
