@@ -16,11 +16,14 @@ import {
 	Dock,
 	endEnterBlocked,
 	EnterHint,
+	NotSaved,
 	onFocusedControl,
 	Pip,
 	PracticeCard,
 	PRIMARY,
 	SECONDARY,
+	Stat,
+	Stats,
 	TaskBar,
 	TaskEnd,
 	TaskFrame,
@@ -30,6 +33,7 @@ import { sfx } from "@/components/lesson/sound";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { speak, stopSpeaking } from "@/components/speech";
 import { useActiveTime } from "@/components/use-active-time";
+import { keepSession, onSessionSaved, RefusedError, sendSession, type PendingSession } from "@/components/session-save";
 import {
 	contrastSpans,
 	earGymRound,
@@ -51,6 +55,12 @@ type FamilyChoice = PhonologyFamily | "all";
 type Answer = string | null;
 type Span = [start: number, end: number];
 type TileState = "idle" | "right" | "wrong";
+
+interface EarGymOutcome {
+	xp: number;
+	correct: number;
+	total: number;
+}
 
 const VIEW_LABELS: Record<View, string> = { pairs: "Pairs", sounds: "Sounds", rhythm: "Rhythm" };
 
@@ -93,7 +103,7 @@ export function EarGym({
 	initialSound?: string;
 }) {
 	const router = useRouter();
-	useActiveTime("listen", "interactive");
+	const activeTime = useActiveTime("ear-gym", "interactive");
 	const hasRhythm = hasRhythmPage(languageId);
 	const hasSounds = (getSoundNotes(languageId)?.sounds.length ?? 0) > 0;
 	const dataset = getPhonologyData(languageId);
@@ -111,6 +121,11 @@ export function EarGym({
 	const [answers, setAnswers] = useState<Answer[]>([]);
 	const [playing, setPlaying] = useState<Playing | null>(null);
 	const playSeq = useRef(0);
+	const [outcome, setOutcome] = useState<EarGymOutcome | null>(null);
+	const [saving, setSaving] = useState(false);
+	const [saveFailed, setSaveFailed] = useState(false);
+	const [saveRefused, setSaveRefused] = useState(false);
+	const lastSave = useRef<PendingSession | null>(null);
 
 	const contrasts = dataset?.families ?? [];
 	const menu: ReadonlyArray<{ value: FamilyChoice; label: string }> = [
@@ -128,10 +143,11 @@ export function EarGym({
 	const answered = answers.length > index;
 	const finished = total > 0 && index >= total;
 
+	// Both words of a pair must come from one engine: an Edge clip next to an ElevenLabs one sounds like two speakers.
 	const play = (word: string, hidden: boolean, gender: "female" | "male", slow = false) => {
 		const seq = ++playSeq.current;
 		setPlaying({ word, hidden });
-		void speak(word, undefined, { gender, slow })
+		void speak(word, undefined, { gender, slow, prefer: "elevenlabs" })
 			.catch(() => {})
 			.finally(() => {
 				if (playSeq.current === seq) setPlaying(null);
@@ -142,7 +158,7 @@ export function EarGym({
 		if (view !== "pairs" || !trial || answered) return;
 		const seq = ++playSeq.current;
 		setPlaying({ word: trial.targetWord, hidden: true });
-		void speak(trial.targetWord, undefined, { gender: trial.genderPrompt })
+		void speak(trial.targetWord, undefined, { gender: trial.genderPrompt, prefer: "elevenlabs" })
 			.catch(() => {})
 			.finally(() => {
 				if (playSeq.current === seq) setPlaying(null);
@@ -155,6 +171,11 @@ export function EarGym({
 		setRound((r) => r + 1);
 		setIndex(0);
 		setAnswers([]);
+		setOutcome(null);
+		setSaveFailed(false);
+		setSaveRefused(false);
+		lastSave.current = null;
+		activeTime.restart();
 	};
 
 	const replay = (slow = false) => {
@@ -168,9 +189,52 @@ export function EarGym({
 		setAnswers((all) => [...all, word]);
 	};
 
+	const send = async (session: PendingSession) => {
+		setSaving(true);
+		try {
+			const saved = await sendSession<EarGymOutcome>(session);
+			if (lastSave.current !== session) return;
+			setOutcome(saved);
+			setSaveFailed(false);
+			setSaveRefused(false);
+		} catch (err) {
+			if (lastSave.current !== session) return;
+			setSaveFailed(true);
+			setSaveRefused(err instanceof RefusedError);
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	const retrySave = () => {
+		if (lastSave.current && !saving) void send(lastSave.current);
+	};
+
+	useEffect(() => {
+		const session = lastSave.current;
+		if (!saveFailed || saveRefused || !session) return;
+		return onSessionSaved(session.id, (saved) => {
+			setOutcome(saved as EarGymOutcome);
+			setSaveFailed(false);
+		});
+	}, [saveFailed, saveRefused]);
+
 	const advance = () => {
 		if (!answered) return;
-		if (index + 1 >= total) sfx.done();
+		if (index + 1 >= total) {
+			sfx.done();
+			const session = keepSession(languageCode, "/api/ear-gym", {
+				languageId,
+				family,
+				seed,
+				round,
+				answers,
+				activeMs: activeTime.finish(),
+				tz: new Date().getTimezoneOffset(),
+			});
+			lastSave.current = session;
+			void send(session);
+		}
 		setIndex((i) => i + 1);
 	};
 
@@ -281,6 +345,11 @@ export function EarGym({
 					trials={trials}
 					answers={answers}
 					contrasts={family === "all" ? contrasts : []}
+					outcome={outcome}
+					saving={saving}
+					failed={saveFailed}
+					refused={saveRefused}
+					onRetrySave={retrySave}
 					onAgain={() => startRound()}
 					onTrain={(id) => startRound(id)}
 					onGuide={
@@ -629,7 +698,7 @@ function HearWord({ side, gender, langCode }: { side: Side; gender: "female" | "
 	return (
 		<button
 			type="button"
-			onClick={() => void speak(side.word, undefined, { gender }).catch(() => {})}
+			onClick={() => void speak(side.word, undefined, { gender, prefer: "elevenlabs" }).catch(() => {})}
 			aria-label={`Play ${side.word}`}
 			className={cn(SECONDARY, "h-10 gap-2.5 pointer-coarse:h-11")}
 		>
@@ -655,6 +724,11 @@ function RoundEnd({
 	trials,
 	answers,
 	contrasts,
+	outcome,
+	saving,
+	failed,
+	refused,
+	onRetrySave,
 	onAgain,
 	onTrain,
 	onGuide,
@@ -663,6 +737,11 @@ function RoundEnd({
 	trials: EarGymExercise[];
 	answers: Answer[];
 	contrasts: ReadonlyArray<{ id: string; label: string }>;
+	outcome: EarGymOutcome | null;
+	saving: boolean;
+	failed: boolean;
+	refused: boolean;
+	onRetrySave: () => void;
 	onAgain: () => void;
 	onTrain: (family: PhonologyFamily) => void;
 	onGuide?: () => void;
@@ -681,7 +760,9 @@ function RoundEnd({
 	return (
 		<TaskEnd
 			testId="ear-gym-end"
-			hint={<EnterHint>for Today</EnterHint>}
+			hint={
+				failed ? <NotSaved onRetry={onRetrySave} busy={saving} refused={refused} /> : <EnterHint>for Today</EnterHint>
+			}
 			actions={
 				<>
 					<button type="button" onClick={onAgain} className={SECONDARY} data-testid="ear-gym-again">
@@ -706,7 +787,15 @@ function RoundEnd({
 					<Pip key={i} className="flex-1" outcome={heardRight(h) ? "right" : "miss"} />
 				))}
 			</div>
-			<p className="q-sub !mt-3">Practice only: a round earns no XP and is not saved.</p>
+			<Stats className="mt-7 max-w-none">
+				<Stat
+					label="XP"
+					value={
+						saving ? null : failed ? (refused ? "Not counted" : "Not counted yet") : outcome ? `+${outcome.xp}` : null
+					}
+					ink={failed ? "text-ink-3" : "text-teal-2"}
+				/>
+			</Stats>
 			{byContrast.length > 1 && (
 				<div className="mt-8" data-testid="ear-gym-by-contrast">
 					<h2 className="q-sh">

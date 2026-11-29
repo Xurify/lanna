@@ -16,6 +16,7 @@ import {
 	createEarGymExercise,
 	EAR_GYM_ROUND,
 	earGymRound,
+	earGymXp,
 	functionalLoadWeightedScore,
 	getFunctionalWeight,
 	getPamContrastPriority,
@@ -346,6 +347,13 @@ describe("Ear Gym round", () => {
 
 	test("an empty pool gives no round", () => {
 		assert.deepEqual(earGymRound([], 1), []);
+	});
+
+	test("XP is two per pair heard right, and five more for a perfect round", () => {
+		assert.equal(earGymXp(0, EAR_GYM_ROUND), 0);
+		assert.equal(earGymXp(9, EAR_GYM_ROUND), 18);
+		assert.equal(earGymXp(EAR_GYM_ROUND, EAR_GYM_ROUND), 25);
+		assert.equal(earGymXp(0, 0), 0);
 	});
 });
 

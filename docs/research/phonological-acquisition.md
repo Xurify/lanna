@@ -70,7 +70,7 @@ Lanna translates these psycholinguistic principles into four concrete components
 
 3. **HVPT Minimal-Pair Ear Gym (`src/core/phonology.ts` & `components/phonology/ear-gym.tsx`):**
    - 2AFC auditory discrimination drills utilizing multi-voice TTS.
-   - Rounds of ten trials in the task frame the other practice screens use. Both words stay on screen in a fixed order; after each answer each word plays from its tile and the cue is shown under them. The "Ear-First" masking toggle was removed (2026-11-09): it hid both options, so a trial could only be guessed.
+   - Rounds of ten trials in the task frame the other practice screens use. Both words stay on screen in a fixed order; after each answer each word plays from its tile and the cue is shown under them. The "Ear-First" masking toggle was removed (2026-11-09): it hid both options, so a trial could only be guessed. A finished round earns XP (2 per pair heard right, 5 more for a perfect round; `earGymXp` in `src/core/phonology.ts`) and is logged as mode `ear-gym`, one rep per pair, so it shows in the day log (2026-11-29).
 
 4. **Actionable Articulatory Diagnostics (`components/speak/pron.tsx`):**
    - Replaces generic text in `PronWorkOn` with specific motor guidance badges.

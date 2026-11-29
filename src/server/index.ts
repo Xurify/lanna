@@ -71,6 +71,7 @@ export * from "./story-audio.ts";
 export * from "./read-import.ts";
 export * from "./catch-mistake.ts";
 export * from "./listen.ts";
+export * from "./ear-gym.ts";
 export * from "./speak.ts";
 export * from "./fluency.ts";
 export * from "./pronounce.ts";
