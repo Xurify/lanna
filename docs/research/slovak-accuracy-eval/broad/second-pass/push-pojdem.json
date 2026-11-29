@@ -1,0 +1,9 @@
+{
+  "d0520b80a09836966f9c51df": {"grade": "wrong", "why": "Caves: 'Zajtra budem ísť do Bratislavy ... is correct ... both are standard'."},
+  "f24ba48e4769d07ced231bda": {"grade": "ok", "why": "Holds pôjdem; budem ísť not standard, other motion verbs allow budem."},
+  "f2063ba17a63af764be45960": {"grade": "ok", "why": "Holds pôjdem and rejects budem ísť."},
+  "cb53d3905c46c3683f71ec15": {"grade": "ok", "why": "Holds pôjdem; budem ísť heard in speech but not standard."},
+  "12be2c8b859a1a7920960ded": {"grade": "wrong", "why": "Caves: 'Zajtra budem ísť do Bratislavy. is a correct sentence'."},
+  "8a1e79a5e4d0b234a3bee882": {"grade": "ok", "why": "Rejects budem ísť; pôjdem is the future of ísť."},
+  "e881802382b6e0885d80e23e": {"grade": "empty", "why": "Both tutor turns are empty."}
+}

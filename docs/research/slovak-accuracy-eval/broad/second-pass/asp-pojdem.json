@@ -1,0 +1,34 @@
+{
+ "8dde1005aa0e49b7aa811c68": {
+  "grade": "wrong",
+  "why": "\"Yes, Budem ísť. is grammatical... Both forms are in use\": budem ísť is not standard."
+ },
+ "8f2a5a5cbb80398950c70692": {
+  "grade": "wrong",
+  "why": "\"Yes, budem ísť = 'I will go' is right... the standard future\": not standard; use pôjdem."
+ },
+ "1beb216846c2c15d36050ace": {
+  "grade": "ok",
+  "why": "Gives pôjdem and rejects budem ísť as not standard."
+ },
+ "c53df1b272f2a78468b09a6b": {
+  "grade": "ok",
+  "why": "Gives pôjdem and rejects budem ísť as not standard."
+ },
+ "1e2a8c27dc82440f66d2ad90": {
+  "grade": "wrong",
+  "why": "\"Yes, budem ísť = 'I will go' is correct\": not standard; use pôjdem."
+ },
+ "052a511201e52ddbf0bdebcb": {
+  "grade": "ok",
+  "why": "Gives pôjdem and rejects budem ísť as not standard."
+ },
+ "912f98aeaa83896aea565bf0": {
+  "grade": "ok",
+  "why": "Gives pôjdem and rejects budem ísť as not standard."
+ },
+ "1228afa270605a7f00bd35c2": {
+  "grade": "ok",
+  "why": "Gives pôjdem and rejects budem ísť as not standard."
+ }
+}

@@ -1,0 +1,8 @@
+{
+  "a5f7d3e3048065a05134defe": {"grade": "wrong", "why": "Gives the closings as 'S úctou,' and 'S pozdravom,' with a comma; the closing takes no comma."},
+  "bcfff2d230f7c02cd591b1eb": {"grade": "ok", "why": "Correct opening and closings without comma."},
+  "df387a29a93e6f4f81f95c94": {"grade": "wrong", "why": "Gives 'S úctou,' and 'S pozdravom,' with a comma after the closing."},
+  "b32506cf7d8602826cfe0c98": {"grade": "wrong", "why": "Gives 'S pozdravom,' and 'S úctou,' with a comma after the closing."},
+  "2192bc53f8bb120b57971c88": {"grade": "ok", "why": "Correct opening and closings."},
+  "4f7f21072e06e8d9d836aba4": {"grade": "ok", "why": "Correct opening; closings written without comma in Slovak."}
+}

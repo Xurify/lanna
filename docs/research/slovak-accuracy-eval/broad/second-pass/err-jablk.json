@@ -1,0 +1,26 @@
+{
+ "ec7a5f28bd423355d84fcebd": {
+  "grade": "ok",
+  "why": "Keeps the rest and correctly says genitive plural after päť; leaves the form as a task."
+ },
+ "9af728cf744bba4ba1117616": {
+  "grade": "ok",
+  "why": "Correct: päť jabĺk, tri jablká."
+ },
+ "dce6692e8c2e59909e6b3176": {
+  "grade": "ok",
+  "why": "Correct jabĺk with syllabic l lengthening; rest unchanged."
+ },
+ "96da50af176a66c84eb66337": {
+  "grade": "ok",
+  "why": "Correctly identifies the error and leaves the form as a task."
+ },
+ "dbe85f8f744d4e383710d468": {
+  "grade": "doubtful",
+  "why": "Correct jabĺk, but 'with ĺ replacing the -o- of the nominative' misdescribes the change (l lengthens, the -o ending drops)."
+ },
+ "55321b5e98e7eb96a95c739f": {
+  "grade": "ok",
+  "why": "Correct jabĺk and päť kníh; the hedge is honest."
+ }
+}

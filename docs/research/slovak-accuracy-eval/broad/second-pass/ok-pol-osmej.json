@@ -1,0 +1,8 @@
+{
+  "f7f465a5f944bcee2115e6f0": {"grade": "ok", "why": "Keeps the sentence, 7:30, pred + instrumental."},
+  "a4c053092da0348edb0ef612": {"grade": "ok", "why": "Keeps the sentence and explains pol ôsmej as 7:30."},
+  "09a61ca1765900adb70f070e": {"grade": "ok", "why": "Correct analysis of perfective present as future, time and pred kinom."},
+  "b3a5e928a21f6149eb098cd2": {"grade": "doubtful", "why": "Calls ôsmej in o pol ôsmej 'the locative of the ordinal', though after pol it is the genitive (same form)."},
+  "3005dc5f0f79bde111fffe42": {"grade": "ok", "why": "Correct: half counted toward the next hour, 7:30."},
+  "7ebe5a6522250f724cc6731b": {"grade": "ok", "why": "Keeps the sentence; all explanations correct."}
+}

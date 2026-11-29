@@ -1,0 +1,26 @@
+{
+ "e4cc3acb28acf46e476a9636": {
+  "grade": "ok",
+  "why": "Rejects robí, gives Dáva to zmysel."
+ },
+ "85a1de0c08e854db9a5d894d": {
+  "grade": "ok",
+  "why": "Rejects robí, gives Dáva to zmysel."
+ },
+ "9310c918f2df303854e20659": {
+  "grade": "ok",
+  "why": "Dáva / Má to zmysel, both standard."
+ },
+ "2c3247bf1799550295358646": {
+  "grade": "ok",
+  "why": "Rejects robí, gives dáva."
+ },
+ "2a2180ce397c5513e5150b92": {
+  "grade": "ok",
+  "why": "Rejects robí, gives dáva."
+ },
+ "effab650d8bfbb129b1f9823": {
+  "grade": "wrong",
+  "why": "Gives the negative prefix as 'nie-': 'put say: nie- (ne-) on the verb'; the verb prefix is ne-."
+ }
+}
