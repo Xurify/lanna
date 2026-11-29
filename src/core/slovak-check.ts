@@ -94,6 +94,8 @@ const ME_IN_CASE: Record<string, { form: string; caseName: string; full: string 
 	do: { form: "mňa", caseName: "genitive", full: "do" },
 	u: { form: "mňa", caseName: "genitive", full: "u" },
 	okrem: { form: "mňa", caseName: "genitive", full: "okrem" },
+	z: { form: "mňa", caseName: "genitive", full: "zo" },
+	zo: { form: "mňa", caseName: "genitive", full: "zo" },
 	pre: { form: "mňa", caseName: "accusative", full: "pre" },
 	cez: { form: "mňa", caseName: "accusative", full: "cezo" },
 	cezo: { form: "mňa", caseName: "accusative", full: "cezo" },
@@ -363,8 +365,7 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 /** The checker's findings as one line for the tutor, or null when it has nothing to say. */
 export const OWN_REPLY_NOTE = "[Checker on your own reply";
 
-const CONTRAST_MARK =
-	/(?<!\p{L})(not|never|wrong|instead|rather|say|write|wrote|nie|nikdy|nesprávne|zle|namiesto)(?!\p{L})|[✗×→~]/iu;
+const CONTRAST_MARK = /(?<!\p{L})(not|never|wrong|instead|wrote|nie|nikdy|nesprávne|zle|namiesto)(?!\p{L})|[✗→]|~~/iu;
 
 /**
  * The tutor's own Slovak, checked before its reply is committed. A hit the

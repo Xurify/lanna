@@ -176,6 +176,11 @@ describe("the Slovak checker", () => {
 		const reply = 'Bezo mňa = "without me". The same happens with mnou: bezo mnou = "without me".';
 		assert.match(ownReplyNote(reply, "How do I say without me?")!, /bezo mnou → bezo mňa/);
 		assert.equal(ownReplyNote("Not *bezo mnou*: say *bezo mňa*.", "?"), null);
+		assert.match(
+			ownReplyNote("You can say `say: bezo mňa` or `say: bezo mnou` (without me).", "?")!,
+			/bezo mnou → bezo mňa/,
+			"the say: tag and a plain 'or' mark nothing wrong",
+		);
 	});
 
 	it("knows the one case a preposition takes with ja", () => {
@@ -185,6 +190,7 @@ describe("the Slovak checker", () => {
 		assert.deepEqual(fixes("Poď so mňa."), ["preposition-case: so mnou"]);
 		assert.deepEqual(fixes("To je pre mne."), ["preposition-case: pre mňa"]);
 		assert.deepEqual(fixes("Príď ku mňa."), ["preposition-case: ku mne"]);
+		assert.deepEqual(fixes("Ide zo mnou strach."), ["preposition-case: zo mňa"]);
 		for (const ok of [
 			"Odišli bezo mňa.",
 			"Poď so mnou.",
