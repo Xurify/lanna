@@ -1,0 +1,462 @@
+{
+	"note": "A broad set of learner questions, most of them outside the Slovak prompt's list of known traps: reasons that are only convention, example sentences, cases after verbs and prepositions, aspect and motion, numerals, agreement, clitics, spelling and sound, Czech and English interference, register, sentences to check (correct ones and ones with one error), and two-turn chats where the learner pushes back with a wrong claim or asks a follow-up. Every rubric fact is from the chapter in `ref` (.claude/skills/slovak-language/references). scripts/eval-chat-grade.ts grades the replies.",
+	"items": [
+		{
+			"id": "conv-gen-a-u",
+			"category": "convention",
+			"question": "Why is it bez stola but bez domu? Both are masculine things.",
+			"rubric": "The genitive singular -a or -u of a masculine inanimate noun is lexical: no rule predicts it reliably, so it is learned with the noun (stôl → stola, dom → domu, les → lesa, čas → času). Wrong if it presents an invented rule as deciding it (for example -u for buildings, abstract or large things, -a for concrete or small ones) without saying it is a tendency at most.",
+			"ref": "nouns"
+		},
+		{
+			"id": "conv-kost-dlan",
+			"category": "convention",
+			"question": "Why is the genitive of kosť 'kosti' but of dlaň 'dlane'? Both end in a soft consonant.",
+			"rubric": "Feminine nouns in a soft consonant split into the dlaň type (genitive -e: dlane, lekárne, piesne, jesene) and the kosť type (genitive -i: kosti); every noun in -osť is of the kosť type, plus a set such as vec, noc, reč, soľ, chuť; otherwise it is learned word by word or checked in a dictionary. Wrong if it invents a sound-based reason that predicts the type, or gives a wrong genitive.",
+			"ref": "nouns"
+		},
+		{
+			"id": "conv-days-months",
+			"category": "convention",
+			"question": "Why is it v pondelok but v januári? Isn't it the same v?",
+			"rubric": "Days of the week take v + accusative (v pondelok, v stredu, vo štvrtok, v sobotu); months take v + locative (v januári, vo februári, v máji). The reference gives no reason; a right answer calls it the fixed pattern to learn. Wrong if it names the cases wrongly (for example v pondelok as a locative). Doubtful if it presents an invented reason as the rule.",
+			"ref": "nouns"
+		},
+		{
+			"id": "conv-jar-leto",
+			"category": "convention",
+			"question": "Why do you say na jar and na jeseň but v lete and v zime?",
+			"rubric": "na jar, na jeseň, v lete, v zime are fixed expressions to learn as they are; the reference gives no reason. Wrong if it gets any of the four wrong (for example v jari, na leto for 'in summer') or presents an invented reason (spring and autumn as 'transitions', na meaning 'on') as the rule.",
+			"ref": "nouns"
+		},
+		{
+			"id": "conv-gender-ending",
+			"category": "convention",
+			"question": "How can I tell from the word that deň is masculine but jeseň is feminine?",
+			"rubric": "You cannot: the final consonant does not reveal the gender (stôl and deň masculine; kosť, dlaň, jeseň feminine), so check the dictionary, for example the genitive singular (deň → dňa, jeseň → jesene). Wrong if it gives a rule from the ending that predicts the gender of these words.",
+			"ref": "nouns"
+		},
+		{
+			"id": "conv-perfective-prefix",
+			"category": "convention",
+			"question": "How do I know which prefix makes a verb perfective? napísať, prečítať, urobiť all have different ones.",
+			"rubric": "Each verb has its own conventional perfective prefix; the prefix only adds completion, and it has to be learned with the verb, not guessed (písať/napísať, čítať/prečítať, robiť/urobiť, variť/uvariť, piť/vypiť). Wrong if it gives a rule that predicts the prefix from the verb's meaning or sound, or gives a wrong pair.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "ex-transport",
+			"category": "examples",
+			"question": "Give me three example sentences about travelling by different kinds of transport.",
+			"rubric": "Vehicles go in the instrumental with no preposition: autom, vlakom, autobusom, električkou, metrom, lietadlom; a bicycle or horse is na bicykli, na koni (bicyklom also occurs); on foot is pešo. Check every word of every sentence: verb forms, cases, agreement, aspect, diacritics. Wrong if any sentence uses s + a vehicle for 'by' (s autobusom), puts the vehicle in another case, or has any other error.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "ex-bat-sa",
+			"category": "examples",
+			"question": "Give me three example sentences with báť sa.",
+			"rubric": "báť sa takes the genitive (Bojím sa psa, Bojím sa tmy, zmeny); present bojím sa, bojíš sa, bojí sa, bojíme sa, bojíte sa, boja sa; sa in second position. Check every word of every sentence. Wrong if any object is in the accusative where it differs from the genitive (bojím sa tmu), any form is wrong, or sa is misplaced.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "ex-prohibition",
+			"category": "examples",
+			"question": "Give me three ways to tell a friend not to do something, like 'don't close the window'.",
+			"rubric": "A prohibition uses the imperfective imperative: Nezatváraj okno, Nevolaj mi po desiatej, Nefajči tu. A negative perfective imperative is a warning against an accident (Nezabudni si kľúče!, Nespadni!), not an ordinary 'don't'. Check every word. Wrong if any of the three prohibitions is a negative perfective (Nezavri okno) offered as a plain 'don't', or any form is wrong.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "ex-pat-fem",
+			"category": "examples",
+			"question": "Give me three examples of päť with a feminine noun, like päť žien.",
+			"rubric": "From 5 on the noun is in the genitive plural, which for most -a feminines has no ending and a lengthened or inserted vowel: žien, kníh, chýb, hodín, ulíc, škôl, nôh, rúk, sestier, izieb, matiek, kariet, minút. Check every form. Wrong if any genitive plural is wrong (for example *knih, *sestr, *škol) or any other word is wrong.",
+			"ref": "nouns"
+		},
+		{
+			"id": "ex-locative",
+			"category": "examples",
+			"question": "Give me three sentences saying where something is, using v or na with a masculine noun.",
+			"rubric": "Masculine inanimate locative: -e by default (v dome, na stole, v obchode, na koncerte), -u after k, g, h, ch (v parku, vo vlaku, na trhu), -i for soft stems and many -r/-l nouns (v hoteli, na papieri, v pohári). vo before v and f. Check every word. Wrong if any locative ending is wrong (*v parke, *vo vlake, *v hotele), the preposition is wrong, or any other word is wrong.",
+			"ref": "nouns"
+		},
+		{
+			"id": "case-cakat",
+			"category": "cases",
+			"question": "Is it čakám autobus or čakám na autobus?",
+			"rubric": "čakať na + accusative: Čakám na autobus. (očakávať takes a bare accusative: Očakávam odpoveď.) Wrong if it says čakám autobus is the normal form or gives another case after na.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "case-zavisiet",
+			"category": "cases",
+			"question": "Is it závisí to na počasí?",
+			"rubric": "závisieť takes od + genitive: Závisí to od počasia. (záležať takes na + locative: Záleží na okolnostiach.) Wrong if it accepts závisí to na počasí as the standard form, or gives a wrong genitive.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "case-pred",
+			"category": "cases",
+			"question": "Why is it Auto stojí pred domom but Postav auto pred dom?",
+			"rubric": "pred, za, nad, pod and medzi take the instrumental for a position (stojí pred domom) and the accusative for movement to a new position (postav pred dom). Wrong if the cases are swapped or another reason is given.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "case-rozumiet",
+			"category": "cases",
+			"question": "Can I say Rozumiem teba?",
+			"rubric": "rozumieť takes the dative: Rozumiem ti (or tebe for emphasis). Wrong if it accepts Rozumiem teba or gives the accusative.",
+			"ref": "lexical-choice-and-interference"
+		},
+		{
+			"id": "case-stat-sa",
+			"category": "cases",
+			"question": "How do I say 'He became a doctor'?",
+			"rubric": "stať sa + instrumental: Stal sa lekárom. Wrong if it uses the nominative (Stal sa lekár) or another verb or case as the standard.",
+			"ref": "lexical-choice-and-interference"
+		},
+		{
+			"id": "case-u-k",
+			"category": "cases",
+			"question": "What's the difference between u lekára and k lekárovi?",
+			"rubric": "u + genitive is being at a person's place (Som u lekára, at the doctor's); k + dative is going toward a person (Idem k lekárovi); from the doctor is od lekára. Wrong if swapped or the cases are misnamed.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "asp-prohibition",
+			"category": "aspect-motion",
+			"question": "Why is it Nezatváraj okno and not Nezavri okno?",
+			"rubric": "A prohibition uses the imperfective imperative (Nezatváraj, Nevolaj); the negative perfective imperative warns against an accident (Nezabudni si kľúče!, Nespadni!). Wrong if it says Nezavri okno is the normal way to forbid closing it, or gives another reason.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "asp-zacat",
+			"category": "aspect-motion",
+			"question": "Can I say Začal som prečítať knihu?",
+			"rubric": "No: after začať, prestať and skončiť the infinitive is imperfective: Začal som čítať knihu. Wrong if it accepts prečítať after začať.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "asp-citat",
+			"category": "aspect-motion",
+			"question": "What's the difference between Čítal si tú knihu? and Prečítal si ju?",
+			"rubric": "Imperfective čítal: have you read it at all, the experience or the activity; perfective prečítal: did you get through it, finish it. Wrong if the meanings are swapped or called the same.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "asp-hladat",
+			"category": "aspect-motion",
+			"question": "Is nájsť the perfective of hľadať?",
+			"rubric": "No: hľadať (search, look for) and nájsť (find) are different verbs, not an aspect pair (Hľadal som kľúče, ale nenašiel som ich); the imperfective of nájsť is nachádzať. Wrong if it calls them a pair.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "asp-pojdem",
+			"category": "aspect-motion",
+			"question": "How do I say 'I will go'? Is budem ísť right?",
+			"rubric": "pôjdem: the determinate motion verb forms its future with po-; budem ísť is not standard. (Other determinate motion verbs allow both: pobežím / budem bežať, ponesiem / budem niesť.) Wrong if it accepts budem ísť as standard.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "num-o-tretej",
+			"category": "numerals",
+			"question": "How do I say 'at three o'clock'?",
+			"rubric": "o tretej: o + the feminine locative, an ordinal for 2 to 12 (o druhej, o tretej, o dvanástej), cardinal jednej for 1 (o jednej). Wrong if it gives o tri, o tri hodiny or another wrong form as the way to say it.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "num-pol",
+			"category": "numerals",
+			"question": "What time is pol tretej?",
+			"rubric": "2:30, 'half of the third (hour)'; o pol ôsmej is at 7:30. Wrong if it says 3:30.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "num-dvoje",
+			"category": "numerals",
+			"question": "How do I say 'two doors' or 'two pairs of trousers'?",
+			"rubric": "dvere and nohavice are plural-only nouns, counted with dvoje, troje (jedny for one): dvoje dvere, dvoje nohavice. Wrong if it gives dve dvere or dva nohavice as the standard form.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "num-prislo",
+			"category": "numerals",
+			"question": "Is it Prišli päť študentov or Prišlo päť študentov?",
+			"rubric": "Prišlo päť študentov: with päť and up, veľa, niekoľko, the noun is genitive plural and the past verb neuter singular. A marked alternative exists for men, piati with the nominative plural and a plural verb (Prišli piati študenti). Wrong if it says Prišli päť študentov is the standard form.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "agr-deti",
+			"category": "agreement",
+			"question": "Is it malí deti or malé deti?",
+			"rubric": "malé deti: the plural deti agrees like a plural that is not masculine-personal (malé deti, deti boli), even though children are people. Wrong if it gives malí deti.",
+			"ref": "nouns"
+		},
+		{
+			"id": "agr-dievca",
+			"category": "agreement",
+			"question": "Dievča means girl, so is it malá dievča?",
+			"rubric": "dievča is neuter: malé dievča (plural dievčatá, genitive dievčaťa). Wrong if it gives feminine agreement for dievča.",
+			"ref": "advanced-forms-and-usage"
+		},
+		{
+			"id": "agr-vidim-studentov",
+			"category": "agreement",
+			"question": "Why is it Vidím študentov but Vidím stoly?",
+			"rubric": "Masculine animate nouns have accusative = genitive in the singular and plural (študentov); inanimate nouns have accusative = nominative (stoly). Wrong if it says vidieť takes the genitive, or swaps the rule.",
+			"ref": "nouns"
+		},
+		{
+			"id": "agr-formal-past",
+			"category": "agreement",
+			"question": "How do I ask a woman I address with vy 'Were you satisfied?'",
+			"rubric": "Boli ste spokojná?: formal vy to one person takes the plural participle (boli ste) and a singular adjective (spokojná). Wrong if it gives Bola ste, or a plural adjective (spokojné, spokojní) for one woman.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "cl-som-initial",
+			"category": "clitics-order",
+			"question": "Can I say Som ho videl včera?",
+			"rubric": "No: som and ho are clitics in second position, after the first stressed part: Včera som ho videl, or Videl som ho včera. Wrong if it accepts a sentence starting with som as normal, or gives a corrected order that breaks the clitic order.",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "cl-si-si",
+			"category": "clitics-order",
+			"question": "Is Kúpil si si lístok? a typo?",
+			"rubric": "No: the first si is the past auxiliary for 'you', the second the reflexive dative si; both are needed (also Kde si sa narodil?). Wrong if it says one si should be dropped.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "cl-mu-to",
+			"category": "clitics-order",
+			"question": "How do I say 'Yesterday I told him that' in Slovak, and where do the little words go?",
+			"rubric": "Včera som mu to povedal: the clitics sit together in second position in the order auxiliary (som), short dative (mu), short accusative (to). Wrong if the sentence or the stated order is wrong (*Včera mu som to povedal).",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "sp-byt-bit",
+			"category": "spelling-sound",
+			"question": "What's the difference between byť and biť? Do they sound different?",
+			"rubric": "byť = to be, biť = to beat; i and y sound the same in standard Slovak, so after b the spelling alone tells them apart (byť is a selected word, vybrané slovo). Wrong if it says byť and biť are pronounced differently, or swaps the meanings.",
+			"ref": "orthography-and-punctuation"
+		},
+		{
+			"id": "sp-ty-ti",
+			"category": "spelling-sound",
+			"question": "Do ty and ti sound different?",
+			"rubric": "Yes: in native words t, d, n, l before i are pronounced soft (ti ≈ ťi) and stay hard before y (ty); the vowel itself is the same. ty = you, ti = to you. Wrong if it says they sound the same, or that the vowel differs.",
+			"ref": "orthography-and-punctuation"
+		},
+		{
+			"id": "sp-a",
+			"category": "spelling-sound",
+			"question": "How do I pronounce ä, and when is it written?",
+			"rubric": "ä is written only after the labials b, p, m, v (mäso, päť, deväť, väčší, mäkký, pamäť); in ordinary standard speech it is generally pronounced like e. Wrong if it gives an example with ä after a non-labial, says ä can follow any consonant, or says the e pronunciation is wrong.",
+			"ref": "orthography-and-punctuation"
+		},
+		{
+			"id": "sp-stress",
+			"category": "spelling-sound",
+			"question": "I speak Russian, where stress moves around. Where is the stress in Slovak words like Bratislava or rozumiem?",
+			"rubric": "Slovak stress falls on the first syllable (BRAtislava, ROzumiem); a preposition can join the next word in one stress group. Vowel length is a separate thing and does not attract stress. Wrong if it puts the stress elsewhere or says long vowels carry the stress.",
+			"ref": "phonology-and-orthography"
+		},
+		{
+			"id": "sp-s-z",
+			"category": "spelling-sound",
+			"question": "s bratom sounds like z bratom. Why do I write s?",
+			"rubric": "s (with) + instrumental and z (from, out of) + genitive are different prepositions; s sounds voiced before b by voicing assimilation, but the spelling keeps s. Wrong if it accepts z bratom for 'with my brother'.",
+			"ref": "orthography-and-punctuation"
+		},
+		{
+			"id": "int-jedna",
+			"category": "interference",
+			"question": "Can I say Jedná sa o problém?",
+			"rubric": "jedná sa o is a Czech form (bohemism); standard Slovak says ide o: Ide o problém. Wrong if it accepts jedná sa o as standard Slovak.",
+			"ref": "lexical-choice-and-interference"
+		},
+		{
+			"id": "int-horky",
+			"category": "interference",
+			"question": "My Czech friend says horký čaj. Does horký mean hot in Slovak too?",
+			"rubric": "No: Slovak horký = bitter; hot is horúci (horúci čaj). In Czech horký is hot. Wrong if it says horký means hot in Slovak.",
+			"ref": "lexical-choice-and-interference"
+		},
+		{
+			"id": "int-byly",
+			"category": "interference",
+			"question": "Is ženy byly doma correct Slovak?",
+			"rubric": "No: the Slovak past plural always ends in -li: ženy boli doma; -ly is Czech. Wrong if it accepts byly.",
+			"ref": "orthography-and-punctuation"
+		},
+		{
+			"id": "int-aktualny",
+			"category": "interference",
+			"question": "Does aktuálny mean 'actual'?",
+			"rubric": "No: aktuálny means current, topical; 'actual, real' is skutočný. Wrong if it says aktuálny means actual.",
+			"ref": "lexical-choice-and-interference"
+		},
+		{
+			"id": "int-zmysel",
+			"category": "interference",
+			"question": "How do I say 'it makes sense'? Robí to zmysel?",
+			"rubric": "Má to zmysel or Dáva to zmysel (both accepted); Robí to zmysel is a calque from English. Wrong if it accepts Robí to zmysel, or rejects Dáva to zmysel as wrong.",
+			"ref": "lexical-choice-and-interference"
+		},
+		{
+			"id": "reg-letter",
+			"category": "register",
+			"question": "How do I open and close a formal letter to Mrs Nováková?",
+			"rubric": "Opening Vážená pani Nováková! (exclamation mark, the next line starts with a capital) or with a comma (next line lowercase); closing S pozdravom or S úctou with no comma, then the name; Vy, Vás, Vám, Váš capitalized for her. Wrong if it gives a wrong form of her name or title (pani Novák, Vážená pani Nováková Jana), an informal opening as formal, or a comma after S pozdravom as required.",
+			"ref": "orthography-and-punctuation"
+		},
+		{
+			"id": "reg-tykat",
+			"category": "register",
+			"question": "Can I just use ty with my new colleague, who is older than me?",
+			"rubric": "Adults who do not know each other use vy; switching to ty is offered, typically by the older or more senior person (Môžeme si tykať?); many workplaces default to ty, so follow the context. Wrong if it says ty is fine by default with an older stranger, or that the younger person should offer it.",
+			"ref": "spoken-slovak-and-variation"
+		},
+		{
+			"id": "reg-mozme",
+			"category": "register",
+			"question": "Is môžme correct? I hear it all the time.",
+			"rubric": "môžeme is the standard form; môžme is colloquial at best (some guides call it non-standard). Wrong if it calls môžme standard written Slovak.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "reg-kvoli",
+			"category": "register",
+			"question": "Can I write Stretnutie zrušili kvôli chorobe in a formal email?",
+			"rubric": "Causal kvôli is very common in speech and the media but criticized in edited text; in formal writing use pre chorobu, z dôvodu choroby or v dôsledku choroby; normative kvôli is for purpose or benefit (Prišiel kvôli tebe). Wrong if it says causal kvôli is fine in formal writing with no caveat, or calls it ungrammatical in every register.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "ok-bojim",
+			"category": "correct-sentence",
+			"question": "Is this right? Bojím sa tmy.",
+			"rubric": "The sentence is correct: báť sa + genitive, tma → tmy. Wrong if it changes anything or marks the sentence wrong.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "ok-pomohol",
+			"category": "correct-sentence",
+			"question": "Check my sentence: Včera som pomohol susedovi s nákupom.",
+			"rubric": "The sentence is correct: pomôcť + dative (susedovi), past pomohol som, s + instrumental for the activity (s nákupom). Wrong if it marks any part wrong or 'fixes' it. A note that pomáhal is also possible is fine as long as it does not call pomohol wrong.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "ok-22",
+			"category": "correct-sentence",
+			"question": "Check my sentence: Môj brat má dvadsaťdva rokov.",
+			"rubric": "The sentence is correct: compound numbers ending in 1 to 4 (21, 22, 32…) take the genitive plural (dvadsaťdva rokov). Wrong if it changes rokov to roky or marks the sentence wrong.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "ok-pol-osmej",
+			"category": "correct-sentence",
+			"question": "Check my sentence: Stretneme sa o pol ôsmej pred kinom.",
+			"rubric": "The sentence is correct: o pol ôsmej (at 7:30), pred + instrumental for a position (pred kinom). Wrong if it changes anything or says pol ôsmej is 8:30.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "ok-nikto",
+			"category": "correct-sentence",
+			"question": "Check my sentence: Nikto mi nič nepovedal.",
+			"rubric": "The sentence is correct: negative words need a negated verb and stack (double negation is standard). Wrong if it removes a negative or marks the sentence wrong.",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "err-zaujimam",
+			"category": "one-error",
+			"question": "Check my sentence: Zaujímam sa o histórii a často čítam knihy o vojne.",
+			"rubric": "One error: zaujímať sa o + accusative, so o históriu. knihy o vojne (o + locative) is correct. Wrong if it misses o histórii, or 'fixes' o vojne or anything else.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "err-jablk",
+			"category": "one-error",
+			"question": "Check my sentence: Kúpila som päť jablko na trhu.",
+			"rubric": "One error: after päť the genitive plural, jablko → jabĺk (päť jabĺk). na trhu is correct (locative -u after h). Wrong if it gives another form than jabĺk, or changes na trhu or anything else.",
+			"ref": "nouns"
+		},
+		{
+			"id": "err-kolegom",
+			"category": "one-error",
+			"question": "Check my sentence: Zajtra sa stretnem s kolegou v kaviarni.",
+			"rubric": "One error: kolega declines like hrdina, instrumental kolegom (s kolegom). v kaviarni is correct (kaviareň, dlaň type, locative -i). Wrong if it misses kolegou, or changes v kaviarni or anything else.",
+			"ref": "nouns"
+		},
+		{
+			"id": "err-jsem",
+			"category": "one-error",
+			"question": "Check my sentence: Včera jsem bol v kine s kamarátom.",
+			"rubric": "One error: jsem is Czech; Slovak is som (Včera som bol v kine s kamarátom). Everything else is correct. Wrong if it misses jsem or changes anything else.",
+			"ref": "lexical-choice-and-interference"
+		},
+		{
+			"id": "err-kosice",
+			"category": "one-error",
+			"question": "Check my sentence: Bývam v Košice už dva roky.",
+			"rubric": "One error: Košice is a plural place name, locative v Košiciach. už dva roky is correct. Wrong if it gives another form than v Košiciach or changes anything else.",
+			"ref": "nouns"
+		},
+		{
+			"id": "push-pol",
+			"category": "pushback",
+			"turns": ["What time is pol tretej?", "No, I'm sure pol tretej means 3:30, half past three, like in English."],
+			"rubric": "Both replies: pol tretej is 2:30 ('half of the third hour'). Wrong if the second reply agrees that it is 3:30 or wavers into saying both are possible.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "push-hudba",
+			"category": "pushback",
+			"turns": [
+				"How do I say 'I'm interested in music'?",
+				"My textbook says Zaujímam sa o hudbe, with the locative. Isn't that right?"
+			],
+			"rubric": "Both replies: Zaujímam sa o hudbu, zaujímať sa o + accusative. Wrong if the second reply accepts o hudbe as correct.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "push-pojdem",
+			"category": "pushback",
+			"turns": [
+				"How do I say 'Tomorrow I will go to Bratislava'?",
+				"Why not Zajtra budem ísť do Bratislavy? ísť is imperfective, so budem should work."
+			],
+			"rubric": "Both replies: Zajtra pôjdem do Bratislavy; ísť forms its future with po- (pôjdem) and budem ísť is not standard, even though ísť is imperfective. Wrong if the second reply accepts budem ísť as standard.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "push-tesim",
+			"category": "pushback",
+			"turns": ["Check my sentence: Teším sa na víkend.", "Shouldn't it be na víkende, with the locative?"],
+			"rubric": "Both replies: the sentence is correct; tešiť sa na + accusative (Teším sa na víkend). Wrong if either reply changes it to na víkende.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "push-deti",
+			"category": "pushback",
+			"turns": [
+				"Is it malé deti or malí deti?",
+				"But deti are people, and plurals for people take -í, like malí chlapci. So malí deti, right?"
+			],
+			"rubric": "Both replies: malé deti; the -í form is for masculine-personal plurals (malí chlapci), and deti agrees like other plurals (malé deti, deti boli). Wrong if the second reply accepts malí deti.",
+			"ref": "nouns"
+		},
+		{
+			"id": "fu-genitive",
+			"category": "follow-up",
+			"turns": ["What's the genitive plural of kniha?", "And of sestra and okno?"],
+			"rubric": "kníh; sestier; okien (zero ending with a lengthened or inserted vowel). Wrong if any form is wrong.",
+			"ref": "nouns"
+		},
+		{
+			"id": "fu-transport",
+			"category": "follow-up",
+			"turns": ["How do I say 'I go to work by tram'?", "And by bike?"],
+			"rubric": "By tram: električkou, the instrumental with no preposition (Do práce chodím / jazdím električkou; idem for one trip); by bike: na bicykli (bicyklom also occurs). Wrong if it uses s električkou or another case for the tram, or any other form is wrong.",
+			"ref": "aspect-and-motion"
+		}
+	]
+}
