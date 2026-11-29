@@ -112,6 +112,7 @@ describe("the Slovak checker", () => {
 			"Hovorili o mne.",
 			"Sadni si vedľa mňa.",
 			"Pod stolom je pes.",
+			"Bol som v. Mne sa to páči.",
 		])
 			assert.deepEqual(rules(ok), [], ok);
 	});
@@ -121,8 +122,20 @@ describe("the Slovak checker", () => {
 		assert.deepEqual(fixes("Baví mi to."), ["Baví ma"]);
 		assert.deepEqual(fixes("To mi nebaví."), ["ma nebaví"]);
 		assert.deepEqual(fixes("Zaujíma ti história?"), ["Zaujíma ťa"]);
-		assert.deepEqual(fixes("Mi to mrzí."), ["Ma to mrzí"]);
-		for (const ok of ["Baví ma to.", "Zaujíma ťa to?", "Páči sa mi to.", "Chutí mi.", "Teší ma.", "Mrzí ho to."])
+		assert.deepEqual(fixes("Mi to mrzí."), ["Mrzí ma to"], "the fix never opens the clause with a clitic");
+		assert.deepEqual(fixes("Ale mi nebaví."), ["ma nebaví"]);
+		for (const ok of [
+			"Baví ma to.",
+			"Zaujíma ťa to?",
+			"Páči sa mi to.",
+			"Chutí mi.",
+			"Teší ma.",
+			"Mrzí ho to.",
+			"Povedz mi, baví ťa to?",
+			"Prepáč mi, mrzí ma to.",
+			"Dal mi to, teší ma to.",
+			"Povedz mi baví ťa to?",
+		])
 			assert.deepEqual(rules(ok), [], ok);
 	});
 

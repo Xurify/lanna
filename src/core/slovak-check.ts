@@ -96,6 +96,7 @@ const EXPERIENCER = new Set(
 		.flatMap((w) => [w, `ne${w}`]),
 );
 const ACCUSATIVE_OF: Record<string, string> = { mi: "ma", ti: "ťa" };
+const ACCUSATIVE_CLITICS = new Set(["ma", "ťa", "ho", "ju", "nás", "vás", "ich"]);
 
 /** Plural-only nouns ("hodinky" is left out: it is also the plural of "hodinka"). */
 const PLURAL_ONLY = new Set(["dvere", "nohavice", "okuliare", "nožnice", "rifle", "džínsy"]);
@@ -161,8 +162,14 @@ function capitalized(word: string, like: string): string {
 
 export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 	const clean = text.normalize("NFC");
-	const words = [...clean.matchAll(WORD)].map((m) => m[0]);
+	const matches = [...clean.matchAll(WORD)];
+	const words = matches.map((m) => m[0]);
 	const lower = words.map((w) => w.toLocaleLowerCase("sk"));
+	const gapAfter = matches.map((m, i) =>
+		clean.slice(m.index + m[0].length, i + 1 < matches.length ? matches[i + 1]!.index : clean.length),
+	);
+	const joined = (i: number) => /^\s+$/u.test(gapAfter[i] ?? "");
+	const opensClause = (i: number) => i === 0 || /[.!?;:,–—]/u.test(gapAfter[i - 1]!);
 	const issues: SlovakIssue[] = [];
 
 	for (let i = 0; i < words.length - 1; i++) {
@@ -179,7 +186,7 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 
 	for (let i = 0; i < words.length - 1; i++) {
 		const full = VOCALIZE_BEFORE_ME[lower[i]!];
-		if (full && ME.has(lower[i + 1]!))
+		if (full && joined(i) && ME.has(lower[i + 1]!))
 			issues.push({
 				rule: "vocalized-preposition",
 				found: `${words[i]} ${words[i + 1]}`,
@@ -192,23 +199,32 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 		const pronoun = ACCUSATIVE_OF[lower[i + 1]!] ? i + 1 : ACCUSATIVE_OF[lower[i]!] ? i : -1;
 		if (pronoun < 0) continue;
 		let verb = pronoun === i ? i + 1 : i;
-		if (pronoun === i && lower[verb] === "to") verb++;
+		if (pronoun === i && lower[verb] === "to" && joined(i)) verb++;
+		const first = Math.min(pronoun, verb);
+		const last = Math.max(pronoun, verb);
 		if (!EXPERIENCER.has(lower[verb] ?? "")) continue;
+		let together = true;
+		for (let k = first; k < last; k++) together &&= joined(k);
+		if (!together) continue;
+		const hasObject = [verb - 1, verb + 1].some((k) => k !== pronoun && ACCUSATIVE_CLITICS.has(lower[k] ?? ""));
+		if (hasObject) continue;
 		const accusative = ACCUSATIVE_OF[lower[pronoun]!]!;
+		const span = words.slice(first, last + 1);
+		const fix =
+			pronoun === first && opensClause(first)
+				? [capitalized(lower[verb]!, words[first]!), accusative, ...span.slice(1, -1)].join(" ")
+				: span.map((w, k) => (first + k === pronoun ? capitalized(accusative, w) : w)).join(" ");
 		issues.push({
 			rule: "experiencer-case",
-			found: words.slice(Math.min(pronoun, verb), Math.max(pronoun, verb) + 1).join(" "),
-			fix: words
-				.slice(Math.min(pronoun, verb), Math.max(pronoun, verb) + 1)
-				.map((w, k) => (Math.min(pronoun, verb) + k === pronoun ? capitalized(accusative, w) : w))
-				.join(" "),
+			found: span.join(" "),
+			fix,
 			why: `"${lower[verb]}" takes the person in the accusative: "${accusative}", as in "Baví ma to.", never "${lower[pronoun]}".`,
 		});
 	}
 
 	for (let i = 0; i < words.length - 1; i++) {
 		const collective = COLLECTIVE[lower[i]!];
-		if (!collective || !PLURAL_ONLY.has(lower[i + 1]!)) continue;
+		if (!collective || !joined(i) || !PLURAL_ONLY.has(lower[i + 1]!)) continue;
 		issues.push({
 			rule: "plural-only-numeral",
 			found: `${words[i]} ${words[i + 1]}`,
