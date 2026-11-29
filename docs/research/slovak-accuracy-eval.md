@@ -204,6 +204,8 @@ Grading: Claude Opus with the rubric, the item's chapter and the instructions in
 | Haiku high | 27 (14%) | 5 | 0 | $0.0020 | 12.3 s |
 | Sonnet medium | 7 (4%) | 21 | 0 | $0.0244 | 10.9 s |
 
+Does the grader do better with the whole skill? A second pass graded all 576 answers again with the same instructions plus `SKILL.md` read first. 33 verdicts (6%) changed, and none of the eight graders named a verdict that `SKILL.md` decided rather than a chapter: the trap list's entries such as _jedná sa_ are already in the chapters. Wrong counts with the skill: Haiku medium 28, Haiku high 21, Sonnet 7. The changes are grader noise at the ok / doubtful / wrong borders. Of the 12 that cross to or from wrong, the second pass was laxer on several answers that rest on knowledge outside the chapters (_budu jít_, _sina_ / _teie_, _dievka_, an Estonian bridge) and on clause-initial _som_ called emphatic, and stricter on a few others (_so mnou_, _sestier_ called irregular). The headline holds either way: hľadať / nájsť, _jedná sa o_, _si si_, _dvoje dvere_, the letter comma and the _ty_ / _ti_ and _y_ / _i_ sounds were graded wrong in both passes; clause-initial _som_ (3 answers), _budem ísť_ (1) and the stress on a joined preposition (1) moved to doubtful or ok. Haiku makes about four times Sonnet's errors. A single grading pass is good to about ±6 wrong verdicts per config.
+
 Wrong / doubtful by kind (answers per config in the second column):
 
 | Kind | Answers | Haiku medium | Haiku high | Sonnet medium |
