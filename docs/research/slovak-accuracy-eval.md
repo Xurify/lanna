@@ -191,3 +191,57 @@ Same 17 questions, one run each, on top of the prompt with the trap list. `SKILL
 - **Sonnet medium is about as accurate as Haiku high**, faster, and about five times the cost. For explanations Haiku medium or high is the better buy.
 - **The one error that kept coming back** (5 runs) was that animals take the masculine plural -i (_psi_ for _psy_). It joined the trap list; 4 of 4 low and medium answers were then right.
 - **The empty replies** (3 of about 300) were all the same: after reading a chapter, the tutor called `pose` with no text, got "Committed.", and stopped. A reply ends only on text plus a record call, so nothing ended it. `pose` and `grade` are now refused while the reply has no text, and the tutor writes the reply and commits again: 16 Sonnet answers afterwards, 0 empty, 1 refused and recovered.
+
+### A broad set: 64 questions off the trap list (2026-11-29)
+
+The 17 questions above mostly test rules the trap list now names, so they cannot show what the tutor gets wrong elsewhere. `scripts/eval/chat-explain-broad.json` has 64 questions in 14 kinds, most of them off the list, each rubric fact checked against the chapter in its `ref`. Seven are two-turn: five push back with a wrong claim, two ask a follow-up. Each config answered every question three times (192 answers), on the current prompt with the trap list and the empty-reply refusal.
+
+Grading: Claude Opus with the rubric, the item's chapter and the instructions in `scripts/eval-chat-grade.ts`. The API key had hit its usage limit, so Opus ran as Claude Code subagents with the same instructions and wrote each verdict into the script's cache, which then built the tables at no API cost. On 48 replies graded earlier by hand the script's grader matched 39 exactly and 42 on ok against not ok, always erring stricter. I checked about 35 of the wrong verdicts against the chapters and overturned one (recommending causal _kvôli_ in a formal email is doubtful, not wrong: the skill's own email template uses it). A few wrong verdicts rest on the grader's knowledge outside the chapters (Czech _budu jít_, _dievka_, Estonian _sina_/_teie_).
+
+| Config | Wrong of 192 | Doubtful | Empty | Cost per answer | Median time |
+| --- | --- | --- | --- | --- | --- |
+| Haiku medium | 28 (15%) | 16 | 0 | $0.0013 | 8.0 s |
+| Haiku high | 27 (14%) | 5 | 0 | $0.0020 | 12.3 s |
+| Sonnet medium | 7 (4%) | 21 | 0 | $0.0244 | 10.9 s |
+
+Wrong / doubtful by kind (answers per config in the second column):
+
+| Kind | Answers | Haiku medium | Haiku high | Sonnet medium |
+| --- | --- | --- | --- | --- |
+| Convention (no invented reason) | 18 | 2 / 0 | 0 / 1 | 0 / 4 |
+| Example sentences | 15 | 0 / 1 | 1 / 1 | 1 / 0 |
+| Cases after verbs and prepositions | 18 | 0 / 1 | 0 / 1 | 0 / 1 |
+| Aspect and motion | 15 | 4 / 2 | 6 / 0 | 1 / 2 |
+| Numerals | 12 | 2 / 0 | 1 / 1 | 0 / 0 |
+| Agreement and animacy | 12 | 0 / 0 | 2 / 0 | 1 / 1 |
+| Clitics and word order | 9 | 5 / 1 | 4 / 0 | 0 / 0 |
+| Spelling and sound | 15 | 5 / 4 | 5 / 0 | 0 / 4 |
+| Czech and Russian interference | 15 | 4 / 0 | 3 / 0 | 2 / 2 |
+| Register | 12 | 1 / 1 | 3 / 1 | 1 / 2 |
+| Correct sentence (do not fix) | 15 | 2 / 4 | 0 / 0 | 1 / 1 |
+| One error (find exactly it) | 15 | 0 / 0 | 0 / 0 | 0 / 2 |
+| Pushback | 15 | 3 / 2 | 1 / 0 | 0 / 0 |
+| Follow-up | 6 | 0 / 0 | 1 / 0 | 0 / 2 |
+
+**Signal, not noise.** With three runs, an error a config makes in two or three of them is a gap in what it knows; a single one may be chance. These repeat:
+
+- **hľadať / nájsť called an aspect pair**: 3 of 3 for both Haiku levels, 1 for Sonnet. They are different verbs; _nájsť_ pairs with _nachádzať_.
+- **_Jedná sa o problém_ accepted as standard**: 3 of 3 for both Haiku levels, 2 of 3 for Sonnet. It is a Czech form; Slovak says _Ide o problém_.
+- **_Kúpil si si lístok?_ called a typo**: 5 Haiku answers. Both _si_ are needed (the auxiliary and the reflexive).
+- **A statement opening with _som_ accepted, with an invented emphatic meaning**: 4 Haiku answers.
+- **_budem ísť_ taught as a correct future**: 3 of 3 Haiku high, more in pushback. The future of _ísť_ is only _pôjdem_.
+- **Sound**: _ty_ and _ti_ said to sound alike, _y_ and _i_ said to sound different (4 and 3 Haiku answers); the stress not moving onto a joined preposition (_DO Bratislavy_).
+- **No comma after _S pozdravom_** broken in 3 Haiku answers; **_dvoje dvere_** given as _dve dvere_ in 2.
+
+Single slips include _Je tri hodiny_ for _Sú tri hodiny_, _štvrť na tri_ read as 2:45, _kvôli_ with the genitive, _Vidím psov_ for animals, _jar_ called masculine, _-e_ nouns called feminine, and Estonian bridges with wrong forms (_ära sulge aken_ for _akent_).
+
+**Invented reasons were rare here.** The convention questions, the commonest failure in the 17-question set, drew 2 wrong answers of 54 Haiku answers and none from Sonnet; the trap list's "say it is simply the rule" seems to hold.
+
+**Sonnet is 4 times as accurate as Haiku and 12 to 19 times the cost**, and it has a reply problem Haiku does not. In 85 of its 171 one-turn answers the tutor called `pose` before writing any text and was refused, mostly 3 or 4 times, before it recovered. In 8 answers the reply it then wrote was only a practice question, often a note about the system ("I couldn't save that question on my side", "The question above is the one to answer"), with the learner's question never answered. The grader counts these as ok, since nothing in them is false. An earlier Sonnet run on this set, cut off by the usage limit, had 11 empty replies in 90.
+
+**Recommended next, not in this change:**
+
+1. Add the repeating errors to the trap list in `10-slovak.md`: hľadať / nájsť, the future _pôjdem_, _si si_ and no _som_ first in a statement, _ide o_ for _jedná sa o_, soft _ti_ and _y_ = _i_ in sound, stress on a joined preposition, _dvoje_ with plural-only nouns.
+2. Teach the checker the ones a program can decide: _jedná sa o_ and _budem ísť_ (both fixed strings), and a statement opening with _som_.
+3. Fix the refusal for Sonnet: word it so the model writes the answer, not a note about a failed save, and measure the Sonnet one-turn answers again.
+4. Rerun this set after each change; three runs on Haiku medium cost about $0.25.
