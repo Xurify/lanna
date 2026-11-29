@@ -265,10 +265,28 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 	for (const m of clean.matchAll(DATIVE_BEFORE_REFLEXIVE)) {
 		const dative = m[1] ?? m[3]!;
 		const reflexive = m[2] ?? m[4]!;
+		const pair = `${reflexive.toLocaleLowerCase("sk")} ${dative.toLocaleLowerCase("sk")}`;
+		const atClauseStart = /(^|[.!?;:,–—])\s*$/u.test(clean.slice(0, m.index));
+		if (!atClauseStart) {
+			issues.push({
+				rule: "clitic-order",
+				found: m[0],
+				fix: pair,
+				why: `"${reflexive}" comes before a short dative such as "${dative}": "páči sa mi", never "mi sa".`,
+			});
+			continue;
+		}
+		const after = [...clean.slice(m.index + m[0].length).matchAll(WORD)].map((w) => w[0]);
+		const head = after.findIndex((w) => !CLITICS.has(w.toLocaleLowerCase("sk")));
+		const moved = head < 0 ? [] : after.slice(0, head + 1);
 		issues.push({
 			rule: "clitic-order",
-			found: m[0],
-			fix: `${capitalized(reflexive.toLocaleLowerCase("sk"), dative)} ${dative.toLocaleLowerCase("sk")}`,
+			found: [m[0], ...moved].join(" "),
+			...(head < 0
+				? {}
+				: {
+						fix: [capitalized(moved[head]!.toLocaleLowerCase("sk"), dative), pair, ...moved.slice(0, head)].join(" "),
+					}),
 			why: `"${reflexive}" comes before a short dative such as "${dative}": "páči sa mi", never "mi sa".`,
 		});
 	}

@@ -47,7 +47,14 @@ describe("the Slovak checker", () => {
 	});
 
 	it("puts sa/si before a short dative and the auxiliary second after a pronoun", () => {
-		assert.deepEqual(checkSlovak("Mi sa páči ten film.").issues[0]?.fix, "Sa mi");
+		assert.deepEqual(
+			checkSlovak("Mi sa páči ten film.").issues[0]?.fix,
+			"Páči sa mi",
+			"never opens the clause with a clitic",
+		);
+		assert.deepEqual(checkSlovak("Mi sa to páči.").issues[0]?.fix, "Páči sa mi to");
+		assert.deepEqual(checkSlovak("Áno, mi sa páči.").issues[0]?.fix, "páči sa mi");
+		assert.deepEqual(checkSlovak("Ten film mi sa páči.").issues[0]?.fix, "sa mi");
 		assert.deepEqual(checkSlovak("Páči mi sa to.").issues[0]?.fix, "sa mi");
 		assert.deepEqual(checkSlovak("Kúpil mu si auto?").issues[0]?.fix, "si mu");
 		assert.deepEqual(checkSlovak("Ja čítal som knihu.").issues[0]?.fix, "Ja som čítal");
