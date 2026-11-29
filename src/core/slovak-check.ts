@@ -8,6 +8,7 @@
  *
  *   s/z/k/v → so/zo/ku/vo   before a word starting with the same sound group
  *   bezo mňa, predo mnou    -o before mňa, mnou, mne (also so mnou, ku mne)
+ *   bezo mňa, so mnou       the case of "ja" after a one-case preposition
  *   Baví ma, not *Baví mi   the verbs of interest and feeling take the accusative
  *   dvoje dvere             plural-only nouns count with dvoje, troje, štvoro
  *   nie je                  never "nieje"
@@ -26,6 +27,7 @@
 interface SlovakIssue {
 	rule:
 		| "vocalized-preposition"
+		| "preposition-case"
 		| "nie-je"
 		| "czech-letter"
 		| "budem-perfective"
@@ -82,6 +84,24 @@ const VOCALIZE_BEFORE_ME: Record<string, string> = {
 	cez: "cezo",
 };
 const ME = new Set(["mňa", "mnou", "mne"]);
+
+/** Prepositions with one case only, and the form of "ja" in it, already vocalized. */
+const ME_IN_CASE: Record<string, { form: string; caseName: string; full: string }> = {
+	bez: { form: "mňa", caseName: "genitive", full: "bezo" },
+	bezo: { form: "mňa", caseName: "genitive", full: "bezo" },
+	od: { form: "mňa", caseName: "genitive", full: "odo" },
+	odo: { form: "mňa", caseName: "genitive", full: "odo" },
+	do: { form: "mňa", caseName: "genitive", full: "do" },
+	u: { form: "mňa", caseName: "genitive", full: "u" },
+	okrem: { form: "mňa", caseName: "genitive", full: "okrem" },
+	pre: { form: "mňa", caseName: "accusative", full: "pre" },
+	cez: { form: "mňa", caseName: "accusative", full: "cezo" },
+	cezo: { form: "mňa", caseName: "accusative", full: "cezo" },
+	k: { form: "mne", caseName: "dative", full: "ku" },
+	ku: { form: "mne", caseName: "dative", full: "ku" },
+	s: { form: "mnou", caseName: "instrumental", full: "so" },
+	so: { form: "mnou", caseName: "instrumental", full: "so" },
+};
 
 /** Third-person forms of baviť, zaujímať, mrzieť, nudiť, tešiť, hnevať, with
  *  the thing as subject: the person is accusative (ma, ťa), never mi, ti. */
@@ -188,8 +208,17 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 	}
 
 	for (let i = 0; i < words.length - 1; i++) {
+		if (!joined(i) || !ME.has(lower[i + 1]!)) continue;
+		const wanted = ME_IN_CASE[lower[i]!];
 		const full = VOCALIZE_BEFORE_ME[lower[i]!];
-		if (full && joined(i) && ME.has(lower[i + 1]!))
+		if (wanted && lower[i + 1] !== wanted.form)
+			issues.push({
+				rule: "preposition-case",
+				found: `${words[i]} ${words[i + 1]}`,
+				fix: `${capitalized(wanted.full, words[i]!)} ${wanted.form}`,
+				why: `"${lower[i]}" takes the ${wanted.caseName}, and "ja" in the ${wanted.caseName} is "${wanted.form}".`,
+			});
+		else if (full)
 			issues.push({
 				rule: "vocalized-preposition",
 				found: `${words[i]} ${words[i + 1]}`,
@@ -334,11 +363,16 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 /** The checker's findings as one line for the tutor, or null when it has nothing to say. */
 export const OWN_REPLY_NOTE = "[Checker on your own reply";
 
+const CONTRAST_MARK =
+	/(?<!\p{L})(not|never|wrong|instead|rather|say|write|wrote|nie|nikdy|nesprávne|zle|namiesto)(?!\p{L})|[✗×→~]/iu;
+
 /**
  * The tutor's own Slovak, checked before its reply is committed. A hit the
- * learner wrote is a quote, and a hit whose fix also stands in the reply is
- * a contrast ("not bez mňa but bezo mňa"); neither is the tutor's slip. Only
- * rules with one right answer count.
+ * learner wrote is a quote, and a hit set against its fix in the same
+ * sentence, with a word that marks it wrong or replaced ("not bez mňa but
+ * bezo mňa"), is a contrast; neither is the tutor's slip. A fix elsewhere in
+ * the reply does not excuse it: "bezo mňa ... bezo mnou = without me" is two
+ * claims. Only rules with one right answer count.
  */
 export function ownReplyNote(
 	reply: string,
@@ -348,9 +382,11 @@ export function ownReplyNote(
 ): string | null {
 	const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("sk").replace(/\s+/gu, " ");
 	const said = fold(learnerText);
-	const written = fold(reply);
+	const sentences = reply.split(/(?<=[.!?])\s+|\n+/u).map(fold);
+	const contrasted = (found: string, fix: string) =>
+		sentences.some((s) => s.includes(found) && s.includes(fix) && CONTRAST_MARK.test(s));
 	const slips = checkSlovak(reply, lookup).issues.filter(
-		(i) => i.fix && !said.includes(fold(i.found)) && !written.includes(fold(i.fix)),
+		(i) => i.fix && !said.includes(fold(i.found)) && !contrasted(fold(i.found), fold(i.fix)),
 	);
 	if (slips.length === 0) return null;
 	const lines = slips.map((i) => `${i.found} → ${i.fix}: ${i.why}`);

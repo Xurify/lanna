@@ -172,6 +172,31 @@ describe("the Slovak checker", () => {
 		assert.equal(ownReplyNote("To je řeka.", "?"), null, "a rule with no single fix is left to the model");
 	});
 
+	it("does not take the right form elsewhere in the reply as a contrast", () => {
+		const reply = 'Bezo mňa = "without me". The same happens with mnou: bezo mnou = "without me".';
+		assert.match(ownReplyNote(reply, "How do I say without me?")!, /bezo mnou → bezo mňa/);
+		assert.equal(ownReplyNote("Not *bezo mnou*: say *bezo mňa*.", "?"), null);
+	});
+
+	it("knows the one case a preposition takes with ja", () => {
+		const fixes = (text: string) => checkSlovak(text).issues.map((i) => `${i.rule}: ${i.fix}`);
+		assert.deepEqual(fixes("Odišli bezo mnou."), ["preposition-case: bezo mňa"]);
+		assert.deepEqual(fixes("Odišli bez mnou."), ["preposition-case: bezo mňa"]);
+		assert.deepEqual(fixes("Poď so mňa."), ["preposition-case: so mnou"]);
+		assert.deepEqual(fixes("To je pre mne."), ["preposition-case: pre mňa"]);
+		assert.deepEqual(fixes("Príď ku mňa."), ["preposition-case: ku mne"]);
+		for (const ok of [
+			"Odišli bezo mňa.",
+			"Poď so mnou.",
+			"Príď ku mne.",
+			"Stál predo mnou.",
+			"Postav sa predo mňa.",
+			"Hovorili o mne.",
+			"Ide zo mňa strach.",
+		])
+			assert.deepEqual(fixes(ok), [], ok);
+	});
+
 	it("vouches for a curated example, and says so first", () => {
 		const check = checkSlovak("Nevlastní auto, jazdí len na bicykli.", lookup);
 		assert.equal(check.verified, true);
