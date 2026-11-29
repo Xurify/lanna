@@ -52,7 +52,7 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 /** The pickers' slot identity — same roster language as the Agent
  *  section's slot rows. */
 const SLOT_META: Record<ModelSlotName, { label: string; roster: string }> = {
-	strong: { label: "Strong", roster: "The main model for your sessions: Learn a topic" },
+	strong: { label: "Strong", roster: "The main model for your sessions: Chat and Learn a topic" },
 	cheap: { label: "Cheap", roster: "Speak, Read, Why? and practice, plus grading" },
 	vision: { label: "Vision", roster: "The assistant that reads long or scanned PDFs" },
 };

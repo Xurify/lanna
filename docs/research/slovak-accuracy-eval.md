@@ -121,3 +121,48 @@ The model is not the main lever. Eight configs made no auto-graded error on the 
 - **Distractors and contrast pairs.** The authoring rules for options that are really wrong.
 - **Mistake analysis.** The error categories in `practice-and-progression.md` (case frame, agreement, aspect, verb form, word order/clitic, orthography, register, lexis).
 - **Agents writing curriculum or lexicon content in this repo** use `.claude/skills/slovak-language` directly.
+
+## Chat explanations (2026-11-29)
+
+The owner's question: should the tutor read the slovak-language reference before every grammar explanation, and what is the most accurate setup that stays cheap? `scripts/eval-chat-explain.ts` asks grammar questions as the first turn of a fresh chat, through the real chat agent, its prompt and its tools, and records the chapters read, tokens, cost and time. Two sets: [chat-explain.json](../../scripts/eval/chat-explain.json) (10 questions on points models had got wrong before) and [chat-explain-heldout.json](../../scripts/eval/chat-explain-heldout.json) (7 questions the fix below does not mention). Every reply was graded by hand against the item's rubric, which is checked against the reference. One run per config, Haiku 5.5 only.
+
+### Reading the chapter first does not help
+
+The variant `ref` adds one rule: read the chapter before any grammar explanation, even when sure.
+
+| Haiku 5.5 | Wrong of 10 | Read a chapter | Input tokens per answer | Cost per answer | Median time |
+| --- | --- | --- | --- | --- | --- |
+| low | 1 | 3 | 20,000 | $0.0026 | 6.3 s |
+| low, read first | 1 | 10 | 35,600 | $0.0028 | 7.1 s |
+| medium | 1 | 4 | 22,500 | $0.0010 | 8.1 s |
+| medium, read first | 2 | 10 | 33,800 | $0.0018 | 7.2 s |
+| high | 1 | 7 | 36,300 | $0.0021 | 13.6 s |
+| high, read first | 1 | 10 | 46,400 | $0.0024 | 12.5 s |
+
+Costs swing with what the prompt cache already held, so compare them only roughly.
+
+- **The common error survives the chapter.** Five of six configs said 2–4 take "the genitive singular" (_tri hodiny_ is the nominative plural). High said it after reading the chapter whose table gives the nominative plural. It is the Russian rule, and the habit beats the page.
+- **Forced reads pick the wrong chapter.** Both rhythmic-law failures came from reading `orthography-and-punctuation` (the tool listed "i/y" there) and then saying there is no rule for _-y/-ý_. The tool now lists the rhythmic law with _krásny_ under `phonology-and-orthography`.
+
+### A short list of known traps does help
+
+The Slovak prompt now lists nine rules models have stated wrongly (2–4 + nominative plural, _tento_ against _ten_, _dva/dvaja_ with animals, the rhythmic law, the past auxiliary, _nie som_, _so/zo/ku/vo_, _sa mi_, _budem_ + imperfective), plus "give the reference's reason, or say it is simply the rule". About 350 tokens, in the cached part of the prompt.
+
+| Haiku 5.5 | Wrong of 10, list in prompt | Wrong of 7, held out, without list | Wrong of 7, held out, with list |
+| --- | --- | --- | --- |
+| low | 0 | 3 | 1, and one doubtful |
+| medium | 0 | 0 | 0 |
+| high | 0 | 0 | 0 |
+
+- The list fixes the errors it names, as it was written to. On questions it does not name, it neither helped nor hurt medium and high.
+- **Low is not cheaper in practice and is wrong more often.** Without the list it taught that animals take _-i_ (_psi_), _radi_ for a group of women (_rady_), and a _je mi hladno_ pattern. Its cost per answer was no lower than medium's.
+- **Medium matches high at half the time and price.** On all 17 questions with the list, medium and high made no rule error. High took about 13 s per answer against medium's 7–8 s, and about twice the cost.
+- **Examples still slip.** With the list in the real prompt, medium got all 17 rules right but wrote the example _Ja čítal som_ (it is _Ja som čítal_ or _Čítal som_) and listed _múdry_ as a short stem. The checker now catches clitic order: _mi sa_ and _ja čítal som_ (rule `clitic-order`). It found no false alarm in the 13 MB curriculum.
+- One reply of 132 came back empty: high, with the list, after reading a chapter. Not reproduced.
+
+### What this means
+
+- Keep the reference on demand; do not force a read. It costs 10,000 to 15,000 more input tokens per explanation and fixed nothing here.
+- Fix known traps in the prompt and in the checker, where a fact costs a few cached tokens or none.
+- The chat follows the thinking level set in Settings. With the list, medium is the cheapest level that made no rule error here; high bought nothing more on these 17 questions.
+- Not measured: Sonnet, more than one run per config, follow-up turns, and whether the tutor runs `check_slovak` on its own examples often enough to use the new rule.

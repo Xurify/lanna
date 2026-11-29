@@ -12,6 +12,8 @@
  *   budem + perfective      a short list of common perfective infinitives
  *   dva / dve / dvaja       against the noun's gender, when the dictionary
  *                           gives that form one gender only
+ *   clitic order            sa/si before a short dative (páči sa mi), and
+ *                           som/si/sme/ste second after a pronoun (ja som čítal)
  *
  * A sentence equal to a curated dictionary example is `verified`. No hit
  * proves nothing: most mistakes need a person or a model. Pure; the
@@ -19,7 +21,7 @@
  */
 
 interface SlovakIssue {
-	rule: "vocalized-preposition" | "nie-je" | "czech-letter" | "budem-perfective" | "numeral-gender";
+	rule: "vocalized-preposition" | "nie-je" | "czech-letter" | "budem-perfective" | "numeral-gender" | "clitic-order";
 	/** The text as written. */
 	found: string;
 	/** What standard Slovak writes instead, when there is one answer. */
@@ -92,6 +94,12 @@ const PERFECTIVE = new Set([
 
 const CLITICS = new Set(["sa", "si", "to", "ho", "mu", "mi", "ti", "ju", "ich", "ma", "ťa", "nám", "vám", "im", "jej"]);
 
+/** mi, ti, mu have no stressed use; nám, jej, im can open a sentence ("Nám sa to páči."). */
+const DATIVE_BEFORE_REFLEXIVE = /(?<!\p{L})(mi|ti|mu)\s+(sa)(?!\p{L})|(?<!\p{L})(mi|mu)\s+(si)(?!\p{L})/giu;
+
+/** Ja, ty, my or vy opens the clause, so the auxiliary stands second, before the past form. */
+const AUXILIARY_AFTER_PAST = /(?<!\p{L})(ja|ty|my|vy)\s+(\p{L}{2,}l[aoi]?)\s+(som|si|sme|ste)(?!\p{L})/giu;
+
 const GENDERS = new Set(["feminine", "neuter", "masculine-animate", "masculine-inanimate"]);
 
 const WORD = /[\p{L}]+/gu;
@@ -146,6 +154,25 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 				why: `"${words[i]}" takes an imperfective infinitive; "${inf}" is perfective, so its present form already means the future.`,
 			});
 	}
+
+	for (const m of clean.matchAll(DATIVE_BEFORE_REFLEXIVE)) {
+		const dative = m[1] ?? m[3]!;
+		const reflexive = m[2] ?? m[4]!;
+		issues.push({
+			rule: "clitic-order",
+			found: m[0],
+			fix: `${capitalized(reflexive.toLocaleLowerCase("sk"), dative)} ${dative.toLocaleLowerCase("sk")}`,
+			why: `"${reflexive}" comes before a short dative such as "${dative}": "páči sa mi", never "mi sa".`,
+		});
+	}
+
+	for (const m of clean.matchAll(AUXILIARY_AFTER_PAST))
+		issues.push({
+			rule: "clitic-order",
+			found: m[0],
+			fix: `${m[1]} ${m[3]} ${m[2]}`,
+			why: `"${m[3]}" stands second in its clause, right after "${m[1]}": "ja som čítal" or "čítal som", never "ja čítal som".`,
+		});
 
 	if (lookup) {
 		for (let i = 0; i < words.length; i++) {

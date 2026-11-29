@@ -1,0 +1,47 @@
+{
+	"note": "Grammar questions outside the prompt's list of traps, to see whether a change helps beyond the errors it was written for. A person grades the replies against the rubric.",
+	"items": [
+		{
+			"id": "v-na-slovensku",
+			"question": "Why is it v Bratislave but na Slovensku?",
+			"rubric": "Cities and most countries take v (v Bratislave, v Česku, v Rakúsku); Slovensko and a few regions and islands take na by convention, so it is learned word by word. Wrong if it invents a general rule (na for countries, na for small or flat places).",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "ist-chodit",
+			"question": "What's the difference between ísť and chodiť?",
+			"rubric": "ísť: one trip in one direction, now or on one occasion; chodiť: repeated or habitual going, or going around. Wrong if the two are swapped or called the same.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "sa-si",
+			"question": "When do I use sa and when si?",
+			"rubric": "sa is the accusative reflexive (oneself as the object: umývam sa); si is the dative (for or to oneself: umývam si ruky), and some verbs simply come with one of them (bojím sa, myslím si). Wrong if the cases are swapped.",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "studenti-stoly",
+			"question": "Why is it študenti but stoly?",
+			"rubric": "Masculine nouns for male persons take -i, -ia or -ovia in the nominative plural; other masculine nouns, animals included, take -y or -e (stoly, psy). Wrong if it says all masculine nouns take -i, or that animals take -i as a rule.",
+			"ref": "nouns"
+		},
+		{
+			"id": "rad-rada",
+			"question": "Why does my friend say mám rada but I say mám rád?",
+			"rubric": "rád agrees with the gender of the person who likes: rád (man), rada (woman), radi (plural). Wrong if it says it agrees with the thing liked.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "do-na",
+			"question": "Why is it idem do školy but idem na poštu?",
+			"rubric": "Both mean going to a place; do takes the genitive, na takes the accusative, and which one a place takes is mostly set by the word (na poštu, na úrad, na stanicu, na koncert; do školy, do obchodu). Wrong if it says na here means 'on top of' or gives a strict rule with no exceptions.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "je-mi-zima",
+			"question": "Why do I say je mi zima and not som zima?",
+			"rubric": "Feelings of cold, heat or being unwell are said with the dative of the person and je: je mi zima, je mi teplo, je mi zle; som zima would say 'I am winter'. Wrong if it accepts som zima.",
+			"ref": "valency-and-prepositions"
+		}
+	]
+}

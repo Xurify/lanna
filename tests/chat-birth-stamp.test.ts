@@ -25,7 +25,6 @@ process.env.LANNA_DATA_DIR = TMP_DATA;
 const { POST } = await import("../app/api/chats/route.ts");
 const { readSettings, writeSettings } = await import("../src/store/settings.ts");
 const { chatStore } = await import("../src/store/chats.ts");
-const { CHAT_THINKING_LEVEL } = await import("../src/core/index.ts");
 
 after(() => {
 	fs.rmSync(TMP_DATA, { recursive: true, force: true });
@@ -42,7 +41,7 @@ function post(): Promise<Response> {
 }
 
 describe("POST /api/chats — the birth stamp", () => {
-	it("stamps the newborn with the strong slot's model and the chat's own thinking level", async () => {
+	it("stamps the newborn verbatim from the strong slot (model + thinking level)", async () => {
 		writeSettings({
 			version: 1,
 			models: {
@@ -59,7 +58,7 @@ describe("POST /api/chats — the birth stamp", () => {
 		assert.ok(record);
 		assert.deepEqual(record.settings, {
 			model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" },
-			thinkingLevel: CHAT_THINKING_LEVEL,
+			thinkingLevel: "low",
 		});
 	});
 
@@ -74,7 +73,7 @@ describe("POST /api/chats — the birth stamp", () => {
 		assert.equal(record.settings, undefined, "nothing stamped — nothing to lie about");
 	});
 
-	it("a chat takes the chat thinking level from birth, even when the strong slot sets none", async () => {
+	it("a strong slot with no thinking level stamps none, so the engine picks the model's default", async () => {
 		writeSettings({
 			version: 1,
 			models: { strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } },
@@ -85,7 +84,6 @@ describe("POST /api/chats — the birth stamp", () => {
 		assert.ok(record);
 		assert.deepEqual(record.settings, {
 			model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" },
-			thinkingLevel: CHAT_THINKING_LEVEL,
 		});
 	});
 

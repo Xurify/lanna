@@ -14,7 +14,6 @@ import { countWhyReuse, findWhy, forgetWhy, listWhy, rememberWhy, whyKey } from 
 import { readSettings } from "../store/settings.ts";
 import { lookupSelection } from "./word-bank.ts";
 import { titleFromPrompt } from "../core/title.ts";
-import { CHAT_THINKING_LEVEL } from "../core/settings.ts";
 import type { AskedAbout } from "../core/asked-about.ts";
 
 interface WhyRequest {
@@ -50,7 +49,7 @@ export function openWhy(req: WhyRequest, now = new Date()): WhyOutcome {
 	if (slot?.model) {
 		chatStore.saveSettings(chat.id, {
 			model: { provider: slot.model.provider, id: slot.model.id },
-			thinkingLevel: CHAT_THINKING_LEVEL,
+			...(slot.thinkingLevel && { thinkingLevel: slot.thinkingLevel }),
 		});
 	}
 	rememberWhy({

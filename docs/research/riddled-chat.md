@@ -48,7 +48,7 @@ The order of items is variation theory (Marton 2015): a learner notices a featur
 | From riddled.ai | In Lanna |
 | --- | --- |
 | A plain chat, no test before the answer | A new kind of chat (`kind: "chat"`), the default for New chat and for Why?: no probe, no plan map, no question cards, no practice problems. |
-| One model, no picker, a fast reply | The chat takes the strong slot's model at a high thinking level (low until 2026-11-29, see below), and the model picker and the token figures are not shown in it. The probe's five questions and the high thinking level were most of the wait in the owner's screenshot. |
+| One model, no picker, a fast reply | The chat takes the strong slot's model and thinking level from Settings (a fixed low level until 2026-11-29, see below), and the model picker and the token figures are not shown in it. The probe's five questions and the high thinking level were most of the wait in the owner's screenshot. |
 | Two short paragraphs, glossed forms, one question | The chat's prompt (`src/agent/prompts/chat/10-chat.md`): about 90 words, plain prose with no headings or lists, every form followed by its meaning, at most one question. |
 | Change one thing at a time, fade the hints, come back to a miss | The same prompt, "Breaking a concept down". |
 | "Clear this better" → a new frame | "When the learner is lost": a grid, a drawing, a minimal pair, a bridge, or a smaller first piece, shorter than before. |
@@ -77,7 +77,7 @@ The order of items is variation theory (Marton 2015): a learner notices a featur
 
 What the runs found and the prompt now forbids is listed under E76. The Slovak was read by the author of this change against the slovak-language skill, not by a native speaker.
 
-## Thinking level raised to high (2026-11-29)
+## Medium against high thinking (2026-11-29)
 
 The owner's point: Haiku is cheap enough that low thinking saves almost nothing. The same three conversations, with the practice drills now in the prompt, were run again at medium and high. Six drill requests (locative, instrumental, past tense, irregular past, aspect, perfective against imperfective) were also run per level, and every Slovak line was read against the slovak-language skill.
 
@@ -91,7 +91,7 @@ The owner's point: Haiku is cheap enough that low thinking saves almost nothing.
 
 Medium's three chat errors: it taught _ten muž_, _tá žena_, _to dieťa_ as "this" (they are the plain "the/that" forms; "this" is _tento_, _táto_, _toto_), then marked _tá žena_ right for "this woman", and told a learner who wrote _s sestra_ that their _so_ was right. This matches the 2026-11-01 finding that Haiku medium got explanations wrong and Haiku high did not ([slovak-accuracy-eval.md](slovak-accuracy-eval.md)). At low, an earlier drill run broke three of four aspect questions.
 
-New chats and Why? now start at high (`CHAT_THINKING_LEVEL`). It costs about 5 more seconds on the first reply. One run per level: a difference of one error is noise, but the medium errors are the kind a learner would remember.
+The chat no longer fixes its own level: a new chat takes the Strong slot's model and thinking level, and Why? the Cheap slot's, as set in Settings. The explanation eval that followed ([slovak-accuracy-eval.md](slovak-accuracy-eval.md#chat-explanations-2026-11-29)) found medium and high equally accurate once the prompt lists the rules models get wrong, with high about twice the time and price.
 
 ## The /write page, looked at live (2026-11-08, E77)
 
