@@ -1,12 +1,3 @@
-/**
- * Ear Gym round (2026-11-29) behind /phonology and /api/ear-gym. The page
- * shows ten minimal-pair trials built from the seed it was rendered with
- * (src/core/phonology.ts earGymRound). The server rebuilds the same trials,
- * so the target word and its example sentence come from the dataset, never
- * from the client. A finished round earns XP, adds the day's listening
- * minutes and logs one rep per pair, so the day log and My mistakes see it.
- */
-
 import {
 	earGymRound,
 	earGymXp,
@@ -22,11 +13,9 @@ import { progressStore } from "../store/progress.ts";
 
 export interface EarGymTrial {
 	trial: EarGymExercise;
-	/** The pair the trial came from; its example sentence goes in the log. */
 	pair: PhonologyPair;
 }
 
-/** The round the page showed, rebuilt from its seed. Null when the language has no pairs for that sound. */
 export function earGymTrials(languageId: string, family: string, seed: number, round: number): EarGymTrial[] | null {
 	const dataset = getPhonologyData(languageId);
 	if (!dataset) return null;
@@ -39,7 +28,6 @@ export function earGymTrials(languageId: string, family: string, seed: number, r
 
 export interface EarGymRecord {
 	trials: EarGymTrial[];
-	/** The word picked for each pair, null for "I can't tell". */
 	answers: Array<string | null>;
 	activeMs?: number;
 	tz?: number;

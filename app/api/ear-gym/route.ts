@@ -1,10 +1,3 @@
-/**
- * POST /api/ear-gym {languageId, family, seed, round, answers, activeMs?, tz?, clientId?} —
- * a finished Ear Gym round: XP, the day's listening minutes, one lesson-log
- * rep per pair (src/server/ear-gym.ts). The trials are rebuilt from the seed,
- * so the target words are the server's own.
- */
-
 import { EAR_GYM_ROUND } from "@/src/core";
 import { BODY_LIMITS, bodyTooLarge, earGymTrials, recordEarGym, recordOnce, sessionClientId } from "@/src/server";
 

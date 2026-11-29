@@ -1,11 +1,4 @@
-/**
- * EAR GYM ROUND, SERVER (2026-11-29): the round is rebuilt from its seed,
- * so the target words are the dataset's own. A finished round earns XP,
- * books its minutes to the form strand and logs one rep per pair; the same
- * client id records it once.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
+// App modules read LANNA_DATA_DIR when they load, so each is imported after it is set.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
