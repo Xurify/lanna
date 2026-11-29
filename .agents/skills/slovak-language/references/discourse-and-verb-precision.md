@@ -124,6 +124,8 @@ Pair time expressions deliberately: `odvtedy, čo ...`, `dovtedy, kým ...`, `vt
 ```text
 Ak bude pršať, zostaneme doma.                 if: open future condition
 Len ak bude pršať, zostaneme doma.              only if
+Príde, iba ak ho pozvú.                         only if (iba ak, len ak)
+Požičiam ti ho pod podmienkou, že ho vrátiš.    on condition that
 V prípade, že bude pršať, ...                   formal “in the event that”
 Za predpokladu, že sú údaje správne, ...        stated assumption
 Keby som mal čas, prišiel by som.               hypothetical condition
@@ -135,6 +137,10 @@ Pokiaľ ide o cenu, ...  / Čo sa týka ceny, ...  with respect to, as for (geni
 Čím skôr, tým lepšie.                           the more ..., the more (čím + comparative, tým + comparative)
 Tvári sa, akoby nič nevedel.                    as if (akoby, ako keby + past form)
 Namiesto toho, aby pomohol, kritizoval.         instead of (+ aby clause)
+Vzhľadom na to, že prší, zostaneme doma.        given that
+Oblečiem sa podľa toho, aké bude počasie.       depending on (podľa toho, ako / aký / koľko)
+Zarobil toľko, koľko potreboval.                as much as (toľko – koľko)
+Akokoľvek sa snažil, nepodarilo sa mu to.       however much
 ```
 
 Avoid `v prípade, že` in ordinary small talk where `ak` is cleaner. `ak` is the most neutral “if”; conditional `pokiaľ` is also standard (`Pokiaľ sa káva pije s mierou, neškodí.`), and `pokiaľ` further means “as far as / as long as” (`pokiaľ viem`, `pokiaľ ide o`).

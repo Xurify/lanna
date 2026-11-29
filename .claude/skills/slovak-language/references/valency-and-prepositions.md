@@ -99,6 +99,10 @@ Use `s/so` for people and instruments, but not automatically for every English �
 | `šetriť na + acc.` | save up for: `Šetríme na nový byt.` |
 | `mať názor na + acc.` | have an opinion on: `Aký máš názor na to?` |
 | `dúfať v + acc.`, `veriť v + acc.` | hope for, believe in: `Dúfam v lepšie výsledky.` `Verí v Boha.` (`veriť + dat.` is trust a person: `Verím ti.`) |
+| `plakať za + instr.` | cry for, miss someone gone: `Plakala za mamou.` |
+| `priznať sa k + dat.` | confess to: `Priznal sa k chybe.` |
+| `mať vzťah k + dat.` | have a relationship with, a feeling for: `Má vzťah k prírode.` |
+| `ozvať sa / ozývať sa + dat.` | get in touch: `Ozvi sa mi zajtra.` |
 | `túžiť po + loc.` | long for: `Túži po deťoch.` |
 | `byť dobrý v + loc.` | be good at: `Je dobrý v matematike.` |
 | `rozmýšľať nad + instr.` | think something over: `Rozmýšľam nad zmenami.` |

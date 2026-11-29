@@ -95,6 +95,10 @@ const REFERENCES: Record<string, string> = {
 	"aspect-and-motion": "aspect pairs, motion verbs, kde/kam/odkiaľ",
 	"valency-and-prepositions": "which case a verb or preposition takes",
 	"syntax-and-style": "clitic position, negation, word order",
+	"discourse-and-verb-precision":
+		"particles, connectives and clause types (napriek tomu, že; bez toho, aby), sa vs si, possession, prefix families",
+	"advanced-forms-and-usage":
+		"všetok, passive, participles, verbal nouns, impersonal predicates (prší, niet, treba), diminutives, numerals beyond counting, dates",
 	"orthography-and-punctuation": "i/y after consonants, so/zo/ku/vo, capitals, commas, quotes",
 	"phonology-and-orthography": "sounds, stress, vowel length, the rhythmic law (why krásny and not krásný)",
 	"lexical-choice-and-interference": "English and Czech traps, false friends",

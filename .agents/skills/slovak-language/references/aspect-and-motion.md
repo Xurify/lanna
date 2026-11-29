@@ -81,9 +81,9 @@ So `prekladať / preložiť` is "translate", and `prepisovať` is not the imperf
 
 ### Biaspectual verbs
 
-Some verbs, many of them international `-ovať` verbs, work as both aspects; context decides (e.g. `informovať`). Several have developed prefixed perfectives (`organizovať → zorganizovať`, `realizovať → zrealizovať`). Check the dictionary aspect label before teaching one as a pair; many `-ovať` loans (`analyzovať`) are simply imperfective. Native and loan `-ovať` verbs that work as both: `absorbovať, šokovať, varovať, venovať, obetovať, darovať`.
+Some verbs, many of them international `-ovať` verbs, work as both aspects; context decides (e.g. `informovať`). Several have developed prefixed perfectives (`organizovať → zorganizovať`, `realizovať → zrealizovať`). Check the dictionary aspect label before teaching one as a pair; many `-ovať` loans (`analyzovať`) are simply imperfective. Native and loan `-ovať` verbs that work as both: `absorbovať, šokovať, venovať, obetovať` (the Krátky slovník labels them "nedok. i dok."). `darovať` is perfective only and `varovať` imperfective only.
 
-Some verbs have one aspect only. Imperfective only: `pozostávať z, vplývať na, obávať sa, nasledovať, považovať, týkať sa, dúfať, stravovať sa`. Perfective only: `zmestiť sa`. Do not invent `*zadúfať` or a perfective for `týkať sa`.
+Some verbs have one aspect only. Imperfective only: `pozostávať z, vplývať na, obávať sa, nasledovať, považovať, týkať sa, dúfať, stravovať sa`. Perfective only: `zmestiť sa`. `prekážať` is imperfective only too. These, by contrast, are ordinary pairs: `vyhýbať sa / vyhnúť sa`, `podliehať / podľahnúť`, `slúžiť / poslúžiť`, `páčiť sa / zapáčiť sa`, `vyhovovať / vyhovieť`. Do not invent `*zadúfať` or a perfective for `týkať sa`.
 
 ## 2. Choosing the aspect
 

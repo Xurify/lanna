@@ -16,6 +16,8 @@ Date: 2026-11-29.
 | _Learn Slovak in 4 months_ (a self-study guide in Markdown) | A1–A2 | all |
 | _Cvičebnica A1+A2_ (workbook) | A1–A2 | skipped: exercises only, and its text layer is garbled |
 
+Three more files in the folder were not read: `A2 2012-1.pdf` is the second edition of the A2 book (the same ten lessons), `roz-1__.pdf` is an article on legal history, and `Compressed/` holds copies of the books above.
+
 The books are the owner's copies and stay out of the repo. Only short quoted examples appear below.
 
 ## Method
@@ -24,25 +26,30 @@ The books are the owner's copies and stay out of the repo. Only short quoted exa
 2. Pure listening and exercise pages were skipped using each book's table of contents.
 3. Ten Haiku agents (`claude-haiku-5-5`, high effort) each took about half a book. For every topic a lesson teaches, the agent grepped `SKILL.md` and `references/*.md` and reported only gaps, contradictions or vague wording, with book, page, a quoted example and the reference line. An agent looked at the page image whenever the OCR text was unclear.
 4. Each finding was checked against a second book or a second agent before it went in. A finding seen in one book only went in when it is standard textbook grammar (checked against the normative handbooks the skill already cites); otherwise it is listed below as not added.
+6. Every edit was then checked against a dictionary or a language-advice source. The aspect labels and the genitive plural of `dvere` were checked against the Krátky slovník slovenského jazyka ([slovnik.juls.savba.sk](https://slovnik.juls.savba.sk/)). Its bot check stops plain HTTP fetches, so a headless browser read the entries. Other points were checked as follows:
+   - `naňho`: the TASR language column ([teraz.sk](https://www.teraz.sk/slovensko/slovencina-nemame-cas-nanho-ci-na/337358-clanok.html)).
+   - Vocalized prepositions: TASR again ([teraz.sk](https://www.teraz.sk/slovencina/slovencina-kedy-vokalizujeme-predlozk/399385-clanok.html)).
+   - Hard and soft `l`: _Slovenská reč_ 2019/2 ([juls.savba.sk](https://www.juls.savba.sk/ediela/sr/2019/2/sr19-2.pdf)).
+   - `pánu` / `pánovi`, `svoj` and `vajíčok`: Jazyková poradňa ([q/896](https://jazykovaporadna.sme.sk/q/896/), [q/2645](https://jazykovaporadna.sme.sk/q/2645/), [q/694](https://jazykovaporadna.sme.sk/q/694/)).
 5. Why each gap exists was traced (W7) to one of three causes: **never covered**; **covered only in a chapter `slovak_reference` does not offer** (`advanced-forms-and-usage`, `discourse-and-verb-precision`, `pronunciation-and-usage`, `morphology-reference` are not in its list); or **worded too vaguely** to stop the error.
 
 ## Findings and the edits made
 
-Pages are printed page numbers. A1 = Krížom-krážom A1, and so on; Coll. = _Colloquial Slovak_; L4M = _Learn Slovak in 4 months_.
+Pages are printed page numbers. "Follow-up review" marks gaps found when the edits were rechecked against the dictionary and advice sources, with no single book page. A1 = Krížom-krážom A1, and so on; Coll. = _Colloquial Slovak_; L4M = _Learn Slovak in 4 months_.
 
 | Finding | Seen in | Type | Why the skill lacked it | Edit |
 | --- | --- | --- | --- | --- |
 | `odo mňa, bezo mňa, cezo mňa, nado mnou, podo mnou, predo mnou` (`-o-` before `mňa`, `mnou`) | A1 75, A2 92 and 192, B1 142, Coll. 146 | gap | never covered: only `zo mňa`, `so mnou` | `orthography-and-punctuation.md` §3 row; pointer in `adjectives-pronouns-numerals.md` §2 |
-| `naň, preň, oň, zaň` for things, animals, neuter; `naňho` for a male person | A1 75, B1 142 | vague | the contracted-forms line gave only `naňho` with no person rule | `adjectives-pronouns-numerals.md` §2 |
+| `naňho` for any animate masculine, a male person or a male animal (`Pes? Čakám naňho.`); `naň, preň, oň, zaň` for an inanimate masculine or a neuter | A1 75, B1 142; TASR | vague | the contracted-forms line gave only `naňho` with no rule | `adjectives-pronouns-numerals.md` §2 |
 | `dvoje dvere, troje nohavice`; from four the genitive (`štvoro dverí`) | the eval; nouns.md | gap | covered only in `advanced-forms-and-usage.md`, not offered, and one line in `nouns.md`, not in the numerals chapter the tool names for numbers | `adjectives-pronouns-numerals.md` §5 |
 | A clause-initial auxiliary or clitic (`*Som to videl`) is an error; the copula `Som unavený.` is fine | the eval | vague | "avoid" read as style advice | `syntax-and-style.md` clitics paragraph |
 | Experiencer verbs split by case: `Baví ma to`, `Zaujíma ma`, `Hnevá ma` (accusative) vs. `Páči sa mi`, `Chutí mi` (dative) | B1 77 | wrong | the line said experiencers "use dative", with accusative only for body sensations | `syntax-and-style.md` |
 | `ô` is [u̯o], diphthong values, `ou`, `au`, `eu`; minimal pairs `rad/riad`, `podá/pôda` | A1 12, Coll. 4–5 | vague | the diphthongs were listed as long with no sound value | `phonology-and-orthography.md`, `pronunciation-and-usage.md` |
 | Unaspirated `p, t, k`, trilled `r` | Coll. 5 | gap | never covered | same |
 | Voicing: `kde` [gďe], `prosba` [prozba], `včera` [fčera], none before `v` (`svoj`), across words before a vowel or sonorant (`s matkou` [zmatkou]) | Coll. 7 | vague | "voicing assimilates in clusters" with no direction or word-boundary rule | `phonology-and-orthography.md` |
-| Hard `l` before `e, i` is what most speakers say; hard `ten, teraz, teda, vtedy, jeden` and adjective endings (`mladé`) | Coll. 6 | vague | `orthography-and-punctuation.md` listed `l` as soft with no note, and gave no native exceptions | `orthography-and-punctuation.md`, `phonology-and-orthography.md` |
+| Hard `l` before `e, i` is what most speakers say, and soft `ľ` is the codified norm to teach; hard `ten, teraz, teda, vtedy, jeden` and adjective endings (`mladé`) | Coll. 6 | vague | `orthography-and-punctuation.md` listed `l` as soft with no note, and gave no native exceptions | `orthography-and-punctuation.md`, `phonology-and-orthography.md` |
 | Genitive plural with `-o-`: `vajíčok, chalúpok, paradajok` | Coll. 137 (twice) | gap | the table had only `-ie-`, `-e-` | `nouns.md` §4 |
-| `k pánu Novákovi` before a name or title | Coll. 216 | vague | only `pánovi` | `nouns.md` names |
+| `k pánu Novákovi` before a name or title, with `pánovi` equally correct | Coll. 216; Jazyková poradňa q/896 | vague | only `pánovi` | `nouns.md` names |
 | `sám` declined: `samého, samému, samom, samým, samej, samu, samou` | B1 216 | gap | nominative only | `adjectives-pronouns-numerals.md` §4 |
 | `svoj` never in the subject | A2 36 and 192 | vague | only its forms | `adjectives-pronouns-numerals.md` §3 |
 | `ktokoľvek`, `čokoľvek` decline: `kohokoľvek, s čímkoľvek` | B1 57 | gap | lemmas only | `adjectives-pronouns-numerals.md` §4 |
@@ -57,12 +64,26 @@ Pages are printed page numbers. A1 = Krížom-krážom A1, and so on; Coll. = _C
 | Connectives: `tak, že`; `a tak`; `aj tak`; `práve preto`; `bez toho, aby`; `okrem toho, že`; `napriek tomu, že`; `čo sa týka`; `čím – tým`; `akoby`; `namiesto toho, aby`; `ba aj`, `ba ani`; `ako – tak aj`; `najskôr – potom` | B2 24, 63, 104, 146, 171 and 172 (two agents) | gap | never covered; the chapter that has connectives is not offered by the tool | `discourse-and-verb-precision.md` §2–3 |
 | Body care: `Češe sa.` vs. `Češe si vlasy.` | B1 83 | gap | never covered | `discourse-and-verb-precision.md` §4 |
 | `na-`, `za-`, `po-` + `sa/si` with no aspect partner: `najesť sa`, `začítať sa`, `zatancovať si`, `posedieť si` | B1 124, B2 100 | gap | never covered | `discourse-and-verb-precision.md` §4 |
-| Verbs with both aspects (`absorbovať, šokovať, varovať, venovať`) and verbs with one (`pozostávať, vplývať, týkať sa, dúfať`; `zmestiť sa`) | B1 40 and 54, B2 215 | vague | "check the dictionary label" with one example | `aspect-and-motion.md` §1 |
+| Verbs with both aspects (`absorbovať, šokovať, venovať, obetovať`) and verbs with one (`pozostávať, vplývať, týkať sa, dúfať`; `zmestiť sa`, `darovať`; imperfective `varovať`, `prekážať`) | B1 40 and 54, B2 215; KSSJ | vague | "check the dictionary label" with one example | `aspect-and-motion.md` §1 |
 | `pred-` (`predbehnúť`, `predísť chybe`), `ubehnúť` for time, `roz-` / `z-` + `sa` (`rozbehli sa`, `zbehli sa`) | B2 35, 43 and 44 | gap | the prefix table lacked them | `aspect-and-motion.md` §5 |
 | `byť` passive with the agent in the instrumental, formal | B1 155 | gap | only in `advanced-forms-and-usage.md`, with no agent | `advanced-forms-and-usage.md` §2 |
 | Weather verbs with no subject (`Prší. Pršalo.`, never `*To prší`); `oplatí sa`; `platiť` 'be valid' | A2 140 and 196, B2 55 | gap | never covered | `advanced-forms-and-usage.md` §5 |
 | `radiť sa o` + locative; `stretnúť` + accusative vs. `stretnúť sa s` + instrumental; `porada`, not `míting`, for a work meeting; `päť dolárov, korún, libier` | A1 94, 106, 121 and 172 | gap; the `byť` + role line too narrow | never covered; `stretnúť (sa)` gave no case | `valency-and-prepositions.md`, `lexical-choice-and-interference.md`, `adjectives-pronouns-numerals.md` |
 | `ukradnúť` the thing, `okradnúť` the person, `vykradnúť` the flat | B1 157 | gap | never covered | `lexical-choice-and-interference.md` |
+
+| Ordinary aspect pairs the books use: `vyhýbať sa / vyhnúť sa`, `podliehať / podľahnúť`, `slúžiť / poslúžiť`, `páčiť sa / zapáčiť sa`, `vyhovovať / vyhovieť` | follow-up review; KSSJ | gap | the pair list lacked them | `aspect-and-motion.md` §1 |
+| Conditions and degree: `iba ak`, `pod podmienkou, že`, `vzhľadom na to, že`, `podľa toho, aký`, `toľko – koľko`, `akokoľvek` | follow-up review | gap | never covered | `discourse-and-verb-precision.md` §3 |
+| `plakať za`, `priznať sa k`, `mať vzťah k`, `ozvať sa` + dative | follow-up review | gap | never covered | `valency-and-prepositions.md` |
+| `štvoro dverí` or `štvoro dvier` | KSSJ | vague | gave `dverí` only, though both forms are standard | `adjectives-pronouns-numerals.md` §5 |
+
+## Corrected after the dictionary check
+
+The first draft of these edits had two wrong claims, and both are fixed:
+
+- It listed `varovať` as a verb with both aspects, but KSSJ labels it imperfective only (nedok.).
+- It gave `darovať` as an example of the same, but KSSJ labels it perfective only (dok.).
+
+Both are now named as one-aspect verbs. The first draft also said "a learner is never wrong with hard `l`". That contradicts the codified norm, so the line now says to expect hard `l` in speech and to teach soft `ľ`.
 
 ## Checked and not added
 
@@ -74,8 +95,15 @@ Pages are printed page numbers. A1 = Krížom-krážom A1, and so on; Coll. = _C
 - Passive participle aspect pairs (`vyšetrovaný / vyšetrený`, B1) and idioms with case frames (B2): minor.
 - Claims in _Learn Slovak in 4 months_ that the skill rightly contradicts: that the vocative is extinct, `mať` as a past auxiliary, a strict verb-second rule, adjective plurals in `-í` only.
 
+## Where the edits live
+
+The edits were made in slovak.wiki, the skill's source of truth, and synced here with `npm run skill:sync`.
+
+Two earlier eval edits had never reached slovak.wiki, and slovak.wiki had since changed its own wording. They were merged in three ways. The sync had stopped working for a separate reason: this repo writes Markdown tables compact, while slovak.wiki's formatter pads them, so every file looked edited here. The sync now compacts tables on both sides before it compares them.
+
+`slovak_reference` now also offers `discourse-and-verb-precision` and `advanced-forms-and-usage`. Several of these gaps sat in those two chapters, where the tutor could not reach them.
+
 ## What is not done
 
-- These edits are local to Lanna. `SOURCE.md` lists them; they still have to be ported to slovak.wiki before the next `npm run skill:sync`, or the sync stops.
 - The accuracy eval was not rerun on the new text; it costs a budget the owner sets (`EVAL_BUDGET_USD`). The two eval gaps above are the ones to measure first.
 - OCR misreads were caught by agents checking page images where the text was unclear, not by a full proofread. Every example in the edits was checked against Slovak grammar, not only against the OCR.
