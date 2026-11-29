@@ -379,7 +379,7 @@ export function ownReplyNote(
 	reply: string,
 	learnerText: string,
 	lookup?: SlovakLookup,
-	then = "Not committed yet: add one short line that gives the learner the corrected form, then make this call again.",
+	then = "The learner already sees your reply, so do not write it again. Add one short line that gives the corrected form. If this held a call, it is not committed yet: make the same call again after that line, with no new question in the text.",
 ): string | null {
 	const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("sk").replace(/\s+/gu, " ");
 	const said = fold(learnerText);

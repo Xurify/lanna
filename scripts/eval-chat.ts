@@ -10,6 +10,7 @@
  * and writes one JSON file per config with every reply, its timing (first
  * text and done), prose words without the drawing, whether a drawing was
  * written and passes the sketch allowlist, the tools called, and the tokens.
+ * EVAL_CHAT_ONLY=<id,...> runs only those scenarios, EVAL_CHAT_REPS=<n> each n times.
  * A person reads the Slovak in the replies; the script grades none of it.
  * It never prints a key.
  */
@@ -78,7 +79,15 @@ for (const config of configArgs) {
 	if (!m) throw new Error(`bad config ${config}`);
 	const [, provider, id, thinkingLevel] = m as unknown as [string, string, string, "low"];
 	const results: Record<string, TurnLog[]> = {};
-	for (const scenario of SCENARIOS) {
+	const only = process.env.EVAL_CHAT_ONLY?.split(",");
+	const reps = Number(process.env.EVAL_CHAT_REPS ?? 1);
+	const runs = SCENARIOS.filter((scenario) => !only || only.includes(scenario.id)).flatMap((scenario) =>
+		Array.from({ length: reps }, (_, rep) => ({
+			...scenario,
+			id: reps > 1 ? `${scenario.id}#${rep + 1}` : scenario.id,
+		})),
+	);
+	for (const scenario of runs) {
 		const engine = piEngineForSpec({ provider, id, thinkingLevel });
 		const agent = createChatAgent(
 			{ answers: { record: () => {} } },
@@ -119,7 +128,11 @@ for (const config of configArgs) {
 			const reply = blocks.join("\n\n");
 			const ownReplySentBack = agent.state.messages
 				.slice(before)
-				.filter((msg) => msg.role === "toolResult" && JSON.stringify(msg.content).includes(OWN_REPLY_NOTE)).length;
+				.filter(
+					(msg) =>
+						(msg.role === "toolResult" || msg.role === "custom") &&
+						JSON.stringify(msg.content).includes(OWN_REPLY_NOTE),
+				).length;
 			const fence = /```svg\s*\n([\s\S]*?)```/.exec(reply);
 			const prose = proseOf(reply);
 			turns.push({

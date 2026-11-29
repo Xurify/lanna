@@ -238,3 +238,15 @@ The old skill fixed _Opýtal som sa informátorke_ to the accusative _informáto
 The chat eval (`scripts/eval-chat.ts`) now wires the own-reply check as the server does and counts the replies it sent back. Haiku medium wrote _bezo mňa_ in both new scenarios, even when told to use the Czech form, so the check had nothing to fire on. A scripted run of the real chat loop (`tests/own-reply-check.test.ts`) found what the eval's rerun could not: after the check held a `pose`, the turn ended because the reply already had text and a record call, so the tutor never added its correction line. A sent-back call now keeps the turn open, and the note no longer lists each slip twice.
 
 The PR's "Try it" steps, run in the sandboxed app with Haiku medium, found one more slip. Asked "How do I say 'without me'?", the tutor gave _bezo mňa_ and then added "_bezo mnou_ = 'without me' (instrumental)", and _bezo mnou_ landed in the chat's word list. The cause was the prompt's own line, which listed `bezo` among the prepositions that vocalize "before `mňa`, `mnou`" without saying which case each takes. The own-reply check let it through because _bezo mňa_ stood elsewhere in the reply, and it took that as a contrast. Three changes: the prompt now says the vowel does not change the case (`bez`, `od` genitive; `s` instrumental; `cez` accusative); a new checker rule, `preposition-case`, flags _ja_ in the wrong case after `bez`, `od`, `do`, `u`, `okrem`, `pre`, `cez`, `k` and `s`; and a contrast must now sit in the same sentence as its fix with a word that marks it wrong ("not", "say", "instead", "nie", →). On the rerun all six prompts were right, the _bezo mnou_ line was gone, and the quiz widget drilled _Oni ___ bezo mňa_.
+
+### Plain replies and repeated runs (2026-11-29)
+
+Until now the own-reply check ran only when a reply held a `pose` or `grade` call, so a plain reply with a slip went to the learner unchecked. Now a plain reply is checked at the end of the turn too, and a slip is sent back to the model once as a hidden note (`own-reply-check`, never shown in the chat), which asks for one short correction line. The six try-it prompts each ran once, so they were run again with `EVAL_CHAT_ONLY` and `EVAL_CHAT_REPS` in `scripts/eval-chat.ts`, on Haiku medium:
+
+| Scenario | Runs | Right form in the answer | Own reply sent back | Follow-up repeats the whole quiz |
+| --- | --- | --- | --- | --- |
+| without-me (two turns) | 5 | 10 of 10 turns _bezo mňa_; bare _bez mňa_ only as "never bez mňa" | 0 | – |
+| own-slip, note before the fix | 5 | 5 of 5 | 2 | 2 of 2 |
+| own-slip, note says "do not write it again" | 8 | 8 of 8 | 3 | 0 of 3 (one restated the question in a line) |
+
+The held-pose follow-up used to write the whole quiz a second time below the first, so the learner read it twice. Telling the model the learner already sees the reply fixed that in these runs. A form the tutor rejects (`say: bez mňa` in "I won't accept…") no longer reaches the word list, because the board drops phrases the checker would fix.

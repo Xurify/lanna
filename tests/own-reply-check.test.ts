@@ -61,6 +61,29 @@ describe("the check on the tutor's own reply", () => {
 		assert.deepEqual(posed, ["pose"], "only the corrected reply commits");
 	});
 
+	it("sends a plain reply back once, as a hidden note, and ends on the corrected reply", async () => {
+		const seen: string[] = [];
+		const faux = createFauxCore({});
+		faux.setResponses([
+			() => fauxAssistantMessage([fauxText("Odišli bez mňa.")]),
+			(context) => {
+				seen.push(JSON.stringify(context.messages.at(-1)));
+				return fauxAssistantMessage([fauxText("Correction: *Odišli bezo mňa.*")]);
+			},
+			() => fauxAssistantMessage([fauxText("This reply should never be asked for.")]),
+		]);
+		const agent = createChatAgent(
+			{ answers: { record: () => {} } },
+			{ engine: { model: faux.getModel(), streamFn: faux.streamSimple }, checkReply: ownReplyNote },
+		);
+		await agent.prompt({ role: "user", content: "How do I say they left without me?", timestamp: Date.now() });
+		assert.equal(seen.length, 1, "one follow-up turn");
+		assert.equal(seen[0]!.match(/bez mňa → bezo mňa/g)?.length, 1, "the model is told the fix, once");
+		const notes = agent.state.messages.filter((msg) => msg.role === "custom");
+		assert.equal(notes.length, 1);
+		assert.equal((notes[0] as { display?: boolean }).display, false, "the learner never sees the note");
+	});
+
 	it("ignores what the learner wrote earlier in the chat", () => {
 		const turn = [said("Poď s mnou."), wrote("Hm."), said("A teraz?"), wrote("Poď so mnou.")];
 		assert.equal(

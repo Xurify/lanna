@@ -56,6 +56,8 @@ Meaning contrasts that hinge on this: `byť` (be) / `biť` (beat), `my` (we) / `
 
 With every other pronoun these prepositions stay short: `od teba`, `bez neho`, `pred nami`, `nad tebou`. `*od mňa` and `*pred mnou` are wrong in the standard language.
 
+The added vowel never changes the case the preposition takes, so the pronoun form follows the case: `od`, `bez`, `z`, `do`, `u` take the genitive (`odo mňa`, `bezo mňa`, `zo mňa`, never `*bezo mnou`); `cez` and `pre` take the accusative (`cezo mňa`, `pre mňa`); `k` takes the dative (`ku mne`); `s` takes the instrumental (`so mnou`, never `*so mňa`). Only `nad`, `pod`, `pred` take two cases: instrumental for place (`predo mnou`), accusative for direction (`predo mňa`).
+
 `s` (with) + instrumental and `z` (from, out of) + genitive are different prepositions. Write `s bratom` even though it sounds like [zbratom]; never `*z bratom` for "with my brother". `Prišiel so sestrou zo školy.`
 
 ## 4. Capitalization
