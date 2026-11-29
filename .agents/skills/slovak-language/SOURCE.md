@@ -14,10 +14,12 @@ The copy lives in `.claude/skills/slovak-language` (where Claude Code loads it) 
 
 The tutor reads these files at runtime (`slovak_reference`), so a new version reaches learners as soon as it is merged. Measure it before merging: run `scripts/eval-slovak-accuracy.ts` with `EVAL_BUDGET_USD` set, as described in `docs/research/slovak-accuracy-eval.md`.
 
-Two edits here are not yet in slovak.wiki. Both come from mistakes the accuracy eval traced to the text:
+Two older edits here are not yet in slovak.wiki either. Both come from mistakes the accuracy eval traced to the text:
 
 - `references/adjectives-pronouns-numerals.md`: the numerals table labeled `dvaja/traja/štyria` "m. anim.", and a model read that as including animals (_dvaja psi_). It now says "male persons", with _dva_ for animals.
 - `references/syntax-and-style.md`: one line making the reflexive-before-dative order explicit (`Páči sa mi`, never `*mi sa`).
+
+A textbook audit on 2026-11-29 ([docs/research/slovak-textbook-gaps.md](../../../docs/research/slovak-textbook-gaps.md)) added gaps it found in four textbook series to 14 chapters: `adjectives-pronouns-numerals`, `advanced-forms-and-usage`, `aspect-and-motion`, `discourse-and-verb-precision`, `foundations-and-core-communication`, `grammar-core`, `lexical-choice-and-interference`, `nouns`, `orthography-and-punctuation`, `phonology-and-orthography`, `pronunciation-and-usage`, `spoken-slovak-and-variation`, `syntax-and-style` and `valency-and-prepositions`. None is in slovak.wiki yet; port them before the next sync.
 
 ## Paths that differ
 

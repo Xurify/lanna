@@ -61,6 +61,8 @@ zabudnúť → zabudnutý       vyrobiť → vyrobený
 
 They behave like adjectives: `zatvorené okno`, `zatvorená predajňa`, `zatvorený obchod`. Check whether a state adjective is more natural than a true passive: `Obchod je otvorený` means “the shop is open.”
 
+When the `byť` passive names the agent, the agent is in the instrumental, without a preposition: `Zákon bol schválený parlamentom.` `Hrad bol postavený kráľom Belom.` This is formal, written register; in speech prefer the active: `Zákon schválil parlament.`
+
 ### `sa` constructions: do not confuse the jobs of `sa`
 
 `sa` can mean several different things:
@@ -142,6 +144,23 @@ mať → mávať                V pondelok mávajú zatvorené.
 In the past they commonly mean “used to”: `Chodieval do kostola.` For a simple present routine, ordinary imperfective is usually enough: `Každý deň chodím do práce.`
 
 ## 5. Impersonal predicates and absence
+
+### Weather and nature: no subject
+
+Weather verbs have no subject and no `to`: the verb is third person singular, neuter in the past.
+
+```text
+Prší. / Pršalo. / Bude pršať.         It is raining / rained / will rain.
+Sneží. Mrzne. Blýska sa. Hrmí.        snowing, freezing, lightning, thunder
+Je zima. / Bolo teplo.                It is cold / was warm.
+Fúka vietor. / Vietor fúka.           The wind blows (here vietor is the subject).
+```
+
+Never `*To prší` or `*Ono prší`.
+
+### `oplatí sa`, `platí`
+
+`(Ne)oplatí sa + infinitive` 'it is (not) worth it': `Oplatí sa to vidieť.` `Neoplatí sa čakať.` `platiť` also means be valid, apply: `Ten zákon už neplatí.` `Platí to aj pre teba.` `Platí!` 'Deal!'
 
 ### `niet + genitive`
 

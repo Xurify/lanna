@@ -93,9 +93,10 @@ How to choose the form:
 
 - **Short forms** (`ma, ťa, mi, ti, ho, mu, sa, si`) are unstressed clitics in second position: `Páči sa mi to.` `Včera som ho videl.`
 - **Long forms** (`mňa, teba, mne, tebe, jeho, jemu, seba, sebe`) carry stress or contrast and can start a sentence: `Mne sa to páči, jemu nie.` `Teba hľadám, nie jeho.`
-- **After a preposition**, use the long form; third person takes `n-`: `pre mňa`, `ku mne`, `so mnou`, `o tebe`, `k nemu`, `s ním`, `o ňom`, `bez nej`, `na ňu`, `s ňou`, `pre nich`, `s nimi`.
+- **After a preposition**, use the long form; third person takes `n-`: `pre mňa`, `ku mne`, `so mnou`, `odo mňa`, `predo mnou`, `o tebe`, `k nemu`, `s ním`, `o ňom`, `bez nej`, `na ňu`, `s ňou`, `pre nich`, `s nimi`.
 - **Third-person plural accusative after a preposition** splits by gender: `Čakám na nich.` (men or mixed group) vs. `Čakám na ne.` (women, children, things).
-- **Contracted forms** `preňho, naňho, doňho, oňho, zaňho` are standard alternatives to `pre neho`, `na neho`…
+- **Contracted forms** `preňho, naňho, doňho, oňho, zaňho` are standard alternatives to `pre neho`, `na neho`… and point to a male person. For a thing, an animal or a neuter noun, the accusative after a preposition is `-ň`: `naň, preň, doň, oň, zaň, cezeň, predeň`. `Kde je kľúč? Zabudol som naň.` `Syn? Prišla poňho.` `Dieťa? Prišla poň.` `na neho` is heard for both in speech.
+- **The vowel `-o-` before `mňa`, `mnou`**: `odo mňa, bezo mňa, cezo mňa, nado mnou, podo mnou, predo mnou`, like `zo mňa, so mnou, vo mne`. Full table: [orthography-and-punctuation.md](orthography-and-punctuation.md) §3.
 
 `seba/sa`, `sebe/si`, `sebou` refer back to the subject in any person: `Vezmi si to so sebou.` `Myslí len na seba.`
 
@@ -110,7 +111,7 @@ How to choose the form:
 | L | mojom | mojej | mojom | mojich |
 | I | mojím | mojou | mojím | mojimi |
 
-`tvoj` and `svoj` follow `môj` (`tvojho`, `svojím`). `náš`/`váš`: `náš, nášho, nášmu, nášho/náš, našom, naším`; f. `naša, našej, našej, našu, našej, našou`; n. `naše`; pl. `naši/naše, našich, našim, našich/naše, našich, našimi`. Mind the length contrast: instrumental singular `mojím`, `naším` vs. dative plural `mojim`, `našim`.
+`tvoj` and `svoj` follow `môj` (`tvojho`, `svojím`). `svoj` points back to the subject, so it never stands in the subject itself: `Môj brat a jeho žena prišli.`, never `*Svoj brat`. `náš`/`váš`: `náš, nášho, nášmu, nášho/náš, našom, naším`; f. `naša, našej, našej, našu, našej, našou`; n. `naše`; pl. `naši/naše, našich, našim, našich/naše, našich, našimi`. Mind the length contrast: instrumental singular `mojím`, `naším` vs. dative plural `mojim`, `našim`.
 
 `jeho`, `jej`, `ich` never change: `s jeho bratom`, `o jej práci`.
 
@@ -159,13 +160,15 @@ To je muž, ktorého auto stojí vonku.     (whose = genitive of ktorý)
 | `aký` | `nejaký` | `nijaký`, `žiadny` | `hocijaký`, `akýkoľvek` |
 | `ktorý` | `niektorý` | `žiadny` | `hociktorý`, `ktorýkoľvek` |
 
+All these decline like their base word, with the prefix or `-koľvek` unchanged: `niekoho, niekomu, s niekým`; `nikoho, nikomu, s nikým`; `kohokoľvek, komukoľvek, o komkoľvek, s kýmkoľvek`; `čohokoľvek, čomukoľvek, s čímkoľvek`; `akéhokoľvek, akejkoľvek`. `Opýtaj sa kohokoľvek.` `Pomôžem s čímkoľvek.` A preposition goes before the whole word, never inside it as in Russian: `s nikým`, `o ničom`, `na nič`.
+
 Negative words require a negated verb, and several can stack: `Nikto nič nevedel.` `Nikdy nikam nechodím.` `Dakto`, `dačo`, `dakde` are standard synonyms of `niekto`, `niečo`, `niekde` (KSSJ lists them without a label); the `nie-` forms are more common.
 
 ### `všetok`, `sám`, `každý`
 
 `všetok`: m. `všetok, všetkého, všetkému, všetok, všetkom, všetkým`; f. `všetka, všetkej, všetkej, všetku, všetkej, všetkou`; n. `všetko`; pl. `všetci/všetky, všetkých, všetkým, všetkých/všetky, všetkých, všetkými`. Usage: [advanced-forms-and-usage.md](advanced-forms-and-usage.md) §1.
 
-`sám, sama, samo`; pl. `sami` (m. anim.) / `samy`: alone, by oneself. `Som tu sám/sama.` `Urobili to sami.`
+`sám, sama, samo`; pl. `sami` (m. anim.) / `samy`: alone, by oneself. `Som tu sám/sama.` `Urobili to sami.` It declines in the other cases: m./n. `samého, samému, samom, samým`; f. `samej, samu, samou`; pl. `samých, samým, samými`. `Nenechaj ho samého.` `Hovorila sama so sebou.`
 
 `každý`, `iný`, `celý`, `istý` decline like `pekný`.
 
@@ -200,6 +203,8 @@ In the basic form, compound cardinals are written as one word: `dvadsaťjeden`, 
 | I | jedným / jednou / jedným | dvoma | troma, tromi | štyrmi |
 
 `päť` and up: `päť, piatich, piatim, päť (m. anim. piatich), piatich, piatimi`; likewise `šiestich`, `siedmich`, `ôsmich`, `deviatich`, `desiatich`. `sto` and `tisíc` usually stay unchanged: `pred sto rokmi`.
+
+Plural-only nouns (`dvere, nohavice, okuliare, hodinky, nožnice`) take the collective numerals `jedny, dvoje, troje`, never `*dva`, `*dve`: `dvoje dvere`, `troje nohavice`, `Mám dvoje okuliare.` From four, `štvoro, päťoro` take the genitive plural: `štvoro dverí`; plain `päť nožníc` is also common.
 
 `jedny` counts plural-only nouns (`jedny dvere`); `jedni` means "some (people)": `Jedni súhlasia, iní nie.`
 

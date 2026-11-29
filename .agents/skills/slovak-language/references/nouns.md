@@ -156,6 +156,8 @@ Most `-a` feminines and `-o` neuters have no ending in the genitive plural. The 
 | inserted vowel | `sestra → sestier`, `karta → kariet`, `izba → izieb`, `matka → matiek` | `okno → okien`, `číslo → čísel` |
 | none: stem already long | `chvíľa → chvíľ`, `lúka → lúk`, `minúta → minút` | `číslo → čísel` (long `í`, so the inserted `e` stays short) |
 
+Some nouns in `-ka`, `-ko` insert `-o-` instead, mostly after a long syllable or in loans: `vajíčko → vajíčok`, `chalúpka → chalúpok`, `paradajka → paradajok`. Check these in a dictionary rather than defaulting to `-iek`.
+
 Rhythmic law: a stem that already has a long syllable does not lengthen again. Some nouns simply have no lengthening (`slovo → slov`). This table is where most generated errors live: check every genitive plural you are not sure of.
 
 ### Rhythmic law in case endings
@@ -239,7 +241,7 @@ A few loans do not decline: `taxi`, `menu`, `alibi`, `kupé`. They are neuter: `
 | female surname in `-ová` | adjective `pekná` | `Nováková → Novákovej, s Novákovou` |
 | female surname in `-ská`, `-á` | adjective | `Jesenská → Jesenskej, s Jesenskou` |
 
-`pani` (Mrs/Ms) does not decline: `s pani Novákovou`, `pani Novákovej`. `pán` declines: `s pánom Novákom`, `pánovi Novákovi`. In direct address both stay nominative: `Pán Novák, ...` (`pane` belongs to service language).
+`pani` (Mrs/Ms) does not decline: `s pani Novákovou`, `pani Novákovej`. `pán` declines: `s pánom Novákom`, `pánovi Novákovi`. Before a name or title the dative and locative can also be `pánu`, common in formal writing: `k pánu Novákovi`, `o pánu prezidentovi`. In direct address both stay nominative: `Pán Novák, ...` (`pane` belongs to service language).
 
 Foreign names decline when they end in a consonant or `-a`: `Smith → Smitha`, `Obama → Obamu`. For foreign women's surnames, follow the Slovak source you are working from: traditional Slovak usage adds `-ová` (`Merkelová`), but do not add or strip it on your own initiative.
 

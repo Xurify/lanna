@@ -13,7 +13,7 @@ Odkiaľ ste? Som z Kanady, ale bývam v Bratislave.
 Hovoríte po slovensky? Trochu. Ešte sa učím.
 ```
 
-`volať sa` uses `sa`: `Volám sa ...`, `Ako sa voláš?`, `Ako sa voláte?`. Do not say an English-shaped _`Moje meno je`_ unless deliberately emphatic. `Som` serves identity, nationality, and profession: `Som študentka. Som Slovenka. Som z Anglicka.` Use the gender form when relevant: `Slovák/Slovenka`, `Američan/Američanka`, `unavený/unavená`.
+`volať sa` uses `sa`: `Volám sa ...`, `Ako sa voláš?`, `Ako sa voláte?`. Do not say an English-shaped _`Moje meno je`_ unless deliberately emphatic. `Som` serves identity, nationality, and profession: `Som študentka. Som Slovenka. Som z Anglicka.` Use the gender form when relevant: `Slovák/Slovenka`, `Američan/Američanka`, `unavený/unavená`. Feminine nationality and job nouns are not all `-ka` on the masculine: `Poliak → Poľka`, `Čech → Češka`, `Nemec → Nemka`, `Rus → Ruska`, `Talian → Talianka`; `politik → politička`, `úradník → úradníčka`, `žiak → žiačka`, `učiteľ → učiteľka`, `sudca → sudkyňa`, `kolega → kolegyňa`. Check a feminine form you have not seen.
 
 `ty` = one familiar person; `vy` = plural or formal singular. Formal verb is plural: `Máte chvíľu?`, `Ste pripravený/pripravená?` Keep the agreement singular in an individual formal addressee but verbs plural.
 
@@ -58,7 +58,9 @@ These patterns drive A1-A2 production:
 | know how / know fact | `vedieť + infinitive / clause` | `Viem variť. Viem, že príde.` |
 | must | `musieť + infinitive` | `Musíme odísť.` |
 | like | `mať rád/rada + acc.` | `Mám rada kávu.` |
-| be pleasing | `páčiť sa + dat.` | `Páči sa mi tá kniha.` |
+| like doing | `rád/rada + verb` | `Rád čítam.` `Rada behám.` Negative: `Nerád čítam.` or `Nečítam rád.` |
+| be pleasing | `páčiť sa + dat.` | `Páči sa mi tá kniha.` `Páčia sa mi tie topánky.` (verb agrees with the liked thing) |
+| taste good | `chutiť + dat.` | `Chutí mi káva.` `Chutia ti halušky?` |
 | would like | `chcieť` conditional | `Chcel by som čaj.` |
 
 `Mám rád` agrees with the liker, not thing liked: male `mám rád`, female `mám rada`, plural masculine animate `máme radi`, other plural `máme rady`.

@@ -40,6 +40,7 @@ Use this when translating from English, reviewing generated or learner Slovak, o
 | **save** | money, time `ušetriť`; rescue `zachrániť`; a file `uložiť` |
 | **happen** | `stať sa` (`Čo sa stalo?`); be going on `diať sa` (`Čo sa deje?`) |
 | **become** | `stať sa + instr.` (`Stal sa lekárom.`) |
+| **steal, rob** | the thing stolen: `ukradnúť` (`Ukradli mi bicykel.`); the person robbed: `okradnúť` (`Okradli ho v električke.`); a building or car broken into: `vykradnúť` (`Vykradli nám byt.`) |
 | **understand** | `rozumieť + dat.` (`Rozumiem ti.` `Rozumiem po slovensky.`); grasp `pochopiť / chápať` |
 
 ## 2. English "to be" sentences that Slovak builds differently

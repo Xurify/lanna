@@ -36,7 +36,7 @@ Common colloquial vocabulary: `kamoš/kamoška` (friend), `chalan` (lad), `baba`
 
 ### Informal greetings and goodbyes
 
-`Ahoj` (hi/bye), `Čau` (hi/bye), `Servus` (hi, older/regional), `Zdravím` (semi-formal hello, common in emails), `Maj sa (pekne)` / `Majte sa`, `Ozvi sa` (get in touch), `Dovi` (bye, colloquial), `Pá` (bye, to children or very close people).
+`Ahoj` (hi/bye), to more than one person `Ahojte`; `Čau` (hi/bye), plural `Čaute`; welcome `Vitaj` to one person on `ty`, `Vitajte` to several or on `vy`; `Servus` (hi, older/regional), `Zdravím` (semi-formal hello, common in emails), `Maj sa (pekne)` / `Majte sa`, `Ozvi sa` (get in touch), `Dovi` (bye, colloquial), `Pá` (bye, to children or very close people).
 
 ## 3. Names, address, and titles
 

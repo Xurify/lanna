@@ -65,6 +65,10 @@ Buď zavolaj, alebo pošli e-mail.             exclusive framed choice
 Prípadne / eventuálne sa stretneme online.  additional possible option
 Nielen je lacný, ale dokonca aj spoľahlivý.  strengthening
 Navyše má dlhšiu záruku.                     add an important point
+Je lacný, ba aj spoľahlivý. / Nezavolal, ba ani nenapísal.   gradation: and even / and not even
+Tým viac / tým skôr by si mal prísť.         all the more / all the sooner
+Ako deti, tak aj dospelí sa bavili.          correlative: both ... and; also aj – aj: aj deti, aj dospelí
+Najskôr sme sa najedli, potom sme išli von.  sequence: first ..., then
 Zostal doma, lebo bol chorý.                 reason
 Bol chorý, preto zostal doma.                result
 ```
@@ -81,6 +85,12 @@ Bol chorý, preto zostal doma.                result
 | `preto, lebo` | emphatic reason after result | `Odišiel preto, lebo nemal čas.` |
 | `preto`, `takže` | result | `Bol chorý, preto zostal doma.` |
 | `totiž`, `čiže`, `to jest`, `veď` | explanation/clarification between clauses | `Nemohol prísť, mal totiž veľa práce.` |
+| `tak, že` | result of a degree or manner | `Pršalo tak, že sme nemohli ísť von.` |
+| `a tak`, `a teda` | so, and therefore (spoken, narrative) | `Bola zima, a tak sme zostali doma.` |
+| `aj tak` | anyway, all the same | `Bol unavený, aj tak prišiel.` |
+| `práve preto` | for exactly that reason | `Je to drahé, práve preto to nekúpim.` |
+| `bez toho, aby` | without (+ clause, conditional form) | `Odišiel bez toho, aby sa rozlúčil.` |
+| `okrem toho, že` | besides the fact that | `Okrem toho, že je lacný, je aj rýchly.` |
 
 `totiž` usually stands after the first word or phrase of its clause (`mal totiž`). `lebo` is conversational-neutral; `pretože` and `keďže` are comfortable in formal writing. `čiže` means “that is / therefore” and should clarify a conclusion, not introduce a random new point.
 
@@ -119,6 +129,12 @@ Za predpokladu, že sú údaje správne, ...        stated assumption
 Keby som mal čas, prišiel by som.               hypothetical condition
 Aj keby pršalo, pôjdeme.                        concession: even if
 Hoci / aj keď je riešenie drahé, je účinné.     concession: although
+Napriek tomu, že pršalo, išli sme von.          concession: despite the fact that
+Prišiel, i keď nemal čas.                       concession, written: even though
+Pokiaľ ide o cenu, ...  / Čo sa týka ceny, ...  with respect to, as for (genitive after týka)
+Čím skôr, tým lepšie.                           the more ..., the more (čím + comparative, tým + comparative)
+Tvári sa, akoby nič nevedel.                    as if (akoby, ako keby + past form)
+Namiesto toho, aby pomohol, kritizoval.         instead of (+ aby clause)
 ```
 
 Avoid `v prípade, že` in ordinary small talk where `ak` is cleaner. `ak` is the most neutral “if”; conditional `pokiaľ` is also standard (`Pokiaľ sa káva pije s mierou, neškodí.`), and `pokiaľ` further means “as far as / as long as” (`pokiaľ viem`, `pokiaľ ide o`).
@@ -183,6 +199,31 @@ vážiť si niekoho                   value/respect someone
 ```
 
 Treat the added particle and complement as part of the new dictionary entry.
+
+### Body care: `sa` alone, `si` with the body part
+
+`sa` when the whole person is the object; `si` (dative, for oneself) when a body part or a thing is named. The `si` form needs the object.
+
+```text
+Mama sa češe.                      Mother is combing her hair (in general).
+Mama si češe vlasy.                Mother is combing her hair (the hair named).
+Umyl sa.  /  Umyl si ruky.         He washed. / He washed his hands.
+Obliekam sa.  /  Obliekam si sveter.
+```
+
+Never `*Mama si češe.` with no object, and no possessive for one's own body: `Umyl si ruky.`, not `*Umyl svoje ruky`.
+
+### Prefix + `sa/si`: doing something to the full, a little, or getting absorbed
+
+These perfectives have no imperfective partner. Learn them as words, not as aspect pairs.
+
+```text
+najesť sa (chleba), napiť sa (vody)     eat, drink one's fill; some of it in the genitive
+nachodiť sa, narozprávať sa             do a lot of it, until satisfied or tired
+začítať sa, zahľadieť sa                get absorbed in reading, in looking
+zatancovať si, zaspievať si             do it for a while, for pleasure
+posedieť si, pospať si, pohrať sa       do it for a short, pleasant while
+```
 
 ## 5. Possession: adjective or genitive phrase?
 

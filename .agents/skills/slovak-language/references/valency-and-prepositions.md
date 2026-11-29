@@ -29,6 +29,8 @@ obávať sa následkov
 vyvarovať sa chyby
 zúčastniť sa stretnutia     (also, and safer: zúčastniť sa na stretnutí)
 dotýkať sa problému
+dožiť sa sto rokov
+najesť sa chleba / napiť sa vody   (some of it: genitive; najesť sa, napiť sa alone = eat, drink one's fill)
 ```
 
 Do not generalize one pattern to another reflexive verb. `báť sa + gen.`, but `všímať si + acc.` and `tešiť sa na + acc.`.
@@ -44,7 +46,11 @@ zavolať kolegovi
 poďakovať sa zákazníkovi za pomoc
 zablahoželať kamarátke k úspechu
 prekážať susedom
+slúžiť ľuďom / vyhovovať zákazníkovi / vyhýbať sa problémom
+tykať / vykať niekomu
 brániť niečomu / zabrániť niečomu
+chutiť: Chutí mi káva. Chutia mu knedle.   (food and drink taste good to someone)
+páčiť sa: Páči sa mi ten film. Páčia sa mi slovenské piesne.   (the liked thing is the subject and sets the verb's number)
 ```
 
 `pomôcť` is perfective, `pomáhať` imperfective; both govern dative. `zabrániť nehode` is “prevent an accident,” whereas `brániť sa` means defend oneself/resist.
@@ -60,7 +66,11 @@ zaoberať sa problémom
 pochváliť sa výsledkom
 jazdiť autobusom / autom
 platiť kartou
+hádať sa s kolegom / radiť sa s priateľmi
+byť / stať sa učiteľom   (a role or job one holds or takes on)
 ```
+
+A job or role after `byť` is nominative in plain identification (`Je učiteľ.` 'He is a teacher.') and instrumental when it is a function held, often temporarily or with a time phrase (`Desať rokov bol riaditeľom.`); after `stať sa` and `pracovať ako`… the instrumental is required: `Stal sa lekárom.`, never `*Stal sa lekár`.
 
 Use `s/so` for people and instruments, but not automatically for every English “with.” `Pomáham s projektom` is possible when the project is the activity; `Pomáham kolegovi` names the person in dative.
 
@@ -85,6 +95,14 @@ Use `s/so` for people and instruments, but not automatically for every English �
 | `premýšľať o + loc.` | think about: `Premýšľam o tom.` |
 | `snívať o + loc.` | dream about: `Sníva o mori.` |
 | `spoliehať sa na + acc.` | rely on: `Spolieham sa na teba.` |
+| `šetriť na + acc.` | save up for: `Šetríme na nový byt.` |
+| `mať názor na + acc.` | have an opinion on: `Aký máš názor na to?` |
+| `dúfať v + acc.`, `veriť v + acc.` | hope for, believe in: `Dúfam v lepšie výsledky.` `Verí v Boha.` (`veriť + dat.` is trust a person: `Verím ti.`) |
+| `túžiť po + loc.` | long for: `Túži po deťoch.` |
+| `byť dobrý v + loc.` | be good at: `Je dobrý v matematike.` |
+| `rozmýšľať nad + instr.` | think something over: `Rozmýšľam nad zmenami.` |
+| `uprednostňovať + acc. pred + instr.` | prefer one to another: `Uprednostňuje koncerty pred výstavami.` |
+| `vyjadriť sa k + dat.`, `pridať sa k + dat.` | comment on; join: `Vyjadril sa k návrhu.` `Pridám sa k vám.` |
 | `závisieť od + gen.` | depend on: `Závisí to od počasia.` |
 | `pochádzať z/zo + gen.` | come from: `Pochádza zo Slovenska.` |
 | `vyplývať z/zo + gen.` | follow from: `Vyplýva to z údajov.` |
@@ -158,6 +176,8 @@ Sadol si medzi priateľov.    movement: accusative
 | `pri + loc.` | near/by; during someone’s presence | `Sedím pri okne.` |
 | `vedľa + gen.` | next to | `Vedľa školy je pošta.` |
 | `naproti + dat.` | opposite | `Banka je naproti stanici.` |
+| `blízko + gen.`, `neďaleko + gen.` | near, not far from | `blízko centra`, `neďaleko stanice` |
+| `uprostred + gen.` | in the middle of | `uprostred námestia`, `uprostred noci` |
 | `oproti + dat.` | opposite; compared with | `Oproti minulému roku...` |
 | `medzi + instr./acc.` | among/between; into between | see above |
 | `cez + acc.` | across; through; during | `cez ulicu`, `cez víkend` |
@@ -166,6 +186,11 @@ Sadol si medzi priateľov.    movement: accusative
 | `počas + gen.` | during | `počas stretnutia` |
 | `okolo + gen.` | around/about | `okolo domu`, `okolo tretej` |
 | `pozdĺž + gen.` | along | `pozdĺž rieky` |
+| `voči + dat.` | towards (an attitude), against | `zdvorilý voči hosťom`, `námietky voči plánu` |
+| `o + acc.` | (time) in, later by; (amount) by | `Prídem o dve hodiny.` `o päť rokov starší` |
+| `na + acc.` | (time) for, for the coming | `na týždeň`, `na budúci rok` |
+
+When something happens or how long it lasts is often a bare accusative, no preposition: `tento rok`, `minulý týždeň`, `budúcu stredu`, `Čakal som dve hodiny.` `Celú noc pršalo.` For "in two hours from now", `o dve hodiny` is standard; `za dve hodiny` also means it in speech, but its first meaning is "within two hours".
 
 ## 5. Cause, purpose, standard, and exception
 
@@ -174,10 +199,16 @@ pre + acc.            because of / for: pre dážď, pre teba
 kvôli + dat.          for the sake of: kvôli tebe; (colloquial) because of
 vďaka + dat.          thanks to (positive or ironic context): vďaka pomoci
 napriek + dat.        despite: napriek problémom
+proti + dat.          against: proti chrípke, hlasovať proti návrhu
+namiesto + gen.       instead of: namiesto kávy
+vrátane + gen.        including: vrátane DPH
+pomocou + gen.        with the help of: pomocou slovníka
+prostredníctvom + gen. by means of, through (formal): prostredníctvom e-mailu
 podľa + gen.          according to: podľa údajov
 bez + gen.            without: bez odpovede
 okrem + gen.          except/besides: okrem pondelka
 za + acc.             for (payment, exchange): zaplatiť za lístok
+za + acc.             per, within (a rate or a span): 100 km za hodinu, dvakrát za týždeň, urobiť to za hodinu
 ```
 
 Normative Slovak keeps `pre` for cause (`Zostal doma pre chorobu.`, `Stretnutie zrušili pre chorobu.`) and `kvôli` for purpose or benefit (`Prišiel kvôli tebe.` 'for your sake'). Causal `kvôli chorobe` is very common in speech and the media but is criticized in edited text; in formal writing use `pre`, `z dôvodu`, or `v dôsledku`.
@@ -222,7 +253,7 @@ For less forceful professional requests, prefer `Prosím Vás o...`, `Mohli by s
 | `doma` vs. `domov` | at home / homeward |
 | `u lekára` vs. `k lekárovi` | at the doctor’s / going to the doctor |
 | `zaujímať sa o` vs. `zaujímať niekoho` | be interested in / interest someone |
-| `páčiť sa mi` vs. `mám rád/rada` | something appeals to me / I like it |
+| `páčiť sa mi` vs. `mám rád/rada` vs. `chutí mi` | something appeals to me (looks, films, places) / I like it, I am fond of it (people, things, food) / it tastes good to me |
 
 ## Production check
 

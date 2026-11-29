@@ -2,7 +2,7 @@
 
 ## Pronunciation
 
-Spelling is comparatively regular. Stress normally falls on the first syllable; prepositions can form a stress unit with the following word. Vowels `a e i/y o u` contrast with long `á é í/ý ó ú`; `ä` is usually pronounced like `e` in standard speech. Diphthongs `ia, ie, iu, ô` count as long. `r` and `l` can be syllabic: `krk`, `vlk`, `štvrť`.
+Spelling is comparatively regular. Stress normally falls on the first syllable; prepositions can form a stress unit with the following word. Vowels `a e i/y o u` contrast with long `á é í/ý ó ú`; `ä` is usually pronounced like `e` in standard speech. Diphthongs `ia, ie, iu, ô` count as long; `ô` sounds [u̯o] (`kôň`), never German or French [o:] or [ø]. `p, t, k` are unaspirated and `r` is trilled. Details and voicing across word boundaries (`s matkou` [zmatkou]): [phonology-and-orthography.md](phonology-and-orthography.md). `r` and `l` can be syllabic: `krk`, `vlk`, `štvrť`.
 
 Key consonants: `c` = ts, `č` = ch, `dz` = voiced _dz_ as in _adze_, `dž` = j in _jam_, `š` = sh, `ž` = s in _measure_, `j` = y, `ch` = German _Bach_, `ľ` is soft l, and `ť/ď/ň` are soft t/d/n. Final voiced obstruents are devoiced (`dub` ends [p]); voicing assimilates in clusters. `v` may sound close to [u̯]/[w] at word end or before many consonants.
 
@@ -36,7 +36,7 @@ For a male speaker use `rád, chcel by som, bol som`; for a female speaker use `
 - Do not use nominative after every preposition: `do práce`, `v práci`, `s prácou`.
 - Do not translate English progressive with a special tense: `Teraz pracujem.`
 - Do not use `byť` where Slovak uses a case/verb: `Mám 25 rokov`, not *`som 25 rokov`.
-- Use `mať rád` for liking people/things, not a literal `páčiť sa` copy. `Páči sa mi tá kniha` means the book pleases me.
+- Use `mať rád` for being fond of people and things, `páčiť sa` for what appeals to the eye or the ear (`Páči sa mi tá kniha.` `Páčia sa mi tie topánky.`), and `chutiť` for taste: `Chutí mi káva.`, not `*Páči sa mi káva` for liking coffee. With a verb, use `rád`: `Rád čítam.`
 - Distinguish `poznať` (know/be familiar with a person/place) from `vedieť` (know a fact/know how). `Viem po slovensky` means I know Slovak/can speak it.
 - Distinguish `domov` (homeward), `doma` (at home), `dom` (house/home noun).
 - Do not overuse explicit `ja, ty, on`; verb endings usually suffice.

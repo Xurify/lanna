@@ -19,7 +19,7 @@ Use this when writing or correcting any Slovak that will be published: site copy
 | soft consonants `ž, š, č, c, j, dz, dž, ď, ť, ň, ľ` | `i/í` | `žiak, šiška, čistý, cibuľa, cítiť` |
 | neutral consonants `b, m, p, r, s, v, z, f, l` | `i/í`, except in the selected words below | `biť, mi, pivo, riadok, sila, víno, zima` |
 
-`d, t, n, l` + `i/í/e/ie` are pronounced soft in native words (`deti` = [ďeťi], `ticho` = [ťicho], `nikdy` = [ňigdy]); before `y` they stay hard. The spelling is the only signal: `ty` (you) vs. `ti` (to you), `dym` vs. `dieťa`. Loanwords keep hard pronunciation before `i`: `kino`, `gitara`, `diktát`, `politika`, `technika`.
+`d, t, n, l` + `i/í/e/ie` are pronounced soft in native words (`deti` = [ďeťi], `ticho` = [ťicho], `nikdy` = [ňigdy]); before `y` they stay hard. For `l` this is the codified norm, but most speakers keep a hard `l` (`leto`, `list`); the spelling rule is the same either way. Native exceptions with hard `d, t, n` before `e`: `ten, teraz, teda, vtedy, jeden`, adjective endings (`mladé`, `zelené`). The spelling is the only signal: `ty` (you) vs. `ti` (to you), `dym` vs. `dieťa`. Loanwords keep hard pronunciation before `i`: `kino`, `gitara`, `diktát`, `politika`, `technika`.
 
 ### Selected words (vybrané slová)
 
@@ -52,6 +52,9 @@ Meaning contrasts that hinge on this: `byť` (be) / `biť` (beat), `my` (we) / `
 | `s` | `so` | before `s, z, š, ž`, and some clusters/pronouns | `so sestrou`, `so Zuzanou`, `so ženou`, `so psom`, `so mnou` |
 | `z` | `zo` | before `s, z, š, ž`, and some clusters/pronouns | `zo školy`, `zo Žiliny`, `zo stola`, `zo mňa` |
 | `k` | `ku` | before `k`, `g`, and some pronouns | `ku koncu`, `ku Katke`, `ku mne` |
+| `od, bez, cez, nad, pod, pred` | `odo, bezo, cezo, nado, podo, predo` | before `mňa`, `mnou` only | `odo mňa`, `bezo mňa`, `cezo mňa`, `nado mnou`, `podo mnou`, `predo mnou`; accusative `nado mňa`, `predo mňa` |
+
+With every other pronoun these prepositions stay short: `od teba`, `bez neho`, `pred nami`, `nad tebou`. `*od mňa` and `*pred mnou` are wrong in the standard language.
 
 `s` (with) + instrumental and `z` (from, out of) + genitive are different prepositions. Write `s bratom` even though it sounds like [zbratom]; never `*z bratom` for "with my brother". `Prišiel so sestrou zo školy.`
 
