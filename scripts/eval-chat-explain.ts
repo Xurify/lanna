@@ -117,7 +117,12 @@ for (const config of configArgs) {
 		const started = Date.now();
 		for (const turn of turns) {
 			const before = agent.state.messages.length;
-			await agent.prompt({ role: "user", content: turn, timestamp: Date.now() });
+			try {
+				await agent.prompt({ role: "user", content: turn, timestamp: Date.now() });
+			} catch (err) {
+				errors.push((err instanceof Error ? err.message : String(err)).slice(0, 200));
+				break;
+			}
 			replies.push(
 				agent.state.messages
 					.slice(before)
@@ -130,6 +135,7 @@ for (const config of configArgs) {
 					.join("\n\n"),
 			);
 		}
+		while (replies.length < turns.length) replies.push("");
 		const reply =
 			turns.length === 1
 				? replies[0]!
