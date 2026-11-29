@@ -42,7 +42,7 @@ function post(): Promise<Response> {
 }
 
 describe("POST /api/chats — the birth stamp", () => {
-	it("stamps the newborn verbatim from the strong slot (model + thinking level)", async () => {
+	it("stamps the newborn with the strong slot's model and the chat's own thinking level", async () => {
 		writeSettings({
 			version: 1,
 			models: {
@@ -59,7 +59,7 @@ describe("POST /api/chats — the birth stamp", () => {
 		assert.ok(record);
 		assert.deepEqual(record.settings, {
 			model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" },
-			thinkingLevel: "low",
+			thinkingLevel: CHAT_THINKING_LEVEL,
 		});
 	});
 

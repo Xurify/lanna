@@ -4,7 +4,7 @@
  *   LANNA_DATA_DIR=<sandbox> LANNA_AUTH_FILE=<auth.json> \
  *     tsx scripts/eval-chat.ts <out-dir> <provider>/<model>:<thinking> ...
  *
- *   e.g. anthropic/claude-haiku-5-5:low anthropic/claude-sonnet-5-5:low
+ *   e.g. anthropic/claude-haiku-5-5:high anthropic/claude-sonnet-5-5:high
  *
  * Plays scripted learner turns against the real chat agent and its prompt,
  * and writes one JSON file per config with every reply, its timing (first
