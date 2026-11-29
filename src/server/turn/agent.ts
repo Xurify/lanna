@@ -7,7 +7,7 @@ import { slovakLookup } from "../../agent/lexicon.ts";
 import { activeProfile, PATHS, type ModelRole } from "../../../config.ts";
 import { asAgentMessages, type LannaMessage } from "../../core/chat-messages.ts";
 import type { ChatRecord } from "../../core/contracts/chat.ts";
-import { checkerNote, checkSlovak } from "../../core/slovak-check.ts";
+import { checkerNote, checkSlovak, ownReplyNote } from "../../core/slovak-check.ts";
 import { resolveRoleSpec, type EffectiveSettings } from "../../core/settings-resolution.ts";
 import { appContentNow } from "../app-content.ts";
 import { recordChatAnswer } from "../chat-evidence.ts";
@@ -41,6 +41,11 @@ function slovakNoteFor(text: string): string | null {
 function chatCheckerNote(text: string): string | null {
 	if (activeProfile() !== "slovak" || text.startsWith("[")) return null;
 	return slovakNoteFor(text);
+}
+
+function replyCheckerNote(reply: string, learnerText: string): string | null {
+	if (activeProfile() !== "slovak") return null;
+	return ownReplyNote(reply, learnerText, slovakLookup() ?? undefined);
 }
 
 function chatAppContent(chatId: string): string | undefined {
@@ -133,6 +138,7 @@ function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingA
 		{
 			...options,
 			noteLearnerText: chatCheckerNote,
+			checkReply: replyCheckerNote,
 			appContent: [chatAppContent(plan.chatId), tutorUnitFragment(plan.chatId)].filter(Boolean).join("\n\n---\n\n"),
 		},
 	);

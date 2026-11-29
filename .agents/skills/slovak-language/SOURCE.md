@@ -1,6 +1,6 @@
 # Where this skill comes from
 
-Copied from the slovak.wiki repository, `.agents/skills/slovak-language/`, at commit `55426d9a` (2026-11-29). slovak.wiki is the source of truth: change the skill there, commit, then run `npm run skill:sync` here.
+Copied from the slovak.wiki repository, `.agents/skills/slovak-language/`, at commit `0ca27d90` (2026-11-29). slovak.wiki is the source of truth: change the skill there, commit, then run `npm run skill:sync` here.
 
 The copy lives in `.claude/skills/slovak-language` (where Claude Code loads it) and is mirrored to `.agents/skills/slovak-language` (where agents that read that folder look). The two hold the same files; `npm run skill:sync` writes both, and `tests/slovak-skill-copies.test.ts` fails if they differ.
 

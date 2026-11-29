@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { checkerNote, checkSlovak, type SlovakLookup } from "../src/core/slovak-check.ts";
+import { checkerNote, checkSlovak, ownReplyNote, type SlovakLookup } from "../src/core/slovak-check.ts";
 
 const GENDERS: Record<string, string[]> = {
 	ženy: ["feminine"],
@@ -113,6 +113,7 @@ describe("the Slovak checker", () => {
 		assert.deepEqual(fixes("Pred mnou stál pes."), ["Predo mnou"]);
 		assert.deepEqual(fixes("Poď s mnou a príď k mne."), ["so mnou", "ku mne"]);
 		assert.deepEqual(fixes("Čo chceš od mňa?"), ["odo mňa"]);
+		assert.deepEqual(fixes("Išli beze mňa."), ["bezo mňa"], "the Czech form");
 		for (const ok of [
 			"Išiel bezo mňa.",
 			"Je to pre mňa.",
@@ -160,6 +161,15 @@ describe("the Slovak checker", () => {
 	it("knows darovať, prežiť and zmestiť are perfective", () => {
 		assert.deepEqual(rules("Budem mu darovať knihu."), ["budem-perfective"]);
 		assert.deepEqual(rules("Budem mu dávať knihy."), []);
+	});
+
+	it("catches the tutor's own slip, but not a quote of the learner or a contrast", () => {
+		assert.match(ownReplyNote("Odišli bez mňa.", "How do I say they left without me?")!, /bez mňa → bezo mňa/);
+		assert.equal(ownReplyNote("You wrote *s mnou*; say *so mnou*.", "Poď s mnou."), null);
+		assert.equal(ownReplyNote("Careful: *s mnou* is wrong, it is *so mnou*.", "Is s mnou right?"), null);
+		assert.equal(ownReplyNote("Not *bez mňa* but *bezo mňa*.", "What is without me?"), null);
+		assert.equal(ownReplyNote("Pôjdeš so mnou?", "Ahoj"), null);
+		assert.equal(ownReplyNote("To je řeka.", "?"), null, "a rule with no single fix is left to the model");
 	});
 
 	it("vouches for a curated example, and says so first", () => {

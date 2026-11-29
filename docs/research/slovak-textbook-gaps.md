@@ -14,9 +14,10 @@ Date: 2026-11-29.
 | _Krížom-krážom: Slovenčina B2_ | B2 | all lessons |
 | James Naughton, _Colloquial Slovak_ (Routledge) | A1–B1 | all 16 lessons |
 | _Learn Slovak in 4 months_ (a self-study guide in Markdown) | A1–A2 | all |
-| _Cvičebnica A1+A2_ (workbook) | A1–A2 | skipped: exercises only, and its text layer is garbled |
+| _Krížom-krážom: Slovenčina A2_, 2012 edition | A2 | all, second pass only |
+| _Cvičebnica A1+A2_ (workbook) | A1–A2 | all, second pass only; the scan stops before the answer key |
 
-Three more files in the folder were not read: `A2 2012-1.pdf` is the second edition of the A2 book (the same ten lessons), `roz-1__.pdf` is an article on legal history, and `Compressed/` holds copies of the books above.
+Two more files in the folder were not read: `roz-1__.pdf` is an article on legal history, and `Compressed/` holds copies of the books above.
 
 The books are the owner's copies and stay out of the repo. Only short quoted examples appear below.
 
@@ -95,6 +96,33 @@ Both are now named as one-aspect verbs. The first draft also said "a learner is 
 - Passive participle aspect pairs (`vyšetrovaný / vyšetrený`, B1) and idioms with case frames (B2): minor.
 - Claims in _Learn Slovak in 4 months_ that the skill rightly contradicts: that the vocative is extinct, `mať` as a past auxiliary, a strict verb-second rule, adjective plurals in `-í` only.
 
+## Second pass: every page through Tesseract (2026-11-29)
+
+The first pass read the Windows OCR text of chosen lessons and looked at page images where it was unclear. The second read every page of the six scanned books as text:
+
+- **OCR:** Tesseract 5.4 with the `slk` model, pages rendered at 300 dpi with pymupdf. A page where fewer than 55% of the characters came out as letters was read again with `--psm 6` (one block of text), which recovers most tables and grammar boxes. 1,295 pages in all, into a scratch folder outside the repo.
+- **Comparison:** eight Haiku agents (`claude-haiku-5-5`, high effort), one per book or half book. Each read the findings above first, grepped `SKILL.md` and `references/*.md` for the Slovak forms of every rule a page teaches, and reported at most twelve gaps with page, quote and grep result.
+- **Check:** every reported gap was grepped again by hand. A gap went in only when the grep found nothing and the form is standard Slovak beyond doubt. Agents reported 52 points; 14 rows of them went in, below.
+
+| Added | Book, page | Reference |
+| --- | --- | --- |
+| Nationality plurals: `-an → -ania`, but `Talian → Taliani`; `Maďari`, `Rusi`, `Francúzi`. The old rule predicted _Talianania_ | A1 p56, Cvičebnica p58 | `nouns.md` |
+| Genitive plural `-í` for `-ňa`, soft-consonant feminines and `-e`, `-ie`, `-um` neuters; `-isko → -ísk`, `-ictvo → -íctiev` | B1 p118 | `nouns.md` |
+| `-ka` genitive plural: `-ie-` after a short vowel (`priateliek`), `-o-` after a long one (`kamarátok`). The old text said only "mostly after a long syllable" | A2 2012 p84 | `nouns.md` |
+| Vowel-final male foreign names follow `kuli` (`Agassiho`); `-skij`, `-oj` surnames follow `pekný` (`Dostojevského`) | B2 p159 | `nouns.md` |
+| A reported command is `aby` + past form (`povedala synovi, aby prišiel`) | A2 p112 | `syntax-and-style.md` |
+| Genitive frames: `opýtať sa` + person, `dočkať sa`, `vzdať sa`, `zľaknúť sa`, `dopustiť sa`, `zdržať sa` | A2 p89, B1 p117, B2 p169, p241 | `valency-and-prepositions.md` |
+| Dative + accusative (`dať niekomu niečo`), dative or `pre` + accusative for benefit (`uvariť deťom` = `pre deti`), `ďakovať`, `platiť niekomu za` | A2 2012 p42 | `valency-and-prepositions.md` |
+| `tráviť čas` + instrumental, `stotožniť sa s`, `mať niečo spoločné s` | A2 p30, B1 p178, B2 p235 | `valency-and-prepositions.md` |
+| Fourteen prepositional frames: `pozvať na`, `považovať za`, `obviniť z`, `hlasovať za`, `kandidovať na / do`, `investovať do`, `pozostávať z`, `žiť z`, `zaobísť sa bez`, `podieľať sa na`, `zakladať si na`, `oprieť sa o`, `brať ohľad na`, `klásť dôraz na` | A1 p81, B1 p55, p117, p178, B2 p135, p142, p222–p243 | `valency-and-prepositions.md` |
+| The verbal noun after `mať rád`, `zaujímať sa o`, `tráviť čas` (`Mám rád čítanie.`) | A2 p30 | `verb-forms.md` |
+| `a predsa` (and yet) | B1 p144 | `discourse-and-verb-precision.md` |
+| `priplatiť`, `splatiť`, `podplatiť`, `predplatiť` | B2 p55 | `discourse-and-verb-precision.md` |
+| `školenie` (work) vs. `tréning` (sport) | A1 p117 | `lexical-choice-and-interference.md` |
+| Agent suffixes `-ár/-iar`, `-ista`, `-ač`, `-ič`, `-ca` | B2 p31, B1 p153 | `morphology-reference.md` |
+
+Not added: single vocabulary items with no rule behind them (season adjectives, `málokedy`, `v hotovosti`, `osobitne`, `liečebný`/`liečivý`, `fanúšik`, `pripiť na`); points the skill already covers under other words (`po slovensky`, `oči`/`uši`, the past of `smieť` and `musieť`); and points where the OCR hid the deciding form or the usage is not settled (`žeby`, `nato, aby`, `niesť` vs. `nosiť`, `oboje`, `koní`).
+
 ## Where the edits live
 
 The edits were made in slovak.wiki, the skill's source of truth, and synced here with `npm run skill:sync`.
@@ -105,5 +133,6 @@ Two earlier eval edits had never reached slovak.wiki, and slovak.wiki had since 
 
 ## What is not done
 
-- The accuracy eval was not rerun on the new text; it costs a budget the owner sets (`EVAL_BUDGET_USD`). The two eval gaps above are the ones to measure first.
+- The eval sets test the first pass's rules; nothing in them tests the second pass's additions, so the rerun after the sync shows only that nothing broke ([slovak-accuracy-eval.md](slovak-accuracy-eval.md)).
+- The Cvičebnica scan ends before its answer key, so its exercises were read without their answers.
 - OCR misreads were caught by agents checking page images where the text was unclear, not by a full proofread. Every example in the edits was checked against Slovak grammar, not only against the OCR.

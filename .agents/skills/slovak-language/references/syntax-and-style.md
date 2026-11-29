@@ -22,7 +22,7 @@ Use relative `ktorý` for a specific agreeing antecedent: `muž, ktorého pozná
 
 ## Direct and reported speech
 
-Direct speech commonly uses a colon/dash or quotation style appropriate to the document. Indirect speech often uses `že` or `či`: `Povedal, že príde.` A reported yes/no question takes `či` (`Opýtal sa, či prídem.`); a reported question with a question word keeps that word and adds no `či` or `že`: `Opýtala sa, kam ide.` `Nevie, kedy príde.` Tense does not require automatic English-style backshift; choose time relative to the reporting context. Requests use `aby`: `Požiadal ma, aby som prišiel.`
+Direct speech commonly uses a colon/dash or quotation style appropriate to the document. Indirect speech often uses `že` or `či`: `Povedal, že príde.` A reported yes/no question takes `či` (`Opýtal sa, či prídem.`); a reported question with a question word keeps that word and adds no `či` or `že`: `Opýtala sa, kam ide.` `Nevie, kedy príde.` Tense does not require automatic English-style backshift; choose time relative to the reporting context. Requests and reported commands use `aby` with the past form: `Požiadal ma, aby som prišiel.` `„Príď o ôsmej!“ → Matka povedala synovi, aby prišiel o ôsmej.` Never the imperative after `aby`.
 
 ## Comparison, modality, and impersonal expressions
 

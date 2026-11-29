@@ -208,3 +208,17 @@ Textbook errors are recounted after one item was fixed: _dva páry nohavíc_ is 
 
 - **With the note, no sentence verdict was wrong** in 160 answers (80 per config); without it, 2 of 80 were (a wrong _s sestrou_ accepted, a correct _Päť ľudí čaká_ rejected). It also cost a quarter less, since the tutor reasons less once the form is settled.
 - **Medium with the note matched xhigh** at half the cost of xhigh without it, and two thirds of the time. With the checker in the loop, the reasoning level buys nothing measurable on these sets.
+
+## The checker on the tutor's own reply, and the production set (2026-11-29)
+
+The textbook set's last errors were the tutor's own Slovak: it wrote _Odišli bez mňa_ while the checker note sat only on the learner's text. Before `pose` or `grade` commits a reply, the chat now runs the checker over the tutor's own text (`ownReplyNote` in `src/core/slovak-check.ts`, `ownSlipOf` in `src/agent/teacher-agent.ts`). Only issues with a single certain fix count, and a form the learner wrote or the reply also gives corrected (a quote or a contrast) is left alone. A slip blocks the commit once with the corrected form, and the tutor adds one line with it; the reply has already streamed, so it is a correction, not a hidden rewrite. A reply that commits nothing is not checked.
+
+The production set (`EVAL_SET=produce`, 17 translations) asks for Slovak whose natural form hits a rule the checker knows: `so mnou`, `bezo mňa`, `ku Gabrielovi`, `Baví ma`, `dvoje dvere`, `nie je`, `páči sa mi`, `napíšem`. In the eval, `:own` gives an answer that trips the checker back once with the same note. Haiku medium with the skill and the learner-side note, 3 runs each:
+
+| Config | Produce, errors of 51 | Textbook, of 78 | Cost, both |
+| --- | --- | --- | --- |
+| without `:own` | 1 (_bez mňa_) | 3 (_bez mňa_ twice, one choice) | $0.033 |
+| with `:own` | 0 | 2 (an error sentence accepted, _dve páry nohavíc_) | $0.029 |
+
+Every _bez mňa_ is gone, and three runs earlier without the learner-side note showed the same (4 errors to 1 on the production set). At low effort without the skill the check halves nothing: 16 errors became 10, and three revised answers still said _bez mňa_, so the check needs the skill's rules to act on. After the second textbook pass was synced, the same `:own` config made 1 error of 51 on the production set (_Príď zajtra za mnou_, correct and now accepted), 1 of 78 on the textbook set (the choice) and 2 of 168 on the base set, one a correct _Päť ľudí čaká_ rejected, for $0.085 in all.
+

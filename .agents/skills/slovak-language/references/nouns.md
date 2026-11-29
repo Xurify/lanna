@@ -50,6 +50,8 @@ Rules worth teaching:
 
 Consonant changes before `-i`: `k → c` (`Slovák → Slováci`, `vojak → vojaci`), `ch → s` (`Čech → Česi`). The `-ec` nouns drop the `e` (`chlapec → chlapci`). `-teľ → -telia` loses the softness mark: `učiteľ → učitelia`.
 
+Nationality nouns: `-an` takes `-ia` (`Angličan → Angličania`, `Rakúšan → Rakúšania`, `Američan → Američania`), but `Talian → Taliani`. Other hard stems take `-i`: `Maďar → Maďari`, `Rus → Rusi`, `Francúz → Francúzi`, `Španiel → Španieli`, `Nemec → Nemci`, `Poliak → Poliaci`.
+
 Plural agreement: masculine-person plurals take `-í/-i` adjectives and pronouns: `tí noví kolegovia`, `všetci študenti`. Mixed groups use the same forms.
 
 ### Animals
@@ -128,6 +130,8 @@ ráno, doobeda / dopoludnia, napoludnie, poobede / popoludní, večer, v noci
 
 Nouns in `-ia` follow `ulica` with `-ii` in the dative/locative and `-ií` in the genitive plural: `reštaurácia → reštaurácie, v reštaurácii, s reštauráciou`, gen. pl. `reštaurácií`; likewise `kancelária`, `Mária`. Plain `-ica` nouns stay regular: `stanica → na stanici`, gen. pl. `staníc`.
 
+The genitive plural `-í` also covers feminines in `-ňa` or a soft consonant (`dlaní`, `kostí`, `sťažností`) and neuters in `-e`, `-ie` and `-um`: `pole → polí`, `vysvedčenie → vysvedčení`, `múzeum → múzeí`. Neuters in `-isko` take `-ísk` (`ihrisko → ihrísk`), those in `-ictvo`/`-íctvo` take `-íctiev` (`kaderníctvo → kaderníctiev`).
+
 | Case | `dlaň` sg. | `dlaň` pl. | `kosť` sg. | `kosť` pl. |
 | --- | --- | --- | --- | --- |
 | N | dlaň | dlane | kosť | kosti |
@@ -156,7 +160,7 @@ Most `-a` feminines and `-o` neuters have no ending in the genitive plural. The 
 | inserted vowel | `sestra → sestier`, `karta → kariet`, `izba → izieb`, `matka → matiek` | `okno → okien`, `číslo → čísel` |
 | none: stem already long | `chvíľa → chvíľ`, `lúka → lúk`, `minúta → minút` | `číslo → čísel` (long `í`, so the inserted `e` stays short) |
 
-Some nouns in `-ka`, `-ko` insert `-o-` instead, mostly after a long syllable or in loans: `vajíčko → vajíčok`, `chalúpka → chalúpok`, `paradajka → paradajok`. Check these in a dictionary rather than defaulting to `-iek`.
+In `-ka`, `-ko` nouns the vowel before the cluster decides: after a short one `-ie-` (`priateľka → priateliek`, `matka → matiek`), after a long one `-o-` (`kamarátka → kamarátok`, `vajíčko → vajíčok`, `chalúpka → chalúpok`), and loans often take `-o-` too (`paradajka → paradajok`). Check these in a dictionary rather than defaulting to `-iek`.
 
 Rhythmic law: a stem that already has a long syllable does not lengthen again. Some nouns simply have no lengthening (`slovo → slov`). This table is where most generated errors live: check every genitive plural you are not sure of.
 
@@ -243,7 +247,7 @@ A few loans do not decline: `taxi`, `menu`, `alibi`, `kupé`. They are neuter: `
 
 `pani` (Mrs/Ms) does not decline: `s pani Novákovou`, `pani Novákovej`. `pán` declines: `s pánom Novákom`, `pánovi Novákovi`. Before a name or title the dative and locative can also be `pánu`, common in formal writing: `k pánu Novákovi`, `o pánu prezidentovi`. In direct address both stay nominative: `Pán Novák, ...` (`pane` belongs to service language).
 
-Foreign names decline when they end in a consonant or `-a`: `Smith → Smitha`, `Obama → Obamu`. For foreign women's surnames, follow the Slovak source you are working from: traditional Slovak usage adds `-ová` (`Merkelová`), but do not add or strip it on your own initiative.
+Foreign names decline when they end in a consonant or `-a`: `Smith → Smitha`, `Obama → Obamu`. A male name ending in another vowel follows `kuli`: `Agassi → Agassiho, Agassimu, o Agassim`; `André → Andrého`; `Dante → o Dantem`. Slavic surnames in `-skij`, `-oj`, `-sky`, `-ski` follow `pekný`: `Dostojevskij → Dostojevského`, `Tolstoj → Tolstého, Tolstému`, `o Chomskom`. For foreign women's surnames, follow the Slovak source you are working from: traditional Slovak usage adds `-ová` (`Merkelová`), but do not add or strip it on your own initiative.
 
 ## 9. Checklist for any noun form you generate
 

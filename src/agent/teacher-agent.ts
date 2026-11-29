@@ -10,6 +10,7 @@ import { filterToggleableTools, type EnabledTools } from "../core/pending.ts";
 import { toLlmMessages } from "../core/model-context.ts";
 import { closesChatReply, REPLY_FIRST, turnHasReplyText } from "../core/chat-answers.ts";
 import { activeProfile } from "../../config.ts";
+import { OWN_REPLY_NOTE } from "../core/slovak-check.ts";
 
 /**
  * The tutor agent: the Ask chat. Rebuilt per request from the stored record
@@ -103,6 +104,8 @@ export interface AgentBuildOptions {
 	chatId?: string;
 	/** A model-only note appended to the learner's typed text (the chat's checker evidence). */
 	noteLearnerText?: (text: string) => string | null;
+	/** The checker on the tutor's own reply before a pose or grade commits it; null when it is clean. */
+	checkReply?: (reply: string, learnerText: string) => string | null;
 	appContent?: string;
 }
 
@@ -158,11 +161,13 @@ function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[])
 		// Wave C registerLiveAgent-before-runPiTurn design depends on.
 		// undefined preserves normal scheduling (the old boolean false).
 		finishTurn: (turn) => (stopper(turn) ? { action: "end" } : undefined),
-		beforeToolCall: async ({ toolCall, assistantMessage, context }) =>
-			(toolCall.name === "pose" || toolCall.name === "grade") &&
-			!turnHasReplyText([...context.messages, assistantMessage])
-				? { block: true, reason: REPLY_FIRST }
-				: undefined,
+		beforeToolCall: async ({ toolCall, assistantMessage, context }) => {
+			if (toolCall.name !== "pose" && toolCall.name !== "grade") return undefined;
+			const turn = [...context.messages, assistantMessage];
+			if (!turnHasReplyText(turn)) return { block: true, reason: REPLY_FIRST };
+			const slip = opts.checkReply ? ownSlipOf(turn, opts.checkReply) : null;
+			return slip ? { block: true, reason: slip } : undefined;
+		},
 		// Wave C (2026-09-26, owner correction same day): markers handed to a
 		// live run drain from pi's STEERING queue — the lesson loop is one
 		// continuous teach→quiz→teach run, so delivery must inject at turn
@@ -190,6 +195,29 @@ function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[])
 		});
 	}
 	return agent;
+}
+
+function textOf(content: unknown): string {
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	return content
+		.flatMap((part) => (part?.type === "text" && typeof part.text === "string" ? [part.text] : []))
+		.join("\n");
+}
+
+/** One check per learner message: a reply sent back once is not checked again. */
+export function ownSlipOf(
+	messages: ReadonlyArray<{ role: string; content?: unknown }>,
+	check: (reply: string, learnerText: string) => string | null,
+): string | null {
+	const reply: string[] = [];
+	for (let i = messages.length - 1; i >= 0; i--) {
+		const message = messages[i]!;
+		if (message.role === "user") return check(reply.reverse().join("\n"), textOf(message.content));
+		if (message.role === "toolResult" && textOf(message.content).includes(OWN_REPLY_NOTE)) return null;
+		if (message.role === "assistant") reply.push(textOf(message.content));
+	}
+	return null;
 }
 
 export function withLearnerNotes(messages: Message[], note: (text: string) => string | null): Message[] {

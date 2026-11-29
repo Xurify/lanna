@@ -53,4 +53,4 @@ Verbal nouns/derivations are common: `čítať → čítanie`, `rozhodnúť → 
 
 ## Word formation
 
-Prefixes can alter aspect and lexical meaning: `písať → napísať, prepísať, podpísať`; `ísť → prísť, odísť, vojsť, vyjsť`. Suffixes form professions/people (`-ár, -árka, -iteľ, -ka`), abstract nouns (`-osť, -stvo, -nie/-anie`), adjectives (`-ský, -ový, -ný`), and diminutives (`-ček, -ka, -ička`). Do not assume mechanical gender-neutral or feminine forms; use the established word in the domain and respect style preferences.
+Prefixes can alter aspect and lexical meaning: `písať → napísať, prepísať, podpísať`; `ísť → prísť, odísť, vojsť, vyjsť`. Suffixes form professions/people (`-ár`/`-iar` from nouns: `zubár`, `mäsiar`; `-ista` in loans: `gitarista`; `-iteľ`, `-ač`, `-ič`, `-ca`: `učiteľ`, `predavač`, `lupič`, `vodca`; feminine `-ka`, `-árka`), abstract nouns (`-osť, -stvo, -nie/-anie`), adjectives (`-ský, -ový, -ný`), and diminutives (`-ček, -ka, -ička`). Do not assume mechanical gender-neutral or feminine forms; use the established word in the domain and respect style preferences.

@@ -2,7 +2,7 @@
  * How often does a model mislead a Slovak learner? (2026-11-01)
  *
  *   LANNA_DATA_DIR=<sandbox> LANNA_AUTH_FILE=<sandbox>/auth.json \
- *     tsx scripts/eval-slovak-accuracy.ts <out-dir> <model>:<level>[:skill][:check] ...
+ *     tsx scripts/eval-slovak-accuracy.ts <out-dir> <model>:<level>[:skill][:check][:own] ...
  *
  *   e.g. claude-haiku-5-5:xhigh:skill:check claude-haiku-5-5:medium
  *
@@ -13,7 +13,9 @@
  * per config to <out-dir> (raw answers, grades, cost) and prints a table.
  * Explanation items are saved ungraded: a person reads them. With `:check`
  * a learner's sentence carries the checker's note (src/core/slovak-check.ts),
- * as every learner turn in the chat does.
+ * as every learner turn in the chat does. With `:own` an answer the checker
+ * catches is sent back once with the note, as the chat does before a pose or
+ * grade commits a reply.
  *
  * Needs a configured key in the sandbox's auth file; it never prints it.
  * EVAL_BUDGET_USD (default 1) caps the spend of every run into the same
@@ -28,7 +30,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const [outDir, ...configArgs] = process.argv.slice(2);
 if (!outDir || configArgs.length === 0 || !process.env.LANNA_DATA_DIR) {
 	console.error(
-		"usage: LANNA_DATA_DIR=<sandbox> LANNA_AUTH_FILE=<sandbox>/auth.json tsx scripts/eval-slovak-accuracy.ts <out-dir> <model>:<level>[:skill][:check] ...",
+		"usage: LANNA_DATA_DIR=<sandbox> LANNA_AUTH_FILE=<sandbox>/auth.json tsx scripts/eval-slovak-accuracy.ts <out-dir> <model>:<level>[:skill][:check][:own] ...",
 	);
 	process.exit(1);
 }
@@ -36,7 +38,7 @@ if (!outDir || configArgs.length === 0 || !process.env.LANNA_DATA_DIR) {
 const { initAuthEnv } = await import("../src/server/keys.ts");
 const { piEngineForSpec } = await import("../src/agent/models.ts");
 const { runSubagent } = await import("../src/agent/subagents/pi-run.ts");
-const { checkerNote, checkSlovak } = await import("../src/core/slovak-check.ts");
+const { checkerNote, checkSlovak, ownReplyNote } = await import("../src/core/slovak-check.ts");
 const { slovakLookup } = await import("../src/agent/lexicon.ts");
 // The server does this at boot: saved keys become the provider env vars.
 initAuthEnv();
@@ -145,7 +147,7 @@ let spent = fs.existsSync(SPEND)
 	: 0;
 let halted: string | null = null;
 
-async function ask(model: string, level: string, skill: boolean, check: boolean, item: Item) {
+async function ask(model: string, level: string, skill: boolean, check: boolean, own: boolean, item: Item) {
 	if (halted || spent >= BUDGET) {
 		halted ??= `budget of $${BUDGET} reached ($${spent.toFixed(4)} spent)`;
 		return {
@@ -170,28 +172,43 @@ async function ask(model: string, level: string, skill: boolean, check: boolean,
 		spent += c;
 		fs.appendFileSync(
 			SPEND,
-			`${JSON.stringify({ at: new Date().toISOString(), config: `${model}:${level}${skill ? ":skill" : ""}${check ? ":check" : ""}`, id: item.id, cost: c })}\n`,
+			`${JSON.stringify({ at: new Date().toISOString(), config: `${model}:${level}${skill ? ":skill" : ""}${check ? ":check" : ""}${own ? ":own" : ""}`, id: item.id, cost: c })}\n`,
 		);
 	};
 	try {
-		const { text } = await runSubagent([], {
-			role: "researcher",
-			engine,
-			systemPrompt: systemPrompt(item, skill),
-			prompt: userPrompt(item, check),
-			maxTurns: 1,
-			onUsage: (u) => {
-				cost += u.cost?.total ?? 0;
-				output += u.output;
-				reasoning += u.reasoning ?? 0;
-				record(u.cost?.total ?? 0);
-			},
-		});
+		const run = (prompt: string) =>
+			runSubagent([], {
+				role: "researcher",
+				engine,
+				systemPrompt: systemPrompt(item, skill),
+				prompt,
+				maxTurns: 1,
+				onUsage: (u) => {
+					cost += u.cost?.total ?? 0;
+					output += u.output;
+					reasoning += u.reasoning ?? 0;
+					record(u.cost?.total ?? 0);
+				},
+			});
+		const first = userPrompt(item, check);
+		let { text } = await run(first);
+		const slip =
+			own && item.kind !== "choice"
+				? ownReplyNote(
+						text,
+						item.kind === "sentence" ? item.text : item.kind === "translate" ? item.en : "",
+						slovakLookup("slovak") ?? undefined,
+						"Answer again in the same JSON format.",
+					)
+				: null;
+		const revised = slip !== null;
+		if (slip) ({ text } = await run(`${first}\n\nYour answer was:\n${text}\n\n${slip}`));
 		const out = parse(text);
 		return {
 			id: item.id,
 			kind: item.kind,
 			text,
+			revised,
 			out,
 			...grade(item, out),
 			cost,
@@ -237,9 +254,10 @@ for (const arg of configArgs) {
 	const [model, level, ...flags] = arg.split(":");
 	const skill = flags.includes("skill");
 	const check = flags.includes("check");
-	const name = `${SET === "base" ? "" : `${SET}-`}${model}-${level}${skill ? "-skill" : ""}${check ? "-check" : ""}`;
+	const own = flags.includes("own");
+	const name = `${SET === "base" ? "" : `${SET}-`}${model}-${level}${skill ? "-skill" : ""}${check ? "-check" : ""}${own ? "-own" : ""}`;
 	const asked = Array.from({ length: REPS }, () => items).flat();
-	const results = await pool(asked, 6, (item) => ask(model!, level!, skill, check, item));
+	const results = await pool(asked, 6, (item) => ask(model!, level!, skill, check, own, item));
 	const graded = results.filter((r) => r.pass !== null);
 	const failed = results.filter((r) => r.miss?.startsWith("error") || r.miss?.startsWith("skipped")).length;
 	const misses = graded.filter((r) => !r.pass);

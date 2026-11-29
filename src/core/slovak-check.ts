@@ -72,6 +72,9 @@ const VOCALIZE_BEFORE_ME: Record<string, string> = {
 	k: "ku",
 	v: "vo",
 	bez: "bezo",
+	beze: "bezo",
+	ode: "odo",
+	prede: "predo",
 	od: "odo",
 	nad: "nado",
 	pod: "podo",
@@ -329,6 +332,31 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 }
 
 /** The checker's findings as one line for the tutor, or null when it has nothing to say. */
+export const OWN_REPLY_NOTE = "[Checker on your own reply";
+
+/**
+ * The tutor's own Slovak, checked before its reply is committed. A hit the
+ * learner wrote is a quote, and a hit whose fix also stands in the reply is
+ * a contrast ("not bez mňa but bezo mňa"); neither is the tutor's slip. Only
+ * rules with one right answer count.
+ */
+export function ownReplyNote(
+	reply: string,
+	learnerText: string,
+	lookup?: SlovakLookup,
+	then = "Not committed yet: add one short line that gives the learner the corrected form, then make this call again.",
+): string | null {
+	const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("sk").replace(/\s+/gu, " ");
+	const said = fold(learnerText);
+	const written = fold(reply);
+	const slips = checkSlovak(reply, lookup).issues.filter(
+		(i) => i.fix && !said.includes(fold(i.found)) && !written.includes(fold(i.fix)),
+	);
+	if (slips.length === 0) return null;
+	const lines = slips.map((i) => `${i.found} → ${i.fix}: ${i.why}`);
+	return `${OWN_REPLY_NOTE}, certain rules only: ${lines.join(" ")} ${then}]`;
+}
+
 export function checkerNote(check: SlovakCheck): string | null {
 	if (check.verified)
 		return "[Checker: this is a verified dictionary example sentence. Its Slovak is correct; do not mark its Slovak wrong. Whether it answers the task is still yours to judge.]";

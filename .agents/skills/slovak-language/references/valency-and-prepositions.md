@@ -30,6 +30,9 @@ vyvarovať sa chyby
 zúčastniť sa stretnutia     (also, and safer: zúčastniť sa na stretnutí)
 dotýkať sa problému
 dožiť sa sto rokov
+opýtať sa / pýtať sa informátorky   (the person asked is genitive; the topic is na + acc.)
+dočkať sa leta / vzdať sa cigariet / zľaknúť sa psa
+dopustiť sa chyby / zdržať sa hlasovania
 najesť sa chleba / napiť sa vody   (some of it: genitive; najesť sa, napiť sa alone = eat, drink one's fill)
 ```
 
@@ -43,7 +46,10 @@ veriť priateľovi
 dôverovať lekárovi
 telefonovať rodičom
 zavolať kolegovi
-poďakovať sa zákazníkovi za pomoc
+poďakovať sa / ďakovať zákazníkovi za pomoc
+platiť čašníkovi za večeru
+dať / darovať / poslať / sľúbiť / povedať niekomu niečo   (the person dative, the thing accusative)
+uvariť deťom obed = uvariť obed pre deti   (for whose benefit: dative or pre + acc.)
 zablahoželať kamarátke k úspechu
 prekážať susedom
 slúžiť ľuďom / vyhovovať zákazníkovi / vyhýbať sa problémom
@@ -68,6 +74,8 @@ jazdiť autobusom / autom
 platiť kartou
 hádať sa s kolegom / radiť sa s priateľmi
 byť / stať sa učiteľom   (a role or job one holds or takes on)
+tráviť / stráviť čas čítaním   (what the time goes on: instrumental, often a verbal noun)
+stotožniť sa s názorom / mať niečo spoločné s premiérom
 ```
 
 A job or role after `byť` can be nominative or instrumental, both standard: `Je lekár.` `Je lekárom.` The nominative is the plain everyday form; the instrumental is more formal and usual for a function held, often temporarily or with a time phrase (`Desať rokov bol riaditeľom.`); after `stať sa` and `pracovať ako`… the instrumental is required: `Stal sa lekárom.`, never `*Stal sa lekár`.
@@ -112,6 +120,18 @@ Use `s/so` for people and instruments, but not automatically for every English �
 | `pochádzať z/zo + gen.` | come from: `Pochádza zo Slovenska.` |
 | `vyplývať z/zo + gen.` | follow from: `Vyplýva to z údajov.` |
 | `porovnať s + instr.` | compare with: `Porovnajte to s pôvodným textom.` |
+| `pozvať niekoho na + acc.` | invite to: `Chcem ťa pozvať na večeru.` |
+| `považovať + acc. za + acc.` | consider something to be: `Považuje oslavy za nudné.` |
+| `obviniť niekoho z + gen.` | accuse of: `Obvinili ho z krádeže.` |
+| `hlasovať za + acc.`, `proti + dat.` | vote for, against: `Hlasoval za nového riaditeľa.` |
+| `kandidovať na + acc.`, `do + gen.` | stand for an office, for a body: `kandidovať na prezidenta`, `do parlamentu` |
+| `investovať do + gen.` | invest in: `Investuje do bytov.` |
+| `pozostávať z + gen.`, `žiť z + gen.` | consist of; live on: `Pozostáva z troch častí.` `Žije z dôchodku.` |
+| `zaobísť sa bez + gen.` | do without: `Zaobídem sa bez auta.` |
+| `podieľať sa na + loc.` | take part in, share in: `Podieľal sa na projekte.` |
+| `zakladať si na + loc.` | take pride in: `Zakladá si na svojom pôvode.` |
+| `oprieť sa / opierať sa o + acc.` | lean on, be based on: `Opiera sa o fakty.` |
+| `brať ohľad na + acc.`, `klásť dôraz na + acc.` | take into account; put emphasis on: `Berie ohľad na ostatných.` |
 
 For formal style, `vyplynulo z analýzy` and `záleží na podmienkach` are more natural than literal English noun-heavy phrases.
 

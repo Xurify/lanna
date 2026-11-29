@@ -152,7 +152,7 @@ Slovak keeps the stem consonant where Czech alternates: `vyhodený` (not `*vyhoz
 
 ### Verbal noun (`-nie`, `-tie`)
 
-Built on the passive participle stem: `písať → písanie`, `čítať → čítanie`, `robiť → robenie`, `fajčiť → fajčenie`, `piť → pitie`, `začať → začatie`, `otvoriť → otvorenie`. Neuter, `vysvedčenie` declension. Aspect matters: `čítanie` (reading) vs. `prečítanie` (having read through).
+Built on the passive participle stem: `písať → písanie`, `čítať → čítanie`, `robiť → robenie`, `fajčiť → fajčenie`, `piť → pitie`, `začať → začatie`, `otvoriť → otvorenie`. Neuter, `vysvedčenie` declension. Aspect matters: `čítanie` (reading) vs. `prečítanie` (having read through). The verbal noun names an activity after `mať rád`, `zaujímať sa o` and `tráviť čas`: `Mám rád čítanie.` `Zaujímam sa o varenie.` `Trávim čas čítaním.`
 
 ## 8. Dictionary and table checklist
 

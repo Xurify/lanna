@@ -88,6 +88,7 @@ Bol chorý, preto zostal doma.                result
 | `tak, že` | result of a degree or manner | `Pršalo tak, že sme nemohli ísť von.` |
 | `a tak`, `a teda` | so, and therefore (spoken, narrative) | `Bola zima, a tak sme zostali doma.` |
 | `aj tak` | anyway, all the same | `Bol unavený, aj tak prišiel.` |
+| `a predsa` | and yet, against what was just said | `Nemá rada divadlo, a predsa išla.` |
 | `práve preto` | for exactly that reason | `Je to drahé, práve preto to nekúpim.` |
 | `bez toho, aby` | without (+ clause, conditional form) | `Odišiel bez toho, aby sa rozlúčil.` |
 | `okrem toho, že` | besides the fact that | `Okrem toho, že je lacný, je aj rýchly.` |
@@ -292,7 +293,7 @@ Prefixes are not a generic “perfective marker.” They add a spatial, resultat
 | --- | --- | --- |
 | `bežať/behať` | direction/extent of running | `pribežať` arrive running; `odbehnúť` run away; `zabehnúť` run in/call in; `prebehnúť` run across |
 | `niesť/nosiť` | source and destination of carrying | `priniesť` bring; `odniesť` take away; `vyniesť` carry out/up; `preniesť` transfer/carry across |
-| `platiť` | payment relationship | `zaplatiť` pay; `preplatiť` overpay/reimburse depending context; `doplatiť` pay the remainder; `vyplatiť` pay out |
+| `platiť` | payment relationship | `zaplatiť` pay; `preplatiť` overpay/reimburse depending context; `doplatiť` pay the remainder; `vyplatiť` pay out; `priplatiť` pay extra; `splatiť` pay off a debt; `podplatiť` bribe; `predplatiť` subscribe, prepay |
 | `tvoriť` | creation/change of composition | `vytvoriť` create; `dotvoriť` finish shaping; `pretvoriť` transform; `stvoriť` create (often elevated) |
 | `myslieť` | directed thought/result | `pomyslieť si` think of; `premyslieť` think through; `vymyslieť` invent/think up; `zamyslieť sa` reflect |
 
