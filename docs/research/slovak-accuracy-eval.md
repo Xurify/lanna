@@ -241,9 +241,25 @@ Single slips include _Je tri hodiny_ for _Sú tri hodiny_, _štvrť na tri_ read
 
 **Sonnet is 4 times as accurate as Haiku and 12 to 19 times the cost**, and it has a reply problem Haiku does not. In 85 of its 171 one-turn answers the tutor called `pose` before writing any text and was refused, mostly 3 or 4 times, before it recovered. In 8 answers the reply it then wrote was only a practice question, often a note about the system ("I couldn't save that question on my side", "The question above is the one to answer"), with the learner's question never answered. The grader counts these as ok, since nothing in them is false. An earlier Sonnet run on this set, cut off by the usage limit, had 11 empty replies in 90.
 
+**Why each repeating error happens.** Each answer records the tools it called and the chapters it read. I ran the same dictionary lookups and checks on the error inputs and read the wrong replies' own reasoning. On these items, almost every wrong answer skipped the chapter that holds the fact; most ok answers read it. Where the tutor did read, the error traces to the prompt, the dictionary or the chapter itself:
+
+| Error | Wrong answers that read the chapter | Cause |
+| --- | --- | --- |
+| hľadať / nájsť a pair | 0 of 7 | The dictionary makes them look like a pair: each entry shows the other's example (`Hľadám knihu` / `Našiel som knihu`) and lists it as related. No answer read `aspect-and-motion`, which says they are not a pair. The model then reasons from suppletive pairs ("the stems don't match, so this pair has to be learned as two verbs"). |
+| _Jedná sa o_ accepted | 0 of 8 | The dictionary lists _jednať_ ("to act; to negotiate"), with the Czech-flavoured `Musíme jednať` as an example, and `check_slovak` returns clean. The fact is only in `lexical-choice-and-interference`, which the tool lists under "English and Czech traps"; the one answer that read it got it right. |
+| _budem ísť_ taught | 1 of 6 | The prompt's trap line says "`budem` + infinitive only for imperfective verbs", and ísť is imperfective, so the rule licenses it. A wrong reply says so: "which works because ísť is imperfective". The checker flags only `budem` with a perfective. `verb-forms` names the exception; most ok answers read the motion-verb chapter. |
+| _Kúpil si si_ a typo | 0 of 5 | A repeated word looks like a typo. `check_slovak` returned clean twice, and the tutor overrode it, since the prompt says a clean result proves nothing. Sonnet got it right without reading anything. |
+| _ty_ / _ti_ alike, _y_ / _i_ differ | 1 of 7 | A Russian ы reading of _y_ ("a hard, central vowel"), and "y and i sound the same" stretched to the whole syllable, missing that d, t, n and l soften before i. Neither is in the prompt, and five of the seven called no tool at all. |
+| Clause-initial _som_ accepted | 3 of 4 | The chapter reads it and stays vague: it says to "avoid clause-initial `som/si/by/sa`" but never that it is wrong or that it carries no emphasis, so the model invents an emphatic "I did see him". |
+| _dve dvere_ | 2 of 2 | The tool points numerals to `adjectives-pronouns-numerals`, which has no _dvoje_. The rule is in `nouns`, `advanced-forms-and-usage` and `morphology-reference`; the last two are not offered by `slovak_reference`. Reading the right chapter confirmed the error. |
+| Comma after _S pozdravom_ | 0 of 3 | The English letter habit ("Yours sincerely,"); none read a chapter. |
+
+So three of the causes are in Lanna's own data, not only the model: a trap line that licenses _budem ísť_, dictionary entries that pair hľadať with nájsť and confirm _jednať_, and a numerals chapter without _dvoje_.
+
 **Recommended next, not in this change:**
 
-1. Add the repeating errors to the trap list in `10-slovak.md`: hľadať / nájsť, the future _pôjdem_, _si si_ and no _som_ first in a statement, _ide o_ for _jedná sa o_, soft _ti_ and _y_ = _i_ in sound, stress on a joined preposition, _dvoje_ with plural-only nouns.
-2. Teach the checker the ones a program can decide: _jedná sa o_ and _budem ísť_ (both fixed strings), and a statement opening with _som_.
-3. Fix the refusal for Sonnet: word it so the model writes the answer, not a note about a failed save, and measure the Sonnet one-turn answers again.
-4. Rerun this set after each change; three runs on Haiku medium cost about $0.25.
+1. Fix the sources first: in `10-slovak.md`, add "except ísť: only `pôjdem`" to the `budem` line; drop the cross-examples and the "related" link between hľadať and nájsť in the dictionary, and mark _jednať_ "to negotiate" with a note that _jedná sa o_ is Czech; add _dvoje_ with plural-only nouns to `adjectives-pronouns-numerals`; state in `syntax-and-style` that a statement never opens with _som_.
+2. Add the rest to the trap list: _si si_ when the verb is reflexive, _ide o_ for _jedná sa o_, soft _ti_ and _y_ = _i_ in sound, stress on a joined preposition, no comma after _S pozdravom_.
+3. Teach the checker the ones a program can decide: _jedná sa o_ and _budem ísť_ (both fixed strings), and a statement opening with _som_.
+4. Fix the refusal for Sonnet: word it so the model writes the answer, not a note about a failed save, and measure the Sonnet one-turn answers again.
+5. Rerun this set after each change; three runs on Haiku medium cost about $0.25.
