@@ -9,8 +9,8 @@
  * up to nine replies to the same question at once, and returns ok, wrong, doubtful or
  * unanswered for each with a reason. A reply with an empty tutor turn is graded `empty`
  * without a call. Every verdict is cached in <out-dir>/grade-cache under a hash of the
- * grader model, its instructions with the chapter, the question, the rubric and the reply,
- * so a rerun only pays for new replies and editing the grader regrades. Writes
+ * grader model, its instructions with the chapter, and the message it would get for that
+ * reply alone (question, rubric, reply), so a rerun only pays for new replies and editing the grader regrades. Writes
  * <out-dir>/grades.json and prints wrong, doubtful, unanswered and empty answers per
  * config and per category, with the answers' cost and median time.
  *
@@ -116,13 +116,9 @@ const keyOf = (r: Result) =>
 	crypto
 		.createHash("sha256")
 		.update(
-			[
-				`${GRADER.provider}/${GRADER.id}:${GRADER.thinkingLevel}`,
-				SYSTEM(r.expectedChapter),
-				r.question,
-				r.rubric,
-				r.reply,
-			].join("\u0000"),
+			[`${GRADER.provider}/${GRADER.id}:${GRADER.thinkingLevel}`, SYSTEM(r.expectedChapter), USER(r, [r])].join(
+				"\u0000",
+			),
 		)
 		.digest("hex")
 		.slice(0, 24);
