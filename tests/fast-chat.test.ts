@@ -107,6 +107,27 @@ describe("a chat reply that ends on its record", () => {
 		assert.equal(model.calls(), 2);
 	});
 
+	it("refuses a pose before any reply text, so the learner never gets an empty reply", async () => {
+		const model = scripted([
+			() => fauxAssistantMessage([fauxToolCall("slovak_reference", { topic: "syntax-and-style" }, { id: "r1" })]),
+			() => fauxAssistantMessage([fauxToolCall("pose", POSE, { id: "p1" })]),
+			() =>
+				fauxAssistantMessage([
+					fauxText('`say: Páči sa mi to.` = "I like it." Now: "this book"?'),
+					fauxToolCall("pose", POSE, { id: "p2" }),
+				]),
+			() => fauxAssistantMessage([fauxText("This must never be asked for.")]),
+		]);
+		const agent = createChatAgent({}, { engine: model.engine });
+		await agent.prompt({ role: "user", content: "Why sa mi and not mi sa?", timestamp: Date.now() });
+		assert.equal(model.calls(), 3);
+		const refused = agent.state.messages.find(
+			(m) => m.role === "toolResult" && (m as { toolCallId?: string }).toolCallId === "p1",
+		) as { isError?: boolean; content: Array<{ text?: string }> };
+		assert.equal(refused.isError, true);
+		assert.match(refused.content[0]!.text!, /no reply from you yet/);
+	});
+
 	it("still takes a second call after a check, whose answer the reply needs", async () => {
 		const model = scripted([
 			() =>

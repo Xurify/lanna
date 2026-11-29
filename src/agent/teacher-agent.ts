@@ -8,7 +8,7 @@ import { learnerProfileSegment } from "./learner-profile.ts";
 import { chatTools, type ChatToolContext } from "./tools/chat.ts";
 import { filterToggleableTools, type EnabledTools } from "../core/pending.ts";
 import { toLlmMessages } from "../core/model-context.ts";
-import { closesChatReply } from "../core/chat-answers.ts";
+import { closesChatReply, REPLY_FIRST, turnHasReplyText } from "../core/chat-answers.ts";
 import { activeProfile } from "../../config.ts";
 
 /**
@@ -158,6 +158,11 @@ function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[])
 		// Wave C registerLiveAgent-before-runPiTurn design depends on.
 		// undefined preserves normal scheduling (the old boolean false).
 		finishTurn: (turn) => (stopper(turn) ? { action: "end" } : undefined),
+		beforeToolCall: async ({ toolCall, assistantMessage, context }) =>
+			(toolCall.name === "pose" || toolCall.name === "grade") &&
+			!turnHasReplyText([...context.messages, assistantMessage])
+				? { block: true, reason: REPLY_FIRST }
+				: undefined,
 		// Wave C (2026-09-26, owner correction same day): markers handed to a
 		// live run drain from pi's STEERING queue — the lesson loop is one
 		// continuous teach→quiz→teach run, so delivery must inject at turn

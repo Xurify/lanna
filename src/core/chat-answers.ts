@@ -34,6 +34,25 @@ export function closesChatReply(content: readonly ReplyBlock[]): boolean {
 	);
 }
 
+/** Whether the reply since the learner's last message has any text yet: a pose
+ *  or grade on its own would leave the learner looking at an empty reply. */
+export function turnHasReplyText(messages: ReadonlyArray<{ role: string; content?: unknown }>): boolean {
+	for (let i = messages.length - 1; i >= 0; i--) {
+		const message = messages[i]!;
+		if (message.role === "user") return false;
+		if (
+			message.role === "assistant" &&
+			Array.isArray(message.content) &&
+			(message.content as ReplyBlock[]).some((b) => b.type === "text" && (b.text ?? "").trim().length > 0)
+		)
+			return true;
+	}
+	return false;
+}
+
+export const REPLY_FIRST =
+	"Not committed: the learner has no reply from you yet. Write your reply first (the answer to what they asked, and the question it ends on), then call this again in the same message.";
+
 export function chatTurnEnded(content: readonly ReplyBlock[]): boolean {
 	return (
 		closesChatReply(content) &&

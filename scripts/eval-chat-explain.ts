@@ -8,7 +8,8 @@
  *
  * Asks every question in scripts/eval/chat-explain.json as the first turn of
  * a fresh chat with the real chat agent and its prompt. The variant `ref`
- * adds one rule: read the chapter before any grammar explanation. Writes
+ * adds one rule: read the chapter before any grammar explanation; `skill` adds
+ * the slovak-language skill's SKILL.md, and `skillall` that and every reference chapter. Writes
  * one JSON file per config (reply, tools, chapters read, tokens, cost,
  * time) and prints a summary. A person grades each reply against the
  * item's rubric. EVAL_REPS asks every question that many times; EVAL_SET=heldout
@@ -32,7 +33,19 @@ const { piEngineForSpec } = await import("../src/agent/models.ts");
 const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
 initAuthEnv();
 
+const SKILL_DIR = path.join(ROOT, ".claude/skills/slovak-language");
+const skillMain = fs.readFileSync(path.join(SKILL_DIR, "SKILL.md"), "utf8").replace(/^---[\s\S]*?---\r?\n/, "");
+const skillChapters = fs
+	.readdirSync(path.join(SKILL_DIR, "references"))
+	.sort()
+	.map((file) => `## Reference: ${file}\n\n${fs.readFileSync(path.join(SKILL_DIR, "references", file), "utf8")}`)
+	.join("\n\n");
+const SKILL_INTRO =
+	"The slovak-language skill follows. Its reference links are chapters you can also read with `slovak_reference`.";
+
 const VARIANTS: Record<string, string | undefined> = {
+	skill: `${SKILL_INTRO}\n\n${skillMain}`,
+	skillall: `${SKILL_INTRO}\n\n${skillMain}\n\n${skillChapters}`,
 	"": undefined,
 	ref: "Before you explain any grammar point (why a form is what it is, or when to use one form rather than another), call `slovak_reference` for its chapter first, even when you feel sure, and explain from what the chapter says. A request for a word or a translation does not need it.",
 };
@@ -64,55 +77,56 @@ for (const config of configArgs) {
 	const [, provider, id, thinkingLevel, variant = ""] = m as unknown as [string, string, string, "low", string];
 	if (!(variant in VARIANTS)) throw new Error(`unknown variant ${variant}`);
 	const runs = items.flatMap((item) => Array.from({ length: REPS }, (_, rep) => ({ item, rep })));
-	const results = await Promise.all(
-		runs.map(async ({ item, rep }) => {
-			const agent = createChatAgent(
-				{ answers: { record: () => {} } },
-				{ engine: piEngineForSpec({ provider, id, thinkingLevel }), appContent: VARIANTS[variant] },
-			);
-			const tools: string[] = [];
-			const chapters: string[] = [];
-			let input = 0;
-			let output = 0;
-			let cost = 0;
-			agent.subscribe((event) => {
-				if (event.type === "tool_execution_start") {
-					tools.push(event.toolName);
-					if (event.toolName === "slovak_reference") chapters.push((event.args as { topic?: string }).topic ?? "?");
-				}
-				if (event.type === "message_end" && event.message.role === "assistant") {
-					const usage = (event.message as { usage?: Usage }).usage;
-					input += (usage?.input ?? 0) + (usage?.cacheRead ?? 0) + (usage?.cacheWrite ?? 0);
-					output += usage?.output ?? 0;
-					cost += usage?.cost?.total ?? 0;
-				}
-			});
-			const started = Date.now();
-			await agent.prompt({ role: "user", content: item.question, timestamp: Date.now() });
-			const reply = agent.state.messages
-				.filter((msg) => msg.role === "assistant")
-				.flatMap((msg) =>
-					((msg as { content: Array<{ type: string; text?: string }> }).content ?? [])
-						.filter((c) => c.type === "text")
-						.map((c) => c.text ?? ""),
-				)
-				.join("\n\n");
-			return {
-				id: item.id,
-				rep,
-				question: item.question,
-				rubric: item.rubric,
-				expectedChapter: item.ref,
-				chapters,
-				tools,
-				inputTokens: input,
-				outputTokens: output,
-				costUsd: cost,
-				ms: Date.now() - started,
-				reply,
-			};
-		}),
-	);
+	const ask = async ({ item, rep }: (typeof runs)[number]) => {
+		const agent = createChatAgent(
+			{ answers: { record: () => {} } },
+			{ engine: piEngineForSpec({ provider, id, thinkingLevel }), appContent: VARIANTS[variant] },
+		);
+		const tools: string[] = [];
+		const chapters: string[] = [];
+		let input = 0;
+		let output = 0;
+		let cost = 0;
+		agent.subscribe((event) => {
+			if (event.type === "tool_execution_start") {
+				tools.push(event.toolName);
+				if (event.toolName === "slovak_reference") chapters.push((event.args as { topic?: string }).topic ?? "?");
+			}
+			if (event.type === "message_end" && event.message.role === "assistant") {
+				const usage = (event.message as { usage?: Usage }).usage;
+				input += (usage?.input ?? 0) + (usage?.cacheRead ?? 0) + (usage?.cacheWrite ?? 0);
+				output += usage?.output ?? 0;
+				cost += usage?.cost?.total ?? 0;
+			}
+		});
+		const started = Date.now();
+		await agent.prompt({ role: "user", content: item.question, timestamp: Date.now() });
+		const reply = agent.state.messages
+			.filter((msg) => msg.role === "assistant")
+			.flatMap((msg) =>
+				((msg as { content: Array<{ type: string; text?: string }> }).content ?? [])
+					.filter((c) => c.type === "text")
+					.map((c) => c.text ?? ""),
+			)
+			.join("\n\n");
+		return {
+			id: item.id,
+			rep,
+			question: item.question,
+			rubric: item.rubric,
+			expectedChapter: item.ref,
+			chapters,
+			tools,
+			inputTokens: input,
+			outputTokens: output,
+			costUsd: cost,
+			ms: Date.now() - started,
+			reply,
+		};
+	};
+	// The first answer writes the prompt cache; the rest read it, as later turns of a real chat do.
+	const first = await ask(runs[0]!);
+	const results = [first, ...(await Promise.all(runs.slice(1).map(ask)))];
 	fs.writeFileSync(path.join(outDir, `${config.replace(/[/:]/g, "_")}.json`), JSON.stringify(results, null, 1));
 	const sum = (f: (r: (typeof results)[number]) => number) => results.reduce((a, r) => a + f(r), 0);
 	const read = results.filter((r) => r.chapters.length > 0).length;

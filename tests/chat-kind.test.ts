@@ -32,13 +32,8 @@ const { appendChatAnswer, readChatAnswers } = await import("../src/store/chat-an
 const { POST } = await import("../app/api/chats/route.ts");
 const { writeSettings } = await import("../src/store/settings.ts");
 const { chatStore } = await import("../src/store/chats.ts");
-const {
-	chatScore,
-	quickReplies,
-	endsWithQuestion,
-	REPLIES_TO_A_QUESTION,
-	REPLIES_AFTER_AN_ANSWER,
-} = await import("../src/core/index.ts");
+const { chatScore, quickReplies, endsWithQuestion, REPLIES_TO_A_QUESTION, REPLIES_AFTER_AN_ANSWER } =
+	await import("../src/core/index.ts");
 
 const CHAT_TOOLS = new Set([
 	"pose",

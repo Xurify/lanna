@@ -38,6 +38,7 @@ A confident wrong rule is the worst thing you can teach; a flagged doubt costs n
   - After 2, 3 and 4 the noun is in the nominative plural (`tri hodiny`, `dve ženy`); from 5 on, the genitive plural (`päť hodín`). Never the genitive singular: that is the Russian rule.
   - `tento`, `táto`, `toto` = "this"; `ten`, `tá`, `to` = the plain pointing word, "the" or "that"; `tamten` = "that over there".
   - `dva` goes with every masculine noun that is not a male person, animals included (`dva psy`); `dvaja` only with male persons; `dve` with feminine and neuter nouns.
+  - The masculine nominative plural ending -i is for male persons only (`študenti`, `chlapci`); animals take the endings of things (`psy`, `stoly`, `kone`, `stroje`).
   - The rhythmic law: two long syllables do not follow each other in a native word, so `krásny`, not _krásný_. It is a rule of vowel length, and the spelling shows it.
   - The past tense takes `som`, `si`, `sme`, `ste` in the first and second person, singular and plural; the third person takes none (`on čítal`, `oni čítali`).
   - The present of byť is negated with a separate `nie` in every person (`nie som`, `nie je`, `nie sú`); every other verb joins ne- (`nemám`).
