@@ -7,6 +7,9 @@
  * here, and their hits are handed to the tutor as evidence:
  *
  *   s/z/k/v → so/zo/ku/vo   before a word starting with the same sound group
+ *   bezo mňa, predo mnou    -o before mňa, mnou, mne (also so mnou, ku mne)
+ *   Baví ma, not *Baví mi   the verbs of interest and feeling take the accusative
+ *   dvoje dvere             plural-only nouns count with dvoje, troje, štvoro
  *   nie je                  never "nieje"
  *   no Czech letters        ř, ě, ů
  *   budem + perfective      a short list of common perfective infinitives
@@ -21,7 +24,15 @@
  */
 
 interface SlovakIssue {
-	rule: "vocalized-preposition" | "nie-je" | "czech-letter" | "budem-perfective" | "numeral-gender" | "clitic-order";
+	rule:
+		| "vocalized-preposition"
+		| "nie-je"
+		| "czech-letter"
+		| "budem-perfective"
+		| "numeral-gender"
+		| "clitic-order"
+		| "experiencer-case"
+		| "plural-only-numeral";
 	/** The text as written. */
 	found: string;
 	/** What standard Slovak writes instead, when there is one answer. */
@@ -52,6 +63,43 @@ const VOCALIZE: Record<string, { before: RegExp; full: string; letters: string }
 	k: { before: /^[kg]/i, full: "ku", letters: "k or g" },
 	v: { before: /^[vf]/i, full: "vo", letters: "v or f" },
 };
+
+/** Prepositions that take -o before the pronoun "ja" in mňa, mnou, mne
+ *  (Pravidlá slovenského pravopisu; "bezo mňa", "predo mnou"). */
+const VOCALIZE_BEFORE_ME: Record<string, string> = {
+	s: "so",
+	z: "zo",
+	k: "ku",
+	v: "vo",
+	bez: "bezo",
+	od: "odo",
+	nad: "nado",
+	pod: "podo",
+	pred: "predo",
+	cez: "cezo",
+};
+const ME = new Set(["mňa", "mnou", "mne"]);
+
+/** Third-person forms of baviť, zaujímať, mrzieť, nudiť, tešiť, hnevať, with
+ *  the thing as subject: the person is accusative (ma, ťa), never mi, ti. */
+const EXPERIENCER = new Set(
+	[
+		"baví bavia bavilo bavil bavila bavili",
+		"zaujíma zaujímajú zaujímalo zaujímal zaujímala zaujímali",
+		"mrzí mrzia mrzelo",
+		"nudí nudia nudilo nudil nudila nudili",
+		"teší tešia tešilo",
+		"hnevá hnevajú hnevalo",
+	]
+		.join(" ")
+		.split(" ")
+		.flatMap((w) => [w, `ne${w}`]),
+);
+const ACCUSATIVE_OF: Record<string, string> = { mi: "ma", ti: "ťa" };
+
+/** Plural-only nouns ("hodinky" is left out: it is also the plural of "hodinka"). */
+const PLURAL_ONLY = new Set(["dvere", "nohavice", "okuliare", "nožnice", "rifle", "džínsy"]);
+const COLLECTIVE: Record<string, string> = { dva: "dvoje", dve: "dvoje", tri: "troje", štyri: "štvoro" };
 
 /** Every form but "bude": with it the infinitive can be the subject ("Najlepšie
  *  bude zavolať mu.") or hang on modal "dať sa" ("Bude sa to dať opraviť?"),
@@ -90,6 +138,9 @@ const PERFECTIVE = new Set([
 	"zistiť",
 	"zabudnúť",
 	"naučiť",
+	"darovať",
+	"prežiť",
+	"zmestiť",
 ]);
 
 const CLITICS = new Set(["sa", "si", "to", "ho", "mu", "mi", "ti", "ju", "ich", "ma", "ťa", "nám", "vám", "im", "jej"]);
@@ -124,6 +175,46 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 				why: `Before a word starting with ${rule.letters} the preposition is written "${rule.full}".`,
 			});
 		}
+	}
+
+	for (let i = 0; i < words.length - 1; i++) {
+		const full = VOCALIZE_BEFORE_ME[lower[i]!];
+		if (full && ME.has(lower[i + 1]!))
+			issues.push({
+				rule: "vocalized-preposition",
+				found: `${words[i]} ${words[i + 1]}`,
+				fix: `${capitalized(full, words[i]!)} ${words[i + 1]}`,
+				why: `Before "${lower[i + 1]}" the preposition is written "${full}".`,
+			});
+	}
+
+	for (let i = 0; i < words.length - 1; i++) {
+		const pronoun = ACCUSATIVE_OF[lower[i + 1]!] ? i + 1 : ACCUSATIVE_OF[lower[i]!] ? i : -1;
+		if (pronoun < 0) continue;
+		let verb = pronoun === i ? i + 1 : i;
+		if (pronoun === i && lower[verb] === "to") verb++;
+		if (!EXPERIENCER.has(lower[verb] ?? "")) continue;
+		const accusative = ACCUSATIVE_OF[lower[pronoun]!]!;
+		issues.push({
+			rule: "experiencer-case",
+			found: words.slice(Math.min(pronoun, verb), Math.max(pronoun, verb) + 1).join(" "),
+			fix: words
+				.slice(Math.min(pronoun, verb), Math.max(pronoun, verb) + 1)
+				.map((w, k) => (Math.min(pronoun, verb) + k === pronoun ? capitalized(accusative, w) : w))
+				.join(" "),
+			why: `"${lower[verb]}" takes the person in the accusative: "${accusative}", as in "Baví ma to.", never "${lower[pronoun]}".`,
+		});
+	}
+
+	for (let i = 0; i < words.length - 1; i++) {
+		const collective = COLLECTIVE[lower[i]!];
+		if (!collective || !PLURAL_ONLY.has(lower[i + 1]!)) continue;
+		issues.push({
+			rule: "plural-only-numeral",
+			found: `${words[i]} ${words[i + 1]}`,
+			...(collective === "štvoro" ? {} : { fix: `${capitalized(collective, words[i]!)} ${words[i + 1]}` }),
+			why: `"${lower[i + 1]}" has no singular, so it counts with "jedny, dvoje, troje", and from four "štvoro" + genitive plural ("štvoro dverí").`,
+		});
 	}
 
 	for (const w of words)

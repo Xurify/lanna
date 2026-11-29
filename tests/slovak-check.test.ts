@@ -100,6 +100,48 @@ describe("the Slovak checker", () => {
 		assert.deepEqual(rules("Čakal som dve veľké hodiny."), [], "a form with two genders is left alone");
 	});
 
+	it("writes -o before mňa, mnou, mne", () => {
+		const fixes = (text: string) => checkSlovak(text).issues.map((i) => i.fix);
+		assert.deepEqual(fixes("Nejdem bez mňa."), ["bezo mňa"]);
+		assert.deepEqual(fixes("Pred mnou stál pes."), ["Predo mnou"]);
+		assert.deepEqual(fixes("Poď s mnou a príď k mne."), ["so mnou", "ku mne"]);
+		assert.deepEqual(fixes("Čo chceš od mňa?"), ["odo mňa"]);
+		for (const ok of [
+			"Išiel bezo mňa.",
+			"Je to pre mňa.",
+			"Hovorili o mne.",
+			"Sadni si vedľa mňa.",
+			"Pod stolom je pes.",
+		])
+			assert.deepEqual(rules(ok), [], ok);
+	});
+
+	it("puts the person in the accusative after baví, zaujíma, mrzí", () => {
+		const fixes = (text: string) => checkSlovak(text).issues.map((i) => i.fix);
+		assert.deepEqual(fixes("Baví mi to."), ["Baví ma"]);
+		assert.deepEqual(fixes("To mi nebaví."), ["ma nebaví"]);
+		assert.deepEqual(fixes("Zaujíma ti história?"), ["Zaujíma ťa"]);
+		assert.deepEqual(fixes("Mi to mrzí."), ["Ma to mrzí"]);
+		for (const ok of ["Baví ma to.", "Zaujíma ťa to?", "Páči sa mi to.", "Chutí mi.", "Teší ma.", "Mrzí ho to."])
+			assert.deepEqual(rules(ok), [], ok);
+	});
+
+	it("counts plural-only nouns with dvoje, troje, štvoro", () => {
+		assert.deepEqual(
+			checkSlovak("Máme dve dvere a tri nohavice.").issues.map((i) => i.fix),
+			["dvoje dvere", "troje nohavice"],
+		);
+		assert.deepEqual(rules("Kúpil som štyri okuliare."), ["plural-only-numeral"]);
+		assert.equal(checkSlovak("Kúpil som štyri okuliare.").issues[0]?.fix, undefined, "štvoro needs the genitive");
+		for (const ok of ["Máme dvoje dvere.", "Mám dve hodinky voľna.", "Dva stoly stoja pri dverách."])
+			assert.deepEqual(rules(ok), [], ok);
+	});
+
+	it("knows darovať, prežiť and zmestiť are perfective", () => {
+		assert.deepEqual(rules("Budem mu darovať knihu."), ["budem-perfective"]);
+		assert.deepEqual(rules("Budem mu dávať knihy."), []);
+	});
+
 	it("vouches for a curated example, and says so first", () => {
 		const check = checkSlovak("Nevlastní auto, jazdí len na bicykli.", lookup);
 		assert.equal(check.verified, true);

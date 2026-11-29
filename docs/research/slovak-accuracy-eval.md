@@ -191,3 +191,20 @@ Same 17 questions, one run each, on top of the prompt with the trap list. `SKILL
 - **Sonnet medium is about as accurate as Haiku high**, faster, and about five times the cost. For explanations Haiku medium or high is the better buy.
 - **The one error that kept coming back** (5 runs) was that animals take the masculine plural -i (_psi_ for _psy_). It joined the trap list; 4 of 4 low and medium answers were then right.
 - **The empty replies** (3 of about 300) were all the same: after reading a chapter, the tutor called `pose` with no text, got "Committed.", and stopped. A reply ends only on text plus a record call, so nothing ended it. `pose` and `grade` are now refused while the reply has no text, and the tutor writes the reply and commits again: 16 Sonnet answers afterwards, 0 empty, 1 refused and recovered.
+
+## The checker on the learner's turn, and the textbook set (2026-11-29)
+
+The chat puts the checker's note on every learner turn (`chatCheckerNote`, `src/server/turn/agent.ts`), but the eval asked about sentences without it, so it measured a tutor the learner never meets. `:check` on a config now gives every sentence item the same note. The checker also learned three rules the textbooks teach early ([slovak-textbook-gaps.md](slovak-textbook-gaps.md)): `bezo/odo/predo/so/ku` before `mňa, mnou, mne`; `ma/ťa`, not `mi/ti`, after `baví, zaujíma, mrzí, nudí, teší, hnevá`; `dvoje/troje/štvoro` with plural-only nouns (`dvere, nohavice, okuliare, nožnice, rifle, džínsy`). Over 190,783 strings of the Slovak curriculum the new rules fired 0 times; every correct sentence in the three sets stays silent, and every wrong one they cover is caught.
+
+The textbook set (`EVAL_SET=textbook`, 26 items: 10 correct sentences, 8 wrong, 3 choices, 5 translations) tests those points plus `Prší` without `To`, `stretnúť` vs `stretnúť sa s`, `budem darovať`, `Ahojte` and `naň`. Haiku with the skill; base set one run, hard and textbook two runs each ($0.14 in all):
+
+| Config | Base, errors of 56 | Hard, of 34 | Textbook, of 52 | Right | Cost, all three | Mean time |
+| --- | --- | --- | --- | --- | --- | --- |
+| Haiku xhigh + skill | 1 (_Päť ľudí čaká_ rejected) | 1 (_s sestrou_ accepted) | 1 | 97.9% | $0.064 | 3.5 s |
+| Haiku xhigh + skill + check | 0 | 0 | 2 | 98.6% | $0.047 | 3.3 s |
+| Haiku medium + skill + check | 0 | 0 | 2 | 98.6% | $0.031 | 2.2 s |
+
+Textbook errors are recounted after one item was fixed: _dva páry nohavíc_ is as correct as _dvoje nohavice_ and was graded wrong. Every error left is the same translation, _Odišli bez mňa_ for _bezo mňa_ (1 of 2 runs without the note, 2 of 2 with it; the note goes only on sentence items, so this is run-to-run noise). All 36 sentence answers per config were right with or without the note: the skill already covers these sentences. The checker never sees the tutor's own Slovak in this eval; in the chat the prompt tells it to run `check_slovak` before it writes a correction, and `bezo mňa` is now on the prompt's trap list.
+
+- **With the note, no sentence verdict was wrong** in 160 answers (80 per config); without it, 2 of 80 were (a wrong _s sestrou_ accepted, a correct _Päť ľudí čaká_ rejected). It also cost a quarter less, since the tutor reasons less once the form is settled.
+- **Medium with the note matched xhigh** at half the cost of xhigh without it, and two thirds of the time. With the checker in the loop, the reasoning level buys nothing measurable on these sets.
