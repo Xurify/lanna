@@ -17,8 +17,8 @@
  * --compare reads a person's grades ({"<file relative to --base>": {"<item id>": {grade}}})
  * and prints how often the grader agrees. --overrides replaces verdicts a person
  * overturned ({"<results file name>#<item id>#<rep>": {grade, why}}).
- * EVAL_BUDGET_USD (default 8) caps the grading spend in <out-dir>; calls already in
- * flight can pass it by a few cents.
+ * EVAL_BUDGET_USD (default 8) caps the grading spend in <out-dir>; the check runs before
+ * each call, so the four calls in flight can pass it.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
