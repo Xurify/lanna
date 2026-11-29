@@ -70,7 +70,7 @@ hádať sa s kolegom / radiť sa s priateľmi
 byť / stať sa učiteľom   (a role or job one holds or takes on)
 ```
 
-A job or role after `byť` is nominative in plain identification (`Je učiteľ.` 'He is a teacher.') and instrumental when it is a function held, often temporarily or with a time phrase (`Desať rokov bol riaditeľom.`); after `stať sa` and `pracovať ako`… the instrumental is required: `Stal sa lekárom.`, never `*Stal sa lekár`.
+A job or role after `byť` can be nominative or instrumental, both standard: `Je lekár.` `Je lekárom.` The nominative is the plain everyday form; the instrumental is more formal and usual for a function held, often temporarily or with a time phrase (`Desať rokov bol riaditeľom.`); after `stať sa` and `pracovať ako`… the instrumental is required: `Stal sa lekárom.`, never `*Stal sa lekár`.
 
 Use `s/so` for people and instruments, but not automatically for every English “with.” `Pomáham s projektom` is possible when the project is the activity; `Pomáham kolegovi` names the person in dative.
 
@@ -91,6 +91,7 @@ Use `s/so` for people and instruments, but not automatically for every English �
 | `podobať sa na + acc.` | resemble: `Podobá sa na otca.` |
 | `záležať na + loc.` | depend on / matter to: `Záleží na okolnostiach.` |
 | `hovoriť o + loc.` | speak about: `Hovoríme o práci.` |
+| `radiť sa o + loc.` | consult, confer about (with a person: `s + instr.`): `Na porade sa radíme o problémoch.` |
 | `rozhodovať o + loc.` | decide about: `Rozhodujú o rozpočte.` |
 | `premýšľať o + loc.` | think about: `Premýšľam o tom.` |
 | `snívať o + loc.` | dream about: `Sníva o mori.` |

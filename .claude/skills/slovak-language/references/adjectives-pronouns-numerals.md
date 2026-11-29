@@ -247,6 +247,8 @@ ranges                 od piatej do šiestej; medzi treťou a štvrtou; okolo pi
 
 ```text
 jedno euro, dve eurá, päť eur            jeden cent, dva centy, päť centov
+jeden dolár, dva doláre, päť dolárov     jedna koruna, dve koruny, päť korún
+jedna libra, dve libry, päť libier       jeden frank, päť frankov; jeden rubeľ, päť rubľov
 Stojí to dve eurá päťdesiat (centov).    written 2,50 €
 Mám dvadsať rokov. Má jeden rok. Má dva roky. Koľko máš rokov?
 jedno percento, dve percentá, päť percent        written 5 %

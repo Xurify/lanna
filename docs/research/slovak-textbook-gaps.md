@@ -22,7 +22,7 @@ The books are the owner's copies and stay out of the repo. Only short quoted exa
 
 1. The Krížom-krážom volumes are scans with no usable text layer. Pages were rendered at 200 dpi (pymupdf) and read with the Windows OCR engine's Slovak model (`Windows.Media.Ocr` through the `winrt` Python packages), into a scratch folder outside the repo. _Colloquial Slovak_ had a text layer.
 2. Pure listening and exercise pages were skipped using each book's table of contents.
-3. Nine Haiku agents (`claude-haiku-5-5`, high effort) each took about half a book. For every topic a lesson teaches, the agent grepped `SKILL.md` and `references/*.md` and reported only gaps, contradictions or vague wording, with book, page, a quoted example and the reference line. An agent looked at the page image whenever the OCR text was unclear.
+3. Ten Haiku agents (`claude-haiku-5-5`, high effort) each took about half a book. For every topic a lesson teaches, the agent grepped `SKILL.md` and `references/*.md` and reported only gaps, contradictions or vague wording, with book, page, a quoted example and the reference line. An agent looked at the page image whenever the OCR text was unclear.
 4. Each finding was checked against a second book or a second agent before it went in. A finding seen in one book only went in when it is standard textbook grammar (checked against the normative handbooks the skill already cites); otherwise it is listed below as not added.
 5. Why each gap exists was traced (W7) to one of three causes: **never covered**; **covered only in a chapter `slovak_reference` does not offer** (`advanced-forms-and-usage`, `discourse-and-verb-precision`, `pronunciation-and-usage`, `morphology-reference` are not in its list); or **worded too vaguely** to stop the error.
 
@@ -61,6 +61,7 @@ Pages are printed page numbers. A1 = Krížom-krážom A1, and so on; Coll. = _C
 | `pred-` (`predbehnúť`, `predísť chybe`), `ubehnúť` for time, `roz-` / `z-` + `sa` (`rozbehli sa`, `zbehli sa`) | B2 35, 43 and 44 | gap | the prefix table lacked them | `aspect-and-motion.md` §5 |
 | `byť` passive with the agent in the instrumental, formal | B1 155 | gap | only in `advanced-forms-and-usage.md`, with no agent | `advanced-forms-and-usage.md` §2 |
 | Weather verbs with no subject (`Prší. Pršalo.`, never `*To prší`); `oplatí sa`; `platiť` 'be valid' | A2 140 and 196, B2 55 | gap | never covered | `advanced-forms-and-usage.md` §5 |
+| `radiť sa o` + locative; `stretnúť` + accusative vs. `stretnúť sa s` + instrumental; `porada`, not `míting`, for a work meeting; `päť dolárov, korún, libier` | A1 94, 106, 121 and 172 | gap; the `byť` + role line too narrow | never covered; `stretnúť (sa)` gave no case | `valency-and-prepositions.md`, `lexical-choice-and-interference.md`, `adjectives-pronouns-numerals.md` |
 | `ukradnúť` the thing, `okradnúť` the person, `vykradnúť` the flat | B1 157 | gap | never covered | `lexical-choice-and-interference.md` |
 
 ## Checked and not added
@@ -78,4 +79,3 @@ Pages are printed page numbers. A1 = Krížom-krážom A1, and so on; Coll. = _C
 - These edits are local to Lanna. `SOURCE.md` lists them; they still have to be ported to slovak.wiki before the next `npm run skill:sync`, or the sync stops.
 - The accuracy eval was not rerun on the new text; it costs a budget the owner sets (`EVAL_BUDGET_USD`). The two eval gaps above are the ones to measure first.
 - OCR misreads were caught by agents checking page images where the text was unclear, not by a full proofread. Every example in the edits was checked against Slovak grammar, not only against the OCR.
-- The agent reading Krížom-krážom A1 lessons 6–10 had not reported when this note was written. A1's other half and the A2 to B2 volumes cover the same topics, so anything new it finds goes in a follow-up.

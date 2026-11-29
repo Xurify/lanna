@@ -14,7 +14,7 @@ Use this when translating from English, reviewing generated or learner Slovak, o
 | **ask** | a question `opýtať sa / pýtať sa niekoho (na niečo)`; for a favour `poprosiť / prosiť niekoho o niečo`; request formally `požiadať o`; invite `pozvať` |
 | **know** | a fact, how to `vedieť` (`Viem, kde býva.` `Viem plávať.`); a person or place `poznať`; master a language or skill `ovládať` |
 | **learn / study / teach** | learn `učiť sa`, `naučiť sa` (succeed in learning); study at university or in depth `študovať`; teach `učiť`; find out `dozvedieť sa` |
-| **meet** | meet up, run into `stretnúť (sa)`; get acquainted `zoznámiť sa`; get to know `spoznať` |
+| **meet** | run into someone `stretnúť + acc.` (`Stretol som Petra.`); meet up with `stretnúť sa s + instr.` (`Stretol som sa s Petrom.`); get acquainted `zoznámiť sa`; get to know `spoznať` |
 | **visit** | `navštíviť`; go see someone `ísť za niekým` (`Idem za babkou.`); sightsee `pozrieť si` |
 | **like / love** | like `mať rád/rada`; appeal `páčiť sa + dat.`; love (people, romantic or family) `ľúbiť`; love strongly, also things `milovať`; would like `chcel/a by som`, ordering `dal/a by som si` |
 | **can / may** | possibility, permission `môcť`; know how `vedieť` (`Viem plávať.`); formal permission `smieť` (`Smiem ďalej?`); with perception verbs no modal: `Vidím ho.` `Počujem ťa.` |
@@ -39,6 +39,7 @@ Use this when translating from English, reviewing generated or learner Slovak, o
 | **spend** | money `minúť`; time `stráviť` |
 | **save** | money, time `ušetriť`; rescue `zachrániť`; a file `uložiť` |
 | **happen** | `stať sa` (`Čo sa stalo?`); be going on `diať sa` (`Čo sa deje?`) |
+| **meeting** | at work `porada` (`Ideme na poradu.`), a meeting of people `stretnutie`; `míting` is a political rally, not an office meeting |
 | **become** | `stať sa + instr.` (`Stal sa lekárom.`) |
 | **steal, rob** | the thing stolen: `ukradnúť` (`Ukradli mi bicykel.`); the person robbed: `okradnúť` (`Okradli ho v električke.`); a building or car broken into: `vykradnúť` (`Vykradli nám byt.`) |
 | **understand** | `rozumieť + dat.` (`Rozumiem ti.` `Rozumiem po slovensky.`); grasp `pochopiť / chápať` |
