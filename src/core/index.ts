@@ -156,6 +156,8 @@ export * from "./reminders.ts";
 export * from "./notification-log.ts";
 export * from "./stage.ts";
 export * from "./self-talk.ts";
+export * from "./speech-flow.ts";
+export * from "./freestyle.ts";
 export * from "./islands.ts";
 export * from "./live.ts";
 export * from "./fillers.ts";

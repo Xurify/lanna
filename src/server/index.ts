@@ -149,6 +149,7 @@ export * from "./line.ts";
 export * from "./stage.ts";
 export * from "./body-limit.ts";
 export * from "./self-talk.ts";
+export * from "./freestyle.ts";
 export * from "./islands.ts";
 export { fillerKit } from "./fillers.ts";
 export * from "./speak-live.ts";
