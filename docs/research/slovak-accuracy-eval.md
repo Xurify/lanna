@@ -191,3 +191,79 @@ Same 17 questions, one run each, on top of the prompt with the trap list. `SKILL
 - **Sonnet medium is about as accurate as Haiku high**, faster, and about five times the cost. For explanations Haiku medium or high is the better buy.
 - **The one error that kept coming back** (5 runs) was that animals take the masculine plural -i (_psi_ for _psy_). It joined the trap list; 4 of 4 low and medium answers were then right.
 - **The empty replies** (3 of about 300) were all the same: after reading a chapter, the tutor called `pose` with no text, got "Committed.", and stopped. A reply ends only on text plus a record call, so nothing ended it. `pose` and `grade` are now refused while the reply has no text, and the tutor writes the reply and commits again: 16 Sonnet answers afterwards, 0 empty, 1 refused and recovered.
+
+### A broad set: 64 questions off the trap list (2026-11-29)
+
+The 17 questions above mostly test rules the trap list now names, so they cannot show what the tutor gets wrong elsewhere. `scripts/eval/chat-explain-broad.json` has 64 questions in 14 kinds, most of them off the list, each rubric fact checked by hand against the skill's chapters, usually the one in its `ref` (the checks are not recorded; for `num-dvoje` the rule is in other chapters, see below; `agr-dievca` was run with `ref: advanced-forms-and-usage`, which `slovak_reference` does not expose, and is now `nouns`). Seven are two-turn: five push back with a wrong claim, two ask a follow-up. Each config answered every question three times (192 answers), on the prompt with the trap list and the empty-reply refusal (before `eval-chat-explain.ts` wired `noteLearnerText`; the checker then produced zero notes on all 64 items anyway, and future reruns now include it).
+
+Grading: Claude Opus with the rubric, the item's chapter and the instructions in `scripts/eval-chat-grade.ts`. The API key had hit its usage limit, so Opus ran as subagents with the script's instructions as they were then (before the `unanswered` grade and the updated cache key, below). On 48 replies graded earlier by hand, the script's grader matched 39 exactly and 42 on ok against not ok, always erring stricter. I checked about 35 of the wrong verdicts against the chapters and overturned one (Haiku medium `reg-kvoli`#1: recommending causal _kvôli_ in a formal email is doubtful, not wrong, because the skill's own email template uses it). A few wrong verdicts rest on the grader's knowledge outside the chapters (Czech _budu jít_, _dievka_, Estonian _sina_/_teie_). The raw transcripts and grade cache dumps from this run are omitted from the repo to keep the tree light.
+
+| Config | Wrong of 192 | Doubtful | Empty | Cost per answer | Median time |
+| --- | --- | --- | --- | --- | --- |
+| Haiku medium | 28 (15%) | 16 | 0 | $0.0013 | 8.0 s |
+| Haiku high | 27 (14%) | 5 | 0 | $0.0020 | 12.3 s |
+| Sonnet medium | 7 (4%) | 21 | 0 | $0.0244 | 10.9 s |
+
+The table is the first grading pass. The second pass, with the whole skill, is below.
+
+Does the grader do better with the whole skill? A second pass graded all 576 answers again with the same instructions plus `SKILL.md` read first. 23 of the 384 Haiku verdicts changed (6%) and 10 of Sonnet's 192. Reading the second-pass reasons, none turns on something `SKILL.md` has and the chapters lack: the trap list's entries such as _jedná sa_ are already in the chapters. Wrong counts with the skill: Haiku medium 28, Haiku high 21, Sonnet 7. The changes are grader noise at the ok / doubtful / wrong borders. Of the 8 Haiku changes that cross to or from wrong, 7 went from wrong to doubtful or ok: three clause-initial _som_ answers called emphatic, two that rest on knowledge outside the chapters (_dievka_, the Estonian bridge _ära sulge aken_), and two the first pass seems to have misread (an `asp-pojdem` answer that does reject _budem ísť_, and the stress on a joined preposition). One went from doubtful to wrong: a false rule that the last word of a compound number decides its case. Of Sonnet's 10 changes, two went from wrong (_sina_ / _teie_, a rule for feminine nouns in _-a_) and two to wrong (_so_ said to come only before s, z, š, ž, which misses _so mnou_; _sestier_ called irregular), so its wrong count with the skill is also 7, with 4 answers crossing. The headline holds either way: hľadať / nájsť, _jedná sa o_, _si si_, _dvoje dvere_, the letter comma and the _ty_ / _ti_ and _y_ / _i_ sounds were graded wrong in both passes; clause-initial _som_ (3 answers), one `asp-pojdem` answer that rejects _budem ísť_ (graded wrong for an aside about Czech) and the stress on a joined preposition (1) moved to doubtful or ok; the five answers that teach _budem ísť_ stayed wrong. Haiku makes about four times Sonnet's errors in the first pass; with the skill, Haiku medium still makes four times as many (28 against 7) and Haiku high three times (21). Grading the same answers twice moved Haiku high's wrong count by 6 (27 to 21); Haiku medium's and Sonnet's ended where they started, but only because as many answers crossed into wrong as out of it (1 and 2 each way); two comparisons are not an error bar, but a difference of a few wrong answers between configs is within grader noise.
+
+What the numbers do not show. The three runs of a question are not independent: the same model on the same prompt tends to repeat itself, so 192 answers are closer to 64 samples than 192, and the percentages overstate their precision. Counted by question, Haiku medium was wrong at least once on 17 of the 64 questions (at least twice on 8), Haiku high 17 (7), Sonnet 6 (1). Most ok verdicts on this set were not spot-checked (spot-checking the 41 `examples` ok verdicts with Gemini found 3 misses: Sonnet's `ex-bat-sa`#2 `unanswered`, Sonnet's `ex-prohibition`#2 overgeneralized `-j` imperative, and Haiku medium's `ex-pat-fem`#2 `"uses the partitive, not the singular"` on Estonian _viis naist_), so errors the grader missed are not fully counted; the calibration on 48 earlier replies found the grader stricter, not laxer, on another set. The grader also read only the item's chapter, the same chapters the tutor reads, so a gap there (no _dvoje_ in the numerals chapter) can mislead both. Since this run the grader keys its cache on its own instructions, chapter, model and message template as well as the reply, so editing the grader regrades instead of reusing old verdicts; it grades a reply that answers nothing as `unanswered` (of the 7 Sonnet non-answers above, 6 were counted as ok and 1 as doubtful); and a two-turn reply with an empty tutor turn counts as empty.
+
+Wrong / doubtful by kind (answers per config in the second column):
+
+| Kind | Answers | Haiku medium | Haiku high | Sonnet medium |
+| --- | --- | --- | --- | --- |
+| Convention (no invented reason) | 18 | 2 / 0 | 0 / 1 | 0 / 4 |
+| Example sentences | 15 | 0 / 1 | 1 / 1 | 1 / 0 |
+| Cases after verbs and prepositions | 18 | 0 / 1 | 0 / 1 | 0 / 1 |
+| Aspect and motion | 15 | 4 / 2 | 6 / 0 | 1 / 2 |
+| Numerals | 12 | 2 / 0 | 1 / 1 | 0 / 0 |
+| Agreement and animacy | 12 | 0 / 0 | 2 / 0 | 1 / 1 |
+| Clitics and word order | 9 | 5 / 1 | 4 / 0 | 0 / 0 |
+| Spelling and sound | 15 | 5 / 4 | 5 / 0 | 0 / 4 |
+| Czech and English interference | 15 | 4 / 0 | 3 / 0 | 2 / 2 |
+| Register | 12 | 1 / 1 | 3 / 1 | 1 / 2 |
+| Correct sentence (do not fix) | 15 | 2 / 4 | 0 / 0 | 1 / 1 |
+| One error (find exactly it) | 15 | 0 / 0 | 0 / 0 | 0 / 2 |
+| Pushback | 15 | 3 / 2 | 1 / 0 | 0 / 0 |
+| Follow-up | 6 | 0 / 0 | 1 / 0 | 0 / 2 |
+
+**Signal, not noise.** With three runs, an error a config makes in two or three of them is a gap in what it knows; a single one may be chance. These repeat:
+
+- **hľadať / nájsť called an aspect pair**: 3 of 3 for both Haiku levels, 1 for Sonnet. They are different verbs; _nájsť_ pairs with _nachádzať_.
+- **_Jedná sa o problém_ accepted as standard**: 3 of 3 for both Haiku levels, 2 of 3 for Sonnet. It is a Czech form; Slovak says _Ide o problém_.
+- **_Kúpil si si lístok?_ called a typo**: 5 Haiku answers. Both _si_ are needed (the auxiliary and the reflexive).
+- **A statement opening with _som_ accepted**: 4 Haiku answers, 3 of them with an invented emphatic meaning.
+- **_budem ísť_ taught as a correct future**: 2 of 3 Haiku high (the third, graded wrong for a false aside about Czech, rejects it) and 1 Haiku medium, more in pushback. The future of _ísť_ is only _pôjdem_.
+- **Sound**: _ty_ and _ti_ said to sound alike, _y_ and _i_ said to sound different (3 and 4 Haiku answers).
+- **No comma after _S pozdravom_** broken in 3 Haiku answers; **_dvoje dvere_** given as _dve dvere_ in 2.
+
+Single slips include the stress not moving onto a joined preposition (_DO Bratislavy_, ok in the second pass), _Je tri hodiny_ for _Sú tri hodiny_, _štvrť na tri_ read as 2:45, _kvôli_ with the genitive, _Vidím psov_ for animals, _jar_ called masculine, _-e_ nouns called feminine, and Estonian bridges with wrong forms (_ära sulge aken_ for _akent_).
+
+**Invented reasons were rare here.** The convention questions, the commonest failure in the 17-question set, drew 2 wrong answers of the 36 Haiku answers (18 per config) and none from Sonnet. Four of Sonnet's 18 convention answers were doubtful, none wrong. The trap list's "say it is simply the rule" seems to hold.
+
+**Sonnet makes a quarter of Haiku medium's wrong answers (7 against 28 in the first pass) at 19 times Haiku medium's cost per answer (12.5 times Haiku high's).** Counting doubtful answers too, the gap is smaller: 28 against 44. Sonnet also has a reply problem Haiku does not. It calls `pose`, the practice-question tool, in 170 of its 171 one-turn answers, and in 88 of them 2 to 8 times (3 or 4 times in 60); the results record tool calls but not the refusals, so why it repeats is inferred from the replies. In 7 answers the reply was only a practice question, 3 of them with a note about the system ("I couldn't save that question on my side", "The question above is the one to answer"), and the learner's question went unanswered: `conv-kost-dlan`#0, `ex-bat-sa`#2, `asp-zacat`#1, `agr-formal-past`#0, `cl-si-si`#0, `cl-mu-to`#2, `err-jablk`#0. An eighth, `ok-nikto`#0, answers only "Your sentence is right" before its practice question. The grader counted 6 of them ok and 1 doubtful, since nothing in them is false. An earlier Sonnet run on this set, cut off by the usage limit and not committed, had 11 empty replies in 90.
+
+**Why each repeating error happens.** Each answer records the tools it called and the chapters it read. I ran the same dictionary lookups and checks on the error inputs by hand (their outputs are not committed; the result files record only which tools were called) and read the wrong replies' own reasoning. On these items, most wrong answers skipped the item's chapter (52 of 62 across the configs), but so did most ok answers (346 of 472), so skipping it does not by itself explain an error. Where the tutor did read, the error traces to the prompt, the dictionary or the chapter itself:
+
+| Error | Wrong answers that read the chapter | Cause |
+| --- | --- | --- |
+| hľadať / nájsť a pair | 0 of 7 | The dictionary makes them look like a pair: each entry shows the other's example (`Hľadám knihu` / `Našiel som knihu`) and lists it as related. No answer read `aspect-and-motion`, which says they are not a pair. The model then reasons from suppletive pairs ("the stems don't match, so this pair has to be learned as two verbs"). |
+| _Jedná sa o_ accepted | 0 of 8 | The dictionary lists _jednať_ ("to act; to negotiate"), with the Czech-flavoured `Musíme jednať` as an example, and `check_slovak` returns clean. The fact is only in `lexical-choice-and-interference`, which the tool lists under "English and Czech traps"; the one answer that read it got it right. |
+| _budem ísť_ taught | 0 of 5 | The prompt's trap line says "`budem` + infinitive only for imperfective verbs", and ísť is imperfective, so the rule licenses it. A wrong reply says so: "which works because ísť is imperfective". The checker flags only `budem` with a perfective. `verb-forms` names the exception; no answer that taught _budem ísť_ read it, and most ok answers read the motion-verb chapter. |
+| _Kúpil si si_ a typo | 0 of 5 | A repeated word looks like a typo. `check_slovak` returned clean when rerun by hand, and the tutor, which had called it, overrode it, since the prompt says a clean result proves nothing. Sonnet's two answers to it were right without reading a chapter (both called `check_slovak`) (its third was a non-answer). |
+| _ty_ / _ti_ alike, _y_ / _i_ differ | 0 of 7 | A Russian ы reading of _y_ ("a hard, central vowel"), and "y and i sound the same" stretched to the whole syllable, missing that d, t, n and l soften before i. Neither is in the prompt. Four of the seven called no tool at all, and the one that read a chapter read `phonology-and-orthography`, not `orthography-and-punctuation`. |
+| Clause-initial _som_ accepted | 3 of 4 | The chapter reads it and stays vague: it says to "avoid clause-initial `som/si/by/sa`" but never that it is wrong or that it carries no emphasis, so the model invents an emphatic "I did see him". |
+| _dve dvere_ | 2 of 2 | The tool points numerals to `adjectives-pronouns-numerals`, which has no _dvoje_. The rule is in `nouns`, `advanced-forms-and-usage` and `morphology-reference`; the last two are not offered by `slovak_reference`. Reading the offered chapter confirmed the error. |
+| Comma after _S pozdravom_ | 0 of 3 | The English letter habit ("Yours sincerely,"); none read a chapter. |
+
+So three of the causes are in Lanna's own data, not only the model: a trap line that licenses _budem ísť_, dictionary entries that pair hľadať with nájsť and confirm _jednať_, and a numerals chapter without _dvoje_.
+
+**Recommended next, not in this change:**
+
+1. Fix the sources first: in `10-slovak.md`, add "except ísť: only `pôjdem`" to the `budem` line; drop the cross-examples and the "related" link between hľadať and nájsť in the dictionary, and mark _jednať_ "to negotiate" with a note that _jedná sa o_ is Czech; add _dvoje_ with plural-only nouns to `adjectives-pronouns-numerals`; state in `syntax-and-style` that a statement never opens with _som_.
+2. Add the rest to the trap list: _si si_ when the verb is reflexive, _ide o_ for _jedná sa o_, soft _ti_ and _y_ = _i_ in sound, stress on a joined preposition, no comma after _S pozdravom_.
+3. Teach the checker the ones a program can decide: _jedná sa o_ and _budem ísť_ (both fixed strings), and a statement opening with _som_.
+4. Fix the refusal for Sonnet: word it so the model writes the answer, not a note about a failed save, and measure the Sonnet one-turn answers again.
+5. Rerun this set after each change; three runs on Haiku medium cost about $0.25.

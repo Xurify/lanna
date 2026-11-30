@@ -11,9 +11,11 @@
  * adds one rule: read the chapter before any grammar explanation; `skill` adds
  * the slovak-language skill's SKILL.md, and `skillall` that and every reference chapter. Writes
  * one JSON file per config (reply, tools, chapters read, tokens, cost,
- * time) and prints a summary. A person grades each reply against the
+ * time) and prints a summary. scripts/eval-chat-grade.ts grades each reply against the
  * item's rubric. EVAL_REPS asks every question that many times; EVAL_SET=heldout
- * reads chat-explain-heldout.json, questions the prompt's list of known traps does not cover.
+ * reads chat-explain-heldout.json, questions the prompt's list of known traps does not cover,
+ * and EVAL_SET=broad reads chat-explain-broad.json. An item with `turns` in place of
+ * `question` sends them in order to one chat and records each turn's reply.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -31,6 +33,8 @@ if (!outDir || configArgs.length === 0 || !process.env.LANNA_DATA_DIR) {
 const { initAuthEnv } = await import("../src/server/keys.ts");
 const { piEngineForSpec } = await import("../src/agent/models.ts");
 const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
+const { slovakLookup } = await import("../src/agent/lexicon.ts");
+const { checkerNote, checkSlovak } = await import("../src/core/slovak-check.ts");
 initAuthEnv();
 
 const SKILL_DIR = path.join(ROOT, ".claude/skills/slovak-language");
@@ -57,10 +61,18 @@ const items = (
 			"utf8",
 		),
 	) as {
-		items: Array<{ id: string; question: string; rubric: string; ref: string }>;
+		items: Array<{
+			id: string;
+			category?: string;
+			question?: string;
+			turns?: string[];
+			rubric: string;
+			ref: string;
+		}>;
 	}
 ).items;
 const REPS = Math.max(1, Number(process.env.EVAL_REPS ?? 1));
+const CONCURRENCY = Math.max(1, Number(process.env.EVAL_CONCURRENCY ?? 16));
 
 interface Usage {
 	input?: number;
@@ -80,13 +92,18 @@ for (const config of configArgs) {
 	const ask = async ({ item, rep }: (typeof runs)[number]) => {
 		const agent = createChatAgent(
 			{ answers: { record: () => {} } },
-			{ engine: piEngineForSpec({ provider, id, thinkingLevel }), appContent: VARIANTS[variant] },
+			{
+				engine: piEngineForSpec({ provider, id, thinkingLevel }),
+				noteLearnerText: (text) => checkerNote(checkSlovak(text, slovakLookup() ?? undefined)),
+				appContent: VARIANTS[variant],
+			},
 		);
 		const tools: string[] = [];
 		const chapters: string[] = [];
 		let input = 0;
 		let output = 0;
 		let cost = 0;
+		const errors: string[] = [];
 		agent.subscribe((event) => {
 			if (event.type === "tool_execution_start") {
 				tools.push(event.toolName);
@@ -97,22 +114,45 @@ for (const config of configArgs) {
 				input += (usage?.input ?? 0) + (usage?.cacheRead ?? 0) + (usage?.cacheWrite ?? 0);
 				output += usage?.output ?? 0;
 				cost += usage?.cost?.total ?? 0;
+				const error = (event.message as { errorMessage?: string }).errorMessage;
+				if (error) errors.push(error.slice(0, 200));
 			}
 		});
+		const turns = item.turns ?? [item.question ?? ""];
+		const replies: string[] = [];
 		const started = Date.now();
-		await agent.prompt({ role: "user", content: item.question, timestamp: Date.now() });
-		const reply = agent.state.messages
-			.filter((msg) => msg.role === "assistant")
-			.flatMap((msg) =>
-				((msg as { content: Array<{ type: string; text?: string }> }).content ?? [])
-					.filter((c) => c.type === "text")
-					.map((c) => c.text ?? ""),
-			)
-			.join("\n\n");
+		for (const turn of turns) {
+			const before = agent.state.messages.length;
+			try {
+				await agent.prompt({ role: "user", content: turn, timestamp: Date.now() });
+			} catch (err) {
+				errors.push((err instanceof Error ? err.message : String(err)).slice(0, 200));
+				break;
+			}
+			replies.push(
+				agent.state.messages
+					.slice(before)
+					.filter((msg) => msg.role === "assistant")
+					.flatMap((msg) =>
+						((msg as { content: Array<{ type: string; text?: string }> }).content ?? [])
+							.filter((c) => c.type === "text")
+							.map((c) => c.text ?? ""),
+					)
+					.join("\n\n"),
+			);
+		}
+		while (replies.length < turns.length) replies.push("");
+		const reply =
+			turns.length === 1
+				? replies[0]!
+				: replies.map((text, n) => `[Turn ${n + 1}] Learner: ${turns[n]}\n\nTutor: ${text}`).join("\n\n");
 		return {
 			id: item.id,
+			category: item.category,
 			rep,
-			question: item.question,
+			question: turns.join(" / "),
+			turns,
+			replies,
 			rubric: item.rubric,
 			expectedChapter: item.ref,
 			chapters,
@@ -121,13 +161,27 @@ for (const config of configArgs) {
 			outputTokens: output,
 			costUsd: cost,
 			ms: Date.now() - started,
+			errors,
 			reply,
 		};
 	};
 	// The first answer writes the prompt cache; the rest read it, as later turns of a real chat do.
 	const first = await ask(runs[0]!);
-	const results = [first, ...(await Promise.all(runs.slice(1).map(ask)))];
-	fs.writeFileSync(path.join(outDir, `${config.replace(/[/:]/g, "_")}.json`), JSON.stringify(results, null, 1));
+	const rest: Awaited<ReturnType<typeof ask>>[] = [];
+	let next = 1;
+	await Promise.all(
+		Array.from({ length: CONCURRENCY }, async () => {
+			while (next < runs.length) {
+				const i = next++;
+				rest[i - 1] = await ask(runs[i]!);
+			}
+		}),
+	);
+	const results = [first, ...rest];
+	fs.writeFileSync(
+		path.join(outDir, `${config.replace(/[/:]/g, "_")}.json`),
+		`${JSON.stringify(results, null, "\t")}\n`,
+	);
 	const sum = (f: (r: (typeof results)[number]) => number) => results.reduce((a, r) => a + f(r), 0);
 	const read = results.filter((r) => r.chapters.length > 0).length;
 	const rightChapter = results.filter((r) => r.chapters.includes(r.expectedChapter)).length;
