@@ -71,9 +71,9 @@ export function CreatorsPanel({
 		<div data-testid="watch-creators">
 			<AddCreators d={d} onSaved={(id) => id && ((lastCreator = id), setChosen(id))} />
 			{state.creators.length > 0 && (
-				<div className="mt-7 grid gap-5 @3xl:grid-cols-[14.5rem_minmax(0,1fr)] @3xl:gap-8">
+				<div className="mt-7 grid gap-5 @3xl:grid-cols-[14.5rem_minmax(0,1fr)] @3xl:items-start @3xl:gap-8">
 					<ul
-						className="-mx-5 flex gap-1 overflow-x-auto px-5 pb-1 @3xl:mx-0 @3xl:flex-col @3xl:overflow-visible @3xl:px-0 @3xl:pb-0"
+						className="-mx-5 flex gap-1 overflow-x-auto px-5 pb-1 @3xl:sticky @3xl:top-28 @3xl:mx-0 @3xl:max-h-[min(28rem,calc(100dvh-8.5rem))] @3xl:flex-col @3xl:overflow-x-hidden @3xl:overflow-y-auto @3xl:overscroll-contain @3xl:px-0 @3xl:pr-1 @3xl:pb-0"
 						aria-label="Your creators"
 					>
 						{state.creators.map((c) => {

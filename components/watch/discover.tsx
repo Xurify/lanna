@@ -75,17 +75,20 @@ export type Discover = ReturnType<typeof useDiscover>;
 
 const LISTS = ["history", "recommended", "subscriptions"] as const;
 
-export function YouTubeSection({ d }: { d: Discover }) {
+export function YouTubeSection({
+	d,
+	initialDesktop = null,
+}: {
+	d: Discover;
+	initialDesktop?: { connected: boolean } | null;
+}) {
 	const { state, apply, load } = d;
-	const [desktop, setDesktop] = useState<{ connected: boolean } | null>(null);
+	const [desktop, setDesktop] = useState<{ connected: boolean } | null>(initialDesktop);
 	const [busy, setBusy] = useState<string | null>(null);
 	const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
 	const fileRef = useRef<HTMLInputElement>(null);
 	const lang = useActiveLanguage();
 	const name = lang?.english ?? "the language";
-	const [signedOut, setSignedOut] = useState(false);
-	// Lists read from the account keep Sign out in reach even when the status check says the cookies are gone.
-	const accountRead = !signedOut && !!state && LISTS.some((l) => state.youtube[l]?.via === "account");
 
 	useEffect(() => {
 		const yt = window.lanna?.youtube;
@@ -149,7 +152,6 @@ export function YouTubeSection({ d }: { d: Discover }) {
 		const s = await yt.connect().catch(() => ({ available: true, connected: false }));
 		setBusy(null);
 		setDesktop({ connected: s.connected });
-		setSignedOut(false);
 		if (s.connected) await readAccount();
 		else setMessage({ text: "Not signed in. If Google refused the window, use a Takeout export below.", bad: true });
 	};
@@ -159,7 +161,6 @@ export function YouTubeSection({ d }: { d: Discover }) {
 		if (!yt) return;
 		const s = await yt.disconnect().catch(() => ({ available: true, connected: false }));
 		setDesktop({ connected: s.connected });
-		setSignedOut(true);
 		try {
 			apply((await post({ action: "forget-account" })).body);
 		} catch {
@@ -199,12 +200,13 @@ export function YouTubeSection({ d }: { d: Discover }) {
 	};
 
 	if (!state) return null;
-	const read = LISTS.filter((l) => state.youtube[l]);
+	const read = LISTS.filter((listName) => state.youtube[listName]);
 	const lastRead = read
-		.map((l) => state.youtube[l]!.at)
+		.map((listName) => state.youtube[listName]!.at)
 		.sort()
 		.at(-1);
-	const account = desktop?.connected && !signedOut ? state.youtubeAccount : undefined;
+	const hadAccountRead = LISTS.some((listName) => state.youtube[listName]?.via === "account") || !!state.youtubeAccount;
+	const account = desktop?.connected ? state.youtubeAccount : undefined;
 	return (
 		<section data-testid="watch-youtube">
 			<div className="q-card px-5 py-4">
@@ -231,7 +233,9 @@ export function YouTubeSection({ d }: { d: Discover }) {
 						<p className="font-prose text-[15px] leading-relaxed text-foreground">
 							{desktop.connected
 								? `The app reads your history, your recommendations and the channels you subscribe to, and finds the ones in ${name}.`
-								: `Connect your YouTube and the app reads your history, your recommendations and the channels you subscribe to, then finds the videos and creators in ${name} among them.`}
+								: hadAccountRead
+									? `You are signed out of YouTube. Connect again to read new history, recommendations and subscriptions in ${name}.`
+									: `Connect your YouTube and the app reads your history, your recommendations and the channels you subscribe to, then finds the videos and creators in ${name} among them.`}
 						</p>
 						<p className="mt-1 font-prose text-[13px] leading-relaxed text-ink-3">
 							You sign in to Google in a window of the app&rsquo;s own. The app never sees your password, posts nothing,
@@ -239,16 +243,27 @@ export function YouTubeSection({ d }: { d: Discover }) {
 						</p>
 						<div className="mt-3 flex flex-wrap items-center gap-2">
 							{desktop.connected ? (
-								<button
-									type="button"
-									disabled={!!busy}
-									onClick={() => void readAccount()}
-									className="q-btn sec t"
-									data-testid="watch-youtube-read"
-								>
-									<RefreshCwIcon className="size-4" strokeWidth={1.8} />
-									Read again
-								</button>
+								<>
+									<button
+										type="button"
+										disabled={!!busy}
+										onClick={() => void readAccount()}
+										className="q-btn sec t"
+										data-testid="watch-youtube-read"
+									>
+										<RefreshCwIcon className="size-4" strokeWidth={1.8} />
+										Read again
+									</button>
+									<button
+										type="button"
+										disabled={!!busy}
+										onClick={() => void disconnect()}
+										className="q-btn ghost"
+										data-testid="watch-youtube-disconnect"
+									>
+										Sign out of YouTube
+									</button>
+								</>
 							) : (
 								<button
 									type="button"
@@ -258,17 +273,6 @@ export function YouTubeSection({ d }: { d: Discover }) {
 									data-testid="watch-youtube-connect"
 								>
 									Connect YouTube
-								</button>
-							)}
-							{(desktop.connected || accountRead) && (
-								<button
-									type="button"
-									disabled={!!busy}
-									onClick={() => void disconnect()}
-									className="q-btn ghost"
-									data-testid="watch-youtube-disconnect"
-								>
-									Sign out of YouTube
 								</button>
 							)}
 						</div>
