@@ -15,6 +15,7 @@ import { activeProfile, PATHS, shownProfiles, withProfile } from "../../config.t
 import { curriculumState, STAGES, type UnitEvidence } from "../core/curriculum.ts";
 import type { FirstTryStats } from "../core/first-try.ts";
 import {
+	explanationLanguages,
 	LEARNER_FIELDS,
 	learnerProfileText,
 	measuredWeakPoints,
@@ -132,6 +133,18 @@ function speakingNote(): string | null {
 	} catch {
 		return null;
 	}
+}
+
+export function learnerExplanationLanguages(): readonly string[] {
+	const shared = (() => {
+		try {
+			return JSON.parse(fs.readFileSync(path.join(PATHS.base, "learner.json"), "utf-8")) as LearnerGoal;
+		} catch {
+			return null;
+		}
+	})();
+	const goal = withShared(readProgress()?.goal) ?? shared;
+	return explanationLanguages(goal);
 }
 
 export function learnerProfileSegment(): string | null {

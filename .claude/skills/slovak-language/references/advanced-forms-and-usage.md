@@ -10,9 +10,9 @@ Use this reference for forms that often decide whether Slovak sounds genuinely c
 
 | Meaning | Slovak | Example |
 | --- | --- | --- |
-| all people / m. animate plural | `všetci` | `Všetci hostia už prišli.` |
+| all people / masculine personal plural | `všetci` | `Všetci hostia už prišli.` |
 | all people, object | `všetkých` | `Pozvali všetkých hostí.` |
-| all non-masc.-animate plural | `všetky` | `Všetky izby sú obsadené.` |
+| all other plurals, animals included | `všetky` | `Všetky izby sú obsadené.` |
 | everything | `všetko` | `Všetko som pochopil/a.` |
 | all of one mass/whole noun | `všetok/všetka/všetko` | `Zjedol všetok šalát.` `Vypila všetku vodu.` |
 
@@ -38,7 +38,7 @@ Do not use `všetko` before a count plural noun: say `všetky knihy`, not _`vše
 | `každý`, `celý` | agree as adjectives | `každý deň`, `celú noc` |
 | `oba/obidva`, `obe/obidve` | “both”, agreement matters | `obaja kolegovia`, `obe možnosti` |
 
-`obaja/obidvaja` is for two male people; `obe/obidve` for feminine or neuter groups; `oba/obidva` commonly for masculine inanimate. Prefer one family consistently in a short text (`oba` or `obidva`).
+`obaja/obidvaja` is for two male people; `obe/obidve` for feminine or neuter groups; `oba/obidva` for other masculine nouns, animals included (`oba psy`). Prefer one family consistently in a short text (`oba` or `obidva`).
 
 ## 2. Passive, reflexive passive, and agentless Slovak
 
@@ -60,6 +60,8 @@ zabudnúť → zabudnutý       vyrobiť → vyrobený
 ```
 
 They behave like adjectives: `zatvorené okno`, `zatvorená predajňa`, `zatvorený obchod`. Check whether a state adjective is more natural than a true passive: `Obchod je otvorený` means “the shop is open.”
+
+When the `byť` passive names the agent, the agent is in the instrumental, without a preposition: `Zákon bol schválený parlamentom.` `Hrad bol postavený kráľom Belom.` This is formal, written register; in speech prefer the active: `Zákon schválil parlament.`
 
 ### `sa` constructions: do not confuse the jobs of `sa`
 
@@ -142,6 +144,23 @@ mať → mávať                V pondelok mávajú zatvorené.
 In the past they commonly mean “used to”: `Chodieval do kostola.` For a simple present routine, ordinary imperfective is usually enough: `Každý deň chodím do práce.`
 
 ## 5. Impersonal predicates and absence
+
+### Weather and nature: no subject
+
+Weather verbs have no subject and no `to`: the verb is third person singular, neuter in the past.
+
+```text
+Prší. / Pršalo. / Bude pršať.         It is raining / rained / will rain.
+Sneží. Mrzne. Blýska sa. Hrmí.        snowing, freezing, lightning, thunder
+Je zima. / Bolo teplo.                It is cold / was warm.
+Fúka vietor. / Vietor fúka.           The wind blows (here vietor is the subject).
+```
+
+Never `*To prší` or `*Ono prší`.
+
+### `oplatí sa`, `platí`
+
+`(Ne)oplatí sa + infinitive` 'it is (not) worth it': `Oplatí sa to vidieť.` `Neoplatí sa čakať.` `platiť` also means be valid, apply: `Ten zákon už neplatí.` `Platí to aj pre teba.` `Platí!` 'Deal!'
 
 ### `niet + genitive`
 

@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { checkerNote, checkSlovak, type SlovakLookup } from "../src/core/slovak-check.ts";
+import { checkerNote, checkSlovak, ownReplyNote, type SlovakLookup } from "../src/core/slovak-check.ts";
 
 const GENDERS: Record<string, string[]> = {
 	ženy: ["feminine"],
@@ -47,7 +47,14 @@ describe("the Slovak checker", () => {
 	});
 
 	it("puts sa/si before a short dative and the auxiliary second after a pronoun", () => {
-		assert.deepEqual(checkSlovak("Mi sa páči ten film.").issues[0]?.fix, "Sa mi");
+		assert.deepEqual(
+			checkSlovak("Mi sa páči ten film.").issues[0]?.fix,
+			"Páči sa mi",
+			"never opens the clause with a clitic",
+		);
+		assert.deepEqual(checkSlovak("Mi sa to páči.").issues[0]?.fix, "Páči sa mi to");
+		assert.deepEqual(checkSlovak("Áno, mi sa páči.").issues[0]?.fix, "páči sa mi");
+		assert.deepEqual(checkSlovak("Ten film mi sa páči.").issues[0]?.fix, "sa mi");
 		assert.deepEqual(checkSlovak("Páči mi sa to.").issues[0]?.fix, "sa mi");
 		assert.deepEqual(checkSlovak("Kúpil mu si auto?").issues[0]?.fix, "si mu");
 		assert.deepEqual(checkSlovak("Ja čítal som knihu.").issues[0]?.fix, "Ja som čítal");
@@ -122,6 +129,102 @@ describe("the Slovak checker", () => {
 		assert.deepEqual(rules("Čakal som dve veľké hodiny."), [], "a form with two genders is left alone");
 	});
 
+	it("writes -o before mňa, mnou, mne", () => {
+		const fixes = (text: string) => checkSlovak(text).issues.map((i) => i.fix);
+		assert.deepEqual(fixes("Nejdem bez mňa."), ["bezo mňa"]);
+		assert.deepEqual(fixes("Pred mnou stál pes."), ["Predo mnou"]);
+		assert.deepEqual(fixes("Poď s mnou a príď k mne."), ["so mnou", "ku mne"]);
+		assert.deepEqual(fixes("Čo chceš od mňa?"), ["odo mňa"]);
+		assert.deepEqual(fixes("Išli beze mňa."), ["bezo mňa"], "the Czech form");
+		for (const ok of [
+			"Išiel bezo mňa.",
+			"Je to pre mňa.",
+			"Hovorili o mne.",
+			"Sadni si vedľa mňa.",
+			"Pod stolom je pes.",
+			"Bol som v. Mne sa to páči.",
+		])
+			assert.deepEqual(rules(ok), [], ok);
+	});
+
+	it("puts the person in the accusative after baví, zaujíma, mrzí", () => {
+		const fixes = (text: string) => checkSlovak(text).issues.map((i) => i.fix);
+		assert.deepEqual(fixes("Baví mi to."), ["Baví ma"]);
+		assert.deepEqual(fixes("To mi nebaví."), ["ma nebaví"]);
+		assert.deepEqual(fixes("Zaujíma ti história?"), ["Zaujíma ťa"]);
+		assert.deepEqual(fixes("Mi to mrzí."), ["Mrzí ma to"], "the fix never opens the clause with a clitic");
+		assert.deepEqual(fixes("Ale mi nebaví."), ["ma nebaví"]);
+		for (const ok of [
+			"Baví ma to.",
+			"Zaujíma ťa to?",
+			"Páči sa mi to.",
+			"Chutí mi.",
+			"Teší ma.",
+			"Mrzí ho to.",
+			"Povedz mi, baví ťa to?",
+			"Prepáč mi, mrzí ma to.",
+			"Dal mi to, teší ma to.",
+			"Povedz mi baví ťa to?",
+		])
+			assert.deepEqual(rules(ok), [], ok);
+	});
+
+	it("counts plural-only nouns with dvoje, troje, štvoro", () => {
+		assert.deepEqual(
+			checkSlovak("Máme dve dvere a tri nohavice.").issues.map((i) => i.fix),
+			["dvoje dvere", "troje nohavice"],
+		);
+		assert.deepEqual(rules("Kúpil som štyri okuliare."), ["plural-only-numeral"]);
+		assert.equal(checkSlovak("Kúpil som štyri okuliare.").issues[0]?.fix, undefined, "štvoro needs the genitive");
+		for (const ok of ["Máme dvoje dvere.", "Mám dve hodinky voľna.", "Dva stoly stoja pri dverách."])
+			assert.deepEqual(rules(ok), [], ok);
+	});
+
+	it("knows darovať, prežiť and zmestiť are perfective", () => {
+		assert.deepEqual(rules("Budem mu darovať knihu."), ["budem-perfective"]);
+		assert.deepEqual(rules("Budem mu dávať knihy."), []);
+	});
+
+	it("catches the tutor's own slip, but not a quote of the learner or a contrast", () => {
+		assert.match(ownReplyNote("Odišli bez mňa.", "How do I say they left without me?")!, /bez mňa → bezo mňa/);
+		assert.equal(ownReplyNote("You wrote *s mnou*; say *so mnou*.", "Poď s mnou."), null);
+		assert.equal(ownReplyNote("Careful: *s mnou* is wrong, it is *so mnou*.", "Is s mnou right?"), null);
+		assert.equal(ownReplyNote("Not *bez mňa* but *bezo mňa*.", "What is without me?"), null);
+		assert.equal(ownReplyNote("Pôjdeš so mnou?", "Ahoj"), null);
+		assert.equal(ownReplyNote("To je řeka.", "?"), null, "a rule with no single fix is left to the model");
+	});
+
+	it("does not take the right form elsewhere in the reply as a contrast", () => {
+		const reply = 'Bezo mňa = "without me". The same happens with mnou: bezo mnou = "without me".';
+		assert.match(ownReplyNote(reply, "How do I say without me?")!, /bezo mnou → bezo mňa/);
+		assert.equal(ownReplyNote("Not *bezo mnou*: say *bezo mňa*.", "?"), null);
+		assert.match(
+			ownReplyNote("You can say `say: bezo mňa` or `say: bezo mnou` (without me).", "?")!,
+			/bezo mnou → bezo mňa/,
+			"the say: tag and a plain 'or' mark nothing wrong",
+		);
+	});
+
+	it("knows the one case a preposition takes with ja", () => {
+		const fixes = (text: string) => checkSlovak(text).issues.map((i) => `${i.rule}: ${i.fix}`);
+		assert.deepEqual(fixes("Odišli bezo mnou."), ["preposition-case: bezo mňa"]);
+		assert.deepEqual(fixes("Odišli bez mnou."), ["preposition-case: bezo mňa"]);
+		assert.deepEqual(fixes("Poď so mňa."), ["preposition-case: so mnou"]);
+		assert.deepEqual(fixes("To je pre mne."), ["preposition-case: pre mňa"]);
+		assert.deepEqual(fixes("Príď ku mňa."), ["preposition-case: ku mne"]);
+		assert.deepEqual(fixes("Ide zo mnou strach."), ["preposition-case: zo mňa"]);
+		for (const ok of [
+			"Odišli bezo mňa.",
+			"Poď so mnou.",
+			"Príď ku mne.",
+			"Stál predo mnou.",
+			"Postav sa predo mňa.",
+			"Hovorili o mne.",
+			"Ide zo mňa strach.",
+		])
+			assert.deepEqual(fixes(ok), [], ok);
+	});
+
 	it("vouches for a curated example, and says so first", () => {
 		const check = checkSlovak("Nevlastní auto, jazdí len na bicykli.", lookup);
 		assert.equal(check.verified, true);
@@ -157,6 +260,19 @@ describe("the Slovak checker", () => {
 		assert.ok(!formatEntry(hladat).includes("Našiel som knihu."));
 		assert.ok(!formatEntry(najst).includes("Hľadám knihu."));
 		assert.match(formatEntry(jednat), /jedná sa o/i);
+	});
+
+	it("wants a plural past form beside sme, and leaves nouns in -l alone", async () => {
+		const { slovakLookup } = await import("../src/agent/lexicon.ts");
+		const real = slovakLookup("slovak")!;
+		const fixes = (text: string) => checkSlovak(text, real).issues.map((i) => i.fix);
+		assert.deepEqual(fixes("Včera čítal sme knihu."), ["čítali sme"]);
+		assert.deepEqual(fixes("Včera sme robila úlohu."), ["sme robili"]);
+		assert.deepEqual(fixes("Bol sme doma."), ["Boli sme"]);
+		assert.deepEqual(fixes("Mohol sme ísť."), [undefined], "-ol forms drop a vowel, so no fix is guessed");
+		assert.deepEqual(fixes("Boli sme v hoteli, kde sme hrali."), []);
+		assert.deepEqual(fixes("Na gril sme kúpili drevené uhlie."), []);
+		assert.deepEqual(fixes("Vy ste čítal."), []);
 	});
 
 	it("has nothing to say about a sentence it cannot judge", () => {

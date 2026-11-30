@@ -81,7 +81,9 @@ So `prekladať / preložiť` is "translate", and `prepisovať` is not the imperf
 
 ### Biaspectual verbs
 
-Some verbs, many of them international `-ovať` verbs, work as both aspects; context decides (e.g. `informovať`). Several have developed prefixed perfectives (`organizovať → zorganizovať`, `realizovať → zrealizovať`). Check the dictionary aspect label before teaching one as a pair; many `-ovať` loans (`analyzovať`) are simply imperfective.
+Some verbs, many of them international `-ovať` verbs, work as both aspects; context decides (e.g. `informovať`). Several have developed prefixed perfectives (`organizovať → zorganizovať`, `realizovať → zrealizovať`). Check the dictionary aspect label before teaching one as a pair; many `-ovať` loans (`analyzovať`) are simply imperfective. Native and loan `-ovať` verbs that work as both: `absorbovať, šokovať, venovať, obetovať` (the Krátky slovník labels them "nedok. i dok."). `darovať` is perfective only and `varovať` imperfective only.
+
+Some verbs have one aspect only. Imperfective only: `pozostávať z, vplývať na, obávať sa, nasledovať, považovať, týkať sa, dúfať, stravovať sa`. Perfective only: `zmestiť sa`. `prekážať` is imperfective only too. These, by contrast, are ordinary pairs: `vyhýbať sa / vyhnúť sa`, `podliehať / podľahnúť`, `slúžiť / poslúžiť`, `páčiť sa / zapáčiť sa`, `vyhovovať / vyhovieť`. Do not invent `*zadúfať` or a perfective for `týkať sa`.
 
 ## 2. Choosing the aspect
 
@@ -173,6 +175,8 @@ A prefix on the determinate verb gives a **perfective**; the matching imperfecti
 | `roz- sa` | disperse, split up | `rozísť sa / rozchádzať sa` |  |  |
 | `z-` | down; together (`sa`) | `zísť / schádzať`, `zísť sa / schádzať sa` (meet) | `zniesť / znášať` (carry down; tolerate) |  |
 | `pod-` | approach, under | `podísť / podchádzať` |  |  |
+
+More prefixes with determinate stems: `pred-` overtakes (`predbehnúť / predbiehať`, `predísť`, which also means prevent: `predísť chybe`); `u-` with time means pass: `Ubehli dva roky.` `Ako rýchlo to ubehlo!` `roz-` and `z-` take `sa` for a group spreading out or gathering: `Deti sa rozbehli po dvore.` `Zbehli sa susedia.`
 
 Lexicalized members: `nájsť / nachádzať` (find), `zniesť` (tolerate), `prejsť` (also: pass an exam colloquially, pass time), `vyjsť` (also: come out, be published; work out: `Vyšlo to.`).
 

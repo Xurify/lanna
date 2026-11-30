@@ -31,7 +31,7 @@ Whether the present has `-ie-` (`nesiem`, `beriem`) or `-e-` (`češem`, `píše
 
 ### Irregular verbs to know by heart
 
-| Verb | Present | Past (m./f.) | Imperative |
+| Verb | Present | Past (masculine/feminine) | Imperative |
 | --- | --- | --- | --- |
 | `byť` | som, si, je, sme, ste, sú | bol / bola | buď, buďte |
 | `ísť` | idem, ideš, ide, ideme, idete, idú | išiel / išla | choď, choďte |
@@ -68,10 +68,10 @@ robil / robila / robilo       robili
 | vowel + `-ť` | replace `-ť` with `-l` | `volať → volal`, `robiť → robil`, `pracovať → pracoval`, `piť → pil` |
 | `-ieť` | `-el` | `vidieť → videl`, `rozumieť → rozumel`, `chcieť → chcel`, `myslieť → myslel` |
 | vowel + `-núť` | `-nul` | `minúť → minul`, `hynúť → hynul` |
-| consonant + `-núť` | `-ol`, f. `-la` | `zabudnúť → zabudol, zabudla`, `sadnúť → sadol`, `stretnúť → stretol`, `rozhodnúť → rozhodol`; exceptions `usnúť → usnul`, `hnúť → hnul`; `starnúť → starol/starnul` |
+| consonant + `-núť` | `-ol`, feminine `-la` | `zabudnúť → zabudol, zabudla`, `sadnúť → sadol`, `stretnúť → stretol`, `rozhodnúť → rozhodol`; exceptions `usnúť → usnul`, `hnúť → hnul`; `starnúť → starol/starnul` |
 | consonant stems (`-sť`, `-zť`, `-cť`) | stem consonant + `-ol` | `niesť → niesol`, `viezť → viezol`, `viesť → viedol`, `rásť → rástol`, `piecť → piekol`, `môcť → mohol`, `jesť → jedol` |
 | `-rieť` | `-rel` | `zavrieť → zavrel`, `umrieť → umrel` |
-| `ísť` and compounds | `-šiel`, f. `-šla` | `išiel`, `prišiel`, `odišiel`, `našiel`, `vyšiel` |
+| `ísť` and compounds | `-šiel`, feminine `-šla` | `išiel`, `prišiel`, `odišiel`, `našiel`, `vyšiel` |
 
 Formal `vy` addressing one person takes a plural participle but a singular adjective: `Boli ste spokojný/spokojná?` `Kde ste boli?`
 
@@ -152,7 +152,7 @@ Slovak keeps the stem consonant where Czech alternates: `vyhodený` (not `*vyhoz
 
 ### Verbal noun (`-nie`, `-tie`)
 
-Built on the passive participle stem: `písať → písanie`, `čítať → čítanie`, `robiť → robenie`, `fajčiť → fajčenie`, `piť → pitie`, `začať → začatie`, `otvoriť → otvorenie`. Neuter, `vysvedčenie` declension. Aspect matters: `čítanie` (reading) vs. `prečítanie` (having read through).
+Built on the passive participle stem: `písať → písanie`, `čítať → čítanie`, `robiť → robenie`, `fajčiť → fajčenie`, `piť → pitie`, `začať → začatie`, `otvoriť → otvorenie`. Neuter, `vysvedčenie` declension. Aspect matters: `čítanie` (reading) vs. `prečítanie` (having read through). The verbal noun names an activity after `mať rád`, `zaujímať sa o` and `tráviť čas`: `Mám rád čítanie.` `Zaujímam sa o varenie.` `Trávim čas čítaním.`
 
 ## 8. Dictionary and table checklist
 

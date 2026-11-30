@@ -19,7 +19,7 @@ Use this when writing or correcting any Slovak that will be published: site copy
 | soft consonants `ž, š, č, c, j, dz, dž, ď, ť, ň, ľ` | `i/í` | `žiak, šiška, čistý, cibuľa, cítiť` |
 | neutral consonants `b, m, p, r, s, v, z, f, l` | `i/í`, except in the selected words below | `biť, mi, pivo, riadok, sila, víno, zima` |
 
-`d, t, n, l` + `i/í/e/ie` are pronounced soft in native words (`deti` = [ďeťi], `ticho` = [ťicho], `nikdy` = [ňigdy]); before `y` they stay hard. The spelling is the only signal: `ty` (you) vs. `ti` (to you), `dym` vs. `dieťa`. Loanwords keep hard pronunciation before `i`: `kino`, `gitara`, `diktát`, `politika`, `technika`.
+`d, t, n, l` + `i/í/e/ie` are pronounced soft in native words (`deti` = [ďeťi], `ticho` = [ťicho], `nikdy` = [ňigdy]); before `y` they stay hard. For `l` this is the codified norm, but most speakers keep a hard `l` (`leto`, `list`); the spelling rule is the same either way. Native exceptions with hard `d, t, n` before `e`: `ten, tento, teraz, teda, vtedy, jeden`, adjective endings (`mladé`, `zelené`). In `ty` [ti] (you) vs. `ti` [ťi] (to you), the consonant sounds differ (`t` hard before `y`, soft before `i`); before `e` there is no separate letter, so hard `ten` vs. soft `telo` [ťelo] is learned with the word. Loanwords keep hard pronunciation before `i`: `kino`, `gitara`, `diktát`, `politika`, `technika`.
 
 ### Selected words (vybrané slová)
 
@@ -40,7 +40,7 @@ Meaning contrasts that hinge on this: `byť` (be) / `biť` (beat), `my` (we) / `
 
 ### `i/y` in endings
 
-- Masculine animate nominative plural: `-i/-í` (`chlapi`, `pekní chlapi`); other plurals of hard and neutral stems: `-y/-é` (`stromy`, `ženy`, `pekné ženy`); soft stems keep `-i/-e` (`veci`, `kosti`, `ulice`).
+- Masculine personal nominative plural (male persons only): `-i/-í` (`chlapi`, `pekní chlapi`); other plurals of hard and neutral stems, animals included: `-y/-é` (`stromy`, `ženy`, `psy`, `pekné psy`); soft stems keep `-i/-e` (`veci`, `kosti`, `ulice`).
 - The past tense plural is always `-li`: `ženy boli`, `stromy rástli`, `deti prišli`. Slovak has no `-ly` past (that is Czech: `*ženy byly`).
 - Instrumental singular masculine/neuter adjectives `-ým`, plural dative `-ým`, plural instrumental `-ými`: `s pekným domom`, `peknými domami`.
 
@@ -52,6 +52,11 @@ Meaning contrasts that hinge on this: `byť` (be) / `biť` (beat), `my` (we) / `
 | `s` | `so` | before `s, z, š, ž`, and some clusters/pronouns | `so sestrou`, `so Zuzanou`, `so ženou`, `so psom`, `so mnou` |
 | `z` | `zo` | before `s, z, š, ž`, and some clusters/pronouns | `zo školy`, `zo Žiliny`, `zo stola`, `zo mňa` |
 | `k` | `ku` | before `k`, `g`, and some pronouns | `ku koncu`, `ku Katke`, `ku mne` |
+| `od, bez, cez, nad, pod, pred` | `odo, bezo, cezo, nado, podo, predo` | before `mňa`, `mnou` only | `odo mňa`, `bezo mňa`, `cezo mňa`, `nado mnou`, `podo mnou`, `predo mnou`; accusative `nado mňa`, `predo mňa` |
+
+With every other pronoun these prepositions stay short: `od teba`, `bez neho`, `pred nami`, `nad tebou`. `*od mňa` and `*pred mnou` are wrong in the standard language.
+
+The added vowel never changes the case the preposition takes, so the pronoun form follows the case: `od`, `bez`, `z`, `do`, `u` take the genitive (`odo mňa`, `bezo mňa`, `zo mňa`, never `*bezo mnou`); `cez` and `pre` take the accusative (`cezo mňa`, `pre mňa`); `k` takes the dative (`ku mne`); `s` takes the instrumental (`so mnou`, never `*so mňa`). Only `nad`, `pod`, `pred` take two cases: instrumental for place (`predo mnou`), accusative for direction (`predo mňa`).
 
 `s` (with) + instrumental and `z` (from, out of) + genitive are different prepositions. Write `s bratom` even though it sounds like [zbratom]; never `*z bratom` for "with my brother". `Prišiel so sestrou zo školy.`
 

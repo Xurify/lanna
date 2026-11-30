@@ -3,7 +3,12 @@ import type { AssistantMessage, ToolResultMessage, UserMessage } from "@earendil
 import { closesChatReply } from "./chat-answers.ts";
 import { CONCLUDE_ACK_TEXT, NEXT_PROBLEM_TEXT, THINKING_LABEL } from "./contracts/chat.ts";
 
-export type CurrentMarkerType = "practice-thinking" | "practice-next" | "problem-dismissed" | "compaction";
+export type CurrentMarkerType =
+	| "practice-thinking"
+	| "practice-next"
+	| "problem-dismissed"
+	| "compaction"
+	| "own-reply-check";
 
 export type LegacyMarkerType = "subagent-steer" | "subagent-abort" | "probe-handoff" | "graph-context" | "plan-block";
 

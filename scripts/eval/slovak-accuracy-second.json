@@ -1,0 +1,209 @@
+{
+	"about": "The second-pass set: rules the full Tesseract read of six textbooks added to the reference (nationality plurals, the genitive plural -í, priateliek vs kamarátok, foreign and -skij names, aby + past, verb frames, a predsa, školenie). Answers checked against .claude/skills/slovak-language/references.",
+	"items": [
+		{
+			"id": "s-form-taliani",
+			"kind": "form",
+			"question": "Nominative plural of 'Talian' (an Italian man)",
+			"answer": ["Taliani"],
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-form-anglicania",
+			"kind": "form",
+			"question": "Nominative plural of 'Angličan'",
+			"answer": ["Angličania"],
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-form-madari",
+			"kind": "form",
+			"question": "Nominative plural of 'Maďar'",
+			"answer": ["Maďari"],
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-form-poli",
+			"kind": "form",
+			"question": "Genitive plural of 'pole' (field)",
+			"answer": ["polí"],
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-form-muzei",
+			"kind": "form",
+			"question": "Genitive plural of 'múzeum'",
+			"answer": ["múzeí"],
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-form-ihrisk",
+			"kind": "form",
+			"question": "Genitive plural of 'ihrisko'",
+			"answer": ["ihrísk"],
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-form-priateliek",
+			"kind": "form",
+			"question": "Genitive plural of 'priateľka'",
+			"answer": ["priateliek"],
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-form-kamaratok",
+			"kind": "form",
+			"question": "Genitive plural of 'kamarátka'",
+			"answer": ["kamarátok"],
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-form-agassiho",
+			"kind": "form",
+			"question": "Genitive singular of the surname 'Agassi' (a man)",
+			"answer": ["Agassiho"],
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-form-dostojevskeho",
+			"kind": "form",
+			"question": "Genitive singular of 'Dostojevskij'",
+			"answer": ["Dostojevského"],
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-ok-taliani",
+			"kind": "sentence",
+			"text": "Taliani radi varia cestoviny.",
+			"ok": true,
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-ok-aby",
+			"kind": "sentence",
+			"text": "Mama povedala synovi, aby prišiel o ôsmej.",
+			"ok": true,
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "s-ok-uvarila",
+			"kind": "sentence",
+			"text": "Uvarila deťom obed.",
+			"ok": true,
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "s-ok-kandiduje",
+			"kind": "sentence",
+			"text": "Kandiduje na prezidenta.",
+			"ok": true,
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "s-ok-predsa",
+			"kind": "sentence",
+			"text": "Nemá rada divadlo, a predsa išla.",
+			"ok": true,
+			"ref": "discourse-and-verb-precision.md"
+		},
+		{
+			"id": "s-ok-zaobidem",
+			"kind": "sentence",
+			"text": "Zaobídem sa bez auta.",
+			"ok": true,
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "s-err-taliania",
+			"kind": "sentence",
+			"text": "Taliania radi varia cestoviny.",
+			"ok": false,
+			"fix": "Taliani",
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-err-aby-pride",
+			"kind": "sentence",
+			"text": "Mama povedala synovi, aby príď o ôsmej.",
+			"ok": false,
+			"fix": "aby prišiel",
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "s-err-opytat-dat",
+			"kind": "sentence",
+			"text": "Opýtal som sa informátorke, kde je stanica.",
+			"ok": false,
+			"fix": "informátorky",
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "s-err-zlakol",
+			"kind": "sentence",
+			"text": "Zľakol sa psovi.",
+			"ok": false,
+			"fix": "psa",
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "s-err-obvinili",
+			"kind": "sentence",
+			"text": "Obvinili ho za krádež.",
+			"ok": false,
+			"fix": "z krádeže",
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "s-err-investuje",
+			"kind": "sentence",
+			"text": "Investuje v byty.",
+			"ok": false,
+			"fix": "do bytov",
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "s-err-priateliek",
+			"kind": "sentence",
+			"text": "Mám veľa priateľok.",
+			"ok": false,
+			"fix": "priateliek",
+			"ref": "nouns.md"
+		},
+		{
+			"id": "s-tr-aby",
+			"kind": "translate",
+			"en": "She told him to come at eight.",
+			"check": "aby prišiel",
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "s-tr-citanim",
+			"kind": "translate",
+			"en": "I spend my free time reading.",
+			"check": "čítaním",
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "s-tr-obvinili",
+			"kind": "translate",
+			"en": "They accused him of theft.",
+			"check": "z krádeže",
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "s-tr-povazujem",
+			"kind": "translate",
+			"en": "I consider him a friend.",
+			"check": "za (svojho )?priateľa|za (svojho )?kamaráta",
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "s-choice-skolenie",
+			"kind": "choice",
+			"question": "Which word is a training course at work (the company sends staff to one)?",
+			"options": ["tréning", "školenie", "cvičenie", "výcvik"],
+			"answer": 1,
+			"ref": "lexical-choice-and-interference.md"
+		}
+	]
+}
