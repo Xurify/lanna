@@ -3,6 +3,7 @@ import path from "node:path";
 import { createChatAgent, type AgentBuildOptions, type TeachingAgent } from "../../agent/teacher-agent.ts";
 import { piEngineForSpec, type PiEngine } from "../../agent/models.ts";
 import type { SourceToolContext } from "../../agent/tools/sources.ts";
+import { explanationContextFor } from "../../agent/explanation-bank.ts";
 import { slovakLookup } from "../../agent/lexicon.ts";
 import { activeProfile, PATHS, type ModelRole } from "../../../config.ts";
 import { asAgentMessages, type LannaMessage } from "../../core/chat-messages.ts";
@@ -40,7 +41,7 @@ function slovakNoteFor(text: string): string | null {
 
 function chatCheckerNote(text: string): string | null {
 	if (activeProfile() !== "slovak" || text.startsWith("[")) return null;
-	return slovakNoteFor(text);
+	return [slovakNoteFor(text), explanationContextFor(text)].filter(Boolean).join("\n\n") || null;
 }
 
 function replyCheckerNote(reply: string, learnerText: string): string | null {

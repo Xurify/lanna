@@ -1,0 +1,73 @@
+export interface Explanation {
+	id: string;
+	asked: string[];
+	checked: string;
+	body: string;
+}
+
+const fold = (text: string) => text.normalize("NFC").toLowerCase();
+
+export function parseExplanationBank(markdown: string): Explanation[] {
+	const entries: Explanation[] = [];
+	for (const section of markdown.split(/^## /mu).slice(1)) {
+		const [head = "", ...lines] = section.split(/\r?\n/u);
+		const asked = lines.find((line) => line.startsWith("Asked:"));
+		const checked = lines.find((line) => line.startsWith("Checked:"));
+		if (!asked || !checked) throw new Error(`explanation ${head.trim()} needs an Asked: and a Checked: line`);
+		const body = lines
+			.filter((line) => line !== asked && line !== checked)
+			.join("\n")
+			.trim();
+		entries.push({
+			id: head.trim(),
+			asked: asked
+				.slice("Asked:".length)
+				.split(",")
+				.map((word) => fold(word.trim()))
+				.filter(Boolean),
+			checked: checked.slice("Checked:".length).trim(),
+			body,
+		});
+	}
+	return entries;
+}
+
+function mentions(text: string, phrase: string): boolean {
+	let from = 0;
+	for (;;) {
+		const index = text.indexOf(phrase, from);
+		if (index < 0) return false;
+		const before = text[index - 1];
+		const after = text[index + phrase.length];
+		const atWordEdge = (neighbor: string | undefined, edgeChar: string | undefined) =>
+			neighbor === undefined || !/[\p{L}\p{N}]/u.test(neighbor) || !/[\p{L}\p{N}]/u.test(edgeChar ?? "");
+		if (atWordEdge(before, phrase[0]) && atWordEdge(after, phrase.at(-1))) return true;
+		from = index + 1;
+	}
+}
+
+export function matchExplanations(bank: Explanation[], question: string, limit = 2): Explanation[] {
+	const text = fold(question);
+	return bank
+		.map((entry, order) => ({
+			entry,
+			order,
+			score: entry.asked.reduce(
+				(total, phrase) => total + (mentions(text, phrase) ? phrase.split(/\s+/u).length : 0),
+				0,
+			),
+		}))
+		.filter((match) => match.score > 0)
+		.sort((left, right) => right.score - left.score || left.order - right.order)
+		.slice(0, limit)
+		.map((match) => match.entry);
+}
+
+export const BANK_INTRO =
+	"[Checked explanations for this question] These were checked claim by claim against the Slovak reference. Build your answer on them: keep their rule, their exceptions and their examples, and do not swap in a simpler rule of your own. Say nothing they and the reference passages do not support; leave such a claim out.";
+
+export function explanationNote(bank: Explanation[], question: string): string | null {
+	const found = matchExplanations(bank, question);
+	if (found.length === 0) return null;
+	return [BANK_INTRO, ...found.map((entry) => `### ${entry.id}\n\n${entry.body}`)].join("\n\n");
+}

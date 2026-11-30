@@ -12,8 +12,12 @@
  * the slovak-language skill's SKILL.md, and `skillall` that and every reference chapter. Writes
  * one JSON file per config (reply, tools, chapters read, tokens, cost,
  * time) and prints a summary. A person grades each reply against the
- * item's rubric. EVAL_REPS asks every question that many times; EVAL_SET=heldout
- * reads chat-explain-heldout.json, questions the prompt's list of known traps does not cover.
+ * item's rubric (or grade-chat-claims.ts does). EVAL_REPS asks every question that many
+ * times; EVAL_SET=<name> reads chat-explain-<name>.json (heldout, fresh, unseen).
+ * Note variants add text to the learner's message the way the server does:
+ * `passages` the reference passages for an explanation question, `bank` the
+ * checked explanations (curriculum/slovak/explanations.md); join variants with `+`.
+ * `bank+passages` is what the server sends.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -33,6 +37,7 @@ const { piEngineForSpec } = await import("../src/agent/models.ts");
 const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
 const { checkSlovak, checkerNote, ownReplyNote } = await import("../src/core/slovak-check.ts");
 const { referencePassages } = await import("../src/agent/tools/language.ts");
+const { checkedExplanationsFor, referencePassagesFor } = await import("../src/agent/explanation-bank.ts");
 initAuthEnv();
 
 const SKILL_DIR = path.join(ROOT, ".claude/skills/slovak-language");
@@ -44,6 +49,11 @@ const skillChapters = fs
 	.join("\n\n");
 const SKILL_INTRO =
 	"The slovak-language skill follows. Its reference links are chapters you can also read with `slovak_reference`.";
+
+const NOTE_VARIANTS: Record<string, (text: string) => string | null> = {
+	bank: (text) => checkedExplanationsFor("slovak", text),
+	passages: referencePassagesFor,
+};
 
 const VARIANTS: Record<string, string | undefined> = {
 	skill: `${SKILL_INTRO}\n\n${skillMain}`,
@@ -74,10 +84,23 @@ interface Usage {
 
 fs.mkdirSync(outDir, { recursive: true });
 for (const config of configArgs) {
-	const m = /^([^/]+)\/([^:]+):(\w+)(?::(\w+))?$/.exec(config);
-	if (!m) throw new Error(`bad config ${config}`);
-	const [, provider, id, thinkingLevel, variant = ""] = m as unknown as [string, string, string, "low", string];
-	if (!(variant in VARIANTS)) throw new Error(`unknown variant ${variant}`);
+	const configMatch = /^([^/]+)\/([^:]+):(\w+)(?::([\w+]+))?$/.exec(config);
+	if (!configMatch) throw new Error(`bad config ${config}`);
+	const [, provider, id, thinkingLevel, variantList = ""] = configMatch as unknown as [
+		string,
+		string,
+		string,
+		"low",
+		string,
+	];
+	const variants = variantList.split("+");
+	for (const name of variants) {
+		if (!(name in VARIANTS) && !(name in NOTE_VARIANTS)) throw new Error(`unknown variant ${name}`);
+	}
+	const variant = variants.find((name) => name in VARIANTS) ?? "";
+	const extraNotes = variants.flatMap((name) => (NOTE_VARIANTS[name] ? [NOTE_VARIANTS[name]] : []));
+	const learnerNote = (text: string) =>
+		[checkerNote(checkSlovak(text)), ...extraNotes.map((note) => note(text))].filter(Boolean).join("\n\n") || null;
 	const runs = items.flatMap((item) => Array.from({ length: REPS }, (_, rep) => ({ item, rep })));
 	const ask = async ({ item, rep }: (typeof runs)[number]) => {
 		const agent = createChatAgent(
@@ -85,7 +108,7 @@ for (const config of configArgs) {
 			{
 				engine: piEngineForSpec({ provider, id, thinkingLevel }),
 				appContent: VARIANTS[variant],
-				noteLearnerText: (text) => checkerNote(checkSlovak(text)),
+				noteLearnerText: learnerNote,
 				checkReply: ownReplyNote,
 			},
 		);
