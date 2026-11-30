@@ -48,7 +48,7 @@ import {
 import { KBD, QUIET } from "@/components/ui/learn-buttons";
 import { CapLabel } from "@/components/ui/cap-label";
 import { SpeakHeader } from "@/components/speak/speak-header";
-import { BeatPulse } from "@/components/speak/beat-pulse";
+import { BeatPulse, type BeatAudioMode } from "@/components/speak/beat-pulse";
 import { Recorder, micSupported, transcribeClip } from "@/components/speak/recorder";
 import { SpeechDebriefView, type TargetWordChip } from "@/components/speak/speech-debrief";
 import { SourcesNote } from "@/components/sources/sources-note";
@@ -78,6 +78,53 @@ const LONGEST_TAKE_MS = 240_000;
 const STALL_REVEAL_MS = 2500;
 const EASE_OUT_BEZIER = [0.23, 1, 0.32, 1] as const;
 const CARD_WAVE_DELAYS = [0, 35, 60, 80] as const;
+const AUDIO_MODES: readonly { id: BeatAudioMode; label: string }[] = [
+	{ id: "off", label: "Off" },
+	{ id: "click", label: "Click" },
+	{ id: "groove", label: "Lo-fi beat" },
+];
+const BALL_RADIUS_PX = 5;
+
+interface BeatPoint {
+	x: number;
+	y: number;
+}
+
+interface BeatAnchors {
+	dots: [BeatPoint, BeatPoint, BeatPoint];
+	tile: BeatPoint;
+}
+
+function nextAudioMode(current: BeatAudioMode): BeatAudioMode {
+	if (current === "off") return "groove";
+	if (current === "groove") return "click";
+	return "off";
+}
+
+function measureBeatAnchors(
+	row: HTMLLIElement,
+	dots: (HTMLSpanElement | null)[],
+	tile: HTMLDivElement | null,
+): BeatAnchors | null {
+	const [dot0, dot1, dot2] = dots;
+	if (!dot0 || !dot1 || !dot2 || !tile) return null;
+	const rowRect = row.getBoundingClientRect();
+	const pointOf = (element: HTMLSpanElement): BeatPoint => {
+		const rect = element.getBoundingClientRect();
+		return {
+			x: rect.left + rect.width / 2 - rowRect.left,
+			y: rect.top + rect.height / 2 - rowRect.top,
+		};
+	};
+	const tileRect = tile.getBoundingClientRect();
+	return {
+		dots: [pointOf(dot0), pointOf(dot1), pointOf(dot2)],
+		tile: {
+			x: tileRect.left + tileRect.width / 2 - rowRect.left,
+			y: tileRect.top - rowRect.top - 1,
+		},
+	};
+}
 
 function clockOf(seconds: number): string {
 	const safe = Math.max(0, Math.round(seconds));
@@ -96,7 +143,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 	const [deckVersion, setDeckVersion] = useState<number>(0);
 	const [stage, setStage] = useState<FreestyleStageId>(initial.stage);
 	const [rhymePairs, setRhymePairs] = useState<boolean>(initial.rhymePairs);
-	const [pulseOn, setPulseOn] = useState<boolean>(false);
+	const [audioMode, setAudioMode] = useState<BeatAudioMode>("off");
 	const [topic, setTopic] = useState<string>("");
 	const [loadingPlan, setLoadingPlan] = useState<boolean>(false);
 
@@ -117,12 +164,18 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 	const recorderRef = useRef<Recorder | null>(null);
 	const pulseRef = useRef<BeatPulse | null>(null);
 	const haloRef = useRef<HTMLSpanElement | null>(null);
+	const activeRowRef = useRef<HTMLLIElement | null>(null);
+	const ballRef = useRef<HTMLSpanElement | null>(null);
+	const dotRefs = useRef<(HTMLSpanElement | null)[]>([null, null, null]);
+	const tileRef = useRef<HTMLDivElement | null>(null);
+	const anchorsRef = useRef<BeatAnchors | null>(null);
 	const samplesRef = useRef<FlowSample[]>([]);
 	const startedAtRef = useRef<number>(0);
+	const runStartPerfRef = useRef<number>(0);
 	const lastVoiceAtRef = useRef<number>(0);
 	const levelRef = useRef<number>(0);
 	const clockTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-	const beatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+	const beatTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const audioUrlRef = useRef<string | null>(null);
 	const finishRef = useRef<() => Promise<void>>(async () => {});
 	const finishingRef = useRef<boolean>(false);
@@ -148,15 +201,89 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 			clearInterval(clockTimerRef.current);
 			clockTimerRef.current = null;
 		}
-		if (beatTimerRef.current) {
-			clearInterval(beatTimerRef.current);
-			beatTimerRef.current = null;
+		if (beatTimeoutRef.current) {
+			clearTimeout(beatTimeoutRef.current);
+			beatTimeoutRef.current = null;
 		}
 	}, []);
 
 	useEffect(() => {
-		pulseRef.current?.setMuted(!pulseOn);
-	}, [pulseOn]);
+		pulseRef.current?.setMode(audioMode);
+	}, [audioMode]);
+
+	useEffect(() => {
+		if (phase !== "running" || activeBarMs === null || reduceMotion) return;
+		const beatMs = activeBarMs / 4;
+		const updateAnchors = () => {
+			if (activeRowRef.current) {
+				anchorsRef.current = measureBeatAnchors(activeRowRef.current, dotRefs.current, tileRef.current);
+			}
+		};
+		updateAnchors();
+		let observer: ResizeObserver | null = null;
+		if (typeof ResizeObserver !== "undefined" && activeRowRef.current) {
+			observer = new ResizeObserver(updateAnchors);
+			observer.observe(activeRowRef.current);
+		}
+		let frameId = 0;
+		const tick = (nowPerf: number) => {
+			const ball = ballRef.current;
+			if (!anchorsRef.current) updateAnchors();
+			const anchors = anchorsRef.current;
+			if (ball && anchors) {
+				const elapsedPerf = Math.max(0, nowPerf - runStartPerfRef.current);
+				const continuousBeat = elapsedPerf / beatMs;
+				const currentBar = Math.floor(continuousBeat / 4);
+				const beatStep = Math.floor(continuousBeat) % 4;
+				const progress = continuousBeat - Math.floor(continuousBeat);
+				const [dot0, dot1, dot2] = anchors.dots;
+				const tile = anchors.tile;
+
+				let x = dot0.x;
+				let y = dot0.y;
+				let opacity = 1;
+				let scaleX = 1;
+				let scaleY = 1;
+
+				if (beatStep === 0) {
+					x = dot0.x + (dot1.x - dot0.x) * progress;
+					y = dot0.y + (dot1.y - dot0.y) * progress - 20 * 4 * progress * (1 - progress);
+				} else if (beatStep === 1) {
+					x = dot1.x + (dot2.x - dot1.x) * progress;
+					y = dot1.y + (dot2.y - dot1.y) * progress - 20 * 4 * progress * (1 - progress);
+				} else if (beatStep === 2) {
+					x = dot2.x + (tile.x - dot2.x) * progress;
+					y = dot2.y + (tile.y - dot2.y) * progress - 18 * 4 * progress * (1 - progress);
+				} else if (currentBar >= totalBars - 1 || progress < 0.2) {
+					x = tile.x;
+					y = tile.y;
+				} else {
+					const returnProgress = (progress - 0.2) / 0.8;
+					x = tile.x + (dot0.x - tile.x) * returnProgress;
+					y = tile.y + (dot0.y - tile.y) * returnProgress - 8 * 4 * returnProgress * (1 - returnProgress);
+					opacity = 1 - 0.55 * Math.sin(Math.PI * returnProgress);
+				}
+
+				if (progress < 0.14) {
+					const squash = 1 - progress / 0.14;
+					scaleX = 1 + 0.2 * squash;
+					scaleY = 1 - 0.2 * squash;
+				} else if (beatStep < 3 && progress > 0.82) {
+					scaleX = 0.92;
+					scaleY = 1.08;
+				}
+
+				ball.style.transform = `translate3d(${(x - BALL_RADIUS_PX).toFixed(2)}px, ${(y - BALL_RADIUS_PX).toFixed(2)}px, 0) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+				ball.style.opacity = opacity.toFixed(3);
+			}
+			frameId = window.requestAnimationFrame(tick);
+		};
+		tick(performance.now());
+		return () => {
+			window.cancelAnimationFrame(frameId);
+			observer?.disconnect();
+		};
+	}, [phase, activeBarMs, reduceMotion, barIndex, totalBars]);
 
 	useEffect(
 		() => () => {
@@ -183,8 +310,8 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 			const fresh = (await response.json()) as FreestylePlan;
 			setPlan(fresh);
 			setDeckVersion((version) => version + 1);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch (fetchError) {
+			setError(fetchError instanceof Error ? fetchError.message : String(fetchError));
 		} finally {
 			setLoadingPlan(false);
 		}
@@ -195,6 +322,15 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 		setStage(nextStage);
 		setRhymePairs(nextConfig.rhymePairsDefault);
 		void fetchDeck(nextStage, nextConfig.rhymePairsDefault);
+	};
+
+	const selectAudioMode = (nextMode: BeatAudioMode) => {
+		setAudioMode(nextMode);
+		const pulse = (pulseRef.current ??= new BeatPulse());
+		pulse.setMode(nextMode);
+		if (nextMode !== "off" && config.bpm) {
+			pulse.preview(nextMode, Math.round(60_000 / config.bpm));
+		}
 	};
 
 	const toggleRhymePairs = () => {
@@ -214,6 +350,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 			stopTimers();
 			revokeAudio();
 			finishingRef.current = false;
+			anchorsRef.current = null;
 			setError(null);
 			setOutcome(null);
 			setPass(runPass);
@@ -224,30 +361,37 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 			setLiveFlow(null);
 			samplesRef.current = [];
 			startedAtRef.current = Date.now();
+			runStartPerfRef.current = performance.now();
 			lastVoiceAtRef.current = startedAtRef.current;
 			levelRef.current = 0;
 			setPhase("running");
 
 			const pulse = (pulseRef.current ??= new BeatPulse());
-			pulse.setMuted(!pulseOn);
+			pulse.setMode(audioMode);
 
 			const runBarMs = barDurationMs(config.bpm, runPass);
 			if (runBarMs) {
-				const beatMs = Math.round(runBarMs / 4);
+				const beatMs = runBarMs / 4;
 				let beatCount = 0;
-				pulse.click(0);
-				beatTimerRef.current = setInterval(() => {
+				pulse.play(0, beatMs);
+				const scheduleNextBeat = () => {
 					beatCount += 1;
-					const nextBar = Math.floor(beatCount / 4);
-					const nextBeat = (beatCount % 4) as 0 | 1 | 2 | 3;
-					if (nextBar >= plan.bars.length) {
-						void finishRef.current();
-						return;
-					}
-					setBarIndex(nextBar);
-					setBeatInBar(nextBeat);
-					pulse.click(nextBeat);
-				}, beatMs);
+					const targetPerf = runStartPerfRef.current + beatCount * beatMs;
+					const delayMs = Math.max(4, targetPerf - performance.now());
+					beatTimeoutRef.current = setTimeout(() => {
+						const nextBar = Math.floor(beatCount / 4);
+						const nextBeat = (beatCount % 4) as 0 | 1 | 2 | 3;
+						if (nextBar >= plan.bars.length) {
+							void finishRef.current();
+							return;
+						}
+						setBarIndex(nextBar);
+						setBeatInBar(nextBeat);
+						pulse.play(nextBeat, beatMs);
+						scheduleNextBeat();
+					}, delayMs);
+				};
+				scheduleNextBeat();
 			}
 
 			clockTimerRef.current = setInterval(() => {
@@ -286,7 +430,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 				setError("The microphone was not allowed. Speak out loud anyway: the runway and clock still run.");
 			}
 		},
-		[plan.bars.length, stopTimers, revokeAudio, pulseOn, config.bpm],
+		[plan.bars.length, stopTimers, revokeAudio, audioMode, config.bpm],
 	);
 
 	const cancelRun = useCallback(() => {
@@ -330,9 +474,9 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 					audioUrlRef.current = clipUrl;
 				}
 				transcript = await transcribeClip(recording.wav, lang?.code);
-			} catch (err) {
+			} catch (transcribeFailure) {
 				transcript = "";
-				transcribeError = err instanceof Error ? err.message : String(err);
+				transcribeError = transcribeFailure instanceof Error ? transcribeFailure.message : String(transcribeFailure);
 			}
 		}
 
@@ -394,8 +538,8 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 				delta,
 			});
 			setPhase("debrief");
-		} catch (err) {
-			setError(`Not saved: ${err instanceof Error ? err.message : String(err)}`);
+		} catch (saveError) {
+			setError(`Not saved: ${saveError instanceof Error ? saveError.message : String(saveError)}`);
 			setPhase("setup");
 		}
 	}, [stopTimers, lang?.code, stage, pass, effectiveBpm, rhymePairs, plan.bars, passOneSnapshot]);
@@ -606,7 +750,10 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 							</p>
 
 							<ol
-								className="relative mt-6 flex flex-col gap-2.5"
+								className={cn(
+									"relative mt-6 flex flex-col overflow-visible",
+									config.bpm !== null ? "gap-4 pt-3" : "gap-2.5",
+								)}
 								aria-label="Target word bars"
 								data-testid="freestyle-bars"
 							>
@@ -616,17 +763,28 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 										const isPast = actualIndex < barIndex;
 										const isCurrent = actualIndex === barIndex;
 										const isBeatFour = isCurrent && config.bpm !== null && beatInBar === 3;
+										const showBall = isCurrent && config.bpm !== null && !reduceMotion;
 										return (
 											<motion.li
 												key={`${bar.slug}-${actualIndex}`}
+												ref={isCurrent ? activeRowRef : undefined}
 												layout={reduceMotion ? false : "position"}
 												initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
 												animate={{ opacity: isPast ? 0.55 : isCurrent ? 1 : 0.78, y: 0 }}
 												exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
 												transition={{ duration: 0.2, ease: EASE_OUT_BEZIER }}
-												className="grid grid-cols-[20px_minmax(0,1fr)_minmax(160px,220px)] items-center gap-3"
+												className="relative grid grid-cols-[20px_minmax(0,1fr)_minmax(160px,220px)] items-center gap-3 overflow-visible"
 												data-testid={isCurrent ? "freestyle-bar-active" : undefined}
 											>
+												{showBall && (
+													<span
+														ref={ballRef}
+														aria-hidden="true"
+														data-testid="freestyle-beat-ball"
+														style={{ opacity: 0 }}
+														className="pointer-events-none absolute top-0 left-0 z-10 size-2.5 rounded-full bg-teal ring-2 ring-background will-change-transform"
+													/>
+												)}
 												<span
 													className={cn(
 														"text-right font-ui text-xs font-[550] tabular-nums transition-colors duration-[160ms]",
@@ -644,6 +802,13 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 															<div key={beat} className="flex items-center gap-2">
 																<span
 																	key={nowBeat ? `tick-${actualIndex}-${beat}` : `idle-${beat}`}
+																	ref={
+																		isCurrent
+																			? (element) => {
+																					dotRefs.current[beat] = element;
+																				}
+																			: undefined
+																	}
 																	className={cn(
 																		"size-2.5 shrink-0 rounded-full transition-colors duration-[160ms]",
 																		nowBeat
@@ -670,6 +835,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 
 												<div
 													key={isBeatFour ? `land-${actualIndex}` : `tile-${actualIndex}`}
+													ref={isCurrent ? tileRef : undefined}
 													className={cn(
 														"flex h-[50px] items-center justify-between gap-2 rounded-[10px] px-3.5 transition-colors duration-[160ms]",
 														isPast && "bg-teal-wash text-teal-2 shadow-[inset_0_0_0_1px_var(--q-teal-line)]",
@@ -839,17 +1005,23 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 									</span>
 									<button
 										type="button"
-										onClick={() => setPulseOn((value) => !value)}
+										onClick={() => setAudioMode((current) => nextAudioMode(current))}
 										className={cn(
 											"lanna-press inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 font-ui text-xs font-[550]",
-											pulseOn
+											audioMode !== "off"
 												? "bg-teal-wash text-teal-2"
 												: "bg-well text-ink-3 shadow-[inset_0_0_0_1px_var(--q-line)]",
 										)}
 										data-testid="freestyle-pulse-toggle"
 									>
-										{pulseOn ? <Volume2Icon className="size-3" /> : <VolumeXIcon className="size-3" />}
-										<CapLabel>{pulseOn ? `${effectiveBpm} BPM` : "Pulse muted"}</CapLabel>
+										{audioMode !== "off" ? <Volume2Icon className="size-3" /> : <VolumeXIcon className="size-3" />}
+										<CapLabel>
+											{audioMode === "groove"
+												? `Lo-fi · ${effectiveBpm} BPM`
+												: audioMode === "click"
+													? `Click · ${effectiveBpm} BPM`
+													: "Audio off"}
+										</CapLabel>
 									</button>
 								</>
 							)}
@@ -983,38 +1155,40 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 									</span>
 								</span>
 							</button>
-							<button
-								type="button"
-								role="switch"
-								aria-checked={pulseOn && config.bpm !== null}
-								disabled={config.bpm === null}
-								onClick={() => setPulseOn((value) => !value)}
-								className={cn("lanna-press flex items-center gap-3 text-left", !config.bpm && "opacity-55")}
+							<div
+								className={cn("flex flex-col gap-1.5", !config.bpm && "opacity-55")}
 								data-testid="freestyle-beat-toggle"
 							>
-								<span
-									className={cn(
-										"relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors",
-										pulseOn && config.bpm !== null ? "bg-teal" : "bg-line-2",
-									)}
-									aria-hidden="true"
-								>
-									<span
-										className={cn(
-											"freestyle-switch-thumb my-0.5 size-4 rounded-full bg-card",
-											pulseOn && config.bpm !== null ? "translate-x-[18px]" : "translate-x-0.5",
-										)}
-									/>
-								</span>
-								<span>
-									<span className="block font-ui text-[13.5px] font-[550] text-foreground">
-										Pace pulse {config.bpm ? `(${config.bpm} BPM)` : "(timed stages only)"}
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<span className="font-ui text-[13.5px] font-[550] text-foreground">
+										Beat audio {config.bpm ? `(${config.bpm} BPM)` : "(timed stages only)"}
 									</span>
-									<span className="block font-prose text-xs text-ink-3">
-										Soft click on each beat to keep you moving
-									</span>
+									<div className="q-segc" role="radiogroup" aria-label="Beat audio mode">
+										{AUDIO_MODES.map((entry) => {
+											const selected = audioMode === entry.id && config.bpm !== null;
+											return (
+												<button
+													key={entry.id}
+													type="button"
+													role="radio"
+													aria-checked={selected}
+													disabled={config.bpm === null}
+													onClick={() => selectAudioMode(entry.id)}
+													className={cn(selected && "on")}
+													data-testid={`freestyle-audio-${entry.id}`}
+												>
+													{entry.label}
+												</button>
+											);
+										})}
+									</div>
+								</div>
+								<span className="block font-prose text-xs text-ink-3">
+									{config.bpm
+										? "Syncs with the bouncing beat marker — soft click or warm lo-fi groove"
+										: "Switch to Steady, Flow, or Improv to turn on the bouncing beat and audio"}
 								</span>
-							</button>
+							</div>
 						</div>
 
 						<div className="mt-5">
