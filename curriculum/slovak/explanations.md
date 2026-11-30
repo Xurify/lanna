@@ -6,7 +6,7 @@ Each entry answers one kind of "why" question the way the reference in `.claude/
 Asked: v bratislave, na slovensku, v česku, country, countries, city, cities, town, v or na, na or v, v and na, in slovakia, in bratislava
 Checked: valency-and-prepositions §4, lexical-choice-and-interference §5, nouns §5
 
-Where something is: `v` + locative for cities, towns and most countries: `v Bratislave`, `v Košiciach`, `v Česku`, `v Rakúsku`, `v Nemecku`, `v Poľsku`, `v Maďarsku`. `na Slovensku` and `na Ukrajine` are fixed exceptions among countries; learn them as set phrases. Nothing in their meaning makes them "surfaces", so do not explain them through "na = on".
+Where something is: `v` + locative for cities, towns and most countries: `v Bratislave`, `v Košiciach`, `v Česku`, `v Rakúsku`, `v Nemecku`, `v Poľsku`, `v Maďarsku`. Countries in `-sko`/`-cko` always take `-u` in the locative (`v Rakúsku`, `v Česku`, `na Slovensku`), never `*-ske`. `na Slovensku` and `na Ukrajine` are fixed exceptions in the preposition `na` only — `Slovensko` still takes the regular `-u` ending, and feminine `Ukrajina` takes `-e` (`na Ukrajine`). Nothing in their meaning makes them "surfaces", so do not explain them through "na = on".
 
 Places in general follow learned frames too: `na pošte`, `na stanici`, `na úrade`, `na univerzite`, `na koncerte`, `na dovolenke`, but `v škole`, `v práci`, `v obchode`, `v kine`.
 
@@ -28,6 +28,8 @@ Going somewhere mirrors being there:
 | `doma` | `domov` | `z domu` |
 
 So `idem do školy` because you are `v škole`, and `idem na poštu` because you are `na pošte`. Which places take `na` is a learned list (events, institutions, services: `na koncert`, `na úrad`); do not derive it from English "to" or from whether the place is a building.
+
+Do not say: the preposition stays the same for going and being there (that holds only for `na` places like `na pošte` → `na poštu`, where the case changes from locative to accusative; for `v` places the preposition itself changes from `v` to `do`: `v obchode` → `do obchodu`).
 
 ## locative-endings
 Asked: locative, v parku, v dome, na stole, v meste, -e or -u, -u or -e, locative ending
@@ -57,6 +59,8 @@ The accusative is the direct object (`Vidím…`, `Mám…`, `Kupujem…`).
 - Plural: male persons take the genitive form (`Poznám tých študentov.`); animals and things take the nominative form (`Vidím psy.` `Vidím stoly.`).
 
 So `vidím brata` but `vidím stôl`: `brat` is animate, `stôl` is not.
+
+Do not say: masculine animate nouns always add `-a` (the rule is accusative = genitive; the `hrdina` type takes `-u`: `kolegu`, `hrdinu`, `turistu`, and in the plural animals take the nominative: `Vidím psy.`).
 
 ## masculine-nominative-plural
 Asked: nominative plural, študenti, stoly, -i or -y, -y or -i, učitelia, kolegovia, bratia, plural ending
@@ -102,14 +106,14 @@ Most `-a` feminines and `-o` neuters have no ending in the genitive plural. The 
 - `o → ô`: `škola → škôl`, `noha → nôh`
 - `a → á`, `u → ú`: `mama → mám`, `auto → áut`, `ruka → rúk`
 
-When a consonant cluster would end the word, a vowel is inserted: `sestra → sestier`, `okno → okien`, `karta → kariet`, `izba → izieb`. A stem that is already long does not lengthen again (rhythmic law): `chvíľa → chvíľ`, `minúta → minút`. Some nouns simply do not lengthen: `slovo → slov`.
+Some stems ending in a consonant cluster insert a vowel instead of lengthening: `sestra → sestier`, `okno → okien`, `karta → kariet`, `izba → izieb`, `číslo → čísel`, `kamarátka → kamarátok`. A final cluster does not always trigger insertion — many cluster stems still lengthen (`mesto → miest`, `cesta → ciest`, `lampa → lámp`, `banka → bánk`, `jablko → jabĺk`), so learn which stems insert a vowel. A stem that is already long does not lengthen again (rhythmic law): `chvíľa → chvíľ`, `minúta → minút`. Some nouns simply do not lengthen: `slovo → slov`.
 
 Other types: masculines take `-ov` (`stolov`, `študentov`) or `-í` (`ľudí`, `hostí`). Feminines ending in a soft consonant (`kosť`, `dlaň`), in `-ňa` and in `-ia`, and the neuters `pole` and `-ie`, take `-í` (`kostí`, `dlaní`, `reštaurácií`, `polí`, `vysvedčení`). The `ulica` type and `srdce` have no ending (`ulíc`, `sŕdc`).
 
-Do not say: `žien` lengthens to avoid a consonant cluster (`žen` has none; the lengthening compensates for the missing ending).
+Do not say: `žien` lengthens to avoid a consonant cluster (`žen` has none; the lengthening compensates for the missing ending); every stem ending in a consonant cluster inserts a vowel (`mesto → miest`, `cesta → ciest`, `lampa → lámp` lengthen instead).
 
 ## genitive-singular-masculine
-Asked: genitive, -a or -u, -u or -a, bez cukru, cukru, domu, stola, popradu, mlieka, without, bez
+Asked: genitive singular, -a or -u, -u or -a, bez cukru, cukru, domu, stola, popradu, mlieka, bez
 Checked: nouns §3, nouns §2, valency-and-prepositions §1
 
 The genitive follows `bez` (without), `do` (to, into), `z` (from), `od`, `u`, quantities (`veľa`, `kus`, `pohár`) and the numbers from five.
@@ -124,7 +128,7 @@ Other genders: masculine animates `-a` (`brata`, `psa`), the `hrdina` type `-u` 
 Do not invent a rule for `-a`/`-u` (concrete versus abstract, size, anything else).
 
 ## numbers-and-nouns
-Asked: tri hodiny, päť hodín, hodiny, hodín, after numbers, after a number, number, numbers, päť, dvadsaťdva, rokov, roky
+Asked: tri hodiny, päť hodín, hodín, after numbers, after a number, dvadsaťdva, rokov, roky
 Checked: adjectives-pronouns-numerals §5
 
 | Number | Noun | Example |
@@ -140,7 +144,7 @@ So `tri hodiny` is the nominative plural and `päť hodín` the genitive plural:
 Do not say: 2–4 take the genitive singular (that is Russian).
 
 ## two-dva-dve-dvaja
-Asked: dva, dve, dvaja, traja, štyria
+Asked: dvaja, traja, štyria, dvoje, troje, dva or dve, dve or dva, dva and dve, dva psy, dva stoly, dve ženy
 Checked: adjectives-pronouns-numerals §5
 
 - `dva`: masculine nouns that are not male persons, animals included: `dva stoly`, `dva domy`, `dva psy`.
@@ -150,7 +154,7 @@ Checked: adjectives-pronouns-numerals §5
 `tri`/`traja` and `štyri`/`štyria` split the same way: `tri ženy`, `traja muži`. All take the nominative plural. Plural-only nouns count with `dvoje`, `troje`: `dvoje dvere`, `Mám dvoje okuliare.`
 
 ## demonstratives
-Asked: ten, tento, tamten, this, that, toto, tá, táto
+Asked: tento, tamten, ten tento, ten or tento, ten and tento, toto, táto, tamtá, tamto
 Checked: adjectives-pronouns-numerals §4
 
 `ten` (`tá`, `to`) is the plain pointing word, used like "the", "this" or "that" for something already known. `tento` (`táto`, `toto`) points to this one, here, near; `tamten` (`tamtá`, `tamto`) points to that one over there, often in contrast with `tento`. Gender picks the form inside each word (`ten/tá/to`, `tento/táto/toto`); it does not decide which of the three words you use.
@@ -170,10 +174,10 @@ The rhythmic law: in native Slovak words two long syllables do not normally foll
 It has exceptions (loanwords, some forms such as the 3rd person plural `-ia` in `chvália`, `súdia`), so use it as a check, not a law that generates every form.
 
 ## clitic-order
-Asked: clitic, clitics, second position, word order, páči sa mi, sa mi, mi sa, sa come before, before mi
+Asked: clitic, clitics, second position, second in, word order, páči sa mi, sa mi, mi sa, sa come before, before mi
 Checked: syntax-and-style, grammar-core, adjectives-pronouns-numerals §2
 
-Short unstressed words (the past auxiliary `som, si, sme, ste`, `by`, `sa, si`, and short pronouns `mi, ti, mu, ma, ťa, ho`) stand in second position in their clause, right after its first stressed part, which can be several words: `Včera som mu to povedal.` `Tá kniha sa mi páči.`
+Short unstressed words (the past auxiliary `som, si, sme, ste`, `by`, `sa, si`, and short pronouns `mi, ti, mu, ma, ťa, ho`) stand in second position in their clause, right after its first stressed unit — whether that unit is one word (`Včera som mu to povedal.`) or a multi-word phrase (`Tá kniha sa mi páči.`).
 
 Inside the cluster the usual order is: auxiliary or `by`, then the reflexive, then the short dative, then the short accusative. So the reflexive always comes before a short dative: `Páči sa mi to.`, never `*mi sa`. `Zdá sa mi, že…`
 
@@ -193,7 +197,7 @@ Checked: orthography-and-punctuation §3
 
 `so` belongs to `s` (with, instrumental) and `zo` to `z` (from, genitive): `so školou` (with the school) but `zo školy` (from the school). `s` only meets `mnou`, never `mňa`. The vowel never changes the case: `so mnou` (instrumental), `bezo mňa` (genitive), never `*bezo mnou`. `s` (with, instrumental) and `z` (from, genitive) are two prepositions: `s bratom` even though it sounds like [zbratom].
 
-Do not say: `s` stays `s` before every other sound (`so psom`, `so mnou`).
+Do not say: `s` stays `s` before every other sound (`so psom`, `so mnou`); `zo` is an example of `so` (`zo` belongs to `z`, "from"); `so` goes before all sibilants (`c, č, dz, dž` keep `s`: `s cukrom`, `s čajom`).
 
 ## aspect
 Asked: aspect, perfective, imperfective, robiť, urobiť, kúpim, kupujem, vezmem, beriem, budem napísať, budem urobiť, budem
@@ -227,7 +231,7 @@ Future: `pôjdem` ("I will go"); `budem ísť` is not standard. `budem chodiť` 
 For a finished round trip in the past Slovak usually says where you were: `Včera som bol v kine.`
 
 ## sa-and-si
-Asked: sa and si, sa or si, si or sa, sa vs si, reflexive, si
+Asked: sa and si, sa or si, si or sa, sa vs si, when si, reflexive, učím sa, kúpim si
 Checked: discourse-and-verb-precision §4, adjectives-pronouns-numerals §2, grammar-core
 
 `sa` is the short accusative of the reflexive (`seba`), `si` the short dative (`sebe`). Many verbs simply come with one of them, and you learn the verb together with it:
@@ -254,7 +258,7 @@ Other verbs exist without `sa`, and adding it makes a different verb: `učiť` (
 `sa` does not change with the person: `smejem sa`, `smeješ sa`, `smejú sa`. It is a clitic in second position, not always after the verb: `Smejem sa.` `Ja sa smejem.` `Včera sa smial.` `Smial som sa.`
 
 ## past-tense
-Asked: past tense, past, čítal som, čítal, robil som, auxiliary, som in the past, -l form
+Asked: past tense, on čítal, robil som, auxiliary, som in the past, -l form
 Checked: verb-forms §2, syntax-and-style
 
 The past is the l-form plus the present of `byť` as a clitic in the 1st and 2nd person; the 3rd person has no auxiliary:
@@ -272,7 +276,7 @@ With a plural subject the l-form is plural too: `čítali sme`, never `*čítal 
 Do not say: the l-form tells you who did it.
 
 ## negation
-Asked: nie je, nemám, negation, negative, ne-, written together, written separately
+Asked: nie je, nie som, nie si, nie sú, nemám, negation, negative, ne-, written together, written separately
 Checked: verb-forms §6, grammar-core, syntax-and-style
 
 `ne-` is written together with the verb: `nemám`, `nerobím`, `neviem`, `nebol som`, `nebudem`, `nechcel by som`, `nechoď`.
@@ -323,7 +327,7 @@ Start from the 3rd person plural, drop the ending, and the stem is the 2nd perso
 
 Irregular: `ísť → choď`, `poď` (come here), `byť → buď`, `jesť → jedz`, `vedieť → vedz`, `povedať → povedz`, `vziať → vezmi`.
 
-Aspect: one specific request takes the perfective (`Zatvor dvere.` `Napíš mi.`), a prohibition the imperfective (`Nezatváraj okno.`, not `*Nezavri okno`).
+Aspect: one specific positive request takes the perfective (`Zatvor dvere.` `Napíš mi.`), a prohibition ("don't") takes the imperfective even for one specific act (`Nezatváraj okno.`, never `*Nezavri okno`), and only a warning against an accident takes the perfective (`Nezabudni si kľúče!` `Nespadni!`).
 
 ## ovat-verbs
 Asked: -ovať, pracovať, kupovať, študovať, potrebovať, cestovať, -ujem, pracujem
@@ -372,7 +376,7 @@ Checked: adjectives-pronouns-numerals §3
 Because it points to the subject, `svoj` never stands in the subject itself: `Môj brat a jeho žena prišli.`, never `*Svoj brat`. It declines like `môj` (`svojho`, `svojím`, `svoju`). `jeho`, `jej`, `ich` never change.
 
 ## ktory
-Asked: ktorý, ktorá, ktorú, ktoré, which, relative, who that
+Asked: ktorý, ktorá, ktorú, ktoré, ktorého, ktorej, ktorom, ktorou, relative pronoun, relative clause
 Checked: adjectives-pronouns-numerals §4
 
 `ktorý` takes its gender and number from the noun it refers to and its case from its own clause:

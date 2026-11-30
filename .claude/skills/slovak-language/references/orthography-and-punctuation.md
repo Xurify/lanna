@@ -19,7 +19,7 @@ Use this when writing or correcting any Slovak that will be published: site copy
 | soft consonants `ž, š, č, c, j, dz, dž, ď, ť, ň, ľ` | `i/í` | `žiak, šiška, čistý, cibuľa, cítiť` |
 | neutral consonants `b, m, p, r, s, v, z, f, l` | `i/í`, except in the selected words below | `biť, mi, pivo, riadok, sila, víno, zima` |
 
-`d, t, n, l` + `i/í/e/ie` are pronounced soft in native words (`deti` = [ďeťi], `ticho` = [ťicho], `nikdy` = [ňigdy]); before `y` they stay hard. For `l` this is the codified norm, but most speakers keep a hard `l` (`leto`, `list`); the spelling rule is the same either way. Native exceptions with hard `d, t, n` before `e`: `ten, teraz, teda, vtedy, jeden`, adjective endings (`mladé`, `zelené`). The spelling is the only signal: `ty` (you) vs. `ti` (to you), `dym` vs. `dieťa`. Loanwords keep hard pronunciation before `i`: `kino`, `gitara`, `diktát`, `politika`, `technika`.
+`d, t, n, l` + `i/í/e/ie` are pronounced soft in native words (`deti` = [ďeťi], `ticho` = [ťicho], `nikdy` = [ňigdy]); before `y` they stay hard. For `l` this is the codified norm, but most speakers keep a hard `l` (`leto`, `list`); the spelling rule is the same either way. Native exceptions with hard `d, t, n` before `e`: `ten, tento, teraz, teda, vtedy, jeden`, adjective endings (`mladé`, `zelené`). In `ty` [ti] (you) vs. `ti` [ťi] (to you), the consonant sounds differ (`t` hard before `y`, soft before `i`); before `e` there is no separate letter, so hard `ten` vs. soft `telo` [ťelo] is learned with the word. Loanwords keep hard pronunciation before `i`: `kino`, `gitara`, `diktát`, `politika`, `technika`.
 
 ### Selected words (vybrané slová)
 

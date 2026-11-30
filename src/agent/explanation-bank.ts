@@ -3,7 +3,7 @@ import path from "node:path";
 import { PATHS } from "../../config.ts";
 import { explanationNote, parseExplanationBank, type Explanation } from "../core/explanation-bank.ts";
 import { isExplanationQuestion } from "../core/explain-question.ts";
-import { referencePassages } from "./tools/language.ts";
+import { referencePassagesIfFound } from "./tools/language.ts";
 
 const banks = new Map<string, Explanation[]>();
 
@@ -24,9 +24,10 @@ export function checkedExplanationsFor(profile: string, text: string): string | 
 
 export function referencePassagesFor(text: string): string | null {
 	if (!isExplanationQuestion(text)) return null;
-	return `[Reference passages for this question]\n\n${referencePassages(text)}`;
+	const passages = referencePassagesIfFound(text);
+	return passages ? `[Reference passages for this question]\n\n${passages}` : null;
 }
 
 export function explanationContextFor(text: string): string | null {
-	return [checkedExplanationsFor("slovak", text), referencePassagesFor(text)].filter(Boolean).join("\n\n") || null;
+	return checkedExplanationsFor("slovak", text) ?? referencePassagesFor(text);
 }

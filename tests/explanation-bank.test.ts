@@ -71,13 +71,32 @@ describe("the explanation bank", () => {
 			/^\[Checked explanations for this question\][\s\S]*### locative-endings/,
 		);
 	});
+	it("does not hijack unrelated questions on generic single words", () => {
+		assert.deepEqual(ids("why is it nezabudni si kľúče but nezatváraj okno?"), []);
+		assert.deepEqual(ids("why do I write ticho (quiet) with an i after the t but ten (that) with an e?"), []);
+		assert.deepEqual(ids("why is it čítal som dve hodiny but prečítal som to za dve hodiny?"), []);
+		assert.deepEqual(ids("why do i write nie som with a space but nebol and nebude without one?"), ["negation"]);
+		assert.deepEqual(ids("why do people say v Rakúsku and na Slovensku? which ending goes with the country?"), [
+			"v-na-places",
+		]);
+		assert.equal(ids("When do I use sa and when si?")[0], "sa-and-si");
+		assert.equal(ids("Why do I say čítal som but just on čítal?")[0], "past-tense");
+		assert.equal(ids("why is it peter mi to dal? why does mi have to be second in the sentence")[0], "clitic-order");
+	});
 });
 
 describe("explanationContextFor", () => {
-	it("sends the checked explanations, then the reference passages, beside a why question only", () => {
+	it("sends only the checked explanation when the bank matches, without noisy raw-question passages", () => {
 		const note = explanationContextFor("Why is it v parku but v dome?") ?? "";
-		assert.ok(note.indexOf("### locative-endings") >= 0);
-		assert.ok(note.indexOf("[Reference passages for this question]") > note.indexOf("### locative-endings"));
+		assert.ok(note.includes("### locative-endings"));
+		assert.ok(!note.includes("[Reference passages for this question]"));
+		assert.ok(!note.includes("Genitive singular"));
+	});
+
+	it("falls back to reference passages when no bank entry matches, excluding wiki authoring docs", () => {
+		const note = explanationContextFor("Why do I say verím ti but verím v Boha?") ?? "";
+		assert.ok(note.includes("[Reference passages for this question]"));
+		assert.ok(!note.includes("slovak-wiki-authoring"));
 		assert.equal(explanationContextFor("Ahoj, ako sa máš?"), null);
 	});
 });

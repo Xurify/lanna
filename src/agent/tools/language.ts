@@ -127,13 +127,15 @@ const referenceInput = Type.Object({
 	),
 });
 
+const EXCLUDED_FROM_SEARCH = new Set(["slovak-wiki-authoring", "practice-and-progression"]);
+
 let blocks: ReturnType<typeof referenceBlocks> | null = null;
 function allBlocks() {
 	blocks ??= referenceBlocks(
 		Object.fromEntries(
 			fs
 				.readdirSync(REFERENCE_DIR)
-				.filter((file) => file.endsWith(".md"))
+				.filter((file) => file.endsWith(".md") && !EXCLUDED_FROM_SEARCH.has(file.replace(/\.md$/u, "")))
 				.map((file) => [file.replace(/\.md$/u, ""), fs.readFileSync(path.join(REFERENCE_DIR, file), "utf-8")]),
 		),
 	);
@@ -143,14 +145,18 @@ function allBlocks() {
 export const NOT_IN_REFERENCE =
 	"Explain from the passage whose heading names your point; a passage about another case or form does not answer it. If none does, search again with other words or read its chapter with `topic`. Still nothing: give examples and say you are not certain of the reason, but never claim there is no rule. A rule of Russian or Czech is not a Slovak rule until a passage says so.";
 
-export function referencePassages(query: string): string {
+export function referencePassagesIfFound(query: string): string | null {
 	const found = searchReference(allBlocks(), query);
-	if (found.length === 0) return `Nothing in the Slovak reference matches "${query}". ${NOT_IN_REFERENCE}`;
+	if (found.length === 0) return null;
 	return [
 		`Passages from the Slovak reference for "${query}":`,
-		...found.map((p) => `[${p.chapter} · ${p.heading}]\n${p.text}`),
+		...found.map((passage) => `[${passage.chapter} · ${passage.heading}]\n${passage.text}`),
 		NOT_IN_REFERENCE,
 	].join("\n\n");
+}
+
+export function referencePassages(query: string): string {
+	return referencePassagesIfFound(query) ?? `Nothing in the Slovak reference matches "${query}". ${NOT_IN_REFERENCE}`;
 }
 
 const slovakReferenceTool: AgentTool<typeof referenceInput> = {

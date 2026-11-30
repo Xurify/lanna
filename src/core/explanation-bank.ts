@@ -64,7 +64,7 @@ export function matchExplanations(bank: Explanation[], question: string, limit =
 }
 
 export const BANK_INTRO =
-	"[Checked explanations for this question] These were checked claim by claim against the Slovak reference. Build your answer on them: keep their rule, their exceptions and their examples, and do not swap in a simpler rule of your own. Say nothing they and the reference passages do not support; leave such a claim out.";
+	"[Checked explanations for this question] These were checked claim by claim against the Slovak reference. Build your answer on them: keep their exact conditions, exceptions, and examples. Never shorten a condition into a broader claim (never drop gender, animacy, case, or fixed exceptions to save words), and never invent a rule, reason, or comparison that is not stated here or in the reference. If a checked entry here is on a different topic than the learner's question, ignore it and search with `slovak_reference` instead.";
 
 export function explanationNote(bank: Explanation[], question: string): string | null {
 	const found = matchExplanations(bank, question);

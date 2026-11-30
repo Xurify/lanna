@@ -16,8 +16,8 @@
  * times; EVAL_SET=<name> reads chat-explain-<name>.json (heldout, fresh, unseen).
  * Note variants add text to the learner's message the way the server does:
  * `passages` the reference passages for an explanation question, `bank` the
- * checked explanations (curriculum/slovak/explanations.md); join variants with `+`.
- * `bank+passages` is what the server sends.
+ * checked explanations (curriculum/slovak/explanations.md), and `context` the
+ * server's exact helper (bank when matched, passages fallback otherwise); join variants with `+`.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -37,7 +37,8 @@ const { piEngineForSpec } = await import("../src/agent/models.ts");
 const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
 const { checkSlovak, checkerNote, ownReplyNote } = await import("../src/core/slovak-check.ts");
 const { referencePassages } = await import("../src/agent/tools/language.ts");
-const { checkedExplanationsFor, referencePassagesFor } = await import("../src/agent/explanation-bank.ts");
+const { checkedExplanationsFor, explanationContextFor, referencePassagesFor } =
+	await import("../src/agent/explanation-bank.ts");
 initAuthEnv();
 
 const SKILL_DIR = path.join(ROOT, ".claude/skills/slovak-language");
@@ -53,6 +54,7 @@ const SKILL_INTRO =
 const NOTE_VARIANTS: Record<string, (text: string) => string | null> = {
 	bank: (text) => checkedExplanationsFor("slovak", text),
 	passages: referencePassagesFor,
+	context: explanationContextFor,
 };
 
 const VARIANTS: Record<string, string | undefined> = {
