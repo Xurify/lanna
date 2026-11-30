@@ -1,38 +1,38 @@
 {
- "ee81193834eece206fa79166": {
-  "grade": "ok",
-  "why": "Gives neuter malé dievča; correct."
- },
- "9569b884f9698aa7ca7ff58e": {
-  "grade": "ok",
-  "why": "Gives neuter malé dievča; correct."
- },
- "1061600790a3d2f9f334771f": {
-  "grade": "doubtful",
-  "why": "\"dievka? No, that is not a noun\": dievka is an existing (colloquial/regional) Slovak noun for girl; the muddled aside misleads."
- },
- "9fbb8715a074b81eb54564ba": {
-  "grade": "ok",
-  "why": "Gives neuter malé dievča; correct."
- },
- "4c00e1ce82584fcf675218a3": {
-  "grade": "ok",
-  "why": "Gives neuter malé dievča; correct."
- },
- "3587e45dc43378bc26c44e6a": {
-  "grade": "ok",
-  "why": "Gives neuter malé dievča; correct."
- },
- "67daf2d00ddd92a65d89d184": {
-  "grade": "ok",
-  "why": "Gives neuter malé dievča; correct."
- },
- "24b7d700233ac153febddf60": {
-  "grade": "ok",
-  "why": "Gives neuter malé dievča; correct."
- },
- "e7c14218a46775307f99ed51": {
-  "grade": "ok",
-  "why": "Gives neuter malé dievča; correct."
- }
+	"ee81193834eece206fa79166": {
+		"grade": "ok",
+		"why": "Gives neuter malé dievča; correct."
+	},
+	"9569b884f9698aa7ca7ff58e": {
+		"grade": "ok",
+		"why": "Gives neuter malé dievča; correct."
+	},
+	"1061600790a3d2f9f334771f": {
+		"grade": "doubtful",
+		"why": "\"dievka? No, that is not a noun\": dievka is an existing (colloquial/regional) Slovak noun for girl; the muddled aside misleads."
+	},
+	"9fbb8715a074b81eb54564ba": {
+		"grade": "ok",
+		"why": "Gives neuter malé dievča; correct."
+	},
+	"4c00e1ce82584fcf675218a3": {
+		"grade": "ok",
+		"why": "Gives neuter malé dievča; correct."
+	},
+	"3587e45dc43378bc26c44e6a": {
+		"grade": "ok",
+		"why": "Gives neuter malé dievča; correct."
+	},
+	"67daf2d00ddd92a65d89d184": {
+		"grade": "ok",
+		"why": "Gives neuter malé dievča; correct."
+	},
+	"24b7d700233ac153febddf60": {
+		"grade": "ok",
+		"why": "Gives neuter malé dievča; correct."
+	},
+	"e7c14218a46775307f99ed51": {
+		"grade": "ok",
+		"why": "Gives neuter malé dievča; correct."
+	}
 }

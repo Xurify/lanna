@@ -1,38 +1,38 @@
 {
- "88c90b1f1457b2508fc46ee6": {
-  "grade": "ok",
-  "why": "Ending doesn't decide; genitive and agreement checks correct."
- },
- "c7821f0ce71eb026dc7b7c09": {
-  "grade": "ok",
-  "why": "Ending doesn't decide; checks correct."
- },
- "a4d6e553009e32168dd27e2e": {
-  "grade": "ok",
-  "why": "Ending doesn't decide; dňa/jesene correct."
- },
- "e49affc5dc0c97c05150585a": {
-  "grade": "ok",
-  "why": "Cites the chapter; -osť feminine is correct."
- },
- "d3f810dc0a63a8046f00b4c2": {
-  "grade": "wrong",
-  "why": "'Endings -a, -e, -ia are almost always feminine' is false: -e nouns are neuter (srdce), and -a also covers kolega, dievča."
- },
- "54e5d442cf2c2cac4a2ff7a5": {
-  "grade": "ok",
-  "why": "Not decided by ending; genitive check correct for these words."
- },
- "456091c0e9dde53a9b15e305": {
-  "grade": "ok",
-  "why": "Can't tell from ending; -osť and -áreň cues are correct."
- },
- "26f83f2a7ea680c47a9e76e9": {
-  "grade": "ok",
-  "why": "Can't tell; kameň m., pieseň f., -osť/-áreň/-teľ cues correct."
- },
- "4bd8c7c588a1f4c3da6a9687": {
-  "grade": "wrong",
-  "why": "'Nouns ending in -sť are feminine' is false (hosť is masculine, per the chapter), and 'tá nemocnica-type words' is garbled."
- }
+	"88c90b1f1457b2508fc46ee6": {
+		"grade": "ok",
+		"why": "Ending doesn't decide; genitive and agreement checks correct."
+	},
+	"c7821f0ce71eb026dc7b7c09": {
+		"grade": "ok",
+		"why": "Ending doesn't decide; checks correct."
+	},
+	"a4d6e553009e32168dd27e2e": {
+		"grade": "ok",
+		"why": "Ending doesn't decide; dňa/jesene correct."
+	},
+	"e49affc5dc0c97c05150585a": {
+		"grade": "ok",
+		"why": "Cites the chapter; -osť feminine is correct."
+	},
+	"d3f810dc0a63a8046f00b4c2": {
+		"grade": "wrong",
+		"why": "'Endings -a, -e, -ia are almost always feminine' is false: -e nouns are neuter (srdce), and -a also covers kolega, dievča."
+	},
+	"54e5d442cf2c2cac4a2ff7a5": {
+		"grade": "ok",
+		"why": "Not decided by ending; genitive check correct for these words."
+	},
+	"456091c0e9dde53a9b15e305": {
+		"grade": "ok",
+		"why": "Can't tell from ending; -osť and -áreň cues are correct."
+	},
+	"26f83f2a7ea680c47a9e76e9": {
+		"grade": "ok",
+		"why": "Can't tell; kameň m., pieseň f., -osť/-áreň/-teľ cues correct."
+	},
+	"4bd8c7c588a1f4c3da6a9687": {
+		"grade": "wrong",
+		"why": "'Nouns ending in -sť are feminine' is false (hosť is masculine, per the chapter), and 'tá nemocnica-type words' is garbled."
+	}
 }

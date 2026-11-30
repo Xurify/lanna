@@ -1,1 +1,6 @@
-{}
+{
+	"anthropic_claude-haiku-5-5_medium#reg-kvoli#1": {
+		"grade": "doubtful",
+		"why": "Recommends causal kvôli chorobe in a formal email; the chapter prefers pre / z dôvodu in edited text but its own email template uses kvôli, so this is register advice, not an error."
+	}
+}

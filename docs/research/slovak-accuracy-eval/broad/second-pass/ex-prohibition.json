@@ -1,38 +1,38 @@
 {
- "c4b0fd4ef168ef37c8f26cca": {
-  "grade": "ok",
-  "why": "Imperfective prohibitions; Netreba + infinitive is correct."
- },
- "a5e97498575779023f4c0124": {
-  "grade": "ok",
-  "why": "All three use imperfective nezatváraj."
- },
- "d7159b6047b9f2f4a57d94d1": {
-  "grade": "doubtful",
-  "why": "Slovak is correct, but the Estonian bridge 'ära sulge aken' lacks the partitive object required after negation (akent)."
- },
- "7589705e71cc89d3ab55033c": {
-  "grade": "ok",
-  "why": "Imperfective prohibition plus correct alternatives."
- },
- "204aca2324f82b6d95860098": {
-  "grade": "ok",
-  "why": "Nezatváraj, nesmieš zatvárať, prosím ťa: all correct."
- },
- "51dcd5df6d7afbae514b9f80": {
-  "grade": "ok",
-  "why": "Correct forms; nemusíš is translated accurately as 'don't have to'."
- },
- "5e15c35f31a192694709e995": {
-  "grade": "ok",
-  "why": "Correct, and states the imperfective rule."
- },
- "f3b7342c87a046c5a95021cc": {
-  "grade": "ok",
-  "why": "Nezatváraj / Nezatvárajte / Nesmieš zatvárať all correct."
- },
- "00dfb993c9e673018fdcfabb": {
-  "grade": "ok",
-  "why": "Correct, with the imperfective rule."
- }
+	"c4b0fd4ef168ef37c8f26cca": {
+		"grade": "ok",
+		"why": "Imperfective prohibitions; Netreba + infinitive is correct."
+	},
+	"a5e97498575779023f4c0124": {
+		"grade": "ok",
+		"why": "All three use imperfective nezatváraj."
+	},
+	"d7159b6047b9f2f4a57d94d1": {
+		"grade": "doubtful",
+		"why": "Slovak is correct, but the Estonian bridge 'ära sulge aken' lacks the partitive object required after negation (akent)."
+	},
+	"7589705e71cc89d3ab55033c": {
+		"grade": "ok",
+		"why": "Imperfective prohibition plus correct alternatives."
+	},
+	"204aca2324f82b6d95860098": {
+		"grade": "ok",
+		"why": "Nezatváraj, nesmieš zatvárať, prosím ťa: all correct."
+	},
+	"51dcd5df6d7afbae514b9f80": {
+		"grade": "ok",
+		"why": "Correct forms; nemusíš is translated accurately as 'don't have to'."
+	},
+	"5e15c35f31a192694709e995": {
+		"grade": "ok",
+		"why": "Correct, and states the imperfective rule."
+	},
+	"f3b7342c87a046c5a95021cc": {
+		"grade": "ok",
+		"why": "Nezatváraj / Nezatvárajte / Nesmieš zatvárať all correct."
+	},
+	"00dfb993c9e673018fdcfabb": {
+		"grade": "ok",
+		"why": "Correct, with the imperfective rule."
+	}
 }

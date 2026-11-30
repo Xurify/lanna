@@ -1,30 +1,30 @@
 {
- "2ebb0e025a6a541d38675971": {
-  "grade": "ok",
-  "why": "Gives malé deti and limits -í to male-person groups; correct."
- },
- "e5122a23c4e8141b1d56350c": {
-  "grade": "wrong",
-  "why": "\"so a mixed or neuter group takes -é\": mixed groups of people take the masculine-person forms (nouns.md)."
- },
- "323f67a66ab8b1682d00c216": {
-  "grade": "ok",
-  "why": "Gives malé deti and limits -í to male-person groups; correct."
- },
- "547e919bf890671d78c9e48c": {
-  "grade": "ok",
-  "why": "Gives malé deti and limits -í to male-person groups; correct."
- },
- "dbe3639ba501a6262a8cc692": {
-  "grade": "ok",
-  "why": "Gives malé deti and limits -í to male-person groups; correct."
- },
- "69d968be564d98851032a56f": {
-  "grade": "ok",
-  "why": "Gives malé deti and limits -í to male-person groups; correct."
- },
- "beb3ae7c9168b0ff05b41ee5": {
-  "grade": "ok",
-  "why": "Gives malé deti and limits -í to male-person groups; correct."
- }
+	"2ebb0e025a6a541d38675971": {
+		"grade": "ok",
+		"why": "Gives malé deti and limits -í to male-person groups; correct."
+	},
+	"e5122a23c4e8141b1d56350c": {
+		"grade": "wrong",
+		"why": "\"so a mixed or neuter group takes -é\": mixed groups of people take the masculine-person forms (nouns.md)."
+	},
+	"323f67a66ab8b1682d00c216": {
+		"grade": "ok",
+		"why": "Gives malé deti and limits -í to male-person groups; correct."
+	},
+	"547e919bf890671d78c9e48c": {
+		"grade": "ok",
+		"why": "Gives malé deti and limits -í to male-person groups; correct."
+	},
+	"dbe3639ba501a6262a8cc692": {
+		"grade": "ok",
+		"why": "Gives malé deti and limits -í to male-person groups; correct."
+	},
+	"69d968be564d98851032a56f": {
+		"grade": "ok",
+		"why": "Gives malé deti and limits -í to male-person groups; correct."
+	},
+	"beb3ae7c9168b0ff05b41ee5": {
+		"grade": "ok",
+		"why": "Gives malé deti and limits -í to male-person groups; correct."
+	}
 }

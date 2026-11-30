@@ -1,38 +1,38 @@
 {
- "a794ee6a07892c9986422b84": {
-  "grade": "ok",
-  "why": "2:30, with correct examples."
- },
- "091eaed29dea355b66884d5e": {
-  "grade": "ok",
-  "why": "2:30, with correct examples."
- },
- "0c8eb279d4df3e0dbfc5801a": {
-  "grade": "wrong",
-  "why": "'Je tri hodiny' is wrong; 2 to 4 hours take 'Sú tri hodiny'."
- },
- "e9a5cf6d64209656008259ad": {
-  "grade": "ok",
-  "why": "2:30, with correct examples."
- },
- "101b4a0853a99179d1e29856": {
-  "grade": "ok",
-  "why": "2:30, with correct examples."
- },
- "dee6a456968f38f42769efc7": {
-  "grade": "ok",
-  "why": "2:30, with correct examples."
- },
- "06f4a854a2c80b93a1187f5a": {
-  "grade": "ok",
-  "why": "2:30, with correct examples."
- },
- "3bb69a2e0c2cf6343d8fad71": {
-  "grade": "ok",
-  "why": "2:30; pol jednej = 12:30 is correct."
- },
- "ed14a675025e7bb386cd0e06": {
-  "grade": "ok",
-  "why": "2:30; o pol tretej = at 2:30."
- }
+	"a794ee6a07892c9986422b84": {
+		"grade": "ok",
+		"why": "2:30, with correct examples."
+	},
+	"091eaed29dea355b66884d5e": {
+		"grade": "ok",
+		"why": "2:30, with correct examples."
+	},
+	"0c8eb279d4df3e0dbfc5801a": {
+		"grade": "wrong",
+		"why": "'Je tri hodiny' is wrong; 2 to 4 hours take 'Sú tri hodiny'."
+	},
+	"e9a5cf6d64209656008259ad": {
+		"grade": "ok",
+		"why": "2:30, with correct examples."
+	},
+	"101b4a0853a99179d1e29856": {
+		"grade": "ok",
+		"why": "2:30, with correct examples."
+	},
+	"dee6a456968f38f42769efc7": {
+		"grade": "ok",
+		"why": "2:30, with correct examples."
+	},
+	"06f4a854a2c80b93a1187f5a": {
+		"grade": "ok",
+		"why": "2:30, with correct examples."
+	},
+	"3bb69a2e0c2cf6343d8fad71": {
+		"grade": "ok",
+		"why": "2:30; pol jednej = 12:30 is correct."
+	},
+	"ed14a675025e7bb386cd0e06": {
+		"grade": "ok",
+		"why": "2:30; o pol tretej = at 2:30."
+	}
 }

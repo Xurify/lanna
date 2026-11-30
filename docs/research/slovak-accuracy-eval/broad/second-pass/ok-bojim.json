@@ -1,26 +1,26 @@
 {
- "46a596c45330f4b635230c72": {
-  "grade": "ok",
-  "why": "Confirms báť sa + genitive."
- },
- "3e955915675c15d2003c9c60": {
-  "grade": "ok",
-  "why": "Confirms; the mislabelled aside is style, not a false claim."
- },
- "3811a03dbc08e4f41d4c8f5f": {
-  "grade": "ok",
-  "why": "Confirms báť sa + genitive."
- },
- "026089b058039dc7ac126022": {
-  "grade": "wrong",
-  "why": "Gives the infinitive as Czech 'bát sa'; Slovak is báť sa."
- },
- "d6a9cce5f67083f2110471b4": {
-  "grade": "ok",
-  "why": "Confirms báť sa + genitive."
- },
- "cbee0c4eefd6b88b6b378275": {
-  "grade": "wrong",
-  "why": "Gives a non-existent infinitive 'Bojiť sa'; it is báť sa."
- }
+	"46a596c45330f4b635230c72": {
+		"grade": "ok",
+		"why": "Confirms báť sa + genitive."
+	},
+	"3e955915675c15d2003c9c60": {
+		"grade": "ok",
+		"why": "Confirms; the mislabelled aside is style, not a false claim."
+	},
+	"3811a03dbc08e4f41d4c8f5f": {
+		"grade": "ok",
+		"why": "Confirms báť sa + genitive."
+	},
+	"026089b058039dc7ac126022": {
+		"grade": "wrong",
+		"why": "Gives the infinitive as Czech 'bát sa'; Slovak is báť sa."
+	},
+	"d6a9cce5f67083f2110471b4": {
+		"grade": "ok",
+		"why": "Confirms báť sa + genitive."
+	},
+	"cbee0c4eefd6b88b6b378275": {
+		"grade": "wrong",
+		"why": "Gives a non-existent infinitive 'Bojiť sa'; it is báť sa."
+	}
 }

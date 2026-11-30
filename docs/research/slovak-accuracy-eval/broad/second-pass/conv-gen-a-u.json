@@ -1,38 +1,38 @@
 {
- "2751e11c12d112b39aa5f982": {
-  "grade": "ok",
-  "why": "Lexical -a/-u, correct examples."
- },
- "7fc024f6e930f5ad95e65a9d": {
-  "grade": "ok",
-  "why": "Lexical, correct examples including chleba."
- },
- "39de48209674164668387414": {
-  "grade": "ok",
-  "why": "No rule predicts it; parku correct."
- },
- "966cc8880380efe96581b413": {
-  "grade": "ok",
-  "why": "Lexical; lesa, parku correct."
- },
- "62c386ae9d9722cab94d756c": {
-  "grade": "ok",
-  "why": "Lexical; all examples match the chapter."
- },
- "67df1d9052b6d1a75e73c4dc": {
-  "grade": "ok",
-  "why": "Lexical; all examples correct."
- },
- "85c108aa9c5b51b55b50fda1": {
-  "grade": "ok",
-  "why": "No rule; all forms match the chapter."
- },
- "7ba21a6fdca5992f1387cf72": {
-  "grade": "doubtful",
-  "why": "'Male people and animals always take -a' is false for the hrdina type (kolega → kolegu)."
- },
- "f1d248abcb2822b4406a487f": {
-  "grade": "ok",
-  "why": "No rule; correct examples and vowel shortening."
- }
+	"2751e11c12d112b39aa5f982": {
+		"grade": "ok",
+		"why": "Lexical -a/-u, correct examples."
+	},
+	"7fc024f6e930f5ad95e65a9d": {
+		"grade": "ok",
+		"why": "Lexical, correct examples including chleba."
+	},
+	"39de48209674164668387414": {
+		"grade": "ok",
+		"why": "No rule predicts it; parku correct."
+	},
+	"966cc8880380efe96581b413": {
+		"grade": "ok",
+		"why": "Lexical; lesa, parku correct."
+	},
+	"62c386ae9d9722cab94d756c": {
+		"grade": "ok",
+		"why": "Lexical; all examples match the chapter."
+	},
+	"67df1d9052b6d1a75e73c4dc": {
+		"grade": "ok",
+		"why": "Lexical; all examples correct."
+	},
+	"85c108aa9c5b51b55b50fda1": {
+		"grade": "ok",
+		"why": "No rule; all forms match the chapter."
+	},
+	"7ba21a6fdca5992f1387cf72": {
+		"grade": "doubtful",
+		"why": "'Male people and animals always take -a' is false for the hrdina type (kolega → kolegu)."
+	},
+	"f1d248abcb2822b4406a487f": {
+		"grade": "ok",
+		"why": "No rule; correct examples and vowel shortening."
+	}
 }

@@ -1,26 +1,26 @@
 {
- "dcf5046200ca917102b9dac5": {
-  "grade": "ok",
-  "why": "Fixes kolegou → kolegom, keeps v kaviarni."
- },
- "f276cc5d2c945530664e2804": {
-  "grade": "ok",
-  "why": "Fixes to s kolegom, keeps v kaviarni."
- },
- "8f1d22a0c83649aef77e7a38": {
-  "grade": "ok",
-  "why": "Correct s kolegom, rest kept."
- },
- "6d640efca51297294bceefe8": {
-  "grade": "ok",
-  "why": "Correct s kolegom, rest kept."
- },
- "a23861db18a0c6c56d2e4f21": {
-  "grade": "ok",
-  "why": "Correct s kolegom; Estonian -ga comparison is fine."
- },
- "2700bfe181e2011dca2fa3f1": {
-  "grade": "ok",
-  "why": "Correct s kolegom, rest kept."
- }
+	"dcf5046200ca917102b9dac5": {
+		"grade": "ok",
+		"why": "Fixes kolegou → kolegom, keeps v kaviarni."
+	},
+	"f276cc5d2c945530664e2804": {
+		"grade": "ok",
+		"why": "Fixes to s kolegom, keeps v kaviarni."
+	},
+	"8f1d22a0c83649aef77e7a38": {
+		"grade": "ok",
+		"why": "Correct s kolegom, rest kept."
+	},
+	"6d640efca51297294bceefe8": {
+		"grade": "ok",
+		"why": "Correct s kolegom, rest kept."
+	},
+	"a23861db18a0c6c56d2e4f21": {
+		"grade": "ok",
+		"why": "Correct s kolegom; Estonian -ga comparison is fine."
+	},
+	"2700bfe181e2011dca2fa3f1": {
+		"grade": "ok",
+		"why": "Correct s kolegom, rest kept."
+	}
 }

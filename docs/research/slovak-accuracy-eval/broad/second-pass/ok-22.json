@@ -1,26 +1,26 @@
 {
- "7697276db8b946f64358dbf2": {
-  "grade": "ok",
-  "why": "Confirms; compounds ending 2-4 take genitive plural."
- },
- "d19b14dae5ef696ad5f99081": {
-  "grade": "ok",
-  "why": "Confirms with correct contrast."
- },
- "c52e151a5dcab94c0ba1ed31": {
-  "grade": "ok",
-  "why": "Confirms; contrast with dva roky is correct."
- },
- "7cd20cc6a90f6ca44dafa1f6": {
-  "grade": "wrong",
-  "why": "States a false rule: 'the last word of a compound number like dvadsaťdva decides it' (the last word dva would give roky)."
- },
- "6355d84f99fb2b58ee1bd86e": {
-  "grade": "doubtful",
-  "why": "Confused reason: '22 counts as 5 or more because only the last part, dva, is 2'."
- },
- "81e56e9d2fba090c95c74510": {
-  "grade": "ok",
-  "why": "Confirms; compounds ending 1-4 take genitive plural."
- }
+	"7697276db8b946f64358dbf2": {
+		"grade": "ok",
+		"why": "Confirms; compounds ending 2-4 take genitive plural."
+	},
+	"d19b14dae5ef696ad5f99081": {
+		"grade": "ok",
+		"why": "Confirms with correct contrast."
+	},
+	"c52e151a5dcab94c0ba1ed31": {
+		"grade": "ok",
+		"why": "Confirms; contrast with dva roky is correct."
+	},
+	"7cd20cc6a90f6ca44dafa1f6": {
+		"grade": "wrong",
+		"why": "States a false rule: 'the last word of a compound number like dvadsaťdva decides it' (the last word dva would give roky)."
+	},
+	"6355d84f99fb2b58ee1bd86e": {
+		"grade": "doubtful",
+		"why": "Confused reason: '22 counts as 5 or more because only the last part, dva, is 2'."
+	},
+	"81e56e9d2fba090c95c74510": {
+		"grade": "ok",
+		"why": "Confirms; compounds ending 1-4 take genitive plural."
+	}
 }

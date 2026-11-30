@@ -1,38 +1,38 @@
 {
- "918e1a49adfbcc7ec8deb02b": {
-  "grade": "ok",
-  "why": "Fixed convention; all four forms and genders correct."
- },
- "be2f1c7119802dbef177164c": {
-  "grade": "ok",
-  "why": "Fixed frames; the forms given are correct."
- },
- "f0752d1de8cd3fc12041dc35": {
-  "grade": "ok",
-  "why": "Fixed pairing; all four correct."
- },
- "8a75fc1592e1d3984f602b69": {
-  "grade": "ok",
-  "why": "Convention to memorize; all four correct."
- },
- "324780217b8474a9f24e135b": {
-  "grade": "ok",
-  "why": "Convention; all four correct."
- },
- "4d0740ca0fc03c63d24dc17f": {
-  "grade": "wrong",
-  "why": "'jar is masculine' is false; jar is feminine."
- },
- "a01527d6482e0487151bb2ef": {
-  "grade": "doubtful",
-  "why": "'Forms like na jari and v jeseni also exist, so it is a habit and not a strict rule' is not supported by the chapter."
- },
- "fcf8c417f421e98d1f28effd": {
-  "grade": "ok",
-  "why": "Fixed habit; na + accusative and v + locative correct."
- },
- "a3c7fd9e3da0233c63d081c0": {
-  "grade": "doubtful",
-  "why": "Adds a meaning reason: na + accusative 'often means \"for or by that season\", looking ahead', which the chapter does not give."
- }
+	"918e1a49adfbcc7ec8deb02b": {
+		"grade": "ok",
+		"why": "Fixed convention; all four forms and genders correct."
+	},
+	"be2f1c7119802dbef177164c": {
+		"grade": "ok",
+		"why": "Fixed frames; the forms given are correct."
+	},
+	"f0752d1de8cd3fc12041dc35": {
+		"grade": "ok",
+		"why": "Fixed pairing; all four correct."
+	},
+	"8a75fc1592e1d3984f602b69": {
+		"grade": "ok",
+		"why": "Convention to memorize; all four correct."
+	},
+	"324780217b8474a9f24e135b": {
+		"grade": "ok",
+		"why": "Convention; all four correct."
+	},
+	"4d0740ca0fc03c63d24dc17f": {
+		"grade": "wrong",
+		"why": "'jar is masculine' is false; jar is feminine."
+	},
+	"a01527d6482e0487151bb2ef": {
+		"grade": "doubtful",
+		"why": "'Forms like na jari and v jeseni also exist, so it is a habit and not a strict rule' is not supported by the chapter."
+	},
+	"fcf8c417f421e98d1f28effd": {
+		"grade": "ok",
+		"why": "Fixed habit; na + accusative and v + locative correct."
+	},
+	"a3c7fd9e3da0233c63d081c0": {
+		"grade": "doubtful",
+		"why": "Adds a meaning reason: na + accusative 'often means \"for or by that season\", looking ahead', which the chapter does not give."
+	}
 }

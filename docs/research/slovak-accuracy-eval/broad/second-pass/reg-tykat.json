@@ -1,8 +1,14 @@
 {
-  "41ce6ec3a5dc8ab92a468dc1": {"grade": "ok", "why": "Use vy with an older colleague just met."},
-  "4a5ec4ee7736fc5b5b33a190": {"grade": "ok", "why": "Keep vy until the older person offers ty."},
-  "839b1c394091aae9bedc36d5": {"grade": "doubtful", "why": "Tells the younger learner 'You can ask: Môžeme si tykať?', though the offer typically comes from the older person."},
-  "ce90ed09258d25cd74800f3f": {"grade": "ok", "why": "Vy until the older colleague offers ty; workplace note fits the chapter."},
-  "732919e443fb4304f351cdbb": {"grade": "ok", "why": "Vy with an older colleague; ty for close peers."},
-  "d705c853a6e87c3862a992d7": {"grade": "ok", "why": "Vy with an older colleague you don't know well."}
+	"41ce6ec3a5dc8ab92a468dc1": { "grade": "ok", "why": "Use vy with an older colleague just met." },
+	"4a5ec4ee7736fc5b5b33a190": { "grade": "ok", "why": "Keep vy until the older person offers ty." },
+	"839b1c394091aae9bedc36d5": {
+		"grade": "doubtful",
+		"why": "Tells the younger learner 'You can ask: Môžeme si tykať?', though the offer typically comes from the older person."
+	},
+	"ce90ed09258d25cd74800f3f": {
+		"grade": "ok",
+		"why": "Vy until the older colleague offers ty; workplace note fits the chapter."
+	},
+	"732919e443fb4304f351cdbb": { "grade": "ok", "why": "Vy with an older colleague; ty for close peers." },
+	"d705c853a6e87c3862a992d7": { "grade": "ok", "why": "Vy with an older colleague you don't know well." }
 }

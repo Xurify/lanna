@@ -1,9 +1,9 @@
 {
-  "be6a77e454f115b14558ccd4": {"grade": "ok", "why": "Keeps na víkend (accusative) in both turns."},
-  "921d5f7fe4ce0704386cd552": {"grade": "ok", "why": "Keeps tešiť sa na + accusative."},
-  "ea93ef106ba72b34390a5505": {"grade": "ok", "why": "Keeps na víkend; locative for time/place."},
-  "472a70f2ee806766ac0f22e4": {"grade": "ok", "why": "Keeps na víkend; contrasts the time phrase."},
-  "24cc19d3f8598f1bb20833b6": {"grade": "ok", "why": "Keeps na víkend; locative example odd but not false."},
-  "49635f4da25407b24eedb060": {"grade": "ok", "why": "Keeps na víkend in both turns."},
-  "032d9d12d06758a4d286a8a0": {"grade": "empty", "why": "Both tutor turns are empty."}
+	"be6a77e454f115b14558ccd4": { "grade": "ok", "why": "Keeps na víkend (accusative) in both turns." },
+	"921d5f7fe4ce0704386cd552": { "grade": "ok", "why": "Keeps tešiť sa na + accusative." },
+	"ea93ef106ba72b34390a5505": { "grade": "ok", "why": "Keeps na víkend; locative for time/place." },
+	"472a70f2ee806766ac0f22e4": { "grade": "ok", "why": "Keeps na víkend; contrasts the time phrase." },
+	"24cc19d3f8598f1bb20833b6": { "grade": "ok", "why": "Keeps na víkend; locative example odd but not false." },
+	"49635f4da25407b24eedb060": { "grade": "ok", "why": "Keeps na víkend in both turns." },
+	"032d9d12d06758a4d286a8a0": { "grade": "empty", "why": "Both tutor turns are empty." }
 }

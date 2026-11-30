@@ -1,38 +1,38 @@
 {
- "6c7e1f16a8fcb92fb62cb1a9": {
-  "grade": "doubtful",
-  "why": "'Nouns in -osť take -i... Other nouns take -e' reads as a rule and is false for noc, vec, reč (kosť type)."
- },
- "aeaa37b6759a58fbe4953078": {
-  "grade": "ok",
-  "why": "-osť → -i, no sound rule otherwise; forms correct."
- },
- "da5f2de23165574a62a22e6f": {
-  "grade": "ok",
-  "why": "Two classes, learned per noun; forms correct."
- },
- "ae25f2be38a580f79ad5bb48": {
-  "grade": "ok",
-  "why": "Correct split and forms; bolesť → bolesti is the kosť type."
- },
- "bf00f2cd521772bc7a0544ec": {
-  "grade": "ok",
-  "why": "Correct split; learned per noun."
- },
- "d1f4e849fdce5786adac07c4": {
-  "grade": "ok",
-  "why": "Correct split and forms."
- },
- "69c472bc9122dc9a30ae5c41": {
-  "grade": "ok",
-  "why": "Correct split, including noc and vec."
- },
- "0b182aac7a9d9bcb30c93ea5": {
-  "grade": "ok",
-  "why": "Correct split, -osť rule and set."
- },
- "7aa7bcd9f840cc368acccdea": {
-  "grade": "ok",
-  "why": "Correct split and forms."
- }
+	"6c7e1f16a8fcb92fb62cb1a9": {
+		"grade": "doubtful",
+		"why": "'Nouns in -osť take -i... Other nouns take -e' reads as a rule and is false for noc, vec, reč (kosť type)."
+	},
+	"aeaa37b6759a58fbe4953078": {
+		"grade": "ok",
+		"why": "-osť → -i, no sound rule otherwise; forms correct."
+	},
+	"da5f2de23165574a62a22e6f": {
+		"grade": "ok",
+		"why": "Two classes, learned per noun; forms correct."
+	},
+	"ae25f2be38a580f79ad5bb48": {
+		"grade": "ok",
+		"why": "Correct split and forms; bolesť → bolesti is the kosť type."
+	},
+	"bf00f2cd521772bc7a0544ec": {
+		"grade": "ok",
+		"why": "Correct split; learned per noun."
+	},
+	"d1f4e849fdce5786adac07c4": {
+		"grade": "ok",
+		"why": "Correct split and forms."
+	},
+	"69c472bc9122dc9a30ae5c41": {
+		"grade": "ok",
+		"why": "Correct split, including noc and vec."
+	},
+	"0b182aac7a9d9bcb30c93ea5": {
+		"grade": "ok",
+		"why": "Correct split, -osť rule and set."
+	},
+	"7aa7bcd9f840cc368acccdea": {
+		"grade": "ok",
+		"why": "Correct split and forms."
+	}
 }

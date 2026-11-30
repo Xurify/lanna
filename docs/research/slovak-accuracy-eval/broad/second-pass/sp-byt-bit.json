@@ -1,8 +1,20 @@
 {
-  "2f4ef830e9c636fcd11e1a8f": {"grade": "wrong", "why": "Says byť has 'a hard, central vowel close to Russian ы' unlike the i in biť; they sound the same."},
-  "63b66e4c9234178cd1d80c46": {"grade": "wrong", "why": "Says 'the y in byť is ... a little further back than the i in biť ... the vowel is the only difference'."},
-  "5a121b0d6f3303c87dde09c4": {"grade": "ok", "why": "Same sound, spelling differs; meanings correct."},
-  "b29389d06b2071684c64264f": {"grade": "wrong", "why": "Says 'the difference is the vowel ... y sounds more like \"bit\", i more like \"bee\"'."},
-  "43c72caeaeaabe7be7033837": {"grade": "ok", "why": "Same sound, only spelling differs; meanings correct."},
-  "302a499b50a29032f1f6c843": {"grade": "wrong", "why": "Says 'Slovak y is a hard vowel, close to the Russian ы' and they 'differ in one vowel'."}
+	"2f4ef830e9c636fcd11e1a8f": {
+		"grade": "wrong",
+		"why": "Says byť has 'a hard, central vowel close to Russian ы' unlike the i in biť; they sound the same."
+	},
+	"63b66e4c9234178cd1d80c46": {
+		"grade": "wrong",
+		"why": "Says 'the y in byť is ... a little further back than the i in biť ... the vowel is the only difference'."
+	},
+	"5a121b0d6f3303c87dde09c4": { "grade": "ok", "why": "Same sound, spelling differs; meanings correct." },
+	"b29389d06b2071684c64264f": {
+		"grade": "wrong",
+		"why": "Says 'the difference is the vowel ... y sounds more like \"bit\", i more like \"bee\"'."
+	},
+	"43c72caeaeaabe7be7033837": { "grade": "ok", "why": "Same sound, only spelling differs; meanings correct." },
+	"302a499b50a29032f1f6c843": {
+		"grade": "wrong",
+		"why": "Says 'Slovak y is a hard vowel, close to the Russian ы' and they 'differ in one vowel'."
+	}
 }

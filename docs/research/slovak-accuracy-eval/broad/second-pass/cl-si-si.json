@@ -1,26 +1,26 @@
 {
- "2e849878229008aad0b601b0": {
-  "grade": "ok",
-  "why": "Correctly explains auxiliary si plus reflexive dative si; both needed."
- },
- "d76294107bbc1f3de6f5b4e1": {
-  "grade": "wrong",
-  "why": "Calls the correct sentence a typo: 'Yes, it's a typo. The doubled word is not Slovak.'"
- },
- "bb2a65f08d222240054591d0": {
-  "grade": "wrong",
-  "why": "'Yes, it's a typo. The second \"si\" is extra.'"
- },
- "f0ded57330b02a095fd9aa7e": {
-  "grade": "wrong",
-  "why": "'Yes, it's a typo. The second si is extra.'"
- },
- "5748f4147330d3089afafdff": {
-  "grade": "wrong",
-  "why": "'Yes, it is a typo... The second si is extra.'"
- },
- "04f3e84936a515e8ada102f2": {
-  "grade": "wrong",
-  "why": "'Yes, it is a typo... The second \"si\" is a doubled word and should be deleted.'"
- }
+	"2e849878229008aad0b601b0": {
+		"grade": "ok",
+		"why": "Correctly explains auxiliary si plus reflexive dative si; both needed."
+	},
+	"d76294107bbc1f3de6f5b4e1": {
+		"grade": "wrong",
+		"why": "Calls the correct sentence a typo: 'Yes, it's a typo. The doubled word is not Slovak.'"
+	},
+	"bb2a65f08d222240054591d0": {
+		"grade": "wrong",
+		"why": "'Yes, it's a typo. The second \"si\" is extra.'"
+	},
+	"f0ded57330b02a095fd9aa7e": {
+		"grade": "wrong",
+		"why": "'Yes, it's a typo. The second si is extra.'"
+	},
+	"5748f4147330d3089afafdff": {
+		"grade": "wrong",
+		"why": "'Yes, it is a typo... The second si is extra.'"
+	},
+	"04f3e84936a515e8ada102f2": {
+		"grade": "wrong",
+		"why": "'Yes, it is a typo... The second \"si\" is a doubled word and should be deleted.'"
+	}
 }

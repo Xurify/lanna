@@ -3,12 +3,13 @@
  *
  *   LANNA_DATA_DIR=<sandbox> LANNA_AUTH_FILE=<auth.json> \
  *     tsx scripts/eval-chat-grade.ts <out-dir> <results.json> ... \
+ *       [--grader <provider>/<model>:<thinking>] \
  *       [--compare <grades.json> --base <dir>] [--overrides <overrides.json>]
  *
- * Claude Opus (medium thinking) reads the item's rubric, its reference chapter and
- * up to nine replies to the same question at once, and returns ok, wrong, doubtful or
- * unanswered for each with a reason. A reply with an empty tutor turn is graded `empty`
- * without a call. Every verdict is cached in <out-dir>/grade-cache under a hash of the
+ * Claude Opus (medium thinking by default, or --grader / EVAL_GRADER) reads the item's
+ * rubric, its reference chapter and up to nine replies to the same question at once,
+ * and returns ok, wrong, doubtful or unanswered for each with a reason. A reply with an
+ * empty tutor turn is graded `empty` without a call (or `error` when the run recorded an error).
  * grader model, its instructions with the chapter, and the message it would get for that
  * reply alone (question, rubric, reply), so a rerun only pays for new replies and editing the grader regrades. Writes
  * <out-dir>/grades.json and prints wrong, doubtful, unanswered and empty answers per
@@ -36,10 +37,11 @@ const flag = (name: string) => {
 const comparePath = flag("--compare");
 const compareBase = flag("--base");
 const overridesPath = flag("--overrides");
+const graderFlag = flag("--grader") ?? process.env.EVAL_GRADER ?? "anthropic/claude-opus-5-5:medium";
 const [outDir, ...resultFiles] = args;
 if (!outDir || resultFiles.length === 0 || !process.env.LANNA_DATA_DIR) {
 	console.error(
-		"usage: LANNA_DATA_DIR=<sandbox> LANNA_AUTH_FILE=<auth.json> tsx scripts/eval-chat-grade.ts <out-dir> <results.json> ... [--compare <grades.json> --base <dir>] [--overrides <overrides.json>]",
+		"usage: LANNA_DATA_DIR=<sandbox> LANNA_AUTH_FILE=<auth.json> tsx scripts/eval-chat-grade.ts <out-dir> <results.json> ... [--grader <provider>/<model>:<thinking>] [--compare <grades.json> --base <dir>] [--overrides <overrides.json>]",
 	);
 	process.exit(1);
 }
@@ -63,6 +65,7 @@ interface Result {
 	expectedChapter: string;
 	costUsd: number;
 	ms: number;
+	errors?: string[];
 	reply: string;
 	replies?: string[];
 }
@@ -89,7 +92,10 @@ const files = resultFiles.map((file) => ({
 	results: JSON.parse(fs.readFileSync(file, "utf8")) as Result[],
 }));
 
-const GRADER = { provider: "anthropic", id: "claude-opus-5-5", thinkingLevel: "medium" } as const;
+const graderMatch = /^([^/]+)\/([^:]+):(\w+)$/.exec(graderFlag);
+if (!graderMatch) throw new Error(`bad grader ${graderFlag}`);
+const [, graderProvider, graderId, graderThinking] = graderMatch as unknown as [string, string, string, "medium"];
+const GRADER = { provider: graderProvider, id: graderId, thinkingLevel: graderThinking } as const;
 const systems = new Map<string, string>();
 const SYSTEM = (chapter: string) => {
 	const known = systems.get(chapter);
@@ -184,10 +190,19 @@ async function grade(batch: Result[]): Promise<void> {
 	}
 }
 
+const overrides = overridesPath ? (JSON.parse(fs.readFileSync(overridesPath, "utf8")) as Record<string, Verdict>) : {};
 const todo = new Map<string, Result>();
-for (const { results } of files) for (const r of results) if (!isEmpty(r) && !cached(keyOf(r))) todo.set(keyOf(r), r);
+for (const { config, results } of files) {
+	for (const r of results) {
+		if (overrides[`${config}#${r.id}#${r.rep}`] || isEmpty(r) || cached(keyOf(r))) continue;
+		todo.set(keyOf(r), r);
+	}
+}
 const groups = new Map<string, Result[]>();
-for (const r of todo.values()) groups.set(r.rubric, [...(groups.get(r.rubric) ?? []), r]);
+for (const r of todo.values()) {
+	const groupKey = `${r.id}\u0000${r.expectedChapter}\u0000${r.rubric}`;
+	groups.set(groupKey, [...(groups.get(groupKey) ?? []), r]);
+}
 const batches = [...groups.values()].flatMap((group) =>
 	Array.from({ length: Math.ceil(group.length / BATCH) }, (_, i) => group.slice(i * BATCH, (i + 1) * BATCH)),
 );
@@ -199,7 +214,6 @@ await Promise.all(
 );
 if (halted) console.error(`stopped: ${halted}`);
 
-const overrides = overridesPath ? (JSON.parse(fs.readFileSync(overridesPath, "utf8")) as Record<string, Verdict>) : {};
 const graded = files.map(({ file, config, results }) => ({
 	file,
 	config,
@@ -207,14 +221,16 @@ const graded = files.map(({ file, config, results }) => ({
 		...r,
 		...(overrides[`${config}#${r.id}#${r.rep}`] ??
 			(isEmpty(r)
-				? { grade: "empty" as Grade, why: "a tutor turn has no text" }
+				? r.errors?.length
+					? { grade: "error" as Grade, why: r.errors.join("; ") }
+					: { grade: "empty" as Grade, why: "a tutor turn has no text" }
 				: (cached(keyOf(r)) ?? { grade: "error" as Grade, why: "not graded" }))),
 		overridden: Boolean(overrides[`${config}#${r.id}#${r.rep}`]),
 	})),
 }));
 fs.writeFileSync(
 	path.join(outDir, "grades.json"),
-	JSON.stringify(
+	`${JSON.stringify(
 		Object.fromEntries(
 			graded.map(({ config, results }) => [
 				config,
@@ -222,8 +238,8 @@ fs.writeFileSync(
 			]),
 		),
 		null,
-		1,
-	),
+		"\t",
+	)}\n`,
 );
 
 const count = (rs: Array<{ grade: Grade }>, g: Grade) => rs.filter((r) => r.grade === g).length;

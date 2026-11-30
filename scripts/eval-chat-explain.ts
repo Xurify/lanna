@@ -33,6 +33,8 @@ if (!outDir || configArgs.length === 0 || !process.env.LANNA_DATA_DIR) {
 const { initAuthEnv } = await import("../src/server/keys.ts");
 const { piEngineForSpec } = await import("../src/agent/models.ts");
 const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
+const { slovakLookup } = await import("../src/agent/lexicon.ts");
+const { checkerNote, checkSlovak } = await import("../src/core/slovak-check.ts");
 initAuthEnv();
 
 const SKILL_DIR = path.join(ROOT, ".claude/skills/slovak-language");
@@ -90,7 +92,11 @@ for (const config of configArgs) {
 	const ask = async ({ item, rep }: (typeof runs)[number]) => {
 		const agent = createChatAgent(
 			{ answers: { record: () => {} } },
-			{ engine: piEngineForSpec({ provider, id, thinkingLevel }), appContent: VARIANTS[variant] },
+			{
+				engine: piEngineForSpec({ provider, id, thinkingLevel }),
+				noteLearnerText: (text) => checkerNote(checkSlovak(text, slovakLookup() ?? undefined)),
+				appContent: VARIANTS[variant],
+			},
 		);
 		const tools: string[] = [];
 		const chapters: string[] = [];
@@ -172,7 +178,10 @@ for (const config of configArgs) {
 		}),
 	);
 	const results = [first, ...rest];
-	fs.writeFileSync(path.join(outDir, `${config.replace(/[/:]/g, "_")}.json`), JSON.stringify(results, null, 1));
+	fs.writeFileSync(
+		path.join(outDir, `${config.replace(/[/:]/g, "_")}.json`),
+		`${JSON.stringify(results, null, "\t")}\n`,
+	);
 	const sum = (f: (r: (typeof results)[number]) => number) => results.reduce((a, r) => a + f(r), 0);
 	const read = results.filter((r) => r.chapters.length > 0).length;
 	const rightChapter = results.filter((r) => r.chapters.includes(r.expectedChapter)).length;
