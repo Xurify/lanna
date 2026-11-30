@@ -43,3 +43,11 @@ test("the real reference ranks the passage whose heading names the case first", 
 	const text = referencePassages("locative v parku v dome");
 	assert.match(text.split("\n\n")[1] ?? "", /^\[nouns · Locative singular/u);
 });
+
+test("noisy weak-scoring tail passages are filtered out for verb valency questions", () => {
+	const text = referencePassages(
+		"why do I say verím ti for I trust you and verím v Boha for I believe in God? why does ti change the case",
+	);
+	assert.match(text.split("\n\n")[1] ?? "", /^\[valency-and-prepositions · /u);
+	assert.doesNotMatch(text, /\[orthography-and-punctuation · 2\. `i\/í` or `y\/ý`\]/u);
+});

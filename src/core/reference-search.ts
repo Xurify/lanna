@@ -1,9 +1,3 @@
-/**
- * Find the passages of the Slovak reference that speak to one question, across
- * every chapter, so the tutor reads the rule itself instead of a chapter that
- * may not cover it.
- */
-
 export type ReferencePassage = { chapter: string; heading: string; text: string; score: number };
 
 const IGNORED = new Set(
@@ -12,10 +6,10 @@ const IGNORED = new Set(
 	),
 );
 const STEM = 5;
+const MIN_SCORE_RATIO = 0.45;
 
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** Case endings are mostly vowels: pošta, poštu, pošty and pošte share "post". */
 function stem(word: string): string {
 	const bare = word.replace(/[aeiouy]+$/u, "");
 	const kept = bare.length >= 3 ? bare : word;
@@ -63,27 +57,34 @@ export function referenceBlocks(chapters: Record<string, string>): Block[] {
 	return blocks;
 }
 
-/** The best passages for the query, or none when no passage shares enough of it. */
 export function searchReference(blocks: Block[], query: string, limit = 6, maxChars = 3500): ReferencePassage[] {
 	const wanted = [...stems(query)];
 	if (wanted.length === 0) return [];
-	const df = new Map(wanted.map((s) => [s, blocks.filter((b) => b.stems.has(s)).length]));
-	const weight = (s: string) => Math.log((blocks.length + 1) / ((df.get(s) ?? 0) + 1));
+	const documentFrequency = new Map(
+		wanted.map((wantedStem) => [wantedStem, blocks.filter((block) => block.stems.has(wantedStem)).length]),
+	);
+	const weight = (wantedStem: string) => Math.log((blocks.length + 1) / ((documentFrequency.get(wantedStem) ?? 0) + 1));
 	const needed = wanted.length >= 3 ? 2 : 1;
 	const scored = blocks
 		.map((block) => {
-			const hits = wanted.filter((s) => block.stems.has(s));
+			const hits = wanted.filter((wantedStem) => block.stems.has(wantedStem));
 			return {
 				block,
 				hits: hits.length,
-				score: hits.reduce((n, s) => n + weight(s) * (block.headingStems.has(s) ? 2 : 1), 0),
+				score: hits.reduce(
+					(total, wantedStem) => total + weight(wantedStem) * (block.headingStems.has(wantedStem) ? 2 : 1),
+					0,
+				),
 			};
 		})
-		.filter((r) => r.hits >= needed)
-		.sort((a, b) => b.score - a.score);
+		.filter((candidate) => candidate.hits >= needed)
+		.sort((left, right) => right.score - left.score);
+	const topScore = scored[0]?.score ?? 0;
+	const minScore = topScore * MIN_SCORE_RATIO;
+	const filtered = scored.filter((candidate) => candidate.score >= minScore);
 	const out: ReferencePassage[] = [];
 	let chars = 0;
-	for (const { block, score } of scored) {
+	for (const { block, score } of filtered) {
 		if (out.length >= limit) break;
 		if (chars + block.text.length > maxChars) continue;
 		out.push({ chapter: block.chapter, heading: block.heading, text: block.text, score });

@@ -4,8 +4,10 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { explanationContextFor } from "../src/agent/explanation-bank.ts";
+import { slovakLookup } from "../src/agent/lexicon.ts";
 import { isExplanationQuestion } from "../src/core/explain-question.ts";
 import { explanationNote, matchExplanations, parseExplanationBank } from "../src/core/explanation-bank.ts";
+import { checkSlovak, ownReplyNote } from "../src/core/slovak-check.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const shipped = parseExplanationBank(fs.readFileSync(path.join(ROOT, "curriculum/slovak/explanations.md"), "utf8"));
@@ -20,35 +22,66 @@ describe("isExplanationQuestion", () => {
 			"Prečo je to nie je a nie neje?",
 			"Is it tri hodiny or tri hodín?",
 			"What is the genitive plural of žena?",
+			"Explain why it is v parku and not v dome",
+			"Can you explain again why it's v parku and not v parke?",
+			"Explain demonstratives with examples",
 		])
 			assert.ok(isExplanationQuestion(question), question);
 	});
 
-	it("leaves greetings, translations and app notes alone", () => {
+	it("leaves greetings, translations, follow-ups and app notes alone", () => {
 		for (const question of [
 			"Ahoj!",
 			"Ďakujem, to je všetko.",
 			"Translate 'I am hungry'",
 			"[practice result] 3 of 4",
 			"ok",
+			"Explain it another way",
+			"Explain that simpler",
+			"Explain again",
+			"Can you explain that again?",
+			"Simpler",
+			"I don't get it",
+			"I don't understand",
 		])
 			assert.ok(!isExplanationQuestion(question), question);
 	});
 });
 
 describe("the explanation bank", () => {
-	it("parses the shipped file, every entry with words to match and the chapters it was checked against", () => {
+	it("parses the shipped file with clean learner-facing formatting and checked Slovak", () => {
 		assert.ok(shipped.length >= 30);
 		assert.equal(new Set(shipped.map((entry) => entry.id)).size, shipped.length);
+		const lookup = slovakLookup() ?? undefined;
 		for (const entry of shipped) {
-			assert.ok(entry.asked.length > 0, entry.id);
-			assert.ok(entry.checked.length > 0, entry.id);
-			assert.ok(entry.body.length > 80, entry.id);
+			assert.ok(entry.topic.length > 10, `${entry.id} topic`);
+			assert.ok(entry.asked.length > 0, `${entry.id} asked`);
+			assert.ok(entry.checked.length > 0, `${entry.id} checked`);
+			assert.ok(entry.body.length > 80, `${entry.id} body`);
+			assert.doesNotMatch(entry.body, /do not say:/iu, `${entry.id} still has Do not say:`);
+			assert.doesNotMatch(entry.body, /```text/iu, `${entry.id} still has a raw text fence`);
+
+			const spans = [...entry.body.matchAll(/`say:\s*([^`]+)`/gu)].map((match) => match[1]!);
+			for (const span of spans) {
+				assert.ok(!span.includes("*"), `${entry.id} say span has starred wrong form: ${span}`);
+				assert.ok(!span.trim().startsWith("-"), `${entry.id} say span starts with bare dash: ${span}`);
+				assert.deepEqual(checkSlovak(span, lookup).issues, [], `${entry.id} say span issue: ${span}`);
+			}
+
+			for (const sentence of entry.body.split(/(?<=[.!?])\s+|\n+/u)) {
+				const nonMetaIssues = checkSlovak(sentence, lookup).issues.filter(
+					(issue) => issue.rule !== "vocalized-preposition" && issue.fix,
+				);
+				if (nonMetaIssues.length > 0) {
+					assert.equal(ownReplyNote(sentence, "", lookup), null, `${entry.id} uncontrasted slip: ${sentence}`);
+				}
+			}
 		}
 	});
 
-	it("refuses an entry without an Asked: or Checked: line", () => {
-		assert.throws(() => parseExplanationBank("## x\nAsked: a\n\nbody"), /Checked/);
+	it("refuses an entry without a Topic:, Asked: or Checked: line", () => {
+		assert.throws(() => parseExplanationBank("## x\nAsked: a\nChecked: c\n\nbody"), /Topic:/);
+		assert.throws(() => parseExplanationBank("## x\nTopic: t\nAsked: a\n\nbody"), /Checked:/);
 	});
 
 	it("matches the entry on the question's topic first", () => {
@@ -59,7 +92,7 @@ describe("the explanation bank", () => {
 	});
 
 	it("matches whole words only", () => {
-		const bank = parseExplanationBank("## ten\nAsked: ten\nChecked: x\n\nbody");
+		const bank = parseExplanationBank("## ten\nTopic: x\nAsked: ten\nChecked: x\n\nbody");
 		assert.deepEqual(matchExplanations(bank, "Why tento?"), []);
 		assert.equal(matchExplanations(bank, "Why ten?").length, 1);
 	});
@@ -71,6 +104,7 @@ describe("the explanation bank", () => {
 			/^\[Checked explanations for this question\][\s\S]*### locative-endings/,
 		);
 	});
+
 	it("does not hijack unrelated questions on generic single words", () => {
 		assert.deepEqual(ids("why is it nezabudni si kľúče but nezatváraj okno?"), []);
 		assert.deepEqual(ids("why do I write ticho (quiet) with an i after the t but ten (that) with an e?"), []);

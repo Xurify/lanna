@@ -1,7 +1,15 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { activeProfile } from "../../../config.ts";
+import { resolveExplainTurn, type ExplainTurnDecision } from "../../agent/explain-turn.ts";
+import { routerEngineFor } from "../../agent/explanation-router.ts";
+import { learnerExplanationLanguages } from "../../agent/learner-profile.ts";
 import { providerEventNote } from "../../agent/provider-events.ts";
-import type { LannaMessage } from "../../core/chat-messages.ts";
+import { splitAttachedPdfs } from "../../core/attached-pdf.ts";
+import { questionOpen } from "../../core/chat-answers.ts";
+import { userFacingTextOf, type LannaMessage } from "../../core/chat-messages.ts";
 import { ChatInputError, inputAppends, type TurnInput } from "../../core/input-events.ts";
+import { projectView } from "../../core/view.ts";
+import { providerKeyPresent } from "../keys.ts";
 import { reconcileUserSteers, registerLiveAgent, unregisterLiveAgent } from "../steers.ts";
 import { stores } from "../stores.ts";
 import { buildTurnAgent, withSlovakEvidence, type AgentFactory } from "./agent.ts";
@@ -27,6 +35,19 @@ function settlementErrorText(error: unknown): string {
 
 function updateFlushOverride(): { updateFlushMs?: number } {
 	return process.env.LANNA_UPDATE_FLUSH_MS ? { updateFlushMs: Number(process.env.LANNA_UPDATE_FLUSH_MS) } : {};
+}
+
+const ROUTER_TIMEOUT_MS = 6000;
+
+function recentContextFor(messages: readonly LannaMessage[]): string {
+	return messages
+		.filter((message) => message.role === "user" || message.role === "assistant")
+		.slice(-2)
+		.flatMap((message) => {
+			const text = userFacingTextOf(message.content).join("\n").trim();
+			return text ? [`${message.role}: ${text.slice(0, 200)}`] : [];
+		})
+		.join("\n");
 }
 
 function recordFirstAssistantUsage(
@@ -97,8 +118,39 @@ export async function runTurn(chatId: string, input: TurnInput, buildAgent?: Age
 	const usage = createTurnUsage();
 	const settling = { chatId, baseCount: merged.length, usage, modelId: modelIdOf(turn.engine) };
 	try {
+		const latestUserText = input.type === "text" ? input.text : undefined;
+		let explainDecision: ExplainTurnDecision | undefined;
+		if (!buildAgent && latestUserText && activeProfile() === "slovak") {
+			const draft = splitAttachedPdfs(latestUserText);
+			const hasAttachment = draft.pdfs.length > 0 || draft.images.length > 0;
+			const openQuestion = questionOpen(projectView(turn.record.messages));
+			const priorAssistantTexts = turn.record.messages
+				.filter((message) => message.role === "assistant")
+				.flatMap((message) => userFacingTextOf(message.content));
+			explainDecision = await resolveExplainTurn({
+				profile: activeProfile(),
+				question: latestUserText,
+				routerEngine: routerEngineFor(turn.settings, turn.engine, providerKeyPresent),
+				explanationLanguages: learnerExplanationLanguages(),
+				priorAssistantTexts,
+				recentContext: recentContextFor(turn.record.messages),
+				openQuestion,
+				hasAttachment,
+				signal: AbortSignal.timeout(ROUTER_TIMEOUT_MS),
+				onUsage: usage.collect,
+			});
+		}
 		const agent = buildTurnAgent(
-			{ chatId, kind: turn.record.kind, engine: turn.engine, messages: merged, usage, settings: turn.settings },
+			{
+				chatId,
+				kind: turn.record.kind,
+				engine: turn.engine,
+				messages: merged,
+				usage,
+				settings: turn.settings,
+				explainDecision,
+				explainQuestionText: latestUserText,
+			},
 			buildAgent,
 		);
 		// pi-agent-core drains the steering queue synchronously when the loop starts, so the agent is registered before runPiTurn.
