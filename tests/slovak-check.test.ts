@@ -80,11 +80,33 @@ describe("the Slovak checker", () => {
 		assert.deepEqual(rules("Počúvam Dvořáka."), [], "a Czech name is not a Czech word");
 	});
 
-	it("flags budem with a perfective infinitive, also after a clitic, but not a modal in between", () => {
+	it("flags budem with a perfective infinitive or ísť, also after a clitic, but not a modal in between", () => {
 		assert.deepEqual(rules("Zajtra budem napísať list."), ["budem-perfective"]);
 		assert.deepEqual(rules("Budem to urobiť zajtra."), ["budem-perfective"]);
+		assert.deepEqual(rules("Budem ísť do Bratislavy."), ["budem-ist"]);
+		assert.equal(checkSlovak("Budem ísť do Bratislavy.").issues[0]?.fix, "Pôjdem");
 		assert.deepEqual(rules("Budem musieť urobiť úlohu."), []);
 		assert.deepEqual(rules("Zajtra budem písať list."), []);
+		assert.deepEqual(rules("Zajtra pôjdem do Bratislavy."), []);
+	});
+
+	it("flags Czech jedná sa o while leaving standard jednať alone", () => {
+		assert.deepEqual(rules("Jedná sa o problém."), ["bohemism"]);
+		assert.equal(checkSlovak("Jedná sa o problém.").issues[0]?.fix, "Ide o");
+		assert.equal(checkSlovak("Včera jednalo sa o čas.").issues[0]?.fix, "išlo o");
+		assert.deepEqual(rules("Jednali sme o cene."), []);
+		assert.deepEqual(rules("Ide o problém."), []);
+	});
+
+	it("flags clause-initial past auxiliaries while leaving present Som tu and nouns alone", () => {
+		assert.deepEqual(rules("Som ho videl včera."), ["clitic-order"]);
+		assert.equal(checkSlovak("Som ho videl včera.").issues[0]?.fix, "Videl som ho");
+		assert.equal(checkSlovak("Som bol doma.").issues[0]?.fix, "Bol som");
+		assert.equal(checkSlovak("Check my sentence: Som ho videl.").issues[0]?.fix, "Videl som ho");
+		assert.equal(checkSlovak("Can I say Som ho videl včera?").issues[0]?.fix, "Videl som ho");
+		for (const ok of ["Som tu.", "Som si istý.", "Si si istý, že chceš skončiť?", "Som nula."]) {
+			assert.deepEqual(rules(ok), [], ok);
+		}
 	});
 
 	it("leaves bude alone: its infinitive can be the subject, or follow modal dať sa", () => {
@@ -224,6 +246,20 @@ describe("the Slovak checker", () => {
 			["dve sestry"],
 		);
 		assert.deepEqual(checkSlovak("Mám dva psy.", real).issues, []);
+		assert.equal(checkSlovak("Jedná sa o problém.", real).issues[0]?.rule, "bohemism");
+	});
+
+	it("keeps hľadať and nájsť separate in the dictionary and warns on jednať", async () => {
+		const { formatEntry, loadLexicon } = await import("../src/agent/lexicon.ts");
+		const lexicon = loadLexicon("slovak")!;
+		const hladat = lexicon.bySlug.get("hladat")!;
+		const najst = lexicon.bySlug.get("najst")!;
+		const jednat = lexicon.bySlug.get("jednat")!;
+		assert.ok(!hladat.related.includes("najst"));
+		assert.ok(!najst.related.includes("hladat"));
+		assert.ok(!formatEntry(hladat).includes("Našiel som knihu."));
+		assert.ok(!formatEntry(najst).includes("Hľadám knihu."));
+		assert.match(formatEntry(jednat), /jedná sa o/i);
 	});
 
 	it("wants a plural past form beside sme, and leaves nouns in -l alone", async () => {

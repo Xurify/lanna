@@ -11,15 +11,18 @@
  * adds one rule: read the chapter before any grammar explanation; `skill` adds
  * the slovak-language skill's SKILL.md, and `skillall` that and every reference chapter. Writes
  * one JSON file per config (reply, tools, chapters read, tokens, cost,
- * time) and prints a summary. A person grades each reply against the
- * item's rubric (or grade-chat-claims.ts does). EVAL_REPS asks every question that many
- * times; EVAL_SET=<name> reads chat-explain-<name>.json (heldout, fresh, unseen).
- * Note variants add text to the learner's message the way the server does:
- * `passages` the reference passages for an explanation question, `bank` the
- * checked explanations (curriculum/slovak/explanations.md), and `context` the
- * server's exact helper (bank when matched, passages fallback otherwise); join variants with `+`.
+ * time) and prints a summary. scripts/eval-chat-grade.ts or scripts/grade-chat-claims.ts
+ * grades each reply against the item's rubric. EVAL_REPS asks every question that
+ * many times; EVAL_SET=<name> reads chat-explain-<name>.json (heldout, fresh,
+ * unseen, broad). An item with `turns` in place of `question` sends them in order
+ * to one chat and records each turn's reply. Note variants add text to the
+ * learner's message the way the server does: `passages` the reference passages
+ * for an explanation question, `bank` the checked explanations
+ * (curriculum/slovak/explanations.md), and `context` the server's exact helper
+ * (bank when matched, passages fallback otherwise); join variants with `+`.
+ * `routed` runs `resolveExplainTurn` (verbatim delivery + `xhigh` unmatched boost).
  */
-import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
+import type { AgentMessage, ThinkingLevel } from "@earendil-works/pi-agent-core";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +41,7 @@ const { initAuthEnv } = await import("../src/server/keys.ts");
 const { engineForExplainDecision, resolveExplainTurn } = await import("../src/agent/explain-turn.ts");
 const { piEngineForSpec, withThinkingLevel } = await import("../src/agent/models.ts");
 const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
+const { slovakLookup } = await import("../src/agent/lexicon.ts");
 const { checkSlovak, checkerNote, ownReplyNote } = await import("../src/core/slovak-check.ts");
 const { referencePassages } = await import("../src/agent/tools/language.ts");
 const { checkedExplanationsFor, explanationContextFor, referencePassagesFor } =
@@ -74,7 +78,14 @@ const allItems = (
 			"utf8",
 		),
 	) as {
-		items: Array<{ id: string; question: string; rubric: string; ref: string }>;
+		items: Array<{
+			id: string;
+			category?: string;
+			question?: string;
+			turns?: string[];
+			rubric: string;
+			ref: string;
+		}>;
 	}
 ).items;
 const onlyIds = process.env.EVAL_ONLY
@@ -86,6 +97,7 @@ const onlyIds = process.env.EVAL_ONLY
 	: null;
 const items = onlyIds ? allItems.filter((item) => onlyIds.has(item.id)) : allItems;
 const REPS = Math.max(1, Number(process.env.EVAL_REPS ?? 1));
+const CONCURRENCY = Math.max(1, Number(process.env.EVAL_CONCURRENCY ?? 16));
 
 interface Usage {
 	input?: number;
@@ -115,8 +127,9 @@ for (const config of configArgs) {
 	const routed = variants.includes("routed");
 	const variant = variants.find((name) => name in VARIANTS) ?? "";
 	const extraNotes = variants.flatMap((name) => (NOTE_VARIANTS[name] ? [NOTE_VARIANTS[name]] : []));
+	const lookup = slovakLookup() ?? undefined;
 	const learnerNote = (text: string) =>
-		[checkerNote(checkSlovak(text)), ...extraNotes.map((note) => note(text))].filter(Boolean).join("\n\n") || null;
+		[checkerNote(checkSlovak(text, lookup)), ...extraNotes.map((note) => note(text))].filter(Boolean).join("\n\n") || null;
 	const runs = items.flatMap((item) => Array.from({ length: REPS }, (_, rep) => ({ item, rep })));
 	const baseEngine = piEngineForSpec({ provider, id, thinkingLevel: thinkingLevel as ThinkingLevel });
 	const routerEngine = withThinkingLevel(baseEngine, "off");
@@ -125,84 +138,121 @@ for (const config of configArgs) {
 		let input = 0;
 		let output = 0;
 		let cost = 0;
-		let explainDecision: ExplainTurnDecision | undefined;
-		if (routed) {
-			explainDecision = await resolveExplainTurn({
-				profile: "slovak",
-				question: item.question,
-				routerEngine,
-				onUsage: (stepUsage) => {
-					input += (stepUsage.input ?? 0) + (stepUsage.cacheRead ?? 0) + (stepUsage.cacheWrite ?? 0);
-					output += stepUsage.output ?? 0;
-					cost += stepUsage.cost?.total ?? 0;
-				},
-			});
-		}
-		const turnEngine = explainDecision ? engineForExplainDecision(baseEngine, explainDecision) : baseEngine;
-		const turnNote = (text: string) => {
-			if (!routed) return learnerNote(text);
-			return (
-				[checkerNote(checkSlovak(text)), explainDecision?.kind === "guided" ? explainDecision.note : null]
-					.filter(Boolean)
-					.join("\n\n") || null
-			);
-		};
-		const agent = createChatAgent(
-			{ answers: { record: () => {} } },
-			{
-				engine: turnEngine,
-				appContent: VARIANTS[variant],
-				noteLearnerText: turnNote,
-				checkReply: explainDecision?.kind === "verbatim" ? undefined : ownReplyNote,
-			},
-		);
 		const tools: string[] = [];
 		const chapters: string[] = [];
 		const queries: string[] = [];
-		agent.subscribe((event) => {
-			if (event.type === "tool_execution_start") {
-				tools.push(event.toolName);
-				if (event.toolName === "slovak_reference") {
-					const { topic, query } = event.args as { topic?: string; query?: string };
-					if (topic) chapters.push(topic);
-					if (query) {
-						queries.push(query);
-						for (const [, found] of referencePassages(query).matchAll(/^\[(.+?) · /gmu)) chapters.push(found!);
+		const errors: string[] = [];
+		const turns = item.turns ?? [item.question ?? ""];
+		const replies: string[] = [];
+		const routes: Array<{ id: string | null; exact: boolean; kind: string }> = [];
+		let history: AgentMessage[] = [];
+		const priorAssistantTexts: string[] = [];
+		const recentLines: string[] = [];
+
+		for (const turn of turns) {
+			let explainDecision: ExplainTurnDecision | undefined;
+			if (routed) {
+				explainDecision = await resolveExplainTurn({
+					profile: "slovak",
+					question: turn,
+					routerEngine,
+					priorAssistantTexts,
+					recentContext: recentLines.slice(-2).join("\n") || undefined,
+					onUsage: (stepUsage) => {
+						input += (stepUsage.input ?? 0) + (stepUsage.cacheRead ?? 0) + (stepUsage.cacheWrite ?? 0);
+						output += stepUsage.output ?? 0;
+						cost += stepUsage.cost?.total ?? 0;
+					},
+				});
+				routes.push(
+					explainDecision.kind === "verbatim"
+						? { id: explainDecision.entry.id, exact: true, kind: "verbatim" }
+						: explainDecision.kind === "guided"
+							? { id: explainDecision.entry?.id ?? null, exact: false, kind: "guided" }
+							: { id: null, exact: false, kind: "normal" },
+				);
+			}
+			const turnEngine = explainDecision ? engineForExplainDecision(baseEngine, explainDecision) : baseEngine;
+			const turnNote = (text: string) => {
+				if (!routed) return learnerNote(text);
+				const explanation =
+					explainDecision?.kind === "guided" && text === turn
+						? explainDecision.note
+						: explanationContextFor(text);
+				return [checkerNote(checkSlovak(text, lookup)), explanation].filter(Boolean).join("\n\n") || null;
+			};
+			const agent = createChatAgent(
+				{ answers: { record: () => {} } },
+				{
+					engine: turnEngine,
+					messages: history,
+					appContent: VARIANTS[variant],
+					noteLearnerText: turnNote,
+					checkReply:
+						explainDecision?.kind === "verbatim"
+							? undefined
+							: (replyText, learnerText) => ownReplyNote(replyText, learnerText, lookup),
+				},
+			);
+			agent.subscribe((event) => {
+				if (event.type === "tool_execution_start") {
+					tools.push(event.toolName);
+					if (event.toolName === "slovak_reference") {
+						const { topic, query } = event.args as { topic?: string; query?: string };
+						if (topic) chapters.push(topic);
+						if (query) {
+							queries.push(query);
+							for (const [, found] of referencePassages(query).matchAll(/^\[(.+?) · /gmu)) chapters.push(found!);
+						}
 					}
 				}
+				if (event.type === "message_end" && event.message.role === "assistant") {
+					const usage = (event.message as { usage?: Usage }).usage;
+					input += (usage?.input ?? 0) + (usage?.cacheRead ?? 0) + (usage?.cacheWrite ?? 0);
+					output += usage?.output ?? 0;
+					cost += usage?.cost?.total ?? 0;
+					const messageError = (event.message as { errorMessage?: string }).errorMessage;
+					if (messageError) errors.push(messageError.slice(0, 200));
+				}
+			});
+			const before = agent.state.messages.length;
+			try {
+				await agent.prompt({ role: "user", content: turn, timestamp: Date.now() });
+			} catch (error) {
+				errors.push((error instanceof Error ? error.message : String(error)).slice(0, 200));
+				break;
 			}
-			if (event.type === "message_end" && event.message.role === "assistant") {
-				const usage = (event.message as { usage?: Usage }).usage;
-				input += (usage?.input ?? 0) + (usage?.cacheRead ?? 0) + (usage?.cacheWrite ?? 0);
-				output += usage?.output ?? 0;
-				cost += usage?.cost?.total ?? 0;
-			}
-		});
-		await agent.prompt({ role: "user", content: item.question, timestamp: Date.now() });
-		const reply = agent.state.messages
-			.filter((msg) => msg.role === "assistant")
-			.flatMap((msg) =>
-				((msg as { content: Array<{ type: string; text?: string }> }).content ?? [])
-					.filter((c) => c.type === "text")
-					.map((c) => c.text ?? ""),
-			)
-			.join("\n\n");
+			const replyText = agent.state.messages
+				.slice(before)
+				.filter((msg) => msg.role === "assistant")
+				.flatMap((msg) =>
+					((msg as { content: Array<{ type: string; text?: string }> }).content ?? [])
+						.filter((c) => c.type === "text")
+						.map((c) => c.text ?? ""),
+				)
+				.join("\n\n");
+			replies.push(replyText);
+			history = agent.state.messages;
+			if (replyText) priorAssistantTexts.push(replyText);
+			if (turn.trim()) recentLines.push(`user: ${turn.slice(0, 200)}`);
+			if (replyText.trim()) recentLines.push(`assistant: ${replyText.slice(0, 200)}`);
+		}
+		while (replies.length < turns.length) replies.push("");
+		const reply =
+			turns.length === 1
+				? replies[0]!
+				: replies.map((text, n) => `[Turn ${n + 1}] Learner: ${turns[n]}\n\nTutor: ${text}`).join("\n\n");
+		const firstRoute = routes[0];
 		return {
 			id: item.id,
+			category: item.category,
 			rep,
-			question: item.question,
+			question: turns.join(" / "),
+			turns,
+			replies,
 			rubric: item.rubric,
 			expectedChapter: item.ref,
-			...(explainDecision
-				? {
-						route:
-							explainDecision.kind === "verbatim"
-								? { id: explainDecision.entry.id, exact: true, kind: "verbatim" }
-								: explainDecision.kind === "guided"
-									? { id: explainDecision.entry?.id ?? null, exact: false, kind: "guided" }
-									: { id: null, exact: false, kind: "normal" },
-					}
-				: {}),
+			...(firstRoute ? { route: firstRoute, ...(routes.length > 1 ? { routes } : {}) } : {}),
 			chapters: [...new Set(chapters)],
 			queries,
 			tools,
@@ -210,13 +260,27 @@ for (const config of configArgs) {
 			outputTokens: output,
 			costUsd: cost,
 			ms: Date.now() - started,
+			errors,
 			reply,
 		};
 	};
 	// The first answer writes the prompt cache; the rest read it, as later turns of a real chat do.
 	const first = await ask(runs[0]!);
-	const results = [first, ...(await Promise.all(runs.slice(1).map(ask)))];
-	fs.writeFileSync(path.join(outDir, `${config.replace(/[/:]/g, "_")}.json`), JSON.stringify(results, null, 1));
+	const rest: Awaited<ReturnType<typeof ask>>[] = [];
+	let next = 1;
+	await Promise.all(
+		Array.from({ length: CONCURRENCY }, async () => {
+			while (next < runs.length) {
+				const i = next++;
+				rest[i - 1] = await ask(runs[i]!);
+			}
+		}),
+	);
+	const results = [first, ...rest];
+	fs.writeFileSync(
+		path.join(outDir, `${config.replace(/[/:]/g, "_")}.json`),
+		`${JSON.stringify(results, null, "\t")}\n`,
+	);
 	const sum = (f: (r: (typeof results)[number]) => number) => results.reduce((a, r) => a + f(r), 0);
 	const read = results.filter((r) => r.chapters.length > 0).length;
 	const searched = results.filter((r) => r.queries.length > 0).length;

@@ -73,7 +73,7 @@ const checkSlovakTool: AgentTool<typeof checkInput> = {
 	name: "check_slovak",
 	label: "check_slovak",
 	description:
-		"Check Slovak against the rules a program can verify for certain: so/zo/ku/vo before the sounds that need them, bezo/odo/predo/so before mňa and mnou and ku/vo before mne, ma/ťa (not mi/ti) after baví, zaujíma, mrzí, dvoje/troje with plural-only nouns like dvere, \"nie je\", no Czech letters, budem with a perfective infinitive, a plural past form beside sme (čítali sme), dva/dve/dvaja against the noun's gender. Also says when a sentence is a curated dictionary example, which is correct Slovak. Run it before you mark a learner's sentence wrong and before you give a correction. A clean result does not prove a sentence right.",
+		'Check Slovak against the rules a program can verify for certain: so/zo/ku/vo before the sounds that need them, bezo/odo/predo/so before mňa and mnou and ku/vo before mne, ma/ťa (not mi/ti) after baví, zaujíma, mrzí, dvoje/troje with plural-only nouns like dvere, "nie je", no Czech letters, budem with a perfective infinitive or "budem ísť", Czech "jedná sa o", a plural past form beside sme (čítali sme), dva/dve/dvaja against the noun\'s gender, and clitic order. Also says when a sentence is a curated dictionary example, which is correct Slovak. Run it before you mark a learner\'s sentence wrong and before you give a correction. A clean result does not prove a sentence right.',
 	parameters: checkInput,
 	executionMode: "sequential",
 	execute: serverExecute("check_slovak", checkInput, async ({ text }) => {

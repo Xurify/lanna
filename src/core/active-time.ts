@@ -27,7 +27,8 @@ export type TimedActivity =
 	| "speak"
 	| "writing"
 	| "reread"
-	| "fast";
+	| "fast"
+	| "ear-gym";
 
 export const TIMED_ACTIVITIES: readonly TimedActivity[] = [
 	"lesson",
@@ -42,6 +43,7 @@ export const TIMED_ACTIVITIES: readonly TimedActivity[] = [
 	"writing",
 	"reread",
 	"fast",
+	"ear-gym",
 ];
 
 export function isTimedActivity(v: unknown): v is TimedActivity {
@@ -65,6 +67,7 @@ export const ACTIVITY_CAP_MIN: Record<TimedActivity, number> = {
 	writing: 20,
 	reread: 10,
 	fast: 10,
+	"ear-gym": 20,
 };
 
 /** What a day's ledger holds (src/store/progress.ts DayRecord). */
