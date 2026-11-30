@@ -129,7 +129,8 @@ for (const config of configArgs) {
 	const extraNotes = variants.flatMap((name) => (NOTE_VARIANTS[name] ? [NOTE_VARIANTS[name]] : []));
 	const lookup = slovakLookup() ?? undefined;
 	const learnerNote = (text: string) =>
-		[checkerNote(checkSlovak(text, lookup)), ...extraNotes.map((note) => note(text))].filter(Boolean).join("\n\n") || null;
+		[checkerNote(checkSlovak(text, lookup)), ...extraNotes.map((note) => note(text))].filter(Boolean).join("\n\n") ||
+		null;
 	const runs = items.flatMap((item) => Array.from({ length: REPS }, (_, rep) => ({ item, rep })));
 	const baseEngine = piEngineForSpec({ provider, id, thinkingLevel: thinkingLevel as ThinkingLevel });
 	const routerEngine = withThinkingLevel(baseEngine, "off");
@@ -176,9 +177,7 @@ for (const config of configArgs) {
 			const turnNote = (text: string) => {
 				if (!routed) return learnerNote(text);
 				const explanation =
-					explainDecision?.kind === "guided" && text === turn
-						? explainDecision.note
-						: explanationContextFor(text);
+					explainDecision?.kind === "guided" && text === turn ? explainDecision.note : explanationContextFor(text);
 				return [checkerNote(checkSlovak(text, lookup)), explanation].filter(Boolean).join("\n\n") || null;
 			};
 			const agent = createChatAgent(

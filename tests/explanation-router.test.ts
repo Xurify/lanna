@@ -6,8 +6,8 @@ import { explanationBank } from "../src/agent/explanation-bank.ts";
 import { routeExplanationQuestion } from "../src/agent/explanation-router.ts";
 import { verbatimEngine } from "../src/agent/models.ts";
 import { createChatAgent } from "../src/agent/teacher-agent.ts";
-import { canDeliverVerbatim, parseRouterOutput } from "../src/core/explanation-router.ts";
-import { findExplanationById } from "../src/core/explanation-bank.ts";
+import { canDeliverVerbatim, parseRouterOutput, routerSystemPrompt } from "../src/core/explanation-router.ts";
+import { BANK_INTRO, findExplanationById, PARTIAL_BANK_INTRO } from "../src/core/explanation-bank.ts";
 import { runPiTurn } from "../src/server/turn/stream.ts";
 
 const shipped = explanationBank("slovak");
@@ -92,6 +92,7 @@ describe("routeExplanationQuestion and resolveExplainTurn", () => {
 		const faux = createFauxCore({});
 		faux.setResponses([
 			() => fauxAssistantMessage([fauxText('{"id":"past-tense","exact":false}')]),
+			() => fauxAssistantMessage([fauxText('{"id":"locative-endings","exact":true}')]),
 			() => fauxAssistantMessage([fauxText('{"id":null,"exact":false}')]),
 		]);
 		const fauxEngine = { model: faux.getModel(), streamFn: faux.streamSimple };
@@ -105,8 +106,22 @@ describe("routeExplanationQuestion and resolveExplainTurn", () => {
 		if (partial.kind === "guided") {
 			assert.equal(partial.unmatched, true);
 			assert.equal(partial.entry?.id, "past-tense");
+			assert.ok(partial.note?.includes(PARTIAL_BANK_INTRO));
+			assert.ok(!partial.note?.includes(BANK_INTRO));
 			assert.ok(partial.note?.includes("### past-tense"));
 			assert.ok(partial.note?.includes("[Reference passages for this question]"));
+		}
+
+		const nonEnglishExact = await resolveExplainTurn({
+			profile: "slovak",
+			question: "Why is it v parku but v dome?",
+			routerEngine: fauxEngine,
+			explanationLanguages: ["et"],
+		});
+		assert.equal(nonEnglishExact.kind, "guided");
+		if (nonEnglishExact.kind === "guided") {
+			assert.equal(nonEnglishExact.unmatched, false);
+			assert.ok(nonEnglishExact.note?.includes(BANK_INTRO));
 		}
 
 		const missed = await resolveExplainTurn({
@@ -120,6 +135,15 @@ describe("routeExplanationQuestion and resolveExplainTurn", () => {
 			assert.equal(missed.entry, null);
 			assert.ok(missed.note?.includes("valency-and-prepositions"));
 		}
+	});
+
+	it("instructs the router never to return exact on examples, checks, pushbacks, or loose category matches", () => {
+		const prompt = routerSystemPrompt(shipped);
+		assert.match(prompt, /example sentences/i);
+		assert.match(prompt, /pushing back/i);
+		assert.match(prompt, /broad category word/i);
+		assert.match(prompt, /aspect\/word pair/i);
+		assert.match(prompt, /most specific catalog entry/i);
 	});
 
 	it("falls back safely without verbatim delivery when the router call errors", async () => {

@@ -6,7 +6,14 @@ import { fileURLToPath } from "node:url";
 import { explanationContextFor } from "../src/agent/explanation-bank.ts";
 import { slovakLookup } from "../src/agent/lexicon.ts";
 import { isExplanationQuestion } from "../src/core/explain-question.ts";
-import { explanationNote, matchExplanations, parseExplanationBank } from "../src/core/explanation-bank.ts";
+import {
+	BANK_INTRO,
+	explanationNote,
+	explanationNoteForEntries,
+	matchExplanations,
+	PARTIAL_BANK_INTRO,
+	parseExplanationBank,
+} from "../src/core/explanation-bank.ts";
 import { checkSlovak, ownReplyNote } from "../src/core/slovak-check.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -25,6 +32,7 @@ describe("isExplanationQuestion", () => {
 			"Explain why it is v parku and not v dome",
 			"Can you explain again why it's v parku and not v parke?",
 			"Explain demonstratives with examples",
+			"How can I tell from the word that deň is masculine but jeseň is feminine?",
 		])
 			assert.ok(isExplanationQuestion(question), question);
 	});
@@ -103,6 +111,15 @@ describe("the explanation bank", () => {
 			explanationNote(shipped, "Why v parku?") ?? "",
 			/^\[Checked explanations for this question\][\s\S]*### locative-endings/,
 		);
+	});
+
+	it("marks partial entry notes with the partial-match warning instead of the full checked banner", () => {
+		const entry = shipped.find((item) => item.id === "past-tense")!;
+		const partialNote = explanationNoteForEntries([entry], { partial: true }) ?? "";
+		const fullNote = explanationNoteForEntries([entry]) ?? "";
+		assert.ok(partialNote.startsWith(PARTIAL_BANK_INTRO));
+		assert.ok(!partialNote.startsWith(BANK_INTRO));
+		assert.ok(fullNote.startsWith(BANK_INTRO));
 	});
 
 	it("does not hijack unrelated questions on generic single words", () => {

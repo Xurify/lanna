@@ -61,7 +61,7 @@ export async function resolveExplainTurn(options: {
 		return { kind: "verbatim", entry: entry!, replyText: entry!.body };
 	}
 	const referencePassages = referencePassagesFor(options.question);
-	const bankNote = entry ? explanationNoteForEntries([entry]) : null;
+	const bankNote = entry ? explanationNoteForEntries([entry], { partial: !route.exact }) : null;
 	const note = [bankNote, referencePassages].filter(Boolean).join("\n\n") || null;
 	return {
 		kind: "guided",
