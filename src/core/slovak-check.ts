@@ -21,7 +21,15 @@
  */
 
 interface SlovakIssue {
-	rule: "vocalized-preposition" | "nie-je" | "czech-letter" | "budem-perfective" | "numeral-gender" | "clitic-order";
+	rule:
+		| "vocalized-preposition"
+		| "nie-je"
+		| "czech-letter"
+		| "budem-perfective"
+		| "budem-ist"
+		| "bohemism"
+		| "numeral-gender"
+		| "clitic-order";
 	/** The text as written. */
 	found: string;
 	/** What standard Slovak writes instead, when there is one answer. */
@@ -100,6 +108,12 @@ const DATIVE_BEFORE_REFLEXIVE = /(?<!\p{L})(mi|ti|mu)\s+(sa)(?!\p{L})|(?<!\p{L})
 /** Ja, ty, my or vy opens the clause, so the auxiliary stands second, before the past form. */
 const AUXILIARY_AFTER_PAST = /(?<!\p{L})(ja|ty|my|vy)\s+(\p{L}{2,}l[aoi]?)\s+(som|si|sme|ste)(?!\p{L})/giu;
 
+/** Past auxiliaries never open a declarative clause; "Som tu" has no l-participle and stays valid. */
+const CLAUSE_INITIAL_AUX =
+	/(?:(?:^|[.!?]\s+|:\s+)([Ss](?:om|i|me|te))|(?<=\s)(Som|Si|Sme|Ste))\s+((?:(?:sa|si|ho|mu|mi|ti|to|ju|ich|ma|ťa|nám|vám|im|jej)\s+)*)(\p{L}{2,}l[aoi]?)(?!\p{L})/gu;
+
+const JEDNA_SA_O = /(?<!\p{L})(jedn(?:ať|ám|áš|á|áme|áte|ajú|al[aoi]?))\s+sa\s+o(?!\p{L})/giu;
+
 const GENDERS = new Set(["feminine", "neuter", "masculine-animate", "masculine-inanimate"]);
 
 const WORD = /[\p{L}]+/gu;
@@ -146,13 +160,37 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 		// The infinitive right after budem, or after its clitics: "budem musieť urobiť" is right.
 		let j = i + 1;
 		while (j < lower.length && CLITICS.has(lower[j]!)) j++;
-		const inf = PERFECTIVE.has(lower[j] ?? "") ? lower[j]! : null;
-		if (inf)
+		const next = lower[j] ?? "";
+		if (next === "ísť") {
+			issues.push({
+				rule: "budem-ist",
+				found: j === i + 1 ? `${words[i]} ${words[j]}` : `${words[i]} … ${words[j]}`,
+				fix: lower[i] === "budem" ? capitalized("pôjdem", words[i]!) : undefined,
+				why: `The future of "ísť" uses po- ("pôjdem, pôjdeš…"), not "${words[i]} ísť".`,
+			});
+		} else if (PERFECTIVE.has(next)) {
 			issues.push({
 				rule: "budem-perfective",
-				found: `${words[i]} … ${inf}`,
-				why: `"${words[i]}" takes an imperfective infinitive; "${inf}" is perfective, so its present form already means the future.`,
+				found: `${words[i]} … ${next}`,
+				why: `"${words[i]}" takes an imperfective infinitive; "${next}" is perfective, so its present form already means the future.`,
 			});
+		}
+	}
+
+	for (const m of clean.matchAll(JEDNA_SA_O)) {
+		const verb = m[1]!;
+		const lowerVerb = verb.toLocaleLowerCase("sk");
+		const replacement = lowerVerb === "jedná" ? "ide o" : lowerVerb === "jednalo" ? "išlo o" : "ísť o";
+		const fix =
+			lowerVerb === "jedná" || lowerVerb === "jednalo" || lowerVerb === "jednať"
+				? capitalized(replacement, verb)
+				: undefined;
+		issues.push({
+			rule: "bohemism",
+			found: m[0],
+			...(fix ? { fix } : {}),
+			why: '"jednať sa o" is a Czech form (bohemism); standard Slovak says "ide o" (past "išlo o").',
+		});
 	}
 
 	for (const m of clean.matchAll(DATIVE_BEFORE_REFLEXIVE)) {
@@ -173,6 +211,21 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 			fix: `${m[1]} ${m[3]} ${m[2]}`,
 			why: `"${m[3]}" stands second in its clause, right after "${m[1]}": "ja som čítal" or "čítal som", never "ja čítal som".`,
 		});
+
+	for (const m of clean.matchAll(CLAUSE_INITIAL_AUX)) {
+		const aux = (m[1] ?? m[2])!;
+		const clitics = m[3]!.trim();
+		const part = m[4]!;
+		const lowerPart = part.toLocaleLowerCase("sk");
+		if (lowerPart === "nula" || (!clitics && lookup?.genders(lowerPart).length)) continue;
+		const found = clitics ? `${aux} ${clitics} ${part}` : `${aux} ${part}`;
+		issues.push({
+			rule: "clitic-order",
+			found,
+			fix: `${capitalized(part, aux)} ${aux.toLocaleLowerCase("sk")}${clitics ? ` ${clitics}` : ""}`,
+			why: `"${aux}" is an unstressed clitic and stands second after the first stressed constituent, never opening a statement.`,
+		});
+	}
 
 	if (lookup) {
 		for (let i = 0; i < words.length; i++) {

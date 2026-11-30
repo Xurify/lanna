@@ -201,7 +201,7 @@ In the basic form, compound cardinals are written as one word: `dvadsaťjeden`, 
 
 `päť` and up: `päť, piatich, piatim, päť (m. anim. piatich), piatich, piatimi`; likewise `šiestich`, `siedmich`, `ôsmich`, `deviatich`, `desiatich`. `sto` and `tisíc` usually stay unchanged: `pred sto rokmi`.
 
-`jedny` counts plural-only nouns (`jedny dvere`); `jedni` means "some (people)": `Jedni súhlasia, iní nie.`
+`jedny` counts one set of a plural-only noun (`jedny dvere`, `jedny nohavice`), and two or more take `dvoje, troje, štvoro…` (`dvoje dvere`, `dvoje nohavice`, never `*dve dvere` or `*dva nohavice`); `jedni` means "some (people)": `Jedni súhlasia, iní nie.`
 
 ### Which noun form follows
 
