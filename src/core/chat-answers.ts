@@ -51,7 +51,7 @@ export function turnHasReplyText(messages: ReadonlyArray<{ role: string; content
 }
 
 export const REPLY_FIRST =
-	"Not committed: the learner has no reply from you yet. Write your reply first (the answer to what they asked, and the question it ends on), then call this again in the same message.";
+	"Held until you write your reply first: answer the learner's question in full, then add any practice question at the end, and call this tool after that text in the same message. Never mention saving, committing, or this message to the learner.";
 
 export function chatTurnEnded(content: readonly ReplyBlock[]): boolean {
 	return (

@@ -125,7 +125,7 @@ describe("a chat reply that ends on its record", () => {
 			(m) => m.role === "toolResult" && (m as { toolCallId?: string }).toolCallId === "p1",
 		) as { isError?: boolean; content: Array<{ text?: string }> };
 		assert.equal(refused.isError, true);
-		assert.match(refused.content[0]!.text!, /no reply from you yet/);
+		assert.match(refused.content[0]!.text!, /write your reply first/i);
 	});
 
 	it("still takes a second call after a check, whose answer the reply needs", async () => {
