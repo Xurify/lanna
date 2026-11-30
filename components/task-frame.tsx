@@ -276,6 +276,7 @@ export function TaskEnd({
 	actions,
 	hint,
 	wide = false,
+	animate = true,
 	label = "Your result",
 	testId,
 }: {
@@ -283,6 +284,7 @@ export function TaskEnd({
 	actions: React.ReactNode;
 	hint?: React.ReactNode;
 	wide?: boolean;
+	animate?: boolean;
 	label?: string;
 	testId?: string;
 }) {
@@ -305,7 +307,7 @@ export function TaskEnd({
 				className="flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
 				data-testid={testId}
 			>
-				<div className={cn(column, "q-rise my-auto pb-12 pt-16")}>{children}</div>
+				<div className={cn(column, animate && "q-rise", "my-auto pb-12 pt-16")}>{children}</div>
 			</div>
 			<Dock>
 				<div className={cn(column, "flex min-h-20 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4")}>

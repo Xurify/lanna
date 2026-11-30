@@ -496,13 +496,19 @@ function Meter({ level }: { level: number }) {
 	const lit = Math.round(level * cells);
 	return (
 		<div className="flex h-6 items-center gap-0.5" aria-label="Microphone level" data-testid="self-talk-meter">
-			{Array.from({ length: cells }, (_, index) => (
-				<span
-					key={index}
-					className={cn("w-1.5 rounded-sm transition-[height] duration-75", index < lit ? "bg-teal" : "bg-accent")}
-					style={{ height: `${6 + (index < lit ? 14 * Math.min(1, (index + 1) / cells + 0.3) : 0)}px` }}
-				/>
-			))}
+			{Array.from({ length: cells }, (_, index) => {
+				const scale = index < lit ? 0.3 + 0.7 * Math.min(1, (index + 1) / cells + 0.3) : 0.3;
+				return (
+					<span
+						key={index}
+						className={cn(
+							"h-5 w-1.5 origin-center rounded-sm transition-transform duration-75 ease-out",
+							index < lit ? "bg-teal" : "bg-accent",
+						)}
+						style={{ transform: `scaleY(${scale})` }}
+					/>
+				);
+			})}
 		</div>
 	);
 }
@@ -531,6 +537,7 @@ function EndScreen({
 		<TaskFrame>
 			<TaskEnd
 				testId="self-talk-end"
+				animate={false}
 				hint={<EnterHint>{outcome.pass === 1 ? "for tighter second pass" : "for Today"}</EnterHint>}
 				actions={
 					<>

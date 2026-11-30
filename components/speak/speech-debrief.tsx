@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { CheckIcon, PlayIcon, PlusIcon, SquareIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { foldDiacritics, type FlowSummary, type PassDelta, type SpeechDebrief, type SpeechRepair } from "@/src/core";
@@ -139,7 +139,7 @@ function FlowTimeline({ flow, audioUrl }: { flow: FlowSummary; audioUrl?: string
 				)}
 			</div>
 			<div
-				className="flex h-[22px] items-center gap-0.5 rounded-md bg-well p-[3px]"
+				className="debrief-flow-reveal flex h-[22px] items-center gap-0.5 rounded-md bg-well p-[3px]"
 				aria-label="Voice activity timeline"
 				data-testid="debrief-flow-bar"
 			>
@@ -219,7 +219,7 @@ function RepairItem({ repair, lang }: { repair: SpeechRepair; lang?: string }) {
 					className={cn(SECONDARY, SMALL, "ml-auto shrink-0 self-center")}
 					data-testid="debrief-enqueue"
 				>
-					{saved ? <CheckIcon className="size-3.5 text-teal" /> : <PlusIcon className="size-3.5" />}
+					{saved ? <CheckIcon className="lanna-pop size-3.5 text-teal" /> : <PlusIcon className="size-3.5" />}
 					<CapLabel>{saved ? "In Review" : "Review"}</CapLabel>
 				</button>
 			)}
@@ -251,32 +251,38 @@ export function SpeechDebriefView({
 
 	return (
 		<div>
-			<p className="q-date flex items-center gap-1.5">
-				<QIcon name="speak" className="text-teal" />
-				<span>{eyebrow}</span>
-			</p>
-			<div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-3">
-				<h1 className="font-ui text-[30px] leading-[1.15] font-semibold tracking-[-0.028em] tabular-nums text-foreground">
-					{heard && wpm > 0 ? (
-						<>
-							{wpm} words a minute{" "}
-							<span className="text-[19px] font-[450] tracking-[-0.012em] text-ink-3">
-								· {clockOf(activeSec)} out loud
-							</span>
-						</>
-					) : (
-						`${clockOf(activeSec)} said out loud`
+			<div className="debrief-wave" style={{ "--delay": "0ms", "--rise": "8px" } as CSSProperties}>
+				<p className="q-date flex items-center gap-1.5">
+					<QIcon name="speak" className="text-teal" />
+					<span>{eyebrow}</span>
+				</p>
+				<div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-3">
+					<h1 className="font-ui text-[30px] leading-[1.15] font-semibold tracking-[-0.028em] tabular-nums text-foreground">
+						{heard && wpm > 0 ? (
+							<>
+								{wpm} words a minute{" "}
+								<span className="text-[19px] font-[450] tracking-[-0.012em] text-ink-3">
+									· {clockOf(activeSec)} out loud
+								</span>
+							</>
+						) : (
+							`${clockOf(activeSec)} said out loud`
+						)}
+					</h1>
+					{xp > 0 && (
+						<span className="lanna-fade rounded-[7px] bg-teal-wash px-2.5 py-1 font-ui text-[13.5px] font-semibold tabular-nums text-teal-2">
+							+{xp} XP
+						</span>
 					)}
-				</h1>
-				{xp > 0 && (
-					<span className="rounded-[7px] bg-teal-wash px-2.5 py-1 font-ui text-[13.5px] font-semibold tabular-nums text-teal-2">
-						+{xp} XP
-					</span>
-				)}
+				</div>
 			</div>
 
 			{delta && (
-				<div className="mt-3 flex flex-wrap gap-2" data-testid="debrief-pass-delta">
+				<div
+					className="debrief-wave mt-3 flex flex-wrap gap-2"
+					style={{ "--delay": "30ms", "--rise": "4px" } as CSSProperties}
+					data-testid="debrief-pass-delta"
+				>
 					{delta.wpmDelta !== 0 && (
 						<DeltaPill
 							label={`${delta.wpmDelta > 0 ? "+" : ""}${delta.wpmDelta} wpm vs pass 1`}
@@ -304,7 +310,11 @@ export function SpeechDebriefView({
 				</div>
 			)}
 
-			<section className="q-card mt-5 overflow-hidden" aria-label="Speaking summary">
+			<section
+				className="q-card debrief-wave mt-5 overflow-hidden"
+				style={{ "--delay": "55ms", "--rise": "6px" } as CSSProperties}
+				aria-label="Speaking summary"
+			>
 				{flow && flow.totalMs > 0 && <FlowTimeline flow={flow} audioUrl={audioUrl} />}
 				<div
 					className={cn(
@@ -360,7 +370,11 @@ export function SpeechDebriefView({
 			)}
 
 			{debrief && debrief.repairs.length > 0 && (
-				<section className="mt-6" data-testid="debrief-repairs">
+				<section
+					className="debrief-wave mt-6"
+					style={{ "--delay": "100ms", "--rise": "5px" } as CSSProperties}
+					data-testid="debrief-repairs"
+				>
 					<h2 className="q-sh">
 						{debrief.repairs.length === 1 ? "One thing to clean up next pass" : "Things to clean up next pass"}
 					</h2>
@@ -373,7 +387,11 @@ export function SpeechDebriefView({
 			)}
 
 			{debrief?.rescue && (
-				<section className="mt-6" data-testid="debrief-rescue">
+				<section
+					className="debrief-wave mt-6"
+					style={{ "--delay": "115ms", "--rise": "5px" } as CSSProperties}
+					data-testid="debrief-rescue"
+				>
 					<h2 className="q-sh">
 						One way to land &ldquo;{debrief.rescue.word}&rdquo; <small>for pass 2</small>
 					</h2>
@@ -389,7 +407,7 @@ export function SpeechDebriefView({
 			)}
 
 			{heard && (
-				<section className="mt-6">
+				<section className="debrief-wave mt-6" style={{ "--delay": "130ms", "--rise": "0px" } as CSSProperties}>
 					<h2 className="q-sh">What the app heard {hitCount > 0 && <small>target words shaded</small>}</h2>
 					<p className="font-prose text-[16px] leading-[1.7] text-ink-2" lang={lang} data-testid={transcriptTestId}>
 						{renderHighlightedTranscript(transcript, targets, lang)}

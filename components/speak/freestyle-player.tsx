@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
 	ArrowRightIcon,
 	CheckIcon,
@@ -75,6 +76,8 @@ const SAMPLE_INTERVAL_MS = 100;
 const VOICE_ACTIVE_LEVEL = 0.22;
 const LONGEST_TAKE_MS = 240_000;
 const STALL_REVEAL_MS = 2500;
+const EASE_OUT_BEZIER = [0.23, 1, 0.32, 1] as const;
+const CARD_WAVE_DELAYS = [0, 35, 60, 80] as const;
 
 function clockOf(seconds: number): string {
 	const safe = Math.max(0, Math.round(seconds));
@@ -88,7 +91,9 @@ function shortGloss(gloss: string): string {
 export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 	const lang = useActiveLanguage();
 	const router = useRouter();
+	const reduceMotion = useReducedMotion();
 	const [plan, setPlan] = useState<FreestylePlan>(initial);
+	const [deckVersion, setDeckVersion] = useState<number>(0);
 	const [stage, setStage] = useState<FreestyleStageId>(initial.stage);
 	const [rhymePairs, setRhymePairs] = useState<boolean>(initial.rhymePairs);
 	const [pulseOn, setPulseOn] = useState<boolean>(false);
@@ -102,7 +107,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 	const [elapsedMs, setElapsedMs] = useState<number>(0);
 	const [liveFlow, setLiveFlow] = useState<FlowSummary | null>(null);
 	const [silentMs, setSilentMs] = useState<number>(0);
-	const [level, setLevel] = useState<number>(0);
+	const [voiceActive, setVoiceActive] = useState<boolean>(false);
 	const [listening, setListening] = useState<boolean>(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -111,6 +116,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 
 	const recorderRef = useRef<Recorder | null>(null);
 	const pulseRef = useRef<BeatPulse | null>(null);
+	const haloRef = useRef<HTMLSpanElement | null>(null);
 	const samplesRef = useRef<FlowSample[]>([]);
 	const startedAtRef = useRef<number>(0);
 	const lastVoiceAtRef = useRef<number>(0);
@@ -124,6 +130,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 	const config = stageConfig(stage);
 	const effectiveBpm = config.bpm ? (pass === 2 ? Math.round(config.bpm * 1.15) : config.bpm) : null;
 	const activeBarMs = barDurationMs(config.bpm, pass);
+	const activeBeatMs = activeBarMs ? Math.round(activeBarMs / 4) : 833;
 	const totalBars = plan.bars.length;
 	const targetSec = activeBarMs
 		? Math.round((activeBarMs * Math.max(1, totalBars)) / 1000)
@@ -175,6 +182,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const fresh = (await response.json()) as FreestylePlan;
 			setPlan(fresh);
+			setDeckVersion((version) => version + 1);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 		} finally {
@@ -250,6 +258,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 				samplesRef.current.push({ atMs: elapsed, active });
 				setElapsedMs(elapsed);
 				setSilentMs(now - lastVoiceAtRef.current);
+				setVoiceActive(active);
 				if (samplesRef.current.length % 4 === 0) {
 					setLiveFlow(analyzeSpeechFlow(samplesRef.current, elapsed));
 				}
@@ -264,7 +273,9 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 				await recorder.start({
 					onLevel: (nextLevel) => {
 						levelRef.current = nextLevel;
-						setLevel(nextLevel);
+						if (haloRef.current) {
+							haloRef.current.style.transform = `scale(${1 + nextLevel * 0.45})`;
+						}
 					},
 					maxMs: LONGEST_TAKE_MS,
 					onAutoStop: () => void finishRef.current(),
@@ -283,7 +294,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 		recorderRef.current?.cancel();
 		recorderRef.current = null;
 		setListening(false);
-		setLevel(0);
+		setVoiceActive(false);
 		setPhase("setup");
 	}, [stopTimers]);
 
@@ -305,7 +316,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 		const recorder = recorderRef.current;
 		recorderRef.current = null;
 		setListening(false);
-		setLevel(0);
+		setVoiceActive(false);
 		setPhase("saving");
 
 		let transcript = "";
@@ -453,6 +464,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 			<TaskFrame>
 				<TaskEnd
 					testId="freestyle-debrief"
+					animate={false}
 					hint={<EnterHint>{outcome.pass === 1 ? "for tighter second pass" : "for Today"}</EnterHint>}
 					actions={
 						<>
@@ -593,115 +605,135 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 									: "Say any short phrase ending with the highlighted word, then press Space for the next bar."}
 							</p>
 
-							<ol className="mt-6 flex flex-col gap-2.5" aria-label="Target word bars" data-testid="freestyle-bars">
-								{visibleBars.map((bar, offset) => {
-									const actualIndex = visibleStart + offset;
-									const isPast = actualIndex < barIndex;
-									const isCurrent = actualIndex === barIndex;
-									return (
-										<li
-											key={`${bar.slug}-${actualIndex}`}
-											className={cn(
-												"grid grid-cols-[20px_minmax(0,1fr)_minmax(160px,220px)] items-center gap-3 transition-opacity",
-												isPast && "opacity-55",
-												!isPast && !isCurrent && "opacity-75",
-											)}
-											data-testid={isCurrent ? "freestyle-bar-active" : undefined}
-										>
-											<span
-												className={cn(
-													"text-right font-ui text-xs font-[550] tabular-nums",
-													isCurrent ? "text-teal-2" : "text-ink-4",
-												)}
+							<ol
+								className="relative mt-6 flex flex-col gap-2.5"
+								aria-label="Target word bars"
+								data-testid="freestyle-bars"
+							>
+								<AnimatePresence mode="popLayout" initial={false}>
+									{visibleBars.map((bar, offset) => {
+										const actualIndex = visibleStart + offset;
+										const isPast = actualIndex < barIndex;
+										const isCurrent = actualIndex === barIndex;
+										const isBeatFour = isCurrent && config.bpm !== null && beatInBar === 3;
+										return (
+											<motion.li
+												key={`${bar.slug}-${actualIndex}`}
+												layout={reduceMotion ? false : "position"}
+												initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+												animate={{ opacity: isPast ? 0.55 : isCurrent ? 1 : 0.78, y: 0 }}
+												exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+												transition={{ duration: 0.2, ease: EASE_OUT_BEZIER }}
+												className="grid grid-cols-[20px_minmax(0,1fr)_minmax(160px,220px)] items-center gap-3"
+												data-testid={isCurrent ? "freestyle-bar-active" : undefined}
 											>
-												{actualIndex + 1}
-											</span>
-
-											<div className="grid grid-cols-3 items-center gap-2 px-1" aria-hidden="true">
-												{[0, 1, 2].map((beat) => {
-													const passedBeat = isPast || (isCurrent && config.bpm !== null && beatInBar > beat);
-													const nowBeat = isCurrent && config.bpm !== null && beatInBar === beat;
-													return (
-														<div key={beat} className="flex items-center gap-2">
-															<span
-																className={cn(
-																	"size-2.5 shrink-0 rounded-full transition-colors",
-																	nowBeat
-																		? "bg-teal ring-4 ring-[var(--q-teal-wash)]"
-																		: passedBeat
-																			? "bg-teal"
-																			: "bg-well-2",
-																)}
-															/>
-															<span
-																className={cn(
-																	"h-[2px] flex-1 rounded-full transition-colors",
-																	passedBeat ? "bg-teal-line" : "bg-well-2",
-																)}
-															/>
-														</div>
-													);
-												})}
-											</div>
-
-											<div
-												className={cn(
-													"flex h-[50px] items-center justify-between gap-2 rounded-[10px] px-3.5 transition-colors",
-													isPast && "bg-teal-wash text-teal-2 shadow-[inset_0_0_0_1px_var(--q-teal-line)]",
-													isCurrent &&
-														(beatInBar === 3 && config.bpm !== null
-															? "bg-teal text-[var(--q-on-teal)]"
-															: "bg-card text-foreground shadow-[0_0_0_1.5px_var(--q-teal),0_4px_12px_-6px_rgb(var(--q-shadow-rgb)/0.16)]"),
-													!isPast && !isCurrent && "bg-well text-ink-2 shadow-[inset_0_0_0_1px_var(--q-line)]",
-												)}
-											>
-												<span
-													className="shrink-0 font-prose text-[18px] font-semibold tracking-[-0.015em]"
-													lang={lang?.code}
-												>
-													{bar.lemma}
-												</span>
 												<span
 													className={cn(
-														"inline-flex min-w-0 items-center gap-1 font-prose text-xs",
-														isCurrent && beatInBar === 3 && config.bpm !== null
-															? "text-[var(--q-on-teal)]/85"
-															: isPast
-																? "text-teal-2"
-																: "text-ink-3",
+														"text-right font-ui text-xs font-[550] tabular-nums transition-colors duration-[160ms]",
+														isCurrent ? "text-teal-2" : "text-ink-4",
 													)}
 												>
-													<span className="truncate">{shortGloss(bar.gloss)}</span>
-													{isPast && <CheckIcon className="size-3.5 shrink-0" />}
+													{actualIndex + 1}
 												</span>
-											</div>
-										</li>
-									);
-								})}
+
+												<div className="grid grid-cols-3 items-center gap-2 px-1" aria-hidden="true">
+													{[0, 1, 2].map((beat) => {
+														const passedBeat = isPast || (isCurrent && config.bpm !== null && beatInBar > beat);
+														const nowBeat = isCurrent && config.bpm !== null && beatInBar === beat;
+														return (
+															<div key={beat} className="flex items-center gap-2">
+																<span
+																	key={nowBeat ? `tick-${actualIndex}-${beat}` : `idle-${beat}`}
+																	className={cn(
+																		"size-2.5 shrink-0 rounded-full transition-colors duration-[160ms]",
+																		nowBeat
+																			? "freestyle-beat-tick bg-teal ring-4 ring-[var(--q-teal-wash)]"
+																			: passedBeat
+																				? "bg-teal"
+																				: "bg-well-2",
+																	)}
+																/>
+																<span className="relative h-[2px] flex-1 overflow-hidden rounded-full bg-well-2">
+																	{passedBeat && <span className="absolute inset-0 rounded-full bg-teal-line" />}
+																	{nowBeat && (
+																		<span
+																			key={`sweep-${actualIndex}-${beat}`}
+																			className="freestyle-beat-sweep absolute inset-0 rounded-full bg-teal"
+																			style={{ "--beat-ms": `${activeBeatMs}ms` } as CSSProperties}
+																		/>
+																	)}
+																</span>
+															</div>
+														);
+													})}
+												</div>
+
+												<div
+													key={isBeatFour ? `land-${actualIndex}` : `tile-${actualIndex}`}
+													className={cn(
+														"flex h-[50px] items-center justify-between gap-2 rounded-[10px] px-3.5 transition-colors duration-[160ms]",
+														isPast && "bg-teal-wash text-teal-2 shadow-[inset_0_0_0_1px_var(--q-teal-line)]",
+														isCurrent &&
+															(isBeatFour
+																? "freestyle-land bg-teal text-[var(--q-on-teal)]"
+																: "bg-card text-foreground shadow-[0_0_0_1.5px_var(--q-teal),0_4px_12px_-6px_rgb(var(--q-shadow-rgb)/0.16)]"),
+														!isPast && !isCurrent && "bg-well text-ink-2 shadow-[inset_0_0_0_1px_var(--q-line)]",
+													)}
+												>
+													<span
+														className="shrink-0 font-prose text-[18px] font-semibold tracking-[-0.015em]"
+														lang={lang?.code}
+													>
+														{bar.lemma}
+													</span>
+													<span
+														className={cn(
+															"inline-flex min-w-0 items-center gap-1 font-prose text-xs",
+															isBeatFour ? "text-[var(--q-on-teal)]/85" : isPast ? "text-teal-2" : "text-ink-3",
+														)}
+													>
+														<span className="truncate">{shortGloss(bar.gloss)}</span>
+														{isPast && <CheckIcon className="size-3.5 shrink-0" />}
+													</span>
+												</div>
+											</motion.li>
+										);
+									})}
+								</AnimatePresence>
 							</ol>
 
-							{showOpeners && (
-								<div className="mt-7" data-testid="freestyle-openers">
-									<h2 className="q-sh">
-										Bridge openers <small>grab one to keep moving</small>
-									</h2>
-									<div className="flex flex-wrap gap-2">
-										{plan.openers.map((opener) => (
-											<button
-												key={opener.text}
-												type="button"
-												onClick={() => void speak(opener.text.replace(/…/g, "").trim()).catch(() => {})}
-												className="lanna-press inline-flex items-baseline gap-1.5 rounded-lg bg-well px-3 py-1.5 text-left transition-colors hover:bg-well-2"
-											>
-												<span className="font-prose text-[14.5px] font-medium text-foreground" lang={lang?.code}>
-													{opener.text}
-												</span>
-												<span className="font-prose text-xs text-ink-3">{opener.en}</span>
-											</button>
-										))}
-									</div>
-								</div>
-							)}
+							<AnimatePresence initial={false}>
+								{showOpeners && (
+									<motion.div
+										key="freestyle-openers"
+										initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+										animate={{ opacity: 1, y: 0 }}
+										exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+										transition={{ duration: 0.18, ease: EASE_OUT_BEZIER }}
+										className="mt-7"
+										data-testid="freestyle-openers"
+									>
+										<h2 className="q-sh">
+											Bridge openers <small>grab one to keep moving</small>
+										</h2>
+										<div className="flex flex-wrap gap-2">
+											{plan.openers.map((opener) => (
+												<button
+													key={opener.text}
+													type="button"
+													onClick={() => void speak(opener.text.replace(/…/g, "").trim()).catch(() => {})}
+													className="lanna-press inline-flex items-baseline gap-1.5 rounded-lg bg-well px-3 py-1.5 text-left transition-colors hover:bg-well-2"
+												>
+													<span className="font-prose text-[14.5px] font-medium text-foreground" lang={lang?.code}>
+														{opener.text}
+													</span>
+													<span className="font-prose text-xs text-ink-3">{opener.en}</span>
+												</button>
+											))}
+										</div>
+									</motion.div>
+								)}
+							</AnimatePresence>
 						</PracticeCard>
 
 						{error && (
@@ -741,8 +773,8 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 							>
 								{listening && (
 									<span
-										className="absolute inset-0 rounded-full bg-miss/30"
-										style={{ transform: `scale(${1 + level * 0.45})` }}
+										ref={haloRef}
+										className="absolute inset-0 rounded-full bg-miss/30 transition-transform duration-75 ease-out"
 										aria-hidden="true"
 									/>
 								)}
@@ -753,7 +785,12 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 						<div className="min-w-0 flex-1">
 							<div className="flex items-center justify-between gap-2 text-xs">
 								<span className="inline-flex items-center gap-1.5 font-ui font-[550] text-ink-2">
-									<span className={cn("size-2 rounded-full", level >= VOICE_ACTIVE_LEVEL ? "bg-teal" : "bg-well-2")} />
+									<span
+										className={cn(
+											"size-2 rounded-full transition-colors duration-[160ms]",
+											voiceActive ? "bg-teal" : "bg-well-2",
+										)}
+									/>
 									{listening ? `Voice flow · ${talkingPct}% active` : "Talking out loud"}
 								</span>
 								{liveFlow && liveFlow.longestPauseMs > 0 && (
@@ -887,16 +924,32 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 								No dictionary words loaded for this language yet. Finish a lesson or add words first.
 							</p>
 						) : (
-							<ul className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="freestyle-preview-words">
-								{plan.bars.map((bar, index) => (
-									<li key={`${bar.slug}-${index}`} className="flex flex-col rounded-[10px] bg-well px-3 py-2.5">
-										<span className="font-ui text-[11.5px] tabular-nums text-ink-4">Bar {index + 1}</span>
-										<span className="mt-0.5 font-prose text-[16px] font-semibold text-foreground" lang={lang?.code}>
-											{bar.lemma}
-										</span>
-										<span className="truncate font-prose text-xs text-ink-3">{bar.gloss}</span>
-									</li>
-								))}
+							<ul
+								key={deckVersion}
+								className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4"
+								data-testid="freestyle-preview-words"
+							>
+								{plan.bars.map((bar, index) => {
+									const delay = CARD_WAVE_DELAYS[Math.min(index, CARD_WAVE_DELAYS.length - 1)]!;
+									return (
+										<li
+											key={`${bar.slug}-${index}`}
+											className={cn(
+												"flex flex-col rounded-[10px] bg-well px-3 py-2.5",
+												deckVersion > 0 && "freestyle-card-in",
+											)}
+											style={
+												deckVersion > 0 ? ({ "--delay": `${delay}ms`, "--rise": "5px" } as CSSProperties) : undefined
+											}
+										>
+											<span className="font-ui text-[11.5px] tabular-nums text-ink-4">Bar {index + 1}</span>
+											<span className="mt-0.5 font-prose text-[16px] font-semibold text-foreground" lang={lang?.code}>
+												{bar.lemma}
+											</span>
+											<span className="truncate font-prose text-xs text-ink-3">{shortGloss(bar.gloss)}</span>
+										</li>
+									);
+								})}
 							</ul>
 						)}
 
@@ -918,7 +971,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 								>
 									<span
 										className={cn(
-											"my-0.5 size-4 rounded-full bg-card transition-transform",
+											"freestyle-switch-thumb my-0.5 size-4 rounded-full bg-card",
 											rhymePairs ? "translate-x-[18px]" : "translate-x-0.5",
 										)}
 									/>
@@ -948,7 +1001,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 								>
 									<span
 										className={cn(
-											"my-0.5 size-4 rounded-full bg-card transition-transform",
+											"freestyle-switch-thumb my-0.5 size-4 rounded-full bg-card",
 											pulseOn && config.bpm !== null ? "translate-x-[18px]" : "translate-x-0.5",
 										)}
 									/>
