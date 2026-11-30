@@ -38,7 +38,9 @@ interface SlovakIssue {
 		| "clitic-order"
 		| "experiencer-case"
 		| "plural-only-numeral"
-		| "past-agreement";
+		| "past-agreement"
+		| "hrdina-instrumental"
+		| "soft-caron-before-ei";
 	/** The text as written. */
 	found: string;
 	/** What standard Slovak writes instead, when there is one answer. */
@@ -60,6 +62,7 @@ export interface SlovakLookup {
 	genders(form: string): string[];
 	/** The text is a curated example sentence. */
 	isVerifiedExample(text: string): boolean;
+	hrdinaInstrumentalFix?(form: string): string | null;
 }
 
 /** Vocalized prepositions: the bare form before a word that starts with these letters. */
@@ -227,6 +230,18 @@ const JEDNA_SA_O = /(?<!\p{L})(jedn(?:ať|ám|áš|á|áme|áte|ajú|al[aoi]?))\
 const GENDERS = new Set(["feminine", "neuter", "masculine-animate", "masculine-inanimate"]);
 
 const WORD = /[\p{L}]+/gu;
+const SOFT_CARON_BEFORE_EI = /[ďťňľ][eií]/iu;
+const SOFT_TO_PLAIN: Record<string, string> = {
+	ď: "d",
+	Ď: "D",
+	ť: "t",
+	Ť: "T",
+	ň: "n",
+	Ň: "N",
+	ľ: "l",
+	Ľ: "L",
+};
+const NUMERAL_EURO_COMPOUND = /(?:päť|deväť|sať)eur/iu;
 
 function capitalized(word: string, like: string): string {
 	return like[0] === like[0]!.toLocaleUpperCase("sk") ? word[0]!.toLocaleUpperCase("sk") + word.slice(1) : word;
@@ -460,6 +475,34 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 					why: `"${noun}" is masculine: "dva" for things and animals, "dvaja" for male persons.`,
 				});
 		}
+
+		if (lookup.hrdinaInstrumentalFix) {
+			for (const word of words) {
+				const rightForm = lookup.hrdinaInstrumentalFix(word.toLocaleLowerCase("sk"));
+				if (!rightForm) continue;
+				const fix = capitalized(rightForm, word);
+				issues.push({
+					rule: "hrdina-instrumental",
+					found: word,
+					fix,
+					why: `"${word}" is a masculine animate noun of the "hrdina" type, whose instrumental singular ends in -om ("${fix}"), never -ou.`,
+				});
+			}
+		}
+	}
+
+	const orthographyText = clean.replace(/\[[^\]]*\]/gu, " ");
+	for (const match of orthographyText.matchAll(WORD)) {
+		const word = match[0];
+		if (!SOFT_CARON_BEFORE_EI.test(word) || NUMERAL_EURO_COMPOUND.test(word)) continue;
+		const fix = word.replace(/([ďťňľ])(?=[eií])/giu, (softChar) => SOFT_TO_PLAIN[softChar] ?? softChar);
+		if (fix === word) continue;
+		issues.push({
+			rule: "soft-caron-before-ei",
+			found: word,
+			fix,
+			why: `Before e, i, and í, Slovak writes plain d, t, n, l with no caron ("${fix}", never "${word}").`,
+		});
 	}
 
 	return { verified: !!lookup?.isVerifiedExample(clean), issues };

@@ -425,3 +425,33 @@ Ten of the fifteen errors above came from paraphrasing a checked bank entry that
 - In `runs6`, wrong answers fell from **28 (15%) → 11 (5.7%)**, but all **9 `unanswered`** replies came from false-positive verbatim matches (`asp-hladat` 3/3, `asp-citat` 3/3, `asp-prohibition` 2/3 routed to `aspect`; `fu-transport#1` routed to `instrumental-means`), and the only question wrong in ≥2 runs (`conv-gender-ending`, 2/3) skipped `isExplanationQuestion` and ran at medium without passages.
 - In `runs7`, **all 9 `unanswered` replies dropped to 0** (0/192 unanswered, 0/192 empty; `6/192` verbatim, on `agr-vidim-studentov` and `fu-genitive` T1 only) and **`convention` wrong dropped from 4 → 0** (`conv-gender-ending` 0/3). Five categories had **0 wrong answers** (`convention`, `cases`, `aspect-motion`, `agreement`, `clitics-order`), 53 of 64 questions had 0 wrong across all 3 runs, 10 had single-run 1-of-3 slips, and only 1 question (`reg-kvoli`, where `#1` repeats the skill's own formal email template and `#2` misstated genitive case) was graded wrong more than once.
 - **To rerun or grade:** `EVAL_REPS=3 bun scripts/eval-chat-explain.ts <dir> anthropic/claude-haiku-5-5:medium:routed` for each `EVAL_SET` (`main`, `heldout`, `fresh`, `unseen`, `broad`), then `GRADER=cli:claude-opus-5-5 bun scripts/grade-chat-claims.ts out.json <results>` (or `scripts/eval-chat-grade.ts` for `broad`).
+
+### Model-agnostic accuracy prompts, usage-turn passage attachment, and checker rules (2026-11-30)
+
+`runs7` showed that most remaining misses came from three shared failure modes: (1) tutors inventing broad rules or unverified quiz words under the 90-word limit, (2) non-explanation check/usage/register questions (`reg-kvoli`, `int-horky`, `num-o-tretej`) skipping `slovak_reference` passage pre-attachment because they missed `isExplanationQuestion`, and (3) two mechanical errors still caught only by prompt memory (`*s kolegou`, carons written before `e/i/í`).
+
+**What changed:**
+
+1. **Model-agnostic accuracy rules & tool framing:** `src/agent/prompts/shared/15-accuracy.md` now separates stating unconditional rules plainly (`takes`, `is always`, `never`, without diluting them to `"usually"`) from guarding against false absolutes when exceptions or mixed classes break them, requires claim-type verification and verified quiz targets, and clarifies that bundled dictionary misses never prove a word absent from Slovak. `src/agent/prompts/chat/10-chat.md` places accuracy above brevity and quizzing and prepends three accuracy/consistency/grounding checks to `Before you send`. `src/agent/tools/language.ts` and `src/agent/prompts/language/10-slovak.md` align `lookup_word` miss wording and `check_slovak` descriptions.
+2. **Reference passage attachment on check/usage turns (`isReferenceLookupTurn`, `referencePassagesForUsage`):** `src/core/explain-question.ts` and `src/agent/explanation-bank.ts` attach relevant reference passages to sentence checks, meaning/false-friend questions, clock-time questions, formal-letter/`ty`/`vy` register checks, and pushback doubts via `explanationContextFor` while keeping vetted bank/router verbatim matching scoped to `isExplanationQuestion`.
+3. **Two deterministic `check_slovak` rules (`src/core/slovak-check.ts`, `src/agent/lexicon.ts`):** `hrdina-instrumental` catches masculine-animate `-a` nouns written with `-ou` instead of `-om` across 45 verified lexicon entries with zero valid-form collisions (`*s kolegou` → `s kolegom`); `soft-caron-before-ei` catches `ď/ť/ň/ľ` written before `e/i/í` (`*treťej` → `tretej`), skipping bracketed phonetic transcriptions and numeral `-eurov*` compounds (`dvadsaťeurovú`). Both give zero false positives across the full lexicon and reference chapters (`tests/slovak-check.test.ts`).
+
+**Gemini-only prompt A/B (isolated workflow, Flash tutor + blind Pro grader, zero Claude tokens):**
+
+- **Run 1 (`n = 26` across 12 `broad` items, 8 universal-rule regression guards, 6 `unseen`/`fresh` items):** BEFORE `16 ok, 5 wrong, 1 doubtful, 4 unanswered (5 overhedged)` → AFTER `20 ok, 4 wrong, 1 doubtful, 1 unanswered (1 overhedged)`, fixing `num-o-tretej`, `int-horky`, `reg-kvoli`, `conv-gender-ending`, `conv-gen-a-u`, `cl-som-initial`, and `lepsi-not-dobrejsi`.
+- **Run 2 rerun after tightening quantifier wording (`n = 9` subset):** `5 ok, 3 wrong, 1 doubtful, 0 unanswered (0 overhedged)` — `num-prislo` stated the unconditional rule plainly with zero over-hedging.
+
+**Live tool-loop Gemini A/B (`scripts/eval-chat-explain.ts`, graded side-by-side by `google/gemini-4-argon:medium`, 15-RPM-paced 16-item subset due to a 15 RPM regional quota cap under 8-way concurrency):**
+
+| Model & Set | Config | Graded (`wrong` / `doubtful` / `unanswered`) | Cost | Median time | `slovak_reference` calls | Verbatim / Guided / Normal |
+| --- | --- | --- | --- | --- | --- | --- |
+| `google/gemini-3.8-flash:medium:routed` (`broad`, 12) | BEFORE (`7ac806b9`) | `12 ok` (`0` / `0` / `0`) | `$0.502` | `36.1 s` | `13` | `0 / 3 / 9` |
+| `google/gemini-3.8-flash:medium:routed` (`broad`, 12) | **AFTER (`415e0cb3`)** | **`12 ok`** (`0` / `0` / `0`) | **`$0.407`** | **`34.1 s`** | **`8`** | `0 / 3 / 9` |
+| `google/gemini-3.1-flash-lite:medium:routed` (`broad`, 8) | BEFORE (`7ac806b9`) | `6 ok`, `2 wrong` (`err-kolegom`, `reg-kvoli`) | `$0.019` | `2.6 s` | `1` | `1 / 1 / 6` |
+| `google/gemini-3.1-flash-lite:medium:routed` (`broad`, 8) | **AFTER (`415e0cb3`)** | **`8 ok`**, **`0 wrong`** | `$0.027` | `2.8 s` | `0` | `1 / 1 / 6` |
+| `google/gemini-3.8-flash:medium:routed` (`unseen`, 4) | BEFORE (`7ac806b9`) | `4 ok` (`0` / `0` / `0`) | `$0.237` | `98.7 s` | `5` | `1 / 3 / 0` |
+| `google/gemini-3.8-flash:medium:routed` (`unseen`, 4) | **AFTER (`415e0cb3`)** | **`4 ok`** (`0` / `0` / `0`) | **`$0.207`** | **`75.5 s`** | **`1`** | `1 / 3 / 0` |
+
+- On weak-tier `gemini-3.1-flash-lite`, `err-kolegom` (`wrong` → `ok`) and `reg-kvoli` (`wrong` → `ok`) both fixed via `hrdina-instrumental` pre-checks and `isReferenceLookupTurn` passage attachment, though `flash-lite` still broke prompt formatting/link discipline (`"Correct:"` before a fix and a fabricated `/lesson?unit=valency-and-prepositions` link on `err-kolegom`), keeping Lite suited to the `Cheap` router slot rather than `Strong`.
+- On `gemini-3.8-flash`, AFTER matched BEFORE's `16/16 ok` (`0` wrong) while cutting cost (`-19%` on `broad`, `-13%` on `unseen`), median latency (`-24%` on `unseen`), and redundant `slovak_reference` searches (`13 → 8` on `broad`, `5 → 1` on `unseen`).
+- Full Claude Haiku 5.5 reruns (`broad` 64 × 3 and 4-set 156) remain pending Anthropic quota reset.

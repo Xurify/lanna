@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import { explanationNote, parseExplanationBank, type Explanation } from "../core/explanation-bank.ts";
-import { isExplanationQuestion } from "../core/explain-question.ts";
+import { isExplanationQuestion, isReferenceLookupTurn } from "../core/explain-question.ts";
 import { referencePassagesIfFound } from "./tools/language.ts";
 
 const banks = new Map<string, Explanation[]>();
@@ -28,6 +28,12 @@ export function referencePassagesFor(text: string): string | null {
 	return passages ? `[Reference passages for this question]\n\n${passages}` : null;
 }
 
+export function referencePassagesForUsage(text: string): string | null {
+	if (!isReferenceLookupTurn(text)) return null;
+	const passages = referencePassagesIfFound(text);
+	return passages ? `[Reference passages for this question]\n\n${passages}` : null;
+}
+
 export function explanationContextFor(text: string): string | null {
-	return checkedExplanationsFor("slovak", text) ?? referencePassagesFor(text);
+	return checkedExplanationsFor("slovak", text) ?? referencePassagesForUsage(text);
 }

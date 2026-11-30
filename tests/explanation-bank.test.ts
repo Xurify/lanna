@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { explanationContextFor } from "../src/agent/explanation-bank.ts";
 import { slovakLookup } from "../src/agent/lexicon.ts";
-import { isExplanationQuestion } from "../src/core/explain-question.ts";
+import { isExplanationQuestion, isReferenceLookupTurn } from "../src/core/explain-question.ts";
 import {
 	BANK_INTRO,
 	explanationNote,
@@ -149,5 +149,36 @@ describe("explanationContextFor", () => {
 		assert.ok(note.includes("[Reference passages for this question]"));
 		assert.ok(!note.includes("slovak-wiki-authoring"));
 		assert.equal(explanationContextFor("Ahoj, ako sa máš?"), null);
+	});
+
+	it("attaches reference passages on sentence checks, register, false-friend, clock-time, and pushback turns without matching greetings", () => {
+		for (const question of [
+			"My Czech friend says horký čaj. Does horký mean hot in Slovak too?",
+			"Can I write Stretnutie zrušili kvôli chorobe in a formal email?",
+			"Can I just use ty with my new colleague, who is older than me?",
+			"How do I open and close a formal letter to Mrs Nováková?",
+			"Is this right? Bojím sa tmy.",
+			"Check my sentence: Zaujímam sa o histórii a často čítam knihy o vojne.",
+			"What time is pol tretej?",
+			"Can I say Som ho videl včera?",
+		]) {
+			assert.ok(isReferenceLookupTurn(question), question);
+			assert.ok(!isExplanationQuestion(question), `should stay non-explanation: ${question}`);
+			const context = explanationContextFor(question) ?? "";
+			assert.ok(context.includes("[Reference passages for this question]"), question);
+			assert.ok(!context.includes("[Checked explanations for this question]"), question);
+		}
+		for (const casual of [
+			"Ahoj!",
+			"Ďakujem, to je všetko.",
+			"ok",
+			"Idem domov.",
+			"Translate 'I am hungry'",
+			"Chcem sa učiť po slovensky.",
+			"Explain it another way",
+		]) {
+			assert.equal(isReferenceLookupTurn(casual), false, casual);
+			assert.equal(explanationContextFor(casual), null, casual);
+		}
 	});
 });
