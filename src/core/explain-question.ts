@@ -5,6 +5,8 @@ const SPECIFIC_TOPIC =
 	/[áäčďéíĺľňóôŕšťúýž]|\b(?:why|prečo|rozdiel|instead of|nominative|genitive|dative|accusative|locative|instrumental|vocative|case|gender|plural|endings?|aspect|perfective|imperfective|tense|conditional|imperative|comparative|superlative|clitics?|prepositions?|conjugat\w*|declen\w*|declin\w*|demonstrativ\w*|possessiv\w*|reflexiv\w*)\b/iu;
 const FOLLOW_UP_PHRASE =
 	/^(?:(?:can|could|would) you )?(?:please )?(?:explain(?: (?:it|that|this))?(?: (?:again|another way|differently|simpler|more simply|once more|please))*|i don't (?:get|understand)(?: (?:it|that|this))?|simpler(?:,? please)?|(?:make|say|put) (?:it|that) (?:simpler|another way|differently)|what do you mean)[\s?.!]*$/iu;
+const CHECK_OR_USAGE =
+	/\b(?:check my sentence|is this (?:right|correct|slovak)|correct slovak|a typo|(?:can|could|should) i (?:(?:just|still|also|simply)\s+)?(?:say|write|use)|does .{1,40}\bmean\b|what time is|how do i (?:open|close|ask|address)|formal (?:email|letter)|czech|slang|\bty\b.{0,30}\bvy\b|\btykať\b|\bvykať\b|shouldn't it be|isn't that right|my textbook says|i'm sure .{1,40}\bmeans?\b|\bis it\b .{1,60}\?)\b/iu;
 
 export function isFollowUpExplanationRequest(text: string): boolean {
 	const trimmed = text.trim();
@@ -18,4 +20,11 @@ export function isExplanationQuestion(text: string): boolean {
 	if (trimmed.length < 6 || trimmed.startsWith("[")) return false;
 	if (isFollowUpExplanationRequest(trimmed)) return false;
 	return ASKS_FOR_A_REASON.test(trimmed) || CHOICE.test(trimmed);
+}
+
+export function isReferenceLookupTurn(text: string): boolean {
+	const trimmed = text.trim();
+	if (trimmed.length < 6 || trimmed.startsWith("[")) return false;
+	if (isFollowUpExplanationRequest(trimmed)) return false;
+	return isExplanationQuestion(trimmed) || CHECK_OR_USAGE.test(trimmed);
 }

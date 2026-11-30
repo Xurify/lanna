@@ -47,7 +47,7 @@ const lookupWordTool: AgentTool<typeof lookupInput> = {
 	execute: serverExecute("lookup_word", lookupInput, async ({ word }) => {
 		const result = lookupWord(word);
 		if (result.match === "none")
-			return `No dictionary entry matches "${word}". Do not present a form for it as certain.`;
+			return `No dictionary entry matches "${word}" in the bundled ~7,000-lemma lexicon. This does not mean "${word}" is absent from Slovak; check slovak_reference (for Czech/English false friends or grammar notes) or research before claiming whether it exists or presenting a form as certain.`;
 		const how =
 			result.match === "exact"
 				? "exact match"
@@ -73,7 +73,7 @@ const checkSlovakTool: AgentTool<typeof checkInput> = {
 	name: "check_slovak",
 	label: "check_slovak",
 	description:
-		'Check Slovak against the rules a program can verify for certain: so/zo/ku/vo before the sounds that need them, bezo/odo/predo/so before mňa and mnou and ku/vo before mne, ma/ťa (not mi/ti) after baví, zaujíma, mrzí, dvoje/troje with plural-only nouns like dvere, "nie je", no Czech letters, budem with a perfective infinitive or "budem ísť", Czech "jedná sa o", a plural past form beside sme (čítali sme), dva/dve/dvaja against the noun\'s gender, and clitic order. Also says when a sentence is a curated dictionary example, which is correct Slovak. Run it before you mark a learner\'s sentence wrong and before you give a correction. A clean result does not prove a sentence right.',
+		'Check Slovak against the rules a program can verify for certain: so/zo/ku/vo before the sounds that need them, bezo/odo/predo/so before mňa and mnou and ku/vo before mne, ma/ťa (not mi/ti) after baví, zaujíma, mrzí, dvoje/troje with plural-only nouns like dvere, "nie je", no Czech letters, budem with a perfective infinitive or "budem ísť", Czech "jedná sa o", a plural past form beside sme (čítali sme), dva/dve/dvaja against the noun\'s gender, hrdina-type masculine animates taking -om not -ou (kolegom), no caron on d/t/n/l before e/i/í (tretej), and clitic order. Also says when a sentence is a curated dictionary example, which is correct Slovak. Run it before you mark a learner\'s sentence wrong and before you give a correction. A clean result does not prove a sentence right.',
 	parameters: checkInput,
 	executionMode: "sequential",
 	execute: serverExecute("check_slovak", checkInput, async ({ text }) => {

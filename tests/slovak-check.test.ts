@@ -275,6 +275,72 @@ describe("the Slovak checker", () => {
 		assert.deepEqual(fixes("Vy ste čítal."), []);
 	});
 
+	it("flags hrdina-type masculine animates taking -ou instead of -om", async () => {
+		const { slovakLookup } = await import("../src/agent/lexicon.ts");
+		const real = slovakLookup("slovak")!;
+		for (const [bad, expectedFix] of [
+			["Idem s kolegou.", "kolegom"],
+			["Rozprával som sa s turistou.", "turistom"],
+			["Stretnutie so starostou.", "starostom"],
+			["Hovoril s hrdinou.", "hrdinom"],
+		] as const) {
+			const issues = checkSlovak(bad, real).issues;
+			assert.equal(issues.length, 1, bad);
+			assert.equal(issues[0]?.rule, "hrdina-instrumental", bad);
+			assert.equal(issues[0]?.fix, expectedFix, bad);
+		}
+		for (const ok of ["Idem s kolegom.", "S veľkou starosťou.", "Idem so ženou."]) {
+			assert.deepEqual(checkSlovak(ok, real).issues, [], ok);
+		}
+		assert.match(ownReplyNote("Zajtra sa stretnem s kolegou.", "", real) ?? "", /kolegom/);
+	});
+
+	it("flags a soft caron on d, t, n, l before e, i, í while skipping phonetics and euro compounds", async () => {
+		for (const [bad, expectedFix] of [
+			["Prídem o treťej.", "tretej"],
+			["Malé ďeťi sa hrajú.", "deti"],
+			["Bolo tam ťicho.", "ticho"],
+		] as const) {
+			const issues = checkSlovak(bad).issues;
+			assert.equal(issues[0]?.rule, "soft-caron-before-ei", bad);
+			assert.equal(issues[0]?.fix, expectedFix, bad);
+		}
+		for (const ok of [
+			"Prídem o tretej.",
+			"Malé deti [ďeťi] sa hrajú.",
+			"Píšeme ticho [ťicho].",
+			"Mám dvadsaťeurovú bankovku.",
+		]) {
+			assert.deepEqual(rules(ok), [], ok);
+		}
+		assert.match(ownReplyNote("Prídem o treťej.", "") ?? "", /tretej/);
+	});
+
+	it("has zero false positives for new rules across the lexicon forms and reference chapters", async () => {
+		const fs = await import("node:fs");
+		const path = await import("node:path");
+		const { loadLexicon, slovakLookup } = await import("../src/agent/lexicon.ts");
+		const lexicon = loadLexicon("slovak")!;
+		const real = slovakLookup("slovak")!;
+		for (const entry of lexicon.entries) {
+			for (const word of [entry.lemma ?? entry.sk ?? "", ...(entry.forms ?? [])]) {
+				if (!word) continue;
+				const newIssues = checkSlovak(word, real).issues.filter(
+					(issue) => issue.rule === "hrdina-instrumental" || issue.rule === "soft-caron-before-ei",
+				);
+				assert.deepEqual(newIssues, [], `unexpected hit on lexicon form ${word}`);
+			}
+		}
+		const refDir = ".claude/skills/slovak-language/references";
+		for (const file of fs.readdirSync(refDir).filter((name) => name.endsWith(".md"))) {
+			const text = fs.readFileSync(path.join(refDir, file), "utf8");
+			const newIssues = checkSlovak(text, real).issues.filter(
+				(issue) => issue.rule === "hrdina-instrumental" || issue.rule === "soft-caron-before-ei",
+			);
+			assert.deepEqual(newIssues, [], `unexpected hit in ${file}: ${JSON.stringify(newIssues)}`);
+		}
+	});
+
 	it("has nothing to say about a sentence it cannot judge", () => {
 		assert.equal(checkerNote(checkSlovak("Hlavnými aktérmi príbehu sú dve deti.", lookup)), null);
 	});
