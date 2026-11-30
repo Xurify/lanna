@@ -14,7 +14,7 @@
  * outcome and a fresh summary.
  */
 
-import { isAtlasGender, isUnitId, type FirstAnswer } from "@/src/core";
+import { isAtlasGender, isUnitId, isUnitStage, type FirstAnswer } from "@/src/core";
 import {
 	BODY_LIMITS,
 	bodyTooLarge,
@@ -30,18 +30,22 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
 	const url = new URL(req.url);
-	if (url.searchParams.get("mode") === "blitz") return Response.json(blitzFor());
-	if (url.searchParams.get("mode") === "mixups") return Response.json(mixupsFor());
-	if (url.searchParams.get("mode") === "personal") return Response.json(personalFor());
+	const mode = url.searchParams.get("mode");
+	if (mode === "blitz") return Response.json(blitzFor());
+	if (mode === "mixups") return Response.json(mixupsFor());
+	if (mode === "personal") return Response.json(personalFor());
 	const unit = url.searchParams.get("unit");
 	if (!isUnitId(unit)) return Response.json({ message: "unknown unit" }, { status: 400 });
 	const rawGender = url.searchParams.get("gender");
 	const gender = isAtlasGender(rawGender) ? rawGender : undefined;
+	const rawStage = url.searchParams.get("stage");
+	const stage = isUnitStage(rawStage) ? rawStage : undefined;
+	const warmup = mode === "warmup";
 	if (url.searchParams.get("warm") !== null) {
-		void unitLesson(unit, { gender }).catch(() => {});
+		void unitLesson(unit, { gender, stage, warmup }).catch(() => {});
 		return new Response(null, { status: 204 });
 	}
-	return Response.json(await unitLesson(unit, { gender }));
+	return Response.json(await unitLesson(unit, { gender, stage, warmup }));
 }
 
 const KINDS = new Set(["meaning", "choose", "type", "build", "listen"]);

@@ -76,6 +76,8 @@ import {
 	belongsToLayoutAccent,
 	caseOfUnit,
 	compareAnswer,
+	computeFlowNudge,
+	computeLessonMastery,
 	diacriticSlips,
 	formContrast,
 	formSlip,
@@ -102,6 +104,7 @@ import {
 	type RepVerdict,
 	type StampState,
 	type UnitId,
+	type UnitStage,
 	lessonLanguage,
 	cheersFor,
 	praiseFor,
@@ -193,12 +196,16 @@ export function LessonPlayer({
 	mode,
 	gender,
 	focus,
+	stageOverride,
+	warmup = false,
 	initialPlan = null,
 }: {
 	unit?: UnitId;
 	mode: Mode;
 	gender?: AtlasGender;
 	focus?: LessonFocus;
+	stageOverride?: UnitStage;
+	warmup?: boolean;
 	initialPlan?: LessonPlan | null;
 }) {
 	const router = useRouter();
@@ -282,7 +289,7 @@ export function LessonPlayer({
 			: focus
 				? `lanna-lesson:${focus}`
 				: unit
-					? `lanna-lesson:${unit}${gender ? `:${gender}` : ""}`
+					? `lanna-lesson:${unit}${gender ? `:${gender}` : ""}${stageOverride ? `:${stageOverride}` : ""}${warmup ? ":warmup" : ""}`
 					: null;
 	const restoring = useRef(saveKey !== null);
 	const leaveTarget = useRef(readOrigin());
@@ -382,7 +389,7 @@ export function LessonPlayer({
 					? "/api/lesson?mode=blitz"
 					: focus
 						? `/api/lesson?mode=${focus}`
-						: `/api/lesson?unit=${unit}${gender ? `&gender=${gender}` : ""}`,
+						: `/api/lesson?unit=${unit}${gender ? `&gender=${gender}` : ""}${stageOverride ? `&stage=${stageOverride}` : ""}${warmup ? "&mode=warmup" : ""}`,
 			);
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const next = (await res.json()) as LessonPlan;
@@ -401,7 +408,7 @@ export function LessonPlayer({
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 		}
-	}, [mode, unit, gender, focus, activeTime]);
+	}, [mode, unit, gender, focus, stageOverride, warmup, activeTime]);
 
 	// Fetch on mount only when the server could not build the plan.
 	const hadInitial = useRef(initialPlan !== null);
@@ -777,6 +784,8 @@ export function LessonPlayer({
 					mode={mode}
 					focus={focus}
 					unit={plan.unit}
+					stage={plan.stage}
+					warmup={warmup}
 					reps={reps}
 					score={score}
 					practiceMs={practiceMs}
@@ -784,7 +793,9 @@ export function LessonPlayer({
 					failed={saveFailed}
 					onAgain={() => void load()}
 					onNext={(u) =>
-						u === plan.unit ? void load() : router.push(`/lesson?unit=${u}${gender ? `&gender=${gender}` : ""}`)
+						u === plan.unit && !warmup
+							? void load()
+							: router.push(`/lesson?unit=${u}${gender ? `&gender=${gender}` : ""}`)
 					}
 					retrying={retryingSave}
 					onRetrySave={() => {
@@ -2245,17 +2256,21 @@ function nextLessonLabel(
 	focus: LessonFocus | undefined,
 	unit: UnitId,
 	nextUnit: { id: string; title: string } | null,
+	warmup?: boolean,
 ): string {
 	if (mode === "blitz") return "Go again";
-	if (focus) return "Another round";
-	if (nextUnit && nextUnit.id !== unit) return `Next: ${bareUnitTitle(nextUnit.title)}`;
-	return "Next lesson";
+	if (focus) return "Another round · 3 min";
+	if (warmup) return "Full lesson · 3 min";
+	if (nextUnit && nextUnit.id !== unit) return `Next: ${bareUnitTitle(nextUnit.title)} · 3 min`;
+	return "Next lesson · 3 min";
 }
 
 function EndScreen({
 	mode,
 	focus,
 	unit,
+	stage,
+	warmup = false,
 	reps,
 	score,
 	practiceMs,
@@ -2269,6 +2284,8 @@ function EndScreen({
 	mode: Mode;
 	focus?: LessonFocus;
 	unit: UnitId;
+	stage?: UnitStage;
+	warmup?: boolean;
 	reps: Rep[];
 	score: LessonScore;
 	practiceMs: number | null;
@@ -2279,10 +2296,26 @@ function EndScreen({
 	retrying: boolean;
 	onRetrySave: () => void;
 }) {
+	const [nudgeDismissed, setNudgeDismissed] = useState(false);
 	const { correct, xp, perfect } = score;
 	const firstGo = reps.filter((r) => !r.item.again);
 	const rightFirst = firstGo.filter((r) => firstTry(r) === "right").length;
 	const accuracy = firstGo.length ? Math.round((rightFirst / firstGo.length) * 100) : 0;
+	const mastery = useMemo(() => computeLessonMastery(reps), [reps]);
+	const flowNudge = useMemo(
+		() =>
+			computeFlowNudge({
+				mode,
+				focus,
+				unit,
+				stage,
+				firstTryRight: mastery.firstTryRight,
+				total: mastery.total,
+				missedReps: reps.filter((rep) => !rep.item.again && firstTry(rep) !== "right"),
+			}),
+		[mode, focus, unit, stage, mastery, reps],
+	);
+	const sessionMinutes = practiceMs && practiceMs >= 60_000 ? Math.max(1, Math.round(practiceMs / 60_000)) : null;
 	// One line per sentence: a miss and its "once more" rep are the same item.
 	const missed = firstGo.filter(
 		(r, i) => firstTry(r) !== "right" && firstGo.findIndex((o) => o.item.sentence === r.item.sentence) === i,
@@ -2353,7 +2386,7 @@ function EndScreen({
 	const toGoal = recorded ? Math.max(0, recorded.summary.dailyGoal - recorded.summary.todayXp) : 0;
 	const queued = recorded?.queued.length ?? 0;
 	const enterHint = mode === "blitz" ? "to go again" : focus ? "for another round" : "for the next lesson";
-	const nextLabel = nextLessonLabel(mode, focus, unit, nextUnit);
+	const nextLabel = nextLessonLabel(mode, focus, unit, nextUnit, warmup);
 
 	return (
 		<TaskEnd
@@ -2497,6 +2530,119 @@ function EndScreen({
 							ink={failed && !recorded ? "text-ink-3" : undefined}
 						/>
 					</Stats>
+					{mode === "lesson" && mastery.repaired.length > 0 && (
+						<article className="q-card mt-6" data-testid="lesson-end-mastery">
+							<div className="q-card-head">
+								<span>{sessionMinutes ? `What changed in ${sessionMinutes} min` : "What changed in this lesson"}</span>
+								<span className="mins q-num font-[550] text-teal-2">
+									+{mastery.repaired.length} {mastery.repaired.length === 1 ? "form" : "forms"} repaired
+								</span>
+							</div>
+							<div className="px-[18px] py-4">
+								<div className="grid grid-cols-2 gap-3 text-[13.5px]">
+									<div>
+										<p className="text-ink-3">First try</p>
+										<p className="q-num mt-0.5 text-[18px] font-semibold text-foreground">
+											{mastery.firstTryRight} / {mastery.total}
+										</p>
+									</div>
+									<div>
+										<p className="text-ink-3">End of lesson</p>
+										<p className="q-num mt-0.5 text-[18px] font-semibold text-teal-2">
+											{mastery.endRight} / {mastery.total}
+										</p>
+									</div>
+								</div>
+								<ul className="mt-4 divide-y divide-[var(--q-line)]">
+									{mastery.repaired.slice(0, 3).map((repairedItem) => (
+										<li key={repairedItem.id} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
+											<button
+												type="button"
+												onClick={() => void speak(repairedItem.sentence).catch(() => {})}
+												aria-label={`Play ${repairedItem.sentence}`}
+												className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-well text-ink-2 hover:text-foreground"
+											>
+												<Volume2Icon className="size-4" strokeWidth={1.7} />
+											</button>
+											<div className="min-w-0 flex-1">
+												<p className="text-[14.5px] leading-snug text-ink-2" lang={lessonLanguage()}>
+													{repairedItem.before}
+													<b className="font-semibold text-foreground underline decoration-teal decoration-2 underline-offset-4">
+														{repairedItem.answer}
+													</b>
+													{repairedItem.after}
+												</p>
+												<p className="mt-0.5 text-[12.5px] text-ink-3" data-no-word-lookup="true">
+													{repairedItem.translation}
+												</p>
+											</div>
+											<span className="q-pill shrink-0">Repaired</span>
+										</li>
+									))}
+								</ul>
+							</div>
+						</article>
+					)}
+					{flowNudge && !nudgeDismissed && (
+						<div className="q-well mt-4" data-testid="lesson-end-flow-nudge">
+							<h4 className="text-[14px] font-semibold text-foreground">
+								{flowNudge.kind === "steep"
+									? `Steep session · ${flowNudge.accuracyPct}% first try`
+									: `Smooth session · ${flowNudge.accuracyPct}% first try`}
+							</h4>
+							<p className="mt-1.5 text-[14px] leading-snug text-ink-2">
+								{flowNudge.kind === "steep"
+									? flowNudge.triggers.length > 0
+										? `Misses clustered on ${flowNudge.triggers.length === 1 ? "trigger" : `${flowNudge.triggers.length} triggers`} (${flowNudge.triggers.join(", ")}). A focused 2-minute warm-up locks the cues in before another full round.`
+										: "A focused 2-minute warm-up on this unit's core patterns will make the next round click faster."
+									: "You handled nearly every rep on the first try. Step up the challenge so retrieval stays productive."}
+							</p>
+							<div className="mt-3 flex flex-wrap items-center gap-2">
+								{flowNudge.kind === "steep" ? (
+									<>
+										<Link
+											href={`/lesson?unit=${flowNudge.unit}&mode=warmup`}
+											className={SECONDARY}
+											data-testid="flow-nudge-warmup"
+										>
+											Start 2-min warm-up
+										</Link>
+										<button
+											type="button"
+											onClick={() => setNudgeDismissed(true)}
+											className={QUIET}
+											data-testid="flow-nudge-dismiss"
+										>
+											Keep normal lesson
+										</button>
+									</>
+								) : (
+									<>
+										{flowNudge.canStepUp && (
+											<Link
+												href={`/lesson?unit=${flowNudge.unit}&stage=strong`}
+												className={SECONDARY}
+												data-testid="flow-nudge-step-up"
+											>
+												Step up to strong
+											</Link>
+										)}
+										<Link href="/lesson?mode=blitz" className={QUIET} data-testid="flow-nudge-blitz">
+											Try 60s Blitz
+										</Link>
+										<button
+											type="button"
+											onClick={() => setNudgeDismissed(true)}
+											className={QUIET}
+											data-testid="flow-nudge-dismiss"
+										>
+											Keep normal pace
+										</button>
+									</>
+								)}
+							</div>
+						</div>
+					)}
 				</section>
 
 				{split && (

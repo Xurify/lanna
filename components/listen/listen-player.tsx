@@ -145,7 +145,15 @@ function sourceOf(item: ListenItem): string {
 			: `${item.stretch.length} new words`;
 }
 
-export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: ListenPlan | null; sheet?: ListenSheet }) {
+export function ListenPlayer({
+	initialPlan = null,
+	sheet,
+	count,
+}: {
+	initialPlan?: ListenPlan | null;
+	sheet?: ListenSheet;
+	count?: number;
+}) {
 	const lang = useActiveLanguage();
 	const router = useRouter();
 	const [plan, setPlan] = useState<ListenPlan | null>(initialPlan);
@@ -188,7 +196,7 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 		setSaveRefused(false);
 		finishing.current = false;
 		try {
-			const res = await fetch(sheet ? sheetListenUrl(sheet) : "/api/listen");
+			const res = await fetch(sheet ? sheetListenUrl(sheet) : count ? `/api/listen?count=${count}` : "/api/listen");
 			if (sheet && res.status === 404) throw new Error(SHEET_GONE);
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const next = (await res.json()) as ListenPlan;
@@ -205,7 +213,7 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 		}
-	}, [activeTime, sheet]);
+	}, [activeTime, sheet, count]);
 
 	const hadInitial = useRef(initialPlan !== null);
 	useEffect(() => {

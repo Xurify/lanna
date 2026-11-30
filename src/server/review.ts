@@ -322,13 +322,24 @@ function reviewedOn(
 	return { answers, cards, lines };
 }
 
-export function reviewStatus(now = new Date(), tzOffset?: number, opts: { mint?: boolean } = {}): ReviewStatus {
+export function reviewStatus(
+	now = new Date(),
+	tzOffset?: number,
+	opts: { mint?: boolean; baseline?: boolean } = {},
+): ReviewStatus {
 	const cards = reviewStore.readCards();
 	const meta = reviewStore.readMeta();
 	const today = dayKey(now, tzOffset);
 	const introduced = meta.introduced[today] ?? 0;
 	const list = Object.values(cards);
 	const due = dueCards(list, now);
+	const orderedDue = opts.baseline
+		? [...due].sort(
+				(left, right) =>
+					(right.memory?.stability ?? 0) - (left.memory?.stability ?? 0) ||
+					Date.parse(left.due) - Date.parse(right.due),
+			)
+		: due;
 	const answeredToday = reviewedOn(today, now, cards, tzOffset);
 	const endOfDay = Date.parse(`${today}T00:00:00Z`) + (tzOffset ?? now.getTimezoneOffset()) * 60_000 + DAY_MS;
 	const reviewedToday = answeredToday.answers;
@@ -338,10 +349,10 @@ export function reviewStatus(now = new Date(), tzOffset?: number, opts: { mint?:
 		if (entry.knownRemoved && !marked.has(entry.knownRemoved.slug))
 			removals.set(entry.knownRemoved.slug, { ...entry.knownRemoved, at: entry.reviewedAt });
 	}
-	let next: ReviewCard | undefined = due[0];
+	let next: ReviewCard | undefined = orderedDue[0];
 	// Pending new cards first-come: a card minted but not yet answered.
 	if (!next) next = list.find((c) => c.state === "new" && !c.suspended);
-	if (!next && opts.mint !== false && introduced < meta.settings.newPerDay) {
+	if (!next && opts.mint !== false && !(opts.baseline && due.length > 0) && introduced < meta.settings.newPerDay) {
 		const minted = mintNext(cards, now);
 		if (minted) {
 			cards[minted.id] = minted;

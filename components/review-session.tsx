@@ -404,9 +404,12 @@ function AnsweredHistory({
 	);
 }
 
-export function ReviewSession() {
+export function ReviewSession({ limit, baseline = false }: { limit?: number; baseline?: boolean } = {}) {
 	const lang = useActiveLanguage();
 	const [status, setStatus] = useState<Status | null>(() => knownStatus);
+	const [sessionRated, setSessionRated] = useState(0);
+	const [continueFull, setContinueFull] = useState(false);
+	const baselineActive = baseline && !continueFull;
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [fields, setFields] = useState<string[]>([]);
 	const [givenParts, setGivenParts] = useState<string[]>([]);
@@ -473,27 +476,29 @@ export function ReviewSession() {
 	const load = useCallback(
 		async (keepCard = false) => {
 			try {
-				const res = await fetch(`/api/review?tz=${new Date().getTimezoneOffset()}`);
+				const res = await fetch(
+					`/api/review?tz=${new Date().getTimezoneOffset()}${baselineActive ? "&mode=baseline" : ""}`,
+				);
 				if (!res.ok) throw new Error(`HTTP ${res.status}`);
 				show((await res.json()) as Status, keepCard);
 			} catch (err) {
 				setLoadError(err instanceof Error ? err.message : String(err));
 			}
 		},
-		[show],
+		[show, baselineActive],
 	);
 
 	useEffect(() => {
 		void load(true);
 	}, [load]);
 
-	const prompt = status?.next ?? null;
-	const cardId = prompt?.card.id;
+	const rawPrompt = status?.next ?? null;
+	const cardId = rawPrompt?.card.id;
 	useEffect(() => {
 		if (cardId) settle(bodyRef.current);
 	}, [cardId]);
-	const runs = clozeRuns(prompt?.pieces ?? [""]);
-	const gaps = prompt?.gaps ?? [];
+	const runs = clozeRuns(rawPrompt?.pieces ?? [""]);
+	const gaps = rawPrompt?.gaps ?? [];
 	const typed = gaps.map((_, i) => (fields[i] ?? "").trim());
 	const given = givenParts.join(" ");
 	const focusGap = (i: number, caret?: "start" | "end") => {
@@ -513,12 +518,12 @@ export function ReviewSession() {
 	const tag = lang?.tag ?? "sk-SK";
 	// A card already retrieved once is always typed: recall beats recognition (docs/research/desirable-difficulties.md).
 	// The sentence is spoken when the answer is checked: have its audio ready by then.
-	const sentence = prompt?.card.sentence;
+	const sentence = rawPrompt?.card.sentence;
 	useEffect(() => {
 		if (sentence && lang) prefetchSpeech(sentence, lang.code);
 		warmSound();
 	}, [sentence, lang]);
-	const picks = mode === "choice" && !!prompt && prompt.card.state !== "review";
+	const picks = mode === "choice" && !!rawPrompt && rawPrompt.card.state !== "review";
 	const help = { hints: hint, picked: picks };
 	const cap = ratingCeiling(verdict ?? "exact", help);
 
@@ -531,9 +536,9 @@ export function ReviewSession() {
 	useFieldCycle(cycleBlanks);
 
 	const check = (parts: string[]) => {
-		if (!prompt || verdict) return;
+		if (!rawPrompt || verdict) return;
 		const answer = parts.join(" ");
-		const v = compareAnswer(prompt.answer, answer, tag);
+		const v = compareAnswer(rawPrompt.answer, answer, tag);
 		setGivenParts(parts);
 		setVerdict(v);
 		setSuggested(ratingFor(v, Date.now() - shownAt.current, help));
@@ -542,8 +547,8 @@ export function ReviewSession() {
 		else {
 			sfx.wrong();
 			shake(sentenceRef.current);
-			const id = prompt.card.id;
-			const missUrl = `/api/review/miss?cardId=${encodeURIComponent(id)}&given=${encodeURIComponent(answer)}&spans=${prompt.spans.map(([from, to]) => `${from}-${to}`).join(",")}`;
+			const id = rawPrompt.card.id;
+			const missUrl = `/api/review/miss?cardId=${encodeURIComponent(id)}&given=${encodeURIComponent(answer)}&spans=${rawPrompt.spans.map(([from, to]) => `${from}-${to}`).join(",")}`;
 			const showMiss = (url: string) =>
 				fetch(url)
 					.then((res) => (res.ok ? (res.json() as Promise<{ reason: MissReason | null }>) : null))
@@ -555,11 +560,11 @@ export function ReviewSession() {
 					.catch(() => {});
 			void showMiss(missUrl);
 		}
-		void speak(prompt.card.sentence);
+		void speak(rawPrompt.card.sentence);
 	};
 
 	const rate = async (rating: Rating) => {
-		if (!prompt || !verdict || saving) return;
+		if (!rawPrompt || !verdict || saving) return;
 		setSaving(true);
 		setHidden(null);
 		try {
@@ -567,19 +572,21 @@ export function ReviewSession() {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({
-					cardId: prompt.card.id,
+					cardId: rawPrompt.card.id,
 					given,
 					ms: Date.now() - shownAt.current,
 					activeMs: activeTime.finish(),
 					rating: Math.min(rating, cap),
 					hints: hint,
 					picked: picks,
-					spans: prompt.spans,
+					spans: rawPrompt.spans,
 					tz: new Date().getTimezoneOffset(),
+					baseline: baselineActive,
 				}),
 			});
 			// The answer's response carries the deck as it stands now: one round trip, not two.
 			const after = res.ok ? ((await res.json().catch(() => null)) as { status?: Status } | null)?.status : undefined;
+			setSessionRated((count) => count + 1);
 			if (after) show(after);
 			else await load();
 			// The sidebar's due badge counts the same deck.
@@ -593,16 +600,16 @@ export function ReviewSession() {
 	useEffect(() => onAskLeaving(() => (verdict ? rate(Math.min(suggested, cap) as Rating) : Promise.resolve())));
 
 	const askSentence = async () => {
-		if (!prompt || asking) return;
+		if (!rawPrompt || asking) return;
 		setAsking(true);
 		setAskError(false);
 		try {
 			await askAbout(router, {
 				kind: "sentence",
-				sentence: prompt.card.sentence,
-				translation: prompt.card.translation,
-				answer: prompt.answer,
-				lemma: prompt.card.lemma,
+				sentence: rawPrompt.card.sentence,
+				translation: rawPrompt.card.translation,
+				answer: rawPrompt.answer,
+				lemma: rawPrompt.card.lemma,
 				given: verdict === "exact" ? "" : given,
 			});
 		} catch {
@@ -612,24 +619,24 @@ export function ReviewSession() {
 	};
 
 	const saveSentence = async () => {
-		if (!prompt || savedIds.has(prompt.card.id)) return;
-		const id = prompt.card.id;
+		if (!rawPrompt || savedIds.has(rawPrompt.card.id)) return;
+		const id = rawPrompt.card.id;
 		const res = await fetch("/api/phrases", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
-				text: prompt.card.sentence,
-				translation: prompt.card.translation,
+				text: rawPrompt.card.sentence,
+				translation: rawPrompt.card.translation,
 				source: "review",
-				context: prompt.card.lemma,
+				context: rawPrompt.card.lemma,
 			}),
 		}).catch(() => null);
 		if (res?.ok) setSavedIds((s) => new Set(s).add(id));
 	};
 
 	const suspend = async () => {
-		if (!prompt) return;
-		const card = { id: prompt.card.id, lemma: prompt.card.lemma };
+		if (!rawPrompt) return;
+		const card = { id: rawPrompt.card.id, lemma: rawPrompt.card.lemma };
 		await fetch("/api/review/suspend", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
@@ -653,9 +660,9 @@ export function ReviewSession() {
 	// pick an option before the answer when choosing.
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (belongsToLayoutAccent(e) || e.repeat) return;
+			if (!rawPrompt || baselineDone || belongsToLayoutAccent(e) || e.repeat) return;
 			if (!verdict) {
-				const opt = picks ? prompt?.options[Number(e.key) - 1] : undefined;
+				const opt = picks ? rawPrompt?.options[Number(e.key) - 1] : undefined;
 				if (opt && !e.metaKey && !e.ctrlKey && !e.altKey) {
 					e.preventDefault();
 					check([opt]);
@@ -693,8 +700,8 @@ export function ReviewSession() {
 		[gapVerdicts, gaps, givenParts, tag],
 	);
 	const hideInHistory = useMemo(
-		() => (prompt && !verdict ? new Set(wordsOf(prompt.answer)) : NO_WORDS),
-		[prompt, verdict],
+		() => (rawPrompt && !verdict ? new Set(wordsOf(rawPrompt.answer)) : NO_WORDS),
+		[rawPrompt, verdict],
 	);
 	const typeInGap = (i: number, value: string) => {
 		const { advanceTo } = applyGapInput(fields, gaps.length, i, value);
@@ -731,7 +738,9 @@ export function ReviewSession() {
 	const newLeft = counts ? counts.newLeft + counts.pendingNew : 0;
 	const left = counts ? counts.dueUntouched + newLeft : 0;
 	const later = counts?.dueLater ?? 0;
-	const total = done + left + later;
+	const baselineDone = Boolean(limit && !continueFull && status?.available && (sessionRated >= limit || done >= limit));
+	const total = limit && !continueFull ? Math.min(limit, done + left + later) : done + left + later;
+	const prompt = baselineDone ? null : rawPrompt;
 	const isNew = prompt?.card.state === "new";
 	const position = counts ? counts.newToday + 1 : 1;
 	const newTotal = counts ? counts.newToday + counts.newLeft : 0;
@@ -739,7 +748,11 @@ export function ReviewSession() {
 	const helped = hint > 0 || picks;
 	const shownSuggested = Math.min(suggested, cap) as Rating;
 	const answered = status?.answered ?? [];
-	const caughtUp = !!status?.available && !prompt;
+	const caughtUp = !!status?.available && (!rawPrompt || baselineDone);
+
+	useEffect(() => {
+		if (baselineDone) activeTime.finish();
+	}, [baselineDone, activeTime]);
 
 	return (
 		<div className="@container h-dvh" data-own-scroll data-testid="review-session">
@@ -875,7 +888,36 @@ export function ReviewSession() {
 								</p>
 							)}
 
-							{caughtUp && (
+							{baselineDone && (
+								<section className="lanna-fade pt-8 @xl:pt-12" data-testid="review-baseline-done">
+									<h1 className="text-[34px] leading-[44px] font-semibold tracking-[-0.032em] text-foreground @xl:text-[44px] @xl:leading-[60px]">
+										Baseline complete.
+									</h1>
+									<p className="q-line dim mt-3 max-w-lg" data-testid="review-left">
+										{limit} cards reviewed — your strongest words first.
+										{left > 0
+											? ` ${left} more wait for Day 2, or keep going now.`
+											: " Ready for the rest of today's plan."}
+									</p>
+									<div className="mt-6 flex flex-wrap gap-2">
+										<Link href="/" className="q-btn primary !h-11">
+											Back to Today
+										</Link>
+										{rawPrompt && (
+											<button
+												type="button"
+												onClick={() => setContinueFull(true)}
+												className="q-btn sec !h-11"
+												data-testid="review-continue-full"
+											>
+												Continue full review
+											</button>
+										)}
+									</div>
+								</section>
+							)}
+
+							{caughtUp && !baselineDone && (
 								<section className="lanna-fade pt-8 @xl:pt-12" data-testid="review-done">
 									<h1 className="text-[34px] leading-[44px] font-semibold tracking-[-0.032em] text-foreground @xl:text-[44px] @xl:leading-[60px]">
 										{done > 0 ? "All caught up." : "Nothing is due right now."}
@@ -1257,7 +1299,7 @@ export function ReviewSession() {
 								/>
 							)}
 
-							{caughtUp && status && lang && status.leeches.length > 0 && (
+							{caughtUp && !baselineDone && status && lang && status.leeches.length > 0 && (
 								<section className="mt-12" data-testid="review-leeches">
 									<h2 className="q-sh">Words you keep missing</h2>
 									<p className="q-sub" style={{ marginTop: 0 }}>
@@ -1420,7 +1462,7 @@ export function ReviewSession() {
 						</div>
 					)}
 
-					{caughtUp && (
+					{caughtUp && !baselineDone && (
 						<div className="shrink-0 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_var(--q-line)]">
 							<div className={cn(COLUMN, "flex min-h-20 flex-wrap items-center justify-end gap-2 py-4")}>
 								<Link href="/lesson" className="q-btn ghost">
