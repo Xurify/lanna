@@ -67,3 +67,11 @@ Before you write or change any grammar rule, example form, table row or grammar 
 Before you draw or change a picture that explains something (a case sketch, a lesson figure, a story cover in Read), read `.claude/skills/ink-drawing/SKILL.md` (the `ink-drawing` skill): the pen look, the kit, the checks that a picture means one thing, and how to look at it.
 
 > **AGENTS.md size budget:** Keep this file under 16 KB. Move any new multi-paragraph reference guide into `docs/agents/<topic>.md` with a one-line trigger link here.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
