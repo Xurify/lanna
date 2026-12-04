@@ -49,6 +49,7 @@ import {
 import { useActivity } from "@/components/activity-dock";
 import { EmptyState, AddKeyButton } from "@/components/quiet/empty-state";
 import { cn } from "@/lib/utils";
+import { CapLabel } from "@/components/ui/cap-label";
 import { BUTTON, PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
 import { endEnterBlocked, EnterHint, NotSaved, PracticeTime, Stat, Stats, TaskEnd } from "@/components/task-frame";
 import { QIcon } from "@/components/quiet/icon";
@@ -68,6 +69,7 @@ import {
 	LINE_DECISION_CAP_MS,
 	listeningSpeed,
 	LISTEN_FLOOR,
+	type TargetLadderView,
 	parseVideoUrl,
 	PREPARE_STAGE_LINE,
 	watchClockOn,
@@ -88,6 +90,7 @@ import { Shelf, type ShelfTab } from "@/components/watch/shelf";
 import { forgetWatchCaches } from "@/components/watch/caches";
 import { StudySections } from "@/components/watch/sections";
 import { GetReady } from "@/components/watch/get-ready";
+import { TargetLadder } from "@/components/target-ladder";
 import { useDiscover } from "@/components/watch/discover";
 import {
 	loadYouTubeApi,
@@ -133,12 +136,14 @@ export function WatchPlayer({
 	initialVideo,
 	initialUrl,
 	initialDiscover,
+	initialLadder,
 	initialTab,
 }: {
 	initial: WatchState | null;
 	initialVideo?: VideoRecord | null;
 	initialUrl?: string | null;
 	initialDiscover?: DiscoverStateView | null;
+	initialLadder?: TargetLadderView | null;
 	initialTab?: ShelfTab;
 }) {
 	const lang = useActiveLanguage();
@@ -550,6 +555,7 @@ export function WatchPlayer({
 				<Preview
 					video={video}
 					canFind={state?.canPrepare !== false}
+					initialLadder={video.id === initialVideo?.id ? initialLadder : undefined}
 					onStart={start}
 					onVideo={setVideo}
 					regenerating={
@@ -702,6 +708,7 @@ function TopBar({
 function Preview({
 	video,
 	canFind,
+	initialLadder,
 	onStart,
 	onRegenerate,
 	onVideo,
@@ -710,6 +717,7 @@ function Preview({
 }: {
 	video: VideoRecord;
 	canFind: boolean;
+	initialLadder?: TargetLadderView | null;
 	onStart: (mode: WatchMode) => void;
 	onRegenerate: () => void;
 	/** The video measured again (a word marked as known). */ onVideo: (v: VideoRecord) => void;
@@ -849,7 +857,29 @@ function Preview({
 					</div>
 				</div>
 
-				<GetReady video={video} canFind={canFind} />
+				{kind !== "none" && video.coverage < LISTEN_FLOOR && (
+					<TargetLadder
+						key={`${video.id}:${video.coverage}`}
+						initial={initialLadder}
+						kind="watch"
+						targetId={video.id}
+						onAction={(actionKind) => {
+							if (actionKind === "watch-prep") {
+								document.getElementById("watch-prep")?.scrollIntoView({ behavior: "smooth", block: "start" });
+							} else if (actionKind === "watch-sections") {
+								document.getElementById("watch-sections")?.scrollIntoView({ behavior: "smooth", block: "start" });
+							} else if (actionKind === "watch-step") {
+								onStart("step");
+							} else if (actionKind === "watch-flow") {
+								onStart("flow");
+							}
+						}}
+					/>
+				)}
+
+				<div id="watch-prep">
+					<GetReady video={video} canFind={canFind} />
+				</div>
 
 				{video.preTeach.length > 0 && (
 					<div className="mt-6" data-testid="watch-preteach">
@@ -956,7 +986,11 @@ function Preview({
 					</button>
 				</div>
 
-				{video.source.trackLang === video.lang && <StudySections video={video} canFind={canFind} />}
+				{video.source.trackLang === video.lang && (
+					<div id="watch-sections">
+						<StudySections video={video} canFind={canFind} />
+					</div>
+				)}
 
 				<div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1">
 					<button
@@ -993,7 +1027,7 @@ function Preview({
 						) : (
 							<RepeatIcon className="size-4" strokeWidth={1.6} />
 						)}
-						{regenerating ? "Regenerating…" : "Regenerate"}
+						<CapLabel>{regenerating ? "Regenerating…" : "Regenerate"}</CapLabel>
 					</button>
 					{regenerating ? (
 						<span className="font-prose text-sm text-muted-foreground" data-testid="watch-regenerate-step">

@@ -10,7 +10,7 @@
  * session started from the Today page, for the day's speaking task.
  */
 
-import { BODY_LIMITS, bodyTooLarge, progressSummary, recordActivity, setGoal } from "@/src/server";
+import { BODY_LIMITS, bodyTooLarge, dismissReturnRamp, progressSummary, recordActivity, setGoal } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,10 @@ export async function GET(req: Request) {
 export async function PUT(req: Request) {
 	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
 	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { goal?: Record<string, unknown> } | null;
+	const body = (await req.json().catch(() => null)) as { goal?: Record<string, unknown>; returnRamp?: unknown } | null;
+	if (body?.returnRamp === "dismiss") {
+		return Response.json(dismissReturnRamp(tzOf(req)));
+	}
 	if (body?.goal && typeof body.goal === "object") {
 		const g = body.goal;
 		const level = typeof g.level === "string" ? (g.level as "A1" | "A2" | "B1" | "B2" | "C1") : undefined;

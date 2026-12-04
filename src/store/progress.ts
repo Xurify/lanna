@@ -12,6 +12,7 @@ import fs from "node:fs";
 import type { TimedActivity } from "../core/active-time.ts";
 import type { FirstTryStats } from "../core/first-try.ts";
 import type { MixupRecord } from "../core/mixups.ts";
+import type { ReturnRampRecord } from "../core/return-ramp.ts";
 import type { WeakRecord } from "../core/weak-spots.ts";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
@@ -122,6 +123,7 @@ export interface ProgressRecord {
 	/** Pairs of words the learner gives one for the other, and the pairs
 	 *  predicted from them (src/core/mixups.ts). */
 	mixups?: MixupRecord;
+	returnRamp?: ReturnRampRecord;
 	/** Stamps earned, by stamp id, with the day (src/core/stamps.ts; src/server/stamps.ts). */
 	stamps?: Record<string, string>;
 	/** The latest lesson saves by the id the client sent (src/server/lesson.ts):

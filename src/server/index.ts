@@ -81,6 +81,7 @@ export * from "./discover.ts";
 export * from "./fragments.ts";
 export * from "./watch-sections.ts";
 export * from "./watch-prep.ts";
+export * from "./target-ladder.ts";
 export { videoStore } from "../store/videos.ts";
 export * from "./milestones.ts";
 export * from "./notes.ts";

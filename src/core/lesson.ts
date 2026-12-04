@@ -1349,6 +1349,10 @@ export const CONTRAST: Partial<Record<UnitId, UnitId[]>> = {
 
 export type UnitStage = "new" | "practiced" | "strong";
 
+export function isUnitStage(value: unknown): value is UnitStage {
+	return value === "new" || value === "practiced" || value === "strong";
+}
+
 /** Practiced when a unit has two lessons at 60% or better (the app's own
  *  policy, like the other stage thresholds); strong once it is complete (unitDone). Each stage asks for more: see LESSON_PATTERN,
  *  PRACTICED_PATTERN, STRONG_PATTERN and MIX_SLOTS. */
@@ -1669,6 +1673,8 @@ export interface LessonPlan {
  * handful of words (byť, the core verbs, a word cluster), where the same
  * word may come back in another sentence.
  */
+const WARMUP_PATTERN: ItemKind[] = ["meaning", "choose", "type", "type", "type", "type"];
+
 export function buildLesson(
 	entries: readonly LexiconEntry[],
 	unit: UnitId,
@@ -1681,32 +1687,47 @@ export function buildLesson(
 		pattern?: readonly ItemKind[];
 		gender?: AtlasGender;
 		weakGender?: AtlasGender;
+		warmup?: boolean;
 	},
 ): LessonPlan {
 	const rand = rng(opts.seed);
 	const info = unitInfo(unit);
 	const stage = opts.stage ?? "new";
-	const length = opts.length ?? LESSON_PATTERN.length;
+	const length = opts.warmup ? WARMUP_PATTERN.length : (opts.length ?? LESSON_PATTERN.length);
 	const base =
 		opts.pattern ??
-		(info.pattern === "build"
-			? BUILD_PATTERN
-			: stage === "strong"
-				? STRONG_PATTERN
-				: stage === "practiced"
-					? PRACTICED_PATTERN
-					: info.kind === "words"
-						? LESSON_PATTERN
-						: GRAMMAR_FIRST_PATTERN);
+		(opts.warmup
+			? WARMUP_PATTERN
+			: info.pattern === "build"
+				? BUILD_PATTERN
+				: stage === "strong"
+					? STRONG_PATTERN
+					: stage === "practiced"
+						? PRACTICED_PATTERN
+						: info.kind === "words"
+							? LESSON_PATTERN
+							: GRAMMAR_FIRST_PATTERN);
 	const pattern = base.slice(0, length);
 	const cost = beginnerOrder(entries);
-	const sourceFor = (u: UnitId, filterGender?: AtlasGender, weakGender?: AtlasGender) => {
+	const sourceFor = (u: UnitId, filterGender?: AtlasGender, weakGender?: AtlasGender, preferTriggers = false) => {
 		const raw = candidatesFor(entries, u);
 		const filtered = filterGender ? raw.filter((c) => genderColumn(c.entry.gender) === filterGender) : raw;
 		const poolCandidates = filtered.length >= 4 ? filtered : raw;
 		const top = poolCandidates.slice(0, unitInfo(u).kind === "words" ? 400 : 160);
 		const fresh = top.filter((c) => !opts.recent?.has(`${c.entry.slug}#${c.index}`));
 		const baseList = fresh.length >= length ? fresh : top;
+		if (preferTriggers) {
+			const withTrigger = baseList.filter((candidate) => {
+				const ex = candidate.entry.examples[candidate.index]!;
+				return Boolean(ex.cloze && triggerOf(exampleText(ex), ex.cloze.at, u));
+			});
+			const withoutTrigger = baseList.filter((candidate) => !withTrigger.includes(candidate));
+			if (withTrigger.length > 0) {
+				const sortedTriggers = shuffle(withTrigger, rand).sort((a, b) => cost(a) - cost(b));
+				const sortedRest = shuffle(withoutTrigger, rand).sort((a, b) => cost(a) - cost(b));
+				return { top, list: [...sortedTriggers, ...sortedRest] };
+			}
+		}
 		if (weakGender && !filterGender) {
 			const weakItems = baseList.filter((c) => genderColumn(c.entry.gender) === weakGender);
 			const otherItems = baseList.filter((c) => genderColumn(c.entry.gender) !== weakGender);
@@ -1727,7 +1748,7 @@ export function buildLesson(
 		const shuffled = shuffle(baseList, rand);
 		return { top, list: shuffled.sort((a, b) => cost(a) - cost(b)) };
 	};
-	const main = sourceFor(unit, opts.gender, opts.weakGender);
+	const main = sourceFor(unit, opts.gender, opts.weakGender, Boolean(opts.warmup));
 	let unmet: string[] | undefined;
 	if (info.kind === "words" && info.repeat && stage === "new") {
 		// A first lesson teaches a few words twice rather than every word

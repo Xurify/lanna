@@ -17,12 +17,16 @@ import {
 	type SectionsRecord,
 } from "../core/watch-sections.ts";
 import { progressStore } from "../store/progress.ts";
+import { targetLadderStore } from "../store/target-ladders.ts";
 import { videoStore } from "../store/videos.ts";
 import { watchRepStore } from "../store/watch-reps.ts";
 import { activeLanguage } from "./active-language.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { storyEngine } from "./reading.ts";
 import { enqueueWords } from "./review.ts";
+import { completeLadderRung } from "./target-ladder.ts";
+import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
+import { coverageKind } from "../core/watch.ts";
 
 function stepOf(u: Usage): StoryUsage["steps"][number] {
 	return {
@@ -140,9 +144,29 @@ export function recordSection(
 	if (input.activeMs !== undefined) addMinutes(d, "watch", Math.max(0, input.activeMs));
 	p.xp += xp;
 	progressStore.write(p);
+	const right = results.filter((r) => r.verdict !== "wrong" && !r.assisted).length;
+	const existingLadder = targetLadderStore.get("watch", input.videoId);
+	const kind = coverageKind({
+		lang: video.lang,
+		trackLang: video.source.trackLang,
+		estimated: video.coverageEstimated,
+	});
+	if (existingLadder || (kind !== "none" && video.coverage < LADDER_COVERAGE_FLOOR)) {
+		completeLadderRung(
+			{
+				kind: "watch",
+				targetId: input.videoId,
+				day: 3,
+				note: `${right}/${results.length} section reps right`,
+				missedWords: missed.map((rep) => rep.lemma).filter((lemma): lemma is string => Boolean(lemma)),
+				tz: input.tz,
+			},
+			now,
+		);
+	}
 	return {
 		xp,
-		right: results.filter((r) => r.verdict !== "wrong" && !r.assisted).length,
+		right,
 		total: results.length,
 		queued,
 		lines,

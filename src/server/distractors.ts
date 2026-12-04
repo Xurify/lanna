@@ -17,8 +17,7 @@ import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
 import { buildNeighborIndex, chooseOptions, neighbors, type NeighborIndex } from "../core/distractors.ts";
-import { rng } from "../core/lesson.ts";
-import type { LessonPlan, UnitId } from "../core/lesson.ts";
+import { rng, type LessonPlan, type UnitId, type UnitStage } from "../core/lesson.ts";
 import { distractorStore, type NearMiss } from "../store/distractors.ts";
 import { storyEngine } from "./reading.ts";
 import { activeLanguage } from "./active-language.ts";
@@ -158,7 +157,10 @@ export async function betterOptions(items: readonly OptionItem[], opts: BetterOp
 	for (const item of items) if (item.translation) item.options = choose(item).options;
 }
 
-export function unitLesson(unit: UnitId, opts: { gender?: AtlasGender } = {}): Promise<LessonPlan> {
+export function unitLesson(
+	unit: UnitId,
+	opts: { gender?: AtlasGender; stage?: UnitStage; warmup?: boolean } = {},
+): Promise<LessonPlan> {
 	const seed = lessonSeed(unit, opts.gender);
 	return lessonWithBetterOptions(lessonFor(unit, seed, opts), { seed });
 }

@@ -31,6 +31,7 @@ export function languageDay(tz?: number, now = new Date()): LanguageDay {
 				practiced: s.todayMinutes,
 				setUp,
 				tasks: setUp ? s.plan.tasks : [],
+				ramp: setUp ? (s.returnRamp ?? null) : null,
 			},
 		];
 	});

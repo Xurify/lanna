@@ -25,7 +25,7 @@ const vocab = await import("../src/core/vocab-probe.ts");
 const server = await import("../src/server/placement.ts");
 const { placementStore } = await import("../src/store/placement.ts");
 const { progressStore } = await import("../src/store/progress.ts");
-const { setGoal, progressSummary, recordLesson } = await import("../src/server/lesson.ts");
+const { dismissReturnRamp, setGoal, recordLesson } = await import("../src/server/lesson.ts");
 const { learnerProfileSegment } = await import("../src/agent/learner-profile.ts");
 const { readLessonLog } = await import("../src/store/corpus.ts");
 const { loadLexicon } = await import("../src/agent/lexicon.ts");
@@ -322,7 +322,7 @@ test("the whole check through the server: items one at a time, a typed alternati
 	);
 	assert.equal(rec.weak!["cond"], undefined, "held by the tutor: not a weak spot");
 	setGoal({ minutesPerDay: 90 }, 0, now); // a generous budget keeps every task; the plan is cut to the budget but never grows past its fixed task list
-	const summary = progressSummary(0, now);
+	const summary = dismissReturnRamp(0, now);
 	assert.ok(summary.weakSpots.length >= 1);
 	assert.equal(summary.weakSpots[0]!.source, "check");
 	// Strengthen opens a weak spot the map has unlocked (a spot still locked is new ground, a lesson in its turn).

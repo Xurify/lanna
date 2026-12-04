@@ -46,8 +46,10 @@ import { refreshSnapshotIfStale } from "./mistakes-snapshot.ts";
 
 const RECENT_CAP = 240;
 
-export function listenFor(seed = Date.now(), now = new Date(), tz?: number): ListenPlan {
-	const watch = dueWatchReps(watchRepStore.active(), dayKey(now, tz), WATCH_REP_PER_SESSION).map(watchListenItem);
+export function listenFor(seed = Date.now(), now = new Date(), tz?: number, opts?: { count?: number }): ListenPlan {
+	const count = opts?.count !== undefined ? Math.max(3, Math.min(20, Math.round(opts.count))) : undefined;
+	const watchLimit = count !== undefined && count < 6 ? 1 : WATCH_REP_PER_SESSION;
+	const watch = dueWatchReps(watchRepStore.active(), dayKey(now, tz), watchLimit).map(watchListenItem);
 	const lexicon = loadLexicon();
 	if (!lexicon) return { items: watch, known: 0, coverage: 1 };
 	const k = knownWords(lexicon);
@@ -59,11 +61,13 @@ export function listenFor(seed = Date.now(), now = new Date(), tz?: number): Lis
 			known: k.known,
 			names: STORY_NAMES,
 		},
-		{ seed, recent: new Set(progress.recent) },
+		{ seed, recent: new Set(progress.recent), ...(count !== undefined ? { count } : {}) },
 	);
+	const merged = mixIn(items, watch, seed);
+	const finalItems = count !== undefined ? merged.slice(0, count) : merged;
 	// Watch lines are left out of the coverage: their words are assumed, not measured.
 	return {
-		items: mixIn(items, watch, seed),
+		items: finalItems,
 		known: k.known.size,
 		coverage: Math.round(sessionCoverage(items) * 1000) / 1000,
 	};

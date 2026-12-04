@@ -17,8 +17,10 @@ function tzOf(req: Request): number | undefined {
 
 export async function GET(req: Request) {
 	// ?peek: counts only — never mints a new card (the sidebar badge).
-	const peek = new URL(req.url).searchParams.get("peek") !== null;
-	return Response.json(reviewStatus(new Date(), tzOf(req), { mint: !peek }));
+	const params = new URL(req.url).searchParams;
+	const peek = params.get("peek") !== null;
+	const baseline = params.get("mode") === "baseline";
+	return Response.json(reviewStatus(new Date(), tzOf(req), { mint: !peek, baseline }));
 }
 
 export async function POST(req: Request) {
@@ -34,6 +36,7 @@ export async function POST(req: Request) {
 		picked?: unknown;
 		spans?: unknown;
 		tz?: unknown;
+		baseline?: unknown;
 	} | null;
 	if (typeof body?.cardId !== "string" || typeof body.given !== "string") {
 		return Response.json({ message: "cardId and given are required strings" }, { status: 400 });
@@ -57,11 +60,13 @@ export async function POST(req: Request) {
 		const activeMs = typeof body.activeMs === "number" && Number.isFinite(body.activeMs) ? body.activeMs : undefined;
 		const xp = recordReviewXp(outcome.verdict, tzOf(req), new Date(), ms, activeMs);
 		// The deck after this answer rides along, so the next card needs no second request.
+		const baseline = body.baseline === true || new URL(req.url).searchParams.get("mode") === "baseline";
 		return Response.json({
 			...outcome,
 			xp,
 			status: reviewStatus(new Date(), tzOf(req) ?? (typeof body.tz === "number" ? body.tz : undefined), {
 				mint: true,
+				baseline,
 			}),
 		});
 	} catch (err) {

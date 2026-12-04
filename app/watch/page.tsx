@@ -1,5 +1,5 @@
 import { WatchPlayer } from "@/components/watch/watch-player";
-import { currentVideo, discoverState, watchState } from "@/src/server";
+import { currentVideo, discoverState, watchState, watchTargetLadder } from "@/src/server";
 
 export const metadata = { title: "Media" };
 
@@ -19,9 +19,14 @@ export default async function WatchPage({
 	let state = null;
 	let video = null;
 	let discover = null;
+	let ladder = null;
 	try {
-		state = watchState(new Date().getTimezoneOffset());
-		if (id) video = currentVideo(id);
+		const offset = new Date().getTimezoneOffset();
+		state = watchState(offset);
+		if (id) {
+			video = currentVideo(id);
+			if (video) ladder = watchTargetLadder(video.id, offset);
+		}
 	} catch {
 		state = null;
 	}
@@ -37,6 +42,7 @@ export default async function WatchPage({
 			initialVideo={video}
 			initialUrl={url ?? null}
 			initialDiscover={discover}
+			initialLadder={ladder}
 			initialTab={tab === "notes" ? "notes" : undefined}
 		/>
 	);
