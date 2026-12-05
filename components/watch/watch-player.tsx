@@ -807,7 +807,7 @@ function Preview({
 				<h1 className="mt-1 font-ui text-3xl font-[600] text-foreground" lang={video.lang}>
 					{video.title}
 					<a
-						href={videoUrl(video.id)}
+						href={videoUrl(video.id, video.channel)}
 						target="_blank"
 						rel="noreferrer"
 						aria-label={`Open this ${spotify ? "track" : "video"} on ${mediaHostName(video.id)}`}

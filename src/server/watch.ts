@@ -1559,7 +1559,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		const record: VideoRecord = {
 			id,
 			lang: code(),
-			url: videoUrl(id),
+			url: videoUrl(id, fetched.meta.channel),
 			title: fetched.meta.title,
 			...(fetched.meta.channel ? { channel: fetched.meta.channel } : {}),
 			...(fetched.meta.channelId ? { channelId: fetched.meta.channelId } : {}),

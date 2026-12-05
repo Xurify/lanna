@@ -75,6 +75,10 @@ test("a link is any http(s) address; a YouTube one keeps its watch form and vide
 	assert.deepEqual(normalizeLink("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"), {
 		url: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
 	});
+	assert.deepEqual(normalizeLink("https://www.tiktok.com/@zer0.day1/video/7699581270388428040?is_from_webapp=1"), {
+		url: "https://www.tiktok.com/@zer0.day1/video/7699581270388428040",
+		videoId: "tt_7699581270388428040",
+	});
 	assert.deepEqual(normalizeLink("sme.sk/clanok"), { url: "https://sme.sk/clanok" });
 	assert.equal(normalizeLink("not a link"), null);
 	assert.equal(normalizeLink("javascript:alert(1)"), null);

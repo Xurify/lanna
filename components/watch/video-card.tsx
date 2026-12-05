@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { coverageBand, formatClock } from "@/src/core";
 import { Poster } from "@/components/watch/thumb";
+import { selectOnRightClick } from "@/components/ui/select-on-right-click";
 
 const FILL = { comfortable: "bg-teal-2", stretch: "bg-teal-2/60", hard: "bg-ink-3", "too-hard": "bg-ink-4" } as const;
 const TEXT = {
@@ -109,6 +110,7 @@ export function VideoCard({
 						className={label}
 						lang={lang}
 						title={`${title} (opens on YouTube)`}
+						onContextMenu={selectOnRightClick}
 						data-testid="watch-card-title"
 					>
 						{title}
@@ -120,6 +122,7 @@ export function VideoCard({
 						className={label}
 						lang={lang}
 						title={title}
+						onContextMenu={selectOnRightClick}
 						data-testid="watch-card-title"
 					>
 						{title}
