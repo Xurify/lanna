@@ -44,6 +44,7 @@ import { PreparingContext, usePreparing } from "@/components/watch/preparing";
 import { StretchDialog } from "@/components/watch/stretch-dialog";
 import { selectOnRightClick } from "@/components/ui/select-on-right-click";
 import { Poster } from "@/components/watch/thumb";
+import { isShelfTab, type ShelfTab } from "@/components/watch/shelf-tab";
 import { CardGrid, CardIconButton, Known, VideoCard } from "@/components/watch/video-card";
 import {
 	captionLanguageName,
@@ -52,6 +53,7 @@ import {
 	formatClock,
 	isDownloadedMediaId,
 	isSpotifyId,
+	mediaHostName,
 	parseVideoUrl,
 	videoUrl,
 	type FragmentRange,
@@ -60,11 +62,17 @@ import {
 	type WatchState,
 } from "@/src/core";
 
-export type ShelfTab = "picks" | "videos" | "creators" | "youtube" | "notes";
+export type { ShelfTab };
 type TabId = ShelfTab;
 
-// Survives the shelf unmounting for a video, so "back to the shelf" lands on the tab that was open.
+// Survives the shelf unmounting for a video; the address bar keeps it across a reload.
 let lastTab: TabId | null = null;
+
+function tabInAddress(): TabId | null {
+	if (typeof window === "undefined") return null;
+	const tab = new URLSearchParams(window.location.search).get("tab");
+	return isShelfTab(tab) ? tab : null;
+}
 
 /** The video a stretch is being picked for. */
 interface Cutting {
@@ -101,8 +109,9 @@ export function Shelf({
 	const upNextPick = upNextVideo ? null : (picks.find(atLevel) ?? null);
 	const shownPicks = picks.length - (upNextPick ? 1 : 0);
 
-	const [tab, setTabState] = useState<TabId>(
+	const [tab, setTab] = useState<TabId>(
 		() =>
+			tabInAddress() ??
 			initialTab ??
 			lastTab ??
 			(shownPicks > 0
@@ -113,10 +122,13 @@ export function Shelf({
 						? "creators"
 						: "picks"),
 	);
-	const setTab = (t: TabId) => {
-		lastTab = t;
-		setTabState(t);
-	};
+	useEffect(() => {
+		lastTab = tab;
+		const params = new URLSearchParams(window.location.search);
+		if (params.get("tab") === tab) return;
+		params.set("tab", tab);
+		window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
+	}, [tab]);
 	const [cutting, setCutting] = useState<Cutting | null>(null);
 	// A background task's id is "video:<id>". The shelf's own "Adding" row is
 	// only for the moment before the server's task exists; then the task's row says it.
@@ -300,7 +312,7 @@ function LinkField({
 			const t = e.target as HTMLElement | null;
 			if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
 			e.preventDefault();
-			field.current?.focus();
+			field.current?.focus({ preventScroll: true });
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
@@ -329,7 +341,6 @@ function LinkField({
 						value={url}
 						onChange={(e) => setUrl(e.target.value)}
 						placeholder={`Paste a YouTube, TikTok or Spotify link in ${name}`}
-						autoFocus
 						autoComplete="off"
 						spellCheck={false}
 						className="q-field h-12 w-full rounded-xl pl-11 pr-12 font-ui text-[15px]"
@@ -420,7 +431,7 @@ function UpNext(props: UpNextProps) {
 					</button>
 				) : (
 					<a
-						href={videoUrl(id)}
+						href={videoUrl(id, channel)}
 						target="_blank"
 						rel="noreferrer"
 						tabIndex={-1}
@@ -444,10 +455,10 @@ function UpNext(props: UpNextProps) {
 				>
 					{p ? (
 						<a
-							href={videoUrl(id)}
+							href={videoUrl(id, channel)}
 							target="_blank"
 							rel="noreferrer"
-							title={`${title} (opens on YouTube)`}
+							title={`${title} (opens on ${mediaHostName(id)})`}
 							className="hover:underline"
 							onContextMenu={selectOnRightClick}
 						>
@@ -459,7 +470,11 @@ function UpNext(props: UpNextProps) {
 				</h2>
 				<p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-prose text-[14px] text-ink-3">
 					{channel && <ChannelLink id={(v ?? p)!.channelId} name={channel} avatar={p?.avatar} withAvatar={!!p} />}
-					{v && <span>· {v.segments} lines</span>}
+					{v && (
+						<span>
+							· {v.segments} {v.segments === 1 ? "line" : "lines"}
+						</span>
+					)}
 					{coverage !== undefined ? (
 						<span>
 							· <Known coverage={coverage} about={about} />
@@ -681,7 +696,7 @@ function LibraryPanel({
 											)}
 										</span>
 										<span className="block truncate text-[12.5px]">
-											{v.segments} lines
+											{v.segments} {v.segments === 1 ? "line" : "lines"}
 											{v.fragment
 												? ` · from ${formatClock(v.fragment.startSec)} of ${formatClock(v.fragment.ofSec)}`
 												: ""}

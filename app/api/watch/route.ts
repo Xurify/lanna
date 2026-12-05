@@ -13,6 +13,7 @@ import {
 	recordOnce,
 	recordWatch,
 	sessionClientId,
+	translateVideo,
 	videoStore,
 	watchState,
 } from "@/src/server";
@@ -98,6 +99,22 @@ export async function POST(req: Request) {
 							? 400
 							: 502,
 				},
+			);
+		}
+	}
+	if (body.action === "translate") {
+		if (typeof body.videoId !== "string" || !isVideoId(body.videoId))
+			return Response.json({ message: "videoId is required" }, { status: 400 });
+		if (!videoStore.get(body.videoId)) return Response.json({ message: "no such video" }, { status: 404 });
+		try {
+			// The result reaches the page through the video's task, not this answer.
+			translateVideo(body.videoId).catch(() => undefined);
+			return Response.json({ background: true, id: body.videoId }, { status: 202 });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return Response.json(
+				{ message: briefError(message) },
+				{ status: /No model is configured/.test(message) ? 503 : 502 },
 			);
 		}
 	}
@@ -189,5 +206,5 @@ export async function POST(req: Request) {
 			);
 		}
 	}
-	return Response.json({ message: "action must be add, finish, import-read or sentence" }, { status: 400 });
+	return Response.json({ message: "action must be add, translate, finish, import-read or sentence" }, { status: 400 });
 }
