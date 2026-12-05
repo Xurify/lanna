@@ -58,6 +58,7 @@ import {
 	PREPARE_STAGE_LINE,
 	pickPreTeach,
 	segmentCues,
+	cuesToJson3,
 	videoCoverage,
 	videoExpected,
 	videoUrl,
@@ -586,17 +587,21 @@ function groupWordsIntoCues(words: readonly ElevenLabsWord[]): CaptionCue[] {
 	let curStart = 0;
 	let curEnd = 0;
 	let curChars = 0;
+	let curAt: number[] = [];
 
 	const flush = () => {
 		const text = curWords.join("").trim();
 		if (text) {
+			const at = curAt.length === text.split(/s+/).length ? curAt : undefined;
 			cues.push({
 				start: Math.round(curStart * 100) / 100,
 				dur: Math.round(Math.max(0.25, curEnd - curStart) * 100) / 100,
 				text,
+				...(at ? { at } : {}),
 			});
 		}
 		curWords = [];
+		curAt = [];
 		curChars = 0;
 	};
 
@@ -613,6 +618,7 @@ function groupWordsIntoCues(words: readonly ElevenLabsWord[]): CaptionCue[] {
 			curStart = s;
 		}
 		curWords.push(token);
+		if (w.type !== "spacing" && token.trim()) curAt.push(Math.round(s * 100) / 100);
 		curEnd = Math.max(curEnd, e);
 		curChars += token.length;
 		const endsSentence = /[.!?…]["»”)]*$/.test(token.trim());
@@ -773,13 +779,7 @@ async function captionsForSpotify(
 		source: { kind: "transcription", trackLang: transcribed.language, via: transcribed.via },
 		raw: {
 			ext: "json",
-			text: JSON.stringify({
-				events: cues.map((c) => ({
-					tStartMs: Math.round(c.start * 1000),
-					dDurationMs: Math.round(c.dur * 1000),
-					segs: [{ utf8: c.text }],
-				})),
-			}),
+			text: cuesToJson3(cues),
 		},
 	};
 }
@@ -927,13 +927,7 @@ async function captionsViaAudioTranscription(
 			source: { kind: "transcription", trackLang: transcribed.language, via },
 			raw: {
 				ext: "json",
-				text: JSON.stringify({
-					events: cues.map((c) => ({
-						tStartMs: Math.round(c.start * 1000),
-						dDurationMs: Math.round(c.dur * 1000),
-						segs: [{ utf8: c.text }],
-					})),
-				}),
+				text: cuesToJson3(cues),
 			},
 		};
 	} finally {
