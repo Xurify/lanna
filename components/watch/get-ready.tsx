@@ -102,10 +102,9 @@ export function GetReady({ video, canFind }: { video: VideoRecord; canFind: bool
 						)}
 					>
 						{lead
-							? `You would catch little of this by ear yet. Get ready first: read what it is about, hear a short version in ${name} you can follow, and learn the words to listen for. Then watch it line by line.`
-							: `Want the gist first? Read what it is about, hear a short version in ${name}, and learn the words to listen for.`}
-						{foreign &&
-							` The captions are ${captions}, so the short version and the words come from a ${name} rendering of them.`}
+							? `This one is hard to follow by ear yet. Prepare first: read what it is about, hear it retold in easy ${name}, and learn the words to listen for. Then watch.`
+							: `Want the gist first? Read what it is about, hear it retold in easy ${name}, and learn the words to listen for.`}
+						{foreign && ` The captions are ${captions}, so the AI model works from a ${name} translation of them.`}
 					</p>
 					<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
 						<button
@@ -120,7 +119,7 @@ export function GetReady({ video, canFind }: { video: VideoRecord; canFind: bool
 						</button>
 						{needsModel}
 						{canFind && !busy && (
-							<span className="font-prose text-[13px] text-ink-3">One AI request, kept with the video.</span>
+							<span className="font-prose text-[13px] text-ink-3">One AI request, saved with the video.</span>
 						)}
 					</div>
 					{error && (
@@ -171,16 +170,16 @@ export function GetReady({ video, canFind }: { video: VideoRecord; canFind: bool
 						</p>
 					)}
 				</Step>
-				<Step n={2} title="The short version" testid="watch-prep-summary">
+				<Step n={2} title="Retold in easy words" testid="watch-prep-summary">
 					{rec.summary.length ? (
 						<Summary
 							video={video}
 							rec={rec}
-							intro={`What the video says, in short ${name} sentences for level ${rec.level}, written by the AI model. You know ${known} of every 100 words in it; a learner at ${rec.level} is expected to know ${expected}. Hear each sentence before you read it. Tap a word for its meaning.`}
+							intro={`The AI model retold the video in short ${name} sentences at ${rec.level}. You know ${known} of every 100 words in them; a learner at ${rec.level} knows about ${expected}. Play each sentence before you read it, and tap a word for its meaning.`}
 						/>
 					) : (
 						<p className="font-prose text-sm text-muted-foreground">
-							The AI model wrote no short version. Try Get ready again.
+							The AI model did not retell it. Try Get ready again.
 						</p>
 					)}
 				</Step>
@@ -195,9 +194,9 @@ export function GetReady({ video, canFind }: { video: VideoRecord; canFind: bool
 					) : rec.keys.length ? (
 						<>
 							<p className="font-prose text-sm text-muted-foreground">
-								Each word in the line it comes from. Hear the line, then type the word into it.
+								Each word sits in the line it comes from. Play the line, then type the word into it.
 								{rec.lines &&
-									` The lines are the ${name} rendering of the ${captions} captions; the speaker says the ${captions}.`}
+									` The lines are a ${name} translation of the ${captions} captions; the speaker says the ${captions}.`}
 							</p>
 							<ul className="mt-3 grid gap-2 sm:grid-cols-2" data-testid="watch-prep-key-list">
 								{rec.keys.map((k) => {

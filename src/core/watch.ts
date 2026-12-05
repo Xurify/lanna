@@ -139,6 +139,8 @@ export interface VideoRecord {
 	/** Lines the model could not translate back into its answer: they keep
 	 *  their Slovak and have an empty translation. Absent when none. */
 	untranslated?: number;
+	/** Why the last translation failed, the provider and model named. Cleared by a translation that works. */
+	translationError?: string;
 	/** Set when only a stretch of the video was prepared (src/core/fragments.ts):
 	 *  `durationSec`, the lines and the coverage are the stretch's, and this says
 	 *  where it sits in the whole video, whose length is `ofSec`. */

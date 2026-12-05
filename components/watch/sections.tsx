@@ -73,8 +73,8 @@ export function StudySections({ video, canFind }: { video: VideoRecord; canFind:
 				<>
 					<p className="mt-1 font-prose text-sm text-muted-foreground">
 						{rec
-							? "The parts worth studying, picked by a model. Each word is a gap in the line you heard: type it."
-							: "A model reads the lines and picks up to three parts worth studying, and the words in them. You then fill those words into the real lines. One cheap request, kept for this video."}
+							? "The hardest stretches, picked by the AI model. Each word is a gap in a real line: play it and type the word."
+							: "For after you watch: the AI model picks up to three hard stretches of the video and the words in them, and you type each word into the real line. One AI request, saved with the video."}
 					</p>
 					{rec && (
 						<ol className="mt-4 flex flex-col gap-2" data-testid="watch-sections-list">
@@ -139,7 +139,7 @@ export function StudySections({ video, canFind }: { video: VideoRecord; canFind:
 						)}
 						{rec && rec.linesShown < video.segments.length && (
 							<span className="font-prose text-sm text-muted-foreground">
-								The model saw the first {rec.linesShown} of {video.segments.length} lines.
+								The AI model read the first {rec.linesShown} of {video.segments.length} lines.
 							</span>
 						)}
 					</div>

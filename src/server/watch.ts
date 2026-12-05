@@ -57,6 +57,7 @@ import {
 	parseTranslations,
 	parseVideoUrl,
 	PREPARE_STAGE_LINE,
+	tikTokHandleIn,
 	pickPreTeach,
 	segmentCues,
 	cuesToJson3,
@@ -103,7 +104,8 @@ import {
 	type KnownWords,
 } from "./reading.ts";
 import { enqueueWords } from "./review.ts";
-import { briefError, failTask, finishTask, startTask, updateTask } from "./tasks.ts";
+import { describeModelError, rethrowModelError } from "./model-error.ts";
+import { failTask, finishTask, startTask, updateTask } from "./tasks.ts";
 
 const run = promisify(execFile);
 const code = () => activeLanguage().code;
@@ -793,6 +795,7 @@ async function captionsForTikTok(
 	accepted: readonly string[],
 	signal?: AbortSignal,
 	onStage?: (s: PrepareStage) => void,
+	knownHandle?: string,
 ): Promise<FetchedCaptions> {
 	const bin = ytDlpPath();
 	if (!bin) throw new Error("yt-dlp is required to download TikTok videos. Install it and put it on the PATH.");
@@ -819,7 +822,7 @@ async function captionsForTikTok(
 				"--print-json",
 				"-o",
 				path.join(dir, "clip.%(ext)s"),
-				videoUrl(id),
+				videoUrl(id, knownHandle),
 			],
 			{ timeout: 300_000, maxBuffer: 64 * 1024 * 1024, signal, windowsHide: true, env: subprocessEnv() },
 		);
@@ -1001,14 +1004,21 @@ export function notThisLanguage(
  *  transcription of the audio, which must be spoken in one of them. A kept track is reused. */
 export async function fetchCaptions(
 	id: string,
-	opts: { transcribe?: boolean; lang?: string; signal?: AbortSignal; onStage?: (s: PrepareStage) => void } = {},
+	opts: {
+		transcribe?: boolean;
+		lang?: string;
+		signal?: AbortSignal;
+		onStage?: (s: PrepareStage) => void;
+		/** A TikTok uploader's `@handle`, for the link yt-dlp opens. */
+		handle?: string;
+	} = {},
 ): Promise<FetchedCaptions> {
 	const langs = opts.lang ? [opts.lang] : captionLangs();
 	if (isSpotifyId(id)) {
 		return captionsForSpotify(id, langs, opts.signal, opts.onStage);
 	}
 	if (isTikTokId(id)) {
-		return captionsForTikTok(id, langs, opts.signal, opts.onStage);
+		return captionsForTikTok(id, langs, opts.signal, opts.onStage, opts.handle);
 	}
 	let meta: VideoMeta | null = null;
 	const errors: string[] = [];
@@ -1471,7 +1481,12 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		const k = knownWords(lexicon);
 		const fetched = await (opts.captions
 			? opts.captions(id)
-			: fetchCaptions(id, { transcribe: opts.transcribe, signal, onStage: (s) => setStage(id, s) }));
+			: fetchCaptions(id, {
+					transcribe: opts.transcribe,
+					signal,
+					onStage: (s) => setStage(id, s),
+					handle: tikTokHandleIn(url) ?? videoStore.get(id)?.channel,
+				}));
 		if (range ? fetched.meta.durationSec > FRAGMENT_SOURCE_MAX_SEC : fetched.meta.durationSec > MAX_VIDEO_SEC)
 			throw new Error(
 				`This video is ${Math.round(fetched.meta.durationSec / 60)} minutes long. Pick one under ${MAX_VIDEO_SEC / 60} minutes; a session is one video.`,
@@ -1504,7 +1519,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		let modelFailure: string | null = null;
 		const keepWithoutModel = (err: unknown): null => {
 			if (signal.aborted || (err instanceof Error && err.name === "AbortError")) throw err;
-			modelFailure ??= err instanceof Error ? err.message : String(err);
+			modelFailure ??= describeModelError(err, model);
 			return null;
 		};
 		const en =
@@ -1595,10 +1610,15 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 			translatedBy: untranslated === lines.length ? "none" : "model",
 			...(untranslated ? { untranslated } : {}),
 			...(into !== "en" && untranslated < lines.length ? { translatedInto: into } : {}),
+			...(modelFailure && untranslated === lines.length ? { translationError: modelFailure } : {}),
 			...(estimated ? { coverageEstimated: true } : {}),
 		};
 		signal.throwIfAborted();
-		if (modelFailure && videoStore.get(id)) throw new Error(modelFailure);
+		const before = videoStore.get(id);
+		if (modelFailure && before) {
+			if (before.translatedBy === "none") videoStore.put({ ...before, translationError: modelFailure });
+			throw new Error(modelFailure);
+		}
 		videoStore.put(record);
 		ensureReadmes();
 		setStage(id, "done");
@@ -1607,7 +1627,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 			href: `/watch?id=${id}`,
 			...(modelFailure
 				? {
-						note: `Kept for later, ${record.translatedBy === "none" ? "without a translation or questions" : "without questions"}: ${briefError(modelFailure)} Open it and choose Regenerate when the model works.`,
+						note: `Kept for later, ${record.translatedBy === "none" ? "without a translation or questions" : "without questions"}. ${modelFailure} Then open it and choose ${record.translatedBy === "none" ? "Translate" : "Regenerate"}.`,
 					}
 				: {}),
 		});
@@ -1663,6 +1683,99 @@ export async function prepareVideoInBackground(
 	} finally {
 		clearInterval(timer);
 	}
+}
+
+/** Translate a kept video's lines again, nothing else: no download, no new
+ *  captions, the lines as they are. One request, plus one for questions when
+ *  the video has none (the model failed on them too). Runs as the video's
+ *  task; a failure is kept on the video, so its page says why. Throws at once,
+ *  before any task, for an unknown video or no model. */
+export function translateVideo(
+	id: string,
+	opts: Pick<PrepareOptions, "engine" | "model" | "questions"> = {},
+): Promise<VideoRecord> {
+	const kept = videoStore.get(id);
+	if (!kept) throw new Error(`unknown video ${id}`);
+	const existing = inFlight.get(id);
+	if (existing) return existing;
+	let engine = opts.engine;
+	let model = opts.model;
+	if (!engine) {
+		const resolved = storyEngine();
+		if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
+		engine = resolved.engine;
+		model ??= resolved.model;
+	}
+	const job = (async () => {
+		const task = startTask({
+			id: taskIdOf(id),
+			kind: "video",
+			title: kept.title,
+			step: PREPARE_STAGE_LINE.translating,
+		});
+		setStage(id, "translating");
+		const usage: StoryUsage = { model: model ?? "faux:faux", steps: [] };
+		const into = translationLanguage(progressStore.read().goal, code());
+		let en: string[];
+		try {
+			en = await translateLines(
+				engine,
+				kept.segments.map((s) => s.sk),
+				usage,
+				kept.title,
+				kept.source.trackLang,
+				into,
+			);
+		} catch (err) {
+			if (task.signal.aborted || (err instanceof Error && err.name === "AbortError")) throw err;
+			const why = describeModelError(err, model);
+			const now = videoStore.get(id);
+			if (now) videoStore.put({ ...now, translationError: why });
+			throw new Error(why);
+		}
+		task.signal.throwIfAborted();
+		const untranslated = en.filter((t) => t === "").length;
+		const lexicon = loadLexicon();
+		const k = knownWords(lexicon);
+		const segments = glossSegments(kept.segments, en, lexicon, k).map((s, i) =>
+			kept.segments[i]!.rendered ? { ...s, rendered: kept.segments[i]!.rendered } : s,
+		);
+		let questions = kept.questions;
+		if (!questions.length && opts.questions !== false) {
+			setStage(id, "questions");
+			questions = await questionsFor(engine, segments, k, kept.title, usage).catch(() => []);
+		}
+		task.signal.throwIfAborted();
+		setStage(id, "saving");
+		const { translationError: _old, untranslated: _was, translatedInto: _into, ...rest } = videoStore.get(id) ?? kept;
+		const record: VideoRecord = {
+			...rest,
+			segments,
+			questions,
+			usage: { model: usage.model, steps: [...(kept.usage?.steps ?? []), ...usage.steps] },
+			translatedBy: untranslated === segments.length ? "none" : "model",
+			...(untranslated ? { untranslated } : {}),
+			...(into !== "en" && untranslated < segments.length ? { translatedInto: into } : {}),
+		};
+		videoStore.put(record);
+		setStage(id, "done");
+		finishTask(taskIdOf(id), { title: record.title, href: `/watch?id=${id}` });
+		return record;
+	})();
+	inFlight.set(id, job);
+	return job
+		.catch((err) => {
+			const message =
+				err instanceof Error && err.name === "AbortError"
+					? "Stopped."
+					: err instanceof Error
+						? err.message
+						: String(err);
+			setStage(id, "error", message);
+			failTask(taskIdOf(id), message);
+			throw err;
+		})
+		.finally(() => inFlight.delete(id));
 }
 
 // ─── The library ────────────────────────────────────────────────────────────
@@ -1992,7 +2105,7 @@ export async function checkSentence(
 		sentenceSystem(),
 		`The word: "${lemma}" (dictionary form; meaning: ${gloss || "not given"}).\nThe sentence: ${JSON.stringify(sentence)}`,
 		usage,
-	);
+	).catch(rethrowModelError(resolved.model));
 	const verdict = parseVerdict(text, sentence);
 	if (!verdict) throw new Error("The check did not answer in the form it should. Try again.");
 	const now = opts.now ?? new Date();

@@ -1159,9 +1159,26 @@ test("a model that fails keeps the video for later, with no English or questions
 	assert.equal(task.status, "done");
 	assert.match(
 		task.note ?? "",
-		/Kept for later, without a translation or questions: The model's API key is out of credit/,
+		/Kept for later, without a translation or questions\. The faux API key is out of credit, so watch could not run\./,
 	);
-	assert.match(task.note ?? "", /Regenerate/);
+	assert.match(task.note ?? "", /choose Translate/);
+	assert.match(videoStore.get("HHHHHHHHHHH")?.translationError ?? "", /out of credit, .*usage limits/);
+
+	const translated = await watch.translateVideo("HHHHHHHHHHH", {
+		engine: fauxEngine([
+			fauxAssistantMessage(JSON.stringify({ t: TRANSLATIONS })),
+			fauxAssistantMessage(JSON.stringify(QUESTIONS)),
+		]),
+		model: "faux:watch",
+	});
+	assert.equal(translated.translatedBy, "model", "Translate fills in the lines without fetching captions again");
+	assert.deepEqual(
+		translated.segments.map((s) => s.en),
+		TRANSLATIONS,
+	);
+	assert.equal(translated.untranslated, undefined);
+	assert.equal(translated.translationError, undefined, "the old failure is cleared");
+	assert.equal(translated.questions.length, QUESTION_PLAN[translated.level].count);
 
 	const good = await watch.prepareVideo("https://youtu.be/HHHHHHHHHHH", {
 		engine: fauxEngine([

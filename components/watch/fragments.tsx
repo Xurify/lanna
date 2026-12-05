@@ -15,6 +15,7 @@ import { fragmentAnalyses } from "@/components/watch/caches";
 import {
 	coverageBand,
 	formatClock,
+	mediaHostName,
 	videoUrl,
 	FRAGMENT_PICK_MAX_SEC,
 	FRAGMENT_PICK_MIN_SEC,
@@ -116,7 +117,7 @@ export function FragmentsPanel({
 								href={videoUrl(videoId)}
 								target="_blank"
 								rel="noreferrer"
-								title={`${title} (opens on YouTube)`}
+								title={`${title} (opens on ${mediaHostName(videoId)})`}
 								className="hover:text-ink-2 hover:underline"
 							>
 								{title}
@@ -296,7 +297,7 @@ function Ready({
 							</p>
 						)}
 						<p className="mt-0.5 font-prose text-[13px] text-ink-3">
-							{stats.to - stats.from + 1} lines
+							{stats.to - stats.from + 1} {stats.to === stats.from ? "line" : "lines"}
 							{a.measurable
 								? ` · ${stats.newWords.length === 0 ? "no new words" : `${stats.newWords.length} new ${stats.newWords.length === 1 ? "word" : "words"}${stats.recurring ? `, ${stats.recurring} of them said more than once` : ""}`}`
 								: ""}

@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { coverageBand, formatClock } from "@/src/core";
+import { coverageBand, formatClock, mediaHostName } from "@/src/core";
 import { Poster } from "@/components/watch/thumb";
 import { selectOnRightClick } from "@/components/ui/select-on-right-click";
 
@@ -109,7 +109,7 @@ export function VideoCard({
 						rel="noreferrer"
 						className={label}
 						lang={lang}
-						title={`${title} (opens on YouTube)`}
+						title={`${title} (opens on ${mediaHostName(id)})`}
 						onContextMenu={selectOnRightClick}
 						data-testid="watch-card-title"
 					>

@@ -40,6 +40,7 @@ export * from "./compaction.ts";
 export { piTurnResponse } from "./turn/stream.ts";
 export * from "./observability.ts";
 export * from "./tasks.ts";
+export * from "./model-error.ts";
 export * from "./model-catalog.ts";
 export { subscriptionsResponse } from "./subscriptions.ts";
 export { sessionCost } from "./pricing.ts";

@@ -37,7 +37,6 @@ import {
 	EyeIcon,
 	ExternalLinkIcon,
 	LanguagesIcon,
-	ListIcon,
 	LoaderCircleIcon,
 	PauseIcon,
 	PlayIcon,
@@ -109,6 +108,8 @@ import { SourcesNote } from "@/components/sources/sources-note";
 import { keepSession, onSessionSaved, RefusedError, sendSession, type PendingSession } from "@/components/session-save";
 
 type Stage = "shelf" | "preview" | "watch" | "questions" | "end" | "error";
+
+const FROM_SHELF = "lannaWatchFromShelf";
 
 interface Outcome {
 	xp: number;
@@ -344,7 +345,7 @@ export function WatchPlayer({
 	/** A regenerate in flight for the open video: pressed at `at`, then the
 	 *  background task; the preview says so, opens the new version when the
 	 *  task is done, and shows the task's error when it failed. */
-	const [regen, setRegen] = useState<{ id: string; at: number; error?: string } | null>(null);
+	const [regen, setRegen] = useState<{ id: string; at: number; kind: RegenKind; error?: string } | null>(null);
 	const regenTask = regen ? feed.tasks.find((t) => t.id === `video:${regen.id}`) : undefined;
 	const openRef = useRef<(id: string) => void>(() => {});
 	useEffect(() => {
@@ -366,6 +367,12 @@ export function WatchPlayer({
 				setStats([]);
 				setOutcome(null);
 				setStage("preview");
+				if (new URLSearchParams(window.location.search).get("id") !== id)
+					window.history.pushState(
+						{ ...window.history.state, [FROM_SHELF]: true },
+						"",
+						`/watch?id=${encodeURIComponent(id)}`,
+					);
 			})
 			.catch((err: Error) => {
 				setError({ message: err.message });
@@ -373,6 +380,40 @@ export function WatchPlayer({
 			});
 	};
 	openRef.current = open;
+
+	/** Back to the shelf, the way the video was reached: a video opened from the
+	 *  shelf goes back in the browser's history, so Back and X agree. */
+	const leave = useCallback(() => {
+		const state = window.history.state as Record<string, unknown> | null;
+		if (state?.[FROM_SHELF]) {
+			window.history.back();
+			return;
+		}
+		setStage("shelf");
+		const params = new URLSearchParams(window.location.search);
+		if (!params.has("id")) return;
+		params.delete("id");
+		window.history.replaceState(window.history.state, "", params.size ? `/watch?${params}` : "/watch");
+	}, []);
+
+	/** Translate the open video's kept lines again: a background task like a
+	 *  regenerate, without fetching the captions. */
+	const translate = async (id: string) => {
+		const at = Date.now();
+		setRegen({ id, at, kind: "translate" });
+		try {
+			const res = await fetch("/api/watch", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ action: "translate", videoId: id }),
+			});
+			if (res.ok) return;
+			const body = (await res.json().catch(() => null)) as { message?: string } | null;
+			setRegen({ id, at, kind: "translate", error: body?.message ?? `The app answered ${res.status}. Try again.` });
+		} catch {
+			setRegen({ id, at, kind: "translate", error: "Could not reach the app. Try again." });
+		}
+	};
 
 	const start = useCallback(
 		(m: WatchMode) => {
@@ -468,11 +509,22 @@ export function WatchPlayer({
 			)
 				return;
 			if (stageRef.current === "shelf") router.push(readOrigin());
-			else setStage("shelf");
+			else leave();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [router]);
+	}, [router, leave]);
+
+	// The browser's Back, a mouse's back button included, closes a video opened from the shelf; Forward opens it again.
+	useEffect(() => {
+		const onPop = () => {
+			const id = new URLSearchParams(window.location.search).get("id");
+			if (!id) setStage("shelf");
+			else if (stageRef.current === "shelf") openRef.current(id);
+		};
+		window.addEventListener("popstate", onPop);
+		return () => window.removeEventListener("popstate", onPop);
+	}, []);
 
 	const onTap = (key: string) => setTapped((t) => (t.includes(key) ? t : [...t, key]));
 
@@ -549,26 +601,36 @@ export function WatchPlayer({
 			<Frame strip={false}>
 				<TopBar
 					video={video}
-					step={`${video.segments.length} lines · ${formatClock(video.durationSec)}`}
+					step={`${video.segments.length} ${video.segments.length === 1 ? "line" : "lines"} · ${formatClock(video.durationSec)}`}
 					progress={0}
-					onShelf={() => setStage("shelf")}
+					onShelf={leave}
 				/>
 				<Preview
 					video={video}
+					mode={mode}
 					canFind={state?.canPrepare !== false}
 					translateInto={state?.translateInto ?? "en"}
 					onStart={start}
 					onVideo={setVideo}
 					regenerating={
 						!!regen && regen.id === video.id && !regen.error
-							? { step: regenTask?.status === "running" ? regenTask.step : PREPARE_STAGE_LINE.captions }
+							? {
+									kind: regen.kind,
+									step:
+										regenTask?.status === "running"
+											? regenTask.step
+											: regen.kind === "translate"
+												? PREPARE_STAGE_LINE.translating
+												: PREPARE_STAGE_LINE.captions,
+								}
 							: null
 					}
-					regenError={regen?.id === video.id ? regen.error : undefined}
+					regenError={regen?.id === video.id && regen.error ? { kind: regen.kind, message: regen.error } : undefined}
+					onTranslate={() => void translate(video.id)}
 					onRegenerate={() => {
-						setRegen({ id: video.id, at: Date.now() });
+						setRegen({ id: video.id, at: Date.now(), kind: "regenerate" });
 						void prepare(
-							video.url,
+							isTikTokId(video.id) ? videoUrl(video.id, video.channel) : video.url,
 							video.source.kind === "transcription",
 							true,
 							video.fragment ? { startSec: video.fragment.startSec, endSec: video.fragment.endSec } : undefined,
@@ -586,7 +648,7 @@ export function WatchPlayer({
 					video={video}
 					step={`Question ${Math.min(answers.length + 1, video.questions.length)} of ${video.questions.length}`}
 					progress={video.questions.length ? answers.length / video.questions.length : 1}
-					onShelf={() => setStage("shelf")}
+					onShelf={leave}
 				/>
 				<Check
 					questions={video.questions}
@@ -616,7 +678,7 @@ export function WatchPlayer({
 					mode={mode}
 					tapped={tapped}
 					onAgain={() => setStage("preview")}
-					onShelf={() => setStage("shelf")}
+					onShelf={leave}
 				/>
 			</Frame>
 		);
@@ -630,7 +692,7 @@ export function WatchPlayer({
 				tapped={tapped}
 				onTap={onTap}
 				onMode={setMode}
-				onShelf={() => setStage("shelf")}
+				onShelf={leave}
 				onPlaying={setVideoPlaying}
 				onReady={setVideoReady}
 				onDeciding={setDeciding}
@@ -706,24 +768,35 @@ function TopBar({
 
 // ─── The pre-watch pass ─────────────────────────────────────────────────────
 
+type RegenKind = "regenerate" | "translate";
+
+const MODE_NOTE: Record<WatchMode, string> = {
+	step: "Line by line: each line plays with the text hidden, then pauses so you can say whether you got it.",
+	flow: "Straight through: both subtitles under the video, the transcript below it.",
+};
+
 function Preview({
 	video,
+	mode,
 	canFind,
 	onStart,
 	onRegenerate,
+	onTranslate,
 	onVideo,
 	regenerating,
 	regenError,
 	translateInto,
 }: {
 	video: VideoRecord;
+	mode: WatchMode;
 	canFind: boolean;
 	translateInto: Lang;
 	onStart: (mode: WatchMode) => void;
 	onRegenerate: () => void;
+	onTranslate: () => void;
 	/** The video measured again (a word marked as known). */ onVideo: (v: VideoRecord) => void;
-	regenerating: { step: string } | null;
-	regenError?: string;
+	regenerating: { kind: RegenKind; step: string } | null;
+	regenError?: { kind: RegenKind; message: string };
 }) {
 	const lang = useActiveLanguage();
 	const spotify = isSpotifyId(video.id);
@@ -769,12 +842,22 @@ function Preview({
 				!(e.target instanceof HTMLInputElement)
 			) {
 				e.preventDefault();
-				onStart("step");
+				onStart(mode);
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [onStart]);
+	}, [onStart, mode]);
+	const into = languageName(translateInto);
+	const translationGap =
+		video.translatedBy === "none"
+			? "No translation yet"
+			: (video.translatedInto ?? "en") !== translateInto
+				? `Translated into ${languageName(video.translatedInto ?? "en")}, not ${into}`
+				: video.untranslated
+					? `${video.untranslated} ${video.untranslated === 1 ? "line has" : "lines have"} no translation`
+					: null;
+	const translating = regenerating?.kind === "translate";
 	return (
 		<div className="flex flex-1 flex-col overflow-y-auto pb-10 pt-[4vh]">
 			<div className={cn(COLUMN, "lanna-rise")} data-testid="watch-preview">
@@ -796,13 +879,6 @@ function Preview({
 							? "YouTube's automatic captions"
 							: "transcribed from the audio"}
 					{video.source.trackLang !== video.lang ? ` in ${captionLanguageName(video.source.trackLang)}` : ""}
-					{video.translatedBy === "none"
-						? ` · no translation yet: Regenerate translates it into ${languageName(translateInto)}`
-						: (video.translatedInto ?? "en") !== translateInto
-							? ` · translated into ${languageName(video.translatedInto ?? "en")}: Regenerate translates it into ${languageName(translateInto)}`
-							: video.untranslated
-								? ` · ${video.untranslated} ${video.untranslated === 1 ? "line has" : "lines have"} no translation`
-								: ""}
 				</p>
 				<h1 className="mt-1 font-ui text-3xl font-[600] text-foreground" lang={video.lang}>
 					{video.title}
@@ -854,18 +930,61 @@ function Preview({
 							{video.expected !== undefined && kind !== "none"
 								? ` · ${Math.round(video.expected * 100)}% expected at ${video.level}`
 								: ""}{" "}
-							· {video.segments.length} lines · {video.questions.length}{" "}
+							· {video.segments.length} {video.segments.length === 1 ? "line" : "lines"} · {video.questions.length}{" "}
 							{video.questions.length === 1 ? "question" : "questions"} at {video.level}
 						</p>
 					</div>
 				</div>
+
+				{(translationGap || translating || regenError?.kind === "translate") && (
+					<div
+						className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border bg-card px-5 py-4"
+						aria-live="polite"
+						data-testid="watch-translate"
+					>
+						<div className="min-w-0 flex-1 basis-64">
+							<p className="font-ui text-base font-[600] text-foreground">
+								{translating ? `Translating into ${into}` : (translationGap ?? `Translate into ${into}`)}
+							</p>
+							{translating ? (
+								<p className="mt-0.5 font-prose text-sm text-muted-foreground" data-testid="watch-translate-step">
+									{regenerating.step}. This page updates when it is done.
+								</p>
+							) : regenError?.kind === "translate" || video.translationError ? (
+								<p className="mt-0.5 font-prose text-sm text-miss" role="alert" data-testid="watch-translate-error">
+									{regenError?.kind === "translate" ? regenError.message : video.translationError}
+								</p>
+							) : (
+								<p className="mt-0.5 font-prose text-sm text-muted-foreground">
+									Translate the {video.segments.length === 1 ? "line" : "lines"} you have into {into}. One AI request;
+									the captions stay as they are.
+								</p>
+							)}
+						</div>
+						<button
+							type="button"
+							onClick={onTranslate}
+							disabled={!!regenerating || !canFind}
+							aria-busy={translating}
+							className="q-btn sec t"
+							data-testid="watch-translate-button"
+						>
+							{translating ? (
+								<LoaderCircleIcon className="size-4 animate-spin" />
+							) : (
+								<LanguagesIcon className="size-4" strokeWidth={1.6} />
+							)}
+							{translating ? "Translating…" : "Translate"}
+						</button>
+					</div>
+				)}
 
 				<GetReady video={video} canFind={canFind} />
 
 				{video.preTeach.length > 0 && (
 					<div className="mt-6" data-testid="watch-preteach">
 						<p className="font-ui text-sm font-[600] text-muted-foreground">
-							Meet these first — they come up in the video and you have not studied them
+							Meet these first: they come up in the video and you have not studied them
 						</p>
 						<p className="mt-0.5 font-prose text-[13px] text-ink-3" role="status">
 							{marked.length
@@ -931,40 +1050,17 @@ function Preview({
 					</div>
 				)}
 
-				<div className="mt-8 grid gap-3 sm:grid-cols-2">
-					<button
-						type="button"
-						onClick={() => onStart("step")}
-						className="group rounded-lg border border-teal bg-teal-wash p-5 text-left transition-colors hover:brightness-105"
-						data-testid="watch-start-step"
-					>
-						<span className="flex items-center gap-2 font-ui text-lg font-[600] text-foreground">
-							<PlayIcon className="size-5 fill-current text-teal-2" />
-							Line by line
-							<kbd className="ml-auto rounded-md border bg-card px-1.5 font-ui text-xs font-[600] text-muted-foreground">
-								Enter
-							</kbd>
-						</span>
-						<span className="mt-1 block font-prose text-sm text-foreground/80">
-							Each line plays with the text hidden and pauses. Replay, slow it, reveal — then say whether you got it. It
-							trains putting meaning together at speed.
-						</span>
+				<div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
+					<button type="button" onClick={() => onStart(mode)} className="q-btn primary" data-testid="watch-start">
+						<PlayIcon className="size-4 fill-current" />
+						Watch
+						<kbd className="rounded-md border border-current/30 px-1.5 font-ui text-xs font-[600] opacity-80">
+							Enter
+						</kbd>
 					</button>
-					<button
-						type="button"
-						onClick={() => onStart("flow")}
-						className="rounded-lg border bg-card p-5 text-left transition-colors hover:shadow-raise-hi"
-						data-testid="watch-start-flow"
-					>
-						<span className="flex items-center gap-2 font-ui text-lg font-[600] text-foreground">
-							<ListIcon className="size-5 text-muted-foreground" />
-							Straight through
-						</span>
-						<span className="mt-1 block font-prose text-sm text-muted-foreground">
-							Both subtitles show under the video and the whole transcript below it. Tap a line to jump to it, or a word
-							for its meaning.
-						</span>
-					</button>
+					<span className="min-w-0 flex-1 basis-64 font-prose text-sm text-muted-foreground">
+						{MODE_NOTE[mode]} Switch modes at the top of the video.
+					</span>
 				</div>
 
 				{video.source.trackLang === video.lang && <StudySections video={video} canFind={canFind} />}
@@ -995,18 +1091,18 @@ function Preview({
 						type="button"
 						onClick={onRegenerate}
 						disabled={!!regenerating || !canFind}
-						aria-busy={!!regenerating}
+						aria-busy={regenerating?.kind === "regenerate"}
 						className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 font-ui text-sm font-[600] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-60 disabled:hover:bg-transparent"
 						data-testid="watch-regenerate"
 					>
-						{regenerating ? (
+						{regenerating?.kind === "regenerate" ? (
 							<LoaderCircleIcon className="size-4 animate-spin" />
 						) : (
 							<RepeatIcon className="size-4" strokeWidth={1.6} />
 						)}
-						<span className="cap-center">{regenerating ? "Regenerating…" : "Regenerate"}</span>
+						<span className="cap-center">{regenerating?.kind === "regenerate" ? "Regenerating…" : "Regenerate"}</span>
 					</button>
-					{regenerating ? (
+					{regenerating?.kind === "regenerate" ? (
 						<span className="font-prose text-sm text-muted-foreground" data-testid="watch-regenerate-step">
 							{regenerating.step}. This page updates when it is done.
 						</span>
@@ -1017,9 +1113,9 @@ function Preview({
 						</span>
 					)}
 				</div>
-				{regenError && (
+				{regenError?.kind === "regenerate" && (
 					<p className="mt-2 font-prose text-sm text-miss" role="alert" data-testid="watch-regenerate-error">
-						{regenError}
+						{regenError.message}
 					</p>
 				)}
 			</div>
@@ -1602,7 +1698,12 @@ function Screen({
 							data-testid="watch-player-error"
 						>
 							<p className="font-prose text-sm text-foreground">{playerError}</p>
-							<a href={video.url} target="_blank" rel="noreferrer" className={cn(SECONDARY, "h-9 px-3 text-sm")}>
+							<a
+								href={videoUrl(video.id, video.channel)}
+								target="_blank"
+								rel="noreferrer"
+								className={cn(SECONDARY, "h-9 px-3 text-sm")}
+							>
 								{openOnLabel(video.id)}
 							</a>
 						</div>
