@@ -84,6 +84,8 @@ import {
 	SENTENCE_MAX_CHARS,
 	sentenceTargets,
 	type SentenceTarget,
+	languageName,
+	type Lang,
 } from "@/src/core";
 import { fillStyle } from "@/components/ui/fill";
 import { ChannelLink } from "@/components/watch/channel-link";
@@ -554,6 +556,7 @@ export function WatchPlayer({
 				<Preview
 					video={video}
 					canFind={state?.canPrepare !== false}
+					translateInto={state?.translateInto ?? "en"}
 					onStart={start}
 					onVideo={setVideo}
 					regenerating={
@@ -711,9 +714,11 @@ function Preview({
 	onVideo,
 	regenerating,
 	regenError,
+	translateInto,
 }: {
 	video: VideoRecord;
 	canFind: boolean;
+	translateInto: Lang;
 	onStart: (mode: WatchMode) => void;
 	onRegenerate: () => void;
 	/** The video measured again (a word marked as known). */ onVideo: (v: VideoRecord) => void;
@@ -792,10 +797,12 @@ function Preview({
 							: "transcribed from the audio"}
 					{video.source.trackLang !== video.lang ? ` in ${captionLanguageName(video.source.trackLang)}` : ""}
 					{video.translatedBy === "none"
-						? " · no English translation yet: Regenerate adds it"
-						: video.untranslated
-							? ` · ${video.untranslated} ${video.untranslated === 1 ? "line has" : "lines have"} no English translation`
-							: ""}
+						? ` · no translation yet: Regenerate translates it into ${languageName(translateInto)}`
+						: (video.translatedInto ?? "en") !== translateInto
+							? ` · translated into ${languageName(video.translatedInto ?? "en")}: Regenerate translates it into ${languageName(translateInto)}`
+							: video.untranslated
+								? ` · ${video.untranslated} ${video.untranslated === 1 ? "line has" : "lines have"} no translation`
+								: ""}
 				</p>
 				<h1 className="mt-1 font-ui text-3xl font-[600] text-foreground" lang={video.lang}>
 					{video.title}
@@ -997,7 +1004,7 @@ function Preview({
 						) : (
 							<RepeatIcon className="size-4" strokeWidth={1.6} />
 						)}
-						{regenerating ? "Regenerating…" : "Regenerate"}
+						<span className="cap-center">{regenerating ? "Regenerating…" : "Regenerate"}</span>
 					</button>
 					{regenerating ? (
 						<span className="font-prose text-sm text-muted-foreground" data-testid="watch-regenerate-step">
@@ -1499,7 +1506,8 @@ function Screen({
 
 	const step = mode === "step";
 	const textShown = !step || line.revealedText;
-	const meaningShown = step ? line.revealedMeaning : showEn;
+	const translated = video.translatedBy !== "none";
+	const meaningShown = translated && (step ? line.revealedMeaning : showEn);
 	const prev = idx > 0 ? segs[idx - 1] : null;
 	const words = useMemo(() => seg.tokens.filter((t) => t.word).length, [seg]);
 	const miss = line.got === "no";
@@ -1602,7 +1610,7 @@ function Screen({
 
 					{/* Both subtitles */}
 					<div
-						className="mt-4 min-h-[7.5rem]"
+						className={cn("mt-4", translated && "min-h-[7.5rem]")}
 						data-word-column
 						data-word-lookup-enabled="true"
 						data-testid="watch-subtitles"
@@ -1668,16 +1676,19 @@ function Screen({
 									</span>
 								</p>
 							)}
-							<p
-								className={cn(
-									"mt-1 font-prose text-base",
-									meaningShown ? "text-muted-foreground" : "select-none text-transparent",
-								)}
-								data-testid="watch-en"
-								aria-hidden={!meaningShown}
-							>
-								{meaningShown ? seg.en : "·"}
-							</p>
+							{translated && (
+								<p
+									className={cn(
+										"mt-1 font-prose text-base",
+										meaningShown ? "text-muted-foreground" : "select-none text-transparent",
+									)}
+									lang={video.translatedInto ?? "en"}
+									data-testid="watch-en"
+									aria-hidden={!meaningShown}
+								>
+									{meaningShown ? seg.en : "·"}
+								</p>
+							)}
 						</div>
 					</div>
 
@@ -1710,7 +1721,14 @@ function Screen({
 											>
 												{s.sk}
 											</span>
-											{showEn && <span className="block font-prose text-sm text-muted-foreground">{s.en}</span>}
+											{meaningShown && s.en && (
+												<span
+													className="block font-prose text-sm text-muted-foreground"
+													lang={video.translatedInto ?? "en"}
+												>
+													{s.en}
+												</span>
+											)}
 										</span>
 									</button>
 								</li>
@@ -1761,7 +1779,7 @@ function Screen({
 								label="Meaning"
 								keyName="M"
 								active={line.revealedMeaning}
-								disabled={line.revealedMeaning || !line.revealedText}
+								disabled={!translated || line.revealedMeaning || !line.revealedText}
 								icon={<LanguagesIcon className="size-4" />}
 								testId="watch-meaning"
 							/>
@@ -1769,9 +1787,10 @@ function Screen({
 					) : (
 						<Ctl
 							onClick={() => setShowEn((v) => !v)}
-							label={showEn ? "Hide meaning" : "Meaning"}
+							label={meaningShown ? "Hide meaning" : "Meaning"}
 							keyName="M"
-							active={showEn}
+							active={meaningShown}
+							disabled={!translated}
 							icon={<LanguagesIcon className="size-4" />}
 							testId="watch-meaning"
 						/>
@@ -1869,7 +1888,7 @@ function Ctl({
 			data-testid={testId}
 		>
 			{icon}
-			<span className="hidden sm:inline">{label}</span>
+			<span className="cap-center hidden sm:inline">{label}</span>
 			<kbd className="hidden rounded border bg-card px-1 font-ui text-xs font-[600] text-muted-foreground lg:inline">
 				{keyName}
 			</kbd>

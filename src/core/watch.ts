@@ -39,6 +39,7 @@
  * src/store/videos.ts.
  */
 
+import type { Lang } from "./onboarding.ts";
 import type { Cefr } from "./curriculum.ts";
 import { LISTEN_FLOOR } from "./listen.ts";
 import { wordTokens, type StoryQuestion, type StoryToken, type StoryUsage, type StoryWord } from "./reading.ts";
@@ -131,10 +132,12 @@ export interface VideoRecord {
 	unknownCount: number;
 	/** What the translation and the questions cost. */
 	usage: StoryUsage;
-	/** Where the English came from. */
+	/** Where the translation (`en` on each line) came from. */
 	translatedBy: "model" | "none";
+	/** The language the lines were translated into. Absent = English. */
+	translatedInto?: Lang;
 	/** Lines the model could not translate back into its answer: they keep
-	 *  their Slovak and have an empty English line. Absent when none. */
+	 *  their Slovak and have an empty translation. Absent when none. */
 	untranslated?: number;
 	/** Set when only a stretch of the video was prepared (src/core/fragments.ts):
 	 *  `durationSec`, the lines and the coverage are the stretch's, and this says
@@ -250,6 +253,8 @@ export interface WatchState {
 	library: VideoLibraryEntry[];
 	/** A model is configured, so a video can be translated and questioned. */
 	canPrepare: boolean;
+	/** The language a video prepared now is translated into (Settings → Learning). */
+	translateInto: Lang;
 	/** yt-dlp and a Deepgram key are available: a video without captions
 	 *  can be transcribed from its audio. */
 	canTranscribe: boolean;

@@ -3,7 +3,7 @@
  * level, today's XP against the daily goal, the streak and week strip,
  * every unit's level on the skill path, and the review deck's counts.
  * PUT /api/progress {goal: {level?, minutesPerDay?, daysPerWeek?, purposes?, purposeNote?,
- * languages?, languageLevels?, explainIn?, prior?, onboarded?}} — the goal and profile
+ * languages?, languageLevels?, explainIn?, translateInto?, prior?, onboarded?}} — the goal and profile
  * the setup wizard writes (src/core/onboarding.ts); the daily plan, the
  * projection and the tutor's profile block follow.
  * POST /api/progress {activity: "talk"|"story"|"tutor", unit?} — a tutor
@@ -52,6 +52,7 @@ export async function PUT(req: Request) {
 								) as never)
 							: undefined,
 					explainIn: (typeof g.explainIn === "string" ? [g.explainIn] : strs(g.explainIn)) as never,
+					translateInto: typeof g.translateInto === "string" ? (g.translateInto as never) : undefined,
 					prior: typeof g.prior === "string" ? (g.prior as never) : undefined,
 					showParallels: typeof g.showParallels === "boolean" ? g.showParallels : undefined,
 					onboarded: g.onboarded === true,

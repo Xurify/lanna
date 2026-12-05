@@ -67,7 +67,7 @@ const config = await import("../config.ts");
 const { progressStore } = await import("../src/store/progress.ts");
 const { progressSummary, setGoal } = await import("../src/server/lesson.ts");
 const { learnerProfileSegment } = await import("../src/agent/learner-profile.ts");
-const { studiedLine } = await import("../src/core/onboarding.ts");
+const { studiedLine, translationLanguage } = await import("../src/core/onboarding.ts");
 
 const learnerFile = path.join(dir, "learner.json");
 
@@ -108,6 +108,30 @@ describe("the learner's languages, once for every language", () => {
 		const cz = config.withProfile("czech", () => learnerProfileSegment()!);
 		assert.ok(cz.includes("Also studying in this app: Slovak (working at A1 on its map, aiming at B1)"), cz);
 		assert.ok(cz.includes("Slovak (B1 on the CEFR)"), cz);
+	});
+
+	test("videos are translated into a language the learner knows, shared by every language, never the one studied", () => {
+		assert.equal(translationLanguage(progressStore.read().goal, "sk"), "en", "English until chosen");
+		config.withProfile("czech", () => setGoal({ translateInto: "sk" }));
+		assert.equal(JSON.parse(fs.readFileSync(learnerFile, "utf-8")).translateInto, "sk");
+		assert.equal(
+			config.withProfile("czech", () => translationLanguage(progressStore.read().goal, "cs")),
+			"sk",
+		);
+		assert.equal(translationLanguage(progressStore.read().goal, "sk"), "en", "never into the language studied");
+		setGoal({ translateInto: "fi" });
+		assert.equal(
+			progressStore.read().goal!.translateInto,
+			undefined,
+			"a language the learner does not know is refused",
+		);
+		config.withProfile("czech", () => setGoal({ translateInto: "et" }));
+		config.withProfile("czech", () => setGoal({ languages: ["en", "sk"], languageLevels: { en: "native", sk: "B1" } }));
+		assert.equal(
+			config.withProfile("czech", () => translationLanguage(progressStore.read().goal, "cs")),
+			"en",
+			"a language dropped from the list takes the choice with it",
+		);
 	});
 
 	test("a language not set up yet is named as such", () => {
