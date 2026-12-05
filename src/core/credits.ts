@@ -208,7 +208,15 @@ export const CREDITS: Credit[] = [
 		name: "yt-dlp",
 		url: "https://github.com/yt-dlp/yt-dlp",
 		group: "video",
-		use: "captions and audio when YouTube's own can't be read, if installed",
+		use: "captions and audio when YouTube's own can't be read, and TikTok videos in Watch, if installed",
+	},
+	{
+		id: "tiktok",
+		name: "TikTok",
+		url: "https://www.tiktok.com",
+		group: "video",
+		use: "a video's title, cover and clip in Watch, when you paste a TikTok video link (downloaded by yt-dlp)",
+		fetchedHosts: ["www.tiktok.com"],
 	},
 	{
 		id: "spotify",

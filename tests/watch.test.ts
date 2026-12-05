@@ -86,6 +86,27 @@ test("parseVideoUrl and isVideoId: a Spotify track is its own id, kept apart fro
 	assert.equal(core.videoUrl(spotifyId), "https://open.spotify.com/track/0rgXffrQ2Fj9kCDotdURKQ");
 });
 
+test("parseVideoUrl and isVideoId: a TikTok video is its own id, played from the downloaded clip", () => {
+	const tiktokId = "tt_7699581270388428040";
+	for (const u of [
+		"https://www.tiktok.com/@zer0.day1/video/7699581270388428040",
+		"https://www.tiktok.com/@zer0.day1/video/7699581270388428040?is_from_webapp=1&sender_device=pc",
+		"tiktok.com/@some_user/video/7699581270388428040",
+		"https://m.tiktok.com/v/7699581270388428040.html",
+		"https://www.tiktok.com/embed/v2/7699581270388428040",
+		tiktokId,
+	]) {
+		assert.equal(core.parseVideoUrl(u), tiktokId, u);
+	}
+	assert.equal(core.parseVideoUrl("https://www.tiktok.com/@zer0.day1"), null);
+	assert.equal(core.isVideoId(tiktokId), true);
+	assert.equal(core.isTikTokId(tiktokId), true);
+	assert.equal(core.isDownloadedMediaId(tiktokId), true);
+	assert.equal(core.isDownloadedMediaId("dQw4w9WgXcQ"), false);
+	assert.equal(core.openOnLabel(tiktokId), "Open on TikTok");
+	assert.equal(core.videoUrl(tiktokId), "https://www.tiktok.com/@/video/7699581270388428040");
+});
+
 test("the caption formats: json3 (rolling appends folded in), VTT, both XML shapes", () => {
 	const json = core.parseJson3(FIXTURE);
 	assert.equal(json.length, 20);
