@@ -179,6 +179,109 @@ test("segmentCues: a line cut inside a cue starts at its first word, from the tr
 	);
 });
 
+test("segmentCues: a long sentence is cut at its comma or dash, a sentence about to end finishes on its line, and a short sentence stands alone", () => {
+	const tiktok = JSON.stringify({
+		events: [
+			{
+				tStartMs: 110,
+				dDurationMs: 7700,
+				segs: [
+					{
+						utf8: "Представь, что однажды абсолютно каждому человеку на Земле дали выбор – нажать красную или синюю кнопку.",
+					},
+				],
+			},
+			{
+				tStartMs: 8010,
+				dDurationMs: 6080,
+				segs: [{ utf8: "Правила простые. Если ты нажимаешь синюю кнопку, ты голосуешь за спасение всех людей." }],
+			},
+		],
+	});
+	const lines = core.segmentCues(core.parseJson3(tiktok));
+	assert.deepEqual(
+		lines.map((l) => l.sk),
+		[
+			"Представь, что однажды абсолютно каждому человеку на Земле дали выбор",
+			"– нажать красную или синюю кнопку.",
+			"Правила простые.",
+			"Если ты нажимаешь синюю кнопку, ты голосуешь за спасение всех людей.",
+		],
+	);
+	// One block of text has no word times: the cue's span is spread over its words.
+	assert.ok(lines[1]!.start > 4 && lines[1]!.start < 6, `${lines[1]!.start}`);
+	// 87 characters, but the sentence ends one word past the limit: it finishes here.
+	const finish = core.segmentCues([
+		{ start: 0, dur: 7, text: "Но если синюю кнопку нажмут 50% или меньше, все, кто выбрал синюю, погибнут." },
+	]);
+	assert.equal(finish.length, 1);
+});
+
+test("segmentCues: a pause between words ends a line, but not just before the sentence's last word; a word left alone joins its line", () => {
+	const timed = (words: Array<[string, number]>) =>
+		core.parseJson3(
+			JSON.stringify({
+				events: [
+					{
+						tStartMs: 0,
+						dDurationMs: 10_000,
+						segs: words.map(([w, ms], i) => ({ utf8: i ? ` ${w}` : w, tOffsetMs: ms })),
+					},
+				],
+			}),
+		);
+	const pause = core.segmentCues(
+		timed([
+			["ja", 0],
+			["som", 300],
+			["doma", 600],
+			["a", 2000],
+			["ty", 2300],
+			["si", 2600],
+			["vonku.", 2900],
+		]),
+	);
+	assert.deepEqual(
+		pause.map((l) => l.sk),
+		["ja som doma", "a ty si vonku."],
+	);
+	const tail = core.segmentCues(
+		timed([
+			["ja", 0],
+			["som", 300],
+			["dnes", 600],
+			["doma.", 1700],
+		]),
+	);
+	assert.deepEqual(
+		tail.map((l) => l.sk),
+		["ja som dnes doma."],
+	);
+	// "prídem." alone after a cut at the word limit goes back to its sentence.
+	const alone = core.segmentCues([{ start: 0, dur: 4, text: "zajtra ráno o ôsmej prídem." }], {
+		maxWords: 4,
+		minWords: 2,
+	});
+	assert.ok(alone.every((l) => l.sk.split(" ").length > 1));
+});
+
+test("cuesToJson3: a transcript's word times survive the cache; a cue of one block keeps its words untimed", () => {
+	const cues = [
+		{ start: 1, dur: 2, text: "ja som doma.", at: [1, 1.4, 1.9] },
+		{ start: 4, dur: 1, text: "Ahoj svet." },
+	];
+	const back = core.parseJson3(core.cuesToJson3(cues));
+	assert.deepEqual(
+		back.map((c) => c.text),
+		["ja som doma.", "Ahoj svet."],
+	);
+	assert.deepEqual(
+		back[0]!.at!.map((t) => Math.round(t * 100) / 100),
+		[1, 1.4, 1.9],
+	);
+	assert.equal(back[1]!.at, undefined);
+});
+
 test("coverageBand, watchXp, watchMinutes, listeningSpeed, parseTranslations", () => {
 	assert.equal(core.coverageBand(0.96).band, "comfortable");
 	assert.equal(core.coverageBand(0.9).band, "stretch");

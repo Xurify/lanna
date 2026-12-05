@@ -372,12 +372,17 @@ export function parseJson3(text: string): CaptionCue[] {
 		const start = typeof e.tStartMs === "number" ? e.tStartMs / 1000 : NaN;
 		if (!Number.isFinite(start)) continue;
 		const dur = typeof e.dDurationMs === "number" ? e.dDurationMs / 1000 : 0;
+		// Word times only where each seg is one word (automatic captions); a
+		// seg of several words would give them all the seg's start.
 		const at: number[] = [];
+		let perWord = true;
 		for (const s of segs) {
 			const t = start + (typeof s.tOffsetMs === "number" ? s.tOffsetMs / 1000 : 0);
-			for (const _word of wordsOf(cleanCaptionText(typeof s.utf8 === "string" ? s.utf8 : ""))) at.push(t);
+			const segWords = wordsOf(cleanCaptionText(typeof s.utf8 === "string" ? s.utf8 : ""));
+			if (segWords.length > 1) perWord = false;
+			for (const _word of segWords) at.push(t);
 		}
-		const times = at.length === wordsOf(txt).length ? at : undefined;
+		const times = perWord && at.length === wordsOf(txt).length ? at : undefined;
 		// An "append" event continues the previous cue's text.
 		if (e.aAppend === 1 && cues.length) {
 			const prev = cues[cues.length - 1]!;
@@ -389,6 +394,23 @@ export function parseJson3(text: string): CaptionCue[] {
 		cues.push({ start, dur, text: txt, ...(times ? { at: times } : {}) });
 	}
 	return cues;
+}
+
+/** Cues as json3, the shape a transcript is cached in, with each word's time when the cue has them. */
+export function cuesToJson3(cues: readonly CaptionCue[]): string {
+	return JSON.stringify({
+		events: cues.map((c) => {
+			const words = wordsOf(c.text);
+			const segs =
+				c.at && c.at.length === words.length
+					? words.map((w, k) => ({
+							utf8: k ? ` ${w}` : w,
+							...(k ? { tOffsetMs: Math.round((c.at![k]! - c.start) * 1000) } : {}),
+						}))
+					: [{ utf8: c.text }];
+			return { tStartMs: Math.round(c.start * 1000), dDurationMs: Math.round(c.dur * 1000), segs };
+		}),
+	});
 }
 
 /** The two XML timedtext shapes: <text start="1.2" dur="3.4"> (srv1) and
@@ -447,15 +469,31 @@ export function parseCaptions(text: string): CaptionCue[] {
 
 // ─── Cutting the captions into lines ────────────────────────────────────────
 
-/** A line is at most this many words / seconds: what the ear can hold
- *  while parsing (working-memory span for L2 speech is short; the Listen
- *  task's sentences stop at twelve words). */
-export const SEGMENT_MAX_WORDS = 14;
-const SEGMENT_MAX_SEC = 7;
-/** A line shorter than this is joined to the next unless a pause follows. */
+/** A line is at most this many characters, about what one subtitle row
+ *  holds; a sentence that ends within SEGMENT_SLACK_CHARS more finishes on
+ *  the line instead of leaving its last words alone on the next. */
+const SEGMENT_MAX_CHARS = 84;
+const SEGMENT_SLACK_CHARS = 16;
+/** And at most this many words or seconds: what the ear can hold while
+ *  parsing (working-memory span for L2 speech is short; the Listen task's
+ *  sentences stop at twelve words). */
+export const SEGMENT_MAX_WORDS = 16;
+const SEGMENT_MAX_SEC = 8;
+const SEGMENT_SLACK_SEC = 1.5;
+/** A line shorter than this is joined to the next unless a silence follows. */
 const SEGMENT_MIN_WORDS = 3;
-/** Silence longer than this between cues ends a line. */
+/** A pause this long between two words ends a line that is not too short. */
+const SEGMENT_PAUSE_SEC = 0.9;
+/** Silence longer than this ends a line whatever it holds. */
 const SEGMENT_GAP_SEC = 1.6;
+/** A comma ends a line once the line is this full. */
+const SEGMENT_CLAUSE_SHARE = 0.6;
+/** A cut at the length limit goes where a comma or a pause scores this much. */
+const SEGMENT_CUT_SCORE = 0.3;
+/** Roughly how long a character takes to say (conversational speech runs
+ *  12 to 15 characters a second), for telling a pause from a long word when
+ *  the track gives only when each word starts. */
+const SEC_PER_CHAR = 0.07;
 /** Videos longer than this are refused: the translation alone would be
  *  thousands of lines, and an hour of input is not one session. */
 export const MAX_VIDEO_SEC = 90 * 60;
@@ -489,32 +527,26 @@ export function stripOverlap(prev: string, next: string): string {
  *  none: there YouTube's own cue breaks are the phrase units. */
 const PUNCTUATED_SHARE = 0.2;
 
-/** Cut the cues into lines: a line closes at sentence punctuation, at the
- *  word or time limits, or at a silence; in a track without punctuation
- *  (automatic captions) it closes at the cue boundary once it holds a few
- *  words. A line too short is carried into the next. Times are the cues'
- *  own; a line's end never passes the next line's start. */
-export function segmentCues(
-	cues: readonly CaptionCue[],
-	opts: { maxWords?: number; maxSec?: number; minWords?: number; gapSec?: number } = {},
-): Array<{ start: number; end: number; sk: string }> {
-	const maxWords = opts.maxWords ?? SEGMENT_MAX_WORDS;
-	const maxSec = opts.maxSec ?? SEGMENT_MAX_SEC;
-	const minWords = opts.minWords ?? SEGMENT_MIN_WORDS;
-	const gapSec = opts.gapSec ?? SEGMENT_GAP_SEC;
-	const sorted = [...cues].filter((c) => c.text.trim()).sort((a, b) => a.start - b.start);
-	const punctuated =
-		sorted.length > 0 &&
-		sorted.filter((c) => /[.!?…]["»”)]?\s*$/.test(c.text)).length / sorted.length >= PUNCTUATED_SHARE;
-	const out: Array<{ start: number; end: number; sk: string }> = [];
-	let buf: string[] = [];
-	let bufStart = 0;
-	let bufEnd = 0;
-	const flush = () => {
-		if (!buf.length) return;
-		out.push({ start: round(bufStart), end: round(Math.max(bufEnd, bufStart + 0.4)), sk: buf.join(" ") });
-		buf = [];
-	};
+const SENTENCE_END = /[.!?…]["'»”’)]*$/;
+const CLAUSE_END = /[,;:]["'»”’)]*$/;
+const DASH = /^[–—-]$/;
+
+type TimedWord = {
+	w: string;
+	start: number;
+	/** Where a line ending on this word ends: the next word's start inside a cue, else the cue's end. */
+	end: number;
+	/** Silence after the word, before the next one starts. */
+	gap: number;
+	cueEnd: boolean;
+};
+
+/** The cues as one run of words, each with its start and the silence after it.
+ *  Word starts are the track's own times, else the cue's span spread over its
+ *  words, so a line cut inside a cue starts at its first word. */
+function timedWords(sorted: readonly CaptionCue[]): TimedWord[] {
+	const words: TimedWord[] = [];
+	const heard: number[] = [];
 	let prevText = "";
 	for (let i = 0; i < sorted.length; i++) {
 		const cue = sorted[i]!;
@@ -522,41 +554,153 @@ export function segmentCues(
 		const text = stripOverlap(prevText, whole);
 		prevText = whole;
 		if (!text) continue;
-		const cueEnd = cue.start + Math.max(0, cue.dur);
-		const words = wordsOf(text);
+		const span = Math.max(0, cue.dur);
+		const ws = wordsOf(text);
 		const total = wordsOf(whole).length;
-		const dropped = total - words.length;
-		// Where each word starts: the track's own word times, else the cue's
-		// span spread over its words, so a line cut inside a cue starts at
-		// its first word and not at the cue's end.
+		const dropped = total - ws.length;
 		const own = cue.at && cue.at.length === total ? cue.at : undefined;
-		const starts = words.map((_, k) =>
-			own ? own[dropped + k]! : cue.start + (Math.max(0, cue.dur) * (dropped + k)) / total,
-		);
-		// A silence before this cue ends the open line.
-		if (buf.length && cue.start - bufEnd > gapSec) flush();
-		// The cue's words, one line at a time: punctuation inside a cue
-		// closes a line too.
-		// A line's end never passes the next cue's start.
+		const starts = ws.map((_, k) => (own ? own[dropped + k]! : cue.start + (span * (dropped + k)) / total));
 		const nextStart = sorted[i + 1]?.start;
-		words.forEach((w, k) => {
-			if (!buf.length) bufStart = starts[k]!;
-			buf.push(w);
-			bufEnd =
-				k + 1 < words.length
-					? starts[k + 1]!
-					: nextStart !== undefined && cueEnd > nextStart
-						? Math.max(starts[k]! + 0.4, nextStart)
-						: cueEnd;
-			const closes = /[.!?…]["»”)]?$/.test(w);
-			if ((closes && buf.length >= minWords) || buf.length >= maxWords || bufEnd - bufStart >= maxSec) flush();
+		const cueEnd = cue.start + span;
+		const last = nextStart !== undefined && cueEnd > nextStart ? Math.max(starts.at(-1)! + 0.4, nextStart) : cueEnd;
+		ws.forEach((w, k) => {
+			const inCue = k + 1 < ws.length;
+			const end = inCue ? starts[k + 1]! : last;
+			words.push({ w, start: starts[k]!, end, gap: 0, cueEnd: !inCue });
+			heard.push(inCue && own ? Math.min(end, starts[k]! + w.length * SEC_PER_CHAR) : end);
 		});
-		// Without punctuation the cue break is the phrase break.
-		if (!punctuated && buf.length >= minWords) flush();
 	}
-	flush();
-	// Times inside a cue that was split: spread the cue's span over its
-	// lines by word count, so a replay starts near the right word.
+	for (let k = 0; k + 1 < words.length; k++) words[k]!.gap = Math.max(0, words[k + 1]!.start - heard[k]!);
+	if (words.length) words.at(-1)!.gap = Infinity;
+	return words;
+}
+
+/** Cut the cues into lines, the way a reader would break them:
+ *  - a line closes at a sentence's end (two words make a sentence), at a silence, or at a pause between
+ *    words once it holds a few, but not just before the word that ends the
+ *    sentence;
+ *  - a comma closes a line once it is fairly full, unless the sentence ends
+ *    soon enough to finish on it;
+ *  - at the length limit a sentence about to end finishes on the line;
+ *    otherwise the line is cut at the best comma or pause in its second half,
+ *    and only where there is none, where it stands;
+ *  - in a track without punctuation (automatic captions) the cue break is the
+ *    phrase break once the line holds a few words;
+ *  - a word left alone joins the neighbour it belongs to.
+ *  Times are the cues' own; a line's end never passes the next line's start. */
+export function segmentCues(
+	cues: readonly CaptionCue[],
+	opts: { maxWords?: number; maxSec?: number; minWords?: number; gapSec?: number; maxChars?: number } = {},
+): Array<{ start: number; end: number; sk: string }> {
+	const maxWords = opts.maxWords ?? SEGMENT_MAX_WORDS;
+	const maxSec = opts.maxSec ?? SEGMENT_MAX_SEC;
+	const minWords = opts.minWords ?? SEGMENT_MIN_WORDS;
+	const gapSec = opts.gapSec ?? SEGMENT_GAP_SEC;
+	const maxChars = opts.maxChars ?? SEGMENT_MAX_CHARS;
+	const sorted = [...cues].filter((c) => c.text.trim()).sort((a, b) => a.start - b.start);
+	const punctuated =
+		sorted.length > 0 &&
+		sorted.filter((c) => /[.!?…]["»”)]?\s*$/.test(c.text)).length / sorted.length >= PUNCTUATED_SHARE;
+	const words = timedWords(sorted);
+	if (!words.length) return [];
+
+	const charsOf = (from: number, to: number) => {
+		let n = -1;
+		for (let k = from; k <= to; k++) n += words[k]!.w.length + 1;
+		return n;
+	};
+	const endsSentence = (k: number) => SENTENCE_END.test(words[k]!.w);
+	const endsClause = (k: number) => CLAUSE_END.test(words[k]!.w) || DASH.test(words[k + 1]?.w ?? "");
+	/** The sentence's last word, if it comes soon enough to finish on this line. */
+	const sentenceEndWithin = (from: number, k: number) => {
+		for (let e = k; e < words.length && e - from < maxWords; e++) {
+			if (charsOf(from, e) > maxChars + SEGMENT_SLACK_CHARS) return -1;
+			if (words[e]!.end - words[from]!.start > maxSec + SEGMENT_SLACK_SEC) return -1;
+			if (endsSentence(e)) return e;
+			if (words[e]!.gap >= SEGMENT_PAUSE_SEC) return -1;
+		}
+		return -1;
+	};
+	/** Where to cut a line that is too long: the best comma or pause in its second half. */
+	const bestCut = (from: number, k: number) => {
+		let best = k;
+		let bestScore = SEGMENT_CUT_SCORE;
+		const first = Math.max(from + minWords - 1, from + Math.floor((k - from) / 2));
+		for (let j = first; j <= k; j++) {
+			const w = words[j]!;
+			const score = (endsClause(j) ? 1 : 0) + Math.min(w.gap, 1) + (!punctuated && w.cueEnd ? 0.5 : 0);
+			if (score >= bestScore) {
+				best = j;
+				bestScore = score;
+			}
+		}
+		// Never leave the sentence's last word alone on the next line.
+		if (best === k && endsSentence(k + 1) && k - from >= minWords) return k - 1;
+		return best;
+	};
+
+	const lastWords: number[] = [];
+	let from = 0;
+	let runTo = -1;
+	for (let k = 0; k + 1 < words.length; k++) {
+		const w = words[k]!;
+		const count = k - from + 1;
+		const closes =
+			w.gap > gapSec ||
+			(count >= Math.min(minWords, 2) && endsSentence(k)) ||
+			(count >= minWords && w.gap >= SEGMENT_PAUSE_SEC && !endsSentence(k + 1)) ||
+			(endsClause(k) && charsOf(from, k) >= maxChars * SEGMENT_CLAUSE_SHARE && sentenceEndWithin(from, k + 1) < 0) ||
+			(!punctuated && w.cueEnd && count >= minWords);
+		if (closes) {
+			lastWords.push(k);
+			from = k + 1;
+			runTo = -1;
+			continue;
+		}
+		const next = words[k + 1]!;
+		const over = charsOf(from, k + 1) > maxChars || count + 1 > maxWords || next.end - words[from]!.start > maxSec;
+		if (!over || k < runTo) continue;
+		runTo = sentenceEndWithin(from, k + 1);
+		if (runTo >= 0) continue;
+		const cut = bestCut(from, k);
+		lastWords.push(cut);
+		from = cut + 1;
+	}
+	lastWords.push(words.length - 1);
+
+	let ranges = lastWords.map((to, i) => ({ from: i ? lastWords[i - 1]! + 1 : 0, to }));
+	// A word left alone joins the line it belongs to: the one before, if that
+	// one leaves its sentence open, else the one after, if it starts the sentence.
+	const fits = (a: number, b: number) => charsOf(a, b) <= maxChars + SEGMENT_SLACK_CHARS && b - a < maxWords;
+	for (let i = 0; i < ranges.length && ranges.length > 1; i++) {
+		const r = ranges[i]!;
+		if (r.to !== r.from) continue;
+		const prev = ranges[i - 1];
+		const nxt = ranges[i + 1];
+		const back =
+			prev && !endsSentence(prev.to) && words[prev.to]!.gap <= gapSec && fits(prev.from, r.to)
+				? words[prev.to]!.gap
+				: Infinity;
+		const fwd =
+			nxt && !endsSentence(r.to) && words[r.to]!.gap <= gapSec && fits(r.from, nxt.to) ? words[r.to]!.gap : Infinity;
+		if (back === Infinity && fwd === Infinity) continue;
+		if (back <= fwd) prev!.to = r.to;
+		else nxt!.from = r.from;
+		ranges = ranges.filter((x) => x !== r);
+		i--;
+	}
+
+	const out = ranges.map(({ from: a, to: b }) => {
+		const start = words[a]!.start;
+		return {
+			start: round(start),
+			end: round(Math.max(words[b]!.end, start + 0.4)),
+			sk: words
+				.slice(a, b + 1)
+				.map((x) => x.w)
+				.join(" "),
+		};
+	});
 	for (let i = 1; i < out.length; i++) {
 		const prev = out[i - 1]!;
 		const cur = out[i]!;

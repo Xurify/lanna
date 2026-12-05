@@ -165,6 +165,7 @@ def cmd_transcribe(audio_path: str, accepted: str, model_size: str = "large-v3-t
         beam_size=5,
         vad_filter=True,
         vad_parameters=dict(min_silence_duration_ms=400),
+        word_timestamps=True,
     )
     wanted = [code for code in accepted.split(",") if code]
     cues = []
@@ -175,7 +176,11 @@ def cmd_transcribe(audio_path: str, accepted: str, model_size: str = "large-v3-t
                 continue
             start = round(float(seg.start), 2)
             dur = round(max(0.2, float(seg.end) - float(seg.start)), 2)
-            cues.append({"start": start, "dur": dur, "text": text})
+            cue = {"start": start, "dur": dur, "text": text}
+            at = [round(float(w.start), 2) for w in (seg.words or []) if w.word.strip()]
+            if len(at) == len(text.split()):
+                cue["at"] = at
+            cues.append(cue)
     print(
         json.dumps(
             {
