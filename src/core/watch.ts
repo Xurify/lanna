@@ -53,6 +53,9 @@ export interface CaptionCue {
 	/** Second each word of `text` starts, when the track gives word times
 	 *  (YouTube's automatic json3 captions do). */
 	at?: number[];
+	/** Indexes of the words of `text` where a new speaker starts: YouTube
+	 *  marks one with ">>" (and `isSpeakerChange` in json3). */
+	turns?: number[];
 }
 
 /** One line of the guided video: a stretch of speech short enough to hold
@@ -342,14 +345,37 @@ export function decodeEntities(s: string): string {
 }
 
 /** Whitespace collapsed, YouTube's sound tags ([Hudba], [Music], [Applause])
- *  and speaker arrows dropped. */
-function cleanCaptionText(s: string): string {
+ *  dropped, and the speaker arrows too unless `arrows` keeps each as a word ">>". */
+function cleanCaptionText(s: string, arrows = false): string {
 	return decodeEntities(s)
 		.replace(/<[^>]+>/g, " ")
 		.replace(/\[[^\]]{1,40}\]/g, " ")
-		.replace(/^>>\s*/g, "")
+		.replace(/>>+/g, arrows ? " >> " : " ")
 		.replace(/\s+/g, " ")
 		.trim();
+}
+
+/** The cue's words with the speaker arrows taken out, and where each arrow stood. */
+function withTurns(raw: string): { text: string; turns: number[] } {
+	const words: string[] = [];
+	const turns: number[] = [];
+	for (const tok of wordsOf(cleanCaptionText(raw, true))) {
+		if (tok !== ">>") words.push(tok);
+		else if (turns.at(-1) !== words.length) turns.push(words.length);
+	}
+	return { text: words.join(" "), turns: turns.filter((t) => t < words.length) };
+}
+
+function cueOf(start: number, dur: number, raw: string, at?: number[]): CaptionCue | null {
+	const { text, turns } = withTurns(raw);
+	if (!text) return null;
+	return {
+		start,
+		dur,
+		text,
+		...(at && at.length === wordsOf(text).length ? { at } : {}),
+		...(turns.length ? { turns } : {}),
+	};
 }
 
 /** YouTube's json3 caption format ({"events":[{"tStartMs","dDurationMs",
@@ -366,9 +392,9 @@ export function parseJson3(text: string): CaptionCue[] {
 	const cues: CaptionCue[] = [];
 	for (const e of events as Array<{ tStartMs?: unknown; dDurationMs?: unknown; segs?: unknown; aAppend?: unknown }>) {
 		if (!Array.isArray(e.segs)) continue;
-		const segs = e.segs as Array<{ utf8?: unknown; tOffsetMs?: unknown }>;
-		const txt = cleanCaptionText(segs.map((s) => (typeof s.utf8 === "string" ? s.utf8 : "")).join(""));
-		if (!txt) continue;
+		const segs = e.segs as Array<{ utf8?: unknown; tOffsetMs?: unknown; isSpeakerChange?: unknown }>;
+		const segText = (s: (typeof segs)[number]) =>
+			`${s.isSpeakerChange === 1 ? " >> " : ""}${typeof s.utf8 === "string" ? s.utf8 : ""}`;
 		const start = typeof e.tStartMs === "number" ? e.tStartMs / 1000 : NaN;
 		if (!Number.isFinite(start)) continue;
 		const dur = typeof e.dDurationMs === "number" ? e.dDurationMs / 1000 : 0;
@@ -378,20 +404,25 @@ export function parseJson3(text: string): CaptionCue[] {
 		let perWord = true;
 		for (const s of segs) {
 			const t = start + (typeof s.tOffsetMs === "number" ? s.tOffsetMs / 1000 : 0);
-			const segWords = wordsOf(cleanCaptionText(typeof s.utf8 === "string" ? s.utf8 : ""));
+			const segWords = wordsOf(cleanCaptionText(segText(s)));
 			if (segWords.length > 1) perWord = false;
 			for (const _word of segWords) at.push(t);
 		}
-		const times = perWord && at.length === wordsOf(txt).length ? at : undefined;
+		const cue = cueOf(start, dur, segs.map(segText).join(""), perWord ? at : undefined);
+		if (!cue) continue;
 		// An "append" event continues the previous cue's text.
-		if (e.aAppend === 1 && cues.length) {
-			const prev = cues[cues.length - 1]!;
-			prev.at = prev.at && times ? [...prev.at, ...times] : undefined;
-			prev.text = `${prev.text} ${txt}`.trim();
+		const prev = cues.at(-1);
+		if (e.aAppend === 1 && prev) {
+			const offset = wordsOf(prev.text).length;
+			const turns = [...(prev.turns ?? []), ...(cue.turns ?? []).map((t) => t + offset)];
+			if (prev.at && cue.at) prev.at = [...prev.at, ...cue.at];
+			else delete prev.at;
+			if (turns.length) prev.turns = turns;
+			prev.text = `${prev.text} ${cue.text}`;
 			prev.dur = Math.max(prev.dur, start + dur - prev.start);
 			continue;
 		}
-		cues.push({ start, dur, text: txt, ...(times ? { at: times } : {}) });
+		cues.push(cue);
 	}
 	return cues;
 }
@@ -401,13 +432,15 @@ export function cuesToJson3(cues: readonly CaptionCue[]): string {
 	return JSON.stringify({
 		events: cues.map((c) => {
 			const words = wordsOf(c.text);
+			const turns = new Set(c.turns);
+			const said = (w: string, k: number) => `${k ? " " : ""}${turns.has(k) ? ">> " : ""}${w}`;
 			const segs =
 				c.at && c.at.length === words.length
 					? words.map((w, k) => ({
-							utf8: k ? ` ${w}` : w,
+							utf8: said(w, k),
 							...(k ? { tOffsetMs: Math.round((c.at![k]! - c.start) * 1000) } : {}),
 						}))
-					: [{ utf8: c.text }];
+					: [{ utf8: words.map(said).join("") }];
 			return { tStartMs: Math.round(c.start * 1000), dDurationMs: Math.round(c.dur * 1000), segs };
 		}),
 	});
@@ -418,13 +451,13 @@ export function cuesToJson3(cues: readonly CaptionCue[]): string {
 export function parseTimedTextXml(text: string): CaptionCue[] {
 	const cues: CaptionCue[] = [];
 	for (const m of text.matchAll(/<text\s+start="([\d.]+)"(?:\s+dur="([\d.]+)")?[^>]*>([\s\S]*?)<\/text>/g)) {
-		const txt = cleanCaptionText(m[3]!);
-		if (txt) cues.push({ start: parseFloat(m[1]!), dur: m[2] ? parseFloat(m[2]) : 0, text: txt });
+		const cue = cueOf(parseFloat(m[1]!), m[2] ? parseFloat(m[2]) : 0, m[3]!);
+		if (cue) cues.push(cue);
 	}
 	if (cues.length) return cues;
 	for (const m of text.matchAll(/<p\s+t="(\d+)"(?:\s+d="(\d+)")?[^>]*>([\s\S]*?)<\/p>/g)) {
-		const txt = cleanCaptionText(m[3]!);
-		if (txt) cues.push({ start: parseInt(m[1]!, 10) / 1000, dur: m[2] ? parseInt(m[2], 10) / 1000 : 0, text: txt });
+		const cue = cueOf(parseInt(m[1]!, 10) / 1000, m[2] ? parseInt(m[2], 10) / 1000 : 0, m[3]!);
+		if (cue) cues.push(cue);
 	}
 	return cues;
 }
@@ -451,8 +484,8 @@ export function parseVtt(text: string): CaptionCue[] {
 		const start = time(a!);
 		const end = time(z!.trim().split(/\s+/)[0]!);
 		if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
-		const txt = cleanCaptionText(lines.slice(at + 1).join(" "));
-		if (txt) cues.push({ start, dur: Math.max(0, end - start), text: txt });
+		const cue = cueOf(start, Math.max(0, end - start), lines.slice(at + 1).join(" "));
+		if (cue) cues.push(cue);
 	}
 	return cues;
 }
@@ -539,6 +572,8 @@ type TimedWord = {
 	/** Silence after the word, before the next one starts. */
 	gap: number;
 	cueEnd: boolean;
+	/** A new speaker starts with this word. */
+	turn: boolean;
 };
 
 /** The cues as one run of words, each with its start and the silence after it.
@@ -550,7 +585,8 @@ function timedWords(sorted: readonly CaptionCue[]): TimedWord[] {
 	let prevText = "";
 	for (let i = 0; i < sorted.length; i++) {
 		const cue = sorted[i]!;
-		const whole = cleanCaptionText(cue.text);
+		const said = withTurns(cue.text);
+		const whole = said.text;
 		const text = stripOverlap(prevText, whole);
 		prevText = whole;
 		if (!text) continue;
@@ -559,6 +595,7 @@ function timedWords(sorted: readonly CaptionCue[]): TimedWord[] {
 		const total = wordsOf(whole).length;
 		const dropped = total - ws.length;
 		const own = cue.at && cue.at.length === total ? cue.at : undefined;
+		const turns = new Set([...(cue.turns ?? []), ...said.turns]);
 		const starts = ws.map((_, k) => (own ? own[dropped + k]! : cue.start + (span * (dropped + k)) / total));
 		const nextStart = sorted[i + 1]?.start;
 		const cueEnd = cue.start + span;
@@ -566,7 +603,7 @@ function timedWords(sorted: readonly CaptionCue[]): TimedWord[] {
 		ws.forEach((w, k) => {
 			const inCue = k + 1 < ws.length;
 			const end = inCue ? starts[k + 1]! : last;
-			words.push({ w, start: starts[k]!, end, gap: 0, cueEnd: !inCue });
+			words.push({ w, start: starts[k]!, end, gap: 0, cueEnd: !inCue, turn: turns.has(dropped + k) });
 			heard.push(inCue && own ? Math.min(end, starts[k]! + w.length * SEC_PER_CHAR) : end);
 		});
 	}
@@ -586,7 +623,9 @@ function timedWords(sorted: readonly CaptionCue[]): TimedWord[] {
  *    and only where there is none, where it stands;
  *  - in a track without punctuation (automatic captions) the cue break is the
  *    phrase break once the line holds a few words;
- *  - a word left alone joins the neighbour it belongs to.
+ *  - a new speaker always starts a new line;
+ *  - a word left alone joins the neighbour it belongs to, never across a
+ *    change of speaker.
  *  Times are the cues' own; a line's end never passes the next line's start. */
 export function segmentCues(
 	cues: readonly CaptionCue[],
@@ -617,7 +656,7 @@ export function segmentCues(
 			if (charsOf(from, e) > maxChars + SEGMENT_SLACK_CHARS) return -1;
 			if (words[e]!.end - words[from]!.start > maxSec + SEGMENT_SLACK_SEC) return -1;
 			if (endsSentence(e)) return e;
-			if (words[e]!.gap >= SEGMENT_PAUSE_SEC) return -1;
+			if (words[e]!.gap >= SEGMENT_PAUSE_SEC || words[e + 1]?.turn) return -1;
 		}
 		return -1;
 	};
@@ -647,6 +686,7 @@ export function segmentCues(
 		const count = k - from + 1;
 		const closes =
 			w.gap > gapSec ||
+			words[k + 1]!.turn ||
 			(count >= Math.min(minWords, 2) && endsSentence(k)) ||
 			(count >= minWords && w.gap >= SEGMENT_PAUSE_SEC && !endsSentence(k + 1)) ||
 			(endsClause(k) && charsOf(from, k) >= maxChars * SEGMENT_CLAUSE_SHARE && sentenceEndWithin(from, k + 1) < 0) ||
@@ -678,11 +718,13 @@ export function segmentCues(
 		const prev = ranges[i - 1];
 		const nxt = ranges[i + 1];
 		const back =
-			prev && !endsSentence(prev.to) && words[prev.to]!.gap <= gapSec && fits(prev.from, r.to)
+			prev && !words[r.from]!.turn && !endsSentence(prev.to) && words[prev.to]!.gap <= gapSec && fits(prev.from, r.to)
 				? words[prev.to]!.gap
 				: Infinity;
 		const fwd =
-			nxt && !endsSentence(r.to) && words[r.to]!.gap <= gapSec && fits(r.from, nxt.to) ? words[r.to]!.gap : Infinity;
+			nxt && !words[nxt.from]!.turn && !endsSentence(r.to) && words[r.to]!.gap <= gapSec && fits(r.from, nxt.to)
+				? words[r.to]!.gap
+				: Infinity;
 		if (back === Infinity && fwd === Infinity) continue;
 		if (back <= fwd) prev!.to = r.to;
 		else nxt!.from = r.from;

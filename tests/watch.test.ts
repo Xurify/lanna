@@ -282,6 +282,47 @@ test("cuesToJson3: a transcript's word times survive the cache; a cue of one blo
 	assert.equal(back[1]!.at, undefined);
 });
 
+test("segmentCues: a new speaker (YouTube's >>) always starts a new line, and a lone word never joins the other speaker", () => {
+	const json3 = JSON.stringify({
+		events: [
+			{
+				tStartMs: 0,
+				dDurationMs: 3000,
+				segs: [
+					{ utf8: "Ty" },
+					{ utf8: " si", tOffsetMs: 300 },
+					{ utf8: " chcel", tOffsetMs: 600 },
+					{ utf8: " spraviť", tOffsetMs: 900 },
+					{ utf8: " ten", tOffsetMs: 1300 },
+					{ utf8: " >> Chcel", tOffsetMs: 1600, isSpeakerChange: 1 },
+					{ utf8: " som", tOffsetMs: 1900 },
+					{ utf8: " spraviť,", tOffsetMs: 2200 },
+					{ utf8: " že", tOffsetMs: 2500 },
+				],
+			},
+			{ tStartMs: 3000, dDurationMs: 1000, segs: [{ utf8: ">> Čo?" }] },
+			{ tStartMs: 4000, dDurationMs: 2000, segs: [{ utf8: ">> Secret Stage a ďalšia časť." }] },
+		],
+	});
+	const cues = core.parseJson3(json3);
+	assert.deepEqual(cues[0]!.turns, [5]);
+	assert.equal(cues[0]!.text, "Ty si chcel spraviť ten Chcel som spraviť, že");
+	assert.equal(cues[0]!.at!.length, 9);
+	assert.deepEqual(
+		core.segmentCues(cues).map((l) => l.sk),
+		["Ty si chcel spraviť ten", "Chcel som spraviť, že", "Čo?", "Secret Stage a ďalšia časť."],
+	);
+	assert.deepEqual(
+		core.parseJson3(core.cuesToJson3(cues)).map((c) => c.turns),
+		[[5], [0], [0]],
+	);
+	const vtt = "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n>> Ahoj, ako sa máš? >> Dobre.\n";
+	assert.deepEqual(
+		core.segmentCues(core.parseVtt(vtt)).map((l) => l.sk),
+		["Ahoj, ako sa máš?", "Dobre."],
+	);
+});
+
 test("coverageBand, watchXp, watchMinutes, listeningSpeed, parseTranslations", () => {
 	assert.equal(core.coverageBand(0.96).band, "comfortable");
 	assert.equal(core.coverageBand(0.9).band, "stretch");
