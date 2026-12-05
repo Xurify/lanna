@@ -33,6 +33,7 @@ import {
 	FRAGMENT_SOURCE_MAX_SEC,
 	type FragmentRange,
 } from "../core/fragments.ts";
+import { languageName, translationLanguage, type Lang } from "../core/onboarding.ts";
 import { activeLanguage, profileLanguage } from "./active-language.ts";
 import {
 	QUESTION_PLAN,
@@ -1086,14 +1087,14 @@ export async function fetchCaptions(
 
 type PromptLang = Pick<LanguageInfo, "english" | "promptExamples">;
 
-function translateSystem(lang: PromptLang = activeLanguage()): string {
+function translateSystem(lang: PromptLang = activeLanguage(), into: string = "English"): string {
 	const name = lang.english;
 	const x = lang.promptExamples ?? {};
-	return `You translate the lines of a ${name} video's subtitles into natural English for a learner who watches with both languages on screen. You answer with ONE JSON object and nothing else: {"t": ["...", "..."]} — exactly one English string per ${name} line, in the same order, the same count.
+	return `You translate the lines of a ${name} video's subtitles into natural ${into} for a learner who watches with both languages on screen. You answer with ONE JSON object and nothing else: {"t": ["...", "..."]} — exactly one ${into} string per ${name} line, in the same order, the same count.
 
 Rules:
-- One English string per line, covering only that line's own words: never pull in words from the next line or repeat the previous one.
-- Lines are cut by length, so a sentence often runs across lines. Read the lines around each one to see what it means, then write the line as natural English for its own words. A line that stops mid-sentence ends with "…", and the line that carries on starts with "…".
+- One ${into} string per line, covering only that line's own words: never pull in words from the next line or repeat the previous one.
+- Lines are cut by length, so a sentence often runs across lines. Read the lines around each one to see what it means, then write the line as natural ${into} for its own words. A line that stops mid-sentence ends with "…", and the line that carries on starts with "…".
 - Automatic captions have no punctuation, wrong words, false starts and repeats${x.captionNoise ? ` (${x.captionNoise})` : ""}: translate what the speaker most likely meant, and say a repeat or false start once.
 - Keep names as they are. Keep it plain; no notes, no brackets, no alternatives.`;
 }
@@ -1166,8 +1167,8 @@ const TRANSLATE_CHUNK = 40;
 /** Most words one watching sends to the review deck: the app's own cap, so a long video does not flood it. */
 const WATCH_WORDS_MAX = 12;
 
-/** What a chunked ask wants of the model: the English translation of the
- *  lines, or (foreign captions) their Slovak rendering. */
+/** What a chunked ask wants of the model: the translation of the lines, or
+ *  (foreign captions) their Slovak rendering. */
 interface ChunkJob {
 	system: () => string;
 	/** The line before the lines to do, e.g. "Translate these 40 lines, one English string each". */
@@ -1175,11 +1176,11 @@ interface ChunkJob {
 	/** What the context lines are not asked for. */
 	skip: string;
 }
-const TRANSLATE_JOB: ChunkJob = {
-	system: () => translateSystem(),
-	ask: (n) => `Translate these ${n} lines, one English string each, same order`,
+const translateJob = (into: string): ChunkJob => ({
+	system: () => translateSystem(activeLanguage(), into),
+	ask: (n) => `Translate these ${n} lines into ${into}, one string each, same order`,
 	skip: "translate",
-};
+});
 const RENDER_JOB: ChunkJob = {
 	system: () => renderSystem(),
 	ask: (n) => `Rewrite these ${n} lines in ${activeLanguage().english}, one string each, same order`,
@@ -1192,12 +1193,13 @@ export async function translateLines(
 	usage: StoryUsage,
 	title: string,
 	trackLang: string = code(),
+	into: Lang = "en",
 ): Promise<string[]> {
 	const foreign =
 		trackLang !== code()
 			? `These subtitles are in ${captionLanguageName(trackLang)}, not ${activeLanguage().english}: translate what is said.`
 			: "";
-	return askInChunks(engine, lines, usage, title, foreign, TRANSLATE_JOB);
+	return askInChunks(engine, lines, usage, title, foreign, translateJob(languageName(into)));
 }
 
 /** Foreign captions only: each line said in Slovak, so the known-word share can
@@ -1498,6 +1500,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		}
 		const usage: StoryUsage = { model: model ?? "faux:faux", steps: [] };
 		setStage(id, "translating");
+		const into = translationLanguage(progressStore.read().goal, code());
 		let modelFailure: string | null = null;
 		const keepWithoutModel = (err: unknown): null => {
 			if (signal.aborted || (err instanceof Error && err.name === "AbortError")) throw err;
@@ -1511,6 +1514,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 				usage,
 				fetched.meta.title,
 				fetched.source.trackLang,
+				into,
 			).catch(keepWithoutModel)) ?? lines.map(() => "");
 		signal.throwIfAborted();
 		const untranslated = en.filter((t) => t === "").length;
@@ -1590,6 +1594,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 			usage,
 			translatedBy: untranslated === lines.length ? "none" : "model",
 			...(untranslated ? { untranslated } : {}),
+			...(into !== "en" && untranslated < lines.length ? { translatedInto: into } : {}),
 			...(estimated ? { coverageEstimated: true } : {}),
 		};
 		signal.throwIfAborted();
@@ -1602,7 +1607,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 			href: `/watch?id=${id}`,
 			...(modelFailure
 				? {
-						note: `Kept for later, ${record.translatedBy === "none" ? "without English or questions" : "without questions"}: ${briefError(modelFailure)} Open it and choose Regenerate when the model works.`,
+						note: `Kept for later, ${record.translatedBy === "none" ? "without a translation or questions" : "without questions"}: ${briefError(modelFailure)} Open it and choose Regenerate when the model works.`,
 					}
 				: {}),
 		});
@@ -1766,6 +1771,7 @@ export function watchState(tz?: number, now = new Date()): WatchState {
 	return {
 		library: videoLibrary(),
 		canPrepare: storyEngine() !== null,
+		translateInto: translationLanguage(progressStore.read().goal, code()),
 		canTranscribe: canTranscribeAudioNow(),
 		preparing: [...stages.entries()]
 			.filter(([, s]) => s.stage !== "done" && s.stage !== "error")

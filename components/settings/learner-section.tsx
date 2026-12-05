@@ -27,6 +27,7 @@ import {
 	MINUTE_CHOICES,
 	parallelsLine,
 	parallelsOn,
+	translationLanguage,
 	xpForPlan,
 	type Cefr,
 	type Lang,
@@ -39,6 +40,7 @@ interface Langs {
 	languages: Lang[];
 	languageLevels: Partial<Record<Lang, LangLevel>>;
 	explainIn: Lang[];
+	translateInto: Lang;
 	showParallels: boolean;
 }
 
@@ -107,6 +109,7 @@ export function LearnerSection({ onClose, children }: { onClose: () => void; chi
 					languages: knownLanguages(s.goal),
 					languageLevels: s.goal?.languageLevels ?? {},
 					explainIn: explanationLanguages(s.goal),
+					translateInto: translationLanguage(s.goal, target?.code ?? ""),
 					showParallels: parallelsOn(s.goal),
 				};
 				const g: Goals = {
@@ -298,7 +301,13 @@ export function LearnerSection({ onClose, children }: { onClose: () => void; chi
 					value={state.languages}
 					levels={state.languageLevels}
 					onChange={(languages, languageLevels) =>
-						void save({ ...state, languages, languageLevels, explainIn: keepExplain(state.explainIn, languages) })
+						void save({
+							...state,
+							languages,
+							languageLevels,
+							explainIn: keepExplain(state.explainIn, languages),
+							translateInto: languages.includes(state.translateInto) ? state.translateInto : "en",
+						})
 					}
 				/>
 				<p className="text-xs text-muted-foreground">
@@ -331,6 +340,21 @@ export function LearnerSection({ onClose, children }: { onClose: () => void; chi
 				<p className="text-xs text-muted-foreground">
 					Up to {MAX_EXPLAIN}: the tutor explains in the first and adds the key line and the terms in the second. Lesson
 					rules stay in English for now.
+				</p>
+			</SettingsGroup>
+			<SettingsGroup label="Translate videos into" testid="learner-translate">
+				<PickSome
+					items={explainChoices(state.languages).filter((c) => c.id !== target?.code)}
+					value={[state.translateInto]}
+					onChange={([translateInto = "en"]) => void save({ ...state, translateInto })}
+					max={1}
+					fallback="en"
+					label="Translate videos into"
+					testid="translate-into"
+				/>
+				<p className="text-xs text-muted-foreground">
+					The meaning line under each subtitle in Watch. A video you already have keeps its language until you choose
+					Regenerate on it.
 				</p>
 			</SettingsGroup>
 			<SettingsGroup

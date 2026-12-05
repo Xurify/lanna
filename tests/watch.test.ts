@@ -1071,6 +1071,29 @@ test("a translation chunk is asked with the lines on both sides as context", asy
 	assert.doesNotMatch(asks[1]!, /lines just after/);
 });
 
+test("the lines are translated into the language asked for", async () => {
+	const base = createFauxCore({ tokenSize: { min: 64, max: 64 } });
+	const asks: string[] = [];
+	const streamFn: typeof base.streamSimple = (...args) => {
+		asks.push(JSON.stringify(args[1]));
+		const one = createFauxCore({ tokenSize: { min: 64, max: 64 } });
+		one.setResponses([fauxAssistantMessage(JSON.stringify({ t: ["Ahoj", "Dobre"] }))]);
+		return one.streamSimple(...args);
+	};
+	const out = await watch.translateLines(
+		{ model: base.getModel(), streamFn },
+		["Tere", "Hea"],
+		{ model: "faux:watch", steps: [] },
+		"Test",
+		undefined,
+		"sk",
+	);
+	assert.deepEqual(out, ["Ahoj", "Dobre"]);
+	assert.match(asks[0]!, /into natural Slovak/);
+	assert.match(asks[0]!, /Translate these 2 lines into Slovak/);
+	assert.doesNotMatch(asks[0]!, /English/);
+});
+
 test("a line the model never translates stays in the video with no English, and is counted", async () => {
 	const bad = 2;
 	const missing = lines[bad]!.sk;
@@ -1129,7 +1152,10 @@ test("a model that fails keeps the video for later, with no English or questions
 	assert.ok(videoStore.get("HHHHHHHHHHH"), "the video is on the shelf");
 	const task = listTasks().find((t) => t.id === "video:HHHHHHHHHHH")!;
 	assert.equal(task.status, "done");
-	assert.match(task.note ?? "", /Kept for later, without English or questions: The model's API key is out of credit/);
+	assert.match(
+		task.note ?? "",
+		/Kept for later, without a translation or questions: The model's API key is out of credit/,
+	);
 	assert.match(task.note ?? "", /Regenerate/);
 
 	const good = await watch.prepareVideo("https://youtu.be/HHHHHHHHHHH", {
