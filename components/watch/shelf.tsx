@@ -49,6 +49,7 @@ import {
 	coverageBand,
 	coverageKind,
 	formatClock,
+	isDownloadedMediaId,
 	isSpotifyId,
 	parseVideoUrl,
 	videoUrl,
@@ -291,6 +292,7 @@ function LinkField({
 	const field = useRef<HTMLInputElement>(null);
 	const id = parseVideoUrl(url);
 	const spotify = !!id && isSpotifyId(id);
+	const downloaded = !!id && isDownloadedMediaId(id);
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -313,7 +315,7 @@ function LinkField({
 				data-testid="watch-form"
 			>
 				<label className="sr-only" htmlFor="watch-url">
-					YouTube or Spotify link
+					YouTube, TikTok or Spotify link
 				</label>
 				<div className="relative min-w-0 flex-1">
 					<LinkIcon
@@ -325,7 +327,7 @@ function LinkField({
 						id="watch-url"
 						value={url}
 						onChange={(e) => setUrl(e.target.value)}
-						placeholder={`Paste a YouTube or Spotify link in ${name}`}
+						placeholder={`Paste a YouTube, TikTok or Spotify link in ${name}`}
 						autoFocus
 						autoComplete="off"
 						spellCheck={false}
@@ -350,8 +352,8 @@ function LinkField({
 					</button>
 					<button
 						type="button"
-						disabled={!id || spotify}
-						onClick={() => id && !spotify && onCut(id)}
+						disabled={!id || downloaded}
+						onClick={() => id && !downloaded && onCut(id)}
 						className="q-btn sec h-12 flex-1 rounded-xl px-4 @2xl:flex-none"
 						title="Watch only a stretch of it"
 						data-testid="watch-fragments-open"
@@ -372,8 +374,8 @@ function LinkField({
 				<p className="mt-2.5 max-w-3xl font-prose text-[13px] leading-relaxed text-ink-3">
 					Uses YouTube's captions, written by people or automatic
 					{fallbacks.length > 0 ? `, or ${fallbacks.join(" or ")} ones when there are none in ${name}` : ""}, or
-					transcribes Spotify tracks and uncaptioned videos from audio. Adding a video or track costs one or two short
-					AI requests, once.{canTranscribe ? " Audio transcription is ready." : ""}
+					transcribes Spotify tracks, TikTok videos and uncaptioned videos from audio. Adding a video or track costs one
+					or two short AI requests, once.{canTranscribe ? " Audio transcription is ready." : ""}
 				</p>
 			)}
 		</div>
@@ -474,7 +476,7 @@ function UpNext(props: UpNextProps) {
 							data-testid="watch-up-next-start"
 						>
 							<PlayIcon className="size-4 fill-current" />
-							{isSpotifyId(v.id) ? "Start playing" : "Start watching"}
+							<CapLabel>{isSpotifyId(v.id) ? "Start playing" : "Start watching"}</CapLabel>
 						</button>
 					) : (
 						<>
@@ -617,8 +619,8 @@ function LibraryPanel({
 			<div className="max-w-lg" data-testid="watch-library-empty">
 				<p className="font-ui text-[17px] font-[600] text-foreground">Nothing prepared yet</p>
 				<p className="q-sub">
-					Paste a YouTube or Spotify link above, or add one of the videos picked for you. It is translated once and kept
-					here.
+					Paste a YouTube, TikTok or Spotify link above, or add one of the videos picked for you. It is translated once
+					and kept here.
 				</p>
 				<button type="button" onClick={onFind} className="q-btn sec t mt-4">
 					See what is picked for you
@@ -725,7 +727,7 @@ function LibraryPanel({
 										<CardIconButton label="Add to Read" onClick={() => readIn.add(v.id)} testid="watch-shelf-read">
 											<BookOpenIcon className="size-4" strokeWidth={1.6} />
 										</CardIconButton>
-										{!isSpotifyId(v.id) && (
+										{!isDownloadedMediaId(v.id) && (
 											<CardIconButton
 												label="Pick another stretch of this video"
 												onClick={() => onCut(v)}

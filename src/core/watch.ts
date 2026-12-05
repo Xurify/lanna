@@ -272,9 +272,20 @@ export const PREPARE_STAGE_LINE: Record<PrepareStage, string> = {
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const SPOTIFY_ID = /^sp_([A-Za-z0-9]{22})$/;
+const TIKTOK_ID = /^tt_(\d{15,21})$/;
 
 export function isSpotifyId(id: string): boolean {
 	return SPOTIFY_ID.test(id);
+}
+
+export function isTikTokId(id: string): boolean {
+	return TIKTOK_ID.test(id);
+}
+
+/** Media Lanna downloads and plays from its own folder (a Spotify track, a
+ *  TikTok clip), as opposed to a video in YouTube's player. */
+export function isDownloadedMediaId(id: string): boolean {
+	return isSpotifyId(id) || isTikTokId(id);
 }
 
 /** Whether a caption track's address is one YouTube served, so a player response cannot point the server at another host. */
@@ -294,10 +305,10 @@ export function isYouTubeCaptionUrl(raw: string): boolean {
 }
 
 /** The video id in a pasted YouTube link (watch, youtu.be, shorts, embed,
- *  live, a bare id), or null. */
+ *  live, a bare id), a Spotify track or a TikTok video link, or null. */
 export function parseVideoUrl(input: string): string | null {
 	const s = input.trim();
-	if (VIDEO_ID.test(s) || SPOTIFY_ID.test(s)) return s;
+	if (VIDEO_ID.test(s) || SPOTIFY_ID.test(s) || TIKTOK_ID.test(s)) return s;
 	const spUri = /^spotify:track:([A-Za-z0-9]{22})$/i.exec(s);
 	if (spUri) return `sp_${spUri[1]!}`;
 	let u: URL;
@@ -319,11 +330,24 @@ export function parseVideoUrl(input: string): string | null {
 		const m = /^\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})(?:[/?#]|$)/.exec(u.pathname);
 		if (m) return `sp_${m[1]!}`;
 	}
+	if (host === "tiktok.com") {
+		const m = /^\/(?:@[\w.-]+\/video|embed(?:\/v2)?|v)\/(\d{15,21})(?:\.html)?(?:[/?#]|$)/.exec(u.pathname);
+		if (m) return `tt_${m[1]!}`;
+	}
 	return null;
+}
+
+export function mediaHostName(id: string): "Spotify" | "TikTok" | "YouTube" {
+	return isSpotifyId(id) ? "Spotify" : isTikTokId(id) ? "TikTok" : "YouTube";
+}
+
+export function openOnLabel(id: string): string {
+	return `Open on ${mediaHostName(id)}`;
 }
 
 export function videoUrl(id: string): string {
 	if (isSpotifyId(id)) return `https://open.spotify.com/track/${id.slice(3)}`;
+	if (isTikTokId(id)) return `https://www.tiktok.com/@/video/${id.slice(3)}`;
 	return `https://www.youtube.com/watch?v=${id}`;
 }
 
@@ -735,7 +759,7 @@ export function parseTranslations(text: string, count: number): string[] {
 
 /** "ep" ids are the stories'; a video is keyed by its YouTube id. */
 export function isVideoId(id: string): boolean {
-	return VIDEO_ID.test(id) || SPOTIFY_ID.test(id);
+	return VIDEO_ID.test(id) || SPOTIFY_ID.test(id) || TIKTOK_ID.test(id);
 }
 
 export function formatClock(sec: number): string {

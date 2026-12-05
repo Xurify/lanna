@@ -64,7 +64,11 @@ import {
 	coverageKind,
 	formatClock,
 	GAP_CAP_MS,
+	isDownloadedMediaId,
 	isSpotifyId,
+	isTikTokId,
+	mediaHostName,
+	openOnLabel,
 	LINE_DECISION_CAP_MS,
 	listeningSpeed,
 	LISTEN_FLOOR,
@@ -236,7 +240,7 @@ export function WatchPlayer({
 			if (!id) {
 				setError({
 					message:
-						"That is not a YouTube or Spotify link. Paste a youtube.com/watch, youtu.be, shorts or open.spotify.com/track link.",
+						"That is not a YouTube, TikTok or Spotify link. Paste a youtube.com/watch, youtu.be, shorts, tiktok.com/@…/video or open.spotify.com/track link.",
 				});
 				setStarting(null);
 				setStage("error");
@@ -799,8 +803,8 @@ function Preview({
 						href={videoUrl(video.id)}
 						target="_blank"
 						rel="noreferrer"
-						aria-label={spotify ? "Open this track on Spotify" : "Open this video on YouTube"}
-						title={spotify ? "Open on Spotify" : "Open on YouTube"}
+						aria-label={`Open this ${spotify ? "track" : "video"} on ${mediaHostName(video.id)}`}
+						title={openOnLabel(video.id)}
 						className="ml-2 inline-flex size-8 translate-y-0.5 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 						data-testid="watch-preview-youtube"
 					>
@@ -1067,20 +1071,28 @@ function mountAudioPlayer(holder: HTMLElement, id: string, events: PlayerEvents)
 	const cover = document.createElement("img");
 	cover.src = `${src}&cover=1`;
 	cover.alt = "";
-	cover.className = "absolute inset-0 size-full object-cover";
 	cover.onerror = () => cover.remove();
-	const audio = document.createElement("audio");
+	const clip = isTikTokId(id);
+	const audio = document.createElement(clip ? "video" : "audio");
 	audio.src = src;
 	audio.preload = "auto";
 	audio.controls = true;
-	audio.className = "absolute inset-x-0 bottom-0 w-full";
+	if (clip) {
+		(audio as HTMLVideoElement).playsInline = true;
+		(audio as HTMLVideoElement).poster = cover.src;
+		audio.className = "absolute inset-0 size-full object-contain";
+	} else {
+		cover.className = "absolute inset-0 size-full object-cover";
+		audio.className = "absolute inset-x-0 bottom-0 w-full";
+	}
 	const syncSound = () => {
 		audio.muted = !soundOn();
 		audio.volume = volume();
 	};
 	syncSound();
 	const unsubscribeSound = subscribeSound(syncSound);
-	holder.replaceChildren(cover, audio);
+	if (clip) holder.replaceChildren(audio);
+	else holder.replaceChildren(cover, audio);
 	audio.addEventListener("loadedmetadata", () => events.onReady());
 	audio.addEventListener("play", () => events.onStateChange({ data: PLAYER_STATE.PLAYING }));
 	audio.addEventListener("pause", () => events.onStateChange({ data: PLAYER_STATE.PAUSED }));
@@ -1169,8 +1181,7 @@ function Screen({
 	useEffect(() => {
 		let alive = true;
 		let p: YTPlayer | null = null;
-		const spotify = isSpotifyId(video.id);
-		const api: Promise<YTNamespace | null> = spotify ? Promise.resolve(null) : loadYouTubeApi();
+		const api: Promise<YTNamespace | null> = isDownloadedMediaId(video.id) ? Promise.resolve(null) : loadYouTubeApi();
 		api
 			.then((YT) => {
 				if (!alive || !holder.current) return;
@@ -1558,7 +1569,7 @@ function Screen({
 						    mode (a viewer's remembered caption setting survives
 						    cc_load_policy, and after a reveal the player would
 						    already show the next line). Clicks pass through. */}
-						{ready && !playerError && step && !isSpotifyId(video.id) && (
+						{ready && !playerError && step && !isDownloadedMediaId(video.id) && (
 							<div
 								className="pointer-events-none absolute inset-x-0 bottom-0 flex h-[26%] items-end justify-center bg-black pb-2"
 								aria-hidden
@@ -1584,7 +1595,7 @@ function Screen({
 						>
 							<p className="font-prose text-sm text-foreground">{playerError}</p>
 							<a href={video.url} target="_blank" rel="noreferrer" className={cn(SECONDARY, "h-9 px-3 text-sm")}>
-								{isSpotifyId(video.id) ? "Open on Spotify" : "Open on YouTube"}
+								{openOnLabel(video.id)}
 							</a>
 						</div>
 					)}

@@ -47,6 +47,7 @@ import type { TranscriptionEngineId } from "../core/settings.ts";
 import {
 	foreignCaptions,
 	isSpotifyId,
+	isTikTokId,
 	isYouTubeCaptionUrl,
 	MAX_SEGMENTS,
 	MAX_VIDEO_SEC,
@@ -783,6 +784,95 @@ async function captionsForSpotify(
 	};
 }
 
+/** A TikTok clip, downloaded by yt-dlp into `media/audio/` (the MP4 for
+ *  playback, its cover) and transcribed from its audio: TikTok offers no
+ *  caption track yt-dlp can read for most videos. */
+async function captionsForTikTok(
+	id: string,
+	accepted: readonly string[],
+	signal?: AbortSignal,
+	onStage?: (s: PrepareStage) => void,
+): Promise<FetchedCaptions> {
+	const bin = ytDlpPath();
+	if (!bin) throw new Error("yt-dlp is required to download TikTok videos. Install it and put it on the PATH.");
+	const audioDir = path.join(PATHS.media, "audio");
+	fs.mkdirSync(audioDir, { recursive: true });
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-tiktok-"));
+	try {
+		const { stdout } = await run(
+			bin,
+			[
+				"-f",
+				"b[ext=mp4][vcodec^=avc]/b[ext=mp4]/b",
+				"-x",
+				"-k",
+				"--audio-format",
+				"mp3",
+				"--audio-quality",
+				"6",
+				"--write-thumbnail",
+				"--convert-thumbnails",
+				"jpg",
+				"--no-warnings",
+				"--no-playlist",
+				"--print-json",
+				"-o",
+				path.join(dir, "clip.%(ext)s"),
+				videoUrl(id),
+			],
+			{ timeout: 300_000, maxBuffer: 64 * 1024 * 1024, signal, windowsHide: true, env: subprocessEnv() },
+		);
+		const info = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
+			title?: string;
+			uploader?: string;
+			channel?: string;
+			duration?: number;
+		};
+		const files = fs.readdirSync(dir);
+		const clip = files.find((f) => f.startsWith("clip.") && f.endsWith(".mp4"));
+		if (!clip) throw new Error("yt-dlp downloaded no MP4 for this TikTok video.");
+		const mp4Path = path.join(audioDir, `${id}.mp4`);
+		fs.copyFileSync(path.join(dir, clip), mp4Path);
+		const cover = files.find((f) => f.endsWith(".jpg"));
+		if (cover) fs.copyFileSync(path.join(dir, cover), path.join(audioDir, `${id}.jpg`));
+
+		const mp3 = files.find((f) => f.startsWith("clip.") && f.endsWith(".mp3"));
+		if (!mp3) throw new Error("yt-dlp could not extract the audio of this TikTok video (it needs ffmpeg).");
+		const mp3Path = path.join(dir, mp3);
+
+		onStage?.("transcribing");
+		const transcribed = await transcribeAudioFile(mp3Path, accepted, signal);
+		if (!transcribed) throw new Error("Could not transcribe the TikTok video's audio.");
+		const handle = (info.uploader ?? info.channel)?.trim();
+		const meta = {
+			id,
+			title: info.title?.trim() || `TikTok ${id.slice(3)}`,
+			...(handle ? { channel: `@${handle.replace(/^@/, "")}` } : {}),
+			durationSec: Math.round(Number(info.duration) || transcribed.durationSec || 0),
+		};
+		if (!accepted.includes(transcribed.language)) throw notThisLanguage(transcribed.language, meta);
+		if (!transcribed.cues.length) throw new Error("Could not transcribe the TikTok video's audio.");
+		const cues = transcribed.cues;
+		return {
+			meta,
+			cues,
+			source: { kind: "transcription", trackLang: transcribed.language, via: transcribed.via },
+			raw: {
+				ext: "json",
+				text: JSON.stringify({
+					events: cues.map((c) => ({
+						tStartMs: Math.round(c.start * 1000),
+						dDurationMs: Math.round(c.dur * 1000),
+						segs: [{ utf8: c.text }],
+					})),
+				}),
+			},
+		};
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+}
+
 async function captionsViaAudioTranscription(
 	id: string,
 	meta: VideoMeta | null,
@@ -921,6 +1011,9 @@ export async function fetchCaptions(
 	const langs = opts.lang ? [opts.lang] : captionLangs();
 	if (isSpotifyId(id)) {
 		return captionsForSpotify(id, langs, opts.signal, opts.onStage);
+	}
+	if (isTikTokId(id)) {
+		return captionsForTikTok(id, langs, opts.signal, opts.onStage);
 	}
 	let meta: VideoMeta | null = null;
 	const errors: string[] = [];
@@ -1339,7 +1432,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 	if (!id)
 		return Promise.reject(
 			new Error(
-				"That is not a YouTube or Spotify link. Paste a youtube.com/watch, youtu.be, shorts, or open.spotify.com/track link.",
+				"That is not a YouTube, TikTok or Spotify link. Paste a youtube.com/watch, youtu.be, shorts, tiktok.com/@…/video or open.spotify.com/track link.",
 			),
 		);
 	const range = opts.range;
@@ -1371,7 +1464,9 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		const task = startTask({
 			id: taskIdOf(id),
 			kind: "video",
-			title: videoStore.get(id)?.title ?? (isSpotifyId(id) ? `Spotify ${id.slice(3)}` : `Video ${id}`),
+			title:
+				videoStore.get(id)?.title ??
+				(isSpotifyId(id) ? `Spotify ${id.slice(3)}` : isTikTokId(id) ? `TikTok ${id.slice(3)}` : `Video ${id}`),
 			step: PREPARE_STAGE_LINE.captions,
 		});
 		const signal = opts.signal ? AbortSignal.any([opts.signal, task.signal]) : task.signal;
@@ -1815,7 +1910,7 @@ export function importVideoToRead(videoId: string, now = new Date()): StoryRecor
 	const story: StoryRecord = {
 		id: storyId,
 		lang: video.lang,
-		series: video.channel ?? (isSpotifyId(video.id) ? "Spotify" : "Watch"),
+		series: video.channel ?? (isSpotifyId(video.id) ? "Spotify" : isTikTokId(video.id) ? "TikTok" : "Watch"),
 		episode: 1,
 		genre: "folk",
 		title: video.title,
