@@ -216,7 +216,7 @@ export function SelfTalkDeck({ selected, onSelect, onStart, lang, error }: SelfT
 					<div className="mt-8 flex flex-wrap items-center gap-3">
 						<button type="button" onClick={onStart} className={PRIMARY} data-testid="self-talk-start">
 							<MicIcon className="size-4" />
-							Talk for {clockOf(prompt.targetSec)}
+							<CapLabel>Talk for {clockOf(prompt.targetSec)}</CapLabel>
 							<kbd className={cn(KBD, "hidden bg-white/15 text-current shadow-none pointer-fine:inline-flex")}>
 								Enter
 							</kbd>

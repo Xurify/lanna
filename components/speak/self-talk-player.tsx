@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LoaderCircleIcon, RepeatIcon, SquareIcon } from "lucide-react";
+import { FastForwardIcon, LoaderCircleIcon, RepeatIcon, SquareIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SelfTalkDeck } from "@/components/speak/self-talk-deck";
+import { SpeechDebriefView, type TargetWordChip } from "@/components/speak/speech-debrief";
+import { CapLabel } from "@/components/ui/cap-label";
+import { QUIET } from "@/components/ui/learn-buttons";
 import {
 	COLUMN,
 	Centered,
@@ -16,8 +19,6 @@ import {
 	SECONDARY,
 	SentenceRow,
 	SentenceRows,
-	Stat,
-	Stats,
 	TaskEnd,
 	TaskFrame,
 	TaskTop,
@@ -26,32 +27,48 @@ import {
 } from "@/components/task-frame";
 import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { Recorder, micSupported, transcribeClip } from "@/components/speak/recorder";
-import { QIcon } from "@/components/quiet/icon";
 import {
 	SELF_TALK_CATEGORIES,
 	SELF_TALK_PROMPTS,
+	analyzeSpeechFlow,
+	computePassDelta,
 	getSelfTalkPromptById,
+	type FlowSample,
+	type FlowSummary,
+	type PassDelta,
+	type PassSnapshot,
 	type SelfTalkPrompt,
+	type SpeechDebrief,
 	type UsefulChunk,
 } from "@/src/core";
 
 type Phase = "pick" | "talking" | "saving" | "done";
 
 interface Outcome {
+	pass: 1 | 2;
 	xp: number;
+	wpm: number;
 	metTarget: boolean;
 	activeSec: number;
 	usedWords: UsefulChunk[];
 	transcript: string;
 	transcribeError?: string;
+	flow: FlowSummary;
+	audioUrl: string | null;
+	debrief: SpeechDebrief | null;
+	delta: PassDelta | null;
 }
 
 const LONGEST_TAKE_MS = 300_000;
+const SAMPLE_INTERVAL_MS = 100;
+const VOICE_ACTIVE_LEVEL = 0.22;
 
-const categoryLabel = (p: SelfTalkPrompt) => SELF_TALK_CATEGORIES.find((c) => c.id === p.category)?.label ?? "";
+const categoryLabel = (prompt: SelfTalkPrompt) =>
+	SELF_TALK_CATEGORIES.find((category) => category.id === prompt.category)?.label ?? "";
 
-function clockOf(sec: number): string {
-	return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+function clockOf(seconds: number): string {
+	const safe = Math.max(0, Math.round(seconds));
+	return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
 }
 
 function stripEllipsis(text: string): string {
@@ -71,55 +88,95 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 		() => getSelfTalkPromptById(initialPromptId ?? "")?.id ?? SELF_TALK_PROMPTS[0]!.id,
 	);
 	const prompt = getSelfTalkPromptById(selected) ?? SELF_TALK_PROMPTS[0]!;
+	const [pass, setPass] = useState<1 | 2>(1);
 	const [elapsed, setElapsed] = useState(0);
 	const [level, setLevel] = useState(0);
 	const [listening, setListening] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [passOneSnapshot, setPassOneSnapshot] = useState<PassSnapshot | null>(null);
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
 	const recorder = useRef<Recorder | null>(null);
 	const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+	const sampleTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+	const startedAtRef = useRef(0);
+	const levelRef = useRef(0);
+	const samplesRef = useRef<FlowSample[]>([]);
 	const elapsedRef = useRef(0);
+	const audioUrlRef = useRef<string | null>(null);
 	const finishRef = useRef<() => Promise<void>>(async () => {});
+
+	const activeTargetSec = pass === 2 ? Math.max(25, Math.round(prompt.targetSec * 0.7)) : prompt.targetSec;
+
+	const revokeAudio = useCallback(() => {
+		if (audioUrlRef.current) {
+			URL.revokeObjectURL(audioUrlRef.current);
+			audioUrlRef.current = null;
+		}
+	}, []);
 
 	useEffect(
 		() => () => {
 			stopTimer(timer);
+			stopTimer(sampleTimer);
 			stopSpeaking();
 			recorder.current?.cancel();
+			revokeAudio();
 		},
-		[],
+		[revokeAudio],
 	);
 
-	const start = useCallback(async () => {
-		stopSpeaking();
-		setError(null);
-		setOutcome(null);
-		elapsedRef.current = 0;
-		setElapsed(0);
-		setPhase("talking");
-		stopTimer(timer);
-		timer.current = setInterval(() => {
-			elapsedRef.current += 1;
-			setElapsed(elapsedRef.current);
-		}, 1000);
-		if (!micSupported()) {
-			setError(
-				"This browser gives no microphone access. Talk out loud anyway: the clock counts, nothing is transcribed.",
-			);
-			return;
-		}
-		const rec = new Recorder();
-		try {
-			await rec.start({ onLevel: setLevel, maxMs: LONGEST_TAKE_MS, onAutoStop: () => void finishRef.current() });
-			recorder.current = rec;
-			setListening(true);
-		} catch {
-			setError("The microphone was not allowed. Talk out loud anyway: the clock counts, nothing is transcribed.");
-		}
-	}, []);
+	const start = useCallback(
+		async (runPass: 1 | 2 = 1) => {
+			stopSpeaking();
+			revokeAudio();
+			setError(null);
+			setOutcome(null);
+			setPass(runPass);
+			if (runPass === 1) setPassOneSnapshot(null);
+			elapsedRef.current = 0;
+			startedAtRef.current = Date.now();
+			levelRef.current = 0;
+			samplesRef.current = [];
+			setElapsed(0);
+			setPhase("talking");
+			stopTimer(timer);
+			stopTimer(sampleTimer);
+			timer.current = setInterval(() => {
+				elapsedRef.current += 1;
+				setElapsed(elapsedRef.current);
+			}, 1000);
+			sampleTimer.current = setInterval(() => {
+				const atMs = Date.now() - startedAtRef.current;
+				samplesRef.current.push({ atMs, active: levelRef.current >= VOICE_ACTIVE_LEVEL });
+			}, SAMPLE_INTERVAL_MS);
+			if (!micSupported()) {
+				setError(
+					"This browser gives no microphone access. Talk out loud anyway: the clock counts, nothing is transcribed.",
+				);
+				return;
+			}
+			const rec = new Recorder();
+			try {
+				await rec.start({
+					onLevel: (nextLevel) => {
+						levelRef.current = nextLevel;
+						setLevel(nextLevel);
+					},
+					maxMs: LONGEST_TAKE_MS,
+					onAutoStop: () => void finishRef.current(),
+				});
+				recorder.current = rec;
+				setListening(true);
+			} catch {
+				setError("The microphone was not allowed. Talk out loud anyway: the clock counts, nothing is transcribed.");
+			}
+		},
+		[revokeAudio],
+	);
 
 	const cancel = useCallback(() => {
 		stopTimer(timer);
+		stopTimer(sampleTimer);
 		recorder.current?.cancel();
 		recorder.current = null;
 		setListening(false);
@@ -129,7 +186,10 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 
 	const finish = useCallback(async () => {
 		stopTimer(timer);
+		stopTimer(sampleTimer);
 		const seconds = elapsedRef.current;
+		const totalMs = Math.max(1000, Date.now() - startedAtRef.current);
+		const flow = analyzeSpeechFlow(samplesRef.current, totalMs);
 		const rec = recorder.current;
 		recorder.current = null;
 		setListening(false);
@@ -137,85 +197,115 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 		setPhase("saving");
 		let transcript = "";
 		let transcribeError: string | undefined;
+		let clipUrl: string | null = null;
 		if (rec) {
 			try {
-				transcript = await transcribeClip((await rec.stop()).wav);
+				const clip = await rec.stop();
+				if (clip.ms >= 300) {
+					clipUrl = URL.createObjectURL(clip.wav);
+					audioUrlRef.current = clipUrl;
+				}
+				transcript = await transcribeClip(clip.wav, lang?.code);
 			} catch (err) {
 				transcript = "";
 				transcribeError = err instanceof Error ? err.message : String(err);
 			}
 		}
 		try {
-			const res = await fetch("/api/speak/self-talk", {
+			const response = await fetch("/api/speak/self-talk", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
 					promptId: prompt.id,
 					activeSec: seconds,
 					transcript,
+					longestPauseMs: flow.longestPauseMs,
 					tz: new Date().getTimezoneOffset(),
 				}),
 			});
-			const data = (await res.json().catch(() => ({}))) as {
+			const data = (await response.json().catch(() => ({}))) as {
 				xp?: number;
+				wpm?: number;
 				metTarget?: boolean;
 				activeSec?: number;
 				usedWords?: UsefulChunk[];
+				debrief?: SpeechDebrief;
 				message?: string;
 			};
-			if (!res.ok) throw new Error(data.message ?? `HTTP ${res.status}`);
+			if (!response.ok) throw new Error(data.message ?? `HTTP ${response.status}`);
+			const usedWords = data.usedWords ?? [];
+			const snapshot: PassSnapshot = {
+				wpm: data.wpm ?? 0,
+				talkingShare: flow.talkingShare,
+				longestPauseMs: flow.longestPauseMs,
+				targetsHit: usedWords.length,
+				targetsTotal: prompt.suggestedWords.length,
+			};
+			const delta = pass === 2 && passOneSnapshot ? computePassDelta(passOneSnapshot, snapshot) : null;
+			if (pass === 1) setPassOneSnapshot(snapshot);
 			setOutcome({
+				pass,
 				xp: data.xp ?? 0,
+				wpm: data.wpm ?? 0,
 				metTarget: !!data.metTarget,
 				activeSec: data.activeSec ?? seconds,
-				usedWords: data.usedWords ?? [],
+				usedWords,
 				transcript,
 				...(transcribeError ? { transcribeError } : {}),
+				flow,
+				audioUrl: clipUrl,
+				debrief: data.debrief ?? null,
+				delta,
 			});
 			setPhase("done");
 		} catch (err) {
 			setError(`Not saved: ${err instanceof Error ? err.message : String(err)}`);
 			setPhase("pick");
 		}
-	}, [prompt.id]);
+	}, [prompt.id, prompt.suggestedWords.length, lang?.code, pass, passOneSnapshot]);
 	finishRef.current = finish;
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-			if (e.metaKey || e.ctrlKey || e.altKey) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+			if (event.metaKey || event.ctrlKey || event.altKey) return;
 			if (phase === "pick") {
-				if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-					e.preventDefault();
-					const i = SELF_TALK_PROMPTS.findIndex((p) => p.id === selected);
+				if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+					event.preventDefault();
+					const currentIndex = SELF_TALK_PROMPTS.findIndex((item) => item.id === selected);
 					const next =
 						SELF_TALK_PROMPTS[
-							(i + (e.key === "ArrowDown" ? 1 : SELF_TALK_PROMPTS.length - 1)) % SELF_TALK_PROMPTS.length
+							(currentIndex + (event.key === "ArrowDown" ? 1 : SELF_TALK_PROMPTS.length - 1)) % SELF_TALK_PROMPTS.length
 						];
 					if (next) {
 						setSelected(next.id);
 					}
-				} else if (e.key === "Enter") {
-					const t = e.target instanceof HTMLElement ? e.target : null;
-					if (t && (t instanceof HTMLAnchorElement || (t instanceof HTMLButtonElement && !t.dataset.promptRow))) return;
-					e.preventDefault();
-					void start();
-				} else if (e.key === "Escape") router.push("/speak");
+				} else if (event.key === "Enter") {
+					const target = event.target instanceof HTMLElement ? event.target : null;
+					if (
+						target &&
+						(target instanceof HTMLAnchorElement || (target instanceof HTMLButtonElement && !target.dataset.promptRow))
+					)
+						return;
+					event.preventDefault();
+					void start(1);
+				} else if (event.key === "Escape") router.push("/speak");
 			} else if (phase === "talking") {
-				if (e.key === " " || e.key === "Enter") {
-					e.preventDefault();
+				if (event.key === " " || event.key === "Enter") {
+					event.preventDefault();
 					void finish();
-				} else if (e.key === "Escape") cancel();
+				} else if (event.key === "Escape") cancel();
 			} else if (phase === "done") {
-				if (e.key === "Enter" && !endEnterBlocked(e)) {
-					e.preventDefault();
-					router.push("/");
-				} else if (e.key === "Escape" && !onFocusedControl(e)) router.push("/speak");
+				if (event.key === "Enter" && !endEnterBlocked(event)) {
+					event.preventDefault();
+					if (outcome?.pass === 1) void start(2);
+					else router.push("/");
+				} else if (event.key === "Escape" && !onFocusedControl(event)) router.push("/speak");
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [phase, selected, start, finish, cancel, router]);
+	}, [phase, selected, outcome?.pass, start, finish, cancel, router]);
 
 	if (phase === "saving")
 		return (
@@ -223,27 +313,33 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 				<Centered testId="self-talk-saving">
 					<p className="flex items-center justify-center gap-3 font-ui text-sm text-muted-foreground">
 						<LoaderCircleIcon className="size-5 animate-spin" />
-						Listening back to what you said…
+						<CapLabel>Listening back to what you said…</CapLabel>
 					</p>
 				</Centered>
 			</TaskFrame>
 		);
 
 	if (phase === "done" && outcome)
-		return <EndScreen prompt={prompt} outcome={outcome} onAgain={() => setPhase("pick")} />;
+		return (
+			<EndScreen prompt={prompt} outcome={outcome} onAgain={() => setPhase("pick")} onPassTwo={() => void start(2)} />
+		);
 
 	if (phase === "talking")
 		return (
 			<TaskFrame strip={false}>
 				<TaskTop
-					progress={Math.min(1, elapsed / prompt.targetSec)}
+					progress={Math.min(1, elapsed / activeTargetSec)}
 					label="Time said out loud"
-					count={`${clockOf(elapsed)} / ${clockOf(prompt.targetSec)}`}
+					count={`${clockOf(elapsed)} / ${clockOf(activeTargetSec)}`}
 					onLeave={cancel}
 				/>
 				<div className="flex flex-1 flex-col overflow-y-auto pt-4 pb-8">
 					<div className={COLUMN}>
-						<PracticeCard icon="speak" title="On your own" sub={`${categoryLabel(prompt)} · ${prompt.level}`}>
+						<PracticeCard
+							icon="speak"
+							title={pass === 2 ? "On your own · Pass 2" : "On your own"}
+							sub={`${categoryLabel(prompt)} · ${prompt.level}`}
+						>
 							<h1
 								className="font-prose text-[28px] font-semibold leading-tight tracking-[-0.015em] text-foreground"
 								lang={lang?.code}
@@ -275,11 +371,11 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 									r="39"
 									pathLength={1}
 									strokeDasharray="1 1"
-									strokeDashoffset={1 - Math.min(1, elapsed / prompt.targetSec)}
+									strokeDashoffset={1 - Math.min(1, elapsed / activeTargetSec)}
 									strokeLinecap="round"
 									className={cn(
 										"fill-none transition-[stroke-dashoffset] duration-700 ease-linear",
-										elapsed >= prompt.targetSec ? "stroke-teal-2" : "stroke-teal",
+										elapsed >= activeTargetSec ? "stroke-teal-2" : "stroke-teal",
 									)}
 									strokeWidth="3"
 								/>
@@ -318,7 +414,7 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 						<p
 							className={cn(
 								"shrink-0 font-ui text-[22px] font-[600] tracking-[-0.02em] tabular-nums",
-								elapsed >= prompt.targetSec ? "text-teal-2" : "text-foreground",
+								elapsed >= activeTargetSec ? "text-teal-2" : "text-foreground",
 							)}
 							aria-live="off"
 							data-testid="self-talk-clock"
@@ -334,7 +430,7 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 		<SelfTalkDeck
 			selected={prompt.id}
 			onSelect={setSelected}
-			onStart={() => void start()}
+			onStart={() => void start(1)}
 			lang={lang?.code}
 			error={error}
 		/>
@@ -348,13 +444,13 @@ function Help({ prompt, lang, stuck = false }: { prompt: SelfTalkPrompt; lang?: 
 			<div className="mt-7">
 				<h3 className="q-sh !mb-0">{stuck ? "If you get stuck" : "To get you started"}</h3>
 				<SentenceRows>
-					{prompt.starters.map((s) => (
+					{prompt.starters.map((starter) => (
 						<SentenceRow
-							key={s.sk}
-							sentence={s.sk}
+							key={starter.sk}
+							sentence={starter.sk}
 							lang={lang}
-							translation={s.en}
-							onPlay={() => void speak(stripEllipsis(s.sk)).catch(() => {})}
+							translation={starter.en}
+							onPlay={() => void speak(stripEllipsis(starter.sk)).catch(() => {})}
 						/>
 					))}
 				</SentenceRows>
@@ -370,23 +466,23 @@ function Help({ prompt, lang, stuck = false }: { prompt: SelfTalkPrompt; lang?: 
 function WordList({ words, lang, used }: { words: UsefulChunk[]; lang?: string; used?: Set<string> }) {
 	return (
 		<ul className="flex flex-wrap gap-2">
-			{words.map((w) => {
-				const hit = used?.has(w.sk);
+			{words.map((word) => {
+				const hit = used?.has(word.sk);
 				return (
-					<li key={w.sk}>
+					<li key={word.sk}>
 						<button
 							type="button"
-							onClick={() => void speak(w.sk).catch(() => {})}
-							aria-label={`Play: ${w.sk}, ${w.en}`}
+							onClick={() => void speak(word.sk).catch(() => {})}
+							aria-label={`Play: ${word.sk}, ${word.en}`}
 							className={cn(
 								"lanna-press flex items-baseline gap-1.5 rounded-md px-2.5 py-1 transition-colors pointer-coarse:py-2",
 								hit ? "bg-teal-wash text-teal-2" : "bg-well text-foreground hover:bg-well-2",
 							)}
 						>
 							<span className="font-prose text-base font-[550]" lang={lang}>
-								{w.sk}
+								{word.sk}
 							</span>
-							<span className={cn("font-prose text-[13px]", hit ? "text-teal-2" : "text-ink-3")}>{w.en}</span>
+							<span className={cn("font-prose text-[13px]", hit ? "text-teal-2" : "text-ink-3")}>{word.en}</span>
 						</button>
 					</li>
 				);
@@ -400,78 +496,92 @@ function Meter({ level }: { level: number }) {
 	const lit = Math.round(level * cells);
 	return (
 		<div className="flex h-6 items-center gap-0.5" aria-label="Microphone level" data-testid="self-talk-meter">
-			{Array.from({ length: cells }, (_, i) => (
-				<span
-					key={i}
-					className={cn("w-1.5 rounded-sm transition-[height] duration-75", i < lit ? "bg-teal" : "bg-accent")}
-					style={{ height: `${6 + (i < lit ? 14 * Math.min(1, (i + 1) / cells + 0.3) : 0)}px` }}
-				/>
-			))}
+			{Array.from({ length: cells }, (_, index) => {
+				const scale = index < lit ? 0.3 + 0.7 * Math.min(1, (index + 1) / cells + 0.3) : 0.3;
+				return (
+					<span
+						key={index}
+						className={cn(
+							"h-5 w-1.5 origin-center rounded-sm transition-transform duration-75 ease-out",
+							index < lit ? "bg-teal" : "bg-accent",
+						)}
+						style={{ transform: `scaleY(${scale})` }}
+					/>
+				);
+			})}
 		</div>
 	);
 }
 
-function EndScreen({ prompt, outcome, onAgain }: { prompt: SelfTalkPrompt; outcome: Outcome; onAgain: () => void }) {
+function EndScreen({
+	prompt,
+	outcome,
+	onAgain,
+	onPassTwo,
+}: {
+	prompt: SelfTalkPrompt;
+	outcome: Outcome;
+	onAgain: () => void;
+	onPassTwo: () => void;
+}) {
 	const lang = useActiveLanguage();
-	const heard = outcome.transcript.length > 0;
-	const used = new Set(outcome.usedWords.map((w) => w.sk));
+	const usedSet = new Set(outcome.usedWords.map((word) => word.sk));
+	const targetChips: TargetWordChip[] = prompt.suggestedWords.map((word) => ({
+		label: word.sk,
+		gloss: word.en,
+		hit: usedSet.has(word.sk),
+	}));
+	const tighterSec = Math.max(25, Math.round(prompt.targetSec * 0.7));
+
 	return (
 		<TaskFrame>
 			<TaskEnd
 				testId="self-talk-end"
-				hint={<EnterHint>for Today</EnterHint>}
+				animate={false}
+				hint={<EnterHint>{outcome.pass === 1 ? "for tighter second pass" : "for Today"}</EnterHint>}
 				actions={
 					<>
+						<Link href="/" className={QUIET}>
+							<CapLabel>Today</CapLabel>
+						</Link>
 						<button type="button" onClick={onAgain} className={SECONDARY} data-testid="self-talk-again">
 							<RepeatIcon className="size-4" />
-							Another topic
+							<CapLabel>Another topic</CapLabel>
 						</button>
-						<Link href="/" className={PRIMARY}>
-							Today
-						</Link>
+						{outcome.pass === 1 ? (
+							<button type="button" onClick={onPassTwo} className={PRIMARY} data-testid="self-talk-pass-two">
+								<FastForwardIcon className="size-4" />
+								<CapLabel>Say it again in {clockOf(tighterSec)}</CapLabel>
+							</button>
+						) : (
+							<Link href="/" className={PRIMARY}>
+								<CapLabel>Today</CapLabel>
+							</Link>
+						)}
 					</>
 				}
 			>
-				<p className="q-date flex items-center gap-1.5">
-					<QIcon name="speak" className="text-teal" />
-					Speak · <span lang={lang?.code}>{prompt.title}</span> · done
-				</p>
-				<h1 className="q-hello">{clockOf(outcome.activeSec)} said out loud</h1>
-				<Stats className="mt-7 max-w-none">
-					<Stat label="XP" value={`+${outcome.xp}`} ink="text-teal-2" />
-					<Stat
-						label={`Goal of ${clockOf(prompt.targetSec)}`}
-						value={outcome.metTarget ? "Reached" : "Not yet"}
-						ink={outcome.metTarget ? "text-teal-2" : undefined}
-					/>
-					<Stat
-						label="Words from the list"
-						value={heard ? `${outcome.usedWords.length} of ${prompt.suggestedWords.length}` : "Not listened for"}
-					/>
-				</Stats>
-				{!heard && (
-					<p className="mt-2 font-prose text-sm text-ink-3">
-						{outcome.transcribeError && !/No speech-to-text key/.test(outcome.transcribeError)
-							? `Nothing was transcribed (${outcome.transcribeError}), so only the time counts.`
-							: "Nothing was transcribed, so only the time counts. A speech-to-text key in Settings lets the app listen for the words."}
-					</p>
-				)}
-				{heard && (
-					<div className="mt-8">
-						<h2 className="q-sh">What the app heard</h2>
-						<p
-							className="font-prose text-[17px] leading-relaxed text-foreground"
-							lang={lang?.code}
-							data-testid="self-talk-transcript"
-						>
-							{outcome.transcript}
-						</p>
+				<SpeechDebriefView
+					eyebrow={`Speak · ${prompt.title} · Pass ${outcome.pass}`}
+					wpm={outcome.wpm}
+					activeSec={outcome.activeSec}
+					xp={outcome.xp}
+					flow={outcome.flow}
+					audioUrl={outcome.audioUrl}
+					targets={targetChips}
+					transcript={outcome.transcript}
+					transcribeError={outcome.transcribeError}
+					debrief={outcome.debrief}
+					delta={outcome.delta}
+					lang={lang?.code}
+					transcriptTestId="self-talk-transcript"
+				/>
+				{prompt.suggestedWords.length > 0 && (
+					<div className="mt-7">
+						<h2 className="q-sh">{outcome.transcript.length > 0 ? "Topic words (used in teal)" : "Topic words"}</h2>
+						<WordList words={prompt.suggestedWords} lang={lang?.code} used={usedSet} />
 					</div>
 				)}
-				<div className="mt-8">
-					<h2 className="q-sh">{heard ? "The words, the ones you used in teal" : "The words"}</h2>
-					<WordList words={prompt.suggestedWords} lang={lang?.code} used={used} />
-				</div>
 			</TaskEnd>
 		</TaskFrame>
 	);
