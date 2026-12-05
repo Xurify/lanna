@@ -105,6 +105,11 @@ test("parseVideoUrl and isVideoId: a TikTok video is its own id, played from the
 	assert.equal(core.isDownloadedMediaId("dQw4w9WgXcQ"), false);
 	assert.equal(core.openOnLabel(tiktokId), "Open on TikTok");
 	assert.equal(core.videoUrl(tiktokId), "https://www.tiktok.com/@/video/7699581270388428040");
+	assert.equal(core.videoUrl(tiktokId, "@zer0.day1"), "https://www.tiktok.com/@zer0.day1/video/7699581270388428040");
+	assert.equal(core.videoUrl(tiktokId, "Zero Day"), "https://www.tiktok.com/@/video/7699581270388428040");
+	assert.equal(core.videoUrl("dQw4w9WgXcQ", "@someone"), "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+	assert.equal(core.tikTokHandleIn("https://www.tiktok.com/@zer0.day1/video/7699581270388428040?x=1"), "@zer0.day1");
+	assert.equal(core.tikTokHandleIn("https://m.tiktok.com/v/7699581270388428040.html"), undefined);
 });
 
 test("the caption formats: json3 (rolling appends folded in), VTT, both XML shapes", () => {

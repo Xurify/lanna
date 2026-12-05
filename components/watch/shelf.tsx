@@ -42,6 +42,7 @@ import { NotesPanel } from "@/components/watch/notes-panel";
 import { atLevel, PicksPanel } from "@/components/watch/picks-panel";
 import { PreparingContext, usePreparing } from "@/components/watch/preparing";
 import { StretchDialog } from "@/components/watch/stretch-dialog";
+import { selectOnRightClick } from "@/components/ui/select-on-right-click";
 import { Poster } from "@/components/watch/thumb";
 import { CardGrid, CardIconButton, Known, VideoCard } from "@/components/watch/video-card";
 import {
@@ -448,6 +449,7 @@ function UpNext(props: UpNextProps) {
 							rel="noreferrer"
 							title={`${title} (opens on YouTube)`}
 							className="hover:underline"
+							onContextMenu={selectOnRightClick}
 						>
 							{title}
 						</a>

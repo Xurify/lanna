@@ -43,7 +43,9 @@ describe("planSandbox: data, keys and port of its own", () => {
 		});
 		made.push(plan.dir);
 		assert.ok(plan.dir.startsWith(tmp), "under the temp folder");
-		assert.ok(path.relative(ROOT, plan.dir).startsWith(".."), "outside the repo");
+		const rel = path.relative(ROOT, plan.dir);
+		// path.relative returns an absolute path when the two sit on different Windows drives.
+		assert.ok(rel.startsWith("..") || path.isAbsolute(rel), "outside the repo");
 		assert.equal(plan.env.LANNA_DATA_DIR, plan.dir, "the caller's data folder is replaced, not kept");
 		assert.equal(plan.env.LANNA_AUTH_FILE, path.join(plan.dir, "auth.json"), "keys file is inside the sandbox");
 		assert.equal(plan.env.LANNA_IGNORE_ENV_KEYS, "1", "every key in the environment is hidden from the app");

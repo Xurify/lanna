@@ -353,9 +353,21 @@ export function openOnLabel(id: string): string {
 	return `Open on ${mediaHostName(id)}`;
 }
 
-export function videoUrl(id: string): string {
+const TIKTOK_HANDLE = /^@[\w.-]+$/;
+
+/** The `@handle` in a pasted TikTok video link, or undefined. */
+export function tikTokHandleIn(input: string): string | undefined {
+	return /tiktok\.com\/(@[\w.-]+)\/video\//i.exec(input)?.[1];
+}
+
+/** The page of a video. A TikTok link needs the uploader's `@handle` (its `channel`);
+ *  without one it falls back to `tiktok.com/@/video/…`, which yt-dlp reads but people cannot share. */
+export function videoUrl(id: string, channel?: string): string {
 	if (isSpotifyId(id)) return `https://open.spotify.com/track/${id.slice(3)}`;
-	if (isTikTokId(id)) return `https://www.tiktok.com/@/video/${id.slice(3)}`;
+	if (isTikTokId(id)) {
+		const handle = channel && TIKTOK_HANDLE.test(channel) ? channel : "@";
+		return `https://www.tiktok.com/${handle}/video/${id.slice(3)}`;
+	}
 	return `https://www.youtube.com/watch?v=${id}`;
 }
 

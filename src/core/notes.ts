@@ -1,4 +1,4 @@
-import { decodeEntities, formatClock, isSpotifyId, parseVideoUrl, videoUrl } from "./watch.ts";
+import { decodeEntities, formatClock, isSpotifyId, parseVideoUrl, tikTokHandleIn, videoUrl } from "./watch.ts";
 
 export interface NoteLink {
 	url: string;
@@ -96,7 +96,7 @@ export function normalizeLink(raw: string): Pick<NoteLink, "url" | "videoId"> | 
 	const s = raw.trim();
 	if (!s || s.length > MAX_LINK_CHARS || /\s/.test(s)) return null;
 	const video = parseVideoUrl(s);
-	if (video && !isSpotifyId(video) && s !== video) return { url: videoUrl(video), videoId: video };
+	if (video && !isSpotifyId(video) && s !== video) return { url: videoUrl(video, tikTokHandleIn(s)), videoId: video };
 	let url: URL;
 	try {
 		url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`);
