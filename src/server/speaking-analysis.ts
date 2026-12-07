@@ -15,6 +15,8 @@ import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
 import { addMinutes } from "../core/active-time.ts";
 import { fillerKit } from "./fillers.ts";
+import { rescueKit } from "./rescue.ts";
+import { rescueCost, rescuesSaid, rescueSupport, type RescueRecord } from "../core/rescue.ts";
 import { findFillers, pickFillers, type FillerFinding } from "../core/fillers.ts";
 import { recordSpokenSlip, spokenSlip } from "../core/first-try.ts";
 import { atlasCellOf } from "../core/grammar.ts";
@@ -160,7 +162,19 @@ export async function analyseTalk(input: LiveCallInput, opts: TalkOptions = {}):
 		if (located) slugs.push(located.entry.slug);
 	});
 
-	const xp = liveXp(metrics.talkSec, metrics.learnerTurns);
+	const rescueLines = rescueKit()?.lines ?? [];
+	const rescue: RescueRecord | undefined = rescueLines.length
+		? {
+				said: rescuesSaid(
+					learnerTurns.map((t) => t.text),
+					rescueLines,
+				),
+				started: input.rescue?.started ?? [],
+				shown: input.rescue?.shown ?? [],
+			}
+		: undefined;
+	if (rescue) rescue.cost = rescueCost(rescue, rescueSupport(speakingReports().map((r) => r.rescue)));
+	const xp = Math.max(0, liveXp(metrics.talkSec, metrics.learnerTurns) - (rescue?.cost ?? 0));
 	const id = `lv-${now.toISOString().slice(0, 10)}-${input.kind === "island" ? "island" : input.ref}-${now
 		.getTime()
 		.toString(36)
@@ -185,6 +199,7 @@ export async function analyseTalk(input: LiveCallInput, opts: TalkOptions = {}):
 		newChunks: review?.newChunks ?? [],
 		fillers: finding,
 		recommended,
+		...(rescue ? { rescue } : {}),
 		xp,
 		...(model ? { model } : {}),
 	};

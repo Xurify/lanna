@@ -44,4 +44,4 @@ In addition, `/speak/self-talk` promised post-hoc feedback on what to fix, but o
 - Lambert, C., Kormos, J., & Minn, D. (2017). Task repetition and second language speech processing. *Studies in Second Language Acquisition*, 39(1), 167–196. DOI: `10.1017/s0272263116000085`.
 - Kormos, J., & Dénes, M. (2004). Exploring measures and perceptions of fluency in the speech of second language learners. *System*, 32(2), 145–164. DOI: `10.1016/j.system.2004.01.001`.
 - Dörnyei, Z. (1995). On the teachability of communication strategies. *TESOL Quarterly*, 29(1), 55–85. DOI: `10.2307/3587805`.
-- Nakatani, Y. (2005). The effects of awareness-raising training on oral communication strategy use. *The Modern Language Journal*, 89(1), 76–91. DOI: `10.1111/j.1540-4781.2005.00269.x`.
+- Nakatani, Y. (2005). The effects of awareness-raising training on oral communication strategy use. *The Modern Language Journal*, 89(1), 76–91. DOI: `10.1111/j.0026-7902.2005.00266.x`.

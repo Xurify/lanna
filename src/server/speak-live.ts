@@ -24,8 +24,10 @@ import {
 	type LiveConfig,
 	type LivePageData,
 	type LiveProviderId,
+	type LiveRescueMove,
 	type LiveStart,
 } from "../core/live.ts";
+import { RESCUE_MOVE_IDS, rescueSupport } from "../core/rescue.ts";
 import type { SpeakingReport, SpeakingTrends } from "../core/speaking-trends.ts";
 import { speakingTrends } from "../core/speaking-trends.ts";
 import { islandStore } from "../store/islands.ts";
@@ -33,6 +35,7 @@ import { speakingStore } from "../store/speaking.ts";
 import { activeLanguage } from "./active-language.ts";
 import { fillerKit } from "./fillers.ts";
 import { keyValue, redactSecrets } from "./keys.ts";
+import { rescueKit } from "./rescue.ts";
 import { sceneFor } from "./speak.ts";
 import { analyseTalk, speakingReports, talkLevel, type TalkOutcome } from "./speaking-analysis.ts";
 
@@ -78,6 +81,8 @@ export function livePage(now = new Date()): LivePageData {
 		minTalkSec: LIVE_MIN_TALK_SEC,
 		kit: !!fillerKit(),
 		recent: speakingStore.list().slice(-6).reverse(),
+		rescue: rescueMovesNow(),
+		lang: activeLanguage().tag,
 	};
 }
 
@@ -92,6 +97,7 @@ How you talk:
 - Ask one question at a time and make it answerable at their level. React to what they actually said before you ask.
 - Never correct them out loud and never explain grammar. If a form is wrong, use the right form naturally in your own reply and carry on.
 - If they go quiet, help: offer a choice, or say the beginning of an answer they can finish.
+- If they ask how to say something, or describe a thing they have no word for, say the word once inside a short sentence and let them carry on with it. If they ask you to repeat or slow down, do it, more slowly and with simpler words.
 - If they speak English, answer in ${lang.english} and give them an easy way back into it.
 
 Your screen tools (use them, they do not interrupt the talk):
@@ -213,6 +219,7 @@ export async function liveStart(kind: "scene" | "island", ref: string, provider?
 		ref,
 		vault: (island?.chunks ?? []).map((c) => ({ id: c.id, sk: c.sk, en: c.en })),
 		fillers: kit?.entries.slice(0, 8).map((e) => e.sk) ?? [],
+		rescue: rescueMovesNow(),
 	};
 	if (option.id === "openai") {
 		const { token, model } = await mintOpenAI({ instructions, language: option.lang });
@@ -229,6 +236,15 @@ export async function liveStart(kind: "scene" | "island", ref: string, provider?
 		tools: LIVE_TOOLS,
 	};
 	return { ...common, provider: "phonic", token, url, config };
+}
+
+function rescueMovesNow(): LiveRescueMove[] {
+	const lines = rescueKit()?.lines ?? [];
+	const support = rescueSupport(speakingReports().map((r) => r.rescue));
+	return RESCUE_MOVE_IDS.flatMap((id) => {
+		const line = lines.find((l) => l.move === id);
+		return line ? [{ ...line, support: support[id] }] : [];
+	});
 }
 
 export async function liveEnd(input: LiveCallInput, tz?: number): Promise<TalkOutcome> {

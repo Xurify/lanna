@@ -6,7 +6,7 @@
 import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
 import { liveEnd } from "@/src/server/speak-live";
 import { nextIslandStep } from "@/src/server/speaking-analysis";
-import type { LiveCallInput, LiveToolEvent, LiveTurn } from "@/src/core";
+import { rescueRecordOf, type LiveCallInput, type LiveToolEvent, type LiveTurn } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +62,7 @@ export const POST = apiRoute(async function POST(req: Request) {
 	if (!turns.some((t) => t.role === "learner"))
 		return Response.json({ message: "Nothing was said in this talk." }, { status: 400 });
 	const now = new Date().toISOString();
+	const rescue = rescueRecordOf(body.rescue);
 	const input: LiveCallInput = {
 		kind,
 		ref,
@@ -78,6 +79,7 @@ export const POST = apiRoute(async function POST(req: Request) {
 		endedAt: typeof body.endedAt === "string" ? str(body.endedAt, 40) : now,
 		tools: toolsOf(body.tools),
 		...(typeof body.conversationId === "string" ? { conversationId: str(body.conversationId, 120) } : {}),
+		...(rescue ? { rescue: { started: rescue.started, shown: rescue.shown } } : {}),
 	};
 	const tz = tzOffset(body.tz);
 	try {
