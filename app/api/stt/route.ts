@@ -7,17 +7,17 @@
  * the learner's lines with the scene (POST /api/speak turn).
  */
 
-import { BODY_LIMITS, bodyTooLarge, STT_MAX_BYTES, sttEngine, transcribe } from "@/src/server";
+import { apiRoute, publicErrorMessage } from "@/src/server/api-route";
+import { BODY_LIMITS } from "@/src/server/body-limit";
+import { STT_MAX_BYTES, sttEngine, transcribe } from "@/src/server/speak";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json({ engine: sttEngine() });
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.recording);
-	if (oversized) return oversized;
+export const POST = apiRoute({ maxBytes: BODY_LIMITS.recording }, async function POST(req: Request) {
 	const type = req.headers.get("content-type") ?? "";
 	let data: Uint8Array;
 	let lang: string | undefined;
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
 	try {
 		return Response.json(await transcribe(data, lang));
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
+		const message = publicErrorMessage(err);
 		return Response.json({ message }, { status: /No speech-to-text key/.test(message) ? 503 : 502 });
 	}
-}
+});

@@ -6,25 +6,22 @@
  * updated card, the XP the answer earned and `status`, the deck as GET returns it.
  */
 
-import { answerReview, BODY_LIMITS, bodyTooLarge, recordReviewXp, reviewStatus, spansOf } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOf } from "@/src/server/api-route";
+import { recordReviewXp } from "@/src/server/lesson";
+import { answerReview, reviewStatus, spansOf } from "@/src/server/review";
 
 export const dynamic = "force-dynamic";
 
-function tzOf(req: Request): number | undefined {
-	const tz = Number(new URL(req.url).searchParams.get("tz"));
-	return Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined;
-}
-
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	// ?peek: counts only — never mints a new card (the sidebar badge).
-	const peek = new URL(req.url).searchParams.get("peek") !== null;
-	return Response.json(reviewStatus(new Date(), tzOf(req), { mint: !peek }));
-}
+	const params = new URL(req.url).searchParams;
+	const peek = params.get("peek") !== null;
+	const baseline = params.get("mode") === "baseline";
+	return Response.json(reviewStatus(new Date(), tzOf(req), { mint: !peek, baseline }));
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		cardId?: unknown;
 		given?: unknown;
 		ms?: unknown;
@@ -34,6 +31,7 @@ export async function POST(req: Request) {
 		picked?: unknown;
 		spans?: unknown;
 		tz?: unknown;
+		baseline?: unknown;
 	} | null;
 	if (typeof body?.cardId !== "string" || typeof body.given !== "string") {
 		return Response.json({ message: "cardId and given are required strings" }, { status: 400 });
@@ -57,14 +55,16 @@ export async function POST(req: Request) {
 		const activeMs = typeof body.activeMs === "number" && Number.isFinite(body.activeMs) ? body.activeMs : undefined;
 		const xp = recordReviewXp(outcome.verdict, tzOf(req), new Date(), ms, activeMs);
 		// The deck after this answer rides along, so the next card needs no second request.
+		const baseline = body.baseline === true || new URL(req.url).searchParams.get("mode") === "baseline";
 		return Response.json({
 			...outcome,
 			xp,
 			status: reviewStatus(new Date(), tzOf(req) ?? (typeof body.tz === "number" ? body.tz : undefined), {
 				mint: true,
+				baseline,
 			}),
 		});
 	} catch (err) {
-		return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 404 });
+		return Response.json({ message: publicErrorMessage(err) }, { status: 404 });
 	}
-}
+});

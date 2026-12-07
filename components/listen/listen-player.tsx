@@ -146,7 +146,15 @@ function sourceOf(item: ListenItem): string {
 			: `${item.stretch.length} new words`;
 }
 
-export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: ListenPlan | null; sheet?: ListenSheet }) {
+export function ListenPlayer({
+	initialPlan = null,
+	sheet,
+	count,
+}: {
+	initialPlan?: ListenPlan | null;
+	sheet?: ListenSheet;
+	count?: number;
+}) {
 	const lang = useActiveLanguage();
 	const router = useRouter();
 	const [plan, setPlan] = useState<ListenPlan | null>(initialPlan);
@@ -189,7 +197,9 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 		setSaveRefused(false);
 		finishing.current = false;
 		try {
-			const response = await fetch(sheet ? sheetListenUrl(sheet) : "/api/listen");
+			const response = await fetch(
+				sheet ? sheetListenUrl(sheet) : count ? `/api/listen?count=${count}` : "/api/listen",
+			);
 			if (sheet && response.status === 404) throw new Error(SHEET_GONE);
 			if (!response.ok) {
 				const body = (await response.json().catch(() => ({}))) as {
@@ -218,7 +228,7 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 					: "Could not load sentences right now. Try again.",
 			);
 		}
-	}, [activeTime, sheet]);
+	}, [activeTime, sheet, count]);
 
 	const hadInitial = useRef(initialPlan !== null);
 	useEffect(() => {

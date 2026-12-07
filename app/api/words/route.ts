@@ -3,18 +3,12 @@
  * POST /api/words — adds a word to the active FSRS word bank / review deck (and optionally favorites it)
  */
 
-import {
-	addWordToBank,
-	BODY_LIMITS,
-	bodyTooLarge,
-	getWordBank,
-	lookupSelectionAsync,
-	type WordBankQuery,
-} from "@/src/server";
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { addWordToBank, getWordBank, lookupSelectionAsync, type WordBankQuery } from "@/src/server/word-bank";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
 	const lookup = url.searchParams.get("lookup");
 	if (lookup !== null) {
@@ -54,12 +48,10 @@ export async function GET(req: Request) {
 
 	const result = getWordBank(query);
 	return Response.json(result);
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		slug?: unknown;
 		word?: unknown;
 		gloss?: unknown;
@@ -80,4 +72,4 @@ export async function POST(req: Request) {
 	const customGloss = typeof body?.gloss === "string" ? body.gloss.trim() : undefined;
 	const result = addWordToBank(target, body?.favorite === true, customGloss);
 	return Response.json(result);
-}
+});

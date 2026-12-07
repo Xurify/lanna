@@ -1,13 +1,12 @@
 /** PUT /api/review/settings {newPerDay?, retention?} — the deck's knobs. */
 
-import { BODY_LIMITS, bodyTooLarge, updateReviewSettings } from "@/src/server";
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { updateReviewSettings } from "@/src/server/review";
 
 export const dynamic = "force-dynamic";
 
-export async function PUT(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const PUT = apiRoute(async function PUT(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		newPerDay?: unknown;
 		retention?: unknown;
 	} | null;
@@ -17,4 +16,4 @@ export async function PUT(req: Request) {
 			...(typeof body?.retention === "number" ? { retention: body.retention } : {}),
 		}),
 	});
-}
+});

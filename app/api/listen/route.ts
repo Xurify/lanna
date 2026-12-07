@@ -5,26 +5,21 @@
  * listening, the stretch words sent to the review deck, a fresh summary.
  */
 
-import {
-	BODY_LIMITS,
-	bodyTooLarge,
-	listenFor,
-	recordListen,
-	recordOnce,
-	sessionClientId,
-	type ListenRep,
-} from "@/src/server";
+import { apiRoute, readJsonBody, tzOffset } from "@/src/server/api-route";
+import { listenFor, recordListen, type ListenRep } from "@/src/server/listen";
+import { recordOnce, sessionClientId } from "@/src/server/session-acks";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-	return Response.json(listenFor());
-}
+export const GET = apiRoute(async function GET(req: Request) {
+	const rawCount = new URL(req.url).searchParams.get("count");
+	const parsed = rawCount ? Number(rawCount) : NaN;
+	const count = Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+	return Response.json(listenFor(undefined, new Date(), undefined, count !== undefined ? { count } : undefined));
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		reps?: unknown;
 		ms?: unknown;
 		activeMs?: unknown;
@@ -71,8 +66,8 @@ export async function POST(req: Request) {
 				reps,
 				ms: typeof body.ms === "number" ? body.ms : undefined,
 				activeMs: typeof body.activeMs === "number" ? body.activeMs : undefined,
-				tz: Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined,
+				tz: tzOffset(tz),
 			}),
 		),
 	);
-}
+});

@@ -7,7 +7,7 @@ import type { StoryUsage } from "../core/reading.ts";
 import { plainMeaning } from "../core/word-estimate.ts";
 import { wordCheckStore } from "../store/word-check.ts";
 import { activeLanguage } from "./active-language.ts";
-import { storyEngine } from "./reading.ts";
+import { storyEngine } from "./story-engine-sync.ts";
 
 export interface MeaningJudgement {
 	accepted: boolean;

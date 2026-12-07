@@ -13,16 +13,19 @@
  * for next time. No model configured: dictionary neighbors only.
  */
 
+import { activeProfile } from "../../config.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import { processWide } from "../core/process-wide.ts";
+import { progressStore } from "../store/progress.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
 import { buildNeighborIndex, chooseOptions, neighbors, type NeighborIndex } from "../core/distractors.ts";
-import { rng } from "../core/lesson.ts";
-import type { LessonPlan, UnitId } from "../core/lesson.ts";
+import { allUnits, rng, type LessonPlan, type UnitId, type UnitStage } from "../core/lesson.ts";
+import { bridgeLanguages, parallelsOn } from "../core/onboarding.ts";
 import { distractorStore, type NearMiss } from "../store/distractors.ts";
-import { storyEngine } from "./reading.ts";
+import { loadStoryEngine } from "./story-engine.ts";
 import { activeLanguage } from "./active-language.ts";
-import { lessonFor, lessonSeed } from "./lesson.ts";
+import { applyKnownToLesson, lessonFor, lessonSeed } from "./lesson.ts";
+import { withOpenMixups } from "./mixups.ts";
 import type { AtlasGender } from "../core/grammar.ts";
 
 /** Close wrong options a sentence should have before the model is asked. */
@@ -38,6 +41,25 @@ For each ${name} sentence you get its right English translation. Write exactly T
 - Keep every other word the same, with the same length and style as the right one.
 - Each must be clearly wrong for the ${name} sentence, never another valid translation of it.
 - The two wrong ones must differ from each other.`;
+}
+
+const neighborResultsCache = processWide("server.distractors.neighborResults", () => ({
+	lexicon: null as Lexicon | null,
+	byTranslation: new Map<string, ReturnType<typeof neighbors>>(),
+}));
+
+function cachedNeighbors(lexicon: Lexicon, index: NeighborIndex, translation: string): ReturnType<typeof neighbors> {
+	if (neighborResultsCache.lexicon !== lexicon) {
+		neighborResultsCache.lexicon = lexicon;
+		neighborResultsCache.byTranslation.clear();
+	}
+	let cached = neighborResultsCache.byTranslation.get(translation);
+	if (!cached) {
+		cached = neighbors(index, translation);
+		if (neighborResultsCache.byTranslation.size > 4000) neighborResultsCache.byTranslation.clear();
+		neighborResultsCache.byTranslation.set(translation, cached);
+	}
+	return cached;
 }
 
 let indexFor: { lexicon: Lexicon; index: NeighborIndex } | null = null;
@@ -94,6 +116,7 @@ async function writeNearMisses(
 ): Promise<void> {
 	const input = { in: 0, out: 0 };
 	const prompt = `Sentences (${activeLanguage().english} — right English translation):\n${JSON.stringify(need.map((n) => [n.sentence, n.translation]))}\n\nReturn {"near": [...]} with ${need.length} pairs.`;
+	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
 	const { text } = await runSubagent([], {
 		role: "researcher",
 		engine: resolved.engine,
@@ -119,36 +142,40 @@ async function writeNearMisses(
 	distractorStore.append(kept);
 }
 
-/** Replace the options of every item that has a translation to test. */
 export async function betterOptions(items: readonly OptionItem[], opts: BetterOptionsOptions = {}): Promise<void> {
 	const lexicon = loadLexicon();
 	if (!lexicon || items.length === 0) return;
 	const index = neighborIndex(lexicon);
+	const neighborsFor = (translation: string) => cachedNeighbors(lexicon, index, translation);
 	const rand = rng(opts.seed ?? Date.now());
 	const choose = (item: OptionItem) => {
 		const near = distractorStore.get(item.sentence)?.near ?? [];
-		const wrong = (item.options ?? []).filter((o) => o.trim().toLowerCase() !== item.translation.trim().toLowerCase());
-		return chooseOptions(item.translation, near, neighbors(index, item.translation), wrong, rand);
+		const wrong = (item.options ?? []).filter(
+			(option) => option.trim().toLowerCase() !== item.translation.trim().toLowerCase(),
+		);
+		return chooseOptions(item.translation, near, neighborsFor(item.translation), wrong, rand);
 	};
 	const weak = items.filter(
-		(it) =>
-			it.translation &&
-			choose(it).close < WANT_CLOSE &&
-			!distractorStore.get(it.sentence) &&
-			!inFlight.has(it.sentence),
+		(item) =>
+			item.translation &&
+			choose(item).close < WANT_CLOSE &&
+			!distractorStore.get(item.sentence) &&
+			!inFlight.has(item.sentence),
 	);
 	const resolved = opts.engine
 		? { engine: opts.engine, model: opts.model ?? "faux:faux" }
 		: weak.length > 0
-			? storyEngine()
+			? await loadStoryEngine()
 			: null;
 	if (resolved && weak.length > 0) {
-		const need = [...new Map(weak.map((w) => [w.sentence, w])).values()].slice(0, BATCH_MAX);
-		for (const n of need) inFlight.add(n.sentence);
+		const need = [...new Map(weak.map((item) => [item.sentence, item])).values()].slice(0, BATCH_MAX);
+		for (const item of need) inFlight.add(item.sentence);
 		const job = writeNearMisses(need, resolved)
-			.catch((err) => console.warn("[distractors] near-misses failed:", err instanceof Error ? err.message : err))
+			.catch((error) =>
+				console.warn("[distractors] near-misses failed:", error instanceof Error ? error.message : error),
+			)
 			.finally(() => {
-				for (const n of need) inFlight.delete(n.sentence);
+				for (const item of need) inFlight.delete(item.sentence);
 			});
 		await Promise.race([
 			job,
@@ -158,9 +185,59 @@ export async function betterOptions(items: readonly OptionItem[], opts: BetterOp
 	for (const item of items) if (item.translation) item.options = choose(item).options;
 }
 
-export function unitLesson(unit: UnitId, opts: { gender?: AtlasGender; waitMs?: number } = {}): Promise<LessonPlan> {
+const unitLessonCache = processWide(
+	"server.distractors.unitLesson",
+	() => new Map<string, { stamp: string; plan: LessonPlan }>(),
+);
+
+function lessonProgressStamp(unit: UnitId, gender?: AtlasGender): string {
+	const progress = progressStore.readSnapshot().record;
+	const unitRecord = progress.units[unit];
+	const unitPart = unitRecord
+		? `${unitRecord.lessons}:${unitRecord.reps}:${unitRecord.correct}:${gender ? "" : JSON.stringify(unitRecord.byGender ?? null)}`
+		: "none";
+	const recentPart = `${progress.recent.length}:${progress.recent[progress.recent.length - 1] ?? ""}`;
+	const bridgesPart = parallelsOn(progress.goal) ? bridgeLanguages(progress.goal).join(",") : "";
+	const info = allUnits().find((candidate) => candidate.id === unit);
+	let grammarPart = "";
+	if (info && info.kind !== "words" && info.kind !== "pairs" && !info.union && !info.pattern && !gender) {
+		grammarPart = allUnits()
+			.filter(
+				(candidate) =>
+					candidate.kind !== "words" && candidate.kind !== "pairs" && !candidate.union && !candidate.pattern,
+			)
+			.map((candidate) => ((progress.units[candidate.id]?.lessons ?? 0) > 0 ? "1" : "0"))
+			.join("");
+	}
+	return `${unitPart}|${recentPart}|${bridgesPart}|${grammarPart}`;
+}
+
+export async function unitLesson(
+	unit: UnitId,
+	opts: { gender?: AtlasGender; stage?: UnitStage; warmup?: boolean; waitMs?: number } = {},
+): Promise<LessonPlan> {
 	const seed = lessonSeed(unit, opts.gender);
-	return lessonWithBetterOptions(lessonFor(unit, seed, opts), { seed, waitMs: opts.waitMs });
+	const profile = activeProfile();
+	const cacheKey = `${profile}|${unit}|${opts.gender ?? ""}|${opts.stage ?? ""}|${opts.warmup ? "warmup" : ""}`;
+	const stamp = `${seed}:${lessonProgressStamp(unit, opts.gender)}`;
+	const cached = unitLessonCache.get(cacheKey);
+	if (cached && cached.stamp === stamp) {
+		const isPairs = allUnits().find((candidate) => candidate.id === unit)?.kind === "pairs";
+		const cloned: LessonPlan = {
+			...cached.plan,
+			items: cached.plan.items.map((item) => {
+				if (isPairs) return { ...item };
+				const { pair: _previousPair, ...rest } = item;
+				return rest;
+			}),
+		};
+		return isPairs ? applyKnownToLesson(cloned) : withOpenMixups(applyKnownToLesson(cloned));
+	}
+	const plan = await lessonWithBetterOptions(lessonFor(unit, seed, opts), { seed, waitMs: opts.waitMs });
+	if (inFlight.size === 0) {
+		unitLessonCache.set(cacheKey, { stamp, plan });
+	}
+	return plan;
 }
 
 /** A lesson plan with its meaning reps' options made close. */

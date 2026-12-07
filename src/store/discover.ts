@@ -10,40 +10,29 @@ import {
 	type YouTubeAccount,
 } from "../core/discover.ts";
 import type { StoryUsage } from "../core/reading.ts";
+import { invalidateFileCache, readJsonCached, writeJsonAtomicCached } from "./file-cache.ts";
 
 const dir = () => path.join(PATHS.media, "discover");
 const file = (name: string) => path.join(dir(), name);
 
-function readJson<T>(name: string, fallback: T): T {
-	try {
-		return JSON.parse(fs.readFileSync(file(name), "utf-8")) as T;
-	} catch {
-		return fallback;
-	}
+function readJsonSnapshot<T>(name: string, parse: (raw: string) => T, fallback: () => T): T {
+	return readJsonCached<T>(file(name), parse, fallback).value;
 }
 
-function writeJson(name: string, value: unknown): void {
-	const target = file(name);
-	fs.mkdirSync(path.dirname(target), { recursive: true });
-	const tmp = `${target}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(value, null, "\t"), "utf-8");
-	fs.renameSync(tmp, target);
+function writeJson<T>(name: string, value: T, cachedValue?: T): void {
+	writeJsonAtomicCached(file(name), JSON.stringify(value, null, "\t"), cachedValue);
 }
 
 interface CreatorsFile {
 	creators: Creator[];
-	/** Prepare the best pick in the background when no video is waiting. */
 	keepReady: boolean;
-	/** When the creators' feeds were last read. */
 	refreshedAt?: string;
 }
 
-/** What was read from YouTube, per list, with when. */
 export interface YouTubeSignals {
 	history?: { at: string; via: "account" | "takeout"; videos: FoundVideo[] };
 	recommended?: { at: string; via: "account"; videos: FoundVideo[] };
 	subscriptions?: { at: string; via: "account" | "takeout"; channels: FoundChannel[] };
-	/** The account the lists were read as: name, @handle and a picture link; never the email. */
 	account?: { at: string } & YouTubeAccount;
 }
 
@@ -51,7 +40,6 @@ export interface CaptionLines {
 	title: string;
 	channel?: string;
 	durationSec: number;
-	/** The caption track's language, and whether people made it. */
 	trackLang: string;
 	kind: "captions" | "auto-captions" | "transcription";
 	lines: Array<{ start: number; end: number; sk: string }>;
@@ -59,7 +47,6 @@ export interface CaptionLines {
 }
 
 interface SearchesFile {
-	/** A hash of what the searches were written from. */
 	key: string;
 	at: string;
 	queries: string[];
@@ -69,25 +56,46 @@ interface SearchesFile {
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
+function parseCreators(raw: string): CreatorsFile {
+	const parsed = JSON.parse(raw) as Partial<CreatorsFile>;
+	return {
+		creators: Array.isArray(parsed.creators) ? parsed.creators : [],
+		keepReady: parsed.keepReady !== false,
+		...(parsed.refreshedAt ? { refreshedAt: parsed.refreshedAt } : {}),
+	};
+}
+
+function parseScans(raw: string): Record<string, ScannedVideo> {
+	const parsed = JSON.parse(raw) as Record<string, ScannedVideo> | null;
+	if (!parsed || typeof parsed !== "object") return {};
+	return Object.fromEntries(Object.entries(parsed).map(([id, value]) => [id, rejudgeSpoken(value)]));
+}
+
 export const discoverStore = {
 	creators(): CreatorsFile {
-		const f = readJson<Partial<CreatorsFile>>("creators.json", {});
-		return {
-			creators: Array.isArray(f.creators) ? f.creators : [],
-			keepReady: f.keepReady !== false,
-			...(f.refreshedAt ? { refreshedAt: f.refreshedAt } : {}),
-		};
+		return structuredClone(
+			readJsonSnapshot<CreatorsFile>("creators.json", parseCreators, () => ({ creators: [], keepReady: true })),
+		);
 	},
-	putCreators(f: CreatorsFile): void {
-		writeJson("creators.json", f);
+	putCreators(creatorsFile: CreatorsFile): void {
+		const normalized: CreatorsFile = {
+			creators: Array.isArray(creatorsFile.creators) ? structuredClone(creatorsFile.creators) : [],
+			keepReady: creatorsFile.keepReady !== false,
+			...(creatorsFile.refreshedAt ? { refreshedAt: creatorsFile.refreshedAt } : {}),
+		};
+		writeJson("creators.json", creatorsFile, normalized);
+	},
+	scansSnapshot(): Readonly<Record<string, ScannedVideo>> {
+		return readJsonSnapshot<Record<string, ScannedVideo>>("scans.json", parseScans, () => ({}));
 	},
 	scans(): Record<string, ScannedVideo> {
-		const s = readJson<Record<string, ScannedVideo>>("scans.json", {});
-		if (!s || typeof s !== "object") return {};
-		return Object.fromEntries(Object.entries(s).map(([id, v]) => [id, rejudgeSpoken(v)]));
+		return structuredClone(this.scansSnapshot());
 	},
 	putScans(scans: Record<string, ScannedVideo>): void {
-		writeJson("scans.json", scans);
+		const rejudged = Object.fromEntries(
+			Object.entries(scans).map(([id, value]) => [id, rejudgeSpoken(structuredClone(value))]),
+		);
+		writeJson("scans.json", scans, rejudged);
 	},
 	putText(id: string, lang: string, lines: readonly string[]): void {
 		if (!VIDEO_ID.test(id)) return;
@@ -101,70 +109,111 @@ export const discoverStore = {
 			return fs
 				.readFileSync(path.join(dir(), "text", `${id}.${lang.replace(/[^a-zA-Z-]/g, "")}.txt`), "utf-8")
 				.split("\n")
-				.filter((l) => l.trim());
+				.filter((line) => line.trim());
 		} catch {
 			return null;
 		}
 	},
 	youtube(): YouTubeSignals {
-		return readJson<YouTubeSignals>("youtube.json", {});
-	},
-	putYoutube(s: YouTubeSignals): void {
-		writeJson("youtube.json", s);
-	},
-	/** Forget everything read from the account or an export. */
-	clearYoutube(): void {
-		fs.rmSync(file("youtube.json"), { force: true });
-	},
-	searches(): SearchesFile | null {
-		const s = readJson<SearchesFile | null>("searches.json", null);
-		return s && Array.isArray(s.queries) ? s : null;
-	},
-	putSearches(s: SearchesFile): void {
-		writeJson("searches.json", s);
-	},
-	/** A video's caption lines with their times, kept so its fragments can be
-	 *  found again, and measured again as the learner learns, without YouTube. */
-	putLines(id: string, v: CaptionLines): void {
-		if (!VIDEO_ID.test(id)) return;
-		writeJson(`lines/${id}.json`, v);
-	},
-	lines(id: string): CaptionLines | null {
-		if (!VIDEO_ID.test(id)) return null;
-		const v = readJson<CaptionLines | null>(`lines/${id}.json`, null);
-		return v && Array.isArray(v.lines) ? v : null;
-	},
-	/** Channel pictures by channel id. */
-	avatars(): Record<string, string> {
-		const a = readJson<Record<string, unknown>>("avatars.json", {});
-		return Object.fromEntries(
-			Object.entries(a && typeof a === "object" ? a : {}).filter(
-				(e): e is [string, string] => typeof e[1] === "string",
+		return structuredClone(
+			readJsonSnapshot<YouTubeSignals>(
+				"youtube.json",
+				(raw) => JSON.parse(raw) as YouTubeSignals,
+				() => ({}),
 			),
 		);
 	},
-	putAvatars(a: Record<string, string>): void {
-		writeJson("avatars.json", a);
+	putYoutube(signals: YouTubeSignals): void {
+		writeJson("youtube.json", signals, structuredClone(signals));
 	},
-	/** Suggested channels the learner said are not for them. */
+	clearYoutube(): void {
+		const target = file("youtube.json");
+		fs.rmSync(target, { force: true });
+		invalidateFileCache(target);
+	},
+	searches(): SearchesFile | null {
+		const parsed = readJsonSnapshot<SearchesFile | null>(
+			"searches.json",
+			(raw) => {
+				const value = JSON.parse(raw) as SearchesFile | null;
+				return value && Array.isArray(value.queries) ? value : null;
+			},
+			() => null,
+		);
+		return parsed ? structuredClone(parsed) : null;
+	},
+	putSearches(searches: SearchesFile): void {
+		writeJson("searches.json", searches, structuredClone(searches));
+	},
+	putLines(id: string, lines: CaptionLines): void {
+		if (!VIDEO_ID.test(id)) return;
+		writeJson(`lines/${id}.json`, lines, structuredClone(lines));
+	},
+	lines(id: string): CaptionLines | null {
+		if (!VIDEO_ID.test(id)) return null;
+		const parsed = readJsonSnapshot<CaptionLines | null>(
+			`lines/${id}.json`,
+			(raw) => {
+				const value = JSON.parse(raw) as CaptionLines | null;
+				return value && Array.isArray(value.lines) ? value : null;
+			},
+			() => null,
+		);
+		return parsed ? structuredClone(parsed) : null;
+	},
+	avatars(): Record<string, string> {
+		return {
+			...readJsonSnapshot<Record<string, string>>(
+				"avatars.json",
+				(raw) => {
+					const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+					return Object.fromEntries(
+						Object.entries(parsed && typeof parsed === "object" ? parsed : {}).filter(
+							(entry): entry is [string, string] => typeof entry[1] === "string",
+						),
+					);
+				},
+				() => ({}),
+			),
+		};
+	},
+	putAvatars(avatars: Record<string, string>): void {
+		writeJson("avatars.json", avatars, { ...avatars });
+	},
 	dismissedChannels(): Set<string> {
-		const d = readJson<string[]>("dismissed-channels.json", []);
-		return new Set(Array.isArray(d) ? d.filter((x) => typeof x === "string") : []);
+		const list = readJsonSnapshot<string[]>(
+			"dismissed-channels.json",
+			(raw) => {
+				const parsed = JSON.parse(raw) as unknown;
+				return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+			},
+			() => [],
+		);
+		return new Set(list);
 	},
 	dismissChannel(id: string): void {
 		if (!/^UC[A-Za-z0-9_-]{22}$/.test(id)) return;
-		const d = this.dismissedChannels();
-		d.add(id);
-		writeJson("dismissed-channels.json", [...d]);
+		const dismissed = this.dismissedChannels();
+		dismissed.add(id);
+		const list = [...dismissed];
+		writeJson("dismissed-channels.json", list, list);
 	},
 	dismissed(): Set<string> {
-		const d = readJson<string[]>("dismissed.json", []);
-		return new Set(Array.isArray(d) ? d.filter((x) => typeof x === "string") : []);
+		const list = readJsonSnapshot<string[]>(
+			"dismissed.json",
+			(raw) => {
+				const parsed = JSON.parse(raw) as unknown;
+				return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+			},
+			() => [],
+		);
+		return new Set(list);
 	},
 	dismiss(id: string): void {
 		if (!VIDEO_ID.test(id)) return;
-		const d = this.dismissed();
-		d.add(id);
-		writeJson("dismissed.json", [...d]);
+		const dismissed = this.dismissed();
+		dismissed.add(id);
+		const list = [...dismissed];
+		writeJson("dismissed.json", list, list);
 	},
 };

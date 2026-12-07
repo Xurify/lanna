@@ -16,6 +16,12 @@ import { type ModelRole } from "../../config.ts";
 import { DEFAULT_THINKING_ORDER } from "../core/settings.ts";
 import packageMetadata from "../../package.json" with { type: "json" };
 import { subscriptionProviders } from "./subscriptions.ts";
+import {
+	getSubscriptionCredentials,
+	onSubscriptionCredentialsChange,
+	setModelNameLookup,
+	setSubscriptionCredentials,
+} from "./subscription-credentials-registry.ts";
 
 /** App identity is immutable and shared by Models and every native Agent.
  * Agent's default Pi attribution otherwise overrides the Models identity. */
@@ -48,20 +54,24 @@ export interface PiEngine {
 export type { ThinkingLevel };
 
 let collection: ReturnType<typeof createModels> | undefined;
-let subscriptionCredentials: CredentialStore | undefined;
 
-/** The server hands in where subscription sign-ins are kept before the first model is resolved; tests may leave it unset. */
+onSubscriptionCredentialsChange(() => {
+	collection = undefined;
+});
+
+setModelNameLookup((provider, id) => piModels().getModel(provider, id)?.name);
+
 export function useSubscriptionCredentials(store: CredentialStore): void {
-	subscriptionCredentials = store;
+	setSubscriptionCredentials(store);
 	collection = undefined;
 }
 
-/** Every builtin provider plus the three subscription sign-ins. API keys reach pi-ai through the environment (the keys seam reflects saved keys into it); subscription tokens through the credential store. */
 export function piModels() {
 	if (!collection) {
+		const credentials = getSubscriptionCredentials();
 		collection = createModels({
 			identity: APP_IDENTITY,
-			...(subscriptionCredentials ? { credentials: subscriptionCredentials } : {}),
+			...(credentials ? { credentials } : {}),
 		});
 		for (const provider of builtinProviders()) collection.setProvider(provider);
 		for (const provider of subscriptionProviders()) collection.setProvider(provider);

@@ -28,13 +28,18 @@ import {
 import { missedWatchReps } from "../core/watch-reps.ts";
 import type { GapResult } from "../core/watch-sections.ts";
 import { progressStore } from "../store/progress.ts";
+import { targetLadderStore } from "../store/target-ladders.ts";
 import { videoStore } from "../store/videos.ts";
 import { watchRepStore } from "../store/watch-reps.ts";
 import { activeLanguage } from "./active-language.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
-import { glossSentence, knownWords, storyEngine, storyNames, type KnownWords } from "./reading.ts";
+import { glossSentence, knownWords, storyNames, type KnownWords } from "./reading.ts";
+import { storyEngine } from "./story-engine-sync.ts";
 import { rethrowModelError } from "./model-error.ts";
 import { enqueueWords } from "./review.ts";
+import { completeLadderRung } from "./target-ladder.ts";
+import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
+import { coverageKind } from "../core/watch.ts";
 import { glossSegments, renderInLanguage } from "./watch.ts";
 
 function stepOf(u: Usage): StoryUsage["steps"][number] {
@@ -283,5 +288,25 @@ export function recordPrep(
 	progressStore.write(p);
 	const right = results.filter((r) => r.verdict !== "wrong" && !r.assisted).length;
 	videoStore.putPrep({ ...kept, done: { at: now.toISOString(), right, total: results.length, xp } });
+	const existingLadder = targetLadderStore.get("watch", input.videoId);
+	const kind = coverageKind({
+		lang: video.lang,
+		trackLang: video.source.trackLang,
+		estimated: video.coverageEstimated,
+	});
+	if (existingLadder || (kind !== "none" && video.coverage < LADDER_COVERAGE_FLOOR)) {
+		const rungDay = existingLadder?.completedDays[1] ? 2 : 1;
+		completeLadderRung(
+			{
+				kind: "watch",
+				targetId: input.videoId,
+				day: rungDay,
+				note: `${right}/${results.length} Get ready keys right`,
+				missedWords: missed.map((rep) => rep.lemma).filter((lemma): lemma is string => Boolean(lemma)),
+				tz: input.tz,
+			},
+			now,
+		);
+	}
 	return { xp, right, total: results.length, queued, lines, summary: progressSummary(input.tz, now) };
 }

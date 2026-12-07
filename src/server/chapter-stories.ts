@@ -4,7 +4,9 @@ import { activeProfile, curriculumFile } from "../../config.ts";
 import { loadLexicon } from "../agent/lexicon.ts";
 import { chapterStoriesFor } from "../core/chapter-stories.ts";
 import { allChapters, STAGES } from "../core/curriculum.ts";
+import { processWide } from "../core/process-wide.ts";
 import type { StoryDraft, StoryRecord, StorySentence, StoryWord } from "../core/reading.ts";
+import { sameStat, statFile, type FileStatSignature } from "../store/file-cache.ts";
 import { storyStore } from "../store/stories.ts";
 import { assembleStory, knownWords } from "./reading.ts";
 import { availableVoiceIds } from "./voices.ts";
@@ -82,10 +84,25 @@ interface ShippedFile {
 	hash: string;
 }
 
+const shippedCache = processWide(
+	"server.chapterStories.shipped",
+	() => new Map<string, { stat: FileStatSignature; value: ShippedFile }>(),
+);
+
 function readShipped(id: string): ShippedFile | null {
 	try {
-		const text = fs.readFileSync(curriculumFile(activeProfile(), `stories/${id}.json`), "utf-8");
-		return { draft: JSON.parse(text) as ShippedStory, hash: createHash("sha256").update(text).digest("hex") };
+		const filePath = curriculumFile(activeProfile(), `stories/${id}.json`);
+		const currentStat = statFile(filePath);
+		if (!currentStat) return null;
+		const cached = shippedCache.get(filePath);
+		if (cached && sameStat(cached.stat, currentStat)) return cached.value;
+		const text = fs.readFileSync(filePath, "utf-8");
+		const value: ShippedFile = {
+			draft: JSON.parse(text) as ShippedStory,
+			hash: createHash("sha256").update(text).digest("hex"),
+		};
+		shippedCache.set(filePath, { stat: currentStat, value });
+		return value;
 	} catch {
 		return null;
 	}

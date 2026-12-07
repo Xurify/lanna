@@ -1245,6 +1245,7 @@ interface PlanInput {
 	/** Unfinished tasks from earlier days (src/core/carry-over.ts): the ones
 	 *  this plan offers again move to the top, labeled with their day. */
 	carried?: Array<{ id: string; from: string }>;
+	ramp?: { day: number; minutes: number };
 }
 
 /** Which tasks survive a tight budget first (lower keeps): the must-haves,
@@ -1293,22 +1294,29 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	const lessonsBeforeToday = (id: string) => (evidence[id]?.lessons ?? 0) - (day.units[id] ?? 0);
 	const tasks: PlanTask[] = [];
 
+	const isDayOne = input.ramp?.day === 1;
+
 	// 1. Review: what is due is due.
 	if (review.available && (review.due > 0 || day.reviews > 0 || review.newLeft > 0)) {
-		const minutes = Math.max(2, Math.min(10, Math.ceil((review.due + Math.min(review.newLeft, 10)) / 4)));
-		const done = review.due === 0 && (day.reviews > 0 || review.newLeft === 0);
+		const minutes = isDayOne
+			? 3
+			: Math.max(2, Math.min(10, Math.ceil((review.due + Math.min(review.newLeft, 10)) / 4)));
+		const standardDone = review.due === 0 && (day.reviews > 0 || review.newLeft === 0);
+		const done = isDayOne ? standardDone || day.reviews >= 8 : standardDone;
 		tasks.push({
 			id: "review",
 			title: "Review",
 			line:
-				review.due > 0
-					? `${review.due} card${review.due === 1 ? "" : "s"} due — recall them before anything new`
-					: review.newLeft > 0 && !done
-						? `${review.newLeft} new word${review.newLeft === 1 ? "" : "s"} waiting`
-						: "All caught up",
+				isDayOne && review.due > 8
+					? "8 overdue cards — your strongest words first, rebuild the baseline before anything new"
+					: review.due > 0
+						? `${review.due} card${review.due === 1 ? "" : "s"} due — recall them before anything new`
+						: review.newLeft > 0 && !done
+							? `${review.newLeft} new word${review.newLeft === 1 ? "" : "s"} waiting`
+							: "All caught up",
 			minutes,
 			done,
-			href: "/review",
+			href: isDayOne ? "/review?limit=8&mode=baseline" : "/review",
 		});
 	}
 
@@ -1318,13 +1326,16 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	tasks.push({
 		id: "listen",
 		title: "Listen",
-		line:
-			(day.listens ?? 0) > 0
+		line: isDayOne
+			? (day.listens ?? 0) > 0
+				? "Five sentences heard and typed"
+				: "Five sentences you can follow — warm up the ear, hear each, then type what you caught"
+			: (day.listens ?? 0) > 0
 				? "Ten sentences heard and typed"
 				: "Ten sentences you can follow — hear each, then type what you heard",
-		minutes: TASK_MINUTES.listen,
+		minutes: isDayOne ? 2 : TASK_MINUTES.listen,
 		done: (day.listens ?? 0) > 0,
-		href: "/listen",
+		href: isDayOne ? "/listen?count=5" : "/listen",
 	});
 
 	// 3. New ground: a lesson on the Continue unit.
@@ -1567,18 +1578,48 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	// is still balanced rather than all drills (src/core/strands.ts). A video
 	// the learner picked is kept on top of the budget, so a long one does not
 	// push the other strands out.
-	const budget = Math.max(5, input.minutesPerDay);
+	const budget = Math.max(5, input.ramp ? input.ramp.minutes : input.minutesPerDay);
 	const keep = new Set<TaskKind>();
-	let used = 0;
-	for (const t of [...tasks].sort((a, b) => BUDGET_ORDER[a.id] - BUDGET_ORDER[b.id])) {
-		if (t.id === "watch" && input.watch?.chosen === true) {
-			keep.add(t.id);
-			continue;
+	if (isDayOne) {
+		const hasReview = tasks.some((task) => task.id === "review");
+		if (hasReview) keep.add("review");
+		keep.add("listen");
+		if (!hasReview && budget >= TASK_MINUTES.listen + TASK_MINUTES.lesson) {
+			keep.add("lesson");
 		}
-		const must = t.id === "review" || t.id === "lesson";
-		if (must || used + t.minutes <= budget || t.done) {
-			keep.add(t.id);
-			used += t.minutes;
+	} else {
+		const primaryAllowed: ReadonlySet<TaskKind> | null =
+			input.ramp?.day === 2
+				? new Set<TaskKind>(["review", "listen", "lesson", "read", "watch"])
+				: input.ramp?.day === 3
+					? new Set<TaskKind>(["review", "listen", "lesson", "read", "watch", "strengthen", "words", "blitz"])
+					: null;
+		const sorted = [...tasks].sort((left, right) => BUDGET_ORDER[left.id] - BUDGET_ORDER[right.id]);
+		let used = 0;
+		for (const task of sorted) {
+			if (primaryAllowed && !primaryAllowed.has(task.id)) continue;
+			if (task.id === "watch" && input.watch?.chosen === true) {
+				keep.add(task.id);
+				continue;
+			}
+			const must = task.id === "review" || task.id === "lesson";
+			if (must || used + task.minutes <= budget || task.done) {
+				keep.add(task.id);
+				used += task.minutes;
+			}
+		}
+		if (primaryAllowed) {
+			for (const task of sorted) {
+				if (keep.has(task.id)) continue;
+				if (task.id === "watch" && input.watch?.chosen === true) {
+					keep.add(task.id);
+					continue;
+				}
+				if (used + task.minutes <= budget || task.done) {
+					keep.add(task.id);
+					used += task.minutes;
+				}
+			}
 		}
 	}
 	const kept = tasks.filter((t) => keep.has(t.id));

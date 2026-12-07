@@ -10,24 +10,23 @@
  * listening, written from the same saved analysis and kept apart from the guide.
  */
 
-import { analyzeNow, BODY_LIMITS, bodyTooLarge, mistakesReport, writeGuide, writeListenGuide } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
+import { analyzeNow, mistakesReport, writeGuide, writeListenGuide } from "@/src/server/mistakes";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json(mistakesReport());
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { action?: unknown; force?: unknown } | null;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as { action?: unknown; force?: unknown } | null;
 	try {
 		if (body?.action === "analyze") return Response.json(analyzeNow());
 		if (body?.action === "guide") return Response.json(await writeGuide({ force: body.force === true }));
 		if (body?.action === "listen-guide") return Response.json(await writeListenGuide({ force: body.force === true }));
 	} catch (err) {
-		return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 422 });
+		return Response.json({ message: publicErrorMessage(err) }, { status: 422 });
 	}
 	return Response.json({ message: 'action must be "analyze", "guide" or "listen-guide"' }, { status: 400 });
-}
+});

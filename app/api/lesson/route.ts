@@ -13,36 +13,32 @@
  * answer, from `detail`) is appended to the lesson log. Returns the
  * outcome and a fresh summary.
  */
-
-import { isAtlasGender, isUnitId, type FirstAnswer } from "@/src/core";
-import {
-	BODY_LIMITS,
-	bodyTooLarge,
-	blitzFor,
-	mixupsFor,
-	personalFor,
-	recordLesson,
-	unitLesson,
-	type RepResult,
-} from "@/src/server";
+import { apiRoute, readJsonBody, tzOffset } from "@/src/server/api-route";
+import { unitLesson } from "@/src/server/distractors";
+import { blitzFor, mixupsFor, personalFor, recordLesson, type RepResult } from "@/src/server/lesson";
+import { isAtlasGender, isUnitId, isUnitStage, type FirstAnswer } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
-	if (url.searchParams.get("mode") === "blitz") return Response.json(blitzFor());
-	if (url.searchParams.get("mode") === "mixups") return Response.json(mixupsFor());
-	if (url.searchParams.get("mode") === "personal") return Response.json(personalFor());
+	const mode = url.searchParams.get("mode");
+	if (mode === "blitz") return Response.json(blitzFor());
+	if (mode === "mixups") return Response.json(mixupsFor());
+	if (mode === "personal") return Response.json(personalFor());
 	const unit = url.searchParams.get("unit");
 	if (!isUnitId(unit)) return Response.json({ message: "unknown unit" }, { status: 400 });
 	const rawGender = url.searchParams.get("gender");
 	const gender = isAtlasGender(rawGender) ? rawGender : undefined;
+	const rawStage = url.searchParams.get("stage");
+	const stage = isUnitStage(rawStage) ? rawStage : undefined;
+	const warmup = mode === "warmup";
 	if (url.searchParams.get("warm") !== null) {
-		void unitLesson(unit, { gender }).catch(() => {});
+		void unitLesson(unit, { gender, stage, warmup }).catch(() => {});
 		return new Response(null, { status: 204 });
 	}
-	return Response.json(await unitLesson(unit, { gender }));
-}
+	return Response.json(await unitLesson(unit, { gender, stage, warmup }));
+});
 
 const KINDS = new Set(["meaning", "choose", "type", "build", "listen"]);
 
@@ -82,10 +78,8 @@ function firstOf(v: unknown): FirstAnswer | undefined {
 	return { given, verdict: f.verdict as FirstAnswer["verdict"], ...(f.peeked === true ? { peeked: true } : {}) };
 }
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		unit?: unknown;
 		mode?: unknown;
 		reps?: unknown;
@@ -123,7 +117,7 @@ export async function POST(req: Request) {
 			},
 		];
 	});
-	const tz = typeof body.tz === "number" && Math.abs(body.tz) <= 840 ? body.tz : undefined;
+	const tz = tzOffset(body.tz);
 	const clientId =
 		typeof body.clientId === "string" && /^[A-Za-z0-9-]{8,64}$/.test(body.clientId) ? body.clientId : undefined;
 	return Response.json(
@@ -138,4 +132,4 @@ export async function POST(req: Request) {
 			clientId,
 		}),
 	);
-}
+});

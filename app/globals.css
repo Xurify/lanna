@@ -1690,3 +1690,83 @@ html[data-sidebar-resizing] .sidebar-motion {
 		animation: none;
 	}
 }
+
+@keyframes freestyle-sweep {
+	from {
+		transform: scaleX(0);
+	}
+	to {
+		transform: scaleX(1);
+	}
+}
+@keyframes freestyle-tick {
+	0% {
+		transform: scale(1);
+	}
+	45% {
+		transform: scale(1.25);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+@keyframes freestyle-land {
+	0% {
+		transform: scale(0.98);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+@keyframes freestyle-wave {
+	from {
+		opacity: 0;
+		transform: translateY(var(--rise, 6px));
+	}
+}
+@keyframes debrief-flow-reveal {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+	to {
+		clip-path: inset(0 0 0 0);
+	}
+}
+.freestyle-beat-sweep {
+	transform-origin: left center;
+	animation: freestyle-sweep var(--beat-ms, 833ms) linear both;
+}
+.freestyle-beat-tick {
+	animation: freestyle-tick var(--dur-fast) var(--ease-out);
+}
+.freestyle-land {
+	animation: freestyle-land var(--dur-fast) var(--ease-out);
+}
+.freestyle-card-in {
+	animation: freestyle-wave var(--dur-fast) var(--ease-out) var(--delay, 0ms) both;
+}
+.debrief-wave {
+	animation: freestyle-wave var(--dur-base) var(--ease-out) var(--delay, 0ms) both;
+}
+.debrief-flow-reveal {
+	animation: debrief-flow-reveal 280ms var(--ease-out) 80ms both;
+}
+.freestyle-switch-thumb {
+	transition: transform var(--dur-fast) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+	.freestyle-beat-sweep,
+	.freestyle-beat-tick,
+	.freestyle-land {
+		animation: none;
+	}
+	.freestyle-card-in,
+	.debrief-wave,
+	.debrief-flow-reveal {
+		animation: lanna-fade var(--dur-fast) ease 0ms both;
+		clip-path: none;
+	}
+	.freestyle-switch-thumb {
+		transition: none;
+	}
+}

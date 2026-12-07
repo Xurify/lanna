@@ -475,7 +475,44 @@ function IslandSketch() {
 	);
 }
 
-export type SpeakWayId = "tutor" | "live" | "solo" | "islands";
+export type SpeakWayId = "tutor" | "live" | "solo" | "islands" | "freestyle";
+
+function FreestyleSketch() {
+	return (
+		<Sheet viewBox={VIEW} className="w-full">
+			<Ground seed={501} />
+			<Person
+				x={54}
+				top={42}
+				height={62}
+				seed={510}
+				hair="short"
+				arms={[
+					[
+						[44, 72],
+						[44, 82],
+					],
+					[
+						[68, 66],
+						[76, 62],
+					],
+				]}
+			/>
+			<Voice x={68} y={50} dir={1} seed={520} count={3} step={4.5} />
+			<L from={[94, 52]} to={[104, 52]} seed={530} tone="graphite" width={1.5} delay={0.3} />
+			<L from={[110, 52]} to={[120, 52]} seed={531} tone="graphite" width={1.5} delay={0.36} />
+			<L from={[126, 52]} to={[136, 52]} seed={532} tone="mark" width={1.8} delay={0.42} />
+			<Highlight cx={162} cy={52} rx={20} ry={9} seed={540} />
+			<B x={144} y={44} w={36} h={16} seed={541} delay={0.48} />
+			<L from={[151, 52]} to={[173, 52]} {...fine(542, 0.54)} />
+			<L from={[94, 74]} to={[104, 74]} seed={550} tone="soft" width={1.2} delay={0.5} />
+			<L from={[110, 74]} to={[120, 74]} seed={551} tone="soft" width={1.2} delay={0.54} />
+			<L from={[126, 74]} to={[136, 74]} seed={552} tone="soft" width={1.2} delay={0.58} />
+			<B x={144} y={66} w={36} h={16} seed={553} tone="graphite" width={1.2} delay={0.62} />
+			<L from={[151, 74]} to={[170, 74]} {...fine(554, 0.66)} />
+		</Sheet>
+	);
+}
 
 export interface SpeakWay {
 	id: SpeakWayId;
@@ -499,6 +536,13 @@ export const SPEAK_WAYS: SpeakWay[] = [
 		title: "Live call",
 		line: "A real conversation: you both speak freely, and either of you can interrupt.",
 		Sketch: LiveSketch,
+	},
+	{
+		id: "freestyle",
+		href: "/speak/freestyle",
+		title: "Freestyle",
+		line: "Keep talking across short beat bars and land on words you know, then review what slipped.",
+		Sketch: FreestyleSketch,
 	},
 	{
 		id: "solo",

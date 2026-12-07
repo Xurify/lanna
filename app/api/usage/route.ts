@@ -5,10 +5,11 @@
  * folded from the records on disk at request time.
  */
 
-import { usageReport } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { usageReport } from "@/src/server/usage-report";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json(usageReport());
-}
+});

@@ -25,10 +25,12 @@
  * and the number of drafts is on the record.
  */
 
-import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import fs from "node:fs";
+import path from "node:path";
+import { activeProfile } from "../../config.ts";
+import { fastLower, lexiconMetadata, loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import { processWide } from "../core/process-wide.ts";
-import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import type { PiEngine } from "../agent/models.ts";
 import type { Usage } from "@earendil-works/pi-ai";
 import { addMinutes, sessionMs } from "../core/active-time.ts";
 import { curriculumState, curriculumUnit, allChapters, STAGES, type Cefr } from "../core/curriculum.ts";
@@ -84,13 +86,13 @@ import { ensureReadmes } from "../store/corpus.ts";
 import { defaultGoal, progressStore } from "../store/progress.ts";
 import { reviewStore } from "../store/review.ts";
 import { knownWordStore } from "../store/known-words.ts";
-import { latestMeasuredVocabulary } from "../store/word-check.ts";
-import { readSettings } from "../store/settings.ts";
+import { latestMeasuredVocabulary, wordCheckStore } from "../store/word-check.ts";
 import { storyStore } from "../store/stories.ts";
 import { readingSourceStore, type ReadingSource } from "../store/reading-sources.ts";
 import { assignVoices, availableVoiceIds, NARRATOR_VOICE } from "./voices.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { enqueueWords, warmLexicon } from "./review.ts";
+import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 import { loadWorld, type World } from "./world.ts";
 
 const STORY_SERIES = "robo";
@@ -152,28 +154,109 @@ function rankShare(lexicon: Lexicon): (e: LexiconEntry) => number {
 	return (e) => (e.rank === undefined ? 2 : e.rank / (size.get(oneList ? "" : e.cat) ?? e.rank));
 }
 
-/** Every dictionary word, commonest first, by how often its forms occur
- *  across the dictionary's example sentences. Words whose forms never occur
- *  keep their rank order after the rest. Computed once per process. */
+const WORD_TOKEN_RE = /[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu;
+const DIGITS_ONLY_RE = /^\p{N}+$/u;
+
+function bestByRank(list: readonly LexiconEntry[] | undefined): LexiconEntry | undefined {
+	if (!list || list.length === 0) return undefined;
+	if (list.length === 1) return list[0];
+	let best = list[0]!;
+	let bestRank = best.rank ?? 1e9;
+	for (let index = 1; index < list.length; index++) {
+		const candidate = list[index]!;
+		const candidateRank = candidate.rank ?? 1e9;
+		if (candidateRank < bestRank) {
+			best = candidate;
+			bestRank = candidateRank;
+		}
+	}
+	return best;
+}
+
+interface PrecomputedFrequencyIndex {
+	bytes: number;
+	count: number;
+	order: string[];
+	uses: Record<string, number>;
+}
+
+function tryLoadPrecomputedFrequency(lexicon: Lexicon): {
+	order: string[];
+	unplaced: Set<string>;
+	uses: Map<string, number>;
+} | null {
+	const meta = lexiconMetadata(lexicon);
+	if (!meta) return null;
+	const indexFile = path.join(path.dirname(meta.filePath), "lexicon-freq.json");
+	try {
+		const raw = JSON.parse(fs.readFileSync(indexFile, "utf-8")) as Partial<PrecomputedFrequencyIndex>;
+		if (
+			raw.bytes !== meta.bytes ||
+			raw.count !== lexicon.entries.length ||
+			!Array.isArray(raw.order) ||
+			!raw.uses ||
+			typeof raw.uses !== "object"
+		) {
+			return null;
+		}
+		const uses = new Map<string, number>();
+		for (const [slug, count] of Object.entries(raw.uses)) {
+			if (typeof count === "number") uses.set(slug, count);
+		}
+		const unplaced = new Set<string>();
+		for (const slug of raw.order) {
+			if (!uses.has(slug)) unplaced.add(slug);
+		}
+		return { order: raw.order, unplaced, uses };
+	} catch {
+		return null;
+	}
+}
+
 export function frequencyOrder(lexicon: Lexicon): string[] {
 	const hit = orderCache.get(lexicon);
 	if (hit) return hit;
-	const all = new Set(lexicon.entries.map((e) => e.slug));
+
+	const precomputed = tryLoadPrecomputedFrequency(lexicon);
+	if (precomputed) {
+		orderCache.set(lexicon, precomputed.order);
+		unplacedCache.set(lexicon, precomputed.unplaced);
+		usesCache.set(lexicon, precomputed.uses);
+		return precomputed.order;
+	}
+
+	const langTag = lexiconMetadata(lexicon)?.tag ?? tag();
+	const byForm = lexicon.byForm;
+	let byFolded: Map<string, LexiconEntry[]> | null = null;
 	const counts = new Map<string, number>();
-	for (const e of lexicon.entries)
-		for (const ex of e.examples.filter((x) => !x.rejected))
-			for (const t of tokenize(exampleText(ex))) {
-				if (!t.word || /^\p{N}+$/u.test(t.text)) continue;
-				const entry = resolveWord(lexicon, t.text, all, { stem: false });
-				if (entry) counts.set(entry.slug, (counts.get(entry.slug) ?? 0) + 1);
+	for (const entry of lexicon.entries) {
+		for (const example of entry.examples) {
+			if (example.rejected) continue;
+			const sentence = exampleText(example);
+			WORD_TOKEN_RE.lastIndex = 0;
+			let match: RegExpExecArray | null;
+			while ((match = WORD_TOKEN_RE.exec(sentence)) !== null) {
+				const token = match[0];
+				if (DIGITS_ONLY_RE.test(token)) continue;
+				const lower = fastLower(token, langTag);
+				let resolved = bestByRank(byForm.get(lower));
+				if (!resolved) {
+					if (!byFolded) byFolded = lexicon.byFolded;
+					resolved = bestByRank(byFolded.get(foldDiacritics(lower)));
+				}
+				if (resolved) counts.set(resolved.slug, (counts.get(resolved.slug) ?? 0) + 1);
 			}
+		}
+	}
 	const share = rankShare(lexicon);
 	const order = [...lexicon.entries]
 		.sort(
-			(x, y) =>
-				(counts.get(y.slug) ?? 0) - (counts.get(x.slug) ?? 0) || share(x) - share(y) || x.slug.localeCompare(y.slug),
+			(left, right) =>
+				(counts.get(right.slug) ?? 0) - (counts.get(left.slug) ?? 0) ||
+				share(left) - share(right) ||
+				left.slug.localeCompare(right.slug),
 		)
-		.map((e) => e.slug);
+		.map((entry) => entry.slug);
 	orderCache.set(lexicon, order);
 	unplacedCache.set(lexicon, new Set(order.filter((slug) => !counts.has(slug))));
 	usesCache.set(lexicon, counts);
@@ -214,72 +297,109 @@ export function commonness(lexicon: Lexicon | null): (slug: string) => number | 
 	return (slug) => pos.get(slug);
 }
 
-/** What the learner knows, as the brief and the coverage measure see it.
- *  `level` writes for another level than the learner's own (the shelf
- *  keeps a story one level down and one up): the met words stay, the
- *  frequency bound moves. */
+interface KnownWordsCacheEntry {
+	lexicon: Lexicon | null;
+	progressGeneration: number;
+	cardsGeneration: number;
+	knownGeneration: number;
+	wordCheckGeneration: number;
+	result: KnownWords;
+}
+
+const knownWordsCache = processWide("reading.knownWords", () => new Map<string, KnownWordsCacheEntry>());
+const SAMPLE_CAP = 160;
+
 export function knownWords(lexicon: Lexicon | null = loadLexicon(), level?: Cefr): KnownWords {
-	const p = progressStore.read();
-	const goal = p.goal ?? defaultGoal();
-	const state = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
+	const profile = activeProfile();
+	const progressSnapshot = progressStore.readSnapshot();
+	const cardsSnapshot = reviewStore.readCardsSnapshot();
+	const knownSnapshot = knownWordStore.readSnapshot();
+	const wordCheckSnapshot = wordCheckStore.sessionsSnapshot();
+	const cacheKey = `${profile}|${level ?? ""}`;
+	const cached = knownWordsCache.get(cacheKey);
+	if (
+		cached &&
+		cached.lexicon === lexicon &&
+		cached.progressGeneration === progressSnapshot.generation &&
+		cached.cardsGeneration === cardsSnapshot.generation &&
+		cached.knownGeneration === knownSnapshot.generation &&
+		cached.wordCheckGeneration === wordCheckSnapshot.generation
+	) {
+		return cached.result;
+	}
+
+	const progress = progressSnapshot.record;
+	const goal = progress.goal ?? defaultGoal();
+	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
 	const at = level ?? state.level;
-	const chapter = allChapters().find((c) => c.id === state.current);
+	const chapter = allChapters().find((entry) => entry.id === state.current);
 	const met = new Set<string>();
 	const sample: string[] = [];
-	// The deck: every word the learner has been asked about. Stable words
-	// first in the sample — they are the ones that read as "known".
-	const cards = Object.values(reviewStore.readCards()).filter((c) => !c.suspended);
-	cards.sort((a, b) => (b.memory?.stability ?? 0) - (a.memory?.stability ?? 0));
-	for (const c of cards) {
-		met.add(c.slug);
-		sample.push(c.lemma);
-	}
-	// Word units with a lesson behind them: their clusters' lemmas.
-	for (const u of allUnits()) {
-		if (u.kind !== "words" || (p.units[u.id]?.lessons ?? 0) === 0) continue;
-		for (const lemma of u.lemmas ?? []) {
-			const entries = lexicon?.byForm.get(lemma.toLocaleLowerCase(tag())) ?? [];
-			for (const e of entries) met.add(e.slug);
-			if (!sample.includes(lemma)) sample.push(lemma);
+	const sampleSeen = new Set<string>();
+	const activeCards = cardsSnapshot.list.filter((card) => !card.suspended);
+	activeCards.sort((left, right) => (right.memory?.stability ?? 0) - (left.memory?.stability ?? 0));
+	for (const card of activeCards) {
+		met.add(card.slug);
+		if (sample.length < SAMPLE_CAP) {
+			sample.push(card.lemma);
+			sampleSeen.add(card.lemma);
 		}
 	}
-	// Words the learner marked as known (E71) count as met wherever "known" is measured.
-	for (const [slug, w] of Object.entries(knownWordStore.read().words)) {
+	const langTag = tag();
+	for (const unit of allUnits()) {
+		if (unit.kind !== "words" || (progress.units[unit.id]?.lessons ?? 0) === 0) continue;
+		for (const lemma of unit.lemmas ?? []) {
+			const matched = lexicon?.byForm.get(fastLower(lemma, langTag)) ?? [];
+			for (const entry of matched) met.add(entry.slug);
+			if (sample.length < SAMPLE_CAP && !sampleSeen.has(lemma)) {
+				sampleSeen.add(lemma);
+				sample.push(lemma);
+			}
+		}
+	}
+	for (const [slug, word] of Object.entries(knownSnapshot.file.words)) {
 		met.add(slug);
-		if (!sample.includes(w.lemma)) sample.push(w.lemma);
+		if (sample.length < SAMPLE_CAP && !sampleSeen.has(word.lemma)) {
+			sampleSeen.add(word.lemma);
+			sample.push(word.lemma);
+		}
 	}
 	const known = new Set(met);
 	const bound = KNOWN_RANK[at];
-	// The common words at the level, slovak.wiki's curated beginner set
-	// (greetings, question words, pronouns) and place names (Bratislava is
-	// not vocabulary to learn) count as known at every level.
 	if (lexicon) {
-		// A corpus-ranked lexicon has no per-class ranks: the level's whole band of commonest words stands in.
 		const oneList = isOneList(lexicon);
 		const wide = oneList ? new Set(frequencyOrder(lexicon).slice(0, LEVEL_VOCAB[at])) : null;
-		for (const e of lexicon.entries)
+		for (const entry of lexicon.entries) {
 			if (
-				(wide ? wide.has(e.slug) : e.rank !== undefined && e.rank <= bound) ||
-				e.origin === "curated" ||
-				e.cat === "Places"
-			)
-				known.add(e.slug);
+				(wide ? wide.has(entry.slug) : entry.rank !== undefined && entry.rank <= bound) ||
+				entry.origin === "curated" ||
+				entry.cat === "Places"
+			) {
+				known.add(entry.slug);
+			}
+		}
 	}
-	// The same credit the Milestones page gives: the word check's estimate, or the level's band through the progress made in it.
 	const expectedWords = level
 		? LEVEL_VOCAB[at]
 		: creditedWords(latestMeasuredVocabulary(goal.vocabulary), at, state.levelProgress);
 	const expected = new Set(met);
 	if (lexicon) {
-		for (const slug of frequencyOrder(lexicon).slice(0, expectedWords)) expected.add(slug);
-		for (const e of lexicon.entries) if (e.origin === "curated" || e.cat === "Places") expected.add(e.slug);
+		const order = frequencyOrder(lexicon);
+		const limit = Math.min(expectedWords, order.length);
+		for (let index = 0; index < limit; index++) expected.add(order[index]!);
+		for (const entry of lexicon.entries) {
+			if (entry.origin === "curated" || entry.cat === "Places") expected.add(entry.slug);
+		}
 	}
-	const all = state.chapters.flatMap((c) => c.units);
+	const all = state.chapters.flatMap((entry) => entry.units);
 	const grammar = all
-		.filter((u) => (u.kind === "drill" || u.kind === "tutor") && (u.status === "done" || u.status === "skipped"))
-		.map((u) => u.title);
-	const practicing = all.filter((u) => u.kind === "drill" && u.status === "started").map((u) => u.title);
-	return {
+		.filter(
+			(unit) =>
+				(unit.kind === "drill" || unit.kind === "tutor") && (unit.status === "done" || unit.status === "skipped"),
+		)
+		.map((unit) => unit.title);
+	const practicing = all.filter((unit) => unit.kind === "drill" && unit.status === "started").map((unit) => unit.title);
+	const result: KnownWords = {
 		level: at,
 		chapter: state.current,
 		chapterTitle: chapter?.title ?? state.current,
@@ -287,12 +407,21 @@ export function knownWords(lexicon: Lexicon | null = loadLexicon(), level?: Cefr
 		known,
 		expected,
 		expectedWords,
-		sample: sample.slice(0, 160),
+		sample,
 		grammar,
 		practicing,
 		purposes: goal.purposes ?? [],
 		note: goal.purposeNote?.trim() || undefined,
 	};
+	knownWordsCache.set(cacheKey, {
+		lexicon,
+		progressGeneration: progressSnapshot.generation,
+		cardsGeneration: cardsSnapshot.generation,
+		knownGeneration: knownSnapshot.generation,
+		wordCheckGeneration: wordCheckSnapshot.generation,
+		result,
+	});
+	return result;
 }
 
 // ─── Glossing ───────────────────────────────────────────────────────────────
@@ -432,28 +561,38 @@ export function resolveWord(
 	known: Set<string>,
 	opts: { stem?: boolean } = {},
 ): LexiconEntry | undefined {
-	const lower = form.toLocaleLowerCase(tag());
+	const langTag = tag();
+	const lower = fastLower(form, langTag);
 	const pick = (list: LexiconEntry[] | undefined) => {
-		if (!list?.length) return undefined;
-		return [...list].sort(
-			(a, b) => Number(known.has(b.slug)) - Number(known.has(a.slug)) || (a.rank ?? 1e9) - (b.rank ?? 1e9),
-		)[0];
+		if (!list || list.length === 0) return undefined;
+		if (list.length === 1) return list[0];
+		let best = list[0]!;
+		let bestKnown = known.has(best.slug) ? 1 : 0;
+		let bestRank = best.rank ?? 1e9;
+		for (let index = 1; index < list.length; index++) {
+			const candidate = list[index]!;
+			const candidateKnown = known.has(candidate.slug) ? 1 : 0;
+			const candidateRank = candidate.rank ?? 1e9;
+			if (candidateKnown > bestKnown || (candidateKnown === bestKnown && candidateRank < bestRank)) {
+				best = candidate;
+				bestKnown = candidateKnown;
+				bestRank = candidateRank;
+			}
+		}
+		return best;
 	};
-	const folded = foldDiacritics(lower);
 	const exact = pick(lexicon.byForm.get(lower));
 	if (exact) return exact;
-	// Without diacritics two words can collide (chýba / chyba): the one
-	// whose own letters match the form furthest wins.
+	const folded = foldDiacritics(lower);
 	const loose = pick(lexicon.byFolded.get(folded));
 	const stemmed = opts.stem === false ? undefined : byStem(lexicon, lower, folded, known);
 	if (loose && stemmed && stemmed !== loose) {
-		const shared = (a: string, b: string) => {
-			let i = 0;
-			while (i < a.length && i < b.length && a[i] === b[i]) i++;
-			return i;
+		const shared = (left: string, right: string) => {
+			let index = 0;
+			while (index < left.length && index < right.length && left[index] === right[index]) index++;
+			return index;
 		};
-		return shared(lower, entryLemma(stemmed).toLocaleLowerCase(tag())) >
-			shared(lower, entryLemma(loose).toLocaleLowerCase(tag()))
+		return shared(lower, fastLower(entryLemma(stemmed), langTag)) > shared(lower, fastLower(entryLemma(loose), langTag))
 			? stemmed
 			: loose;
 	}
@@ -826,18 +965,6 @@ export interface GenerateOptions {
 	topic?: string;
 }
 
-/** The cheap slot (stories are reading input, not teaching), else the
- *  strong one; null when no model is configured. */
-export function storyEngine(): { engine: PiEngine; model: string } | null {
-	const models = readSettings()?.models;
-	const slot = models?.cheap?.model ? models.cheap : models?.strong?.model ? models.strong : null;
-	if (!slot?.model) return null;
-	// Writing a short graded text needs no extended thinking: with the
-	// slot's thinking on, the wait doubled for no better Slovak.
-	const spec = { provider: slot.model.provider, id: slot.model.id, thinkingLevel: "off" as const };
-	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
-}
-
 function stepOf(u: Usage): StoryUsage["steps"][number] {
 	return {
 		inputTokens: u.input,
@@ -871,6 +998,7 @@ async function draft(
 	onPartial?: (text: string) => void,
 	chatId?: string,
 ): Promise<StoryDraft> {
+	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
 	const { text } = await runSubagent([], {
 		role: "researcher",
 		engine,
@@ -1052,7 +1180,7 @@ async function writeStory(opts: GenerateOptions): Promise<StoryRecord> {
 	let engine = opts.engine;
 	let model = opts.model;
 	if (!engine) {
-		const resolved = storyEngine();
+		const resolved = await loadStoryEngine();
 		if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
 		engine = resolved.engine;
 		model ??= resolved.model;
@@ -1172,7 +1300,7 @@ function writtenToday(now: Date): number {
  *  call often: a second call while one runs returns 0. */
 export async function fillShelf(opts: GenerateOptions = {}): Promise<number> {
 	if (writing.shelfRunning) return 0;
-	if (!opts.engine && !storyEngine()) return 0;
+	if (!opts.engine && !hasStoryModel()) return 0;
 	writing.shelfRunning = true;
 	let written = 0;
 	try {
@@ -1250,53 +1378,64 @@ function kickShelf(): void {
 // ─── What to read ───────────────────────────────────────────────────────────
 
 export function library(): LibraryEntry[] {
-	const reads = storyStore.reads();
+	const reads = storyStore.readsSnapshot().entries;
+	const readsByStory = new Map<string, { count: number; last: ReadLogEntry }>();
+	for (const entry of reads) {
+		const existing = readsByStory.get(entry.storyId);
+		if (existing) {
+			existing.count += 1;
+			existing.last = entry;
+		} else {
+			readsByStory.set(entry.storyId, { count: 1, last: entry });
+		}
+	}
 	const sources = readingSourceStore.list();
-	const removedSourceIds = new Set(sources.filter((s) => s.removedAt).map((s) => s.id));
+	const removedSourceIds = new Set(sources.filter((source) => source.removedAt).map((source) => source.id));
 	return storyStore
-		.list()
-		.filter((s) => !s.source || !removedSourceIds.has(s.source.id))
-		.map((s) => {
-			const mine = reads.filter((r) => r.storyId === s.id);
-			const last = mine[mine.length - 1];
+		.listSnapshot()
+		.entries.filter((story) => !story.source || !removedSourceIds.has(story.source.id))
+		.map((story) => {
+			const stats = readsByStory.get(story.id);
 			return {
-				...s,
-				reads: mine.length,
-				...(last ? { lastReadAt: last.at, lastScore: { correct: last.correct, total: last.total } } : {}),
+				...story,
+				reads: stats?.count ?? 0,
+				...(stats
+					? { lastReadAt: stats.last.at, lastScore: { correct: stats.last.correct, total: stats.last.total } }
+					: {}),
 			};
 		});
 }
 
 export function sourceEntries(): SourceEntry[] {
-	const written = new Set(storyStore.list().map((s) => s.id));
-	const read = new Set(storyStore.reads().map((r) => r.storyId));
+	const written = new Set(storyStore.listSnapshot().entries.map((story) => story.id));
+	const read = new Set(storyStore.readsSnapshot().entries.map((entry) => entry.storyId));
 	return readingSourceStore
 		.list()
-		.filter((s) => !s.removedAt)
-		.map((s) => {
-			const partIds = s.sections.map((_, i) => ownStoryId(s.id, i + 1));
+		.filter((source) => !source.removedAt)
+		.map((source) => {
+			const partIds = source.sections.map((_, index) => ownStoryId(source.id, index + 1));
 			const firstUnread = partIds.findIndex((id) => !read.has(id));
 			const nextPart = firstUnread < 0 ? 1 : firstUnread + 1;
 			const nextStoryId = partIds[nextPart - 1]!;
-			const difficulty = s.difficulty ?? "level";
+			const difficulty = source.difficulty ?? "level";
 			return {
-				id: s.id,
-				title: s.title,
-				...(s.url ? { url: s.url } : {}),
-				...(s.site ? { site: s.site } : {}),
-				addedAt: s.addedAt,
+				id: source.id,
+				title: source.title,
+				...(source.url ? { url: source.url } : {}),
+				...(source.site ? { site: source.site } : {}),
+				addedAt: source.addedAt,
 				parts: partIds.length,
 				written: partIds.filter((id) => written.has(id)).length,
 				read: partIds.filter((id) => read.has(id)).length,
 				nextPart,
 				...(written.has(nextStoryId) ? { nextStoryId } : {}),
 				finished: firstUnread < 0,
-				shortened: sourceIsShortened(s.wordCount, partIds.length, s.level, difficulty),
+				shortened: sourceIsShortened(source.wordCount, partIds.length, source.level, difficulty),
 				difficulty,
-				level: s.level,
-				wordCount: s.wordCount,
-				preparing: writing.firstPartsBeingWritten.has(s.id),
-				truncated: s.truncated === true,
+				level: source.level,
+				wordCount: source.wordCount,
+				preparing: writing.firstPartsBeingWritten.has(source.id),
+				truncated: source.truncated === true,
 			};
 		});
 }
@@ -1330,7 +1469,7 @@ export function readingState(tz?: number, now = new Date(), opts: { topUpShelf?:
 	const lib = library();
 	const today = dayKey(now, tz);
 	const readToday = storyStore.reads().filter((r) => r.day === today).length;
-	const canWrite = storyEngine() !== null;
+	const canWrite = hasStoryModel();
 	const pick = pickNext();
 	const sources = sourceEntries();
 	if (canWrite && opts.topUpShelf !== false) {
@@ -1445,9 +1584,9 @@ export function recordRead(input: ReadResultInput, now = new Date()): ReadOutcom
 		xp,
 	};
 	storyStore.appendRead(entry);
-	if (story.source && storyEngine()) {
+	if (story.source && hasStoryModel()) {
 		kickSourceParts(story.source.id, story.source.part + 2);
-	} else if (storyEngine()) {
+	} else if (hasStoryModel()) {
 		kickShelf();
 	}
 	return { xp, correct, total, queued, reread, summary: progressSummary(input.tz, now) };

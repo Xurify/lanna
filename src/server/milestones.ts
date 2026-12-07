@@ -1,11 +1,9 @@
 import { outsideSummaryNow } from "./outside.ts";
 import type { Usage } from "@earendil-works/pi-ai";
-import fs from "node:fs";
-import path from "node:path";
-import { PATHS } from "../../config.ts";
-import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import { activeProfile } from "../../config.ts";
+import { fastLower, loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import { processWide } from "../core/process-wide.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
 import { curriculumState, GUIDED_HOURS, hoursDone, PACE_WINDOW_DAYS, type Cefr } from "../core/curriculum.ts";
 import { allUnits } from "../core/lesson.ts";
 import {
@@ -33,15 +31,18 @@ import { datedSceneView, isIsoDate, type DatedSceneView } from "../core/dated-sc
 import { grammarWord } from "../core/reading.ts";
 import { isWatchItem } from "../core/watch-reps.ts";
 import { dayKey, DEFAULT_REVIEW_SETTINGS, entryLemma, type LexiconEntry } from "../core/review.ts";
-import { readLessonLog } from "../store/corpus.ts";
+import { readLessonLogSnapshot } from "../store/corpus.ts";
 import { milestoneStore, type CustomMilestoneRecord } from "../store/milestones.ts";
+import { outsideStore } from "../store/outside.ts";
 import { defaultGoal, progressStore } from "../store/progress.ts";
 import { reviewStore } from "../store/review.ts";
 import { knownWordStore } from "../store/known-words.ts";
-import { latestMeasuredVocabulary } from "../store/word-check.ts";
+import { videoStore } from "../store/videos.ts";
+import { latestMeasuredVocabulary, wordCheckStore } from "../store/word-check.ts";
 import { DEFAULT_DAYS_PER_WEEK } from "../core/onboarding.ts";
 import { aiMissing, aiStatus, friendlyAiError } from "./ai-status.ts";
-import { frequencyOrder, storyEngine } from "./reading.ts";
+import { frequencyOrder } from "./reading.ts";
+import { loadStoryEngine } from "./story-engine.ts";
 import { activeLanguage } from "./active-language.ts";
 
 // ─── What the learner knows ─────────────────────────────────────────────────
@@ -74,41 +75,54 @@ const INPUT_WORDS_PER_DAY = 5;
 /** Days of history the real rates need before they are shown. */
 const PACE_DAYS = PACE_WINDOW_DAYS;
 
+const milestonesReportCache = processWide(
+	"server.milestones.report",
+	() => new Map<string, { stamp: string; report: MilestonesReport }>(),
+);
+
 export function wordSets(lexicon: Lexicon | null): WordSets {
-	const p = progressStore.read();
-	const goal = p.goal ?? defaultGoal();
-	const state = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
-	// The level is where the map has the learner: placement set its start,
-	// every lesson since has moved it. (It used to pin goal.placedLevel for
-	// good, and to credit the whole band of the level being entered.)
+	const progress = progressStore.readSnapshot().record;
+	const goal = progress.goal ?? defaultGoal();
+	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
 	const placed = !!goal.placedAt;
 	const level: Cefr = state.level;
 	const measured = latestMeasuredVocabulary(goal.vocabulary);
 	const credited = creditedWords(measured, level, state.levelProgress);
 	const met = new Set<string>();
 	let solid = 0;
-	const cards = Object.values(reviewStore.readCards()).filter((c) => !c.suspended);
-	for (const c of cards) {
-		met.add(c.slug);
-		if ((c.memory?.stability ?? 0) >= 7 && c.reps > 0) solid++;
+	for (const card of reviewStore.readCardsSnapshot().list) {
+		if (card.suspended) continue;
+		met.add(card.slug);
+		if ((card.memory?.stability ?? 0) >= 7 && card.reps > 0) solid += 1;
 	}
-	for (const u of allUnits()) {
-		if (u.kind !== "words" || (p.units[u.id]?.lessons ?? 0) === 0) continue;
-		for (const lemma of u.lemmas ?? [])
-			for (const e of lexicon?.byForm.get(lemma.toLocaleLowerCase("sk-SK")) ?? []) met.add(e.slug);
+	for (const unit of allUnits()) {
+		if (unit.kind !== "words" || (progress.units[unit.id]?.lessons ?? 0) === 0) continue;
+		for (const lemma of unit.lemmas ?? []) {
+			for (const entry of lexicon?.byForm.get(fastLower(lemma, "sk-SK")) ?? []) met.add(entry.slug);
+		}
 	}
 	const marked = new Set<string>();
-	for (const slug of knownWordStore.slugs()) if (!met.has(slug)) marked.add(slug);
+	for (const slug of knownWordStore.slugSet()) {
+		if (!met.has(slug)) marked.add(slug);
+	}
 	const assumed = new Set<string>();
-	if (lexicon)
-		for (const slug of frequencyOrder(lexicon).slice(0, credited))
+	if (lexicon) {
+		const order = frequencyOrder(lexicon);
+		const limit = Math.min(credited, order.length);
+		for (let index = 0; index < limit; index++) {
+			const slug = order[index]!;
 			if (!met.has(slug) && !marked.has(slug)) assumed.add(slug);
+		}
+	}
+	const known = new Set<string>(met);
+	for (const slug of marked) known.add(slug);
+	for (const slug of assumed) known.add(slug);
 	return {
 		met,
 		solid,
 		marked,
 		assumed,
-		known: new Set([...met, ...marked, ...assumed]),
+		known,
 		level,
 		levelProgress: state.levelProgress,
 		placed,
@@ -118,146 +132,130 @@ export function wordSets(lexicon: Lexicon | null): WordSets {
 	};
 }
 
-// ─── Speed evidence ─────────────────────────────────────────────────────────
-
-interface WatchLine {
-	at?: string;
-	segments?: number;
-	gotFirst?: number;
-	stats?: Array<{ words?: number; sec?: number; replays?: number; got?: string }>;
-}
-
-function readWatches(): WatchLine[] {
-	try {
-		return fs
-			.readFileSync(path.join(PATHS.media, "watches.jsonl"), "utf-8")
-			.split("\n")
-			.filter(Boolean)
-			.flatMap((l) => {
-				try {
-					return [JSON.parse(l) as WatchLine];
-				} catch {
-					return [];
-				}
-			});
-	} catch {
-		return [];
+function cumulativeHoursByDay(daysMap: Readonly<Record<string, { minutes?: number }>>): (day: string) => number {
+	const sortedDays = Object.keys(daysMap).sort();
+	const prefixMinutes = new Float64Array(sortedDays.length);
+	let running = 0;
+	for (let index = 0; index < sortedDays.length; index++) {
+		running += daysMap[sortedDays[index]!]?.minutes ?? 0;
+		prefixMinutes[index] = running;
 	}
+	return (day: string) => {
+		let low = 0;
+		let high = sortedDays.length - 1;
+		let matchIndex = -1;
+		while (low <= high) {
+			const mid = (low + high) >>> 1;
+			if (sortedDays[mid]! <= day) {
+				matchIndex = mid;
+				low = mid + 1;
+			} else {
+				high = mid - 1;
+			}
+		}
+		return matchIndex >= 0 ? prefixMinutes[matchIndex]! / 60 : 0;
+	};
 }
 
-/** Minutes studied per local day, from the progress ledger. */
-function minutesByDay(): Map<string, number> {
-	const p = progressStore.read();
-	return new Map(Object.entries(p.days).map(([d, r]) => [d, r.minutes ?? 0]));
-}
-
-export function learnerFacts(lexicon: Lexicon | null = loadLexicon(), now = new Date(), tz?: number): LearnerFacts {
-	const p = progressStore.read();
-	const goal = p.goal ?? defaultGoal();
-	const sets = wordSets(lexicon);
-	const state = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
+function buildLearnerFacts(lexicon: Lexicon | null, now: Date, tz: number | undefined, sets: WordSets): LearnerFacts {
+	const progress = progressStore.readSnapshot().record;
+	const goal = progress.goal ?? defaultGoal();
+	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
 	const daysPerWeek = goal.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK;
 
-	// Pace: the last 14 days' minutes.
 	let paceTotal = 0;
 	let paceDays = 0;
-	for (let i = PACE_DAYS - 1; i >= 0; i--) {
-		const m = p.days[dayKey(new Date(now.getTime() - i * 86_400_000), tz)]?.minutes ?? 0;
-		paceTotal += m;
-		if (m > 0) paceDays++;
+	for (let offset = PACE_DAYS - 1; offset >= 0; offset--) {
+		const minutes = progress.days[dayKey(new Date(now.getTime() - offset * 86_400_000), tz)]?.minutes ?? 0;
+		paceTotal += minutes;
+		if (minutes > 0) paceDays += 1;
 	}
-	const hoursLogged = Object.values(p.days).reduce((n, d) => n + (d.minutes ?? 0), 0) / 60;
+	let totalMinutes = 0;
+	for (const dayRecord of Object.values(progress.days)) totalMinutes += dayRecord.minutes ?? 0;
+	const hoursLogged = totalMinutes / 60;
 
-	// Words a day: planned = the deck's setting + the input tasks; real =
-	// cards minted in the last 14 days, once the deck is that old.
-	const newPerDay = reviewStore.readMeta().settings.newPerDay ?? DEFAULT_REVIEW_SETTINGS.newPerDay;
-	const cards = Object.values(reviewStore.readCards());
+	const newPerDay = reviewStore.readMetaSnapshot().meta.settings.newPerDay ?? DEFAULT_REVIEW_SETTINGS.newPerDay;
+	const cards = reviewStore.readCardsSnapshot().list;
 	const since = now.getTime() - PACE_DAYS * 86_400_000;
-	const oldest = cards.reduce((t, c) => Math.min(t, Date.parse(c.createdAt) || t), now.getTime());
-	const minted = cards.filter((c) => (Date.parse(c.createdAt) || 0) >= since).length;
+	let oldest = now.getTime();
+	let minted = 0;
+	for (const card of cards) {
+		const createdAt = Date.parse(card.createdAt);
+		if (createdAt && createdAt < oldest) oldest = createdAt;
+		if (createdAt >= since) minted += 1;
+	}
 	const wordsPerDayReal = now.getTime() - oldest >= PACE_DAYS * 86_400_000 ? minted / PACE_DAYS : null;
 
-	// Listen: every timed rep; a trend point per session at the study
-	// hours the learner had by then.
-	const log = readLessonLog().filter((e) => e.mode === "listen");
-	const minutes = minutesByDay();
-	const days = [...minutes.keys()].sort();
-	const hoursBy = (day: string) => days.filter((d) => d <= day).reduce((n, d) => n + (minutes.get(d) ?? 0), 0) / 60;
+	const listenLog = readLessonLogSnapshot().entries.filter((entry) => entry.mode === "listen");
+	const hoursBy = cumulativeHoursByDay(progress.days);
 	const samples: SpeedSample[] = [];
 	const points: TrendPoint[] = [];
 	const knownSentences = { total: 0, right: 0 };
-	for (const e of log) {
+	for (const entry of listenLog) {
 		const own: SpeedSample[] = [];
-		for (const r of e.reps) {
-			// A typed sentence's answer time is mostly typing, so it is timed by the clip instead, as Watch is:
-			// understood at the clip's own pace when it took one play, at half that pace when it took two.
-			if (r.kind === "dictation") {
-				if (r.heardMs === undefined) continue;
+		for (const rep of entry.reps) {
+			if (rep.kind === "dictation") {
+				if (rep.heardMs === undefined) continue;
 				own.push({
-					words: r.words ?? r.sentence.split(/\s+/).length,
-					ms: r.heardMs * (1 + (r.replays ?? 0)),
-					heardMs: r.heardMs,
-					replays: r.replays,
-					correct: r.verdict !== "wrong",
-					peeked: r.peeked,
-					at: e.at,
+					words: rep.words ?? rep.sentence.split(/\s+/).length,
+					ms: rep.heardMs * (1 + (rep.replays ?? 0)),
+					heardMs: rep.heardMs,
+					replays: rep.replays,
+					correct: rep.verdict !== "wrong",
+					peeked: rep.peeked,
+					at: entry.at,
 				});
 				continue;
 			}
-			if (r.ms === undefined) continue;
+			if (rep.ms === undefined) continue;
 			own.push({
-				words: r.words ?? r.sentence.split(/\s+/).length,
-				ms: r.ms,
-				heardMs: r.heardMs,
-				replays: r.replays,
-				correct: r.verdict === "exact",
-				peeked: r.peeked,
-				at: e.at,
+				words: rep.words ?? rep.sentence.split(/\s+/).length,
+				ms: rep.ms,
+				heardMs: rep.heardMs,
+				replays: rep.replays,
+				correct: rep.verdict === "exact",
+				peeked: rep.peeked,
+				at: entry.at,
 			});
 		}
-		samples.push(...own);
+		for (const sample of own) samples.push(sample);
 		const reading = speedFromSamples(own);
-		if (reading && reading.samples >= 4) points.push({ hours: hoursBy(e.day), wpm: reading.wpm, at: e.at });
+		if (reading && reading.samples >= 4) points.push({ hours: hoursBy(entry.day), wpm: reading.wpm, at: entry.at });
 	}
-	// Known-sentence trust: the Listen log keeps each rep's stretch slugs
-	// only in the queued list, so count sentences whose word was not queued.
-	for (const e of log) {
-		const queued = new Set(e.queued);
-		for (const r of e.reps) {
-			// A watch line is no dictionary sentence, so it is not a known one (src/core/watch-reps.ts).
-			if (queued.has(r.slug) || isWatchItem(r.itemId)) continue;
-			knownSentences.total++;
-			if (r.verdict === "exact") knownSentences.right++;
+	for (const entry of listenLog) {
+		const queued = new Set(entry.queued);
+		for (const rep of entry.reps) {
+			if (queued.has(rep.slug) || isWatchItem(rep.itemId)) continue;
+			knownSentences.total += 1;
+			if (rep.verdict === "exact") knownSentences.right += 1;
 		}
 	}
 	const listenReading = speedFromSamples(samples);
 	const trend = speedTrend(points);
 
-	// Watch: segments understood on the first unaided pass, at the
-	// speaker's own rate; the time of every segment counts, replays too.
-	const watches = readWatches();
+	const watches = videoStore.watchesSnapshot().entries;
 	let watch: LearnerFacts["watch"] = null;
 	if (watches.length) {
 		let segments = 0;
 		let gotFirst = 0;
-		const wsamples: SpeedSample[] = [];
-		for (const w of watches) {
-			segments += w.segments ?? w.stats?.length ?? 0;
-			gotFirst += w.gotFirst ?? w.stats?.filter((s) => s.got === "first").length ?? 0;
-			for (const s of w.stats ?? []) {
-				if (!s.words || !s.sec) continue;
-				const audio = s.sec * 1000;
-				wsamples.push({
-					words: s.words,
-					ms: audio * (1 + (s.replays ?? 0)) * (s.got === "first" ? 1 : s.got === "after" ? 1.5 : 3),
+		const watchSamples: SpeedSample[] = [];
+		for (const watchEntry of watches) {
+			segments += watchEntry.segments ?? watchEntry.stats?.length ?? 0;
+			gotFirst += watchEntry.gotFirst ?? watchEntry.stats?.filter((stat) => stat.got === "first").length ?? 0;
+			for (const stat of watchEntry.stats ?? []) {
+				if (!stat.words || !stat.sec) continue;
+				const audio = stat.sec * 1000;
+				watchSamples.push({
+					words: stat.words,
+					ms: audio * (1 + (stat.replays ?? 0)) * (stat.got === "first" ? 1 : stat.got === "after" ? 1.5 : 3),
 					heardMs: audio,
-					replays: s.replays,
-					correct: s.got === "first" || s.got === "after",
-					at: w.at ?? now.toISOString(),
+					replays: stat.replays,
+					correct: stat.got === "first" || stat.got === "after",
+					at: watchEntry.at ?? now.toISOString(),
 				});
 			}
 		}
-		watch = { videos: watches.length, segments, gotFirst, reading: speedFromSamples(wsamples) };
+		watch = { videos: watches.length, segments, gotFirst, reading: speedFromSamples(watchSamples) };
 	}
 
 	const base: Omit<LearnerFacts, "speed"> = {
@@ -283,7 +281,7 @@ export function learnerFacts(lexicon: Lexicon | null = loadLexicon(), now = new 
 		hoursDone: hoursDone(state),
 		hoursLogged: Math.round(hoursLogged * 10) / 10,
 		listen: {
-			sessions: log.length,
+			sessions: listenLog.length,
 			reading: listenReading,
 			trend: trend ? { slope: trend.slope, points: trend.points } : null,
 			knownSentences,
@@ -294,61 +292,87 @@ export function learnerFacts(lexicon: Lexicon | null = loadLexicon(), now = new 
 	return { ...base, speed: creditedSpeed(base) };
 }
 
-// ─── The report ─────────────────────────────────────────────────────────────
+export function learnerFacts(lexicon: Lexicon | null = loadLexicon(), now = new Date(), tz?: number): LearnerFacts {
+	return buildLearnerFacts(lexicon, now, tz, wordSets(lexicon));
+}
 
 export type { MilestonesReport };
 
 const NEXT_WORDS = 24;
 
 function allMilestones(): MilestoneDef[] {
-	const hidden = new Set(milestoneStore.read().hiddenBuiltins);
-	return [...MILESTONES.filter((m) => !hidden.has(m.id)), ...milestoneStore.active().map((c) => c.def)];
+	const stored = milestoneStore.readSnapshot().file;
+	const hidden = new Set(stored.hiddenBuiltins);
+	return [
+		...MILESTONES.filter((milestone) => !hidden.has(milestone.id)),
+		...milestoneStore.active().map((record) => record.def),
+	];
 }
 
 export function milestonesReport(now = new Date(), tz?: number): MilestonesReport {
+	const profile = activeProfile();
+	const today = dayKey(now, tz ?? now.getTimezoneOffset());
+	const cacheKey = `${profile}|${today}|${tz ?? "local"}`;
+	const stamp = [
+		progressStore.readSnapshot().generation,
+		reviewStore.readCardsSnapshot().generation,
+		reviewStore.readMetaSnapshot().generation,
+		knownWordStore.readSnapshot().generation,
+		wordCheckStore.sessionsSnapshot().generation,
+		readLessonLogSnapshot().generation,
+		videoStore.watchesSnapshot().generation,
+		milestoneStore.readSnapshot().generation,
+		outsideStore.readSnapshot().generation,
+	].join(":");
+	const cached = milestonesReportCache.get(cacheKey);
+	if (cached && cached.stamp === stamp) {
+		return cached.report;
+	}
+
 	const lexicon = loadLexicon();
-	const facts = learnerFacts(lexicon, now, tz);
-	const milestones = allMilestones().map((def) => estimateMilestone(def, facts, { now }));
 	const sets = wordSets(lexicon);
+	const facts = buildLearnerFacts(lexicon, now, tz, sets);
+	const milestones = allMilestones().map((def) => estimateMilestone(def, facts, { now }));
 	const nextWords: NextWord[] = [];
 	if (lexicon) {
 		const order = frequencyOrder(lexicon);
-		for (let i = 0; i < order.length && nextWords.length < NEXT_WORDS; i++) {
-			const slug = order[i]!;
+		for (let index = 0; index < order.length && nextWords.length < NEXT_WORDS; index++) {
+			const slug = order[index]!;
 			if (sets.known.has(slug)) continue;
-			const e = lexicon.bySlug.get(slug) as LexiconEntry | undefined;
-			// Not vocabulary to learn: places, names and their adjectives
-			// (Ježišov), and the grammar words the dictionary happens to hold.
+			const entry = lexicon.bySlug.get(slug) as LexiconEntry | undefined;
 			if (
-				!e ||
-				e.cat === "Places" ||
-				grammarWord(entryLemma(e)) ||
-				entryLemma(e).charAt(0) !== entryLemma(e).charAt(0).toLocaleLowerCase("sk-SK")
-			)
+				!entry ||
+				entry.cat === "Places" ||
+				grammarWord(entryLemma(entry)) ||
+				entryLemma(entry).charAt(0) !== fastLower(entryLemma(entry).charAt(0), "sk-SK")
+			) {
 				continue;
-			nextWords.push({ slug, lemma: entryLemma(e), gloss: e.en, cat: e.cat, rank: i + 1 });
+			}
+			nextWords.push({ slug, lemma: entryLemma(entry), gloss: entry.en, cat: entry.cat, rank: index + 1 });
 		}
 	}
-	const p = progressStore.read();
-	const goal = p.goal ?? defaultGoal();
-	const state = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
+	const progress = progressStore.readSnapshot().record;
+	const goal = progress.goal ?? defaultGoal();
+	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
 	const goals: MilestonesReport["goals"] = {};
-	for (const c of state.chapters)
-		for (const u of c.units)
-			if (u.kind === "goal")
-				goals[u.id] = {
-					title: u.title,
-					done: u.status === "done" || u.status === "skipped",
-					open: u.status === "open" || u.status === "started",
+	for (const chapter of state.chapters) {
+		for (const unit of chapter.units) {
+			if (unit.kind === "goal") {
+				goals[unit.id] = {
+					title: unit.title,
+					done: unit.status === "done" || unit.status === "skipped",
+					open: unit.status === "open" || unit.status === "started",
 				};
-	const today = dayKey(now, tz ?? now.getTimezoneOffset());
-	const storedMilestones = milestoneStore.read();
-	return {
+			}
+		}
+	}
+	const storedMilestones = milestoneStore.readSnapshot().file;
+	const report: MilestonesReport = {
 		facts,
 		milestones,
 		hiddenMilestones: [
-			...MILESTONES.filter((m) => storedMilestones.hiddenBuiltins?.includes(m.id)),
-			...storedMilestones.custom.filter((c) => c.removedAt).map((c) => c.def),
+			...MILESTONES.filter((milestone) => storedMilestones.hiddenBuiltins?.includes(milestone.id)),
+			...storedMilestones.custom.filter((record) => record.removedAt).map((record) => record.def),
 		],
 		nextWords,
 		goals,
@@ -357,6 +381,8 @@ export function milestonesReport(now = new Date(), tz?: number): MilestonesRepor
 		today,
 		scenes: datedSceneViews(milestones, today),
 	};
+	milestonesReportCache.set(cacheKey, { stamp, report });
+	return report;
 }
 
 /** Each dated scene on the list, read against its estimate, by milestone id. */
@@ -431,7 +457,7 @@ export async function addCustomMilestone(
 		return { record: { ...existing, removedAt: undefined }, reused: true };
 	}
 	const now = opts.now ?? new Date();
-	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "faux:faux" } : storyEngine();
+	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "faux:faux" } : await loadStoryEngine();
 	if (!opts.engine) {
 		const status = aiStatus();
 		if (!status.ready) throw new Error(aiMissing(status));
@@ -440,6 +466,7 @@ export async function addCustomMilestone(
 	const usage = { model: resolved.model, steps: [] as ReturnType<typeof stepOf>[] };
 	let answer: string;
 	try {
+		const { runSubagent } = await import("../agent/subagents/pi-run.ts");
 		({ text: answer } = await runSubagent([], {
 			role: "researcher",
 			engine: resolved.engine,

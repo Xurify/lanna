@@ -3,11 +3,13 @@
  * screen (E21). One code at a time, valid for five minutes and five wrong
  * tries. Only the desktop window or a paired device can ask for one.
  */
-import { createPairingCode, formatCode } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { formatCode } from "@/src/server/remote-access";
+import { createPairingCode } from "@/src/server/remote-access-store";
 
 export const dynamic = "force-dynamic";
 
-export async function POST() {
+export const POST = apiRoute(async function POST() {
 	const made = await createPairingCode();
 	if (made === "off") {
 		return Response.json(
@@ -19,4 +21,4 @@ export async function POST() {
 		{ code: formatCode(made.code), expiresAt: made.expiresAt },
 		{ headers: { "Cache-Control": "no-store" } },
 	);
-}
+});

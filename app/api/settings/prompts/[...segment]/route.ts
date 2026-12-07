@@ -25,15 +25,15 @@
  * (PUT /api/settings/agent) — file presence alone is never the override.
  */
 
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { BODY_LIMITS } from "@/src/server/body-limit";
 import {
 	allSegmentPaths,
-	BODY_LIMITS,
-	bodyTooLarge,
 	isValidSegmentPath,
 	promptOverrides,
 	readSettingsRecord,
 	writeSettingsRecord,
-} from "@/src/server";
+} from "@/src/server/route-stores";
 
 export const dynamic = "force-dynamic";
 
@@ -44,27 +44,31 @@ function segmentPathFrom(segments: string[]): string | null {
 	return isValidSegmentPath(joined) ? joined : null;
 }
 
-export async function PUT(request: Request, ctx: { params: Promise<{ segment: string[] }> }) {
-	const oversized = bodyTooLarge(request, BODY_LIMITS.prompt);
-	if (oversized) return oversized;
-	const { segment } = await ctx.params;
-	const path = segmentPathFrom(segment);
-	if (!path) return Response.json({ error: "invalid segment path" }, { status: 400 });
-	const body = (await request.json().catch(() => null)) as { text?: unknown } | null;
-	if (!body || typeof body.text !== "string") {
-		return Response.json({ error: "body must be {text: string}" }, { status: 400 });
-	}
-	if (!new Set(allSegmentPaths()).has(path)) {
-		return Response.json(
-			{ error: `"${path}" is not a current source segment`, supported: allSegmentPaths() },
-			{ status: 400 },
-		);
-	}
-	promptOverrides.writeOverride(path, body.text);
-	return Response.json({ path, text: body.text });
-}
+export const PUT = apiRoute(
+	{ maxBytes: BODY_LIMITS.prompt },
+	async function PUT(request: Request, ctx: { params: Promise<{ segment: string[] }> }) {
+		const { segment } = await ctx.params;
+		const path = segmentPathFrom(segment);
+		if (!path) return Response.json({ error: "invalid segment path" }, { status: 400 });
+		const body = (await readJsonBody(request)) as { text?: unknown } | null;
+		if (!body || typeof body.text !== "string") {
+			return Response.json({ error: "body must be {text: string}" }, { status: 400 });
+		}
+		if (!new Set(allSegmentPaths()).has(path)) {
+			return Response.json(
+				{ error: `"${path}" is not a current source segment`, supported: allSegmentPaths() },
+				{ status: 400 },
+			);
+		}
+		promptOverrides.writeOverride(path, body.text);
+		return Response.json({ path, text: body.text });
+	},
+);
 
-export async function DELETE(_request: Request, ctx: { params: Promise<{ segment: string[] }> }) {
+export const DELETE = apiRoute(async function DELETE(
+	_request: Request,
+	ctx: { params: Promise<{ segment: string[] }> },
+) {
 	const { segment } = await ctx.params;
 	const path = segmentPathFrom(segment);
 	if (!path) return Response.json({ error: "invalid segment path" }, { status: 400 });
@@ -81,4 +85,4 @@ export async function DELETE(_request: Request, ctx: { params: Promise<{ segment
 	// switchCleared tells the caller their on-switch went off WITH the file
 	// (additive; the GET view derives the same truth from record+file).
 	return Response.json({ path, deleted: true, switchCleared: hadSwitch });
-}
+});

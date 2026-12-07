@@ -75,7 +75,6 @@ const { adoptFormerUserData } = require("./former-user-data.cjs");
 const { randomBytes } = require("node:crypto");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
-const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
 
@@ -168,6 +167,7 @@ process.on("uncaughtException", (err) => {
 });
 
 const { choosePort, readPreferredPort } = require("./server-port.cjs");
+const { waitUntilUp } = require("./server-ready.cjs");
 
 /** A free TCP port (listen(0) → the kernel assigns one). The close→spawn
  *  race is theoretical; localhost ports are rarely contended, and a failed
@@ -293,23 +293,6 @@ function startServer(port) {
 			serverProcess = null;
 		});
 		resolve(child);
-	});
-}
-
-/** No "ready" event exists — poll until the server answers (docs-confirmed). */
-function waitUntilUp(url, tries = 150) {
-	return new Promise((resolve, reject) => {
-		const attempt = (n) => {
-			const req = http.get(url, (res) => {
-				res.resume();
-				resolve(res.statusCode !== undefined);
-			});
-			req.on("error", () => {
-				if (n <= 0) reject(new Error(`server never answered on ${url}`));
-				else setTimeout(() => attempt(n - 1), 200);
-			});
-		};
-		attempt(tries);
 	});
 }
 
@@ -736,7 +719,7 @@ async function main() {
 			`data dir: ${DATA_DIR()}${fs.existsSync(AUTH_FILE()) ? " · auth.json: present" : " · auth.json: ABSENT (no BYOK keys yet)"}`,
 		);
 		await startServer(new URL(url).port);
-		await waitUntilUp(url);
+		await waitUntilUp(url, { child: serverProcess });
 		log(`server up: ${url}`);
 	} else {
 		log(`dev mode: ${devUrl}`);

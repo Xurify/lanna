@@ -1,7 +1,7 @@
 /** A failed model call said so a learner can act on it: which provider and model, what went wrong, and where to fix it. */
 
 import { AUTH_PROVIDER_KEYS } from "../core/auth-keys.ts";
-import { piModels } from "../agent/models.ts";
+import { lookupModelName } from "../agent/subscription-credentials-registry.ts";
 import { briefError } from "./tasks.ts";
 
 // Provider SDKs (Anthropic, OpenAI) put the HTTP status and the raw body in Error.message: `401 {"error":{...}}`.
@@ -43,7 +43,7 @@ function parseFailure(line: string): ProviderFailure | null {
 
 function catalogName(provider: string, id: string): string | undefined {
 	try {
-		return piModels().getModel(provider, id)?.name;
+		return lookupModelName(provider, id);
 	} catch {
 		return undefined;
 	}

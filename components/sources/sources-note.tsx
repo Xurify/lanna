@@ -15,6 +15,7 @@ export const FEATURE_SOURCE_COUNTS: Record<string, number> = {
 	read: 14,
 	watch: 10,
 	speak: 5,
+	"speak-freestyle": 9,
 	"ear-gym": 5,
 	"sound-notes": 14,
 	"rhythmic-law": 3,
@@ -28,6 +29,7 @@ export const FEATURE_SOURCE_COUNTS: Record<string, number> = {
 	hours: 4,
 	habit: 15,
 	"where-you-are": 9,
+	"difficulty-ladder": 7,
 };
 
 const SourcesNoteBody = dynamic(

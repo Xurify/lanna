@@ -32,7 +32,7 @@ import { appendLessonLog } from "../store/corpus.ts";
 import { aiMissing, aiStatus } from "./ai-status.ts";
 import { activeLanguage } from "./active-language.ts";
 import { enqueueWords } from "./review.ts";
-import { storyEngine } from "./reading.ts";
+import { storyEngine } from "./story-engine-sync.ts";
 
 const CREATE_CANDIDATES = 24;
 

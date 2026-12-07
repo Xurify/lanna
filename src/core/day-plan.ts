@@ -6,6 +6,7 @@
  */
 
 import type { PlanTask } from "./curriculum.ts";
+import type { ReturnRampView } from "./return-ramp.ts";
 
 export interface DayLanguage {
 	id: string;
@@ -20,6 +21,7 @@ export interface DayLanguage {
 	/** Set up (goal, level): until then its only step is the setup. */
 	setUp: boolean;
 	tasks: PlanTask[];
+	ramp?: ReturnRampView | null;
 }
 
 export interface LanguageDay {

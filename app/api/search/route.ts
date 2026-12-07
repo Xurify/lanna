@@ -9,10 +9,11 @@
  * search API key", or the pinned-engine-key-missing case).
  */
 
-import { searchStatus } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { searchStatus } from "@/src/server/search";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json(searchStatus());
-}
+});
