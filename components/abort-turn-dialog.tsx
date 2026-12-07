@@ -69,12 +69,12 @@ export function AbortTurnBody({
 			aria-modal="true"
 			aria-label={copy.title}
 			data-testid="abort-turn-dialog"
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
+			className="lanna-fade fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
 			// A genuine click on the scrim cancels — the cautious default, like Esc.
 			{...backdropDismiss}
 		>
 			<div
-				className="w-[28rem] max-w-[calc(100vw-2rem)] rounded-xl bg-card p-6 shadow-raise-hi animate-in zoom-in-95 duration-150"
+				className="lanna-dialog-in w-[28rem] max-w-[calc(100vw-2rem)] rounded-xl bg-card p-6 shadow-raise-hi"
 				onClick={(e) => e.stopPropagation()}
 			>
 				<h2 className="text-base font-semibold text-foreground" data-testid="abort-turn-title">

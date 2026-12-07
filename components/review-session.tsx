@@ -386,6 +386,7 @@ function AnsweredHistory({
 					>
 						<ChevronDownIcon
 							className={cn("size-3.5 transition-transform", earlierOpen && "rotate-180")}
+							strokeWidth={1.6}
 							aria-hidden="true"
 						/>
 						Earlier today · {earlierAnswers}
@@ -797,37 +798,39 @@ export function ReviewSession() {
 									</>
 								) : null}
 							</span>
-							<button
-								type="button"
-								onClick={() => setSettingsOpen((o) => !o)}
-								aria-expanded={settingsOpen}
-								aria-controls="review-settings"
-								title="Review settings: answer by typing or choosing, and how many words a blank hides"
-								className={cn(
-									"grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-well hover:text-ink-2 pointer-coarse:size-10",
-									settingsOpen && "bg-well text-ink-2",
+							<div className="relative">
+								<button
+									type="button"
+									onClick={() => setSettingsOpen((o) => !o)}
+									aria-expanded={settingsOpen}
+									aria-controls="review-settings"
+									title="Review settings: answer by typing or choosing, and how many words a blank hides"
+									className={cn(
+										"grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-well hover:text-ink-2 pointer-coarse:size-10",
+										settingsOpen && "bg-well text-ink-2",
+									)}
+									data-testid="review-settings-toggle"
+								>
+									<SlidersHorizontalIcon className="size-4" strokeWidth={1.6} aria-hidden="true" />
+									<span className="sr-only">Review settings</span>
+								</button>
+								{settingsOpen && (
+									<div
+										id="review-settings"
+										role="group"
+										aria-label="Review settings"
+										className="lanna-menu-in absolute right-0 top-full mt-2 w-max origin-top-right rounded-xl bg-card p-4 shadow-[var(--q-raise-hi)]"
+									>
+										<DeckSettings mode={mode} onMode={chooseMode} />
+									</div>
 								)}
-								data-testid="review-settings-toggle"
-							>
-								<SlidersHorizontalIcon className="size-4" aria-hidden="true" />
-								<span className="sr-only">Review settings</span>
-							</button>
+							</div>
 							<SoundControl
 								className="-mr-1.5 flex shrink-0 items-center justify-center transition-colors pointer-coarse:size-10"
 								iconClass="size-4"
 								testid="review-sound"
 							/>
 						</div>
-						{settingsOpen && (
-							<div
-								id="review-settings"
-								role="group"
-								aria-label="Review settings"
-								className="lanna-menu-in absolute right-4 top-full mt-1 origin-top-right rounded-xl bg-card p-4 shadow-[var(--q-raise-hi)] @xl:right-8"
-							>
-								<DeckSettings mode={mode} onMode={chooseMode} />
-							</div>
-						)}
 					</div>
 
 					<div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
@@ -861,10 +864,10 @@ export function ReviewSession() {
 									aria-label="Loading your review deck"
 									data-testid="review-loading"
 								>
-									<div className="h-3 w-24 animate-pulse rounded bg-well-2" />
-									<div className="mt-5 h-10 w-full animate-pulse rounded-lg bg-well-2 @xl:h-12" />
-									<div className="mt-4 h-10 w-2/3 animate-pulse rounded-lg bg-well-2 @xl:h-12" />
-									<div className="mt-5 h-4 w-1/2 animate-pulse rounded bg-well-2" />
+									<div className="h-3 w-24 animate-pulse rounded bg-well-2 motion-reduce:animate-none" />
+									<div className="mt-5 h-10 w-full animate-pulse rounded-lg bg-well-2 motion-reduce:animate-none @xl:h-12" />
+									<div className="mt-4 h-10 w-2/3 animate-pulse rounded-lg bg-well-2 motion-reduce:animate-none @xl:h-12" />
+									<div className="mt-5 h-4 w-1/2 animate-pulse rounded bg-well-2 motion-reduce:animate-none" />
 								</div>
 							)}
 
@@ -896,7 +899,7 @@ export function ReviewSession() {
 												aria-label="Five fewer new words per day"
 												className="disabled:opacity-40"
 											>
-												<MinusIcon className="size-3.5" />
+												<MinusIcon className="size-3.5" strokeWidth={1.6} />
 											</button>
 											<span className="q-num grid w-10 place-items-center text-[13px] font-semibold" aria-live="polite">
 												{newPerDay ?? status.settings.newPerDay}
@@ -908,7 +911,7 @@ export function ReviewSession() {
 												aria-label="Five more new words per day"
 												className="disabled:opacity-40"
 											>
-												<PlusIcon className="size-3.5" />
+												<PlusIcon className="size-3.5" strokeWidth={1.6} />
 											</button>
 										</div>
 									</div>
@@ -971,7 +974,7 @@ export function ReviewSession() {
 												title="Never show this word again"
 												data-testid="review-suspend"
 											>
-												<EyeOffIcon className="size-3.5" aria-hidden="true" />
+												<EyeOffIcon className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
 												Hide this word
 											</button>
 										)}
@@ -1121,6 +1124,7 @@ export function ReviewSession() {
 											>
 												<BookmarkIcon
 													className="size-4"
+													strokeWidth={1.6}
 													fill={savedIds.has(prompt.card.id) ? "currentColor" : "none"}
 													aria-hidden="true"
 												/>
@@ -1175,7 +1179,7 @@ export function ReviewSession() {
 													data-testid="review-verdict"
 												>
 													{verdict === "wrong" ? (
-														<XIcon className="size-4" strokeWidth={2} aria-hidden="true" />
+														<XIcon className="size-4" strokeWidth={1.6} aria-hidden="true" />
 													) : (
 														<QIcon name="check" />
 													)}
@@ -1227,9 +1231,13 @@ export function ReviewSession() {
 														data-testid="review-ask"
 													>
 														{asking ? (
-															<LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
+															<LoaderCircleIcon
+																className="size-3.5 animate-spin"
+																strokeWidth={1.6}
+																aria-hidden="true"
+															/>
 														) : (
-															<MessageCircleQuestionIcon className="size-3.5" aria-hidden="true" />
+															<MessageCircleQuestionIcon className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
 														)}
 														Ask about this sentence
 													</button>
@@ -1274,7 +1282,7 @@ export function ReviewSession() {
 									</ul>
 									<Link
 										href="/write"
-										className="q-btn sec t mt-4 pointer-coarse:min-h-11"
+										className="q-btn sec t mt-4 !pl-4 !pr-3 pointer-coarse:min-h-11"
 										data-testid="review-practice-hardwords"
 									>
 										Write with these words
@@ -1314,6 +1322,7 @@ export function ReviewSession() {
 												<span className="flex items-center gap-2">
 													<LightbulbIcon
 														className="hidden size-3.5 shrink-0 text-ink-3 @2xl:block"
+														strokeWidth={1.6}
 														aria-hidden="true"
 													/>
 													{hint === 0 ? "Show meaning" : hint === 1 ? "Show base form" : "Both hints shown"}
@@ -1407,7 +1416,9 @@ export function ReviewSession() {
 												data-testid="review-continue"
 												className="q-btn primary !h-12 @2xl:ml-auto @2xl:min-w-44"
 											>
-												{saving && <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />}
+												{saving && (
+													<LoaderCircleIcon className="size-4 animate-spin" strokeWidth={1.6} aria-hidden="true" />
+												)}
 												{cap === 1 ? "Continue" : `Continue · ${RATING_LABELS[shownSuggested]}`}
 												<span className="q-kbd pointer-coarse:hidden">
 													<QIcon name="enter" />

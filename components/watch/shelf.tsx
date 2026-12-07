@@ -441,7 +441,7 @@ function UpNext(props: UpNextProps) {
 						<Poster id={id} className="absolute inset-0 aspect-auto h-full" />
 					</a>
 				)}
-				<span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 font-ui text-[11.5px] font-[600] tabular-nums leading-none text-white">
+				<span className="absolute bottom-2 right-2 rounded-sm bg-black/75 px-1.5 py-0.5 font-ui text-[11.5px] font-[600] tabular-nums leading-none text-white">
 					{formatClock(sec)}
 				</span>
 			</div>
@@ -492,7 +492,7 @@ function UpNext(props: UpNextProps) {
 							className={cn(PRIMARY, "h-11 rounded-xl px-6")}
 							data-testid="watch-up-next-start"
 						>
-							<PlayIcon className="size-4 fill-current" />
+							<PlayIcon className="size-4 translate-x-[0.5px] fill-current" />
 							<CapLabel>{isSpotifyId(v.id) ? "Start playing" : "Start watching"}</CapLabel>
 						</button>
 					) : (
@@ -680,7 +680,7 @@ function LibraryPanel({
 								onOpen={() => onOpen(v.id)}
 								badge={
 									v.watches === 0 ? (
-										<span className="rounded-md bg-sun px-1.5 py-0.5 font-ui text-[11.5px] font-[600] leading-none text-sun-ink">
+										<span className="rounded-sm bg-sun px-1.5 py-0.5 font-ui text-[11.5px] font-[600] leading-none text-sun-ink">
 											New
 										</span>
 									) : undefined
@@ -737,7 +737,7 @@ function LibraryPanel({
 											className="q-btn sec t h-8 min-w-0 flex-1 px-3 pointer-coarse:h-11"
 											data-testid="watch-shelf-open"
 										>
-											<PlayIcon className="size-3.5 fill-current" />
+											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />
 											{isSpotifyId(v.id) ? "Play" : "Watch"}
 											{v.watches > 0 ? " again" : ""}
 										</button>

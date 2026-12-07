@@ -56,7 +56,7 @@ test("Slider supports free values between stops with smooth interpolation", () =
 	// Fill bar at 30%
 	assert.match(html, /width:\s*30%/);
 	// Thumb at 30%
-	assert.match(html, /left:\s*30%/);
+	assert.match(html, /translateX\(30%\)/);
 	// No button should have font-semibold since 350 is between stops
 	assert.doesNotMatch(html, /font-semibold text-foreground[^>]*>[^<]*<\/button>/);
 });

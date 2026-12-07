@@ -264,7 +264,7 @@ function SettingsDialogBody({
 			aria-modal="true"
 			aria-label="Settings"
 			data-testid="settings-dialog"
-			className="flex h-[640px] max-h-[85vh] w-[940px] max-w-[92vw] flex-col overflow-hidden rounded-xl bg-card shadow-raise-hi animate-in zoom-in-95 duration-150 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none"
+			className="lanna-dialog-in flex h-[640px] max-h-[85vh] w-[940px] max-w-[92vw] flex-col overflow-hidden rounded-xl bg-card shadow-raise-hi max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none"
 			onClick={(e) => e.stopPropagation()}
 		>
 			<header className="flex h-16 shrink-0 items-center justify-between border-b border-border px-6 max-md:h-14 max-md:px-2">
@@ -401,7 +401,7 @@ function SettingsDialogBody({
 					{error && (
 						<p
 							role="alert"
-							className="m-4 rounded-sm border border-red-500/40 px-3 py-2 text-xs text-red-500"
+							className="m-4 rounded-sm border border-miss/40 px-3 py-2 text-xs text-miss"
 							data-testid="settings-error"
 						>
 							{error}

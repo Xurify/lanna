@@ -68,7 +68,7 @@ export function ToolCallCard({ part }: ArtifactPartProps) {
 				{arg && <span className="truncate">{arg}</span>}
 				<ChevronRight className="size-3 shrink-0 opacity-50 transition-transform group-open:rotate-90" />
 			</summary>
-			<div className="mt-2 space-y-2 rounded-xl border bg-card p-3 text-xs">
+			<div className="mt-2 space-y-2 rounded-xl border bg-card p-3 text-xs group-open:animate-[lanna-card-enter_var(--dur-fast)_var(--ease-out)_both]">
 				{p.input != null && (
 					<div>
 						<div className="mb-1 font-medium text-muted-foreground">Input</div>

@@ -67,7 +67,11 @@ export function SourcesNote({ feature, className }: { feature: string; className
 				<span>
 					Why this works <span className="font-normal">· {sources.length} sources</span>
 				</span>
-				<ChevronDownIcon className={cn("size-4 shrink-0", open && "rotate-180")} strokeWidth={1.6} aria-hidden="true" />
+				<ChevronDownIcon
+					className={cn("size-4 shrink-0 transition-transform duration-150 ease-out", open && "rotate-180")}
+					strokeWidth={1.6}
+					aria-hidden="true"
+				/>
 			</button>
 			{open && (
 				<div id={id} className="mt-2 flex flex-col gap-4 pb-1">

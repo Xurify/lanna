@@ -133,7 +133,7 @@ export function NoteList({
 									<span className="mt-0.5 flex items-center gap-1.5">
 										{hasVideo ? (
 											<PlayIcon
-												className="size-3 shrink-0 fill-current text-teal-2"
+												className="size-3 shrink-0 translate-x-[0.5px] fill-current text-teal-2"
 												strokeWidth={0}
 												aria-label="Has a video"
 											/>
@@ -664,7 +664,7 @@ function LinkCard({
 				)}
 				<span className="mt-0.5 flex min-w-0 items-center gap-1.5 font-ui text-[12.5px] text-ink-3">
 					{link.videoId ? (
-						<PlayIcon className="size-3 shrink-0 fill-current text-teal-2" strokeWidth={0} />
+						<PlayIcon className="size-3 shrink-0 translate-x-[0.5px] fill-current text-teal-2" strokeWidth={0} />
 					) : (
 						<GlobeIcon className="size-3 shrink-0" strokeWidth={1.8} />
 					)}
@@ -679,7 +679,7 @@ function LinkCard({
 					rel="noreferrer"
 					tabIndex={-1}
 					aria-hidden="true"
-					className="relative hidden w-44 shrink-0 bg-well @lg:block"
+					className="relative hidden w-44 shrink-0 bg-well after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_oklch(0_0_0/0.1)] dark:after:shadow-[inset_0_0_0_1px_oklch(1_0_0/0.1)] @lg:block"
 				>
 					{/* eslint-disable-next-line @next/next/no-img-element */}
 					<img
@@ -699,7 +699,7 @@ function LinkCard({
 						onClick={onPlay}
 						className="inline-flex h-7 items-center gap-1 rounded-md bg-background/90 px-2 font-ui text-[12px] font-[600] text-ink-2 hover:text-foreground"
 					>
-						<PlayIcon className="size-3 fill-current" strokeWidth={0} />
+						<PlayIcon className="size-3 translate-x-[0.5px] fill-current" strokeWidth={0} />
 						Play here
 					</button>
 				)}

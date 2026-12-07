@@ -94,7 +94,7 @@ export function MilestoneForm({
 					{hasTarget ? "Remove target date" : "Add a target date (optional)"}
 				</button>
 				{hasTarget && (
-					<div id="milestone-target" className="flex flex-col gap-3 rounded-lg bg-well p-3 sm:p-4">
+					<div id="milestone-target" className="flex flex-col gap-3 rounded-md bg-well p-3 sm:p-4">
 						<h3 className="font-ui text-sm font-semibold text-foreground">When do you want to be ready?</h3>
 						<p className="font-prose text-sm text-muted-foreground">
 							Have something coming up, like lunch with friends? Add its date to check whether your measured pace gets
@@ -124,7 +124,7 @@ export function MilestoneForm({
 				<button
 					type="submit"
 					disabled={!modelReady || adding || text.trim().length < 3 || (hasTarget && !date)}
-					className="q-btn primary min-h-11 w-full sm:w-auto sm:self-start"
+					className="q-btn primary min-h-11 w-full !pl-3 !pr-4 sm:w-auto sm:self-start"
 					data-testid="milestone-submit"
 				>
 					<PlusIcon className="q-ico" />

@@ -130,7 +130,7 @@ export function ConnectionDialog({
 	}, []);
 	return createPortal(
 		<div
-			className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
+			className="lanna-fade fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
 			data-testid={backdropTestid}
 			{...backdropDismiss}
 		>
@@ -142,7 +142,7 @@ export function ConnectionDialog({
 				aria-busy={busy}
 				data-testid={testid}
 				onClick={(event) => event.stopPropagation()}
-				className="mx-4 flex max-h-[85vh] w-full max-w-lg flex-col overflow-y-auto rounded-2xl border bg-card p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+				className="lanna-dialog-in mx-4 flex max-h-[85vh] w-full max-w-lg flex-col overflow-y-auto rounded-2xl border bg-card p-6 shadow-raise-hi"
 			>
 				{children}
 			</div>

@@ -94,7 +94,7 @@ export function Check({
 									disabled={picked !== null}
 									onClick={() => pick(n)}
 									className={cn(
-										"flex items-center gap-4 rounded-lg border bg-card px-5 py-4 text-left font-prose text-xl text-foreground transition-colors hover:shadow-raise-hi disabled:cursor-default",
+										"flex items-center gap-4 rounded-lg border bg-card px-5 py-4 text-left font-prose text-xl text-foreground transition-colors lanna-press pointer-fine:hover:bg-well disabled:pointer-events-none disabled:cursor-default",
 										tone,
 									)}
 									data-testid="read-option"

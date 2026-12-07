@@ -16,7 +16,9 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronDownIcon } from "lucide-react";
 import type { AppearanceSettings } from "@/src/core";
+import { cn } from "@/lib/utils";
 import { MenuShell } from "@/components/menu-shell";
 import { applyTheme, readThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { Hint } from "@/components/ui/hint";
@@ -183,14 +185,18 @@ export function AppearanceSection({
 								aria-expanded={fontMenuOpen}
 								data-testid="font-trigger"
 								onClick={openFontMenu}
-								className="flex h-9 min-w-24 items-center justify-between gap-2 rounded-md bg-card px-2.5 font-ui text-sm text-foreground ring-1 ring-line-2 transition-shadow hover:bg-well focus-visible:ring-2 focus-visible:ring-teal"
+								className="flex h-9 min-w-24 items-center justify-between gap-2 rounded-md bg-card px-2.5 font-ui text-sm text-foreground ring-1 ring-line-2 transition-colors hover:bg-well focus-visible:ring-2 focus-visible:ring-teal"
 							>
 								<span className="min-w-0 flex-1 truncate text-left">
 									{appearance?.fontFamily || DEFAULT_READING_FONT}
 								</span>
-								<span aria-hidden className="text-muted-foreground">
-									▾
-								</span>
+								<ChevronDownIcon
+									aria-hidden
+									className={cn(
+										"size-3.5 shrink-0 text-ink-3 transition-transform duration-150 ease-out",
+										fontMenuOpen && "rotate-180",
+									)}
+								/>
 							</button>
 						);
 						return fontMenuOpen ? (
@@ -206,7 +212,7 @@ export function AppearanceSection({
 							preferredSide="down"
 							anchorTestid="font-trigger"
 							testid="font-menu"
-							menuClass="flex w-[18rem] flex-col gap-0.5 rounded-lg bg-card p-2 text-xs shadow-raise-hi"
+							menuClass="flex w-[18rem] flex-col gap-0.5 rounded-xl bg-card p-2 text-xs shadow-raise-hi"
 						>
 							<FontMenuList
 								families={localFonts === undefined ? undefined : (localFonts ?? [...CURATED_FALLBACK_FONTS])}

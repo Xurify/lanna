@@ -16,7 +16,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDownIcon, ChevronRightIcon, MapIcon } from "lucide-react";
+import { ChevronDownIcon, MapIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ExamRow, UnitRow } from "@/components/curriculum-path";
 import { QCheck } from "@/components/quiet/icon";
@@ -499,13 +499,22 @@ function ChapterCard({
 					</span>
 					<span className="block truncate text-xs text-ink-3">{sub}</span>
 				</span>
-				{open ? (
-					<ChevronDownIcon className="size-4 shrink-0 text-ink-3" strokeWidth={1.6} />
-				) : (
-					<ChevronRightIcon className="size-4 shrink-0 text-ink-3" strokeWidth={1.6} />
-				)}
+				<ChevronDownIcon
+					className={cn("size-4 shrink-0 text-ink-3 transition-transform duration-150 ease-out", !open && "-rotate-90")}
+					strokeWidth={1.6}
+				/>
 			</button>
-			{open && <div className="px-2 pb-2">{children}</div>}
+			<div
+				className={cn(
+					"grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+					open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+				)}
+				inert={!open || undefined}
+			>
+				<div className="overflow-hidden">
+					<div className="px-2 pb-2">{children}</div>
+				</div>
+			</div>
 		</li>
 	);
 }
@@ -520,8 +529,8 @@ function ClimbSkeleton({ compact, view }: { compact: boolean; view: "chapters" |
 				data-testid="climb-loading"
 				className="grid grid-cols-[minmax(0,1fr)] gap-6 @3xl:grid-cols-[19.5rem_minmax(0,1fr)]"
 			>
-				<div className="aspect-[312/392] w-full animate-pulse rounded-xl bg-well" />
-				<div className="h-96 w-full animate-pulse rounded-xl bg-well" />
+				<div className="aspect-[312/392] w-full animate-pulse rounded-xl bg-well motion-reduce:animate-none" />
+				<div className="h-96 w-full animate-pulse rounded-xl bg-well motion-reduce:animate-none" />
 			</div>
 		);
 	}

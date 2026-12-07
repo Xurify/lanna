@@ -91,7 +91,7 @@ function PromptField({ status, onAnswer }: { status: SubscriptionStatus; onAnswe
 				aria-label={prompt.message}
 				data-testid={`subscription-prompt-${status.id}`}
 				onChange={(event) => setValue(event.target.value)}
-				className="h-8 min-w-0 flex-1 rounded-md bg-card px-3 font-ui text-sm text-foreground outline-hidden ring-1 ring-line-2 placeholder:text-ink-4 transition-shadow focus:ring-2 focus:ring-teal"
+				className="h-8 min-w-0 flex-1 rounded-md bg-card px-3 font-ui text-sm text-foreground outline-hidden ring-1 ring-line-2 placeholder:text-ink-4 transition-colors focus:ring-2 focus:ring-teal"
 			/>
 			<Button type="submit" size="xs" disabled={!value.trim()}>
 				Send
@@ -172,14 +172,14 @@ export function SubscriptionsSection() {
 					</ConnectionRow>
 					<SignInSteps status={status} act={act} />
 					{status.error && (
-						<p role="alert" className="text-xs text-red-400">
+						<p role="alert" className="text-xs text-miss">
 							{status.error}
 						</p>
 					)}
 				</div>
 			))}
 			{error && (
-				<p role="alert" className="text-xs text-red-400">
+				<p role="alert" className="text-xs text-miss">
 					{error}
 				</p>
 			)}

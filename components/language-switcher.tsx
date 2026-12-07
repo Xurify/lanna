@@ -55,7 +55,7 @@ export function AddingRow({ task, sheet = false }: { task: FeedTask; sheet?: boo
 		<div
 			className={cn(
 				"flex w-full items-center justify-between gap-2 text-left text-muted-foreground",
-				sheet ? "min-h-12 rounded-xl px-3 py-2.5 text-sm" : "rounded-md px-2.5 py-1.5 text-xs",
+				sheet ? "min-h-12 rounded-md px-3 py-2.5 text-sm" : "rounded-md px-2.5 py-1.5 text-xs",
 			)}
 			data-testid="profile-adding"
 		>
@@ -96,7 +96,7 @@ export function LanguageSheetBody({
 			aria-labelledby="language-sheet-title"
 			data-testid="language-menu"
 			onClick={(event) => event.stopPropagation()}
-			className="flex w-full flex-col rounded-t-2xl border-t border-border bg-card shadow-raise-hi animate-in slide-in-from-bottom-4 duration-150 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+			className="lanna-sheet-in flex w-full flex-col rounded-t-2xl border-t border-border bg-card shadow-raise-hi pb-[max(0.75rem,env(safe-area-inset-bottom))]"
 		>
 			<div className="flex items-center justify-between px-4 pt-3.5 pb-2">
 				<h2 id="language-sheet-title" className="text-[15px] font-semibold text-foreground">
@@ -130,7 +130,7 @@ export function LanguageSheetBody({
 							data-testid={`profile-${entry.id}`}
 							onClick={() => onChoose(entry.id)}
 							className={cn(
-								"flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors disabled:opacity-50",
+								"flex min-h-12 w-full items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left text-sm transition-colors disabled:opacity-50",
 								running ? "bg-accent font-semibold text-foreground" : "text-foreground/90 hover:bg-accent",
 							)}
 						>
@@ -164,7 +164,7 @@ export function LanguageSheetBody({
 					data-testid="add-language-open"
 					disabled={switching !== null}
 					onClick={onOpenAdd}
-					className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+					className="flex min-h-12 w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
 				>
 					<PlusIcon className="size-4 shrink-0" aria-hidden />
 					<CapLabel>Add a language…</CapLabel>
@@ -215,7 +215,7 @@ function LanguageSheet({
 	if (typeof document === "undefined") return null;
 	return createPortal(
 		<div
-			className="fixed inset-0 z-[60] flex items-end bg-black/55 animate-in fade-in duration-100"
+			className="lanna-fade fixed inset-0 z-[60] flex items-end bg-black/55"
 			data-testid="language-sheet-backdrop"
 			{...dismiss}
 		>

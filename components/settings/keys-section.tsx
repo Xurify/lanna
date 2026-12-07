@@ -178,7 +178,7 @@ function KeyTableRow({
 						data-testid={`${testid}-input`}
 						disabled={busy}
 						autoFocus
-						className="h-8.5 min-w-0 flex-1 rounded-lg border border-border/80 bg-background/80 px-2.5 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
+						className="h-8.5 min-w-0 flex-1 rounded-sm border border-border/80 bg-background/80 px-2.5 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
 					/>
 					<button
 						type="button"
@@ -187,7 +187,7 @@ function KeyTableRow({
 						aria-label={`${reveal ? "Hide" : "Show"} ${label} key`}
 						data-testid={`${testid}-reveal`}
 						disabled={busy}
-						className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						{reveal ? "Hide" : "Show"}
 					</button>
@@ -208,7 +208,7 @@ function KeyTableRow({
 						}}
 						disabled={busy}
 						data-testid={`${testid}-cancel`}
-						className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						Cancel
 					</button>
@@ -218,7 +218,7 @@ function KeyTableRow({
 							onClick={() => setConfirmDelete(true)}
 							disabled={busy}
 							data-testid={`${testid}-delete`}
-							className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-miss"
+							className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-miss"
 						>
 							Delete
 						</button>
@@ -399,7 +399,7 @@ function PlainSettingRow({
 					autoComplete="off"
 					spellCheck={false}
 					data-testid={`${testid}-input`}
-					className="h-8.5 w-48 rounded-lg border border-border/80 bg-background/80 px-3 font-mono text-xs max-md:h-10 max-md:w-full text-foreground outline-hidden placeholder:text-ink-4 transition-[color,background-color,border-color,box-shadow] hover:border-border hover:bg-background focus:border-ring focus:ring-1 focus:ring-ring disabled:cursor-default"
+					className="h-8.5 w-48 rounded-sm border border-border/80 bg-background/80 px-3 font-mono text-xs max-md:h-10 max-md:w-full text-foreground outline-hidden placeholder:text-ink-4 transition-[color,background-color,border-color] hover:border-border hover:bg-background focus:border-ring focus:ring-1 focus:ring-ring disabled:cursor-default"
 				/>
 			</div>
 			{error && (
@@ -727,7 +727,7 @@ function AddProviderEditor({
 					aria-label={`${provider.label} key`}
 					data-testid={`key-${provider.id}-input`}
 					autoFocus
-					className="h-8.5 min-w-0 flex-1 rounded-lg border border-border/80 bg-background/80 px-3 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
+					className="h-8.5 min-w-0 flex-1 rounded-sm border border-border/80 bg-background/80 px-3 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
 				/>
 				<Button
 					type="button"
@@ -742,7 +742,7 @@ function AddProviderEditor({
 					type="button"
 					onClick={onCancel}
 					data-testid={`key-${provider.id}-cancel`}
-					className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+					className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				>
 					Cancel
 				</button>

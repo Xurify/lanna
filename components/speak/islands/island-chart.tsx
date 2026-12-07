@@ -240,7 +240,7 @@ export function IslandChart({ data, busy, onOpen, onStart }: IslandViewProps) {
 								className="group absolute flex flex-col items-center rounded-2xl text-ink-2 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 								style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, "--i": i } as CSSProperties}
 							>
-								<span className="block w-full transition-transform duration-300 group-hover:-translate-y-1">
+								<span className="block w-full transition-transform duration-150 pointer-fine:group-hover:-translate-y-1">
 									<IslandGlyph
 										seed={hash(keyOf(i))}
 										r={spot.r}

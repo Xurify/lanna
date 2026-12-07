@@ -3,7 +3,7 @@ import { useIsoLayoutEffect } from "@/components/chat/use-iso-layout-effect";
 
 const MORPH_MS = 120;
 const FADE_MS = 160;
-const EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+const EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
 const HEIGHT_CHANGE_PX = 1;
 
 interface DockMorphInput {
@@ -20,6 +20,7 @@ export function useDockMorph({ shellRef, contentRef, stateKey, expanded, measure
 	useIsoLayoutEffect(() => {
 		if (previousExpanded.current === expanded) return;
 		previousExpanded.current = expanded;
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 		contentRef.current?.animate(
 			[
 				{ opacity: 0, transform: "translateY(6px)" },
@@ -46,7 +47,11 @@ export function useDockMorph({ shellRef, contentRef, stateKey, expanded, measure
 		shell.getAnimations().forEach((animation) => animation.cancel());
 		const height = shell.getBoundingClientRect().height;
 		measureBlock();
-		if (settled && Math.abs(settled.height - height) > HEIGHT_CHANGE_PX) {
+		if (
+			settled &&
+			Math.abs(settled.height - height) > HEIGHT_CHANGE_PX &&
+			!window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		) {
 			shell.animate([{ height: `${settled.height}px` }, { height: `${height}px` }], {
 				duration: MORPH_MS,
 				easing: EASING,

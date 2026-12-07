@@ -30,6 +30,7 @@ import {
 	Volume2Icon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { useActiveTime } from "@/components/use-active-time";
 import { SpeedToggle, speak, stopSpeaking, useActiveLanguage, useVoicing } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
@@ -382,7 +383,8 @@ export function SpeakPlayer({
 	}, [listening]);
 
 	useEffect(() => {
-		listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: reduced ? "auto" : "smooth" });
 	}, [session?.turns.length, sending]);
 
 	useEffect(
@@ -604,7 +606,7 @@ export function SpeakPlayer({
 								aria-pressed={listening}
 								aria-label={listening ? "Stop and send" : "Say your line"}
 								className={cn(
-									"lanna-press relative flex size-16 shrink-0 touch-none select-none items-center justify-center rounded-full text-sun-ink disabled:opacity-60 [-webkit-touch-callout:none]",
+									"lanna-press relative flex size-16 shrink-0 touch-none select-none items-center justify-center rounded-full text-sun-ink transition-colors disabled:opacity-60 [-webkit-touch-callout:none]",
 									listening ? "bg-miss" : "bg-teal hover:bg-teal-2",
 								)}
 								data-testid="speak-mic"
@@ -616,18 +618,20 @@ export function SpeakPlayer({
 							>
 								{listening && (
 									<span
-										className="absolute inset-0 rounded-full bg-miss/40"
+										className="absolute inset-0 rounded-full bg-miss/40 motion-reduce:hidden"
 										style={{ transform: `scale(${1 + level * 0.6})` }}
 										aria-hidden="true"
 									/>
 								)}
-								{hearing ? (
-									<LoaderCircleIcon className="relative size-7 animate-spin" />
-								) : listening ? (
-									<SquareIcon className="relative size-6 fill-current" />
-								) : (
-									<MicIcon className="relative size-7" />
-								)}
+								<IconSwap
+									activeKey={hearing ? "hearing" : listening ? "listening" : "idle"}
+									className="relative"
+									icons={[
+										{ key: "idle", icon: <MicIcon className="size-7" /> },
+										{ key: "listening", icon: <SquareIcon className="size-6 fill-current" /> },
+										{ key: "hearing", icon: <LoaderCircleIcon className="size-7 animate-spin" /> },
+									]}
+								/>
 							</button>
 							<div className="min-w-0 flex-1">
 								{listening ? (
@@ -715,13 +719,19 @@ function Meter({ level }: { level: number }) {
 	const lit = Math.round(level * cells);
 	return (
 		<div className="flex h-6 items-center gap-0.5" aria-label="Microphone level" data-testid="speak-meter">
-			{Array.from({ length: cells }, (_, i) => (
-				<span
-					key={i}
-					className={cn("w-1.5 rounded-sm transition-[height] duration-75", i < lit ? "bg-teal" : "bg-accent")}
-					style={{ height: `${6 + (i < lit ? 14 * Math.min(1, (i + 1) / cells + 0.3) : 0)}px` }}
-				/>
-			))}
+			{Array.from({ length: cells }, (_, index) => {
+				const ratio = index < lit ? 0.3 + 0.7 * Math.min(1, (index + 1) / cells + 0.3) : 0.3;
+				return (
+					<span
+						key={index}
+						className={cn(
+							"h-5 w-1.5 origin-center rounded-sm transition-transform duration-75",
+							index < lit ? "bg-teal" : "bg-accent",
+						)}
+						style={{ transform: `scaleY(${ratio})` }}
+					/>
+				);
+			})}
 		</div>
 	);
 }
@@ -768,7 +778,6 @@ function TutorBubble({
 				className={cn(
 					"rounded-lg rounded-bl-md bg-well px-4 py-3",
 					last && "lanna-rise shadow-[0_0_0_1.5px_var(--q-teal)]",
-					voicing && "speak-voicing",
 				)}
 				data-voicing={voicing || undefined}
 			>
@@ -779,7 +788,13 @@ function TutorBubble({
 						aria-label={voicing ? "Playing" : "Play"}
 						className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-teal-wash text-teal-2 hover:bg-well-2"
 					>
-						{voicing ? <VoiceArcs active className="h-4 w-4" /> : <Volume2Icon className="size-4" strokeWidth={1.6} />}
+						<IconSwap
+							activeKey={voicing ? "playing" : "idle"}
+							icons={[
+								{ key: "idle", icon: <Volume2Icon className="size-4" strokeWidth={1.6} /> },
+								{ key: "playing", icon: <VoiceArcs active className="h-4 w-4" /> },
+							]}
+						/>
 					</button>
 					<p className={cn("font-prose text-foreground", last ? "text-2xl leading-snug" : "text-lg")} lang={lang?.code}>
 						{turn.text}
@@ -959,7 +974,7 @@ function EndScreen({
 									type="button"
 									onClick={() => void speak(k).catch(() => {})}
 									aria-label={`Play: ${k}`}
-									className="flex size-6 items-center justify-center rounded-full text-ink-3 hover:bg-well hover:text-ink-2 pointer-coarse:size-11"
+									className="flex size-6 items-center justify-center rounded-full text-ink-3 hover:bg-well-2 hover:text-ink-2 pointer-coarse:size-11"
 								>
 									<Volume2Icon className="size-3.5" />
 								</button>

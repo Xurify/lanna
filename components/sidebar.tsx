@@ -975,7 +975,7 @@ function SessionsSidebar() {
 
 	return (
 		<>
-			{drawer && <div className="fixed inset-0 z-40 bg-black/50" onClick={closeDrawer} aria-hidden="true" />}
+			{drawer && <div className="lanna-fade fixed inset-0 z-40 bg-black/50" onClick={closeDrawer} aria-hidden="true" />}
 			<aside
 				data-sidebar=""
 				style={{ "--sw": `${width}px` } as React.CSSProperties}
