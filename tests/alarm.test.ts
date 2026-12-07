@@ -172,6 +172,12 @@ describe("wake-up alarm server drill and grading", () => {
 			const payload = alarmDrillFor({ count: 5, tz: 0 });
 			assert.ok(payload.items.length >= 5, `expected at least 5 drill items, got ${payload.items.length}`);
 			assert.equal(payload.languageId, "slovak");
+			assert.equal(payload.items[0]!.languageId, "slovak");
+			assert.ok(payload.languages.slovak);
+
+			const allPayload = alarmDrillFor({ count: 5, tz: 0, languageId: "all" });
+			assert.ok(allPayload.items.length >= 5);
+			assert.ok(allPayload.items.every((item) => Boolean(allPayload.languages[item.languageId])));
 
 			const first = payload.items[0]!;
 			const wrongOutcome = answerAlarmDrillItem({

@@ -38,6 +38,7 @@ export async function POST(request: Request) {
 			{
 				itemId: record.itemId.slice(0, 120),
 				slug: record.slug.slice(0, 120),
+				languageId: boundedString(record.languageId, 40),
 				unit: boundedString(record.unit, 40),
 				verdict: record.verdict as AnswerVerdict,
 				given: boundedString(record.given, 200),

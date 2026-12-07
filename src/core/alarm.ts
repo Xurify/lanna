@@ -20,6 +20,7 @@ const SHORT_DAY_NAMES: Record<AlarmDay, string> = {
 };
 
 export const MAX_ALARMS = 8;
+export const ALL_ALARM_LANGUAGES = "all";
 export const MIN_ALARM_REQUIRED_CORRECT = 3;
 export const MAX_ALARM_REQUIRED_CORRECT = 15;
 export const DEFAULT_ALARM_REQUIRED_CORRECT = 5;

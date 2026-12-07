@@ -14,6 +14,7 @@ import {
 import {
 	ALARM_DISPLAY_DAYS,
 	ALARM_TONES,
+	ALL_ALARM_LANGUAGES,
 	DEFAULT_ALARM_REQUIRED_CORRECT,
 	DEFAULT_ALARM_SETTINGS,
 	formatAlarmCountdown,
@@ -222,6 +223,7 @@ export function AlarmPage() {
 	const languageOptions = useMemo(
 		() => [
 			{ value: "", label: "Active language" },
+			{ value: ALL_ALARM_LANGUAGES, label: "All languages" },
 			...profiles.map((profile) => ({ value: profile.id, label: `${profile.endonym} (${profile.english})` })),
 		],
 		[profiles],
@@ -521,7 +523,12 @@ export function AlarmPage() {
 												<span className="tabular-nums">{alarm.requiredCorrect} right reps</span>
 												<span aria-hidden="true">·</span>
 												<span>{TONE_LABELS[alarm.tone]}</span>
-												{profile && (
+												{alarm.languageId === ALL_ALARM_LANGUAGES ? (
+													<>
+														<span aria-hidden="true">·</span>
+														<span>All languages</span>
+													</>
+												) : profile ? (
 													<>
 														<span aria-hidden="true">·</span>
 														<span className="inline-flex items-center gap-1">
@@ -529,7 +536,7 @@ export function AlarmPage() {
 															<CapLabel>{profile.english}</CapLabel>
 														</span>
 													</>
-												)}
+												) : null}
 											</div>
 										</div>
 

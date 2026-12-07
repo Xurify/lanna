@@ -17,6 +17,7 @@ import {
 	DEFAULT_EMERGENCY_HOLD_SECONDS,
 	DEFAULT_IDLE_RERING_SECONDS,
 	type AnswerVerdict,
+	type LanguageInfo,
 	type Span,
 } from "@/src/core";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,7 @@ import type { ActiveAlarmSession } from "./alarm-bus.ts";
 interface DrillItem {
 	id: string;
 	source: "review" | "blitz";
+	languageId: string;
 	cardId?: string;
 	unit?: string;
 	slug: string;
@@ -52,6 +54,8 @@ interface DrillResponse {
 	languageEndonym: string;
 	languageCode: string;
 	languageTag: string;
+	mixedLanguages: boolean;
+	languages: Record<string, LanguageInfo>;
 	items: DrillItem[];
 	reviewCount: number;
 	blitzCount: number;
@@ -60,6 +64,7 @@ interface DrillResponse {
 interface RecordedBlitzRep {
 	itemId: string;
 	slug: string;
+	languageId: string;
 	unit?: string;
 	verdict: AnswerVerdict;
 	given: string;
@@ -129,6 +134,11 @@ export function AlarmOverlay({
 		if (!drill || drill.items.length === 0) return null;
 		return drill.items[itemIndex % drill.items.length] ?? null;
 	}, [drill, itemIndex]);
+
+	const currentLanguage = useMemo(() => {
+		if (!drill || !currentItem) return null;
+		return drill.languages?.[currentItem.languageId] ?? null;
+	}, [drill, currentItem]);
 
 	const loadDrill = useCallback(async () => {
 		setLoadingDrill(true);
@@ -312,7 +322,7 @@ export function AlarmOverlay({
 					ms: latencyMs,
 					activeMs: latencyMs,
 					tz: timezoneOffset,
-					languageId: drill?.languageId ?? alarm.languageId,
+					languageId: currentItem.languageId || drill?.languageId || alarm.languageId,
 				}),
 			});
 			if (!response.ok) throw new Error("Could not check answer");
@@ -326,6 +336,7 @@ export function AlarmOverlay({
 				blitzRepsRef.current.push({
 					itemId: currentItem.id,
 					slug: currentItem.slug,
+					languageId: currentItem.languageId,
 					unit: currentItem.unit,
 					verdict: outcome.verdict,
 					given: trimmed,
@@ -406,7 +417,12 @@ export function AlarmOverlay({
 			<header className="mx-auto flex w-full max-w-[640px] items-center justify-between gap-3 px-6 pt-6">
 				<div className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-ink-2">
 					<AlarmClockIcon className="size-4 shrink-0 text-teal" aria-hidden="true" />
-					{drill?.languageId && <CountryFlag lang={drill.languageId} className="h-3.5 w-5 shrink-0 rounded-[2px]" />}
+					{(currentItem?.languageId ?? (drill && !drill.mixedLanguages ? drill.languageId : undefined)) && (
+						<CountryFlag
+							lang={currentItem?.languageId ?? drill!.languageId}
+							className="h-3.5 w-5 shrink-0 rounded-[2px]"
+						/>
+					)}
 					<CapLabel className="overflow-x-clip text-ellipsis whitespace-nowrap">
 						{alarm.label || "Wake-up alarm"}
 					</CapLabel>
@@ -493,7 +509,7 @@ export function AlarmOverlay({
 										? "Alarm ringing — type to pause"
 										: showIdleWarning
 											? `Sound resumes in ${idleRemaining} s`
-											: drill?.languageEndonym}
+											: (currentLanguage?.endonym ?? drill?.languageEndonym)}
 								</span>
 							</div>
 							<div className="h-2 w-full overflow-hidden rounded-full bg-well">
@@ -546,7 +562,7 @@ export function AlarmOverlay({
 										<p
 											className="font-prose text-[22px] leading-snug text-foreground"
 											data-testid="alarm-drill-sentence"
-											lang={drill?.languageCode}
+											lang={currentLanguage?.code ?? drill?.languageCode}
 										>
 											{currentItem.pieces.map((piece, index) => (
 												<Fragment key={index}>
@@ -562,7 +578,7 @@ export function AlarmOverlay({
 																	: "border-teal text-teal-2",
 															)}
 														>
-															{feedback ? feedback.expected : answerText.trim() || "____"}
+															{feedback ? feedback.expected : answerText.trim() || "\u00a0"}
 														</span>
 													)}
 												</Fragment>
@@ -578,6 +594,7 @@ export function AlarmOverlay({
 									</div>
 									<PlayButton
 										text={currentItem.sentence}
+										lang={currentLanguage ?? undefined}
 										label="Listen to sentence"
 										className="size-9 shrink-0 rounded-lg border border-border bg-well"
 									/>
@@ -655,7 +672,7 @@ export function AlarmOverlay({
 
 								{drillError && <p className="text-xs text-miss">{drillError}</p>}
 
-								<DiacriticBar variant="keys" />
+								<DiacriticBar variant="keys" language={currentLanguage} />
 							</div>
 						) : null}
 					</div>

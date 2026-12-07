@@ -1,5 +1,14 @@
 import { activeProfile, shownProfiles, withProfile, type LanguageProfile } from "../../config.ts";
-import { compareAnswer, dueCards, isUnitId, type AnswerVerdict, type Span, type UnitId } from "../core/index.ts";
+import {
+	ALL_ALARM_LANGUAGES,
+	compareAnswer,
+	dueCards,
+	isUnitId,
+	type AnswerVerdict,
+	type LanguageInfo,
+	type Span,
+	type UnitId,
+} from "../core/index.ts";
 import { reviewStore } from "../store/review.ts";
 import { activeLanguage } from "./active-language.ts";
 import { blitzFor, recordLesson, recordReviewXp, type RepResult } from "./lesson.ts";
@@ -8,6 +17,7 @@ import { answerReview, blankOf, reviewStatus, spansOf } from "./review.ts";
 export interface AlarmDrillItem {
 	id: string;
 	source: "review" | "blitz";
+	languageId: string;
 	cardId?: string;
 	unit?: UnitId;
 	slug: string;
@@ -29,6 +39,8 @@ export interface AlarmDrillPayload {
 	languageEndonym: string;
 	languageCode: string;
 	languageTag: string;
+	mixedLanguages: boolean;
+	languages: Record<string, LanguageInfo>;
 	items: AlarmDrillItem[];
 	reviewCount: number;
 	blitzCount: number;
@@ -60,6 +72,7 @@ export interface AlarmCompleteInput {
 	blitzReps: readonly {
 		itemId: string;
 		slug: string;
+		languageId?: string;
 		unit?: string;
 		verdict: AnswerVerdict;
 		given?: string;
@@ -78,22 +91,18 @@ export interface AlarmCompleteInput {
 }
 
 function resolveAlarmProfile(languageId?: string): LanguageProfile {
-	if (languageId && shownProfiles().includes(languageId)) {
+	if (languageId && languageId !== ALL_ALARM_LANGUAGES && shownProfiles().includes(languageId)) {
 		return languageId as LanguageProfile;
 	}
 	return activeProfile();
 }
 
-export function alarmDrillFor(options: {
-	count: number;
-	tz?: number;
-	languageId?: string;
-	now?: Date;
-}): AlarmDrillPayload {
-	const profile = resolveAlarmProfile(options.languageId);
-	const now = options.now ?? new Date();
-	const poolSize = Math.min(30, Math.max(options.count * 3, 15));
-
+function collectItemsForProfile(
+	profile: LanguageProfile,
+	poolSize: number,
+	now: Date,
+	tz?: number,
+): { language: LanguageInfo; items: AlarmDrillItem[]; reviewCount: number; blitzCount: number } {
 	return withProfile(profile, () => {
 		const language = activeLanguage();
 		const items: AlarmDrillItem[] = [];
@@ -101,7 +110,7 @@ export function alarmDrillFor(options: {
 		let reviewCount = 0;
 		let blitzCount = 0;
 
-		reviewStatus(now, options.tz, { mint: true });
+		reviewStatus(now, tz, { mint: true });
 		const cardMap = reviewStore.readCards();
 		const allCards = Object.values(cardMap);
 		const due = dueCards(allCards, now);
@@ -114,8 +123,9 @@ export function alarmDrillFor(options: {
 			const blank = blankOf(card, undefined, cardMap);
 			seenSentences.add(card.sentence);
 			items.push({
-				id: `review:${card.id}`,
+				id: `review:${profile}:${card.id}`,
 				source: "review",
+				languageId: profile,
 				cardId: card.id,
 				slug: card.slug,
 				lemma: card.lemma,
@@ -138,8 +148,9 @@ export function alarmDrillFor(options: {
 				if (typeof blitzItem.before !== "string" || typeof blitzItem.after !== "string") continue;
 				seenSentences.add(blitzItem.sentence);
 				items.push({
-					id: `blitz:${blitzItem.id}:${attempt}`,
+					id: `blitz:${profile}:${blitzItem.id}:${attempt}`,
 					source: "blitz",
+					languageId: profile,
 					unit: blitzItem.unit,
 					slug: blitzItem.slug,
 					lemma: blitzItem.lemma,
@@ -156,17 +167,87 @@ export function alarmDrillFor(options: {
 			}
 		}
 
+		return { language, items, reviewCount, blitzCount };
+	});
+}
+
+function interleaveBuckets<T>(buckets: readonly (readonly T[])[], limit: number): T[] {
+	const result: T[] = [];
+	let round = 0;
+	while (result.length < limit) {
+		let added = false;
+		for (const bucket of buckets) {
+			const item = bucket[round];
+			if (item !== undefined) {
+				result.push(item);
+				added = true;
+				if (result.length >= limit) break;
+			}
+		}
+		if (!added) break;
+		round++;
+	}
+	return result;
+}
+
+export function alarmDrillFor(options: {
+	count: number;
+	tz?: number;
+	languageId?: string;
+	now?: Date;
+}): AlarmDrillPayload {
+	const now = options.now ?? new Date();
+	const poolSize = Math.min(30, Math.max(options.count * 3, 15));
+
+	if (options.languageId === ALL_ALARM_LANGUAGES) {
+		const profiles = shownProfiles();
+		const active = activeProfile();
+		const ordered = [active, ...profiles.filter((profile) => profile !== active)];
+		const perProfileCap = Math.max(6, Math.ceil(poolSize / Math.max(1, ordered.length)) + 2);
+		const languages: Record<string, LanguageInfo> = {};
+		const buckets: AlarmDrillItem[][] = [];
+
+		for (const profile of ordered) {
+			const collected = collectItemsForProfile(profile as LanguageProfile, perProfileCap, now, options.tz);
+			if (collected.items.length === 0) continue;
+			languages[profile] = collected.language;
+			buckets.push(collected.items);
+		}
+
+		const items = interleaveBuckets(buckets, poolSize);
+		const firstLanguage = languages[ordered[0]!] ?? Object.values(languages)[0] ?? withProfile(active, activeLanguage);
+		const uniqueLanguageCount = Object.keys(languages).length;
+		const reviewCount = items.filter((item) => item.source === "review").length;
+		const blitzCount = items.length - reviewCount;
+
 		return {
-			languageId: profile,
-			languageName: language.english,
-			languageEndonym: language.endonym,
-			languageCode: language.code,
-			languageTag: language.tag,
+			languageId: uniqueLanguageCount > 1 ? ALL_ALARM_LANGUAGES : (firstLanguage.id ?? active),
+			languageName: uniqueLanguageCount > 1 ? "all languages" : firstLanguage.english,
+			languageEndonym: uniqueLanguageCount > 1 ? "All languages" : firstLanguage.endonym,
+			languageCode: firstLanguage.code,
+			languageTag: firstLanguage.tag,
+			mixedLanguages: uniqueLanguageCount > 1,
+			languages,
 			items,
 			reviewCount,
 			blitzCount,
 		};
-	});
+	}
+
+	const profile = resolveAlarmProfile(options.languageId);
+	const collected = collectItemsForProfile(profile, poolSize, now, options.tz);
+	return {
+		languageId: profile,
+		languageName: collected.language.english,
+		languageEndonym: collected.language.endonym,
+		languageCode: collected.language.code,
+		languageTag: collected.language.tag,
+		mixedLanguages: false,
+		languages: { [profile]: collected.language },
+		items: collected.items,
+		reviewCount: collected.reviewCount,
+		blitzCount: collected.blitzCount,
+	};
 }
 
 export function answerAlarmDrillItem(input: AlarmAnswerInput): AlarmAnswerOutcome {
@@ -209,44 +290,56 @@ export function answerAlarmDrillItem(input: AlarmAnswerInput): AlarmAnswerOutcom
 
 export function completeAlarmDrill(input: AlarmCompleteInput): { recordedBlitzReps: number } {
 	if (input.blitzReps.length === 0) return { recordedBlitzReps: 0 };
-	const profile = resolveAlarmProfile(input.languageId);
 	const now = input.now ?? new Date();
+	const grouped = new Map<LanguageProfile, (typeof input.blitzReps)[number][]>();
 
-	return withProfile(profile, () => {
-		const firstValidUnit = input.blitzReps.find((rep) => isUnitId(rep.unit))?.unit;
-		const unit: UnitId = isUnitId(firstValidUnit) ? firstValidUnit : "words";
-		const reps: RepResult[] = input.blitzReps.map((rep) => ({
-			itemId: rep.itemId,
-			slug: rep.slug,
-			kind: "type",
-			verdict: rep.verdict,
-			first: { given: rep.given ?? "", verdict: rep.verdict },
-			...(rep.latencyMs !== undefined ? { latencyMs: rep.latencyMs } : {}),
-			detail: {
-				unit: rep.unit,
-				lemma: rep.lemma,
-				gloss: rep.gloss,
-				sentence: rep.sentence,
-				translation: rep.translation,
-				answer: rep.answer,
-				given: rep.given,
-				latencyMs: rep.latencyMs,
-			},
-		}));
+	for (const rep of input.blitzReps) {
+		const profile = resolveAlarmProfile(rep.languageId ?? input.languageId);
+		const bucket = grouped.get(profile) ?? [];
+		bucket.push(rep);
+		grouped.set(profile, bucket);
+	}
 
-		recordLesson(
-			{
-				unit,
-				mode: "blitz",
-				reps,
-				ms: input.ms,
-				activeMs: input.activeMs,
-				tz: input.tz,
-				clientId: input.clientId,
-			},
-			now,
-		);
+	let recordedBlitzReps = 0;
+	for (const [profile, groupReps] of grouped.entries()) {
+		const ratio = groupReps.length / input.blitzReps.length;
+		withProfile(profile, () => {
+			const firstValidUnit = groupReps.find((rep) => isUnitId(rep.unit))?.unit;
+			const unit: UnitId = isUnitId(firstValidUnit) ? firstValidUnit : "words";
+			const reps: RepResult[] = groupReps.map((rep) => ({
+				itemId: rep.itemId,
+				slug: rep.slug,
+				kind: "type",
+				verdict: rep.verdict,
+				first: { given: rep.given ?? "", verdict: rep.verdict },
+				...(rep.latencyMs !== undefined ? { latencyMs: rep.latencyMs } : {}),
+				detail: {
+					unit: rep.unit,
+					lemma: rep.lemma,
+					gloss: rep.gloss,
+					sentence: rep.sentence,
+					translation: rep.translation,
+					answer: rep.answer,
+					given: rep.given,
+					latencyMs: rep.latencyMs,
+				},
+			}));
 
-		return { recordedBlitzReps: reps.length };
-	});
+			recordLesson(
+				{
+					unit,
+					mode: "blitz",
+					reps,
+					ms: input.ms !== undefined ? Math.max(1000, Math.round(input.ms * ratio)) : undefined,
+					activeMs: input.activeMs !== undefined ? Math.max(1000, Math.round(input.activeMs * ratio)) : undefined,
+					tz: input.tz,
+					clientId: input.clientId ? `${input.clientId}:${profile}` : undefined,
+				},
+				now,
+			);
+			recordedBlitzReps += reps.length;
+		});
+	}
+
+	return { recordedBlitzReps };
 }
