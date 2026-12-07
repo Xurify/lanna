@@ -21,6 +21,7 @@ import {
 	liveFamily,
 	pickAccent,
 	pressLetter,
+	type LanguageInfo,
 } from "@/src/core";
 import { AccentChoices, AccentKeyboard, accentsOf, type AccentMenu } from "@/components/accent-keyboard";
 import { useHoldAccents } from "@/components/hold-accents";
@@ -139,8 +140,17 @@ function KeyGrid({
 /** `keys`: the lesson's keycap row — real tap targets, no speed toggle and
  *  no fold (the lesson has its own sound control, and the letters are
  *  needed on every typed rep). */
-export function DiacriticBar({ className, variant = "bar" }: { className?: string; variant?: "bar" | "keys" }) {
-	const lang = useActiveLanguage();
+export function DiacriticBar({
+	className,
+	variant = "bar",
+	language,
+}: {
+	className?: string;
+	variant?: "bar" | "keys";
+	language?: LanguageInfo | null;
+}) {
+	const activeLang = useActiveLanguage();
+	const lang = language ?? activeLang;
 	const lastField = useRef<Field | null>(null);
 	const grabbed = useRef<{ field: Field; start: number; end: number } | null>(null);
 	const [open, setOpen] = useState(false);

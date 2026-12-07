@@ -24,7 +24,18 @@
  *     would shadow every settings-page key change until restart.
  */
 
-const { app, BrowserWindow, clipboard, Menu, ipcMain, nativeImage, Notification, session, shell } = require("electron");
+const {
+	app,
+	BrowserWindow,
+	clipboard,
+	Menu,
+	ipcMain,
+	nativeImage,
+	Notification,
+	powerSaveBlocker,
+	session,
+	shell,
+} = require("electron");
 
 /** The window frame in the two themes (the page's --q-bg and --q-ink). Day is the default; the page reports its theme through "lanna:theme". */
 /** Whether the last session ended in Night, kept beside the window state so the window is the right color from its first frame. */
@@ -58,6 +69,7 @@ const { registerStorageIPC } = require("./storage-ipc.cjs");
 const { registerFontsIPC } = require("./fonts-ipc.cjs");
 const { createYouTube, registerYouTubeIPC } = require("./youtube.cjs");
 const { registerNotificationsIPC } = require("./notifications-ipc.cjs");
+const { registerAlarmIPC } = require("./alarm-ipc.cjs");
 const { attachContextMenu } = require("./context-menu.cjs");
 const { adoptFormerUserData } = require("./former-user-data.cjs");
 const { randomBytes } = require("node:crypto");
@@ -792,6 +804,17 @@ async function main() {
 		Notification,
 		icon: nativeImage.createFromPath(TOAST_ICON_FILE),
 	});
+	const alarmIPC = registerAlarmIPC(ipcMain, {
+		trusted: (event) =>
+			trustedAppWindows.has(BrowserWindow.fromWebContents(event.sender)) &&
+			trustedSender(event, new URL(url).origin, BrowserWindow),
+		BrowserWindow,
+		Notification,
+		powerSaveBlocker,
+		app,
+		icon: nativeImage.createFromPath(TOAST_ICON_FILE),
+	});
+	app.on("before-quit", alarmIPC.releaseAwakeBlocker);
 
 	// Sidebar-at-narrow-window (owner, 2026-09-17): the renderer auto-closes
 	// the sidebar below SIDEBAR_AUTOCLOSE (928px); opening it again at that
