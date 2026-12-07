@@ -25,7 +25,7 @@ export function SpeakHome({
 	if (!lead) return null;
 	return (
 		<div className="@container mx-auto w-full max-w-4xl px-5 pt-[5vh] pb-24 @md:px-6">
-			<SpeakHeader title="Speak" back={{ href: "/", label: "Today" }} lead="Four ways to practice talking. Pick one." />
+			<SpeakHeader title="Speak" back={{ href: "/", label: "Today" }} lead="Five ways to practice talking. Pick one." />
 			{initialLadder && (
 				<div id="target-ladder" className="mt-8">
 					<TargetLadder initial={initialLadder} className="mt-0" />
@@ -54,7 +54,7 @@ export function SpeakHome({
 						<lead.Sketch />
 					</span>
 				</Link>
-				<ul className="grid grid-cols-1 gap-6 @xl:grid-cols-3">
+				<ul className="grid grid-cols-1 gap-6 @xl:grid-cols-2">
 					{rest.map((way) => {
 						const note = blockedNote(way, live);
 						return (

@@ -25,6 +25,7 @@
  */
 
 import type { Cefr } from "./curriculum.ts";
+import type { FreestyleLogEntry } from "./freestyle.ts";
 import { rng, shuffle } from "./lesson.ts";
 import { judgeSentence, type ListenLookup } from "./listen.ts";
 import type { PronScore } from "./pronounce.ts";
@@ -192,7 +193,7 @@ export interface FastLogEntry {
 	xp: number;
 }
 
-export type FluencyLogEntry = RereadLogEntry | FastLogEntry;
+export type FluencyLogEntry = RereadLogEntry | FastLogEntry | FreestyleLogEntry;
 
 interface PickKnownOptions {
 	seed: number;
