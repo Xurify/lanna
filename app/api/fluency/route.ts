@@ -7,13 +7,13 @@
  * POST /api/fluency {mode: "fast", reps, ms?, activeMs?, tz?} — a finished round:
  * XP, the day's fluency work, the log line.
  */
-
+import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
+import { fastFor, recordFast, recordReread, rereadFor } from "@/src/server/fluency";
 import { isPronScore, type FastRep } from "@/src/core";
-import { BODY_LIMITS, bodyTooLarge, fastFor, recordFast, recordReread, rereadFor } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
 	const tz = Number(url.searchParams.get("tz"));
 	if (url.searchParams.get("mode") === "reread") {
@@ -21,20 +21,18 @@ export async function GET(req: Request) {
 		return Response.json(
 			rereadFor({
 				id: id && /^[a-z0-9][a-z0-9-]*$/.test(id) ? id : undefined,
-				tz: Number.isFinite(tz) ? tz : undefined,
+				tz: tzOffset(tz),
 			}),
 		);
 	}
 	return Response.json(fastFor());
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as Record<string, unknown> | null;
 	if (!body) return Response.json({ message: "bad request" }, { status: 400 });
 	const tz = Number(body.tz);
-	const tzOk = Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined;
+	const tzOk = tzOffset(tz);
 	const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 	const str = (v: unknown, max = 600) => (typeof v === "string" ? v.slice(0, max) : "");
 	try {
@@ -78,6 +76,6 @@ export async function POST(req: Request) {
 		}
 		return Response.json({ message: "mode must be reread or fast" }, { status: 400 });
 	} catch (err) {
-		return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 400 });
+		return Response.json({ message: publicErrorMessage(err) }, { status: 400 });
 	}
-}
+});

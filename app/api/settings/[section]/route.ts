@@ -28,32 +28,24 @@
  * dynamic segment — Next resolves static routes first, so "prompts" never
  * lands here.
  */
-
-import type { AgentSettings, ChatSettings, ModelsSettings } from "@/src/core";
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import {
-	allSegmentPaths,
-	BODY_LIMITS,
-	bodyTooLarge,
 	clampChatLevel,
 	clampModelsLevels,
-	effectiveSettings,
-	promptOverrides,
-	readSettingsRecord,
-	SETTINGS_SECTIONS,
-	type SettingsBodyResult,
 	validateChatSettings,
 	validateModelsSettings,
-	writeSettingsRecord,
-} from "@/src/server";
+} from "@/src/server/model-catalog";
+import { allSegmentPaths, promptOverrides, readSettingsRecord, writeSettingsRecord } from "@/src/server/route-stores";
+import { SETTINGS_SECTIONS, type SettingsBodyResult } from "@/src/server/settings-body";
+import { effectiveSettings } from "@/src/server/stores";
+import type { AgentSettings, ChatSettings, ModelsSettings } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
 /** One parser, result type erased to the common envelope. */
 type AnySectionParser = (body: unknown) => SettingsBodyResult<unknown>;
 
-export async function PUT(request: Request, ctx: { params: Promise<{ section: string }> }) {
-	const oversized = bodyTooLarge(request, BODY_LIMITS.json);
-	if (oversized) return oversized;
+export const PUT = apiRoute(async function PUT(request: Request, ctx: { params: Promise<{ section: string }> }) {
 	const { section } = await ctx.params;
 	const parser = (SETTINGS_SECTIONS as Record<string, AnySectionParser>)[section];
 	if (!parser) {
@@ -62,7 +54,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 			{ status: 404 },
 		);
 	}
-	const body = await request.json().catch(() => null);
+	const body = await readJsonBody(request);
 	const parsed = parser(body);
 	if (!parsed.ok) {
 		return Response.json({ error: parsed.error }, { status: 400 });
@@ -132,4 +124,4 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 	const next = { ...record, [section]: sectionOut };
 	writeSettingsRecord(next);
 	return Response.json({ settings: next });
-}
+});

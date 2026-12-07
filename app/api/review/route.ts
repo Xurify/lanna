@@ -6,25 +6,20 @@
  * updated card, the XP the answer earned and `status`, the deck as GET returns it.
  */
 
-import { answerReview, BODY_LIMITS, bodyTooLarge, recordReviewXp, reviewStatus, spansOf } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOf } from "@/src/server/api-route";
+import { recordReviewXp } from "@/src/server/lesson";
+import { answerReview, reviewStatus, spansOf } from "@/src/server/review";
 
 export const dynamic = "force-dynamic";
 
-function tzOf(req: Request): number | undefined {
-	const tz = Number(new URL(req.url).searchParams.get("tz"));
-	return Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined;
-}
-
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	// ?peek: counts only — never mints a new card (the sidebar badge).
 	const peek = new URL(req.url).searchParams.get("peek") !== null;
 	return Response.json(reviewStatus(new Date(), tzOf(req), { mint: !peek }));
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		cardId?: unknown;
 		given?: unknown;
 		ms?: unknown;
@@ -65,6 +60,6 @@ export async function POST(req: Request) {
 			}),
 		});
 	} catch (err) {
-		return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 404 });
+		return Response.json({ message: publicErrorMessage(err) }, { status: 404 });
 	}
-}
+});

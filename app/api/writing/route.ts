@@ -1,10 +1,11 @@
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { friendlyAiError } from "@/src/server/ai-status";
+import { redactSecrets } from "@/src/server/keys";
+import { checkWriting } from "@/src/server/writing";
 import { WRITING_TARGETS } from "@/src/core";
-import { BODY_LIMITS, bodyTooLarge, checkWriting, friendlyAiError, redactSecrets } from "@/src/server";
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { slugs?: unknown; text?: unknown } | null;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as { slugs?: unknown; text?: unknown } | null;
 	if (
 		!body ||
 		typeof body.text !== "string" ||
@@ -18,4 +19,4 @@ export async function POST(req: Request) {
 	} catch (error) {
 		return Response.json({ message: redactSecrets(friendlyAiError(error)) }, { status: 400 });
 	}
-}
+});

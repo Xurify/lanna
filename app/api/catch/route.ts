@@ -4,25 +4,21 @@
  * word's verdict, and the whole item with its translations.
  */
 
-import { answerCatch, BODY_LIMITS, bodyTooLarge, nextCatchItem } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
+import { answerCatch, nextCatchItem } from "@/src/server/catch-mistake";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	try {
 		return Response.json(await nextCatchItem());
 	} catch (err) {
-		return Response.json(
-			{ message: err instanceof Error ? err.message : "The item could not be made." },
-			{ status: 500 },
-		);
+		return Response.json({ message: publicErrorMessage(err, "The item could not be made.") }, { status: 500 });
 	}
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		id?: unknown;
 		sentence?: unknown;
 		token?: unknown;
@@ -35,4 +31,4 @@ export async function POST(req: Request) {
 	const out = answerCatch(body.id, { sentence: body.sentence as number, token: body.token as number, typed });
 	if (!out.ok) return Response.json({ message: out.message }, { status: out.status });
 	return Response.json(out.result);
-}
+});

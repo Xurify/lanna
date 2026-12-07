@@ -16,10 +16,11 @@
  * file, and `shadowedByEnv` explains why a saved key is not the live one
  * (env always wins).
  */
-import { keyStatuses, providerKeyList } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { keyStatuses, providerKeyList } from "@/src/server/keys";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json({ keys: keyStatuses(), providers: providerKeyList() });
-}
+});

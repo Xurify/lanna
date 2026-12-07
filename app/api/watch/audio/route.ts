@@ -1,10 +1,11 @@
+import { apiRoute } from "@/src/server/api-route";
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { PATHS } from "@/config";
 import { isDownloadedMediaId, isTikTokId } from "@/src/core";
 
-export function GET(request: Request) {
+export const GET = apiRoute(function GET(request: Request) {
 	const url = new URL(request.url);
 	const id = url.searchParams.get("id")?.trim() ?? "";
 	if (!isDownloadedMediaId(id)) {
@@ -23,7 +24,7 @@ export function GET(request: Request) {
 			headers: {
 				"content-type": "image/jpeg",
 				"content-length": String(buf.byteLength),
-				"cache-control": "public, max-age=86400",
+				"cache-control": "private, max-age=86400",
 			},
 		});
 	}
@@ -59,7 +60,7 @@ export function GET(request: Request) {
 						"content-length": String(length),
 						"content-range": `bytes ${start}-${end}/${total}`,
 						"accept-ranges": "bytes",
-						"cache-control": "public, max-age=86400",
+						"cache-control": "private, max-age=86400",
 					},
 				});
 			}
@@ -73,7 +74,7 @@ export function GET(request: Request) {
 			"content-type": contentType,
 			"content-length": String(buf.byteLength),
 			"accept-ranges": "bytes",
-			"cache-control": "public, max-age=86400",
+			"cache-control": "private, max-age=86400",
 		},
 	});
-}
+});

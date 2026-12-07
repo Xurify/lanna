@@ -6,17 +6,18 @@
  * that would answer, or null, and what to work on lately.
  */
 
-import { assess, BODY_LIMITS, bodyTooLarge, pronounceEngine, pronunciationReport, STT_MAX_BYTES } from "@/src/server";
+import { apiRoute, publicErrorMessage } from "@/src/server/api-route";
+import { BODY_LIMITS } from "@/src/server/body-limit";
+import { assess, pronounceEngine, pronunciationReport } from "@/src/server/pronounce";
+import { STT_MAX_BYTES } from "@/src/server/speak";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json({ engine: pronounceEngine(), report: pronunciationReport() });
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.recording);
-	if (oversized) return oversized;
+export const POST = apiRoute({ maxBytes: BODY_LIMITS.recording }, async function POST(req: Request) {
 	let form: FormData;
 	try {
 		form = await req.formData();
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
 		const score = await assess({ audio: new Uint8Array(await file.arrayBuffer()), reference, heard });
 		return Response.json({ score, engine: pronounceEngine() });
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
+		const message = publicErrorMessage(err);
 		return Response.json({ message }, { status: /No way to score|No speech-to-text key/.test(message) ? 503 : 502 });
 	}
-}
+});

@@ -8,7 +8,13 @@
  * 4. Pulls pending tasks from the daily plan to pair with scheduled focus slots.
  * 5. Returns combined nudges (custom times + smart trend times + evening deadline).
  */
-
+import { apiRoute, tzOf } from "@/src/server/api-route";
+import { shownProfiles } from "@/config";
+import { languageDay } from "@/src/server/day-plan";
+import { dayLogDays } from "@/src/server/daylog";
+import { withProfile } from "@/src/server/language";
+import { progressSummary } from "@/src/server/lesson";
+import { readSettingsRecord } from "@/src/server/route-stores";
 import {
 	analyzeStudyTrends,
 	buildDailyNudges,
@@ -19,14 +25,8 @@ import {
 	type ScheduledNudge,
 	type StudyTrendInsights,
 } from "@/src/core";
-import { dayLogDays, languageDay, progressSummary, readSettingsRecord, shownProfiles, withProfile } from "@/src/server";
 
 export const dynamic = "force-dynamic";
-
-function tzOf(req: Request): number {
-	const tz = Number(new URL(req.url).searchParams.get("tz"));
-	return Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : 0;
-}
 
 export interface ReminderScheduleResponse {
 	settings: NotificationSettings;
@@ -38,8 +38,8 @@ export interface ReminderScheduleResponse {
 	languages?: DayLanguage[];
 }
 
-export async function GET(req: Request) {
-	const tz = tzOf(req);
+export const GET = apiRoute(async function GET(req: Request) {
+	const tz = tzOf(req) ?? 0;
 	const todayIso = new Date(Date.now() - tz * 60_000).toISOString().slice(0, 10);
 
 	// 1. Read stored settings
@@ -84,4 +84,4 @@ export async function GET(req: Request) {
 	};
 
 	return Response.json(response);
-}
+});

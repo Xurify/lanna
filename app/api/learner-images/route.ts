@@ -1,18 +1,16 @@
-import * as fs from "node:fs/promises";
-import * as path from "node:path";
+import { apiRoute } from "@/src/server/api-route";
 import {
-	bodyTooLarge,
 	LEARNER_IMAGE_MAX_BYTES,
 	LearnerImageError,
 	learnerImageDir,
 	saveLearnerImage,
-} from "@/src/server";
+} from "@/src/server/learner-images";
+import * as fs from "node:fs/promises";
+import * as path from "node:path";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, LEARNER_IMAGE_MAX_BYTES + 64 * 1024);
-	if (oversized) return oversized;
+export const POST = apiRoute({ maxBytes: LEARNER_IMAGE_MAX_BYTES + 64 * 1024 }, async function POST(req: Request) {
 	let file: File;
 	try {
 		const form = await req.formData();
@@ -28,9 +26,9 @@ export async function POST(req: Request) {
 		if (err instanceof LearnerImageError) return Response.json({ message: err.message }, { status: 400 });
 		throw err;
 	}
-}
+});
 
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
 	const fileName = url.searchParams.get("file");
 	if (!fileName) return new Response("file is required", { status: 400 });
@@ -50,10 +48,10 @@ export async function GET(req: Request) {
 		return new Response(buf, {
 			headers: {
 				"Content-Type": mime[ext] ?? "application/octet-stream",
-				"Cache-Control": "public, max-age=31536000, immutable",
+				"Cache-Control": "private, max-age=31536000, immutable",
 			},
 		});
 	} catch {
 		return new Response("Not found", { status: 404 });
 	}
-}
+});
