@@ -10,6 +10,7 @@ import { useRef, useState } from "react";
 import { TodayLink } from "@/components/today-link";
 import { usePathname, useRouter } from "next/navigation";
 import { SidebarToggle } from "@/components/sidebar";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { SetupDialog } from "@/components/setup-dialog";
 import { useStrongKeyless, useZeroKeys } from "@/components/setup-cta";
 import { Climb } from "@/components/climb";
@@ -76,8 +77,18 @@ export function CurriculumPage({
 	const [setupOpen, setSetupOpen] = useState(false);
 	const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
 	const [busy, setBusy] = useState(false);
+	const [tutorError, setTutorError] = useState<string | null>(null);
 	const zeroKeys = useZeroKeys();
 	const strongKeyless = useStrongKeyless();
+
+	const runTutor = (run: () => Promise<void>) => {
+		setBusy(true);
+		setTutorError(null);
+		void run().catch(() => {
+			setBusy(false);
+			setTutorError("Could not open the tutor right now.");
+		});
+	};
 
 	const withTutor = (run: () => Promise<void>) => {
 		if (!configured || zeroKeys || strongKeyless) {
@@ -85,8 +96,7 @@ export function CurriculumPage({
 			setSetupOpen(true);
 			return;
 		}
-		setBusy(true);
-		void run().catch(() => setBusy(false));
+		runTutor(run);
 	};
 	const onTutor = (u: UnitState) => {
 		const unit = curriculumUnit(u.id);
@@ -142,6 +152,15 @@ export function CurriculumPage({
 						</button>
 					))}
 				</div>
+				{tutorError && (
+					<p role="alert" className="mt-4 font-prose text-sm text-miss" data-testid="curriculum-tutor-error">
+						{tutorError}{" "}
+						<SettingsLink className="underline underline-offset-2 hover:text-foreground">
+							Check Settings → AI models
+						</SettingsLink>
+						.
+					</p>
+				)}
 				<div className="mt-6" role="tabpanel" id="climb-panel" aria-labelledby={`climb-tab-${view}`}>
 					<Climb
 						view={view}
@@ -166,10 +185,7 @@ export function CurriculumPage({
 					setSetupOpen(false);
 					const run = pending;
 					setPending(null);
-					if (run) {
-						setBusy(true);
-						void run().catch(() => setBusy(false));
-					}
+					if (run) runTutor(run);
 				}}
 			/>
 		</div>

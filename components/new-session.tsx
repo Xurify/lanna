@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { Composer } from "@/components/composer";
+import { DiacriticBar } from "@/components/diacritic-bar";
 import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
 import { useFieldCycle } from "@/components/field-cycle";
 import { SidebarToggle, timeAgo } from "@/components/sidebar";
 import { SetupDialog } from "@/components/setup-dialog";
 import { useStrongKeyless, useZeroKeys, ZeroKeysPill } from "@/components/setup-cta";
+import { useActiveLanguage } from "@/components/speech";
 import { StatsBar } from "@/components/stats-bar";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -29,54 +31,72 @@ import { ChatDraft, type ChatStarterTopic } from "@/components/chat-draft";
 
 const DOCK = "mx-auto w-full max-w-[46rem] px-4";
 
-/** One-tap starting points for an empty draft (they fill the composer). */
-const PRACTICE_IDEAS = [
-	"Verb endings in the present",
-	"Accusative after mám, vidím",
-	"Where? v, na + locative",
-	"Past tense -l, -la, -lo",
-];
+function practiceIdeasFor(language?: string): readonly string[] {
+	if (language === "Slovak") {
+		return [
+			"Verb endings in the present",
+			"Accusative after mám, vidím",
+			"Where? v, na + locative",
+			"Past tense -l, -la, -lo",
+		];
+	}
+	if (language === "Russian") {
+		return [
+			"Verb endings in the present",
+			"Accusative after вижу, знаю",
+			"Where? в, на + prepositional",
+			"Past tense -л, -ла, -ло, -ли",
+		];
+	}
+	if (language === "Estonian") {
+		return [
+			"ma- and da-infinitive",
+			"Partitive object after näen, tahan",
+			"Where? -s (inessive) vs -sse (illative)",
+			"Past tense -si- and negative ei + -nud",
+		];
+	}
+	return [
+		"Verb endings in the present",
+		"Talking about the past",
+		"Asking questions naturally",
+		"Word order in everyday sentences",
+	];
+}
 
-/**
- * The draft's whole behavior as one pure seam: create the session (title =
- * the first message), persist the lifted pre-chat settings, return the push
- * target — /chat/<id>?prompt=<msg> — whose initialPrompt path delivers the
- * message as turn 1. Injected fetch/router so tests pin the contract.
- * Returns null on empty text; rethrows on transport failure (the caller's
- * busy flag resets).
- */
 export async function startDraftSession(
 	text: string,
 	fetchLike: typeof fetch,
 	mode?: "practice" | "chat",
 ): Promise<string | null> {
-	const t = text.trim();
-	if (!t) return null;
-	// THE PICKS RIDE THE CREATE (owner round 10): a practice draft seeded
-	// from the pick bar creates its session WITH the graph context — the
-	// same contract as the home screen's practice send (the marker with
-	// [id] name: statement lines, target validation's truth set).
-	const res = await fetchLike("/api/chats", {
+	const trimmed = text.trim();
+	if (!trimmed) return null;
+	const response = await fetchLike("/api/chats", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(mode ? { title: t, kind: mode } : { title: t }),
+		body: JSON.stringify(mode ? { title: trimmed, kind: mode } : { title: trimmed }),
 	});
-	const { id } = (await res.json()) as { id: string };
-	// No settings PUT on create (per-session models, owner 2026-09-28):
-	// the SERVER stamps the newborn from the strong slot.
-	return `/chat/${id}?prompt=${encodeURIComponent(t)}`;
+	if (!response.ok) {
+		const data = (await response.json().catch(() => ({}))) as { message?: string };
+		throw new Error(data.message || "Could not start the session. Try again.");
+	}
+	const { id } = (await response.json()) as { id: string };
+	return `/chat/${id}?prompt=${encodeURIComponent(trimmed)}`;
 }
 
 async function createChatSession(text: string, fetchLike: typeof fetch): Promise<{ id: string; title: string } | null> {
-	const t = text.trim();
-	if (!t) return null;
-	const res = await fetchLike("/api/chats", {
+	const trimmed = text.trim();
+	if (!trimmed) return null;
+	const response = await fetchLike("/api/chats", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ title: t, kind: "chat" }),
+		body: JSON.stringify({ title: trimmed, kind: "chat" }),
 	});
-	if (!res.ok) throw new Error(`HTTP ${res.status}`);
-	return (await res.json()) as { id: string; title: string };
+	if (!response.ok) {
+		const data = (await response.json().catch(() => ({}))) as { message?: string };
+		throw new Error(data.message || "Could not start the session. Try again.");
+	}
+	return (await response.json()) as { id: string; title: string };
 }
 
 const loadChat = () => import("@/components/chat").then((m) => m.Chat);
@@ -93,18 +113,21 @@ export function DraftShell({
 	onChange,
 	onSend,
 	setupCta,
+	language,
+	error,
 	mode = "practice",
 }: {
 	busy: boolean;
 	text: string;
-	onChange: (v: string) => void;
+	onChange: (value: string) => void;
 	onSend: () => void;
 	mode?: "practice";
-	/** The first-run CTA (fix wave chunk B): the same "Set up your models"
-	 *  affordance home carries, rendered above the draft shell — passed by
-	 *  NewSession, which owns the configured state and the SetupDialog. */
+	language?: string;
+	error?: string | null;
 	setupCta?: ReactNode;
 }) {
+	const activeLanguage = useActiveLanguage();
+	const practiceIdeas = practiceIdeasFor(language || activeLanguage?.english);
 	// Voice dictation (STT wave, 2026-09-17): finals append at the end of the
 	// draft text (via the parent's onChange — the truth lives there); the
 	// strip lives in the stats bar's middle slot.
@@ -179,7 +202,7 @@ export function DraftShell({
 									className="pointer-events-auto mt-3 flex max-w-lg flex-wrap justify-center gap-2"
 									data-testid="draft-suggestions"
 								>
-									{PRACTICE_IDEAS.map((idea) => (
+									{practiceIdeas.map((idea) => (
 										<button
 											key={idea}
 											type="button"
@@ -209,12 +232,16 @@ export function DraftShell({
 										inputRef={composerInputRef}
 										autoFocus
 										onEscape={dictation.active ? dictation.cancel : undefined}
-										// The opening question, same as the graph view's new-session
-										// input (owner refinement round, 2026-09-24) — no lesson has
-										// started yet, so the composer must not read like one is in
-										// flight.
 										placeholder={mode === "practice" ? "What do you want to practice?" : "What do you want to learn?"}
 									/>
+								</div>
+								{error && (
+									<p role="alert" className="mt-2 font-ui text-sm text-miss">
+										{error}
+									</p>
+								)}
+								<div className="mt-1.5">
+									<DiacriticBar />
 								</div>
 								<StatsBar dictationSlot={<DictationBar dictation={dictation} />} turns={[]} />
 							</div>
@@ -271,11 +298,13 @@ export function NewSession({
 	 * landed via setState and may not have re-rendered yet. The send reads
 	 * the mirror; every write keeps it current. */
 	const textRef = useRef("");
-	const applyText = (v: string) => {
-		textRef.current = v;
-		setText(v);
-	};
 	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const applyText = (value: string) => {
+		textRef.current = value;
+		setText(value);
+		setError(null);
+	};
 
 	// First-run gate (model-slots wave, owner 2026-09-20): the send
 	// INTERCEPTS into the setup flow while unconfigured — no defaults for
@@ -310,6 +339,7 @@ export function NewSession({
 			return;
 		}
 		setBusy(true);
+		setError(null);
 		if (mode === "chat") {
 			sendingRef.current = true;
 			void createChatSession(draft, fetch)
@@ -323,7 +353,10 @@ export function NewSession({
 					setStarted({ ...chat, prompt: draft });
 					window.history.replaceState(null, "", `/chat/${chat.id}`);
 				})
-				.catch(() => setBusy(false));
+				.catch((failure: unknown) => {
+					setBusy(false);
+					setError(failure instanceof Error ? failure.message : "Could not start the session. Try again.");
+				});
 			return;
 		}
 		void startDraftSession(draft, fetch, mode)
@@ -331,7 +364,10 @@ export function NewSession({
 				if (target) router.push(target);
 				else setBusy(false);
 			})
-			.catch(() => setBusy(false));
+			.catch((failure: unknown) => {
+				setBusy(false);
+				setError(failure instanceof Error ? failure.message : "Could not start the session. Try again.");
+			});
 	}, [busy, router, configured, zeroKeys, strongKeyless, mode]);
 
 	if (strandedOnChat) return null;
@@ -376,12 +412,22 @@ export function NewSession({
 						onChange={applyText}
 						onSend={send}
 						language={language}
+						error={error}
 						setupCta={setupCta}
 						weakTopics={weakTopics}
-						recent={recent.map((r) => ({ id: r.id, title: r.title, when: timeAgo(r.updatedAt) }))}
+						recent={recent.map((item) => ({ id: item.id, title: item.title, when: timeAgo(item.updatedAt) }))}
 					/>
 				) : (
-					<DraftShell busy={busy} text={text} onChange={applyText} onSend={send} mode={mode} setupCta={setupCta} />
+					<DraftShell
+						busy={busy}
+						text={text}
+						onChange={applyText}
+						onSend={send}
+						mode={mode}
+						language={language}
+						error={error}
+						setupCta={setupCta}
+					/>
 				);
 			})()}
 			{/* First-run setup: the send interception's landing surface — stage

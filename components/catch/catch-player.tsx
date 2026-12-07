@@ -6,7 +6,7 @@
  * an item loads, so nothing below it moves.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { readOrigin } from "@/components/origin";
@@ -31,6 +31,11 @@ export function CatchPlayer() {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [started, setStarted] = useState(false);
+	const inputRef = useRef<HTMLInputElement>(null);
+
+	useEffect(() => {
+		if (tap && !result) inputRef.current?.focus();
+	}, [tap, result]);
 
 	const load = useCallback(async () => {
 		setStarted(true);
@@ -62,19 +67,25 @@ export function CatchPlayer() {
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				if (event.target instanceof HTMLInputElement && tap) {
-					event.preventDefault();
-					setTap(null);
-					return;
-				}
+			if (event.defaultPrevented || event.key !== "Escape") return;
+			if (tap && !result) {
 				event.preventDefault();
-				router.push(readOrigin());
+				setTap(null);
+				return;
 			}
+			event.preventDefault();
+			router.push(readOrigin());
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [router, tap]);
+	}, [router, tap, result]);
+
+	const selectToken = (nextTap: Tap) => {
+		if (tap?.sentence !== nextTap.sentence || tap.token !== nextTap.token) {
+			setTyped("");
+		}
+		setTap(nextTap);
+	};
 
 	async function check() {
 		if (!next?.view || !tap) return;
@@ -84,7 +95,12 @@ export function CatchPlayer() {
 			const res = await fetch("/api/catch", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ id: next.view.id, sentence: tap.sentence, token: tap.token, typed }),
+				body: JSON.stringify({
+					id: next.view.id,
+					sentence: tap.sentence,
+					token: tap.token,
+					typed,
+				}),
 			});
 			const body = (await res.json()) as CatchResult & { message?: string };
 			if (!res.ok) setError(body.message ?? "Your answer wasn't saved.");
@@ -147,7 +163,7 @@ export function CatchPlayer() {
 										tokens={tokens}
 										sentence={sentenceIndex}
 										tap={tap}
-										onTap={setTap}
+										onTap={selectToken}
 										disabled={busy}
 										lang={langCode}
 									/>
@@ -163,6 +179,7 @@ export function CatchPlayer() {
 								>
 									<div className="flex flex-col gap-3 sm:flex-row">
 										<input
+											ref={inputRef}
 											value={typed}
 											onChange={(event) => setTyped(event.target.value)}
 											aria-label="The word that belongs there"
@@ -187,7 +204,11 @@ export function CatchPlayer() {
 							) : (
 								<p className="font-ui text-sm text-muted-foreground">Tap the wrong word.</p>
 							)}
-							{error && <p className="font-ui text-sm text-miss">{error}</p>}
+							{error && (
+								<p role="alert" className="font-ui text-sm text-miss">
+									{error}
+								</p>
+							)}
 						</div>
 					)}
 

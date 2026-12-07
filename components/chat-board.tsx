@@ -29,16 +29,21 @@ function replyTexts(messages: readonly LannaViewMessage[]): string[] {
 export function useDrill(messages: readonly LannaViewMessage[], title: string) {
 	const router = useRouter();
 	const [opening, setOpening] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 	const score = useMemo(() => chatScore(messages), [messages]);
 	const drill = () => {
 		const topic = score.misses.length > 0 ? score.misses.join(", ") : title;
+		setError(null);
 		setOpening(true);
 		void startDraftSession(`Drill: ${topic}`, fetch, "practice")
 			.then((target) => (target ? router.push(target) : setOpening(false)))
-			.catch(() => setOpening(false));
+			.catch((failure: unknown) => {
+				setOpening(false);
+				setError(failure instanceof Error ? failure.message : "Could not start the drill. Try again.");
+			});
 	};
 	const label = opening ? "Opening…" : score.misses.length > 0 ? "Drill what I missed" : "Drill this";
-	return { score, drill, opening, label };
+	return { score, drill, opening, label, error };
 }
 
 export function ChatBoard({
@@ -48,7 +53,7 @@ export function ChatBoard({
 	messages: readonly LannaViewMessage[];
 	drill: ReturnType<typeof useDrill>;
 }) {
-	const { score, drill, opening, label } = drillState;
+	const { score, drill, opening, label, error } = drillState;
 	const replies = useMemo(() => replyTexts(messages), [messages]);
 	const drawing = useMemo(() => latestDrawing(replies), [replies]);
 	const phrases = useMemo(() => boardPhrases(replies), [replies]);
@@ -79,6 +84,11 @@ export function ChatBoard({
 			>
 				{label}
 			</button>
+			{error && (
+				<p role="alert" className="mt-1.5 text-xs text-miss">
+					{error}
+				</p>
+			)}
 
 			<h2 className="mt-8 font-ui text-xs font-semibold text-muted-foreground">On the board</h2>
 			{drawing ? (

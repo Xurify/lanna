@@ -47,6 +47,7 @@ import {
 	endEnterBlocked,
 	EnterHint,
 	NotSaved,
+	onFocusedControl,
 	OptionTile,
 	PracticeCard,
 	PracticeTime,
@@ -58,6 +59,7 @@ import {
 	VerdictDisc,
 } from "@/components/task-frame";
 import { startTutorChat, whyPrompt } from "@/components/lesson/tutor";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { GrammarExplain } from "@/components/lesson/grammar-explain";
 import { TaskGrid } from "@/components/lesson/task-grid";
 import { Bridges, BridgesContext } from "@/components/lesson/bridges";
@@ -208,6 +210,8 @@ export function LessonPlayer({
 	// question never swaps for another one after load.
 	const [plan, setPlan] = useState<LessonPlan | null>(initialPlan);
 	const [error, setError] = useState<string | null>(null);
+	const [askingTutor, setAskingTutor] = useState(false);
+	const [tutorError, setTutorError] = useState<string | null>(null);
 	const [index, setIndex] = useState(0);
 	const [reps, setReps] = useState<Rep[]>([]);
 	const [current, setCurrent] = useState<Rep | null>(null);
@@ -358,6 +362,8 @@ export function LessonPlayer({
 		const seq = ++loadSeq.current;
 		setPlan(null);
 		setError(null);
+		setAskingTutor(false);
+		setTutorError(null);
 		setIndex(0);
 		setReps([]);
 		setCurrent(null);
@@ -376,30 +382,36 @@ export function LessonPlayer({
 		setFirstTry(null);
 		setHelp([]);
 		finishing.current = false;
+		const loadFailureMessage = "Could not load this lesson right now. Check your connection and try again.";
 		try {
-			const res = await fetch(
+			const response = await fetch(
 				mode === "blitz"
 					? "/api/lesson?mode=blitz"
 					: focus
 						? `/api/lesson?mode=${focus}`
 						: `/api/lesson?unit=${unit}${gender ? `&gender=${gender}` : ""}`,
 			);
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const next = (await res.json()) as LessonPlan;
+			if (!response.ok) {
+				if (seq === loadSeq.current) setError(loadFailureMessage);
+				return;
+			}
+			const next = (await response.json()) as LessonPlan;
 			if (seq !== loadSeq.current) return;
-			if (next.items.length === 0)
-				throw new Error(
+			if (next.items.length === 0) {
+				setError(
 					focus === "mixups"
 						? "No mix-ups on record yet. When you give one word for another, the pair shows up here."
 						: focus === "personal"
 							? "No plan practice yet. Write your guide on Mistakes, and its practice shows up here."
 							: "There are no sentences for this unit yet.",
 				);
+				return;
+			}
 			setPlan(next);
 			startedAt.current = Date.now();
 			activeTime.restart();
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch {
+			if (seq === loadSeq.current) setError(loadFailureMessage);
 		}
 	}, [mode, unit, gender, focus, activeTime]);
 
@@ -589,6 +601,8 @@ export function LessonPlayer({
 		setMiss(null);
 		setFirstTry(null);
 		setHelp([]);
+		setAskingTutor(false);
+		setTutorError(null);
 		// A miss comes back once at the end, typed (successive relearning:
 		// a retrieval that succeeds after a failure is what fixes the form).
 		let nextTotal = total;
@@ -627,7 +641,9 @@ export function LessonPlayer({
 	};
 
 	const why = async () => {
-		if (!current) return;
+		if (!current || askingTutor) return;
+		setAskingTutor(true);
+		setTutorError(null);
 		try {
 			// The same sentence asked before reopens that chat (data/profiles/
 			// <language>/lessons/why-index.json) instead of paying for a new one.
@@ -647,7 +663,8 @@ export function LessonPlayer({
 				},
 			});
 		} catch {
-			setError("Couldn't open the tutor. Check Settings → AI models.");
+			setTutorError("Could not open the tutor.");
+			setAskingTutor(false);
 		}
 	};
 
@@ -659,13 +676,13 @@ export function LessonPlayer({
 
 	// Enter continues from the feedback sheet; Escape leaves.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
 				askLeave();
 				return;
 			}
-			if (mode === "lesson" && current && e.key === "Enter") {
-				e.preventDefault();
+			if (mode === "lesson" && current && event.key === "Enter" && !onFocusedControl(event)) {
+				event.preventDefault();
 				advance();
 			}
 		};
@@ -920,6 +937,8 @@ export function LessonPlayer({
 						tag={tag}
 						onContinue={advance}
 						onAskTutor={() => void why()}
+						askingTutor={askingTutor}
+						tutorError={tutorError}
 						last={index + 1 >= total}
 						comesBack={comesBack}
 						examples={examples}
@@ -1929,6 +1948,8 @@ function FeedbackSheet({
 	tag,
 	onContinue,
 	onAskTutor,
+	askingTutor,
+	tutorError,
 	last,
 	comesBack,
 	examples,
@@ -1937,6 +1958,8 @@ function FeedbackSheet({
 	tag: string;
 	onContinue: () => void;
 	onAskTutor: () => void;
+	askingTutor: boolean;
+	tutorError: string | null;
 	last: boolean;
 	comesBack: boolean;
 	examples: LessonItem[];
@@ -2201,14 +2224,28 @@ function FeedbackSheet({
 										</>
 									)}
 									<dt className={WHY_LABEL} />
-									<dd>
+									<dd className="flex flex-col items-start gap-1.5">
 										<button
 											type="button"
 											onClick={onAskTutor}
-											className="font-ui text-[13px] font-[550] text-ink-3 underline decoration-[var(--q-line-2)] underline-offset-[3px] hover:text-ink-2"
+											disabled={askingTutor}
+											data-testid="lesson-ask-tutor"
+											className="inline-flex items-center gap-1.5 font-ui text-[13px] font-[550] text-ink-3 underline decoration-[var(--q-line-2)] underline-offset-[3px] hover:text-ink-2 disabled:opacity-60"
 										>
-											Still unsure? Ask the tutor (opens a chat)
+											{askingTutor && <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />}
+											<CapLabel>
+												{askingTutor ? "Opening the tutor…" : "Still unsure? Ask the tutor (opens a chat)"}
+											</CapLabel>
 										</button>
+										{tutorError && (
+											<p className="font-prose text-[13px] text-miss" role="alert" data-testid="lesson-tutor-error">
+												{tutorError}{" "}
+												<SettingsLink className="underline underline-offset-2 hover:text-foreground">
+													Check Settings → AI models
+												</SettingsLink>
+												.
+											</p>
+										)}
 									</dd>
 								</dl>
 							</div>

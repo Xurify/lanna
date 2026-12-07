@@ -18,8 +18,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { TodayLink } from "@/components/today-link";
 import { useRouter } from "next/navigation";
-import { FlagIcon, LoaderCircleIcon } from "lucide-react";
+import { CheckIcon, FlagIcon, LoaderCircleIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CapLabel } from "@/components/ui/cap-label";
 import { SidebarToggle } from "@/components/sidebar";
 import { HoursSheet } from "@/components/hours-sheet";
 import { Slider } from "@/components/ui/slider";
@@ -96,8 +97,17 @@ export function PlanPage({
 	const savedDays = goal.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK;
 	const [minutes, setMinutes] = useState(savedMinutes);
 	const [days, setDays] = useState(savedDays);
-	const [saving, setSaving] = useState<"idle" | "saving" | "error">("idle");
+	const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
 	const [hoursOpen, setHoursOpen] = useState(false);
+
+	const updateMinutes = (nextMinutes: number) => {
+		setMinutes(nextMinutes);
+		setSaving("idle");
+	};
+	const updateDays = (nextDays: number) => {
+		setDays(nextDays);
+		setSaving("idle");
+	};
 
 	const facts = report?.facts ?? null;
 	const now = useMemo(() => new Date(report?.generatedAt ?? Date.now()), [report]);
@@ -131,13 +141,13 @@ export function PlanPage({
 	const save = async () => {
 		setSaving("saving");
 		try {
-			const res = await fetch(`/api/progress?tz=${new Date().getTimezoneOffset()}`, {
+			const response = await fetch(`/api/progress?tz=${new Date().getTimezoneOffset()}`, {
 				method: "PUT",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ goal: { minutesPerDay: minutes, daysPerWeek: days } }),
 			});
-			if (!res.ok) throw new Error(String(res.status));
-			setSaving("idle");
+			if (!response.ok) throw new Error(String(response.status));
+			setSaving("saved");
 			router.refresh();
 		} catch {
 			setSaving("error");
@@ -235,7 +245,7 @@ export function PlanPage({
 							min={5}
 							max={maxMinutes}
 							step={5}
-							onChange={setMinutes}
+							onChange={updateMinutes}
 							label="Minutes a day"
 							valueText={clock(minutes)}
 							ticks={[15, 30, 45, 60, 90, 120, 180, 240]}
@@ -248,7 +258,7 @@ export function PlanPage({
 							min={1}
 							max={7}
 							step={1}
-							onChange={setDays}
+							onChange={updateDays}
 							label="Days a week"
 							valueText={`${days} ${days === 1 ? "day" : "days"}`}
 							ticks
@@ -265,29 +275,42 @@ export function PlanPage({
 									: "At your real pace: no date yet."
 								: `At your real pace: not enough data yet (${facts?.paceDays ?? 0} of the ${MIN_PACE_DAYS} study days it needs, out of the last ${PACE_WINDOW_DAYS}).`}
 						</p>
-						{dirty && (
-							<div className="flex items-center gap-2">
-								<button
-									type="button"
-									onClick={() => {
-										setMinutes(savedMinutes);
-										setDays(savedDays);
-									}}
-									className="text-xs font-semibold text-ink-3 underline underline-offset-2 hover:text-ink-2"
-								>
-									Reset
-								</button>
-								<button
-									type="button"
-									onClick={() => void save()}
-									disabled={saving === "saving"}
-									className="q-btn primary"
-									data-testid="plan-save"
-								>
-									{saving === "saving" && <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />}
-									Make this my plan
-								</button>
-							</div>
+						{saving === "saved" ? (
+							<p
+								className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-2"
+								role="status"
+								aria-live="polite"
+								data-testid="plan-saved"
+							>
+								<CheckIcon className="size-3.5" aria-hidden="true" />
+								<CapLabel>Saved</CapLabel>
+							</p>
+						) : (
+							dirty && (
+								<div className="flex items-center gap-2">
+									<button
+										type="button"
+										onClick={() => {
+											setMinutes(savedMinutes);
+											setDays(savedDays);
+											setSaving("idle");
+										}}
+										className="text-xs font-semibold text-ink-3 underline underline-offset-2 hover:text-ink-2"
+									>
+										Reset
+									</button>
+									<button
+										type="button"
+										onClick={() => void save()}
+										disabled={saving === "saving"}
+										className="q-btn primary"
+										data-testid="plan-save"
+									>
+										{saving === "saving" && <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />}
+										Make this my plan
+									</button>
+								</div>
+							)
 						)}
 					</div>
 					{saving === "error" && (

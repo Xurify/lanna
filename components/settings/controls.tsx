@@ -283,11 +283,12 @@ export function CommitInput({
 				const next = draft.trim();
 				if (next !== value) onCommit(next);
 			}}
-			onKeyDown={(e) => {
-				if (e.key === "Enter") e.currentTarget.blur();
-				if (e.key === "Escape") {
+			onKeyDown={(event) => {
+				if (event.key === "Enter") event.currentTarget.blur();
+				if (event.key === "Escape") {
+					event.stopPropagation();
 					setEditing(false);
-					e.currentTarget.blur();
+					event.currentTarget.blur();
 				}
 			}}
 			className="h-9 w-44 rounded-md bg-card px-3 font-ui text-sm text-foreground outline-hidden ring-1 ring-line-2 placeholder:text-ink-4 transition-shadow focus:ring-2 focus:ring-teal"

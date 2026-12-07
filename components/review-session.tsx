@@ -27,7 +27,7 @@ import { QIcon, QPie } from "@/components/quiet/icon";
 import { SidebarToggle } from "@/components/sidebar";
 import { DayRail, useDaySummary } from "@/components/quiet/day-rail";
 import { DiacriticBar } from "@/components/diacritic-bar";
-import { OptionTile } from "@/components/task-frame";
+import { onFocusedControl, OptionTile } from "@/components/task-frame";
 import { useActiveTime } from "@/components/use-active-time";
 import { PlayButton, prefetchSpeech, speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { sfx, warmSound } from "@/components/lesson/sound";
@@ -419,8 +419,12 @@ export function ReviewSession() {
 	// Read on first render, so the card never paints the default and then flips.
 	const [mode, setMode] = useState<Mode>(() => (readPref(MODE_KEY, "type") === "choice" ? "choice" : "type"));
 	const [saving, setSaving] = useState(false);
+	const [rateError, setRateError] = useState<string | null>(null);
 	const [asking, setAsking] = useState(false);
 	const [askError, setAskError] = useState(false);
+	const [actionError, setActionError] = useState<string | null>(null);
+	const [savePhraseError, setSavePhraseError] = useState<string | null>(null);
+	const [settingsError, setSettingsError] = useState<string | null>(null);
 	const router = useRouter();
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const bandRef = useRef<HTMLDivElement>(null);
@@ -461,6 +465,8 @@ export function ReviewSession() {
 				setVerdict(null);
 				setReason(null);
 				setHint(0);
+				setRateError(null);
+				setSavePhraseError(null);
 				shownAt.current = Date.now();
 				// A card is on screen: time it. The caught-up screen is not practice.
 				if (next.next) activeTime.restart();
@@ -473,11 +479,11 @@ export function ReviewSession() {
 	const load = useCallback(
 		async (keepCard = false) => {
 			try {
-				const res = await fetch(`/api/review?tz=${new Date().getTimezoneOffset()}`);
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-				show((await res.json()) as Status, keepCard);
-			} catch (err) {
-				setLoadError(err instanceof Error ? err.message : String(err));
+				const response = await fetch(`/api/review?tz=${new Date().getTimezoneOffset()}`);
+				if (!response.ok) throw new Error();
+				show((await response.json()) as Status, keepCard);
+			} catch {
+				setLoadError("Check your connection and try again.");
 			}
 		},
 		[show],
@@ -561,16 +567,19 @@ export function ReviewSession() {
 	const rate = async (rating: Rating) => {
 		if (!prompt || !verdict || saving) return;
 		setSaving(true);
+		setRateError(null);
 		setHidden(null);
+		setActionError(null);
+		const activeMs = activeTime.finish();
 		try {
-			const res = await fetch("/api/review", {
+			const response = await fetch("/api/review", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({
 					cardId: prompt.card.id,
 					given,
 					ms: Date.now() - shownAt.current,
-					activeMs: activeTime.finish(),
+					activeMs,
 					rating: Math.min(rating, cap),
 					hints: hint,
 					picked: picks,
@@ -578,12 +587,16 @@ export function ReviewSession() {
 					tz: new Date().getTimezoneOffset(),
 				}),
 			});
+			if (!response.ok) throw new Error();
 			// The answer's response carries the deck as it stands now: one round trip, not two.
-			const after = res.ok ? ((await res.json().catch(() => null)) as { status?: Status } | null)?.status : undefined;
-			if (after) show(after);
+			const body = (await response.json().catch(() => null)) as { status?: Status } | null;
+			if (body?.status) show(body.status);
 			else await load();
 			// The sidebar's due badge counts the same deck.
 			window.dispatchEvent(new Event("lanna:review-changed"));
+		} catch {
+			activeTime.restart();
+			setRateError("Could not save that rating. Check your connection and try again.");
 		} finally {
 			setSaving(false);
 		}
@@ -614,67 +627,90 @@ export function ReviewSession() {
 	const saveSentence = async () => {
 		if (!prompt || savedIds.has(prompt.card.id)) return;
 		const id = prompt.card.id;
-		const res = await fetch("/api/phrases", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				text: prompt.card.sentence,
-				translation: prompt.card.translation,
-				source: "review",
-				context: prompt.card.lemma,
-			}),
-		}).catch(() => null);
-		if (res?.ok) setSavedIds((s) => new Set(s).add(id));
+		setSavePhraseError(null);
+		setSavedIds((previous) => new Set(previous).add(id));
+		try {
+			const response = await fetch("/api/phrases", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					text: prompt.card.sentence,
+					translation: prompt.card.translation,
+					source: "review",
+					context: prompt.card.lemma,
+				}),
+			});
+			if (!response.ok) throw new Error();
+		} catch {
+			setSavedIds((previous) => {
+				const next = new Set(previous);
+				next.delete(id);
+				return next;
+			});
+			setSavePhraseError("Could not save that sentence. Try again.");
+		}
 	};
 
 	const suspend = async () => {
 		if (!prompt) return;
 		const card = { id: prompt.card.id, lemma: prompt.card.lemma };
-		await fetch("/api/review/suspend", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ cardId: card.id }),
-		});
-		await load();
-		setHidden(card);
+		setActionError(null);
+		try {
+			const response = await fetch("/api/review/suspend", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ cardId: card.id }),
+			});
+			if (!response.ok) throw new Error();
+			await load();
+			setHidden(card);
+		} catch {
+			setActionError(`Could not hide ${card.lemma}. Try again.`);
+		}
 	};
 	const unhide = async () => {
 		if (!hidden) return;
-		await fetch("/api/review/suspend", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ cardId: hidden.id, suspended: false }),
-		});
-		setHidden(null);
-		await load();
+		setActionError(null);
+		try {
+			const response = await fetch("/api/review/suspend", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ cardId: hidden.id, suspended: false }),
+			});
+			if (!response.ok) throw new Error();
+			setHidden(null);
+			await load();
+		} catch {
+			setActionError(`Could not restore ${hidden.lemma}. Try again.`);
+		}
 	};
 
 	// Keyboard: Enter checks / accepts the suggested rating; 1–4 rate, or
 	// pick an option before the answer when choosing.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (belongsToLayoutAccent(e) || e.repeat) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.repeat) return;
 			if (!verdict) {
-				const opt = picks ? prompt?.options[Number(e.key) - 1] : undefined;
-				if (opt && !e.metaKey && !e.ctrlKey && !e.altKey) {
-					e.preventDefault();
+				const opt = picks ? prompt?.options[Number(event.key) - 1] : undefined;
+				if (opt && !event.metaKey && !event.ctrlKey && !event.altKey) {
+					event.preventDefault();
 					check([opt]);
 				}
 				return;
 			}
-			if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey) {
-				if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-				e.preventDefault();
-				void rate(suggested);
+			if (event.key === "Enter" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+				if (onFocusedControl(event)) return;
+				event.preventDefault();
+				void rate(shownSuggested);
 			} else if (
-				["1", "2", "3", "4"].includes(e.key) &&
-				!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) &&
-				!e.metaKey &&
-				!e.ctrlKey &&
-				!e.altKey &&
-				Number(e.key) <= cap
+				["1", "2", "3", "4"].includes(event.key) &&
+				!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) &&
+				!event.metaKey &&
+				!event.ctrlKey &&
+				!event.altKey &&
+				Number(event.key) <= cap
 			) {
-				setSuggested(Number(e.key) as Rating);
+				setSuggested(Number(event.key) as Rating);
 			}
 		};
 		window.addEventListener("keydown", onKey);
@@ -702,13 +738,20 @@ export function ReviewSession() {
 		if (advanceTo !== null) focusGap(advanceTo, "start");
 	};
 
-	const saveNewPerDay = async (n: number) => {
-		const res = await fetch("/api/review/settings", {
-			method: "PUT",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ newPerDay: n }),
-		});
-		if (res.ok) await load();
+	const saveNewPerDay = async (count: number, previous: number | null) => {
+		setSettingsError(null);
+		try {
+			const response = await fetch("/api/review/settings", {
+				method: "PUT",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ newPerDay: count }),
+			});
+			if (!response.ok) throw new Error();
+			await load();
+		} catch {
+			setNewPerDay(previous);
+			setSettingsError("Could not update new words per day. Try again.");
+		}
 	};
 	// The stepper shows the new value at once; the save lands behind it.
 	const [newPerDay, setNewPerDay] = useState<number | null>(null);
@@ -720,8 +763,9 @@ export function ReviewSession() {
 		const from = newPerDay ?? status?.settings.newPerDay ?? 0;
 		const next = Math.max(0, Math.min(100, from + delta));
 		if (next === from) return;
+		const previous = newPerDay;
 		setNewPerDay(next);
-		void saveNewPerDay(next);
+		void saveNewPerDay(next, previous);
 	};
 
 	const counts = status?.counts;
@@ -802,7 +846,7 @@ export function ReviewSession() {
 								onClick={() => setSettingsOpen((o) => !o)}
 								aria-expanded={settingsOpen}
 								aria-controls="review-settings"
-								title="Review settings: answer by typing or choosing, and how many words a blank hides"
+								title="Review settings: answer by typing or choosing"
 								className={cn(
 									"grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-well hover:text-ink-2 pointer-coarse:size-10",
 									settingsOpen && "bg-well text-ink-2",
@@ -875,6 +919,31 @@ export function ReviewSession() {
 								</p>
 							)}
 
+							{hidden && (
+								<div
+									className="mt-4 flex items-center justify-between gap-3 rounded-lg bg-well px-3.5 py-2 text-[13px] text-ink-2"
+									role="status"
+									data-testid="review-hidden"
+								>
+									<span>
+										Hidden: <span lang={lang?.code}>{hidden.lemma}</span>
+									</span>
+									<button
+										type="button"
+										onClick={() => void unhide()}
+										className="q-btn ghost -mr-1.5 !h-8 !px-2 !text-[13px] !text-teal-2"
+										data-testid="review-unhide"
+									>
+										Undo
+									</button>
+								</div>
+							)}
+							{actionError && (
+								<p role="alert" className="mt-3 text-[13px] text-miss" data-testid="review-action-error">
+									{actionError}
+								</p>
+							)}
+
 							{caughtUp && (
 								<section className="lanna-fade pt-8 @xl:pt-12" data-testid="review-done">
 									<h1 className="text-[34px] leading-[44px] font-semibold tracking-[-0.032em] text-foreground @xl:text-[44px] @xl:leading-[60px]">
@@ -912,6 +981,11 @@ export function ReviewSession() {
 											</button>
 										</div>
 									</div>
+									{settingsError && (
+										<p role="alert" className="mt-2 text-[13px] text-miss" data-testid="review-settings-error">
+											{settingsError}
+										</p>
+									)}
 									<SourcesNote feature="review" className="mt-6" />
 								</section>
 							)}
@@ -947,34 +1021,16 @@ export function ReviewSession() {
 												· sentence from {SENTENCE_SOURCES[prompt.sentenceSource] ?? prompt.sentenceSource}
 											</span>
 										)}
-										{hidden ? (
-											<span
-												className="ml-auto flex items-center gap-1 whitespace-nowrap"
-												role="status"
-												data-testid="review-hidden"
-											>
-												Hidden: <span lang={lang?.code}>{hidden.lemma}</span>
-												<button
-													type="button"
-													onClick={() => void unhide()}
-													className="q-btn ghost -mr-2.5 !h-8 !px-2 !text-[13px] !text-teal-2"
-													data-testid="review-unhide"
-												>
-													Undo
-												</button>
-											</span>
-										) : (
-											<button
-												type="button"
-												onClick={() => void suspend()}
-												className="q-btn ghost -mr-2.5 ml-auto !h-8 !text-[13px] !font-[450]"
-												title="Never show this word again"
-												data-testid="review-suspend"
-											>
-												<EyeOffIcon className="size-3.5" aria-hidden="true" />
-												Hide this word
-											</button>
-										)}
+										<button
+											type="button"
+											onClick={() => void suspend()}
+											className="q-btn ghost -mr-2.5 ml-auto !h-8 !text-[13px] !font-[450]"
+											title="Never show this word again"
+											data-testid="review-suspend"
+										>
+											<EyeOffIcon className="size-3.5" aria-hidden="true" />
+											Hide this word
+										</button>
 									</div>
 
 									<form
@@ -1127,6 +1183,11 @@ export function ReviewSession() {
 											</button>
 										</span>
 									</div>
+									{savePhraseError && (
+										<p role="alert" className="mt-1.5 text-[13px] text-miss" data-testid="review-save-phrase-error">
+											{savePhraseError}
+										</p>
+									)}
 
 									<div className="mt-6 grid grid-cols-[minmax(0,1fr)] @2xl:min-h-[112px]">
 										<div className={cn("col-start-1 row-start-1", verdict && "invisible")}>
@@ -1298,6 +1359,11 @@ export function ReviewSession() {
 							data-testid="review-dock"
 						>
 							<div className={cn(COLUMN, "py-4")}>
+								{rateError && (
+									<p role="alert" className="mb-2 text-[13px] text-miss" data-testid="review-rate-error">
+										{rateError}
+									</p>
+								)}
 								<div className={cn("@2xl:min-h-14", picks ? "min-h-14" : "min-h-[120px]")}>
 									{!verdict ? (
 										<div key="ask" className="grid grid-cols-2 gap-2 @2xl:flex @2xl:h-14 @2xl:items-center">

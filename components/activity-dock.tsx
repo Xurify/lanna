@@ -268,12 +268,14 @@ function ActivityBlobRow({
 	onAbort: () => void;
 }) {
 	const { icon: Icon, label } = TASK_VIEW[blob.kind];
+	const [confirming, setConfirming] = useState(false);
+
 	return (
 		<div
 			data-testid="activity-blob-task"
-			className="relative rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-accent"
+			className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs transition-colors hover:bg-accent"
 		>
-			<Link href="/tasks" className="flex w-full items-center gap-2 pr-7 text-left" data-testid="activity-task-link">
+			<Link href="/tasks" className="flex min-w-0 flex-1 items-center gap-2 text-left" data-testid="activity-task-link">
 				<Icon className="size-3.5 shrink-0 text-muted-foreground" />
 				<span className="min-w-0 flex-1">
 					<span className="block truncate font-medium text-card-foreground">{blob.title}</span>
@@ -289,17 +291,45 @@ function ActivityBlobRow({
 					<span data-testid="activity-blob-elapsed">{formatElapsed(now - blob.startedAt)}</span>
 				</span>
 			</Link>
-			<button
-				type="button"
-				data-testid="activity-abort"
-				onClick={onAbort}
-				disabled={abortState !== undefined}
-				title={abortState === "failed" ? "Couldn't stop it." : "Stop this background work"}
-				aria-label={`End ${label} in ${blob.title}`}
-				className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-			>
-				<SquareIcon className="size-3" />
-			</button>
+			{confirming ? (
+				<span className="flex shrink-0 items-center gap-1" data-testid="activity-abort-confirm">
+					<button
+						type="button"
+						data-testid="activity-abort-yes"
+						onClick={() => {
+							setConfirming(false);
+							onAbort();
+						}}
+						disabled={abortState === "pending"}
+						className="h-7 rounded-md bg-miss-soft px-2 font-medium text-miss transition-colors hover:bg-miss hover:text-white disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:px-3"
+					>
+						Stop?
+					</button>
+					<button
+						type="button"
+						data-testid="activity-abort-cancel"
+						onClick={() => setConfirming(false)}
+						className="h-7 rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-well hover:text-foreground pointer-coarse:h-11 pointer-coarse:px-2.5"
+					>
+						Cancel
+					</button>
+				</span>
+			) : (
+				<button
+					type="button"
+					data-testid="activity-abort"
+					onClick={() => setConfirming(true)}
+					disabled={abortState === "pending"}
+					title={abortState === "failed" ? "Couldn't stop it — click to try again" : "Stop this background work"}
+					aria-label={`End ${label} in ${blob.title}`}
+					className={cn(
+						"flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50 pointer-coarse:size-11",
+						abortState === "failed" && "text-miss",
+					)}
+				>
+					<SquareIcon className="size-3" />
+				</button>
+			)}
 		</div>
 	);
 }

@@ -21,7 +21,7 @@
  * ?edit=1 reopens the same screens pre-filled, with a re-check option.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, CheckIcon, FlagIcon, LoaderCircleIcon, XIcon } from "lucide-react";
@@ -139,6 +139,7 @@ export function Start({
 	const [outcome, setOutcome] = useState<CheckResult | null>(null);
 	const [drilling, setDrilling] = useState(false);
 	const [hoursOpen, setHoursOpen] = useState(false);
+	const savingRef = useRef(false);
 
 	const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
 	const examLevel = d.examLevel ?? undefined;
@@ -149,15 +150,18 @@ export function Start({
 	const eta = etaFromScratch(level, d.minutes, d.days, hoursDone, new Date());
 	const tz = new Date().getTimezoneOffset();
 
-	// Enter moves on from the first three screens (not while typing).
 	useEffect(() => {
-		if (step === 4) return;
-		const onKey = (e: KeyboardEvent) => {
-			const t = e.target as HTMLElement | null;
-			// A focused control keeps its own Enter (a button clicks, a radio picks):
-			// the window must not also advance the wizard.
-			if (e.key !== "Enter" || (t && t.closest("input,select,textarea,button,[role=radio],[role=checkbox]"))) return;
-			e.preventDefault();
+		if (step === 4 || hoursOpen || saving) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (hoursOpen || saving || document.querySelector("[data-lanna-menu]")) return;
+			const targetElement = event.target as HTMLElement | null;
+			if (
+				event.key !== "Enter" ||
+				(targetElement && targetElement.closest("input,select,textarea,button,[role=radio],[role=checkbox]"))
+			) {
+				return;
+			}
+			event.preventDefault();
 			void next();
 		};
 		window.addEventListener("keydown", onKey);
@@ -166,10 +170,11 @@ export function Start({
 
 	const save = useCallback(
 		async (extra: Record<string, unknown> = {}) => {
+			savingRef.current = true;
 			setSaving(true);
 			setError(null);
 			try {
-				const res = await fetch(`/api/progress?tz=${tz}`, {
+				const response = await fetch(`/api/progress?tz=${tz}`, {
 					method: "PUT",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
@@ -188,12 +193,13 @@ export function Start({
 						},
 					}),
 				});
-				if (!res.ok) throw new Error(String(res.status));
+				if (!response.ok) throw new Error(String(response.status));
 				return true;
 			} catch {
 				setError("Couldn't save. Try again.");
 				return false;
 			} finally {
+				savingRef.current = false;
 				setSaving(false);
 			}
 		},
@@ -201,7 +207,7 @@ export function Start({
 	);
 
 	const next = async () => {
-		if (blocked) return;
+		if (blocked || saving || savingRef.current) return;
 		if (step < 3) return setStep((step + 1) as Step);
 		if (step === 3) {
 			if (await save()) setStep(4);
@@ -629,15 +635,6 @@ export function Start({
 				)}
 
 				{step === 4 && outcome && <Result outcome={outcome} edit={edit} onDeeper={goDeeper} target={target.english} />}
-
-				{error && (
-					<p
-						className="mt-6 rounded-xl border border-miss/40 bg-miss-soft px-4 py-3 font-prose text-sm text-foreground"
-						role="alert"
-					>
-						{error}
-					</p>
-				)}
 			</main>
 
 			<HoursSheet
@@ -650,8 +647,18 @@ export function Start({
 				languages={d.languages}
 			/>
 
-			{step < 4 && (
-				<div className="border-t border-border">
+			{step < 4 ? (
+				<div className="sticky bottom-0 z-10 border-t border-border bg-background">
+					{error && (
+						<div className={cn(COLUMN, "pt-4")}>
+							<p
+								className="rounded-xl border border-miss/40 bg-miss-soft px-4 py-3 font-prose text-sm text-foreground"
+								role="alert"
+							>
+								{error}
+							</p>
+						</div>
+					)}
 					<div className={cn(COLUMN, "flex min-h-24 items-center justify-between gap-4 py-5")}>
 						<p className="font-prose text-sm text-muted-foreground">
 							{blocked
@@ -676,6 +683,17 @@ export function Start({
 						</button>
 					</div>
 				</div>
+			) : (
+				error && (
+					<div className={cn(COLUMN, "pb-6")}>
+						<p
+							className="rounded-xl border border-miss/40 bg-miss-soft px-4 py-3 font-prose text-sm text-foreground"
+							role="alert"
+						>
+							{error}
+						</p>
+					</div>
+				)
 			)}
 		</div>
 	);
