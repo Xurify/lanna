@@ -14,7 +14,7 @@ process.env.LANNA_PROFILE = "slovak";
 const { CHAPTER_STORIES, chapterStoriesFor } = await import("../src/core/chapter-stories.ts");
 const { allChapters, curriculumState, curriculumUnit } = await import("../src/core/curriculum.ts");
 const { chapterArc } = await import("../src/core/arc.ts");
-const { applyStoryGlosses, authoredNewWords, keepChapterStory, SHIPPED_STORY_MODEL } =
+const { applyStoryGlosses, authoredNewWords, keepChapterStories, keepChapterStory, SHIPPED_STORY_MODEL } =
 	await import("../src/server/chapter-stories.ts");
 const { recordRead } = await import("../src/server/reading.ts");
 const { storyStore } = await import("../src/store/stories.ts");
@@ -144,6 +144,13 @@ describe("chapter stories on the Slovak path", () => {
 
 	it("opens nothing for an id that is not a chapter story", async () => {
 		assert.equal(await keepChapterStory("story-nothing"), null);
+	});
+
+	it("puts every shipped story of the language in the library without a model call", async () => {
+		await keepChapterStories();
+		const kept = new Set(storyStore.list().map((s) => s.id));
+		for (const { id } of chapterStoriesFor("slovak")) assert.ok(kept.has(id), `${id} is in the library`);
+		for (const { id } of storyStore.list()) assert.equal(storyStore.get(id)?.usage.model, SHIPPED_STORY_MODEL);
 	});
 });
 

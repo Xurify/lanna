@@ -21,7 +21,7 @@ import { EmptyState } from "@/components/quiet/empty-state";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { useActiveTime } from "@/components/use-active-time";
-import { COLUMN, Dock, PracticeCard, PRIMARY, SECONDARY, TaskTop } from "@/components/task-frame";
+import { COLUMN, Dock, onFocusedControl, PracticeCard, PRIMARY, SECONDARY, TaskTop } from "@/components/task-frame";
 import type { QIconName } from "@/components/quiet/icon-paths";
 import { QUIET } from "@/components/ui/learn-buttons";
 import { LineHistory } from "@/components/line/line-history";
@@ -91,16 +91,17 @@ export function LinePage({ initial }: { initial: LineState }) {
 			setError(null);
 			const activeMs = time.finish();
 			try {
-				const res = await fetch("/api/line", {
+				const response = await fetch("/api/line", {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify({ phase: askPhase, itemId: item.id, typed: given, plays, activeMs }),
 				});
-				const body = (await res.json().catch(() => null)) as { state?: LineState; message?: string } | null;
-				if (!res.ok || !body?.state) {
-					setError(body?.message ?? "The line could not be saved. Reload the page and try again.");
+				const body = (await response.json().catch(() => null)) as { state?: LineState; message?: string } | null;
+				if (!response.ok || !body?.state) {
+					time.restart();
+					setError(body?.message ?? "Could not save your line. Check your connection and try again.");
 					const fresh = await fetch("/api/line")
-						.then((r) => r.json() as Promise<LineState>)
+						.then((refreshResponse) => (refreshResponse.ok ? (refreshResponse.json() as Promise<LineState>) : null))
 						.catch(() => null);
 					if (fresh) setView(fresh);
 					return;
@@ -110,6 +111,9 @@ export function LinePage({ initial }: { initial: LineState }) {
 				setJustHeard(askPhase);
 				setTyped("");
 				setPlays(0);
+			} catch {
+				time.restart();
+				setError("Could not save your line. Check your connection and try again.");
 			} finally {
 				setBusy(false);
 			}
@@ -124,21 +128,21 @@ export function LinePage({ initial }: { initial: LineState }) {
 
 	// Keys: Escape leaves, Space plays, Enter checks (the field) or leaves (the result).
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.defaultPrevented || e.repeat) return;
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.defaultPrevented || event.repeat) return;
+			if (event.key === "Escape") {
 				router.push("/");
 				return;
 			}
-			const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+			if (onFocusedControl(event)) return;
 			if (asking) {
-				if (!inField && e.key === " ") {
-					e.preventDefault();
+				if (event.key === " ") {
+					event.preventDefault();
 					play();
 				}
 				return;
 			}
-			if (e.key === "Enter" && !inField && phase !== "no-line") router.push("/");
+			if (event.key === "Enter" && phase !== "no-line") router.push("/");
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);

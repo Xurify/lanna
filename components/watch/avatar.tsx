@@ -12,7 +12,7 @@ export function Avatar({ name, src, size = "md" }: { name: string; src?: string;
 		<span
 			aria-hidden="true"
 			className={cn(
-				"relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-well-2 font-ui font-[600] text-ink-2",
+				"relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-well-2 font-ui font-[600] text-ink-2 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_oklch(0_0_0/0.1)] dark:after:shadow-[inset_0_0_0_1px_oklch(1_0_0/0.1)]",
 				size === "xs" ? "size-4 text-[9px]" : size === "md" ? "size-9 text-[15px]" : "size-14 text-xl",
 			)}
 		>

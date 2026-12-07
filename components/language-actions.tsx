@@ -192,17 +192,14 @@ function ConfirmDialog({
 
 	if (typeof document === "undefined") return null;
 	return createPortal(
-		<div
-			className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
-			{...dismiss}
-		>
+		<div className="lanna-fade fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" {...dismiss}>
 			<div
 				role="alertdialog"
 				aria-modal="true"
 				aria-labelledby={`${testid}-title`}
 				data-testid={testid}
 				onClick={(e) => e.stopPropagation()}
-				className="flex w-[28rem] max-w-full flex-col gap-4 rounded-xl bg-card p-6 shadow-raise-hi animate-in zoom-in-95 duration-150"
+				className="lanna-dialog-in flex w-[28rem] max-w-full flex-col gap-4 rounded-xl bg-card p-6 shadow-raise-hi"
 			>
 				<div className="flex items-center gap-3">
 					<div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/40">

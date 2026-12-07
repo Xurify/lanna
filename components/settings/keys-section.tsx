@@ -106,6 +106,7 @@ function KeyTableRow({
 	onDelete,
 	onCancel,
 	onEnabledChange,
+	externalError,
 	testid,
 	providerId,
 }: {
@@ -121,12 +122,14 @@ function KeyTableRow({
 	onCancel: () => void;
 	/** Switches a stored key off or on, keeping it saved. */
 	onEnabledChange: (enabled: boolean) => Promise<void>;
+	externalError?: string;
 	testid: string;
 	providerId?: string;
 }) {
 	const envOwned = status.source === "env";
 	const [value, setValue] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	const displayedError = error ?? externalError ?? null;
 	const [busy, setBusy] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	// The pasted key stays masked until revealed. Folding the editor hides it again.
@@ -178,7 +181,7 @@ function KeyTableRow({
 						data-testid={`${testid}-input`}
 						disabled={busy}
 						autoFocus
-						className="h-8.5 min-w-0 flex-1 rounded-lg border border-border/80 bg-background/80 px-2.5 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
+						className="h-8.5 min-w-0 flex-1 rounded-sm border border-border/80 bg-background/80 px-2.5 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
 					/>
 					<button
 						type="button"
@@ -187,7 +190,7 @@ function KeyTableRow({
 						aria-label={`${reveal ? "Hide" : "Show"} ${label} key`}
 						data-testid={`${testid}-reveal`}
 						disabled={busy}
-						className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						{reveal ? "Hide" : "Show"}
 					</button>
@@ -208,7 +211,7 @@ function KeyTableRow({
 						}}
 						disabled={busy}
 						data-testid={`${testid}-cancel`}
-						className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						Cancel
 					</button>
@@ -218,7 +221,7 @@ function KeyTableRow({
 							onClick={() => setConfirmDelete(true)}
 							disabled={busy}
 							data-testid={`${testid}-delete`}
-							className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-miss"
+							className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-miss"
 						>
 							Delete
 						</button>
@@ -248,9 +251,9 @@ function KeyTableRow({
 						</span>
 					)}
 				</div>
-				{error && (
+				{displayedError && (
 					<p role="alert" data-testid={`${testid}-error`} className="px-1 pt-1 text-xs text-miss">
-						{error}
+						{displayedError}
 					</p>
 				)}
 			</div>
@@ -310,9 +313,9 @@ function KeyTableRow({
 					/>
 				)}
 			</div>
-			{error && (
+			{displayedError && (
 				<p role="alert" data-testid={`${testid}-error`} className="pl-6 text-xs text-miss">
-					{error}
+					{displayedError}
 				</p>
 			)}
 		</div>
@@ -326,6 +329,7 @@ function PlainSettingRow({
 	status,
 	onSave,
 	onClear,
+	externalError,
 	testid,
 }: {
 	label: string;
@@ -334,6 +338,7 @@ function PlainSettingRow({
 	/** The keys section's saveKey: a 400's message, or null on success. */
 	onSave: (value: string) => Promise<string | null>;
 	onClear: () => Promise<void>;
+	externalError?: string;
 	testid: string;
 }) {
 	const envOwned = status.source === "env";
@@ -341,6 +346,7 @@ function PlainSettingRow({
 	const [draft, setDraft] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const displayedError = error ?? externalError ?? null;
 	// Escape blurs the field; the blur must not then save the draft.
 	const cancelling = useRef(false);
 
@@ -399,12 +405,12 @@ function PlainSettingRow({
 					autoComplete="off"
 					spellCheck={false}
 					data-testid={`${testid}-input`}
-					className="h-8.5 w-48 rounded-lg border border-border/80 bg-background/80 px-3 font-mono text-xs max-md:h-10 max-md:w-full text-foreground outline-hidden placeholder:text-ink-4 transition-[color,background-color,border-color,box-shadow] hover:border-border hover:bg-background focus:border-ring focus:ring-1 focus:ring-ring disabled:cursor-default"
+					className="h-8.5 w-48 rounded-sm border border-border/80 bg-background/80 px-3 font-mono text-xs max-md:h-10 max-md:w-full text-foreground outline-hidden placeholder:text-ink-4 transition-[color,background-color,border-color] hover:border-border hover:bg-background focus:border-ring focus:ring-1 focus:ring-ring disabled:cursor-default"
 				/>
 			</div>
-			{error && (
+			{displayedError && (
 				<p role="alert" data-testid={`${testid}-error`} className="px-1 pt-1 text-xs text-miss">
-					{error}
+					{displayedError}
 				</p>
 			)}
 		</div>
@@ -494,6 +500,7 @@ export function KeysSection({
 	/** The paste editor for a freshly chosen Add-provider target. */
 	const [adding, setAdding] = useState<ProviderKeyInfo | null>(null);
 	const [addError, setAddError] = useState<string | null>(null);
+	const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
 	// Escape folds any open editor without closing the dialog. Capture phase, so it runs before the input's handler and the dialog's listener.
 	useEffect(() => {
@@ -511,12 +518,15 @@ export function KeysSection({
 
 	const reload = () =>
 		fetch("/api/keys")
-			.then((r) => r.json())
+			.then((response) => {
+				if (!response.ok) throw new Error(String(response.status));
+				return response.json() as Promise<KeysResponse>;
+			})
 			.then((body: KeysResponse) => {
 				setStatuses(body.keys ?? []);
 				if (body.providers) setProviders(body.providers);
 			})
-			.catch(() => setStatuses([]))
+			.catch(() => setStatuses((current) => current ?? []))
 			.finally(() => setLoading(false));
 
 	useEffect(() => {
@@ -528,15 +538,24 @@ export function KeysSection({
 		if (initialRow !== undefined) setOpenRow(initialRow);
 	}, [initialRow]);
 
+	const clearRowError = (id: string) =>
+		setRowErrors((current) => {
+			if (!(id in current)) return current;
+			const next = { ...current };
+			delete next[id];
+			return next;
+		});
+
 	async function saveKey(id: string, value: string): Promise<string | null> {
-		const res = await fetch(`/api/keys/${id}`, {
+		clearRowError(id);
+		const response = await fetch(`/api/keys/${id}`, {
 			method: "PUT",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ value }),
 		});
-		if (!res.ok) {
-			const body = (await res.json().catch(() => ({}))) as { error?: string };
-			return body.error ?? `Couldn't save the key (error ${res.status}). Try again.`;
+		if (!response.ok) {
+			const body = (await response.json().catch(() => ({}))) as { error?: string };
+			return body.error ?? `Couldn't save the key (error ${response.status}). Try again.`;
 		}
 		await reload();
 		// Cross-surface signal: other keys readers re-read here (deletes too).
@@ -545,19 +564,47 @@ export function KeysSection({
 	}
 
 	async function setKeyEnabled(id: string, enabled: boolean): Promise<void> {
-		await fetch(`/api/keys/${id}`, {
-			method: "PATCH",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ enabled }),
-		}).catch(() => undefined);
-		await reload();
-		notifySettingsSaved("keys");
+		const previous = statuses;
+		clearRowError(id);
+		setStatuses((current) =>
+			current ? current.map((item) => (item.id === id ? { ...item, disabled: !enabled } : item)) : current,
+		);
+		try {
+			const response = await fetch(`/api/keys/${id}`, {
+				method: "PATCH",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ enabled }),
+			});
+			if (!response.ok) {
+				const body = (await response.json().catch(() => ({}))) as { error?: string };
+				throw new Error(body.error ?? `Couldn't update the key (error ${response.status}). Try again.`);
+			}
+			await reload();
+			notifySettingsSaved("keys");
+		} catch (error) {
+			setStatuses(previous);
+			const message = error instanceof Error ? error.message : "Couldn't update the key. Try again.";
+			setRowErrors((current) => ({ ...current, [id]: message }));
+		}
 	}
 
 	async function deleteKey(id: string): Promise<void> {
-		await fetch(`/api/keys/${id}`, { method: "DELETE" }).catch(() => undefined);
-		await reload();
-		notifySettingsSaved("keys");
+		const previous = statuses;
+		clearRowError(id);
+		setStatuses((current) => (current ? current.filter((item) => item.id !== id) : current));
+		try {
+			const response = await fetch(`/api/keys/${id}`, { method: "DELETE" });
+			if (!response.ok) {
+				const body = (await response.json().catch(() => ({}))) as { error?: string };
+				throw new Error(body.error ?? `Couldn't delete the key (error ${response.status}). Try again.`);
+			}
+			await reload();
+			notifySettingsSaved("keys");
+		} catch (error) {
+			setStatuses(previous);
+			const message = error instanceof Error ? error.message : "Couldn't delete the key. Try again.";
+			setRowErrors((current) => ({ ...current, [id]: message }));
+		}
 	}
 
 	if (loading || statuses === null) {
@@ -608,6 +655,7 @@ export function KeysSection({
 							onCancel={() => setOpenRow(null)}
 							onDelete={() => deleteKey(status.id)}
 							onEnabledChange={(on) => setKeyEnabled(status.id, on)}
+							externalError={rowErrors[status.id]}
 							testid={`key-${status.id.toLowerCase()}`}
 						/>
 					);
@@ -641,7 +689,12 @@ export function KeysSection({
 				{unknownRows.length > 0 && (
 					<div data-testid="group-unknown-keys" className="flex flex-col gap-2">
 						{unknownRows.map((status) => (
-							<UnknownKeyRow key={status.id} status={status} onDelete={() => deleteKey(status.id)} />
+							<UnknownKeyRow
+								key={status.id}
+								status={status}
+								onDelete={() => deleteKey(status.id)}
+								error={rowErrors[status.id]}
+							/>
 						))}
 					</div>
 				)}
@@ -672,6 +725,7 @@ export function KeysSection({
 									status={status}
 									onSave={(v) => saveKey(status.id, v)}
 									onClear={() => deleteKey(status.id)}
+									externalError={rowErrors[status.id]}
 									testid={`key-${status.id.toLowerCase()}`}
 								/>
 							) : (
@@ -690,6 +744,7 @@ export function KeysSection({
 									onCancel={() => setOpenRow(null)}
 									onDelete={() => deleteKey(status.id)}
 									onEnabledChange={(on) => setKeyEnabled(status.id, on)}
+									externalError={rowErrors[status.id]}
 									testid={`key-${status.id.toLowerCase()}`}
 								/>
 							),
@@ -727,7 +782,7 @@ function AddProviderEditor({
 					aria-label={`${provider.label} key`}
 					data-testid={`key-${provider.id}-input`}
 					autoFocus
-					className="h-8.5 min-w-0 flex-1 rounded-lg border border-border/80 bg-background/80 px-3 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
+					className="h-8.5 min-w-0 flex-1 rounded-sm border border-border/80 bg-background/80 px-3 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
 				/>
 				<Button
 					type="button"
@@ -742,7 +797,7 @@ function AddProviderEditor({
 					type="button"
 					onClick={onCancel}
 					data-testid={`key-${provider.id}-cancel`}
-					className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+					className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				>
 					Cancel
 				</button>
@@ -757,54 +812,66 @@ function AddProviderEditor({
 }
 
 /** A var in auth.json that no catalog entry knows: read only, but removable. */
-function UnknownKeyRow({ status, onDelete }: { status: AuthKeyStatus; onDelete: () => Promise<void> }) {
+function UnknownKeyRow({
+	status,
+	onDelete,
+	error,
+}: {
+	status: AuthKeyStatus;
+	onDelete: () => Promise<void>;
+	error?: string;
+}) {
 	const [confirm, setConfirm] = useState(false);
 	const removable = status.source === "file";
 	return (
-		<div
-			data-testid={`unknown-${status.id}`}
-			className="flex items-center justify-between gap-3 rounded-xl border border-border/40 bg-accent/10 px-3.5 py-2.5"
-		>
-			<span className="font-mono text-xs text-muted-foreground">{status.id}</span>
-			<span className="flex items-center gap-3">
-				<span className="font-mono text-[11px] text-muted-foreground">{status.masked}</span>
-				{removable && !confirm && (
-					<button
-						type="button"
-						onClick={() => setConfirm(true)}
-						data-testid={`unknown-${status.id}-delete`}
-						className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-miss"
-					>
-						Delete
-					</button>
-				)}
-				{confirm && (
-					<span
-						className="flex shrink-0 items-center gap-2 text-xs"
-						data-testid={`unknown-${status.id}-delete-confirm`}
-					>
-						<span className="text-muted-foreground">Delete this variable?</span>
+		<div data-testid={`unknown-${status.id}`}>
+			<div className="flex items-center justify-between gap-3 rounded-xl border border-border/40 bg-accent/10 px-3.5 py-2.5">
+				<span className="font-mono text-xs text-muted-foreground">{status.id}</span>
+				<span className="flex items-center gap-3">
+					<span className="font-mono text-[11px] text-muted-foreground">{status.masked}</span>
+					{removable && !confirm && (
 						<button
 							type="button"
-							onClick={() => {
-								setConfirm(false);
-								void onDelete();
-							}}
-							data-testid={`unknown-${status.id}-delete-confirm-yes`}
-							className="cursor-pointer font-medium text-miss underline-offset-2 hover:underline"
+							onClick={() => setConfirm(true)}
+							data-testid={`unknown-${status.id}-delete`}
+							className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-miss"
 						>
 							Delete
 						</button>
-						<button
-							type="button"
-							onClick={() => setConfirm(false)}
-							className="cursor-pointer text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+					)}
+					{confirm && (
+						<span
+							className="flex shrink-0 items-center gap-2 text-xs"
+							data-testid={`unknown-${status.id}-delete-confirm`}
 						>
-							Keep
-						</button>
-					</span>
-				)}
-			</span>
+							<span className="text-muted-foreground">Delete this variable?</span>
+							<button
+								type="button"
+								onClick={() => {
+									setConfirm(false);
+									void onDelete();
+								}}
+								data-testid={`unknown-${status.id}-delete-confirm-yes`}
+								className="cursor-pointer font-medium text-miss underline-offset-2 hover:underline"
+							>
+								Delete
+							</button>
+							<button
+								type="button"
+								onClick={() => setConfirm(false)}
+								className="cursor-pointer text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+							>
+								Keep
+							</button>
+						</span>
+					)}
+				</span>
+			</div>
+			{error && (
+				<p role="alert" data-testid={`unknown-${status.id}-error`} className="px-1 pt-1 text-xs text-miss">
+					{error}
+				</p>
+			)}
 		</div>
 	);
 }

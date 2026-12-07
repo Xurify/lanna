@@ -188,7 +188,7 @@ export function SelfTalkDeck({ selected, onSelect, onStart, lang, error }: SelfT
 				/>
 				<article
 					key={`${prompt.id}-${dealt}`}
-					className="speak-deal relative rounded-2xl bg-card p-6 shadow-[0_0_0_1px_var(--q-line-2),0_10px_30px_-18px_rgb(var(--q-shadow-rgb)/0.35)] @md:p-9"
+					className="speak-deal relative rounded-2xl bg-card p-6 shadow-raise-hi @md:p-9"
 					aria-label={prompt.title}
 					data-testid="self-talk-sheet"
 					data-word-lookup-enabled="true"

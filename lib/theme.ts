@@ -25,7 +25,25 @@ export function readThemeChoice(): ThemeChoice {
 	}
 }
 
-/** Saves the choice and puts it on <html>: the dark class (the Tailwind dark: variant), data-theme for an explicit choice, and the Electron frame. */
+function suppressTransitionsDuringThemeSwap(apply: () => void): void {
+	if (typeof document === "undefined" || !document.head) {
+		apply();
+		return;
+	}
+	const style = document.createElement("style");
+	style.append(document.createTextNode("*,*::before,*::after{transition:none !important}"));
+	document.head.append(style);
+	apply();
+	void document.documentElement.offsetHeight;
+	if (typeof requestAnimationFrame === "function") {
+		requestAnimationFrame(() => {
+			requestAnimationFrame(() => style.remove());
+		});
+	} else {
+		style.remove();
+	}
+}
+
 export function applyTheme(choice: ThemeChoice, persist = true): void {
 	const root = document.documentElement;
 	if (persist) {
@@ -40,8 +58,14 @@ export function applyTheme(choice: ThemeChoice, persist = true): void {
 		}
 	}
 	const night = choice === "night" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-	root.classList.toggle("dark", night);
-	if (choice === "system") root.removeAttribute("data-theme");
-	else root.dataset.theme = choice;
+	const nextDatasetTheme = choice === "system" ? undefined : choice;
+	const themeChanged = root.classList.contains("dark") !== night || root.dataset.theme !== nextDatasetTheme;
+	const commitTheme = () => {
+		root.classList.toggle("dark", night);
+		if (choice === "system") root.removeAttribute("data-theme");
+		else root.dataset.theme = choice;
+	};
+	if (themeChanged) suppressTransitionsDuringThemeSwap(commitTheme);
+	else commitTheme();
 	window.lanna?.setTheme?.(night);
 }

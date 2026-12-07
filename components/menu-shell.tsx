@@ -247,6 +247,14 @@ export function MenuShell({
 			document.body,
 		);
 	}
+	const originClass =
+		placed.side === "down"
+			? align === "right"
+				? "origin-top-right"
+				: "origin-top-left"
+			: align === "right"
+				? "origin-bottom-right"
+				: "origin-bottom-left";
 	return createPortal(
 		<div
 			ref={menuRef}
@@ -260,7 +268,7 @@ export function MenuShell({
 			// default blue ring around it must not draw (owner, polish
 			// round). Arrow cycling moves DOM focus to the buttons, which
 			// carry their own hover/highlight; the ring is pure noise.
-			className={`${menuClass} outline-none`}
+			className={`${menuClass} lanna-menu-in ${originClass} outline-none`}
 		>
 			{children}
 		</div>,

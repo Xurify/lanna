@@ -19,7 +19,7 @@ export default function UpdateBanner() {
 	return (
 		<div
 			data-testid="update-banner"
-			className="fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-lg bg-card px-4 py-3 shadow-raise-hi"
+			className="lanna-toast-in fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-lg bg-card px-4 py-3 shadow-raise-hi"
 		>
 			<div className="text-sm">
 				<span className="font-medium">Lanna {ready.version ?? "update"} is ready</span>
@@ -28,7 +28,7 @@ export default function UpdateBanner() {
 			<button
 				type="button"
 				onClick={() => window.lanna?.installUpdate?.()}
-				className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium transition-colors hover:bg-well-2"
+				className="lanna-press rounded-md bg-accent px-3 py-1.5 text-sm font-medium transition-colors hover:bg-well-2"
 			>
 				Restart
 			</button>

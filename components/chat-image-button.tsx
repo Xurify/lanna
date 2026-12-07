@@ -86,7 +86,7 @@ function ChipThumb({ src }: { src: string }) {
 			src={src}
 			alt=""
 			onError={() => setFailed(true)}
-			className="size-5 shrink-0 rounded-xs object-cover bg-background/40"
+			className="size-5 shrink-0 rounded-xs object-cover bg-background/40 outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
 		/>
 	);
 }

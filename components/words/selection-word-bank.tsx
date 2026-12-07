@@ -609,7 +609,10 @@ export function SelectionWordBankBar() {
 			className="lanna-no-drag fixed z-50 w-max min-w-[18.5rem] max-w-[23.5rem] pointer-events-auto"
 		>
 			<div
-				className="lanna-menu-in origin-top flex flex-col gap-2 overflow-y-auto rounded-2xl border-2 border-border bg-card/98 p-3 shadow-2xl"
+				className={cn(
+					"lanna-menu-in flex flex-col gap-2 overflow-y-auto rounded-2xl border border-border bg-card p-3 shadow-raise-hi",
+					docked ? "origin-bottom-right" : selection.placeAbove ? "origin-bottom" : "origin-top",
+				)}
 				style={{ maxHeight: `calc(100dvh - ${POPOVER_EDGE * 2}px)` }}
 			>
 				{/* Always-visible header: headword, POS/morphology, and translation */}
@@ -774,7 +777,7 @@ export function SelectionWordBankBar() {
 						onClick={() => void speak(selection.text).catch(() => {})}
 						aria-label="Listen to selection"
 						title="Play pronunciation"
-						className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent/60 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent/60 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						<Volume2Icon className="size-4" />
 					</button>
@@ -787,7 +790,7 @@ export function SelectionWordBankBar() {
 							disabled={wordSaved}
 							data-testid="selection-add-word"
 							className={cn(
-								"flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 font-ui text-xs font-semibold transition-colors whitespace-nowrap",
+								"flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-ui text-xs font-semibold transition-colors whitespace-nowrap",
 								wordSaved ? "bg-go/15 text-go" : "bg-go text-primary-foreground hover:brightness-105",
 							)}
 						>
@@ -812,7 +815,7 @@ export function SelectionWordBankBar() {
 						disabled={phraseSaved}
 						data-testid="selection-save-phrase"
 						className={cn(
-							"flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 font-ui text-xs font-semibold transition-colors whitespace-nowrap",
+							"flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-ui text-xs font-semibold transition-colors whitespace-nowrap",
 							phraseSaved
 								? "bg-xp/15 text-xp"
 								: selection.isSingleWord
@@ -840,7 +843,7 @@ export function SelectionWordBankBar() {
 						disabled={asking}
 						title="Ask the tutor about this, in a chat"
 						data-testid="selection-ask"
-						className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 font-ui text-xs font-semibold text-foreground transition-colors whitespace-nowrap hover:bg-well-2 disabled:opacity-60"
+						className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-1.5 font-ui text-xs font-semibold text-foreground transition-colors whitespace-nowrap hover:bg-well-2 disabled:opacity-60"
 					>
 						<MessageCircleQuestionIcon className="size-3.5" />
 						Ask

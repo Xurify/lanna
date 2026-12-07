@@ -52,9 +52,20 @@ import { useActivity } from "@/components/activity-dock";
 import { MenuShell } from "@/components/menu-shell";
 import { EmptyState, AddKeyButton } from "@/components/quiet/empty-state";
 import { CapLabel } from "@/components/ui/cap-label";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { cn } from "@/lib/utils";
 import { BUTTON, PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
-import { endEnterBlocked, EnterHint, NotSaved, PracticeTime, Stat, Stats, TaskEnd } from "@/components/task-frame";
+import {
+	endEnterBlocked,
+	EnterHint,
+	NotSaved,
+	onFocusedControl,
+	PracticeTime,
+	Stat,
+	Stats,
+	TaskEnd,
+} from "@/components/task-frame";
+import { DiacriticBar } from "@/components/diacritic-bar";
 import { QIcon } from "@/components/quiet/icon";
 import { useActiveTime } from "@/components/use-active-time";
 import { switchLanguage } from "@/components/switch-language";
@@ -160,6 +171,7 @@ export function WatchPlayer({
 	const [stage, setStage] = useState<Stage>(initialVideo ? "preview" : "shelf");
 	const [error, setError] = useState<PrepareError | null>(null);
 	const [pending, setPending] = useState<string | null>(initialUrl ?? null);
+	const [failedOpenId, setFailedOpenId] = useState<string | null>(null);
 	// The link being sent to the server: the shelf shows a row for it, and stays usable.
 	const [starting, setStarting] = useState<string | null>(initialUrl ?? null);
 	const stageRef = useRef(stage);
@@ -243,6 +255,7 @@ export function WatchPlayer({
 	const prepare = useCallback(
 		async (url: string, transcribe = false, force = false, range?: FragmentRange) => {
 			rangeRef.current = range;
+			setFailedOpenId(null);
 			const id = parseVideoUrl(url);
 			if (!id) {
 				setError({
@@ -257,7 +270,7 @@ export function WatchPlayer({
 			setError(null);
 			setStarting(url);
 			try {
-				const res = await fetch("/api/watch", {
+				const response = await fetch("/api/watch", {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify({
@@ -269,15 +282,26 @@ export function WatchPlayer({
 						...(range ? { range } : {}),
 					}),
 				});
-				const body = (await res.json()) as VideoRecord | PrepareError | { background: true };
-				if (!res.ok) throw body;
+				const body = (await response.json().catch(() => ({}))) as VideoRecord | PrepareError | { background: true };
+				if (!response.ok) {
+					if (
+						body &&
+						typeof body === "object" &&
+						"message" in body &&
+						typeof body.message === "string" &&
+						body.message
+					) {
+						throw body;
+					}
+					throw new Error("Could not prepare this video. Try again.");
+				}
 				forgetWatchCaches();
 				if ("background" in body) {
 					setPending(null);
 					void load();
 					return;
 				}
-				if (!("segments" in body)) throw body;
+				if (!("segments" in body)) throw new Error("Could not prepare this video. Try again.");
 				void load();
 				// A kept video opens only if the learner is still on the shelf, not in another video.
 				if (stageRef.current !== "shelf") return;
@@ -287,12 +311,21 @@ export function WatchPlayer({
 				setStats([]);
 				setOutcome(null);
 				setStage("preview");
-			} catch (err) {
-				const e =
-					err && typeof err === "object" && "message" in err
-						? (err as PrepareError)
-						: { message: err instanceof Error ? err.message : String(err) };
-				setError(e);
+			} catch (caughtError) {
+				const preparedError: PrepareError =
+					caughtError &&
+					typeof caughtError === "object" &&
+					"message" in caughtError &&
+					typeof (caughtError as { message?: unknown }).message === "string" &&
+					(caughtError as { message: string }).message
+						? (caughtError as PrepareError)
+						: {
+								message:
+									caughtError instanceof Error && caughtError.message
+										? caughtError.message
+										: "Could not prepare this video. Try again.",
+							};
+				setError(preparedError);
 				setStage("error");
 			} finally {
 				setStarting(null);
@@ -349,7 +382,12 @@ export function WatchPlayer({
 	/** A regenerate in flight for the open video: pressed at `at`, then the
 	 *  background task; the preview says so, opens the new version when the
 	 *  task is done, and shows the task's error when it failed. */
-	const [regen, setRegen] = useState<{ id: string; at: number; kind: RegenKind; error?: string } | null>(null);
+	const [regen, setRegen] = useState<{
+		id: string;
+		at: number;
+		kind: RegenKind;
+		error?: string;
+	} | null>(null);
 	const regenTask = regen ? feed.tasks.find((t) => t.id === `video:${regen.id}`) : undefined;
 	const openRef = useRef<(id: string) => void>(() => {});
 	useEffect(() => {
@@ -358,14 +396,30 @@ export function WatchPlayer({
 		if (regenTask.status === "done") {
 			setRegen(null);
 			if (stageRef.current === "preview") openRef.current(regen.id);
-		} else setRegen({ ...regen, error: regenTask.error ?? "Something went wrong. Try again." });
+		} else
+			setRegen({
+				...regen,
+				error: regenTask.error ?? "Something went wrong. Try again.",
+			});
 	}, [regen, regenTask]);
 
 	const open = (id: string) => {
+		setFailedOpenId(null);
+		setPending(null);
+		setError(null);
 		void fetch(`/api/watch?id=${encodeURIComponent(id)}`)
-			.then((r) => (r.ok ? (r.json() as Promise<VideoRecord>) : Promise.reject(new Error(`HTTP ${r.status}`))))
-			.then((v) => {
-				setVideo(v);
+			.then(async (response) => {
+				const body = (await response.json().catch(() => ({}))) as VideoRecord & { message?: string };
+				if (!response.ok || !("segments" in body)) {
+					throw new Error(
+						typeof body?.message === "string" && body.message ? body.message : "Could not open this video. Try again.",
+					);
+				}
+				return body;
+			})
+			.then((loadedVideo) => {
+				setFailedOpenId(null);
+				setVideo(loadedVideo);
 				setTapped([]);
 				setAnswers([]);
 				setStats([]);
@@ -378,8 +432,14 @@ export function WatchPlayer({
 						`/watch?id=${encodeURIComponent(id)}`,
 					);
 			})
-			.catch((err: Error) => {
-				setError({ message: err.message });
+			.catch((caughtError: unknown) => {
+				setFailedOpenId(id);
+				setError({
+					message:
+						caughtError instanceof Error && caughtError.message
+							? caughtError.message
+							: "Could not open this video. Try again.",
+				});
 				setStage("error");
 			});
 	};
@@ -406,22 +466,44 @@ export function WatchPlayer({
 		const at = Date.now();
 		setRegen({ id, at, kind: "translate" });
 		try {
-			const res = await fetch("/api/watch", {
+			const response = await fetch("/api/watch", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ action: "translate", videoId: id }),
 			});
-			if (res.ok) return;
-			const body = (await res.json().catch(() => null)) as { message?: string } | null;
-			setRegen({ id, at, kind: "translate", error: body?.message ?? `The app answered ${res.status}. Try again.` });
+			if (response.ok) return;
+			const body = (await response.json().catch(() => ({}))) as {
+				message?: string;
+			};
+			setRegen({
+				id,
+				at,
+				kind: "translate",
+				error:
+					typeof body?.message === "string" && body.message
+						? body.message
+						: "Could not start translating this video. Try again.",
+			});
 		} catch {
-			setRegen({ id, at, kind: "translate", error: "Could not reach the app. Try again." });
+			setRegen({
+				id,
+				at,
+				kind: "translate",
+				error: "Could not reach the app. Try again.",
+			});
 		}
 	};
 
 	const start = useCallback(
-		(m: WatchMode) => {
-			setMode(m);
+		(selectedMode: WatchMode) => {
+			setMode(selectedMode);
+			setTapped([]);
+			setAnswers([]);
+			setStats([]);
+			setOutcome(null);
+			setPracticeMs(null);
+			setSaveFailed(false);
+			setSaveRefused(false);
 			startedAt.current = Date.now();
 			activeTime.restart();
 			setStage("watch");
@@ -540,7 +622,11 @@ export function WatchPlayer({
 					<EmptyState
 						testid="watch-error"
 						title={
-							error?.elsewhere ? `This video is in ${error.elsewhere.english}` : "This video could not be prepared"
+							error?.elsewhere
+								? `This video is in ${error.elsewhere.english}`
+								: failedOpenId
+									? "This video could not be opened"
+									: "This video could not be prepared"
 						}
 						action={
 							error?.elsewhere && pending ? (
@@ -561,6 +647,10 @@ export function WatchPlayer({
 									data-testid="watch-transcribe"
 								>
 									Transcribe the audio
+								</button>
+							) : failedOpenId ? (
+								<button type="button" onClick={() => open(failedOpenId)} className="q-btn primary">
+									Try again
 								</button>
 							) : state?.canPrepare === false ? (
 								<AddKeyButton />
@@ -635,7 +725,12 @@ export function WatchPlayer({
 							isTikTokId(video.id) ? videoUrl(video.id, video.channel) : video.url,
 							video.source.kind === "transcription",
 							true,
-							video.fragment ? { startSec: video.fragment.startSec, endSec: video.fragment.endSec } : undefined,
+							video.fragment
+								? {
+										startSec: video.fragment.startSec,
+										endSec: video.fragment.endSec,
+									}
+								: undefined,
 						);
 					}}
 				/>
@@ -971,7 +1066,7 @@ function Preview({
 											className={cn(SECONDARY, "h-10 px-4")}
 											data-testid="watch-start"
 										>
-											<PlayIcon className="size-3.5 fill-current" />
+											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />
 											<CapLabel>Watch</CapLabel>
 										</button>
 									</>
@@ -983,7 +1078,7 @@ function Preview({
 											className={cn(PRIMARY, "h-10 px-4")}
 											data-testid="watch-start"
 										>
-											<PlayIcon className="size-3.5 fill-current" />
+											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />
 											<CapLabel>Watch</CapLabel>
 											<kbd className="hidden rounded border border-current/25 px-1.5 font-ui text-[11px] font-[600] opacity-80 pointer-fine:inline-flex">
 												Enter
@@ -1095,7 +1190,7 @@ function Preview({
 												aria-label={`Play ${word.lemma}`}
 												className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:size-10"
 											>
-												<Volume2Icon className="size-4" />
+												<Volume2Icon className="size-4" strokeWidth={1.6} />
 											</button>
 											<span className="min-w-0 flex-1">
 												<span className="flex items-baseline gap-2.5">
@@ -1195,7 +1290,7 @@ function PreviewActionsMenu({
 	}, [open]);
 
 	const itemClass =
-		"flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-ui text-[13px] font-[550] text-foreground transition-colors hover:bg-well disabled:pointer-events-none disabled:opacity-50";
+		"flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left font-ui text-[13px] font-[550] text-foreground transition-colors hover:bg-well disabled:pointer-events-none disabled:opacity-50";
 
 	return (
 		<div className="relative">
@@ -1392,7 +1487,12 @@ interface LineState {
 	got?: SegmentStat["got"];
 }
 
-const fresh = (): LineState => ({ replays: 0, slow: false, revealedText: false, revealedMeaning: false });
+const fresh = (): LineState => ({
+	replays: 0,
+	slow: false,
+	revealedText: false,
+	revealedMeaning: false,
+});
 
 function Screen({
 	video,
@@ -1472,16 +1572,21 @@ function Screen({
 						if (e.data === PLAYER_STATE.PLAYING) setHeard(true);
 						if (e.data === PLAYER_STATE.ENDED && modeRef.current === "flow") setAtEnd(true);
 					},
-					onError: (e) => {
+					onError: (event) => {
 						if (!alive) return;
+						const code = event.data;
 						setPlayerError(
-							e.data === PLAYER_ERROR_AUDIO
+							code === PLAYER_ERROR_AUDIO
 								? "The audio could not be played. The lines still work here."
-								: e.data === 101 || e.data === 150
+								: code === 101 || code === 150
 									? "The owner of this video does not allow it to be embedded. Open it on YouTube and read the lines here."
-									: e.data === 100
+									: code === 100
 										? "This video was removed or is private."
-										: `YouTube could not play this video (error ${e.data}). The lines still work here.`,
+										: code === 2
+											? "This video link looks invalid. The lines still work here."
+											: code === 5
+												? "YouTube's player could not play this video in this browser. Open it on YouTube and read the lines here."
+												: "YouTube could not play this video. The lines still work here.",
 						);
 					},
 				};
@@ -1594,7 +1699,10 @@ function Screen({
 	}, []);
 
 	const replay = useCallback(() => {
-		if (modeRef.current === "step") update({ replays: (lines.current.get(idxRef.current)?.replays ?? 0) + 1 });
+		if (modeRef.current === "step")
+			update({
+				replays: (lines.current.get(idxRef.current)?.replays ?? 0) + 1,
+			});
 		seek(idxRef.current);
 	}, [seek, update]);
 
@@ -1678,25 +1786,28 @@ function Screen({
 	}, [seek, update]);
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+			if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
 			if (popover !== null) return;
-			const key = e.key.toLowerCase();
-			if (e.key === " ") {
-				e.preventDefault();
+			const key = event.key.toLowerCase();
+			if (event.key === " ") {
+				if (onFocusedControl(event)) return;
+				event.preventDefault();
 				togglePlay();
 			} else if (key === "r") replay();
 			else if (key === "s") toggleSlow();
 			else if (key === "t" && mode === "step") showText();
 			else if (key === "m") {
 				if (mode === "step") showMeaning();
-				else setShowEn((v) => !v);
-			} else if (e.key === "Enter" && mode === "step") {
-				e.preventDefault();
-				if (heard || atEnd) gotIt();
+				else setShowEn((shown) => !shown);
+			} else if (event.key === "Enter" && mode === "step") {
+				if (onFocusedControl(event)) return;
+				event.preventDefault();
+				if (heard || atEnd || playerError) gotIt();
 			} else if (key === "n" && mode === "step") notYet();
-			else if (e.key === "ArrowLeft") goTo(idx - 1);
-			else if (e.key === "ArrowRight") {
+			else if (event.key === "ArrowLeft") goTo(idx - 1);
+			else if (event.key === "ArrowRight") {
 				if (mode === "step" && idx + 1 >= segs.length) onDone(statsOf());
 				else goTo(idx + 1);
 			}
@@ -1708,6 +1819,7 @@ function Screen({
 		mode,
 		heard,
 		atEnd,
+		playerError,
 		idx,
 		segs.length,
 		togglePlay,
@@ -1862,14 +1974,25 @@ function Screen({
 							data-testid="watch-player-error"
 						>
 							<p className="font-prose text-sm text-foreground">{playerError}</p>
-							<a
-								href={videoUrl(video.id, video.channel)}
-								target="_blank"
-								rel="noreferrer"
-								className={cn(SECONDARY, "h-9 px-3 text-sm")}
-							>
-								{openOnLabel(video.id)}
-							</a>
+							<div className="flex flex-wrap items-center gap-2">
+								{step && (
+									<button
+										type="button"
+										onClick={() => switchMode("flow")}
+										className={cn(SECONDARY, "h-9 px-3 text-sm")}
+									>
+										Switch to Straight through
+									</button>
+								)}
+								<a
+									href={videoUrl(video.id, video.channel)}
+									target="_blank"
+									rel="noreferrer"
+									className={cn(SECONDARY, "h-9 px-3 text-sm")}
+								>
+									{openOnLabel(video.id)}
+								</a>
+							</div>
 						</div>
 					)}
 
@@ -1937,7 +2060,15 @@ function Screen({
 										))}
 									</span>
 									<span className="font-ui text-sm font-[600]">
-										{playing ? "Listen…" : atEnd ? "Did you get it?" : heard ? "Paused" : "Starting…"}
+										{playing
+											? "Listen…"
+											: atEnd
+												? "Did you get it?"
+												: heard
+													? "Paused"
+													: playerError
+														? "Player unavailable"
+														: "Starting…"}
 									</span>
 								</p>
 							)}
@@ -2010,7 +2141,15 @@ function Screen({
 						onClick={togglePlay}
 						label={playing ? "Pause" : "Play"}
 						keyName="Space"
-						icon={playing ? <PauseIcon className="size-4" /> : <PlayIcon className="size-4 fill-current" />}
+						icon={
+							<IconSwap
+								activeKey={playing ? "pause" : "play"}
+								icons={[
+									{ key: "play", icon: <PlayIcon className="size-4 translate-x-[0.5px] fill-current" /> },
+									{ key: "pause", icon: <PauseIcon className="size-4 fill-current" /> },
+								]}
+							/>
+						}
 						testId="watch-play"
 					/>
 					<Ctl
@@ -2089,7 +2228,7 @@ function Screen({
 									<button
 										type="button"
 										onClick={gotIt}
-										disabled={!heard && !atEnd}
+										disabled={!heard && !atEnd && !playerError}
 										className={PRIMARY}
 										data-testid="watch-gotit"
 										title="Enter · your own call, nothing checks it"
@@ -2108,9 +2247,10 @@ function Screen({
 						)}
 						<button
 							type="button"
+							disabled={!step && idx + 1 >= segs.length}
 							onClick={() => (step && idx + 1 >= segs.length ? onDone(statsOf()) : goTo(idx + 1))}
 							aria-label="Next line"
-							className="flex size-12 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							className="flex size-12 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-30"
 							data-testid="watch-next"
 						>
 							<ChevronRightIcon className="size-5" />
@@ -2197,14 +2337,14 @@ function SentenceRow({ videoId, target }: { videoId: string; target: SentenceTar
 	const [reply, setReply] = useState<SentenceReply | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const accepted = reply?.ok === true;
-	const submit = async (e: React.FormEvent) => {
-		e.preventDefault();
+	const submit = async (event: React.FormEvent) => {
+		event.preventDefault();
 		const sentence = text.trim();
 		if (busy || accepted || !sentence) return;
 		setBusy(true);
 		setError(null);
 		try {
-			const res = await fetch("/api/watch", {
+			const response = await fetch("/api/watch", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({
@@ -2215,11 +2355,21 @@ function SentenceRow({ videoId, target }: { videoId: string; target: SentenceTar
 					tz: new Date().getTimezoneOffset(),
 				}),
 			});
-			const body = (await res.json()) as Partial<SentenceReply> & { message?: string };
-			if (!res.ok || typeof body.ok !== "boolean") throw new Error(body.message ?? `HTTP ${res.status}`);
+			const body = (await response.json().catch(() => ({}))) as Partial<SentenceReply> & { message?: string };
+			if (!response.ok || typeof body.ok !== "boolean") {
+				throw new Error(
+					typeof body?.message === "string" && body.message
+						? body.message
+						: "Could not check your sentence. Try again.",
+				);
+			}
 			setReply(body as SentenceReply);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch (caughtError) {
+			setError(
+				caughtError instanceof Error && caughtError.message
+					? caughtError.message
+					: "Could not check your sentence. Try again.",
+			);
 		} finally {
 			setBusy(false);
 		}
@@ -2240,7 +2390,7 @@ function SentenceRow({ videoId, target }: { videoId: string; target: SentenceTar
 			<form onSubmit={submit} className="mt-3 flex flex-col gap-2 sm:flex-row">
 				<input
 					value={text}
-					onChange={(e) => setText(e.target.value)}
+					onChange={(event) => setText(event.target.value)}
 					disabled={accepted || busy}
 					lang={lang?.code}
 					autoComplete="off"
@@ -2262,7 +2412,12 @@ function SentenceRow({ videoId, target }: { videoId: string; target: SentenceTar
 					</button>
 				)}
 			</form>
-			{error && <p className="mt-2 font-prose text-sm text-muted-foreground">{error}</p>}
+			{!accepted && <DiacriticBar variant="keys" className="mt-2" />}
+			{error && (
+				<p className="mt-2 font-prose text-sm text-miss" role="alert">
+					{error}
+				</p>
+			)}
 			{reply && (
 				<p className="mt-2 font-prose text-sm text-foreground" data-testid="watch-sentence-result">
 					{reply.ok ? `Good.${reply.xp ? ` +${reply.xp} XP` : ""}` : `Not yet. ${reply.why}`}

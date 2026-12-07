@@ -24,6 +24,7 @@ import {
 	Dock,
 	endEnterBlocked,
 	EnterHint,
+	onFocusedControl,
 	OptionTile,
 	PracticeCard,
 	SentenceRow,
@@ -35,7 +36,7 @@ import {
 	TaskTop,
 	VerdictDisc,
 } from "@/components/task-frame";
-import { KBD, PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
+import { KBD, PRIMARY, QUIET, SECONDARY } from "@/components/ui/learn-buttons";
 import { QIcon } from "@/components/quiet/icon";
 import { EXAM_PASS_MARK, scoreExam, type ExamDraw, type ExamScore } from "@/src/core";
 import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
@@ -62,9 +63,19 @@ export function ExamPlayer({
 	const [picked, setPicked] = useState<number | null>(null);
 	const [answers, setAnswers] = useState<number[]>([]);
 	const [phase, setPhase] = useState<Phase>({ state: "playing" });
+	const [leaving, setLeaving] = useState(false);
 	const [drawing, setDrawing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	useActiveTime("lesson", "interactive", { active: phase.state === "playing" });
+
+	const leave = useCallback(() => {
+		router.push(readOrigin());
+	}, [router]);
+
+	const askLeave = useCallback(() => {
+		if (phase.state === "playing" && answers.length > 0) setLeaving(true);
+		else leave();
+	}, [phase.state, answers.length, leave]);
 
 	useEffect(() => () => stopSpeaking(), []);
 
@@ -89,6 +100,21 @@ export function ExamPlayer({
 		[phase, picked, item, index],
 	);
 
+	const submitAttempt = useCallback(
+		(score: ExamScore) => {
+			if (!draw) return;
+			setPhase({ state: "saving", score });
+			fetch("/api/exam", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ chapter: chapterId, seed: draw.seed, answers }),
+			})
+				.then((response) => setPhase({ state: "result", score, recorded: response.ok }))
+				.catch(() => setPhase({ state: "result", score, recorded: false }));
+		},
+		[chapterId, draw, answers],
+	);
+
 	const next = useCallback(() => {
 		if (phase.state !== "playing" || picked === null || !draw) return;
 		if (index + 1 < items.length) {
@@ -98,16 +124,8 @@ export function ExamPlayer({
 		}
 		// The exam is over: grade locally for the screen, and send the picks
 		// for the server's own grade from the seed — the record.
-		const score = scoreExam(items, answers);
-		setPhase({ state: "saving", score });
-		fetch("/api/exam", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ chapter: chapterId, seed: draw.seed, answers }),
-		})
-			.then((res) => setPhase({ state: "result", score, recorded: res.ok }))
-			.catch(() => setPhase({ state: "result", score, recorded: false }));
-	}, [phase, picked, index, items, answers, chapterId, draw]);
+		submitAttempt(scoreExam(items, answers));
+	}, [phase, picked, index, items, answers, draw, submitAttempt]);
 
 	// A fresh draw: for a retry, or for a first draw that did not load.
 	const retry = useCallback(() => {
@@ -123,6 +141,7 @@ export function ExamPlayer({
 				setIndex(0);
 				setPicked(null);
 				setAnswers([]);
+				setLeaving(false);
 				setPhase({ state: "playing" });
 			})
 			.catch(() => setError("Could not load a new exam. Check the connection, then try again."))
@@ -133,7 +152,7 @@ export function ExamPlayer({
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
 				event.preventDefault();
-				router.push(readOrigin());
+				askLeave();
 				return;
 			}
 			if (phase.state !== "playing") {
@@ -145,14 +164,24 @@ export function ExamPlayer({
 			}
 			const choiceNumber = Number(event.key);
 			if (choiceNumber >= 1 && choiceNumber <= (item?.options?.length ?? 0)) pick(choiceNumber - 1);
-			if ((event.key === "Enter" || event.key === " ") && picked !== null) {
+			if ((event.key === "Enter" || event.key === " ") && picked !== null && !onFocusedControl(event)) {
 				event.preventDefault();
 				next();
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [pick, next, item, picked, phase, router, retry]);
+	}, [pick, next, item, picked, phase, router, retry, askLeave]);
+
+	useEffect(() => {
+		if (!leaving) return;
+		const onKey = (event: KeyboardEvent) => {
+			event.stopImmediatePropagation();
+			if (event.key === "Escape") setLeaving(false);
+		};
+		window.addEventListener("keydown", onKey, true);
+		return () => window.removeEventListener("keydown", onKey, true);
+	}, [leaving]);
 
 	if (!draw || empty) {
 		return (
@@ -242,11 +271,23 @@ export function ExamPlayer({
 						/>
 					</Stats>
 					<p className="mt-3 font-prose text-[13px] text-ink-3" data-testid="exam-saved">
-						{phase.state === "saving"
-							? "Saving…"
-							: phase.recorded
-								? "Saved. It shows in Curriculum."
-								: "This attempt was not saved, so Curriculum will not show it."}
+						{phase.state === "saving" ? (
+							"Saving…"
+						) : phase.recorded ? (
+							"Saved. It shows in Curriculum."
+						) : (
+							<>
+								This attempt was not saved, so Curriculum will not show it.{" "}
+								<button
+									type="button"
+									onClick={() => submitAttempt(phase.score)}
+									className="font-ui font-[550] text-ink-2 underline decoration-[var(--q-line-2)] underline-offset-[3px] hover:text-foreground pointer-coarse:py-3"
+									data-testid="exam-save-retry"
+								>
+									Save again
+								</button>
+							</>
+						)}
 					</p>
 					{score.misses.length > 0 && (
 						<div className="mt-8" data-testid="exam-misses" data-word-lookup-enabled="true">
@@ -293,7 +334,7 @@ export function ExamPlayer({
 				progress={(index + (picked !== null ? 1 : 0)) / items.length}
 				label={`Question ${index + 1} of ${items.length}`}
 				count={`${index + 1}/${items.length}`}
-				href="/curriculum"
+				onLeave={askLeave}
 			/>
 			<div className="flex flex-1 flex-col overflow-y-auto pb-8 pt-[9vh]">
 				<div className={COLUMN}>
@@ -380,6 +421,54 @@ export function ExamPlayer({
 					)}
 				</div>
 			</Dock>
+			{leaving && (
+				<LeaveDialog answered={answers.length} total={items.length} onStay={() => setLeaving(false)} onLeave={leave} />
+			)}
 		</TaskFrame>
+	);
+}
+
+function LeaveDialog({
+	answered,
+	total,
+	onStay,
+	onLeave,
+}: {
+	answered: number;
+	total: number;
+	onStay: () => void;
+	onLeave: () => void;
+}) {
+	return (
+		<div
+			className="lanna-fade fixed inset-0 z-50 grid place-items-center bg-[rgb(var(--q-shadow-rgb)/0.45)] p-6"
+			onClick={onStay}
+		>
+			<div
+				role="alertdialog"
+				aria-modal="true"
+				aria-labelledby="exam-leave-title"
+				aria-describedby="exam-leave-body"
+				onClick={(event) => event.stopPropagation()}
+				className="lanna-menu-in q-card w-full max-w-sm p-6 text-center shadow-raise-hi"
+				data-testid="exam-leave-confirm"
+			>
+				<h2 id="exam-leave-title" className="font-ui text-xl font-semibold tracking-[-0.018em] text-foreground">
+					Leave this exam?
+				</h2>
+				<p id="exam-leave-body" className="mt-2 font-prose text-[15px] leading-relaxed text-ink-3">
+					You have answered {answered} of {total}. If you leave now,{" "}
+					{answered === 1 ? "that answer is" : "those answers are"} dropped and the exam does not count.
+				</p>
+				<div className="mt-6 flex flex-col gap-2">
+					<button type="button" autoFocus onClick={onStay} className={PRIMARY} data-testid="exam-leave-stay">
+						Keep going
+					</button>
+					<button type="button" onClick={onLeave} className={QUIET} data-testid="exam-leave-confirm-leave">
+						Leave
+					</button>
+				</div>
+			</div>
+		</div>
 	);
 }
