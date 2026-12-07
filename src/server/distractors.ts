@@ -214,7 +214,7 @@ function lessonProgressStamp(unit: UnitId, gender?: AtlasGender): string {
 
 export async function unitLesson(
 	unit: UnitId,
-	opts: { gender?: AtlasGender; stage?: UnitStage; warmup?: boolean } = {},
+	opts: { gender?: AtlasGender; stage?: UnitStage; warmup?: boolean; waitMs?: number } = {},
 ): Promise<LessonPlan> {
 	const seed = lessonSeed(unit, opts.gender);
 	const profile = activeProfile();
@@ -233,7 +233,7 @@ export async function unitLesson(
 		};
 		return isPairs ? applyKnownToLesson(cloned) : withOpenMixups(applyKnownToLesson(cloned));
 	}
-	const plan = await lessonWithBetterOptions(lessonFor(unit, seed, opts), { seed });
+	const plan = await lessonWithBetterOptions(lessonFor(unit, seed, opts), { seed, waitMs: opts.waitMs });
 	if (inFlight.size === 0) {
 		unitLessonCache.set(cacheKey, { stamp, plan });
 	}

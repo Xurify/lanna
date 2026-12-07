@@ -12,6 +12,7 @@
  * column (components/quiet/jump.tsx).
  */
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,11 +27,9 @@ import type { DayLog } from "@/src/core";
 import { DayRail, greeting, todayDate, taskLabel, words, type Summary } from "@/components/quiet/day-rail";
 import { taskIcon } from "@/components/quiet/task-icons";
 import { SidebarToggle } from "@/components/sidebar";
-import { SetupDialog } from "@/components/setup-dialog";
 import { useStrongKeyless, useZeroKeys } from "@/components/setup-cta";
 import { useSettingsDialog } from "@/components/settings/settings-context";
 import { startTutorChat } from "@/components/lesson/tutor";
-import { DaySplit } from "@/components/day-split";
 import { switchLanguage } from "@/components/switch-language";
 import { curriculumUnit, tutorUnitPrompt, weakSpotGroups } from "@/src/core";
 import type {
@@ -46,11 +45,20 @@ import type {
 import { TodayLineRow } from "@/components/today-line-row";
 import { shownDay, useHiddenLanguages } from "@/components/hidden-languages";
 import { WhereYouAre } from "@/components/where-you-are";
-import { OutsideListening } from "@/components/outside-listening";
+import { OutsideListening, type OutsideListeningState } from "@/components/outside-listening";
 import { useActiveLanguage } from "@/components/speech";
-import { DayPath, choosable, type PlanStep as Step } from "@/components/day-path";
+import { choosable, DayPath, type PlanStep as Step } from "@/components/day-path";
 import { ReturnRampCard } from "@/components/return-ramp-card";
-import { ChooseVideo } from "@/components/watch/choose-video";
+
+const SetupDialog = dynamic(() => import("@/components/setup-dialog").then((module) => module.SetupDialog), {
+	ssr: false,
+});
+const DaySplit = dynamic(() => import("@/components/day-split").then((module) => module.DaySplit), {
+	ssr: false,
+});
+const ChooseVideo = dynamic(() => import("@/components/watch/choose-video").then((module) => module.ChooseVideo), {
+	ssr: false,
+});
 
 /** Minutes a language's setup takes (four screens and the level check). */
 const SETUP_MINUTES = 5;
@@ -67,6 +75,8 @@ export function Today({
 	initialLine = null,
 	initialStage = null,
 	initialDated = null,
+	initialDayLog = null,
+	initialOutside = null,
 }: {
 	initialConfigured: boolean;
 	initialSummary?: Summary | null;
@@ -74,6 +84,8 @@ export function Today({
 	initialLine?: LineState | null;
 	initialStage?: StageView | null;
 	initialDated?: { next: DatedSceneView | null; awaitingOutcome: DatedSceneView[] } | null;
+	initialDayLog?: DayLog | null;
+	initialOutside?: OutsideListeningState | null;
 }) {
 	const lang = useActiveLanguage();
 	const router = useRouter();
@@ -88,7 +100,7 @@ export function Today({
 	const [splitting, setSplitting] = useState(false);
 	const [switchNote, setSwitchNote] = useState<string | null>(null);
 	const [failed, setFailed] = useState(false);
-	const [dayLog, setDayLog] = useState<DayLog | null>(null);
+	const [dayLog, setDayLog] = useState<DayLog | null>(initialDayLog);
 	const [configured, setConfigured] = useState(initialConfigured);
 	const [setupOpen, setSetupOpen] = useState(false);
 	const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
@@ -126,8 +138,14 @@ export function Today({
 	}, []);
 
 	useEffect(() => {
-		load();
-	}, [load]);
+		if (!initialSummary || !initialDay) load();
+		else if (!initialDayLog) {
+			void fetch(`/api/daylog?tz=${new Date().getTimezoneOffset()}`)
+				.then((response) => (response.ok ? (response.json() as Promise<DayLog>) : null))
+				.then((data) => data && setDayLog(data))
+				.catch(() => {});
+		}
+	}, [load, initialSummary, initialDay, initialDayLog]);
 
 	const hidden = (t: PlanTask) => t.via === "tutor" && keyless && !t.done;
 	const tasks = (s?.plan.tasks ?? []).filter((t) => !hidden(t));
@@ -153,7 +171,11 @@ export function Today({
 		steps.find((x) => !x.done && (!x.lang || x.lang.running) && x.task?.href?.startsWith("/lesson?unit="))?.task
 			?.href ?? null;
 	useEffect(() => {
-		if (lessonUpNext) void fetch(`/api${lessonUpNext}&warm`).catch(() => {});
+		if (!lessonUpNext) return;
+		const timer = window.setTimeout(() => {
+			void fetch(`/api${lessonUpNext}&warm`).catch(() => {});
+		}, 800);
+		return () => window.clearTimeout(timer);
 	}, [lessonUpNext]);
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -501,7 +523,7 @@ export function Today({
 								</section>
 							)}
 
-							{s && <OutsideListening />}
+							{s && <OutsideListening initialState={initialOutside} />}
 
 							{weakGroups.length > 0 && (
 								<section
@@ -592,17 +614,19 @@ export function Today({
 				<DayRail s={s} />
 			</div>
 
-			<SetupDialog
-				open={setupOpen}
-				onClose={() => setSetupOpen(false)}
-				onDone={() => {
-					setConfigured(true);
-					setSetupOpen(false);
-					const run = pending;
-					setPending(null);
-					if (run) runTutor(run);
-				}}
-			/>
+			{setupOpen && (
+				<SetupDialog
+					open={setupOpen}
+					onClose={() => setSetupOpen(false)}
+					onDone={() => {
+						setConfigured(true);
+						setSetupOpen(false);
+						const run = pending;
+						setPending(null);
+						if (run) runTutor(run);
+					}}
+				/>
+			)}
 		</div>
 	);
 }

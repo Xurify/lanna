@@ -93,8 +93,8 @@ export function PlanPage({
 	charts?: ChartData | null;
 }) {
 	const router = useRouter();
-	const savedMinutes = goal.minutesPerDay;
-	const savedDays = goal.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK;
+	const [savedMinutes, setSavedMinutes] = useState(goal.minutesPerDay);
+	const [savedDays, setSavedDays] = useState(goal.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK);
 	const [minutes, setMinutes] = useState(savedMinutes);
 	const [days, setDays] = useState(savedDays);
 	const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -139,7 +139,11 @@ export function PlanPage({
 		: null;
 
 	const save = async () => {
-		setSaving("saving");
+		const previousMinutes = savedMinutes;
+		const previousDays = savedDays;
+		setSavedMinutes(minutes);
+		setSavedDays(days);
+		setSaving("saved");
 		try {
 			const response = await fetch(`/api/progress?tz=${new Date().getTimezoneOffset()}`, {
 				method: "PUT",
@@ -147,9 +151,10 @@ export function PlanPage({
 				body: JSON.stringify({ goal: { minutesPerDay: minutes, daysPerWeek: days } }),
 			});
 			if (!response.ok) throw new Error(String(response.status));
-			setSaving("saved");
 			router.refresh();
 		} catch {
+			setSavedMinutes(previousMinutes);
+			setSavedDays(previousDays);
 			setSaving("error");
 		}
 	};

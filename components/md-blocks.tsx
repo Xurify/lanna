@@ -26,20 +26,24 @@
  * EXPAND icon (opens the session overlay) when a chat page is mounted.
  */
 
+import dynamic from "next/dynamic";
 import { cloneElement, isValidElement, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { CheckIcon, CopyIcon, MaximizeIcon } from "lucide-react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CodeBlock, extractTableDataFromElement, tableDataToMarkdown, useIsCodeFenceIncomplete } from "streamdown";
+import { extractTableDataFromElement, tableDataToMarkdown, useIsCodeFenceIncomplete } from "streamdown";
 import type { ExtraProps } from "streamdown";
-import { MERMAID_FONT_SIZE, renderMermaid } from "@/components/mermaid-render";
 import { SpokenPhrase, spokenInOther, spokenText } from "@/components/speech";
-import { MermaidError } from "@/components/mermaid-error";
 import { SketchFigure } from "@/components/sketch-figure";
-import { DeclareWidget } from "@/components/declare-widget";
+import { HighlightedCodeBlock } from "@/components/highlighted-code-block";
 import { isPracticeWidget } from "@/src/core";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
-import { chartSize, useSessionMermaid } from "@/components/session-overlay";
-import { Hint } from "@/components/ui/hint";
+
+const MermaidInline = dynamic(() => import("@/components/mermaid-inline").then((module) => module.MermaidInline), {
+	ssr: false,
+});
+const DeclareWidget = dynamic(() => import("@/components/declare-widget").then((module) => module.DeclareWidget), {
+	ssr: false,
+});
 
 // ─── The one affordance: the hover-reveal corner copy ────────────────────────
 
@@ -122,105 +126,6 @@ export function codeSource(children: ReactNode): string {
 	return "";
 }
 
-/** Mermaid, in the message flow: the bare chart (dark theme, rendered via
- *  the app's own plugin — components/mermaid-render.ts), the hover corner
- *  with copy + expand, the house error fallback. No container chrome, no
- *  zoom pill — the zoom/pan home is the session overlay. While the fence is
- *  still streaming (the trailing open fence), a quiet skeleton instead of a
- *  doomed parse. */
-function MermaidInline({ chart }: { chart: string }) {
-	const [svg, setSvg] = useState<string | null>(null);
-	const [error, setError] = useState<string | null>(null);
-	const [attempt, setAttempt] = useState(0);
-	const overlay = useSessionMermaid();
-	const incomplete = useIsCodeFenceIncomplete();
-	// The font-parity cap (owner rule, 2026-09-19): the house CSS
-	// (`max-width: 100% !important`) overrides mermaid's own natural-size cap,
-	// so a chart would otherwise stretch to the full column and render its
-	// text larger than the session's own text. Cap the holder at the width
-	// where the chart's 16px base font lands at the SESSION font (measured
-	// live from the wrapper — --lanna-prose-size today): a chart may shrink to
-	// fit the column, but never blow its text up past the chat's.
-	const holderRef = useRef<HTMLDivElement>(null);
-	const [capW, setCapW] = useState<number | null>(null);
-	useEffect(() => {
-		if (!svg || !holderRef.current) return;
-		const fs = Number.parseFloat(getComputedStyle(holderRef.current).fontSize);
-		if (!Number.isFinite(fs) || fs <= 0) return;
-		const { w } = chartSize(svg);
-		setCapW((w * fs) / MERMAID_FONT_SIZE);
-	}, [svg]);
-
-	useEffect(() => {
-		if (incomplete) return;
-		let cancelled = false;
-		setSvg(null);
-		setError(null);
-		renderMermaid(chart)
-			.then((s) => {
-				if (!cancelled) setSvg(s);
-			})
-			.catch((e) => {
-				if (!cancelled) setError(e instanceof Error ? e.message : String(e));
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [chart, attempt, incomplete]);
-
-	if (incomplete || (svg === null && error === null)) {
-		return (
-			<div data-testid="md-mermaid" className="my-4 flex justify-center p-4" aria-busy="true">
-				<span className="inline-block size-4 animate-spin rounded-full border border-current border-b-2 text-muted-foreground" />
-			</div>
-		);
-	}
-	if (error !== null) {
-		return <MermaidError chart={chart} error={error} retry={() => setAttempt((a) => a + 1)} />;
-	}
-	return (
-		// data-streamdown="mermaid" keeps the house CSS hook (the svg
-		// max-width rule in globals.css) alive for this app-owned block.
-		<div
-			data-testid="md-mermaid"
-			data-streamdown="mermaid"
-			data-no-word-lookup="true"
-			className="group/md relative my-4 select-none"
-		>
-			<div
-				ref={holderRef}
-				className="mx-auto flex w-full justify-center"
-				style={capW === null ? undefined : { maxWidth: `${capW}px` }}
-				dangerouslySetInnerHTML={{ __html: svg ?? "" }}
-			/>
-			<div className="absolute top-0 right-0 flex items-start gap-0.5">
-				<CopyCorner getText={() => chart} label="Copy diagram source" />
-				{overlay && (
-					<Hint
-						// Full-screen overlay copy (tooltip wave) — "session view" was
-						// internal direction-speak for the same thing.
-						label="Open full-screen"
-						side="bottom"
-					>
-						<button
-							type="button"
-							aria-label="Expand diagram"
-							data-testid="md-mermaid-expand"
-							className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/md:opacity-100"
-							onClick={(e) => {
-								blurAfterPointerClick(e);
-								overlay.openMermaid(chart);
-							}}
-						>
-							<MaximizeIcon className="size-3.5" />
-						</button>
-					</Hint>
-				)}
-			</div>
-		</div>
-	);
-}
-
 /** The Streamdown `code` override: inline code passes through with the
  *  house inline classes; block fences split — mermaid renders as the bare
  *  chart above, everything else delegates to streamdown's exported
@@ -265,8 +170,8 @@ function MarkdownCode(props: ComponentProps<"code"> & ExtraProps) {
 	return (
 		<div className="group/md relative" data-testid="md-code">
 			<CopyCorner className="absolute top-1.5 right-2 z-10" getText={() => source} label="Copy code" />
-			<CodeBlock
-				code={source}
+			<HighlightedCodeBlock
+				source={source}
 				language={language}
 				className={className}
 				isIncomplete={incomplete}

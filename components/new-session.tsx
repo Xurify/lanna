@@ -8,8 +8,11 @@ import { DiacriticBar } from "@/components/diacritic-bar";
 import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
 import { useFieldCycle } from "@/components/field-cycle";
 import { SidebarToggle, timeAgo } from "@/components/sidebar";
-import { SetupDialog } from "@/components/setup-dialog";
 import { useStrongKeyless, useZeroKeys, ZeroKeysPill } from "@/components/setup-cta";
+
+const SetupDialog = dynamic(() => import("@/components/setup-dialog").then((module) => module.SetupDialog), {
+	ssr: false,
+});
 import { useActiveLanguage } from "@/components/speech";
 import { StatsBar } from "@/components/stats-bar";
 import { buttonVariants } from "@/components/ui/button";
@@ -290,8 +293,12 @@ export function NewSession({
 	useEffect(() => {
 		if (strandedOnChat) window.location.reload();
 	}, [strandedOnChat]);
-	useEffect(() => {
-		if (mode === "chat") void loadChat();
+	const chatPreloadedRef = useRef(false);
+	const preloadChat = useCallback(() => {
+		if (mode === "chat" && !chatPreloadedRef.current) {
+			chatPreloadedRef.current = true;
+			void loadChat();
+		}
 	}, [mode]);
 	/* The draft MIRROR ("nothing gets lost" round, 2026-10-01): the shell's
 	 * finish-first send calls THIS send after the dictation flush — which
@@ -304,6 +311,7 @@ export function NewSession({
 		textRef.current = value;
 		setText(value);
 		setError(null);
+		if (value.trim().length > 0) preloadChat();
 	};
 
 	// First-run gate (model-slots wave, owner 2026-09-20): the send
@@ -430,18 +438,16 @@ export function NewSession({
 					/>
 				);
 			})()}
-			{/* First-run setup: the send interception's landing surface — stage
-			    1 is the self-contained first-key screen (zero-keys wave). */}
-			<SetupDialog
-				open={setupOpen}
-				onClose={() => setSetupOpen(false)}
-				onDone={() => {
-					setConfigured(true);
-					setSetupOpen(false);
-					// Save only saves (owner ruling 2026-10-09): the draft
-					// waits in the composer; the learner sends it.
-				}}
-			/>
+			{setupOpen && (
+				<SetupDialog
+					open={setupOpen}
+					onClose={() => setSetupOpen(false)}
+					onDone={() => {
+						setConfigured(true);
+						setSetupOpen(false);
+					}}
+				/>
+			)}
 		</>
 	);
 }

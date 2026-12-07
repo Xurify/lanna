@@ -1,10 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { shouldTriggerNudge, type ScheduledNudge, type NotificationSettings } from "@/src/core";
-import { dispatchReminderAlert } from "./notification-dispatcher.ts";
 import { publishReminderSchedule } from "./notification-store.ts";
-import { ReminderBanner } from "./reminder-banner.tsx";
+
+const ReminderBanner = dynamic(() => import("./reminder-banner.tsx").then((module) => module.ReminderBanner), {
+	ssr: false,
+});
 
 interface ScheduleData {
 	settings: NotificationSettings;
@@ -12,6 +15,8 @@ interface ScheduleData {
 	todayMinutes: number;
 	dailyGoal: number;
 }
+
+const INITIAL_SCHEDULE_DELAY_MS = 3_000;
 
 function getTodayKey(): string {
 	return new Date().toISOString().slice(0, 10);
@@ -38,54 +43,64 @@ function recordFiredSlot(slotKey: string): void {
 			localStorage.setItem(storageKey, JSON.stringify(current));
 		}
 	} catch {
-		// Ignore storage errors
+		// Storage unavailable in restricted browsing contexts.
 	}
 }
 
 export function ReminderScheduler() {
 	const [data, setData] = useState<ScheduleData | null>(null);
+	const [bannerNudge, setBannerNudge] = useState<ScheduledNudge | null>(null);
 	const dataRef = useRef<ScheduleData | null>(null);
 	dataRef.current = data;
 
+	useEffect(() => {
+		const onBanner = (event: Event) => {
+			const nudge = (event as CustomEvent<ScheduledNudge>).detail;
+			if (nudge) setBannerNudge(nudge);
+		};
+		window.addEventListener("lanna:reminder-banner", onBanner);
+		return () => window.removeEventListener("lanna:reminder-banner", onBanner);
+	}, []);
+
 	const refreshSchedule = useCallback(async () => {
 		try {
-			const tz = new Date().getTimezoneOffset();
-			const res = await fetch(`/api/reminders/schedule?tz=${tz}`, {
+			const timezoneOffset = new Date().getTimezoneOffset();
+			const response = await fetch(`/api/reminders/schedule?tz=${timezoneOffset}`, {
 				cache: "no-store",
 			});
-			if (res.ok) {
-				const json = (await res.json()) as ScheduleData;
+			if (response.ok) {
+				const json = (await response.json()) as ScheduleData;
 				publishReminderSchedule(json.schedule);
 				setData(json);
 			}
 		} catch {
-			// Network/offline resilience
+			// Offline resilience.
 		}
 	}, []);
 
-	// Initial fetch & visibility-change refresh
 	useEffect(() => {
-		refreshSchedule();
+		const initialTimer = window.setTimeout(() => {
+			void refreshSchedule();
+		}, INITIAL_SCHEDULE_DELAY_MS);
 
 		const onVisibilityChange = () => {
 			if (document.visibilityState === "visible") {
-				refreshSchedule();
+				void refreshSchedule();
 			}
 		};
 		document.addEventListener("visibilitychange", onVisibilityChange);
 
-		// Refresh schedule every 15 minutes
-		const interval = setInterval(refreshSchedule, 15 * 60 * 1000);
+		const interval = window.setInterval(() => void refreshSchedule(), 15 * 60 * 1000);
 
 		return () => {
+			window.clearTimeout(initialTimer);
 			document.removeEventListener("visibilitychange", onVisibilityChange);
-			clearInterval(interval);
+			window.clearInterval(interval);
 		};
 	}, [refreshSchedule]);
 
-	// Evaluation tick every 30 seconds
 	useEffect(() => {
-		const timer = setInterval(() => {
+		const timer = window.setInterval(() => {
 			const current = dataRef.current;
 			if (!current || !current.settings.enabled) return;
 
@@ -103,17 +118,20 @@ export function ReminderScheduler() {
 				recordFiredSlot(slotKey);
 				recordFiredSlot(nudge.time);
 
-				dispatchReminderAlert({
-					nudge,
-					soundPreset: current.settings.soundPreset,
-					systemNotification: current.settings.systemNotification,
-					inAppBanner: current.settings.inAppBanner,
+				if (current.settings.inAppBanner) setBannerNudge(nudge);
+				void import("./notification-dispatcher.ts").then(({ dispatchReminderAlert }) => {
+					dispatchReminderAlert({
+						nudge,
+						soundPreset: current.settings.soundPreset,
+						systemNotification: current.settings.systemNotification,
+						inAppBanner: current.settings.inAppBanner,
+					});
 				});
 			}
 		}, 30000);
 
-		return () => clearInterval(timer);
+		return () => window.clearInterval(timer);
 	}, []);
 
-	return <ReminderBanner />;
+	return bannerNudge ? <ReminderBanner initialNudge={bannerNudge} onDismiss={() => setBannerNudge(null)} /> : null;
 }

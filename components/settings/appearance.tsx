@@ -43,11 +43,11 @@ export function useAppearance() {
 export function AppearanceProvider({
 	children,
 	initialDelta,
+	initialLoaded = false,
 }: {
 	children: React.ReactNode;
-	/** The saved appearance, read on the server and already applied to
-	 *  <html> in the first HTML — so nothing changes at hydration. */
 	initialDelta?: AppearanceSettings;
+	initialLoaded?: boolean;
 }) {
 	const [delta, setDelta] = useState<AppearanceSettings | undefined>(initialDelta);
 	const appliedRef = useRef<string>(JSON.stringify(appearanceVars(resolveAppearance(initialDelta))));
@@ -76,26 +76,20 @@ export function AppearanceProvider({
 		}
 	}, [key, vars]);
 
-	// One fetch per app load: the record (sanitized server-side) carries the
-	// delta; resolution happens here against the compiled factory.
 	useEffect(() => {
+		if (initialLoaded) return;
 		let alive = true;
 		sharedJson<{ settings?: Record<string, unknown> }>("/api/settings")
 			.then((body) => {
 				if (!alive) return;
-				// The record arrives sanitized server-side; the appearance
-				// slice is unknown-shaped here, so it goes through the same
-				// resolve (absent/invalid fields = factory anyway).
 				const appearance = body.settings?.appearance;
 				setDelta(appearance && typeof appearance === "object" ? (appearance as AppearanceSettings) : undefined);
 			})
-			.catch(() => {
-				/* settings stay factory — not worth a crash */
-			});
+			.catch(() => {});
 		return () => {
 			alive = false;
 		};
-	}, []);
+	}, [initialLoaded]);
 
 	const onAppearanceChange = useCallback((next: AppearanceSettings | undefined) => {
 		setDelta(next);

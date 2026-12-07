@@ -14,7 +14,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ExternalLinkIcon } from "lucide-react";
-import { AUTH_KEYS, isPlainAuthSetting, type AuthKeyStatus } from "@/src/core";
+import { isPlainAuthSetting, type AuthKeyStatus } from "@/src/core";
 import { SettingsGroup, Toggle } from "./controls.tsx";
 import { SubscriptionsSection } from "./subscriptions-section.tsx";
 import { ProviderMenuList } from "./model-menu.tsx";
@@ -32,60 +32,12 @@ function TOOL_KEY_GROUP(id: string): "Speech" | "Dictation" | "Translation" | "W
 	return "Web search";
 }
 
-export interface ProviderKeyInfo {
-	id: string;
-	envVar: string;
-	label: string;
-}
+import { classifyKeys, type ProviderKeyInfo } from "./classify-keys.ts";
+export { classifyKeys, type ProviderKeyInfo };
 
 interface KeysResponse {
 	keys: AuthKeyStatus[];
 	providers?: ProviderKeyInfo[];
-}
-
-/** Curated tool key ids, derived from the catalog so this section cannot drift from core/auth-keys.ts. */
-const TOOL_IDS = AUTH_KEYS.map((k) => k.id) as readonly string[];
-
-/** Splits statuses into the table groups. */
-export function classifyKeys(
-	statuses: readonly AuthKeyStatus[],
-	providers: readonly ProviderKeyInfo[] | undefined,
-): {
-	/** Stored provider keys (env or file), in GET order. */
-	providerRows: AuthKeyStatus[];
-	/** Curated tool rows, synthesized when absent so their docs links always show. */
-	toolRows: AuthKeyStatus[];
-	/** Unknown file vars — preserved, read-only. */
-	unknownRows: AuthKeyStatus[];
-	/** Providers without a stored key — the Add dropdown's options. */
-	addable: ProviderKeyInfo[];
-} {
-	const byId = new Map(statuses.map((s) => [s.id, s]));
-	const isTool = (id: string) => (TOOL_IDS as readonly string[]).includes(id);
-	const providerEnv = new Set((providers ?? []).map((p) => p.envVar));
-	const synth = (id: string): AuthKeyStatus => ({
-		id,
-		info: null,
-		present: false,
-		masked: null,
-		source: "none",
-		shadowedByEnv: false,
-	});
-	const providerRows: AuthKeyStatus[] = [];
-	const unknownRows: AuthKeyStatus[] = [];
-	for (const s of statuses) {
-		if (isTool(s.id)) continue;
-		if (providerEnv.has(s.id) || (!s.info && providers === undefined)) providerRows.push(s);
-		else if (!s.info) unknownRows.push(s);
-		// Keep unclassified statuses visible as provider rows.
-		else providerRows.push(s);
-	}
-	return {
-		providerRows,
-		toolRows: TOOL_IDS.map((id) => byId.get(id) ?? synth(id)),
-		unknownRows,
-		addable: (providers ?? []).filter((p) => !byId.has(p.envVar)),
-	};
 }
 
 /** Status line such as "…ab12 · 64 chars · saved 2026-10-28". " · env" marks an env-owned value. */

@@ -6,13 +6,17 @@
  * the learner sees how far the road goes and what each stage buys.
  */
 
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { TodayLink } from "@/components/today-link";
 import { usePathname, useRouter } from "next/navigation";
 import { SidebarToggle } from "@/components/sidebar";
 import { SettingsLink } from "@/components/settings/settings-link";
-import { SetupDialog } from "@/components/setup-dialog";
 import { useStrongKeyless, useZeroKeys } from "@/components/setup-cta";
+
+const SetupDialog = dynamic(() => import("@/components/setup-dialog").then((module) => module.SetupDialog), {
+	ssr: false,
+});
 import { Climb } from "@/components/climb";
 import { CLIMB_VIEWS, saveClimbView, type ClimbView } from "@/lib/climb-view";
 import { cn } from "@/lib/utils";
@@ -177,17 +181,19 @@ export function CurriculumPage({
 					/>
 				</div>
 			</main>
-			<SetupDialog
-				open={setupOpen}
-				onClose={() => setSetupOpen(false)}
-				onDone={() => {
-					setConfigured(true);
-					setSetupOpen(false);
-					const run = pending;
-					setPending(null);
-					if (run) runTutor(run);
-				}}
-			/>
+			{setupOpen && (
+				<SetupDialog
+					open={setupOpen}
+					onClose={() => setSetupOpen(false)}
+					onDone={() => {
+						setConfigured(true);
+						setSetupOpen(false);
+						const run = pending;
+						setPending(null);
+						if (run) runTutor(run);
+					}}
+				/>
+			)}
 		</div>
 	);
 }

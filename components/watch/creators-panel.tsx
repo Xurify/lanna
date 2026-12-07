@@ -15,7 +15,7 @@ import { timeAgo } from "@/components/sidebar";
 import { useActiveLanguage } from "@/components/speech";
 import { Avatar } from "@/components/watch/avatar";
 import { creatorListings } from "@/components/watch/caches";
-import { post, type Discover } from "@/components/watch/discover";
+import { post, type Discover } from "@/components/watch/use-discover";
 import { PickCard } from "@/components/watch/picks-panel";
 import { CardGrid } from "@/components/watch/video-card";
 import {

@@ -26,6 +26,7 @@
  * Full screen like a lesson. X and Escape go back to the shelf, and from the shelf Escape returns to the page the player was opened from (components/origin.tsx). Research in src/core/watch.ts.
  */
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
@@ -50,7 +51,6 @@ import {
 	XIcon,
 } from "lucide-react";
 import { useActivity } from "@/components/activity-dock";
-import { MenuShell } from "@/components/menu-shell";
 import { EmptyState, AddKeyButton } from "@/components/quiet/empty-state";
 import { CapLabel } from "@/components/ui/cap-label";
 import { IconSwap } from "@/components/ui/icon-swap";
@@ -73,8 +73,14 @@ import { switchLanguage } from "@/components/switch-language";
 import { speak, useActiveLanguage } from "@/components/speech";
 import { sfx, soundOn, subscribeSound, volume } from "@/components/lesson/sound";
 import { readOrigin } from "@/components/origin";
-import { Check } from "@/components/reading/check";
 import { Word } from "@/components/reading/word";
+
+const MenuShell = dynamic(() => import("@/components/menu-shell").then((module) => module.MenuShell), {
+	ssr: false,
+});
+const Check = dynamic(() => import("@/components/reading/check").then((module) => module.Check), {
+	ssr: false,
+});
 import {
 	conciseGloss,
 	coverageBand,
@@ -111,7 +117,7 @@ import { forgetWatchCaches } from "@/components/watch/caches";
 import { StudySections, useStudySections } from "@/components/watch/sections";
 import { GetReady, useVideoPrep } from "@/components/watch/get-ready";
 import { TargetLadder } from "@/components/target-ladder";
-import { useDiscover } from "@/components/watch/discover";
+import { useDiscover } from "@/components/watch/use-discover";
 import {
 	loadYouTubeApi,
 	PLAYER_ERROR_AUDIO,

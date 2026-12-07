@@ -13,7 +13,7 @@ import { Toggle } from "@/components/settings/controls";
 import { timeAgo } from "@/components/sidebar";
 import { useActiveLanguage } from "@/components/speech";
 import { ChannelLink } from "@/components/watch/channel-link";
-import { post, type Discover } from "@/components/watch/discover";
+import { post, type Discover } from "@/components/watch/use-discover";
 import { usePreparing } from "@/components/watch/preparing";
 import { CardGrid, CardIconButton, Known, VideoCard } from "@/components/watch/video-card";
 import {

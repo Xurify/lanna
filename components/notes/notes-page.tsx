@@ -1,9 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, ClockIcon, GlobeIcon, LinkIcon, PlayIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
-import { NoteEditor, type NoteEditorHandle } from "@/components/notes/note-editor";
+import type { NoteEditorHandle } from "@/components/notes/note-editor";
+import { NoteList } from "@/components/notes/note-list";
 import { SidebarToggle } from "@/components/sidebar";
 import { loadYouTubeApi, type YTPlayer } from "@/components/watch/youtube-api";
 import { cn } from "@/lib/utils";
@@ -11,13 +13,18 @@ import {
 	MAX_NOTE_LINKS,
 	MAX_NOTE_TITLE,
 	normalizeLink,
-	noteHeading,
 	noteVideo,
 	noteWords,
-	plainText,
 	type Note,
 	type NoteLink,
 } from "@/src/core";
+
+export { NoteList };
+
+const NoteEditor = dynamic(() => import("@/components/notes/note-editor").then((module) => module.NoteEditor), {
+	ssr: false,
+	loading: () => <div className="min-h-[40vh] w-full" aria-busy="true" />,
+});
 
 const SAVE_AFTER_MS = 700;
 
@@ -33,28 +40,6 @@ async function send(id: string | null, change: Change): Promise<Note> {
 	const out = (await res.json().catch(() => null)) as { note?: Note; message?: string } | null;
 	if (!res.ok || !out?.note) throw new Error(out?.message ?? "The note was not saved.");
 	return out.note;
-}
-
-const DAY_MS = 86_400_000;
-
-function startOfDay(d: Date): number {
-	return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
-
-function dayGroup(iso: string, now = new Date()): string {
-	const days = Math.round((startOfDay(now) - startOfDay(new Date(iso))) / DAY_MS);
-	if (days <= 0) return "Today";
-	if (days === 1) return "Yesterday";
-	if (days < 7) return "This week";
-	return new Date(iso).toLocaleDateString("en-US", { month: "long", year: "numeric" });
-}
-
-function shortWhen(iso: string, now = new Date()): string {
-	const d = new Date(iso);
-	const days = Math.round((startOfDay(now) - startOfDay(d)) / DAY_MS);
-	if (days <= 0) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-	if (days < 7) return d.toLocaleDateString("en-US", { weekday: "short" });
-	return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 function longDate(iso: string): string {
@@ -79,103 +64,7 @@ function prettyUrl(url: string): string {
 	}
 }
 
-function snippet(note: Note): string {
-	const lines = plainText(note.body)
-		.split("\n")
-		.map((l) => l.trim())
-		.filter(Boolean);
-	return (note.title?.trim() ? lines : lines.slice(1)).join(" · ");
-}
-
 const newestFirst = (notes: Note[]) => [...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-
-// ─── The list ───────────────────────────────────────────────────────────────
-
-export function NoteList({
-	notes,
-	selectedId,
-	onSelect,
-	hrefFor,
-}: {
-	notes: Note[];
-	selectedId?: string | null;
-	onSelect?: (id: string) => void;
-	hrefFor?: (id: string) => string;
-}) {
-	const groups: Array<{ label: string; notes: Note[] }> = [];
-	for (const n of notes) {
-		const label = dayGroup(n.updatedAt);
-		const last = groups.at(-1);
-		if (last?.label === label) last.notes.push(n);
-		else groups.push({ label, notes: [n] });
-	}
-	return (
-		<div className="flex flex-col gap-4" data-testid="notes-list">
-			{groups.map((g) => (
-				<section key={g.label} aria-label={g.label}>
-					<h2 className="mb-1 px-3 font-ui text-[12.5px] font-[600] text-ink-3">{g.label}</h2>
-					<ul className="flex flex-col gap-0.5">
-						{g.notes.map((n) => {
-							const on = n.id === selectedId;
-							const rest = snippet(n);
-							const hasVideo = !!noteVideo(n);
-							const linkCount = n.links?.length ?? 0;
-							const inner = (
-								<>
-									<span className="flex items-baseline gap-2">
-										<span className="min-w-0 flex-1 truncate font-ui text-[15px] font-[600] text-foreground">
-											{noteHeading(n)}
-										</span>
-										<span className="shrink-0 font-ui text-[12px] tabular-nums text-ink-3">
-											{shortWhen(n.updatedAt)}
-										</span>
-									</span>
-									<span className="mt-0.5 flex items-center gap-1.5">
-										{hasVideo ? (
-											<PlayIcon
-												className="size-3 shrink-0 translate-x-[0.5px] fill-current text-teal-2"
-												strokeWidth={0}
-												aria-label="Has a video"
-											/>
-										) : linkCount > 0 ? (
-											<LinkIcon className="size-3 shrink-0 text-teal-2" strokeWidth={2} aria-label="Has links" />
-										) : null}
-										<span className="min-w-0 truncate font-prose text-[13.5px] text-ink-3">
-											{rest || n.links?.[0]?.title || "No text yet"}
-										</span>
-									</span>
-								</>
-							);
-							const cls = cn(
-								"block w-full rounded-xl px-3 py-2.5 text-left transition-colors",
-								on ? "bg-well" : "hover:bg-well/60",
-							);
-							return (
-								<li key={n.id}>
-									{hrefFor ? (
-										<Link href={hrefFor(n.id)} className={cls} data-testid="notes-row">
-											{inner}
-										</Link>
-									) : (
-										<button
-											type="button"
-											onClick={() => onSelect?.(n.id)}
-											aria-current={on ? "true" : undefined}
-											className={cls}
-											data-testid="notes-row"
-										>
-											{inner}
-										</button>
-									)}
-								</li>
-							);
-						})}
-					</ul>
-				</section>
-			))}
-		</div>
-	);
-}
 
 // ─── The page ───────────────────────────────────────────────────────────────
 

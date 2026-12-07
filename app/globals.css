@@ -1674,6 +1674,22 @@ html[data-sidebar-resizing] .sidebar-motion {
 		animation: none;
 	}
 }
+@keyframes lanna-shimmer {
+	from {
+		background-position: 100% center;
+	}
+	to {
+		background-position: 0% center;
+	}
+}
+.lanna-shimmer {
+	animation: lanna-shimmer var(--shimmer-duration, 2s) linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+	.lanna-shimmer {
+		animation: none;
+	}
+}
 
 @keyframes freestyle-sweep {
 	from {

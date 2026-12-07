@@ -30,7 +30,7 @@ export default async function LessonPage({
 					? mixupsFor()
 					: mode === "personal"
 						? personalFor()
-						: await unitLesson(id, { gender: gen, stage: stageOverride, warmup });
+						: await unitLesson(id, { gender: gen, stage: stageOverride, warmup, waitMs: 0 });
 		if (plan.items.length === 0) plan = null;
 	} catch {
 		plan = null;

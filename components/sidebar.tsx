@@ -4,9 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import { MenuShell } from "@/components/menu-shell";
-import { DeleteSessionDialog } from "@/components/delete-session-dialog";
-import { DeleteSessionsDialog } from "@/components/delete-sessions-dialog";
 import {
 	AlarmClockIcon,
 	ArchiveIcon,
@@ -26,9 +23,10 @@ import {
 	Trash2Icon,
 	XIcon,
 } from "lucide-react";
-import { ActivitySection, toBlobs, useActivity } from "@/components/activity-dock";
+import { toBlobs, useActivity } from "@/components/activity-dock";
 import { LannaAppIcon } from "@/components/lanna-mark";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import type { ProfileInfo } from "@/components/language-actions";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { JumpProvider } from "@/components/quiet/jump";
@@ -56,10 +54,10 @@ import { useServerEvent, useServerResync } from "@/components/server-events";
 import type { ChatListItem } from "@/src/core";
 import { kbdEventForAction } from "@/src/core";
 import { notifySettingsSaved } from "@/components/settings-signal";
-import { NotificationsDialog } from "@/components/notifications/notifications-dialog";
 import { useNotificationLog } from "@/components/notifications/notification-store";
 import { getCachedAlarmSettings, subscribeAlarmSettings } from "@/components/alarm/alarm-bus";
-import { stopSpeaking } from "@/components/speech";
+import { stopSpeaking } from "@/components/speech-control";
+import { SelectionWordBankTrigger } from "@/components/words/selection-word-bank-trigger";
 export { timeAgo };
 
 /**
@@ -87,9 +85,23 @@ export { timeAgo };
  */
 import type { UpdateState } from "@/components/settings/update-settings.tsx";
 
-// Only needed once the learner selects text, so it stays out of the first load.
-const SelectionWordBankBar = dynamic(
-	() => import("@/components/words/selection-word-bank").then((m) => m.SelectionWordBankBar),
+const MenuShell = dynamic(() => import("@/components/menu-shell").then((module) => module.MenuShell), {
+	ssr: false,
+});
+const DeleteSessionDialog = dynamic(
+	() => import("@/components/delete-session-dialog").then((module) => module.DeleteSessionDialog),
+	{ ssr: false },
+);
+const DeleteSessionsDialog = dynamic(
+	() => import("@/components/delete-sessions-dialog").then((module) => module.DeleteSessionsDialog),
+	{ ssr: false },
+);
+const NotificationsDialog = dynamic(
+	() => import("@/components/notifications/notifications-dialog").then((module) => module.NotificationsDialog),
+	{ ssr: false },
+);
+const ActivitySection = dynamic(
+	() => import("@/components/activity-section").then((module) => module.ActivitySection),
 	{ ssr: false },
 );
 const SIDEBAR_AUTOCLOSE = 900;
@@ -171,9 +183,9 @@ const SidebarContext = createContext<{
 	/** The open sidebar's width in px, between SIDEBAR_MIN and SIDEBAR_MAX. */
 	width: number;
 	setWidth: (px: number) => void;
-	/** The chats section's chosen height in px; 0 leaves it to fill the space left. */
 	chatsHeight: number;
 	setChatsHeight: (px: number) => void;
+	initialProfile: ProfileInfo | null;
 }>({
 	open: false,
 	drawer: false,
@@ -186,6 +198,7 @@ const SidebarContext = createContext<{
 	setWidth: () => {},
 	chatsHeight: 0,
 	setChatsHeight: () => {},
+	initialProfile: null,
 });
 
 export function useSidebar() {
@@ -206,11 +219,13 @@ export function SidebarProvider({
 	defaultCollapsed = false,
 	defaultWidth = SIDEBAR_MAX,
 	defaultChatsHeight = 0,
+	initialProfile = null,
 }: {
 	children: React.ReactNode;
 	defaultCollapsed?: boolean;
 	defaultWidth?: number;
 	defaultChatsHeight?: number;
+	initialProfile?: ProfileInfo | null;
 }) {
 	const [width, setWidthState] = useState(clampSidebarWidth(defaultWidth));
 	const setWidth = useCallback((px: number) => setWidthState(clampSidebarWidth(px)), []);
@@ -362,6 +377,7 @@ export function SidebarProvider({
 				setWidth,
 				chatsHeight,
 				setChatsHeight,
+				initialProfile,
 			}}
 		>
 			{/* transitions gated on mount: no slide-in flash on page load */}
@@ -616,6 +632,7 @@ function SessionsSidebar() {
 		setWidth,
 		chatsHeight,
 		setChatsHeight,
+		initialProfile,
 	} = useSidebar();
 	const visible = phone ? drawer : open;
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
@@ -1077,7 +1094,7 @@ function SessionsSidebar() {
 						className="min-h-0 overflow-y-auto pt-1 [scrollbar-gutter:stable]"
 						data-testid="sidebar-nav-scroll"
 					>
-						<LanguageSwitcher phone={phone} drawerOpen={drawer} />
+						<LanguageSwitcher phone={phone} drawerOpen={drawer} initialProfile={initialProfile} />
 					</div>
 
 					{/* The tutor: two ways to start a chat, then the chats themselves.
@@ -1508,15 +1525,15 @@ function SessionsSidebar() {
 					</MenuShell>
 				)}
 
-				{/* The two-option delete dialog (wave 6) — portaled to body
-				    by the component itself, lives here for state locality. */}
-				<DeleteSessionDialog chat={deleting} onClose={() => setDeleting(null)} onDeleted={onDeleted} />
-				<DeleteSessionsDialog
-					open={bulkOpen}
-					chats={selectedChats}
-					onClose={() => setBulkOpen(false)}
-					onDeleted={onBulkDeleted}
-				/>
+				{deleting && <DeleteSessionDialog chat={deleting} onClose={() => setDeleting(null)} onDeleted={onDeleted} />}
+				{bulkOpen && (
+					<DeleteSessionsDialog
+						open={bulkOpen}
+						chats={selectedChats}
+						onClose={() => setBulkOpen(false)}
+						onDeleted={onBulkDeleted}
+					/>
+				)}
 				{open && <SidebarResizer width={width} setWidth={setWidth} />}
 			</aside>
 		</>
@@ -1723,7 +1740,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 					<div className="lanna-drag sticky top-0 -mb-13 h-13" aria-hidden="true" />
 					{children}
 				</main>
-				<SelectionWordBankBar />
+				<SelectionWordBankTrigger />
 				{/* The single document-level keydown listener (keyboard wave A) —
 			    after the content in the tree, but it's window-level so order only
 			    matters for the events it dispatches, never for DOM priority. */}

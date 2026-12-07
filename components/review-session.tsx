@@ -25,7 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { QIcon, QPie } from "@/components/quiet/icon";
 import { SidebarToggle } from "@/components/sidebar";
-import { DayRail, useDaySummary } from "@/components/quiet/day-rail";
+import { DayRail, useDaySummary, type Summary } from "@/components/quiet/day-rail";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { onFocusedControl, OptionTile } from "@/components/task-frame";
 import { useActiveTime } from "@/components/use-active-time";
@@ -405,9 +405,19 @@ function AnsweredHistory({
 	);
 }
 
-export function ReviewSession({ limit, baseline = false }: { limit?: number; baseline?: boolean } = {}) {
+export function ReviewSession({
+	initialStatus = null,
+	initialSummary = null,
+	limit,
+	baseline = false,
+}: {
+	initialStatus?: Status | null;
+	initialSummary?: Summary | null;
+	limit?: number;
+	baseline?: boolean;
+} = {}) {
 	const lang = useActiveLanguage();
-	const [status, setStatus] = useState<Status | null>(() => knownStatus);
+	const [status, setStatus] = useState<Status | null>(() => initialStatus ?? knownStatus);
 	const [sessionRated, setSessionRated] = useState(0);
 	const [continueFull, setContinueFull] = useState(false);
 	const baselineActive = baseline && !continueFull;
@@ -437,9 +447,10 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 	const [hidden, setHidden] = useState<{ id: string; lemma: string } | null>(null);
 	// Cards whose sentence went to the saved phrases from this page.
 	const [savedIds, setSavedIds] = useState<ReadonlySet<string>>(() => new Set());
-	const [newestLineAtOpen, setNewestLineAtOpen] = useState<string | undefined>(() =>
-		knownStatus ? (knownStatus.answered?.[0]?.reviewedAt ?? "") : undefined,
-	);
+	const [newestLineAtOpen, setNewestLineAtOpen] = useState<string | undefined>(() => {
+		const seed = initialStatus ?? knownStatus;
+		return seed ? (seed.answered?.[0]?.reviewedAt ?? "") : undefined;
+	});
 	const shownAt = useRef(Date.now());
 	// One card at a time: its active time (the gaps between actions, each
 	// capped) is what the day's minutes count; `ms` stays the card's wall-clock.
@@ -496,8 +507,19 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 	);
 
 	useEffect(() => {
+		if (initialStatus) {
+			knownStatus = initialStatus;
+			if (initialStatus.next) {
+				activeTime.restart();
+				return;
+			}
+			if (initialStatus.counts.newLeft <= 0) {
+				activeTime.finish();
+				return;
+			}
+		}
 		void load(true);
-	}, [load]);
+	}, [load, initialStatus, activeTime]);
 
 	const rawPrompt = status?.next ?? null;
 	const cardId = rawPrompt?.card.id;
@@ -777,7 +799,7 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 	};
 
 	const counts = status?.counts;
-	const day = useDaySummary();
+	const day = useDaySummary(initialSummary);
 	// The bar counts cards, not answers. A card that comes back (a miss goes into relearning) is the same card, so answering it again neither moves the bar nor grows its total; it moves when a card is seen for the first time today. Counting answers made "24 of 25" become "49 of 50" after one card was repeated. The total holds the whole day, so it does not grow while the day goes on: new cards that already exist (the one on screen included, and the ones lessons put in the deck), and cards that fall due later today, are in it from the start. Without them "26 of 26" turned into "45 of 45" by evening.
 	const done = counts?.cardsToday ?? 0;
 	const newLeft = counts ? counts.newLeft + counts.pendingNew : 0;
