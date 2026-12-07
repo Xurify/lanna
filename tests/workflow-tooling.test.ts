@@ -243,7 +243,10 @@ describe("story-brief, story-gloss-gaps, and affected test resolver", () => {
 		const plan = planTestJobs(["tests/a.test.ts", "tests/b.test.ts", "tests/c.test.ts"], 4, tempRoot);
 		assert.equal(plan.isolatedCount, 1);
 		assert.equal(plan.batchCount, 1);
-		assert.deepEqual(plan.jobs, [["tests/c.test.ts"], ["tests/a.test.ts", "tests/b.test.ts"]]);
+		assert.ok(plan.jobs.some((job) => job.length === 1 && job[0] === "tests/c.test.ts"));
+		assert.ok(
+			plan.jobs.some((job) => job.length === 2 && job.includes("tests/a.test.ts") && job.includes("tests/b.test.ts")),
+		);
 	});
 });
 

@@ -17,7 +17,9 @@ const ISOLATION_PATTERNS: readonly RegExp[] = [
 ];
 
 const HEAVY_FILE_PATTERN = /lexicon\.json|auditAllContent|app\/api\//;
-const TARGET_BATCH_SIZE = 15;
+const SOLO_HEAVY_PATTERN = /lesson\.test|workflow-tooling|exam\.test|placement|secrets-leak|word-estimate/;
+const TARGET_BATCH_SIZE = 18;
+const LEXICON_BATCH_SIZE = 5;
 
 export function needsProcessIsolation(source: string): boolean {
 	return ISOLATION_PATTERNS.some((pattern) => pattern.test(source));
@@ -38,7 +40,8 @@ export function planTestJobs(
 	root: string = ROOT,
 ): { jobs: string[][]; isolatedCount: number; batchCount: number } {
 	const isolatedEntries: { file: string; weight: number }[] = [];
-	const heavyBatchable: { file: string; weight: number }[] = [];
+	const soloHeavyEntries: { file: string; weight: number }[] = [];
+	const lexiconBatchable: { file: string; weight: number }[] = [];
 	const fastBatchable: { file: string; weight: number }[] = [];
 
 	for (const file of files) {
@@ -46,34 +49,44 @@ export function planTestJobs(
 		const weight = estimateWeight(file, source);
 		if (needsProcessIsolation(source)) {
 			isolatedEntries.push({ file, weight });
+		} else if (SOLO_HEAVY_PATTERN.test(file)) {
+			soloHeavyEntries.push({ file, weight });
 		} else if (HEAVY_FILE_PATTERN.test(source)) {
-			heavyBatchable.push({ file, weight });
+			lexiconBatchable.push({ file, weight });
 		} else {
 			fastBatchable.push({ file, weight });
 		}
 	}
 
-	isolatedEntries.sort((left, right) => right.weight - left.weight);
-	heavyBatchable.sort((left, right) => right.weight - left.weight);
-	fastBatchable.sort((left, right) => right.weight - left.weight);
+	const packBatches = (entries: { file: string; weight: number }[], targetSize: number) => {
+		if (entries.length === 0) return [] as { files: string[]; weight: number }[];
+		entries.sort((left, right) => right.weight - left.weight);
+		const count = Math.min(concurrency, Math.max(1, Math.ceil(entries.length / targetSize)));
+		const buckets: { files: string[]; weight: number }[] = Array.from({ length: count }, () => ({
+			files: [],
+			weight: 0,
+		}));
+		for (let index = 0; index < entries.length; index++) {
+			const bucket = buckets[index % count]!;
+			bucket.files.push(entries[index]!.file);
+			bucket.weight += entries[index]!.weight;
+		}
+		return buckets;
+	};
 
-	const batchCount =
-		fastBatchable.length === 0
-			? 0
-			: Math.min(concurrency, Math.max(1, Math.ceil(fastBatchable.length / TARGET_BATCH_SIZE)));
-	const batches: string[][] = Array.from({ length: batchCount }, () => []);
-	for (let index = 0; index < fastBatchable.length; index++) {
-		batches[index % batchCount]!.push(fastBatchable[index]!.file);
-	}
+	const lexiconBatches = packBatches(lexiconBatchable, LEXICON_BATCH_SIZE);
+	const fastBatches = packBatches(fastBatchable, TARGET_BATCH_SIZE);
+	const allBatches = [...lexiconBatches, ...fastBatches];
 
-	const soloJobs = [...isolatedEntries, ...heavyBatchable]
-		.sort((left, right) => right.weight - left.weight)
-		.map((entry) => [entry.file]);
+	const scheduled = [
+		...[...isolatedEntries, ...soloHeavyEntries].map((entry) => ({ files: [entry.file], weight: entry.weight })),
+		...allBatches,
+	].sort((left, right) => right.weight - left.weight);
 
 	return {
-		jobs: [...soloJobs, ...batches],
+		jobs: scheduled.map((entry) => entry.files),
 		isolatedCount: isolatedEntries.length,
-		batchCount: batches.length,
+		batchCount: allBatches.length,
 	};
 }
 
@@ -233,7 +246,7 @@ async function main(): Promise<void> {
 		process.exit(result.status ?? 1);
 	}
 
-	const maxWorkers = Number(process.env.LANNA_TEST_JOBS) || Math.min(os.cpus().length, 12);
+	const maxWorkers = Number(process.env.LANNA_TEST_JOBS) || Math.min(os.cpus().length, 16);
 	const plan = runner.supportsBatch
 		? planTestJobs(files, maxWorkers, ROOT)
 		: { jobs: files.map((file) => [file]), isolatedCount: files.length, batchCount: 0 };
