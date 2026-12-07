@@ -5,10 +5,10 @@
  * again. Written through a temp file and a rename, as watch-reps is.
  */
 
-import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { CatchItem } from "../core/catch-mistake.ts";
+import { readJsonFile, writeFileAtomic } from "./atomic-file.ts";
 
 interface CatchMistakeFile {
 	items: CatchItem[];
@@ -18,19 +18,17 @@ const FILE = () => path.join(PATHS.data, "catch-mistake.json");
 
 export const catchStore = {
 	read(): CatchMistakeFile {
-		try {
-			const raw = JSON.parse(fs.readFileSync(FILE(), "utf-8")) as Partial<CatchMistakeFile>;
-			return { items: Array.isArray(raw.items) ? raw.items : [] };
-		} catch {
-			return { items: [] };
-		}
+		return readJsonFile(
+			FILE(),
+			(value) => {
+				const raw = value as Partial<CatchMistakeFile>;
+				return { items: Array.isArray(raw.items) ? raw.items : [] };
+			},
+			() => ({ items: [] }),
+		);
 	},
 	write(file: CatchMistakeFile): void {
-		const target = FILE();
-		fs.mkdirSync(path.dirname(target), { recursive: true });
-		const tmp = `${target}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(file, null, 2), "utf-8");
-		fs.renameSync(tmp, target);
+		writeFileAtomic(FILE(), JSON.stringify(file, null, 2));
 	},
 	list(): CatchItem[] {
 		return this.read().items;

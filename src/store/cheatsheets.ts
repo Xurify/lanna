@@ -29,18 +29,12 @@ import {
 	type Cheatsheet,
 	type CheatsheetSummary,
 } from "../core/cheatsheets.ts";
+import { writeFileAtomic } from "./atomic-file.ts";
 import { ensureReadmes } from "./corpus.ts";
 
 const dir = () => PATHS.cheatsheets;
 const fileFor = (id: string) => path.join(dir(), `${id}.json`);
 const trashDir = () => path.join(dir(), "trash");
-
-function writeAtomic(file: string, text: string): void {
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	const tmp = `${file}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, text, "utf-8");
-	fs.renameSync(tmp, file);
-}
 
 function readSheet(id: string): Cheatsheet | null {
 	if (!isCheatsheetId(id)) return null;
@@ -100,7 +94,7 @@ function repoIds(): string[] {
 }
 
 function writeRepoSheet(id: string, title: string, sections: Cheatsheet["sections"]): Cheatsheet | null {
-	writeAtomic(repoFile(id.slice(REPO_PREFIX.length)), formatRepoSheet(title, sections));
+	writeFileAtomic(repoFile(id.slice(REPO_PREFIX.length)), formatRepoSheet(title, sections));
 	return readRepoSheet(id);
 }
 
@@ -155,7 +149,7 @@ export const cheatsheetStore = {
 		const name = titleOr(title, "Cheatsheet");
 		const id = cheatsheetId(name, now, (candidate) => fs.existsSync(fileFor(candidate)));
 		const sheet: Cheatsheet = { id, title: name, importedAt: now.toISOString(), sections };
-		writeAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
+		writeFileAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
 		ensureReadmes();
 		return sheet;
 	},
@@ -176,7 +170,7 @@ export const cheatsheetStore = {
 			updatedAt: now.toISOString(),
 			sections,
 		};
-		writeAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
+		writeFileAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
 		return sheet;
 	},
 
@@ -192,7 +186,7 @@ export const cheatsheetStore = {
 		}
 		keepVersion(id, now);
 		const sheet: Cheatsheet = { ...old, updatedAt: now.toISOString(), sections };
-		writeAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
+		writeFileAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
 		return { sheet, added };
 	},
 

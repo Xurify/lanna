@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { Note, NoteLink } from "../core/notes.ts";
+import { appendJsonlText, readJsonFile, writeFileAtomic } from "./atomic-file.ts";
 
 interface NotesFile {
 	notes: Note[];
@@ -37,46 +38,38 @@ const IMAGES = () => path.join(PATHS.data, "notes-images");
 
 export const notesStore = {
 	read(): NotesFile {
-		try {
-			const raw = JSON.parse(fs.readFileSync(FILE(), "utf-8")) as Partial<NotesFile>;
-			return { notes: Array.isArray(raw.notes) ? raw.notes : [] };
-		} catch {
-			return { notes: [] };
-		}
+		return readJsonFile(
+			FILE(),
+			(value) => {
+				const raw = value as Partial<NotesFile>;
+				return { notes: Array.isArray(raw.notes) ? raw.notes : [] };
+			},
+			() => ({ notes: [] }),
+		);
 	},
 	write(file: NotesFile): void {
-		const target = FILE();
-		fs.mkdirSync(path.dirname(target), { recursive: true });
-		const tmp = `${target}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(file, null, 2), "utf-8");
-		fs.renameSync(tmp, target);
+		writeFileAtomic(FILE(), JSON.stringify(file, null, 2));
 	},
 	trash(note: Note, at: string): void {
-		fs.mkdirSync(path.dirname(TRASH()), { recursive: true });
-		fs.appendFileSync(TRASH(), `${JSON.stringify({ ...note, deletedAt: at })}\n`, "utf-8");
+		appendJsonlText(TRASH(), `${JSON.stringify({ ...note, deletedAt: at })}\n`);
 	},
 	previews(): Record<string, NoteLink & { at: string }> {
-		try {
-			const raw = JSON.parse(fs.readFileSync(PREVIEWS(), "utf-8")) as unknown;
-			return raw && typeof raw === "object" ? (raw as Record<string, NoteLink & { at: string }>) : {};
-		} catch {
-			return {};
-		}
+		return readJsonFile(
+			PREVIEWS(),
+			(raw) => (raw && typeof raw === "object" ? (raw as Record<string, NoteLink & { at: string }>) : {}),
+			() => ({}),
+		);
 	},
 	putPreview(link: NoteLink, at: string): void {
 		const all = this.previews();
 		all[link.url] = { ...link, at };
-		const target = PREVIEWS();
-		fs.mkdirSync(path.dirname(target), { recursive: true });
-		const tmp = `${target}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(all, null, 2), "utf-8");
-		fs.renameSync(tmp, target);
+		writeFileAtomic(PREVIEWS(), JSON.stringify(all, null, 2));
 	},
 	putImage(file: string, bytes: Buffer): void {
 		if (!IMAGE_FILE.test(file)) throw new Error(`not a note image name: ${file}`);
 		fs.mkdirSync(IMAGES(), { recursive: true });
 		const target = path.join(IMAGES(), file);
-		if (!fs.existsSync(target)) fs.writeFileSync(target, bytes);
+		if (!fs.existsSync(target)) writeFileAtomic(target, bytes);
 	},
 	image(file: string): { bytes: Buffer; type: string } | null {
 		const m = IMAGE_FILE.exec(file);

@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { mediaBackupPath } from "../core/media-path.ts";
 import type { BackupAuth } from "../core/backup.ts";
 import { authStore } from "../store/auth.ts";
+import { isMissingFileError, isTempFileName, writeFileAtomicNew } from "../store/atomic-file.ts";
 import { BACKUP_PLACE_FILE } from "../store/backup-place.ts";
 import { deleteKey, keyValue } from "./keys.ts";
 
@@ -35,7 +36,13 @@ export interface Bucket {
 	remove?(file: string): Promise<void>;
 }
 
+function unfinishedWrite(relative: string): boolean {
+	const name = relative.slice(relative.lastIndexOf("/") + 1);
+	return isTempFileName(name) || name.endsWith(".part");
+}
+
 export function backedUp(relative: string): boolean {
+	if (!relative.endsWith("/") && unfinishedWrite(relative)) return false;
 	return !LEFT_OUT.some((rule) => (rule.path.endsWith("/") ? relative.startsWith(rule.path) : relative === rule.path));
 }
 
@@ -52,7 +59,13 @@ export async function localFiles(root: string): Promise<BackupFile[]> {
 			if (entry.isDirectory()) {
 				if (backedUp(`${relative}/`)) await walk(absolute);
 			} else if (entry.isFile() && backedUp(relative)) {
-				const data = await fs.promises.readFile(absolute);
+				let data: Buffer;
+				try {
+					data = await fs.promises.readFile(absolute);
+				} catch (error) {
+					if (isMissingFileError(error)) continue;
+					throw error;
+				}
 				files.push({ path: relative, size: data.length, md5: createHash("md5").update(data).digest("hex") });
 			}
 		}
@@ -130,8 +143,7 @@ export async function pull(
 	return inParallel(files, async (file) => {
 		const target = path.join(root, mediaBackupPath(file.path));
 		const data = await bucket.get(file.path);
-		fs.mkdirSync(path.dirname(target), { recursive: true });
-		fs.writeFileSync(target, data, { flag: "wx" });
+		writeFileAtomicNew(target, data);
 		done(file);
 	});
 }

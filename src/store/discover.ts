@@ -10,6 +10,7 @@ import {
 	type YouTubeAccount,
 } from "../core/discover.ts";
 import type { StoryUsage } from "../core/reading.ts";
+import { writeFileAtomic } from "./atomic-file.ts";
 import { invalidateFileCache, readJsonCached, writeJsonAtomicCached } from "./file-cache.ts";
 
 const dir = () => path.join(PATHS.media, "discover");
@@ -100,8 +101,7 @@ export const discoverStore = {
 	putText(id: string, lang: string, lines: readonly string[]): void {
 		if (!VIDEO_ID.test(id)) return;
 		const target = path.join(dir(), "text", `${id}.${lang.replace(/[^a-zA-Z-]/g, "")}.txt`);
-		fs.mkdirSync(path.dirname(target), { recursive: true });
-		fs.writeFileSync(target, `${lines.join("\n")}\n`, "utf-8");
+		writeFileAtomic(target, `${lines.join("\n")}\n`);
 	},
 	text(id: string, lang: string): string[] | null {
 		if (!VIDEO_ID.test(id)) return null;
