@@ -1,20 +1,10 @@
 "use client";
-/**
- * Get ready (E70, docs/research/pre-listening.md): what a learner studies
- * before a video they cannot yet follow, on the preview. One cheap request
- * writes it (src/core/watch-prep.ts); the preview then shows three steps:
- * what the video is about (in English, part by part), a short version in the
- * language at the learner's level (spoken, every word tappable), and the
- * words to listen for, typed into their lines with the shared GapDrill. For
- * foreign captions (Czech) the lines are the briefing's own rendering in the
- * language. Offered first when the video is under 88% known; a quiet offer
- * otherwise.
- */
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LoaderCircleIcon, RepeatIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PRIMARY, QUIET, SECONDARY, SMALL } from "@/components/ui/learn-buttons";
+import { CapLabel } from "@/components/ui/cap-label";
+import { PRIMARY, QUIET, SMALL } from "@/components/ui/learn-buttons";
 import { speak, useActiveLanguage } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
 import { Word } from "@/components/reading/word";
@@ -22,8 +12,7 @@ import { groupTokens } from "@/components/reading/reader";
 import { GapDrill, type GapOutcome } from "@/components/watch/gap-drill";
 import {
 	captionLanguageName,
-	coverageBand,
-	coverageKind,
+	conciseGloss,
 	excerpt,
 	formatClock,
 	prepReps,
@@ -33,211 +22,182 @@ import {
 	type VideoRecord,
 } from "@/src/core";
 
-export function GetReady({ video, canFind }: { video: VideoRecord; canFind: boolean }) {
-	const lang = useActiveLanguage();
-	const [rec, setRec] = useState<PrepRecord | null | undefined>(undefined);
+export interface VideoPrepState {
+	record: PrepRecord | null | undefined;
+	busy: boolean;
+	error: string | null;
+	make: (force: boolean) => Promise<void>;
+	markDone: (done: NonNullable<PrepRecord["done"]>) => void;
+}
+
+export function useVideoPrep(videoId: string): VideoPrepState {
+	const [record, setRecord] = useState<PrepRecord | null | undefined>(undefined);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [drilling, setDrilling] = useState(false);
-	const kind = coverageKind({
-		lang: video.lang,
-		trackLang: video.source.trackLang,
-		estimated: video.coverageEstimated,
-	});
-	const band = coverageBand(video.coverage).band;
-	const lead = kind !== "none" && (band === "hard" || band === "too-hard");
-	const foreign = video.source.trackLang !== video.lang;
-	const name = lang?.english ?? "the language";
-	const captions = captionLanguageName(video.source.trackLang);
 
 	useEffect(() => {
 		let live = true;
-		void fetch(`/api/watch/prep?id=${video.id}`)
-			.then((r) => (r.ok ? r.json() : { prep: null }))
-			.then((b: { prep: PrepRecord | null }) => live && setRec(b.prep))
-			.catch(() => live && setRec(null));
+		setRecord(undefined);
+		setError(null);
+		void fetch(`/api/watch/prep?id=${encodeURIComponent(videoId)}`)
+			.then((response) => (response.ok ? response.json() : { prep: null }))
+			.then((body: { prep: PrepRecord | null }) => {
+				if (live) setRecord(body.prep);
+			})
+			.catch(() => {
+				if (live) setRecord(null);
+			});
 		return () => {
 			live = false;
 		};
-	}, [video.id]);
+	}, [videoId]);
 
-	const make = async (force: boolean) => {
-		setBusy(true);
-		setError(null);
-		try {
-			const res = await fetch("/api/watch/prep", {
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ action: "make", videoId: video.id, force }),
-			});
-			const body = (await res.json()) as { prep?: PrepRecord; message?: string };
-			if (!res.ok || !body.prep) throw new Error(body.message ?? `HTTP ${res.status}`);
-			setRec(body.prep);
-			setDrilling(false);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	if (rec === undefined) return null;
-	const needsModel = !canFind && (
-		<span className="font-prose text-sm text-muted-foreground">
-			Needs an AI model. Pick one in Settings → AI models.
-		</span>
+	const make = useCallback(
+		async (force: boolean) => {
+			setBusy(true);
+			setError(null);
+			try {
+				const response = await fetch("/api/watch/prep", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ action: "make", videoId, force }),
+				});
+				const body = (await response.json()) as { prep?: PrepRecord; message?: string };
+				if (!response.ok || !body.prep) throw new Error(body.message ?? `HTTP ${response.status}`);
+				setRecord(body.prep);
+			} catch (errorValue) {
+				setError(errorValue instanceof Error ? errorValue.message : String(errorValue));
+			} finally {
+				setBusy(false);
+			}
+		},
+		[videoId],
 	);
-	if (!rec) {
-		return (
-			<section className="mt-6" data-testid="watch-prep">
-				<div
-					className={cn("rounded-lg border px-5 py-4", lead ? "border-teal bg-teal-wash" : "bg-card")}
-					data-testid="watch-prep-offer"
-				>
-					<p className="font-ui text-lg font-[600] text-foreground">Before you watch</p>
-					<p
-						className={cn(
-							"mt-1 font-prose text-[15px] leading-snug",
-							lead ? "text-foreground/85" : "text-muted-foreground",
-						)}
-					>
-						{lead
-							? `This one is hard to follow by ear yet. Prepare first: read what it is about, hear it retold in easy ${name}, and learn the words to listen for. Then watch.`
-							: `Want the gist first? Read what it is about, hear it retold in easy ${name}, and learn the words to listen for.`}
-						{foreign && ` The captions are ${captions}, so the AI model works from a ${name} translation of them.`}
-					</p>
-					<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-						<button
-							type="button"
-							disabled={busy || !canFind}
-							onClick={() => void make(false)}
-							className={cn(lead ? PRIMARY : SECONDARY, "h-10")}
-							data-testid="watch-prep-make"
-						>
-							{busy && <LoaderCircleIcon className="size-4 animate-spin" />}
-							{busy ? "Getting ready…" : "Get ready"}
-						</button>
-						{needsModel}
-						{canFind && !busy && (
-							<span className="font-prose text-[13px] text-ink-3">One AI request, saved with the video.</span>
-						)}
-					</div>
-					{error && (
-						<p className="mt-2 font-prose text-sm text-miss" role="alert">
-							{error}
-						</p>
-					)}
-				</div>
-			</section>
-		);
-	}
-	const lines = rec.lines ?? video.segments;
-	const [q1, q2] = quotesFor(video.lang);
-	const known = Math.round(rec.summaryKnown * 100);
-	const expected = Math.round(rec.summaryExpected * 100);
+
+	const markDone = useCallback((done: NonNullable<PrepRecord["done"]>) => {
+		setRecord((current) => (current ? { ...current, done } : current));
+	}, []);
+
+	return { record, busy, error, make, markDone };
+}
+
+export function GetReady({ video, canFind, prep }: { video: VideoRecord; canFind: boolean; prep: VideoPrepState }) {
+	const lang = useActiveLanguage();
+	const [drilling, setDrilling] = useState(false);
+	const record = prep.record;
+
+	useEffect(() => {
+		setDrilling(false);
+	}, [video.id, record?.createdAt]);
+
+	if (!record) return null;
+
+	const name = lang?.english ?? "the language";
+	const captions = captionLanguageName(video.source.trackLang);
+	const lines = record.lines ?? video.segments;
+	const [openQuote, closeQuote] = quotesFor(video.lang);
+	const known = Math.round(record.summaryKnown * 100);
+	const expected = Math.round(record.summaryExpected * 100);
+
 	return (
-		<section className="mt-6" data-testid="watch-prep">
+		<section className="mt-7" data-testid="watch-prep">
 			<div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-				<h2 className="font-ui text-lg font-[600] text-foreground">Before you watch</h2>
-				{rec.done && (
-					<p className="font-prose text-sm text-ink-3" data-testid="watch-prep-done">
-						Typed {rec.done.right} of {rec.done.total} right first time ·{" "}
-						{new Date(rec.done.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+				<h2 className="font-ui text-sm font-[600] text-foreground">Before you watch</h2>
+				{record.done && (
+					<p className="font-prose text-[13px] text-ink-3" data-testid="watch-prep-done">
+						Typed {record.done.right} of {record.done.total} right first time ·{" "}
+						{new Date(record.done.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
 					</p>
 				)}
 			</div>
-			<ol className="mt-3 flex flex-col gap-3">
-				<Step n={1} title="What it's about" testid="watch-prep-about">
-					{rec.about && <p className="font-prose text-base leading-snug text-foreground">{rec.about}</p>}
-					{rec.parts.length > 0 && (
-						<ol className={cn("flex flex-col gap-1.5", rec.about && "mt-3")} data-testid="watch-prep-parts">
-							{rec.parts.map((p) => (
+			<ol className="mt-2.5 flex flex-col gap-3">
+				<Step number={1} title="What it's about" testid="watch-prep-about">
+					{record.about && <p className="font-prose text-base leading-snug text-foreground">{record.about}</p>}
+					{record.parts.length > 0 && (
+						<ol className={cn("flex flex-col gap-1.5", record.about && "mt-3")} data-testid="watch-prep-parts">
+							{record.parts.map((part) => (
 								<li
-									key={p.from}
+									key={part.from}
 									className="grid grid-cols-[auto_1fr] gap-x-3 font-prose text-[15px] leading-snug text-foreground"
 								>
 									<span className="pt-px font-ui text-[13px] font-[600] tabular-nums text-ink-3">
-										{span(lines, p.from, p.to)}
+										{span(lines, part.from, part.to)}
 									</span>
-									<span>{p.what}</span>
+									<span>{part.what}</span>
 								</li>
 							))}
 						</ol>
 					)}
-					{!rec.about && !rec.parts.length && (
-						<p className="font-prose text-sm text-muted-foreground">
-							The AI model gave no outline that fits the lines. Try Get ready again.
-						</p>
+					{!record.about && !record.parts.length && (
+						<p className="font-prose text-sm text-muted-foreground">No outline matched the lines. Try again.</p>
 					)}
 				</Step>
-				<Step n={2} title="Retold in easy words" testid="watch-prep-summary">
-					{rec.summary.length ? (
+				<Step number={2} title="Retold in easy words" testid="watch-prep-summary">
+					{record.summary.length ? (
 						<Summary
 							video={video}
-							rec={rec}
-							intro={`The AI model retold the video in short ${name} sentences at ${rec.level}. You know ${known} of every 100 words in them; a learner at ${rec.level} knows about ${expected}. Play each sentence before you read it, and tap a word for its meaning.`}
+							record={record}
+							intro={`${known}% known (${expected}% expected at ${record.level}). Play each line, tap any word for its meaning.`}
 						/>
 					) : (
-						<p className="font-prose text-sm text-muted-foreground">
-							The AI model did not retell it. Try Get ready again.
-						</p>
+						<p className="font-prose text-sm text-muted-foreground">No retelling was generated. Try again.</p>
 					)}
 				</Step>
-				<Step n={3} title="Words to listen for" testid="watch-prep-keys">
+				<Step number={3} title="Words to listen for" testid="watch-prep-keys">
 					{drilling ? (
 						<KeysDrill
 							video={video}
-							rec={rec}
+							record={record}
 							onBack={() => setDrilling(false)}
-							onDone={(done) => setRec((r) => (r ? { ...r, done } : r))}
+							onDone={(done) => prep.markDone(done)}
 						/>
-					) : rec.keys.length ? (
+					) : record.keys.length ? (
 						<>
 							<p className="font-prose text-sm text-muted-foreground">
-								Each word sits in the line it comes from. Play the line, then type the word into it.
-								{rec.lines &&
-									` The lines are a ${name} translation of the ${captions} captions; the speaker says the ${captions}.`}
+								Play each line, then type the word into it.
+								{record.lines && ` Translated into ${name} from the ${captions} captions.`}
 							</p>
-							<ul className="mt-3 grid gap-2 sm:grid-cols-2" data-testid="watch-prep-key-list">
-								{rec.keys.map((k) => {
-									const line = lines.find((s) => s.i === k.at);
+							<ul
+								className="mt-3 divide-y divide-border/60 overflow-hidden rounded-lg border bg-background/50"
+								data-testid="watch-prep-key-list"
+							>
+								{record.keys.map((keyWord) => {
+									const line = lines.find((segment) => segment.i === keyWord.at);
+									const rawGloss = keyWord.gloss ?? keyWord.why;
+									const displayGloss = rawGloss ? conciseGloss(rawGloss) : "";
 									return (
 										<li
-											key={`${k.at}-${k.token}`}
-											className="flex items-start gap-3 rounded-lg border bg-card px-4 py-3"
+											key={`${keyWord.at}-${keyWord.token}`}
+											className="flex items-center gap-3 px-3.5 py-2.5"
 											data-testid="watch-prep-key"
 										>
 											<button
 												type="button"
-												onClick={() => void speak(line?.sk ?? k.text, lang ?? undefined).catch(() => {})}
-												aria-label={`Play the line with ${k.text}`}
+												onClick={() => void speak(line?.sk ?? keyWord.text, lang ?? undefined).catch(() => {})}
+												aria-label={`Play the line with ${keyWord.text}`}
 												title="Play the line"
-												className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+												className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:size-10"
 											>
 												<Volume2Icon className="size-4" />
 											</button>
 											<span className="min-w-0 flex-1">
-												<span className="flex flex-wrap items-baseline gap-x-2">
-													<span className="font-ui text-lg font-[600] text-foreground" lang={video.lang}>
-														{k.text}
+												<span className="flex items-baseline gap-2.5">
+													<span className="shrink-0 font-ui text-[15px] font-[600] text-foreground" lang={video.lang}>
+														{keyWord.text}
 													</span>
-													<span className="font-prose text-base text-foreground">{k.gloss ?? k.why}</span>
+													<span className="truncate font-prose text-[15px] text-ink-2" title={rawGloss}>
+														{displayGloss}
+													</span>
 												</span>
-												{k.gloss && k.why && k.why.toLocaleLowerCase() !== k.gloss.toLocaleLowerCase() && (
-													<span className="mt-0.5 block font-prose text-[13px] text-ink-2">
-														{k.lemma && k.lemma !== k.text ? `${k.lemma} · ` : ""}
-														{k.why}
-													</span>
-												)}
 												{line && (
 													<span
-														className="mt-1 block truncate font-prose text-xs text-muted-foreground"
+														className="mt-0.5 block truncate font-prose text-xs text-ink-3"
 														lang={video.lang}
 														title={line.sk}
 													>
-														{q1}
+														{openQuote}
 														{excerpt(line.sk)}
-														{q2}
+														{closeQuote}
 													</span>
 												)}
 											</span>
@@ -248,61 +208,68 @@ export function GetReady({ video, canFind }: { video: VideoRecord; canFind: bool
 							<button
 								type="button"
 								onClick={() => setDrilling(true)}
-								className={cn(PRIMARY, "mt-4 h-11 px-5")}
+								className={cn(PRIMARY, "mt-3.5 h-10 px-4")}
 								data-testid="watch-prep-type"
 							>
-								{rec.done ? "Type them again" : "Type them"}
+								{record.done ? "Type them again" : "Type them"}
 							</button>
 						</>
 					) : (
-						<p className="font-prose text-sm text-muted-foreground">
-							None of the words it picked are in the lines. Try Get ready again.
-						</p>
+						<p className="font-prose text-sm text-muted-foreground">No key words matched the lines. Try again.</p>
 					)}
 				</Step>
 			</ol>
-			<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+			<div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
 				<button
 					type="button"
-					disabled={busy || !canFind}
-					onClick={() => void make(true)}
+					disabled={prep.busy || !canFind}
+					onClick={() => void prep.make(true)}
 					className={cn(QUIET, SMALL)}
 					data-testid="watch-prep-again"
 				>
-					{busy ? (
+					{prep.busy ? (
 						<LoaderCircleIcon className="size-4 animate-spin" />
 					) : (
 						<RepeatIcon className="size-4" strokeWidth={1.6} />
 					)}
-					{busy ? "Getting ready…" : "Get ready again"}
+					<CapLabel>{prep.busy ? "Getting ready…" : "Get ready again"}</CapLabel>
 				</button>
-				{needsModel}
-				{rec.linesShown < lines.length && (
-					<span className="font-prose text-sm text-muted-foreground">
-						The AI model read the first {rec.linesShown} of {lines.length} lines.
+				{record.linesShown < lines.length && (
+					<span className="font-prose text-xs text-ink-3">
+						Based on the first {record.linesShown} of {lines.length} lines.
 					</span>
 				)}
 			</div>
-			{error && (
+			{prep.error && (
 				<p className="mt-2 font-prose text-sm text-miss" role="alert">
-					{error}
+					{prep.error}
 				</p>
 			)}
 		</section>
 	);
 }
 
-function Step({ n, title, testid, children }: { n: number; title: string; testid: string; children: React.ReactNode }) {
+function Step({
+	number,
+	title,
+	testid,
+	children,
+}: {
+	number: number;
+	title: string;
+	testid: string;
+	children: React.ReactNode;
+}) {
 	return (
-		<li className="q-card px-5 py-4" data-testid={testid}>
-			<p className="flex items-baseline gap-2.5 font-ui text-[15px] font-[600] text-foreground">
+		<li className="rounded-xl border bg-card px-5 py-4" data-testid={testid}>
+			<p className="flex items-center gap-2.5 font-ui text-[15px] font-[600] text-foreground">
 				<span
-					className="flex size-6 shrink-0 translate-y-0.5 items-center justify-center rounded-full bg-well-2 font-ui text-[12px] font-[600] tabular-nums text-ink-2"
+					className="flex size-5 shrink-0 items-center justify-center rounded-full bg-well-2 font-ui text-[11px] font-[600] tabular-nums text-ink-2"
 					aria-hidden="true"
 				>
-					{n}
+					{number}
 				</span>
-				{title}
+				<span>{title}</span>
 			</p>
 			<div className="mt-2.5">{children}</div>
 		</li>
@@ -310,15 +277,13 @@ function Step({ n, title, testid, children }: { n: number; title: string; testid
 }
 
 function span(lines: readonly { i: number; start: number; end: number }[], from: number, to: number): string {
-	const at = (i: number) => lines.find((x) => x.i === i);
-	const a = at(from);
-	const b = at(to);
-	return a && b ? `${formatClock(a.start)}–${formatClock(b.end)}` : "";
+	const findLine = (index: number) => lines.find((line) => line.i === index);
+	const startLine = findLine(from);
+	const endLine = findLine(to);
+	return startLine && endLine ? `${formatClock(startLine.start)}–${formatClock(endLine.end)}` : "";
 }
 
-/** The short version: every sentence spoken and every word tappable, the
- *  English behind one switch, and the honest shares of its words. */
-function Summary({ video, rec, intro }: { video: VideoRecord; rec: PrepRecord; intro: string }) {
+function Summary({ video, record, intro }: { video: VideoRecord; record: PrepRecord; intro: string }) {
 	const lang = useActiveLanguage();
 	const langTag = lang?.tag ?? "sk-SK";
 	const [english, setEnglish] = useState(false);
@@ -328,11 +293,11 @@ function Summary({ video, rec, intro }: { video: VideoRecord; rec: PrepRecord; i
 
 	useEffect(() => {
 		if (popover === null) return;
-		const close = (e: MouseEvent) => {
-			const t = e.target as HTMLElement | null;
-			if (!t?.closest("[data-word-popover]") && !t?.closest("[data-word]")) setPopover(null);
+		const close = (event: MouseEvent) => {
+			const target = event.target as HTMLElement | null;
+			if (!target?.closest("[data-word-popover]") && !target?.closest("[data-word]")) setPopover(null);
 		};
-		const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPopover(null);
+		const onKey = (event: KeyboardEvent) => event.key === "Escape" && setPopover(null);
 		window.addEventListener("mousedown", close);
 		window.addEventListener("keydown", onKey);
 		return () => {
@@ -341,16 +306,17 @@ function Summary({ video, rec, intro }: { video: VideoRecord; rec: PrepRecord; i
 		};
 	}, [popover]);
 
-	const play = async (i: number) => {
-		setPlaying(i);
+	const play = async (index: number) => {
+		setPlaying(index);
 		try {
-			await speak(rec.summary[i]!.sk, lang ?? undefined);
+			await speak(record.summary[index]!.sk, lang ?? undefined);
 		} catch {
-			// no voice: the text is still there
+			// TTS may be unavailable in the browser; text remains readable.
 		} finally {
-			setPlaying((p) => (p === i ? null : p));
+			setPlaying((current) => (current === index ? null : current));
 		}
 	};
+
 	return (
 		<>
 			<p className="font-prose text-sm text-muted-foreground">{intro}</p>
@@ -360,16 +326,16 @@ function Summary({ video, rec, intro }: { video: VideoRecord; rec: PrepRecord; i
 				data-word-lookup-enabled="true"
 				data-testid="watch-prep-sentences"
 			>
-				{rec.summary.map((s, i) => (
-					<li key={i} className="flex items-start gap-3" data-testid="watch-prep-sentence">
+				{record.summary.map((sentence, sentenceIndex) => (
+					<li key={sentenceIndex} className="flex items-start gap-3" data-testid="watch-prep-sentence">
 						<button
 							type="button"
-							onClick={() => void play(i)}
+							onClick={() => void play(sentenceIndex)}
 							aria-label="Play the sentence"
 							title="Play the sentence"
 							className={cn(
 								"mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-accent hover:text-foreground",
-								playing === i ? "text-teal-2" : "text-muted-foreground",
+								playing === sentenceIndex ? "text-teal-2" : "text-muted-foreground",
 							)}
 						>
 							<Volume2Icon className="size-4" />
@@ -377,46 +343,46 @@ function Summary({ video, rec, intro }: { video: VideoRecord; rec: PrepRecord; i
 						<span className="min-w-0 flex-1">
 							<span
 								className={cn(
-									"block font-prose text-[19px] leading-[1.5] text-foreground [&_[data-word]]:!py-0",
-									playing === i && "text-teal-2",
+									"block font-prose text-[18px] leading-[1.5] text-foreground [&_[data-word]]:!py-0",
+									playing === sentenceIndex && "text-teal-2",
 								)}
 								lang={video.lang}
 							>
-								{groupTokens(s.tokens).map((g, gi) =>
-									g.space ? (
-										<span key={gi}>{s.tokens[g.indexes[0]!]!.text}</span>
+								{groupTokens(sentence.tokens).map((group, groupIndex) =>
+									group.space ? (
+										<span key={groupIndex}>{sentence.tokens[group.indexes[0]!]!.text}</span>
 									) : (
-										<span key={gi} className="whitespace-nowrap">
-											{g.indexes.map((j) => {
-												const t = s.tokens[j]!;
-												const key = t.slug ?? t.text.toLocaleLowerCase(langTag);
-												return t.word ? (
+										<span key={groupIndex} className="whitespace-nowrap">
+											{group.indexes.map((tokenIndex) => {
+												const token = sentence.tokens[tokenIndex]!;
+												const key = token.slug ?? token.text.toLocaleLowerCase(langTag);
+												return token.word ? (
 													<Word
-														key={j}
-														token={t}
+														key={tokenIndex}
+														token={token}
 														looked={looked.includes(key)}
-														open={popover?.sentence === i && popover.token === j}
+														open={popover?.sentence === sentenceIndex && popover.token === tokenIndex}
 														onOpen={() => {
-															setPopover({ sentence: i, token: j });
-															setLooked((l) => (l.includes(key) ? l : [...l, key]));
+															setPopover({ sentence: sentenceIndex, token: tokenIndex });
+															setLooked((previous) => (previous.includes(key) ? previous : [...previous, key]));
 															sfx.tap();
 														}}
 														onClose={() => setPopover(null)}
 													/>
 												) : (
-													<span key={j}>{t.text}</span>
+													<span key={tokenIndex}>{token.text}</span>
 												);
 											})}
 										</span>
 									),
 								)}
 							</span>
-							{english && s.en && (
+							{english && sentence.en && (
 								<span
 									className="mt-0.5 block font-prose text-[14px] leading-snug text-ink-3"
 									data-testid="watch-prep-en"
 								>
-									{s.en}
+									{sentence.en}
 								</span>
 							)}
 						</span>
@@ -425,12 +391,12 @@ function Summary({ video, rec, intro }: { video: VideoRecord; rec: PrepRecord; i
 			</ol>
 			<button
 				type="button"
-				onClick={() => setEnglish((e) => !e)}
+				onClick={() => setEnglish((shown) => !shown)}
 				className={cn(QUIET, SMALL, "mt-3")}
 				aria-pressed={english}
 				data-testid="watch-prep-english"
 			>
-				{english ? "Hide the English" : "Show the English"}
+				{english ? "Hide English" : "Show English"}
 			</button>
 		</>
 	);
@@ -438,18 +404,21 @@ function Summary({ video, rec, intro }: { video: VideoRecord; rec: PrepRecord; i
 
 function KeysDrill({
 	video,
-	rec,
+	record,
 	onBack,
 	onDone,
 }: {
 	video: VideoRecord;
-	rec: PrepRecord;
+	record: PrepRecord;
 	onBack: () => void;
 	onDone: (done: NonNullable<PrepRecord["done"]>) => void;
 }) {
-	const reps = useMemo(() => prepReps(video, rec.keys, rec.lines ?? video.segments), [video, rec.keys, rec.lines]);
+	const reps = useMemo(
+		() => prepReps(video, record.keys, record.lines ?? video.segments),
+		[video, record.keys, record.lines],
+	);
 	const save = async (results: GapResult[], activeMs: number): Promise<GapOutcome> => {
-		const res = await fetch("/api/watch/prep", {
+		const response = await fetch("/api/watch/prep", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
@@ -460,8 +429,8 @@ function KeysDrill({
 				tz: new Date().getTimezoneOffset(),
 			}),
 		});
-		const body = (await res.json()) as GapOutcome & { message?: string };
-		if (!res.ok) throw new Error(body.message ?? `HTTP ${res.status}`);
+		const body = (await response.json()) as GapOutcome & { message?: string };
+		if (!response.ok) throw new Error(body.message ?? `HTTP ${response.status}`);
 		onDone({ at: new Date().toISOString(), right: body.right, total: body.total, xp: body.xp });
 		return body;
 	};

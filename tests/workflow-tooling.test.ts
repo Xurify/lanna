@@ -22,7 +22,7 @@ import { analyzeStoryGlossGaps } from "../scripts/story-gloss-gaps.ts";
 import { resolveAffectedTests } from "../scripts/test.ts";
 import { isIgnoredMissingAudio, parseShotSpec, parseVerifyArgs } from "../scripts/verify-ui.mjs";
 import { parseWorktreeArgs, resolveWorktreePath } from "../scripts/worktree.ts";
-import { shortGloss } from "../src/core/lesson.ts";
+import { conciseGloss, shortGloss } from "../src/core/lesson.ts";
 import { wordCardOf } from "../src/core/word-card.ts";
 import type { ShippedStory } from "../src/server/chapter-stories.ts";
 
@@ -91,6 +91,15 @@ describe("audit-content", () => {
 		assert.equal(shortGloss("beer (verbal noun of (pit); drink"), "beer");
 		assert.equal(shortGloss("to speak (imperfective); to talk"), "to speak");
 		assert.equal(shortGloss("beer (drink); lager"), "beer (drink)");
+		assert.equal(conciseGloss("I (first-person singular subject pronoun)"), "I");
+		assert.equal(
+			conciseGloss(
+				"button (a mechanical device meant to be pressed with a finger); button (an on-screen control); drawing pin",
+			),
+			"button",
+		);
+		assert.equal(conciseGloss("deep blue; indigo; dead (sense transferred from the bluish color)"), "deep blue");
+		assert.equal(conciseGloss("to choose, to select, to pick out; to elect"), "to choose, to select, to pick out");
 
 		const card = wordCardOf(
 			{
