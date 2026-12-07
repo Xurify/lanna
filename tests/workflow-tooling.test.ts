@@ -19,7 +19,7 @@ import {
 } from "../scripts/sandbox-run.ts";
 import { buildStoryBrief } from "../scripts/story-brief.ts";
 import { analyzeStoryGlossGaps } from "../scripts/story-gloss-gaps.ts";
-import { resolveAffectedTests } from "../scripts/test.ts";
+import { needsProcessIsolation, planTestJobs, resolveAffectedTests } from "../scripts/test.ts";
 import { isIgnoredMissingAudio, parseShotSpec, parseVerifyArgs } from "../scripts/verify-ui.mjs";
 import { parseWorktreeArgs, resolveWorktreePath } from "../scripts/worktree.ts";
 import { conciseGloss, shortGloss } from "../src/core/lesson.ts";
@@ -227,6 +227,23 @@ describe("story-brief, story-gloss-gaps, and affected test resolver", () => {
 		const affected = resolveAffectedTests(["src/core/word-card.ts", "scripts/audit-content.ts"]);
 		assert.ok(affected.some((file) => file.endsWith("word-card.test.ts")));
 		assert.ok(affected.some((file) => file.endsWith("workflow-tooling.test.ts")));
+	});
+
+	it("isolates stateful config/env tests while batching pure unit tests", () => {
+		assert.equal(needsProcessIsolation('process.env.LANNA_DATA_DIR = "/tmp/x";'), true);
+		assert.equal(needsProcessIsolation('import { chatStore } from "../src/store/chats.ts";'), true);
+		assert.equal(needsProcessIsolation('import { parseSlug } from "../src/core/slug.ts";'), false);
+
+		const tempRoot = makeTempDir("lanna-test-plan-");
+		fs.mkdirSync(path.join(tempRoot, "tests"), { recursive: true });
+		fs.writeFileSync(path.join(tempRoot, "tests", "a.test.ts"), 'import { x } from "../src/core/x.ts";');
+		fs.writeFileSync(path.join(tempRoot, "tests", "b.test.ts"), 'import { y } from "../src/core/y.ts";');
+		fs.writeFileSync(path.join(tempRoot, "tests", "c.test.ts"), 'process.env.LANNA_DATA_DIR = "/tmp/c";');
+
+		const plan = planTestJobs(["tests/a.test.ts", "tests/b.test.ts", "tests/c.test.ts"], 4, tempRoot);
+		assert.equal(plan.isolatedCount, 1);
+		assert.equal(plan.batchCount, 1);
+		assert.deepEqual(plan.jobs, [["tests/c.test.ts"], ["tests/a.test.ts", "tests/b.test.ts"]]);
 	});
 });
 

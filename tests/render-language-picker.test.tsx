@@ -1,18 +1,18 @@
 /** Languages-you-know picker: a level is only what the learner presses. */
 import React, { act, useState } from "react";
-(globalThis as Record<string, unknown>).React = React;
-(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { after, afterEach, describe, it } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { LanguagePicker } from "../components/onboarding/controls.tsx";
 import type { Lang, LangLevel } from "../src/core/index.ts";
+import { patchGlobals } from "./helpers/globals.ts";
 
 // The More languages panel is portaled (MenuShell): it lives on document.body, not in the host.
 const dom = parseHTML("<html><body></body></html>");
-Object.assign(globalThis, {
+const restoreGlobals = patchGlobals({
+	React,
+	IS_REACT_ACT_ENVIRONMENT: true,
 	window: dom.window,
 	document: dom.document,
 	Element: dom.window.Element,
@@ -23,6 +23,7 @@ Object.assign(globalThis, {
 	requestAnimationFrame: (callback: FrameRequestCallback) => setTimeout(() => callback(performance.now()), 0),
 	cancelAnimationFrame: (id: number) => clearTimeout(id),
 });
+after(() => restoreGlobals());
 Object.assign(dom.window, { innerWidth: 1280, innerHeight: 800 });
 const rectProto = dom.window.HTMLElement.prototype as unknown as {
 	getBoundingClientRect?: () => unknown;

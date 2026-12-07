@@ -9,9 +9,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
 import type { ScheduledNudge } from "../src/core/index.ts";
+import { patchGlobals } from "./helpers/globals.ts";
 
 const require = createRequire(import.meta.url);
 const { registerNotificationsIPC } = require("../electron/notifications-ipc.cjs");
@@ -138,7 +139,7 @@ describe("preload notifications bridge", () => {
 const sentPayloads: Payload[] = [];
 const assigned: string[] = [];
 let openClick: ((id: string) => void) | null = null;
-Object.assign(globalThis, {
+const restoreGlobals = patchGlobals({
 	window: {
 		lanna: {
 			notifications: {
@@ -155,6 +156,7 @@ Object.assign(globalThis, {
 		location: { assign: (href: string) => assigned.push(href) },
 	},
 });
+after(() => restoreGlobals());
 
 const dispatcher = await import("../components/notifications/notification-dispatcher.ts");
 

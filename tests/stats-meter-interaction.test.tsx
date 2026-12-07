@@ -1,15 +1,16 @@
 import React, { act } from "react";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { after, test } from "node:test";
 import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { StatsBar } from "../components/stats-bar.tsx";
 import { notifySettingsSaved } from "../components/settings-signal.ts";
 import type { ModelCatalogResponse, TurnUsage } from "../src/core/index.ts";
+import { patchGlobals } from "./helpers/globals.ts";
 
-(globalThis as Record<string, unknown>).React = React;
 const dom = parseHTML("<html><body></body></html>");
-Object.assign(globalThis, {
+const restoreGlobals = patchGlobals({
+	React,
 	window: dom.window,
 	document: dom.document,
 	Element: dom.window.Element,
@@ -17,6 +18,7 @@ Object.assign(globalThis, {
 	CustomEvent: dom.window.CustomEvent,
 	IS_REACT_ACT_ENVIRONMENT: true,
 });
+after(() => restoreGlobals());
 
 test("meter keeps its measured numerator across selected-model/catalog changes, and renders post-compaction unknown", async () => {
 	const originalFetch = globalThis.fetch;

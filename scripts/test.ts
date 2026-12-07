@@ -1,18 +1,3 @@
-/**
- * Parallel Bun test runner (`npm test` / `bun run test` / `bun scripts/test.ts [files...]`).
- *
- * Why this exists:
- * - `tsx --test tests/*.test.ts tests/*.test.tsx` ran 268 files inside Node's
- *   test runner with heavy tsx loader startup per child process (~190s on Windows),
- *   and hit Windows command-line length limits when expanded by shells.
- * - Several test files mutate module-load process globals (`process.env.LANNA_DATA_DIR`,
- *   `globalThis.window`, `globalThis.document`, `globalThis.fetch`), so running all
- *   268 files in a single `bun test` process causes cross-file state collisions.
- * - Spawning isolated `bun test <file>` workers across CPU cores gives full
- *   process isolation per file with Bun's ~30ms startup, finishing the entire
- *   268-file suite in ~15-20s (~90% faster).
- */
-
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -21,6 +6,76 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TESTS_DIR = path.join(ROOT, "tests");
+
+const ISOLATION_PATTERNS: readonly RegExp[] = [
+	/\bLANNA_(?:DATA_DIR|AUTH_FILE|PROFILE|IGNORE_ENV_KEYS|REPO_CHEATSHEETS_DIR)\b/,
+	/(?:from\s+|import\(\s*)["'][^"']*(?:\/config(?:\.ts)?|\/src\/store\/|\/app\/api\/)/,
+	/\bprocess\.env\s*=|\bprocess\.chdir\s*\(|\bmock\.module\s*\(/,
+	/Object\.assign\(\s*(?:globalThis|global)\b/,
+	/\b(?:spawn|spawnSync|execFile|execFileSync|execSync|fork)\s*\(/,
+	/\bpdfjs-dist\b|pdf-native-render/,
+];
+
+const HEAVY_FILE_PATTERN = /lexicon\.json|auditAllContent|app\/api\//;
+const TARGET_BATCH_SIZE = 15;
+
+export function needsProcessIsolation(source: string): boolean {
+	return ISOLATION_PATTERNS.some((pattern) => pattern.test(source));
+}
+
+function estimateWeight(relPath: string, source: string): number {
+	let weight = source.length;
+	if (HEAVY_FILE_PATTERN.test(source)) weight += 200_000;
+	if (/secrets-leak|placement|lesson\.test|curriculum\.test|exam\.test|word-estimate/.test(relPath)) {
+		weight += 500_000;
+	}
+	return weight;
+}
+
+export function planTestJobs(
+	files: readonly string[],
+	concurrency: number,
+	root: string = ROOT,
+): { jobs: string[][]; isolatedCount: number; batchCount: number } {
+	const isolatedEntries: { file: string; weight: number }[] = [];
+	const heavyBatchable: { file: string; weight: number }[] = [];
+	const fastBatchable: { file: string; weight: number }[] = [];
+
+	for (const file of files) {
+		const source = fs.readFileSync(path.join(root, file), "utf-8");
+		const weight = estimateWeight(file, source);
+		if (needsProcessIsolation(source)) {
+			isolatedEntries.push({ file, weight });
+		} else if (HEAVY_FILE_PATTERN.test(source)) {
+			heavyBatchable.push({ file, weight });
+		} else {
+			fastBatchable.push({ file, weight });
+		}
+	}
+
+	isolatedEntries.sort((left, right) => right.weight - left.weight);
+	heavyBatchable.sort((left, right) => right.weight - left.weight);
+	fastBatchable.sort((left, right) => right.weight - left.weight);
+
+	const batchCount =
+		fastBatchable.length === 0
+			? 0
+			: Math.min(concurrency, Math.max(1, Math.ceil(fastBatchable.length / TARGET_BATCH_SIZE)));
+	const batches: string[][] = Array.from({ length: batchCount }, () => []);
+	for (let index = 0; index < fastBatchable.length; index++) {
+		batches[index % batchCount]!.push(fastBatchable[index]!.file);
+	}
+
+	const soloJobs = [...isolatedEntries, ...heavyBatchable]
+		.sort((left, right) => right.weight - left.weight)
+		.map((entry) => [entry.file]);
+
+	return {
+		jobs: [...soloJobs, ...batches],
+		isolatedCount: isolatedEntries.length,
+		batchCount: batches.length,
+	};
+}
 
 export function resolveAffectedTests(changedFiles: readonly string[], root: string = ROOT): string[] {
 	const testsDir = path.join(root, "tests");
@@ -76,33 +131,42 @@ function listChangedFiles(baseRef: string): string[] {
 	return [...new Set(lines.map((line) => line.trim()).filter(Boolean))];
 }
 
-function resolveRunner(): { cmd: string; argsFor: (file: string) => string[] } {
+function resolveRunner(): { cmd: string; supportsBatch: boolean; argsFor: (files: string[]) => string[] } {
 	if (process.versions.bun) {
-		return { cmd: process.execPath, argsFor: (file) => ["test", "--timeout", "30000", file] };
+		return {
+			cmd: process.execPath,
+			supportsBatch: true,
+			argsFor: (files) => ["test", "--timeout", "30000", ...files],
+		};
 	}
 	const bunCheck = spawnSync("bun", ["--version"], { encoding: "utf8", stdio: "ignore" });
 	if (bunCheck.status === 0) {
-		return { cmd: "bun", argsFor: (file) => ["test", "--timeout", "30000", file] };
+		return {
+			cmd: "bun",
+			supportsBatch: true,
+			argsFor: (files) => ["test", "--timeout", "30000", ...files],
+		};
 	}
 	const tsxCli = path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
 	return {
 		cmd: process.execPath,
-		argsFor: (file) => [tsxCli, "--test", file],
+		supportsBatch: false,
+		argsFor: (files) => [tsxCli, "--test", ...files],
 	};
 }
 
 function collectTestFiles(filters: string[]): string[] {
 	if (filters.length > 0) {
 		const matched: string[] = [];
-		for (const f of filters) {
-			const candidate = path.isAbsolute(f) ? f : path.resolve(ROOT, f);
+		for (const filter of filters) {
+			const candidate = path.isAbsolute(filter) ? filter : path.resolve(ROOT, filter);
 			if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
 				matched.push(path.relative(ROOT, candidate));
 				continue;
 			}
 			const all = fs
 				.readdirSync(TESTS_DIR)
-				.filter((name) => /\.test\.tsx?$/.test(name) && name.includes(f))
+				.filter((name) => /\.test\.tsx?$/.test(name) && name.includes(filter))
 				.sort()
 				.map((name) => path.join("tests", name));
 			matched.push(...all);
@@ -114,6 +178,25 @@ function collectTestFiles(filters: string[]): string[] {
 		.filter((name) => /\.test\.tsx?$/.test(name))
 		.sort()
 		.map((name) => path.join("tests", name));
+}
+
+function runTestJob(cmd: string, args: string[]): Promise<{ code: number; output: string }> {
+	return new Promise((resolve) => {
+		const child = spawn(cmd, args, {
+			cwd: ROOT,
+			env: { ...process.env, NODE_ENV: "test" },
+			stdio: ["ignore", "pipe", "pipe"],
+		});
+		const chunks: Buffer[] = [];
+		child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
+		child.stderr.on("data", (chunk: Buffer) => chunks.push(chunk));
+		child.on("close", (code) => {
+			resolve({ code: code ?? 1, output: Buffer.concat(chunks).toString("utf8") });
+		});
+		child.on("error", (error) => {
+			resolve({ code: 1, output: String(error) });
+		});
+	});
 }
 
 async function main(): Promise<void> {
@@ -139,51 +222,59 @@ async function main(): Promise<void> {
 	}
 
 	const runner = resolveRunner();
-	const concurrency = Math.max(
-		1,
-		Math.min(files.length, Number(process.env.LANNA_TEST_JOBS) || Math.min(os.cpus().length, 12)),
-	);
 	const start = performance.now();
 
 	if (files.length === 1) {
-		const res = spawnSync(runner.cmd, runner.argsFor(files[0]!), {
+		const result = spawnSync(runner.cmd, runner.argsFor(files), {
 			cwd: ROOT,
 			stdio: "inherit",
 			env: { ...process.env, NODE_ENV: "test" },
 		});
-		process.exit(res.status ?? 1);
+		process.exit(result.status ?? 1);
 	}
+
+	const maxWorkers = Number(process.env.LANNA_TEST_JOBS) || Math.min(os.cpus().length, 12);
+	const plan = runner.supportsBatch
+		? planTestJobs(files, maxWorkers, ROOT)
+		: { jobs: files.map((file) => [file]), isolatedCount: files.length, batchCount: 0 };
+	const concurrency = Math.max(1, Math.min(plan.jobs.length, maxWorkers));
 
 	let index = 0;
 	let passedFiles = 0;
 	const failed: { file: string; output: string; ms: number }[] = [];
 
 	async function worker(): Promise<void> {
-		while (index < files.length) {
-			const file = files[index++]!;
-			const fileStart = performance.now();
-			const result = await new Promise<{ code: number; output: string }>((resolve) => {
-				const child = spawn(runner.cmd, runner.argsFor(file), {
-					cwd: ROOT,
-					env: { ...process.env, NODE_ENV: "test" },
-					stdio: ["ignore", "pipe", "pipe"],
-				});
-				const chunks: Buffer[] = [];
-				child.stdout.on("data", (c: Buffer) => chunks.push(c));
-				child.stderr.on("data", (c: Buffer) => chunks.push(c));
-				child.on("close", (code) => {
-					resolve({ code: code ?? 1, output: Buffer.concat(chunks).toString("utf8") });
-				});
-				child.on("error", (err) => {
-					resolve({ code: 1, output: String(err) });
-				});
-			});
-			const ms = Math.round(performance.now() - fileStart);
+		while (index < plan.jobs.length) {
+			const jobFiles = plan.jobs[index++]!;
+			const jobStart = performance.now();
+			const result = await runTestJob(runner.cmd, runner.argsFor(jobFiles));
+			const ms = Math.round(performance.now() - jobStart);
 			if (result.code === 0) {
-				passedFiles++;
-			} else {
-				failed.push({ file, output: result.output, ms });
-				process.stderr.write(`\nFAIL ${file} (${ms}ms)\n${result.output}\n`);
+				passedFiles += jobFiles.length;
+				continue;
+			}
+			if (jobFiles.length === 1) {
+				failed.push({ file: jobFiles[0]!, output: result.output, ms });
+				process.stderr.write(`\nFAIL ${jobFiles[0]!} (${ms}ms)\n${result.output}\n`);
+				continue;
+			}
+			let batchFailureCount = 0;
+			for (const file of jobFiles) {
+				const retryStart = performance.now();
+				const retry = await runTestJob(runner.cmd, runner.argsFor([file]));
+				const retryMs = Math.round(performance.now() - retryStart);
+				if (retry.code === 0) {
+					passedFiles++;
+				} else {
+					batchFailureCount++;
+					failed.push({ file, output: retry.output, ms: retryMs });
+					process.stderr.write(`\nFAIL ${file} (${retryMs}ms)\n${retry.output}\n`);
+				}
+			}
+			if (batchFailureCount === 0) {
+				const label = jobFiles.join(", ");
+				failed.push({ file: `batch(${label})`, output: result.output, ms });
+				process.stderr.write(`\nFAIL batch isolation (${label}) (${ms}ms)\n${result.output}\n`);
 			}
 		}
 	}
@@ -191,10 +282,10 @@ async function main(): Promise<void> {
 	await Promise.all(Array.from({ length: concurrency }, () => worker()));
 	const elapsed = ((performance.now() - start) / 1000).toFixed(2);
 	console.log(
-		`\nTest files: ${passedFiles} passed, ${failed.length} failed, ${files.length} total (${elapsed}s, ${concurrency} workers)`,
+		`\nTest files: ${passedFiles} passed, ${failed.length} failed, ${files.length} total (${elapsed}s, ${concurrency} workers, ${plan.isolatedCount} isolated, ${plan.batchCount} batches)`,
 	);
 	if (failed.length > 0) {
-		console.error(`Failed files:\n${failed.map((f) => `  - ${f.file}`).join("\n")}`);
+		console.error(`Failed files:\n${failed.map((entry) => `  - ${entry.file}`).join("\n")}`);
 		process.exit(1);
 	}
 }
