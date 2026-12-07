@@ -42,6 +42,7 @@ export function buildStaticGates(): GateSpec[] {
 		{ name: "check:paths", command: bunBin, args: ["scripts/check-paths.ts"] },
 		{ name: "audit:api", command: bunBin, args: ["scripts/audit-api-routes.ts"] },
 		{ name: "audit:content", command: bunBin, args: ["scripts/audit-content.ts"] },
+		{ name: "audit:comments", command: bunBin, args: ["scripts/audit-comments-and-docs.ts", "--check"] },
 		{ name: "verify:desktop", command: nodeBin, args: ["scripts/verify-desktop.mjs"] },
 	];
 }
