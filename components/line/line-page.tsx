@@ -26,7 +26,7 @@ import type { QIconName } from "@/components/quiet/icon-paths";
 import { QUIET } from "@/components/ui/learn-buttons";
 import { LineHistory } from "@/components/line/line-history";
 import { SourcesNote } from "@/components/sources/sources-note";
-import { scoreLine, sentenceWordSpans, type LineRecord, type LineState } from "@/src/core";
+import { belongsToLayoutAccent, scoreLine, sentenceWordSpans, type LineRecord, type LineState } from "@/src/core";
 
 type Phase = "ask-morning" | "ask-evening" | "waiting" | "done" | "no-line";
 
@@ -129,7 +129,7 @@ export function LinePage({ initial }: { initial: LineState }) {
 	// Keys: Escape leaves, Space plays, Enter checks (the field) or leaves (the result).
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.defaultPrevented || event.repeat) return;
+			if (belongsToLayoutAccent(event) || event.defaultPrevented || event.repeat) return;
 			if (event.key === "Escape") {
 				router.push("/");
 				return;

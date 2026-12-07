@@ -14,7 +14,7 @@ import { SidebarToggle } from "@/components/sidebar";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { useActiveLanguage } from "@/components/speech";
 import { TodayLink } from "@/components/today-link";
-import type { CatchNext, CatchResult, CatchToken } from "@/src/core";
+import { belongsToLayoutAccent, type CatchNext, type CatchResult, type CatchToken } from "@/src/core";
 
 type Tap = { sentence: number; token: number };
 
@@ -67,7 +67,7 @@ export function CatchPlayer() {
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.defaultPrevented || event.key !== "Escape") return;
+			if (belongsToLayoutAccent(event) || event.defaultPrevented || event.key !== "Escape") return;
 			if (tap && !result) {
 				event.preventDefault();
 				setTap(null);

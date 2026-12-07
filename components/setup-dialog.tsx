@@ -34,7 +34,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
-import { type ModelCatalogEntry, type ModelSlotName, type ModelsSettings } from "@/src/core";
+import { belongsToLayoutAccent, type ModelCatalogEntry, type ModelSlotName, type ModelsSettings } from "@/src/core";
 import { ModelMenuList } from "@/components/settings/model-menu";
 import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-signal";
@@ -324,14 +324,10 @@ export function SetupDialog({
 	// (and any click outside it); only a bare Esc closes the dialog.
 	useEffect(() => {
 		if (!open) return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			// THE ONE-ESC LAW (owner, keyboard round 2026-10-06): claim at
-			// the document level before the layered dismissal — every branch
-			// below acts, so the window chain (dictation → abort) must
-			// never also fire. One Esc, one action.
-			e.preventDefault();
-			e.stopPropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopPropagation();
 			if (keyMenuOpen) {
 				setKeyMenuOpen(false);
 				return;

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { landingAfterSwitch, switchLanguage } from "@/components/switch-language";
+import { belongsToLayoutAccent } from "@/src/core";
 
 const AddLanguageDialog = dynamic(
 	() => import("@/components/add-language-dialog").then((module) => module.AddLanguageDialog),
@@ -182,10 +183,10 @@ function ConfirmDialog({
 		const previous = document.activeElement as HTMLElement | null;
 		confirmRef.current?.focus();
 		// Capture phase: the Settings dialog under this one closes on Escape too, and one Escape should close only this.
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopImmediatePropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
 			cancelRef.current();
 		};
 		document.addEventListener("keydown", onKey, true);

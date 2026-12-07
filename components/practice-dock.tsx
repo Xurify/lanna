@@ -6,6 +6,7 @@ import { ToolContentResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { joinDictation, useDictationTarget } from "@/components/dictation";
 import { useEnterSubmits } from "@/components/enter-submits";
+import { belongsToLayoutAccent } from "@/src/core";
 import { cn } from "@/lib/utils";
 
 /**
@@ -130,19 +131,16 @@ export function PracticeDock({
 						thinkingRef.current = e.target.value;
 						setThinking(e.target.value);
 					}}
-					onKeyDown={(e) => {
-						// Esc ends dictation — stopPropagation claims it (the
-						// keyboard machine) so the window chain doesn't also fire.
-						if (e.key === "Escape" && onEscape) {
-							e.preventDefault();
-							e.stopPropagation();
+					onKeyDown={(event) => {
+						if (belongsToLayoutAccent(event.nativeEvent)) return;
+						if (event.key === "Escape" && onEscape) {
+							event.preventDefault();
+							event.stopPropagation();
 							onEscape();
 							return;
 						}
-						// Enter SENDS — the single lane (owner round 2, 2026-10-05);
-						// Shift+Enter is the newline, ⌘/Ctrl+Enter the chord too.
-						if (e.key === "Enter" && (!e.shiftKey || e.metaKey || e.ctrlKey)) {
-							e.preventDefault();
+						if (event.key === "Enter" && (!event.shiftKey || event.metaKey || event.ctrlKey)) {
+							event.preventDefault();
 							submit();
 						}
 					}}

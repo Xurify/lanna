@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { MenuShell, type MenuAlign } from "@/components/menu-shell";
 import { CountryFlag } from "@/components/ui/country-flag";
 import {
+	belongsToLayoutAccent,
 	KNOWN_LANGUAGES,
 	LANG_LEVELS,
 	languageName,
@@ -127,7 +128,13 @@ export function NumberPicker({
 					value={text}
 					onChange={(e) => setText(e.target.value)}
 					onBlur={(e) => commit(e.target.value)}
-					onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), commit((e.target as HTMLInputElement).value))}
+					onKeyDown={(event) => {
+						if (belongsToLayoutAccent(event.nativeEvent)) return;
+						if (event.key === "Enter") {
+							event.preventDefault();
+							commit((event.target as HTMLInputElement).value);
+						}
+					}}
 					aria-label={`${label}, any number`}
 					className="w-16 bg-transparent text-center font-ui text-base font-semibold tabular-nums text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 				/>
@@ -306,9 +313,10 @@ export function LanguagePicker({
 								<input
 									value={query}
 									onChange={(e) => setQuery(e.target.value)}
-									onKeyDown={(e) => {
-										if (e.key === "Enter" && found[0]) {
-											e.preventDefault();
+									onKeyDown={(event) => {
+										if (belongsToLayoutAccent(event.nativeEvent)) return;
+										if (event.key === "Enter" && found[0]) {
+											event.preventDefault();
 											togglePending(found[0].id);
 										}
 									}}

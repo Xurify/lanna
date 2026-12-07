@@ -161,7 +161,7 @@ export function Shelf({
 					<SidebarToggle />
 					<Link
 						href="/"
-						className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-ink-3 hover:text-ink-2 lanna-no-drag"
+						className="lanna-no-drag inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-ink-3 hover:text-ink-2 pointer-coarse:min-h-11"
 					>
 						<ArrowLeftIcon className="size-3.5" strokeWidth={1.6} />
 						Today
@@ -602,7 +602,7 @@ function Tabs({
 							onClick={() => onTab(t.id)}
 							onKeyDown={(e) => move(e, i)}
 							className={cn(
-								"relative flex h-11 shrink-0 items-center gap-2 font-ui text-[15px] transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full",
+								"relative flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 font-ui text-[15px] transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full",
 								on ? "font-[600] text-foreground after:bg-teal-2" : "font-[500] text-ink-3 hover:text-foreground",
 							)}
 							data-testid={`watch-tab-${t.id}`}

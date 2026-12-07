@@ -7,7 +7,7 @@ import { KBD, PRIMARY, QUIET } from "@/components/ui/learn-buttons";
 import { speak, useActiveLanguage } from "@/components/speech";
 import { PictureBox } from "@/components/lesson/rep-panel";
 import { sfx } from "@/components/lesson/sound";
-import { pictureFor, rng, shuffle, unitInfo, type LessonWord, type UnitId } from "@/src/core";
+import { belongsToLayoutAccent, pictureFor, rng, shuffle, unitInfo, type LessonWord, type UnitId } from "@/src/core";
 
 const TILE =
 	"lanna-press flex h-[4.5rem] w-full items-center justify-center rounded-[10px] bg-card px-3 py-2 text-center shadow-[0_0_0_1px_var(--q-line-2),0_1px_2px_rgb(var(--q-shadow-rgb)/0.05)] transition-colors";
@@ -44,9 +44,9 @@ export function MatchRound({
 
 	useEffect(() => {
 		if (!done) return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Enter") return;
-			e.preventDefault();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Enter") return;
+			event.preventDefault();
 			onDone();
 		};
 		window.addEventListener("keydown", onKey);

@@ -19,6 +19,7 @@ import { post, type Discover } from "@/components/watch/use-discover";
 import { PickCard } from "@/components/watch/picks-panel";
 import { CardGrid } from "@/components/watch/video-card";
 import {
+	belongsToLayoutAccent,
 	channelUrl,
 	MAX_VIDEO_SEC,
 	parseChannelInput,
@@ -488,10 +489,11 @@ function CreatorDetail({
 					<input
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						onKeyDown={(e) => {
-							if (e.key === "Escape" && query) {
-								e.preventDefault();
-								e.stopPropagation();
+						onKeyDown={(event) => {
+							if (belongsToLayoutAccent(event.nativeEvent)) return;
+							if (event.key === "Escape" && query) {
+								event.preventDefault();
+								event.stopPropagation();
 								clear();
 							}
 						}}

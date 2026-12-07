@@ -462,16 +462,14 @@ export function WordBankPage({
 									aria-pressed={statusFilter === tab.id}
 									onClick={() => setStatusFilter(tab.id)}
 									className={cn(
-										"rounded-xl px-3 py-1.5 transition-colors",
+										"rounded-xl px-3 py-1.5 transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11",
 										statusFilter === tab.id
 											? "bg-primary text-primary-foreground shadow-sm"
 											: "bg-accent/50 text-muted-foreground hover:bg-accent hover:text-foreground",
 									)}
 								>
 									{tab.label}
-									{tab.count !== undefined && (
-										<span className="ml-1.5 font-normal tabular-nums opacity-80">{tab.count}</span>
-									)}
+									{tab.count !== undefined && <span className="ml-1.5 font-normal tabular-nums">{tab.count}</span>}
 								</button>
 							))}
 						</div>
@@ -532,7 +530,7 @@ export function WordBankPage({
 										type="button"
 										onClick={() => void fetchWords(page + 1)}
 										disabled={loadingWords}
-										className="rounded-2xl bg-accent px-6 py-2.5 font-ui text-xs font-semibold text-foreground transition-colors hover:bg-well-2 disabled:opacity-50"
+										className="rounded-2xl bg-accent px-6 py-2.5 font-ui text-xs font-semibold text-foreground transition-colors hover:bg-well-2 disabled:opacity-50 pointer-coarse:min-h-11"
 									>
 										{loadingWords ? "Loading…" : "Show more words"}
 									</button>
@@ -580,7 +578,7 @@ export function WordBankPage({
 									type="button"
 									onClick={() => setPhraseFilter(tab.id)}
 									className={cn(
-										"rounded-xl px-3 py-1.5 transition-colors",
+										"rounded-xl px-3 py-1.5 transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11",
 										phraseFilter === tab.id
 											? "bg-primary text-primary-foreground shadow-sm"
 											: "bg-accent/50 text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -803,7 +801,7 @@ function WordRow({
 						onClick={() => void speak(item.lemma).catch(() => {})}
 						title="Say the word"
 						aria-label={`Say ${item.lemma}`}
-						className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-well hover:text-foreground"
+						className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-well hover:text-foreground pointer-coarse:size-11"
 					>
 						<Volume2Icon aria-hidden className="size-4" strokeWidth={1.6} />
 					</button>
@@ -844,7 +842,7 @@ function WordRow({
 							onClick={() => void speak(item.example!.sk).catch(() => {})}
 							title="Play the sentence"
 							aria-label="Play the sentence"
-							className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-well-2 hover:text-foreground"
+							className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-well-2 hover:text-foreground pointer-coarse:size-11"
 						>
 							<Volume2Icon aria-hidden className="size-3.5" strokeWidth={1.6} />
 						</button>

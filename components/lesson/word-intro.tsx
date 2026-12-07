@@ -7,7 +7,7 @@ import { COLUMN, PracticeCard } from "@/components/task-frame";
 import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { IntroDock, StageDots } from "@/components/lesson/lesson-intro";
 import { PictureBox } from "@/components/lesson/rep-panel";
-import { pictureFor, unitInfo, type LessonPlan, type LessonWord } from "@/src/core";
+import { belongsToLayoutAccent, pictureFor, unitInfo, type LessonPlan, type LessonWord } from "@/src/core";
 
 /**
  * Meet the words: before the first rep of a new vocabulary lesson, one card
@@ -50,16 +50,17 @@ export function WordIntro({
 	}, [lang, word.lemma, sentence]);
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Enter") {
-				if (e.target instanceof HTMLButtonElement) return;
-				e.preventDefault();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key === "Enter") {
+				if (event.target instanceof HTMLButtonElement) return;
+				event.preventDefault();
 				if (finished) onStart();
 				else setStep(step + 1);
 				return;
 			}
-			if (e.key === "ArrowRight" && step < last) setStep(step + 1);
-			if (e.key === "ArrowLeft" && step > 0) setStep(step - 1);
+			if (event.key === "ArrowRight" && step < last) setStep(step + 1);
+			if (event.key === "ArrowLeft" && step > 0) setStep(step - 1);
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);

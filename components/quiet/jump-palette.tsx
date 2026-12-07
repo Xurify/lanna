@@ -7,7 +7,7 @@ import { renderAhead } from "@/components/instant-navigation";
 import { insertAtCaret } from "@/components/diacritic-bar";
 import { useSidebar } from "@/components/sidebar";
 import { useSettingsDialog } from "@/components/settings/settings-context";
-import { fuzzyScore } from "@/src/core";
+import { belongsToLayoutAccent, fuzzyScore } from "@/src/core";
 import { cn } from "@/lib/utils";
 
 interface Place {
@@ -251,6 +251,7 @@ export function JumpPalette({ letters: lettersOpen, onClose }: { letters: boolea
 							setSelectedIndex(0);
 						}}
 						onKeyDown={(event) => {
+							if (belongsToLayoutAccent(event.nativeEvent)) return;
 							if (event.key === "Escape") onClose();
 							else if (event.key === "ArrowDown") {
 								event.preventDefault();

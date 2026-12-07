@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { Button } from "@/components/ui/button";
+import { belongsToLayoutAccent } from "@/src/core";
 
 import { ProviderIcon } from "./provider-icons.tsx";
 
@@ -98,6 +99,7 @@ export function ConnectionDialog({
 		];
 		focusable()[0]?.focus();
 		const key = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
 			if (event.key === "Escape") {
 				event.preventDefault();
 				event.stopImmediatePropagation();

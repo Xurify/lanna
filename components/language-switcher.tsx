@@ -38,7 +38,7 @@ import { CountryFlag } from "@/components/ui/country-flag";
 import { sharedJson } from "@/lib/shared-fetch";
 import { useActivity, type FeedTask } from "@/components/activity-dock";
 import { useLanguageActions, type ProfileEntry, type ProfileInfo } from "@/components/language-actions";
-import { catalogLanguage } from "@/src/core";
+import { belongsToLayoutAccent, catalogLanguage } from "@/src/core";
 import { shownLanguages, useHiddenLanguages } from "@/components/hidden-languages";
 
 const MenuShell = dynamic(() => import("@/components/menu-shell").then((module) => module.MenuShell), {
@@ -204,7 +204,7 @@ function LanguageSheet({
 	useEffect(() => {
 		const previous = document.activeElement as HTMLElement | null;
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
 			closeRef.current();

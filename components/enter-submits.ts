@@ -35,7 +35,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import { isTypingSurface } from "@/src/core";
+import { belongsToLayoutAccent, isTypingSurface } from "@/src/core";
 
 /** Overlay roots whose buttons keep native Enter (hand-rolled menus mark
  *  themselves data-lanna-menu; Radix poppers/dialogs carry their own attrs). */
@@ -63,13 +63,14 @@ export function useEnterSubmits(submit: () => void): void {
 	const submitRef = useRef(submit);
 	submitRef.current = submit;
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Enter") return;
-			if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-			if (isTypingSurface(e)) return;
-			const target = e.target as HTMLElement | null;
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key !== "Enter") return;
+			if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+			if (isTypingSurface(event)) return;
+			const target = event.target as HTMLElement | null;
 			if (target?.tagName === "BUTTON" && buttonKeepsNativeEnter(target)) return;
-			e.preventDefault();
+			event.preventDefault();
 			submitRef.current();
 		};
 		window.addEventListener("keydown", onKey);

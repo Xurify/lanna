@@ -45,6 +45,7 @@ import {
 	soundNotesForPairs,
 	type EarGymExercise,
 	type PhonologyFamily,
+	belongsToLayoutAccent,
 } from "@/src/core";
 import { RhythmicVisualizer } from "./rhythmic-visualizer";
 import { SoundGuide } from "./sound-guide";
@@ -239,38 +240,38 @@ export function EarGym({
 	};
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.defaultPrevented || e.repeat) return;
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.defaultPrevented || event.repeat) return;
+			if (event.key === "Escape") {
 				router.push(readOrigin());
 				return;
 			}
 			if (view !== "pairs") return;
 			if (finished) {
-				if (e.key === "Enter" && !endEnterBlocked(e)) {
-					e.preventDefault();
+				if (event.key === "Enter" && !endEnterBlocked(event)) {
+					event.preventDefault();
 					router.push("/");
 				}
 				return;
 			}
 			if (!trial) return;
-			if (e.key === "1" || e.key === "2") {
-				e.preventDefault();
-				const word = sides(trial)[e.key === "1" ? 0 : 1].word;
+			if (event.key === "1" || event.key === "2") {
+				event.preventDefault();
+				const word = sides(trial)[event.key === "1" ? 0 : 1].word;
 				if (answered) play(word, false, trial.genderPrompt);
 				else answer(word);
 				return;
 			}
 			if (answered) {
-				const onTile = e.target instanceof Element && !!e.target.closest("[data-testid^='ear-gym-option-']");
-				if (e.key === "Enter" && (onTile || !onFocusedControl(e))) {
-					e.preventDefault();
+				const onTile = event.target instanceof Element && !!event.target.closest("[data-testid^='ear-gym-option-']");
+				if (event.key === "Enter" && (onTile || !onFocusedControl(event))) {
+					event.preventDefault();
 					advance();
 				}
 				return;
 			}
-			if (e.key === " " && !onFocusedControl(e)) {
-				e.preventDefault();
+			if (event.key === " " && !onFocusedControl(event)) {
+				event.preventDefault();
 				replay();
 			}
 		};

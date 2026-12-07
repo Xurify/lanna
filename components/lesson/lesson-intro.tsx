@@ -16,7 +16,7 @@ import {
 	type SketchSummary,
 } from "@/components/lesson/case-sketch";
 import { PenRule, PenUnderline } from "@/components/lesson/ink";
-import { referencePageUrl, unitInfo, type LessonPlan } from "@/src/core";
+import { belongsToLayoutAccent, referencePageUrl, unitInfo, type LessonPlan } from "@/src/core";
 
 /**
  * The learn-first intro: a click-through case sketch before the first rep.
@@ -49,15 +49,16 @@ export function LessonIntro({ plan, onStart }: { plan: LessonPlan; onStart: () =
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	});
-	function onKey(e: KeyboardEvent) {
-		if (e.key === "Enter") {
-			e.preventDefault();
+	function onKey(event: KeyboardEvent) {
+		if (belongsToLayoutAccent(event)) return;
+		if (event.key === "Enter") {
+			event.preventDefault();
 			if (finished) onStart();
 			else setStep(step + 1);
 			return;
 		}
-		if (e.key === "ArrowRight" && step < last) setStep(step + 1);
-		if (e.key === "ArrowLeft" && step > 0) setStep(step - 1);
+		if (event.key === "ArrowRight" && step < last) setStep(step + 1);
+		if (event.key === "ArrowLeft" && step > 0) setStep(step - 1);
 	}
 
 	if (stages.length === 0) return null;

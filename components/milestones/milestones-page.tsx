@@ -366,7 +366,7 @@ export function MilestonesPage({
 						type="button"
 						onClick={() => setSourcesOpen((o) => !o)}
 						aria-expanded={sourcesOpen}
-						className="flex w-full items-center justify-between gap-3 text-left"
+						className="flex w-full items-center justify-between gap-3 text-left pointer-coarse:min-h-11"
 					>
 						<span className="font-ui text-xs font-semibold tracking-wide text-muted-foreground">
 							How the numbers are made, and the studies behind them

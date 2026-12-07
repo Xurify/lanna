@@ -83,7 +83,8 @@ export function VideoCard({
 			)}
 		</span>
 	);
-	const label = "line-clamp-2 text-left font-ui text-[15px] font-[600] leading-snug text-foreground hover:underline";
+	const label =
+		"line-clamp-2 text-left font-ui text-[15px] font-[600] leading-snug text-foreground hover:underline pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center";
 	return (
 		<article className={cn("flex h-full min-w-0 flex-col", dim && "opacity-70")} data-testid={testid}>
 			{href ? (

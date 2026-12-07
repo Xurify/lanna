@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Trash2 } from "lucide-react";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { Button } from "@/components/ui/button";
-import type { ChatListItem } from "@/src/core";
+import { belongsToLayoutAccent, type ChatListItem } from "@/src/core";
 
 /**
  * Confirms sending one chat to the trash. A 409 (a turn or background job is
@@ -40,13 +40,11 @@ export function DeleteSessionDialog({
 	// Esc closes (claimed — a menu/dialog Esc must not also abort a turn).
 	useEffect(() => {
 		if (!chat) return;
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				// THE ONE-ESC LAW (keyboard round 2026-10-06): claim at the
-				// document level — a window-level stopPropagation cannot stop
-				// the earlier-registered global window listener.
-				e.preventDefault();
-				e.stopPropagation();
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key === "Escape") {
+				event.preventDefault();
+				event.stopPropagation();
 				onClose();
 			}
 		};

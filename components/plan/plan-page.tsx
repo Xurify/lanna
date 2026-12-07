@@ -377,7 +377,7 @@ export function PlanPage({
 						<button
 							type="button"
 							onClick={() => setHoursOpen(true)}
-							className="text-xs text-ink-3 underline underline-offset-2 hover:text-ink-2"
+							className="inline-flex items-center text-xs text-ink-3 underline underline-offset-2 hover:text-ink-2 pointer-coarse:-my-2.5 pointer-coarse:min-h-11"
 							data-testid="plan-hours-sheet"
 						>
 							How long does it take?
@@ -425,7 +425,7 @@ export function PlanPage({
 							<h2 className={H2}>When can I…?</h2>
 							<Link
 								href="/milestones"
-								className="text-xs text-ink-3 underline underline-offset-2 hover:text-ink-2"
+								className="inline-flex items-center text-xs text-ink-3 underline underline-offset-2 hover:text-ink-2 pointer-coarse:-my-2.5 pointer-coarse:min-h-11"
 								data-testid="plan-milestones-link"
 							>
 								See details or add your own

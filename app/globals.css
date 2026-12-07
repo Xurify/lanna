@@ -1,29 +1,20 @@
 @import "tailwindcss";
 @import "./quiet.css" layer(components);
 
-/* Night is marked by data-theme on <html> (set by components/quiet/theme-sync.tsx; React does not manage that attribute) or by the dark class; a device set to dark gets it from a media query below. */
+/* Night is set via data-theme on <html> (outside React) or .dark, or device prefers-color-scheme below. */
 @custom-variant dark (&:is(.dark *, :root[data-theme="night"] *));
 
-/* Pointer variants for the phone and iPad layouts (2026-11-01). A keycap hint
-   shows only where a fine pointer is the main input (mouse, trackpad); touch
-   targets grow where the pointer is coarse; a touch screen narrower than lg
-   gets the drawer sidebar (components/sidebar.tsx). */
 @custom-variant pointer-fine (@media (pointer: fine));
 @custom-variant pointer-coarse (@media (pointer: coarse));
 @custom-variant touch-narrow (@media (pointer: coarse) and (width < 64rem));
 
-/* Chrome places the letters of a centered line box up to 1px above its middle when
-   line-height × font-size is fractional (measured by scripts/icon-align-check.mjs), so a label
-   sits above the icon beside it. Trimming the label to its cap height (CSS Inline Layout 3,
-   text-box) centers the letters themselves; the margins give the line height back so the row
-   keeps its size. */
+/* CSS Inline Layout 3 text-box trims Chrome's uneven fractional line-box leading so text centers on icons. */
 @utility cap-center {
 	text-box: trim-both cap alphabetic;
 	margin-block: calc((1lh - 1cap) / 2);
 }
 
-/* Touch screens: the sidebar's rows and buttons are at least 44 px tall, the
-   Apple HIG minimum for a tap (docs/research/mobile-ipad.md). */
+/* Apple HIG 44px minimum touch target on coarse pointers. */
 @media (pointer: coarse) {
 	[data-sidebar] :is(a, button, [role="button"]) {
 		min-height: 2.75rem;
@@ -31,51 +22,18 @@
 	}
 }
 
-/*
- * THE SKIN — wave 5. Design tokens, the single place to restyle the app.
- *
- * Mathematical soundness, per the owner's brief:
- *   - Tailwind's built-in 0.25rem (4px) spacing scale IS the rhythm — every
- *     padding/margin/gap in the app uses whole units of a 4px base.
- *   - The type scale below is a declared modular ladder (each --text-* token
- *     carries its own line-height); components never invent pixel sizes.
- *   - Radii ladder is 4 / 8 / 12 / 16px multiples of the 4px base.
- *   - Emphasis colors live in tokens (--lanna-ink-strong / --lanna-ink-italic) so a
- *     future settings UI reassigns them (configurable per the owner).
- */
-
-/* The no-ring law (owner, UI round 2026-10-01): the browser's default
-   focus/focus-visible outline appears NOWHERE in the app. Pointer focus
-   never showed it; any keypress while a clicked element still held focus
-   DID (:focus-visible re-evaluates on key input — a clicked sidebar
-   session lit up when the quiz's ←/→ were pressed). Surfaces carry their
-   own hover/active/selected affordances; the dock's keyboard walk uses
-   its own ring utilities, unaffected by an outline reset. */
 *:focus {
 	outline: none;
 }
 
-/* Keyboard focus ring, only while the keyboard drives focus: KeyboardFocusMode
-   sets data-keyboard on a Tab press and clears it on the next pointer press.
-   Mouse focus stays ring-free; arrow keys alone never light a clicked element. */
 html[data-keyboard] :focus-visible {
 	outline: 2px solid var(--ring);
 	outline-offset: 2px;
 }
 
-/* Palette: the Quiet tool design (2026-11-02, docs/research/quiet-tool.md).
-   Day is the ground the mockup was drawn on; every Day value below is copied
-   from its base.css. Night is derived from Day, step for step: the grounds
-   swap to near-black at the same tonal gaps, the ink steps invert, and the
-   teal is lifted to the lightness that keeps the Day contrast against its
-   ground. One accent, teal, is the action color, "done" and "right". The four
-   kinds of practice are told apart by their icons, not by color, so the trail
-   colors further down are neutral greys. A miss keeps a muted red (the
-   mockups have no wrong answer to copy; the owner chose it on 2026-11-02). */
 :root {
 	color-scheme: light;
 	--q-bg: #ffffff;
-	/* The raised surface: a card, the rail's score, a practice card. Day draws it on the same white as the ground and lets the shadow lift it; Night needs a lighter step to be seen. */
 	--q-card: #ffffff;
 	--q-side: #f6f6f4;
 	--q-well: #f5f5f3;
@@ -85,13 +43,13 @@ html[data-keyboard] :focus-visible {
 	--q-line-2: #d8d9d5;
 	--q-ink: #16181b;
 	--q-ink-2: #3f444a;
-	--q-ink-3: #656b72;
-	--q-ink-4: #70757b;
+	/* WCAG 2.2 AA (>= 4.5:1 on bg, card, well, and well-2; >= 3:1 for --q-box UI boundaries). */
+	--q-ink-3: #5e646b;
+	--q-ink-4: #666b71;
 	--q-teal: #0d6764;
 	--q-teal-2: #0a5452;
 	--q-teal-wash: #e8f2f1;
 	--q-teal-line: #bcd8d5;
-	/* Paper tones behind the cover sketches in Read: five low-chroma tints so sixty covers do not read as one. */
 	--q-paper-0: #f3eee3;
 	--q-paper-1: #e8efe7;
 	--q-paper-2: #e6edf2;
@@ -115,21 +73,18 @@ html[data-keyboard] :focus-visible {
 	--q-paint-pink: #e48dac;
 	--q-paint-orange: #e07f2e;
 	--q-paint-purple: #7d4fa6;
-	/* The mockup's literal greys for bars, checkboxes and dashed outlines. */
 	--q-bar: #7d838a;
 	--q-bar-hatch-a: #a9aeb3;
 	--q-bar-hatch-b: #c7cbcf;
-	--q-box: #c3c6c9;
+	--q-box: #868b91;
 	--q-dash: #b9bcc0;
 	--q-on-teal: #ffffff;
 	--q-miss: #b42318;
 	--q-miss-wash: #fbeceb;
-	/* WCAG AA asks 4.5:1 for white text on these fills: 6.6 here, 4.8 in Night. */
+	/* WCAG AA >= 4.5:1 for white text on danger fills (6.6:1 Day, 4.8:1 Night). */
 	--q-danger: #b42318;
 	--q-danger-hover: #9a1b12;
 	--q-shadow-rgb: 22 24 27;
-	--q-hair: 0 0 0 1px var(--q-line);
-	/* A text field's surface (.q-field). Day sits it on the well; Night uses the next step up (well-2), so a field on a well still shows. */
 	--q-field: var(--q-well);
 	--q-raise:
 		0 0 0 1px rgb(var(--q-shadow-rgb) / 0.06), 0 1px 2px rgb(var(--q-shadow-rgb) / 0.05),
@@ -137,9 +92,7 @@ html[data-keyboard] :focus-visible {
 	--q-raise-hi:
 		0 0 0 1px rgb(var(--q-shadow-rgb) / 0.06), 0 1px 2px rgb(var(--q-shadow-rgb) / 0.05),
 		0 16px 36px -14px rgb(var(--q-shadow-rgb) / 0.16);
-	/* The selected segment of a segmented control (.q-segc): the card in Day; Night lifts it above its well-2 track, which is lighter than the card. */
 	--q-seg-on: var(--q-card);
-	--q-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
 	--radius: 8px;
 	--background: var(--q-bg);
@@ -151,7 +104,6 @@ html[data-keyboard] :focus-visible {
 	--primary: var(--q-teal);
 	--primary-foreground: var(--q-on-teal);
 	--secondary: var(--q-well);
-	--secondary-foreground: var(--q-ink);
 	--muted: var(--q-well);
 	--muted-foreground: var(--q-ink-3);
 	--accent: var(--q-well);
@@ -162,27 +114,15 @@ html[data-keyboard] :focus-visible {
 	--ring: var(--q-teal);
 	--lanna-ink-strong: var(--foreground);
 	--lanna-ink-italic: var(--foreground);
-	/* THE READING SIZE = the ladder's 16px rung (--text-lg). Can't be
-	   var()-linked: @theme inline inlines literals into utilities without
-	   emitting runtime vars — so this is the one documented duplication:
-	   change one, change both. */
 	--lanna-prose-size: 16px;
 	--lanna-prose-leading: 1.5;
-	/* Markdown heading weight: Geist's 600, the weight the mockup's headings use. */
 	--lanna-heading-weight: 600;
+	--dur-press: 100ms;
+	--dur-fast: 160ms;
+	--dur-base: 220ms;
+	--dur-slow: 320ms;
 }
 
-/* Night, derived from Day. Grounds #ffffff / #f6f6f4 / #f5f5f3 / #ededea
-   become #101214 / #16181a / #24282c / #2d3236; lines #e8e8e5 / #d8d9d5
-   become #2f3438 / #454b51; the four ink steps invert; the teal, its wash
-   and its line are re-picked so teal text on the ground keeps Day's contrast.
-   In Night a surface is seen by being lighter, so the wells sit above the
-   card (#1c1f22), not below it: at #1a1d1f the well was 1.01:1 against the
-   card and the Speed windows, stat cells and tiles inside a card vanished
-   (owner, 2026-11-07). Every step is now at least 1.12:1 from its neighbour,
-   lines at least 1.3:1 on the card, ink-4 at least 4.5:1 on the card in both
-   themes. Black shadows cannot be seen on a dark ground, so a raised surface
-   carries a faint light hairline instead. */
 .dark,
 :root[data-theme="night"] {
 	color-scheme: dark;
@@ -197,8 +137,8 @@ html[data-keyboard] :focus-visible {
 	--q-line-2: #454b51;
 	--q-ink: #ecedee;
 	--q-ink-2: #c3c7cb;
-	--q-ink-3: #9399a0;
-	--q-ink-4: #858b92;
+	--q-ink-3: #9ca2a9;
+	--q-ink-4: #8e949b;
 	--q-teal: #4cbdb7;
 	--q-teal-2: #7bd3ce;
 	--q-teal-wash: #143634;
@@ -229,7 +169,7 @@ html[data-keyboard] :focus-visible {
 	--q-bar: #7d838a;
 	--q-bar-hatch-a: #565c62;
 	--q-bar-hatch-b: #3d4247;
-	--q-box: #565c62;
+	--q-box: #6d747b;
 	--q-dash: #565c62;
 	--q-on-teal: #06201f;
 	--q-miss: #f0867b;
@@ -244,7 +184,7 @@ html[data-keyboard] :focus-visible {
 	--lanna-ink-italic: var(--foreground);
 }
 
-/* The same Night tokens for a device set to dark while the learner has not chosen Day. They are repeated, not shared, because a media query cannot share a block with a selector; change both together. No script is needed, so nothing flashes. */
+/* CSS media queries cannot share a declaration block with class selectors; mirrors Night tokens above for prefers-color-scheme: dark. */
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme="day"]) {
 		color-scheme: dark;
@@ -259,8 +199,8 @@ html[data-keyboard] :focus-visible {
 		--q-line-2: #454b51;
 		--q-ink: #ecedee;
 		--q-ink-2: #c3c7cb;
-		--q-ink-3: #9399a0;
-		--q-ink-4: #858b92;
+		--q-ink-3: #9ca2a9;
+		--q-ink-4: #8e949b;
 		--q-teal: #4cbdb7;
 		--q-teal-2: #7bd3ce;
 		--q-teal-wash: #143634;
@@ -291,7 +231,7 @@ html[data-keyboard] :focus-visible {
 		--q-bar: #7d838a;
 		--q-bar-hatch-a: #565c62;
 		--q-bar-hatch-b: #3d4247;
-		--q-box: #565c62;
+		--q-box: #6d747b;
 		--q-dash: #565c62;
 		--q-on-teal: #06201f;
 		--q-miss: #f0867b;
@@ -307,43 +247,32 @@ html[data-keyboard] :focus-visible {
 	}
 }
 
-/* CMU Serif bold (titles) — bundled local file, no CDN dependency. */
-@font-face {
-	font-family: "lanna-cmu";
-	src: url("/fonts/cmunbx.ttf") format("truetype");
-	font-weight: 700;
-	font-style: normal;
-	font-display: swap;
+:root,
+.dark {
+	--lanna-sun: var(--q-teal);
+	--lanna-sun-ink: var(--q-on-teal);
+	--lanna-trail-red: var(--q-ink-3);
+	--lanna-trail-blue: var(--q-ink-3);
+	--lanna-trail-green: var(--q-ink-3);
+	--lanna-trail-yellow: var(--q-ink-3);
+	--lanna-go: var(--q-teal);
+	--lanna-go-soft: var(--q-teal-wash);
+	--lanna-go-ink: var(--q-on-teal);
+	--lanna-warn: var(--q-ink-2);
+	--lanna-warn-soft: var(--q-well-2);
+	--lanna-miss: var(--q-miss);
+	--lanna-miss-soft: var(--q-miss-wash);
+	--lanna-flame: var(--q-teal);
+	--lanna-xp: var(--q-teal);
+	--lanna-sky: var(--q-teal);
+	--lanna-gold: var(--q-teal);
 }
 
 @theme inline {
-	/* Fonts: chrome = Bricolage Grotesque (trail design, 2026-11-02), prose
-	   = Source Sans 3, code = JetBrains Mono, titles = CMU Serif bold. The
-	   variables attach in app/layout.tsx.
-	   (owner, typography round) The Tailwind defaults are ALIASED to the app
-	   fonts: `font-mono`/`font-sans` utilities would otherwise fall to the
-	   SYSTEM stacks — a fourth font the app never chose — and streamdown's
-	   code-block chrome + mermaid-error all use them. */
 	--font-ui: var(--font-geist), "Segoe UI", ui-sans-serif, system-ui, sans-serif;
 	--font-prose: var(--font-geist), "Segoe UI", ui-sans-serif, system-ui, sans-serif;
 	--font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 	--font-sans: var(--font-geist), "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-	/* The modular type ladder — each size carries its own line-height.
-	   Component sizes must pull from this ladder. (owner, typography
-	   round 4: the 10px rung is merged into 11 — one pixel apart was a
-	   distinction with no visible difference, and 10px sits at the mono
-	   legibility floor; quiet labels get their quiet from color +
-	   tracking, not a notch of size. Reading prose = the 16px rung via
-	   --lanna-prose-size.) */
-	/* --font-title lives in the NON-inline @theme below: inline tokens get
-	   their literal values baked into the utilities (.font-title{font-family:
-	   lanna-cmu,serif}), which made the appearance "session names in serif"
-	   toggle write a runtime --font-title no consumer ever read (owner, fix
-	   wave: toggle looked dead). Non-inline emits :root { --font-title: … }
-	   and the utility reads var(--font-title) — appearance overrides win. */
-	/* The floor was raised from 11 / 12.5 to 12 / 13 (2026-10-29): with the
-	   chrome in Nunito rather than mono, 11px gray labels were the hardest
-	   text in the app to read, and every hint, chip and caption sits there. */
 	--text-xs: 12px;
 	--text-xs--line-height: 1.4;
 	--text-sm: 13px;
@@ -358,7 +287,6 @@ html[data-keyboard] :focus-visible {
 	--text-2xl--line-height: 1.3;
 	--text-3xl: 34px;
 	--text-3xl--line-height: 1.15;
-	/* Radii ladder — 4/8/12/16 multiples of the 4px base. */
 	--radius-sm: 6px;
 	--radius-md: 8px;
 	--radius-lg: 12px;
@@ -386,21 +314,54 @@ html[data-keyboard] :focus-visible {
 	--color-popover-foreground: var(--popover-foreground);
 	--color-primary: var(--primary);
 	--color-primary-foreground: var(--primary-foreground);
-	--color-secondary: var(--secondary);
-	--color-secondary-foreground: var(--secondary-foreground);
 	--color-muted: var(--muted);
 	--color-muted-foreground: var(--muted-foreground);
 	--color-accent: var(--accent);
 	--color-accent-foreground: var(--accent-foreground);
 	--color-destructive: var(--destructive);
 	--color-border: var(--border);
-	--color-input: var(--input);
 	--color-ring: var(--ring);
+	--color-sidebar: var(--card);
+	--color-sun: var(--lanna-sun);
+	--color-sun-ink: var(--lanna-sun-ink);
+	--color-trail-red: var(--lanna-trail-red);
+	--color-trail-blue: var(--lanna-trail-blue);
+	--color-trail-green: var(--lanna-trail-green);
+	--color-trail-yellow: var(--lanna-trail-yellow);
+	--color-go: var(--lanna-go);
+	--color-go-soft: var(--lanna-go-soft);
+	--color-go-ink: var(--lanna-go-ink);
+	--color-warn: var(--lanna-warn);
+	--color-warn-soft: var(--lanna-warn-soft);
+	--color-miss: var(--lanna-miss);
+	--color-miss-soft: var(--lanna-miss-soft);
+	--color-flame: var(--lanna-flame);
+	--color-xp: var(--lanna-xp);
+	--color-sky: var(--lanna-sky);
+	--color-gold: var(--lanna-gold);
 }
+
+/* Non-inline @theme emits runtime CSS variables so appearance overrides apply at runtime. */
+@theme {
+	--font-title: var(--font-ui);
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+	--ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+	--default-transition-duration: 160ms;
+	--default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Tailwind v4 does not scan node_modules by default; streamdown styles its chrome with Tailwind utilities. */
+@source "../node_modules/streamdown/dist/*.js";
 
 @layer base {
 	* {
 		border-color: var(--color-border);
+	}
+	/* Firefox dims placeholders with opacity unless opacity: 1 is set explicitly. */
+	::placeholder {
+		color: var(--q-ink-3);
+		opacity: 1;
 	}
 }
 
@@ -411,13 +372,6 @@ html[data-keyboard] :focus-visible {
 	--secondary: var(--q-side-well);
 }
 
-/* Contextual cursor design (Uxcel UI/UX Standards):
-   - Interactive elements (buttons, links, triggers, summaries, checkboxes, radio, options) get cursor: pointer
-   - Disabled states get cursor: not-allowed
-   - Text inputs and editable surfaces get cursor: text
-   - Draggables get cursor: grab / grabbing
-   - Plain layout and non-interactive text elements retain default/text cursor
-*/
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]),
 a[href],
@@ -439,14 +393,6 @@ select:disabled {
 	cursor: not-allowed;
 }
 
-/* Firefox dims placeholders with opacity. One color everywhere, AA on --q-field in both themes (ink-3 is 4.9:1 in Day, 5.2:1 in Night). */
-@layer base {
-	::placeholder {
-		color: var(--q-ink-3);
-		opacity: 1;
-	}
-}
-
 input[type="text"],
 input[type="search"],
 input[type="email"],
@@ -462,7 +408,6 @@ body {
 	font-size: 15px;
 	line-height: 1.5;
 	-webkit-font-smoothing: antialiased;
-	/* Geist stylistic sets the mockup turns on. */
 	font-feature-settings: "ss01", "cv11";
 }
 
@@ -470,7 +415,6 @@ body {
 	font-variant-numeric: tabular-nums;
 }
 
-/* Print and PDF export: clean printable document hiding chrome and docks */
 @media print {
 	header button,
 	header [role="button"],
@@ -527,8 +471,8 @@ body {
 		--q-line-2: #d8d9d5;
 		--q-ink: #16181b;
 		--q-ink-2: #3f444a;
-		--q-ink-3: #656b72;
-		--q-ink-4: #70757b;
+		--q-ink-3: #5e646b;
+		--q-ink-4: #666b71;
 		--q-teal: #0d6764;
 		--q-teal-2: #0a5452;
 		--q-miss: #b42318;
@@ -548,21 +492,12 @@ body {
 	}
 }
 
-/* Teaching prose (the markdown renderer's container gets .lanna-prose):
-   Source Sans 3 with the size/leading tokens; emphasis color bound to
-   the settings-ready tokens. */
 .lanna-prose {
 	font-family: var(--font-prose);
 	font-size: var(--lanna-prose-size);
 	line-height: var(--lanna-prose-leading);
 }
 
-/* Session-name weight (owner, fix wave round 3): with the serif toggle
-   OFF, --font-title resolves to the prose font — Source Sans 3 is loaded
-   as a VARIABLE font, and without an explicit weight the titles render at
-   400, a whisper next to CMU's bold-only face. Request 900: the variable
-   font takes it, and CMU (a single 700 face) snaps to its nearest
-   available weight — the same rendering it already had. */
 .font-title {
 	font-weight: 600;
 }
@@ -576,40 +511,21 @@ body {
 	color: var(--lanna-ink-italic);
 }
 
-/* Markdown lists indent from the prose edge (owner ask, 2026-09-24):
-   streamdown ships list-inside with no container padding (top-level
-   markers sit ON the text edge — nested lists get their pl-6 only via
-   [li_&]). 24px — the same measure as that nested-case pl-6 — pulls
-   the whole list right as a block. Unlayered CSS beats the utility
-   layer; :where keeps specificity zero. */
+/* Streamdown ships list-inside with no container padding; unlayered :where overrides utility layer at zero specificity. */
 .lanna-prose :where(ul, ol) {
 	padding-left: 1.5rem;
 }
 
-/* Markdown headings render at the font's BLACK weight (owner ask,
-   2026-09-19) — 900, not streamdown's font-semibold 600. The variable
-   Source Sans 3 axis spans 200–900 (next/font loads the full range), so
-   900 draws the real Black cut. Unlayered CSS beats the utility layer;
-   :where keeps specificity zero. Chrome titles (CMU Serif) don't live
-   under .lanna-prose and stay untouched. */
 .lanna-prose :where(h1, h2, h3, h4, h5, h6) {
 	font-weight: var(--lanna-heading-weight, 600);
 }
 
-/* lanna-input (owner, typography round 2): lanna-prose's 1.5 READING leading
-   makes typing carets tower over the glyphs — the caret fills the line
-   box (24px at 16px text, ~2× the glyph height). Inputs are not
-   paragraphs: a tighter 1.25 leading brings the caret to the font-metric
-   floor (~20px, as close to the glyphs as Chromium will draw it) while
-   wrapped lines in growing textareas still read fine. Rendered prose keeps
-   1.5 — the two share family and size, they differ only in leading. */
 .lanna-input {
 	font-family: var(--font-prose);
 	font-size: var(--lanna-prose-size);
 	line-height: 1.25;
 }
 
-/* Thin dark native scrollbar (app-wide): dark thumb, transparent track. */
 * {
 	scrollbar-width: thin;
 	scrollbar-color: var(--color-border) transparent;
@@ -633,15 +549,11 @@ body {
 	background: var(--color-muted-foreground);
 }
 
-/* Dock variant swap — quick fade/rise on content change; the shell's HEIGHT
-   morph is separate (WAAPI in DockOverlay). Re-applied via class toggling, no
-   remount, so collapsed-question state survives. */
 @keyframes dock-variant-in {
 	from {
 		opacity: 0;
 		transform: translateY(6px);
 	}
-
 	to {
 		opacity: 1;
 		transform: translateY(0);
@@ -652,24 +564,6 @@ body {
 	animation: dock-variant-in var(--dur-fast) var(--ease-out);
 }
 
-/* ============================================================
- * W3 — presentation fixes (appended 2026-08-22)
- * ============================================================ */
-
-/* Streamdown's internal UI chrome (code blocks, tables, copy/download buttons)
-   is styled with Tailwind utilities living in its dist
- * bundle. Tailwind v4 never scans node_modules, so without this line those
- * classes are dead — code blocks and tables rendered unstyled.
- * (Streamdown README, "Tailwind CSS setup".) */
-@source "../node_modules/streamdown/dist/*.js";
-
-/* Token the streamdown utilities reference (code-block chrome uses
- * bg-sidebar / border-sidebar): map it onto the app's card surface. */
-@theme inline {
-	--color-sidebar: var(--card);
-}
-
-/* Diagrams (rendered via Pele): theme variables mapping onto the app's dark palette */
 .pele {
 	--pele-bg: transparent;
 	--pele-fg: var(--foreground);
@@ -684,73 +578,11 @@ body {
 	--pele-font-mono: ui-monospace, monospace;
 }
 
-/* Plan diagrams (components/plan-block.tsx): the sizing wrapper decides the
-   size, Pele draws the svg, and these rules set its corners, reading font and
-   the status colors. Every color is a theme token, so day and night follow. */
-.plan-wrap > .pele {
-	display: block;
-	width: 100% !important;
-	height: auto !important;
-}
-.plan-fill > .pele {
-	height: 100% !important;
-}
-.plan-wrap .pele {
-	--pele-radius: 0;
-	--pele-font: var(--font-prose);
-	--pele-line: var(--foreground);
-}
-.plan-wrap .pele-node rect {
-	fill: var(--card);
-	stroke: var(--border);
-	stroke-width: 1;
-}
-.plan-wrap .pele-node .pele-label {
-	fill: var(--foreground);
-}
-.plan-mono .pele-node rect {
-	stroke: var(--foreground);
-}
-/* Visited and current boxes are half see-through, so an arrow behind them
-   shows at half strength. */
-.plan-wrap .pele-node.visited rect,
-.plan-wrap .pele-node.current rect {
-	fill: color-mix(in srgb, var(--background) 50%, transparent);
-	stroke: var(--foreground);
-}
-.plan-wrap .pele-node.upcoming .pele-label {
-	fill: color-mix(in srgb, var(--muted-foreground) 80%, transparent);
-}
-.plan-wrap .pele-node.current .pele-label {
-	font-weight: 500;
-}
-.plan-wrap .pele-node.current rect {
-	filter: drop-shadow(0 0 5px color-mix(in srgb, #facc15 45%, transparent));
-}
-.plan-wrap .pele-edge.dim path {
-	stroke: var(--border);
-}
-.plan-wrap .pele-edge.dim .pele-marker {
-	fill: var(--border);
-}
-
 [data-streamdown="mermaid"] svg {
 	max-width: 100% !important;
 	height: auto !important;
 }
 
-/* ============================================================
- * Chrome melt (owner wave, 2026-09-19) — tables and code blocks stop
- * being boxes: blocks read as part of the message. These rules override
- * streamdown's Tailwind utilities (utilities live in a cascade LAYER;
- * unlayered author CSS wins regardless of order).
- * ============================================================ */
-
-/* Code blocks: no header bar — one quiet rounded tint so code reads as a
-   unit. The tint is DARKER than the page (muted #1c1c1c was LIGHTER than the
-   background #141414 and read as raised — owner note, chrome-melt tweaks
-   2026-09-19) plus a subtle hairline outline. (md-blocks renders its own
-   hover copy corner.) */
 [data-streamdown="code-block"] {
 	border: 1px solid var(--border);
 	background: color-mix(in oklab, var(--background) 86%, black);
@@ -766,31 +598,14 @@ body {
 	padding: 0.75rem 1rem;
 }
 
-/* Tables: hairline row rules + header underline, and a full outer border
-   — actual RECTANGLES outlined on all four sides (owner note, chrome-melt
-   tweaks 2026-09-19: the melt left the shape missing its left/right/top
-   edges). border-collapse merges the outer border with the row rules, so
-   no edge doubles. (md-blocks supplies the wrapper + the copy corner.) */
 [data-streamdown="table"] {
 	border: 1px solid var(--border);
-	/* Tables HUG their contents (owner, callout round 2026-10-07): no more
-	   full-width stretch with dead space. max-content sizes to the cells
-	   (width:auto would still stretch — the classic table trap). No
-	   max-width cap: a max-width would squish-wrap wide tables instead of
-	   letting the md-blocks overflow-x scroller carry them. */
 	width: max-content;
-	/* Tables run at the SESSION prose size (owner note, 2026-09-19: they
-	   visibly lagged the 16px chat text at streamdown's 12.5px text-sm).
-	   Unlayered CSS beats the cells' own utility-layer text-sm, and the
-	   :where keeps specificity zero — the override wins on layering alone. */
 	font-size: var(--lanna-prose-size);
 }
 [data-streamdown="table"] :where(th, td) {
 	font-size: inherit;
 }
-/* Column separators: a hairline left rule on every cell but the first in
-   its row (owner ask, 2026-09-19) — border-collapse merges it with the row
-   rules and the outer border, no doubled lines anywhere. */
 [data-streamdown="table"] :where(th, td):not(:first-child) {
 	border-left: 1px solid var(--border);
 }
@@ -802,163 +617,44 @@ body {
 	border-bottom: 1px solid var(--border);
 }
 
-/* The mermaid focus overlay's chart wrapper: the svg fills the wrapper
-   (which is sized to the chart's viewBox — pan-zoom.ts math centers on it),
-   overriding mermaid's inline max-width cap. Later + same-specificity
-   than the column rule above, so the !important tie breaks our way; the
-   overlay's svg never sits under [data-streamdown="mermaid"] anyway. */
 [data-lanna-overlay-chart] svg {
 	max-width: none !important;
 	width: 100% !important;
 	height: auto !important;
 }
 
-/* ============================================================
- * Session status — the braille spinner (the one working indicator)
- * ============================================================ */
-
-/* (owner, minimal-color round) Phase color-coding is RETIRED: phases only
-   advance (every session ends in Teaching), so phase-as-signal was
-   decoration; the --phase-* tokens and every phase-dot state are gone.
-   What state deserved — "a turn is in flight" — is carried by MOTION
-   alone: the terminal braille spinner (components/braille-spinner.tsx),
-   monochrome, existing only while true. */
-
-/* One keyframes, all ten frames: each frame <g> holds opacity 1 for its
-   10% slice of the 800ms cycle and 0 elsewhere; frames stagger via
-   positive animation-delay (frame k starts at k×80ms). Static contexts
-   (SSR, reduced motion) show frame 0 — see the base rules below. */
 @keyframes braille-frame {
 	0%,
 	10% {
 		opacity: 1;
 	}
-
 	10.001%,
 	100% {
 		opacity: 0;
 	}
 }
-
 .braille-frame {
 	animation: braille-frame 800ms linear infinite;
 	opacity: 0;
 }
-
-/* Static fallback: frame 0 (⠋) is the glyph a non-animated context shows. */
 .braille-frame[data-frame="0"] {
 	opacity: 1;
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.braille-frame {
-		animation: none;
-	}
-}
-
-/* Settings dialog pop (settings-app wave, 2026-09-20): a short fade +
-   2% settle-scale — understated by design, the app's motion taste
-   (200ms sidebar, 150ms here); honors reduced-motion by appearing. */
-@keyframes settings-pop {
-	from {
-		opacity: 0;
-		scale: 0.98;
-	}
-	to {
-		opacity: 1;
-		scale: 1;
-	}
-}
-
-.settings-dialog-pop {
-	animation: settings-pop var(--dur-fast) var(--ease-out);
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.settings-dialog-pop {
-		animation: none;
-	}
-}
-
-/* Graph chrome fade-in (empty-graph chrome wave, owner 2026-09-25): the
-   search + settings controls appear ONCE, as the first nodes land —
-   Import Notes always renders (the empty graph's entry point), the other
-   two mount only when the snapshot has nodes. Same understated register
-   as settings-pop (a plain fade); reduced-motion appears instantly. */
-@keyframes chrome-fade-in {
-	from {
-		opacity: 0;
-	}
-	to {
-		opacity: 1;
-	}
-}
-
-.graph-chrome-fade-in {
-	animation: chrome-fade-in var(--dur-base) var(--ease-out);
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.graph-chrome-fade-in {
-		animation: none;
-	}
-}
-
-/* ─────────────────────────────────────────────────────────────────────────
-   Electron merged chrome (owner, 2026-09-17). The system title bar is
-   hidden (macOS hiddenInset; Windows/Linux hidden + native controls
-   overlay in electron/main.cjs); the app's 60px bands are the drag surface.
-   Everything here is inert in the plain browser — it keys off <html class="lanna-electron">, which
-   SidebarProvider sets after mount when it detects the Electron shell.
-
-   - .lanna-drag        window-drag region — on a dedicated mask div in
-                       home.tsx placed FIRST in the page DOM (the mask
-                       resolves by DOM order, not z-index: no-drag subtracts
-                       only regions added earlier in the tree). The floor
-                       under them all is AppShell's strip: sticky inside
-                       the scrolling <main>, so a scrolled-down page keeps
-                       a grab band (owner bug report, 2026-10-28)
-   - .lanna-no-drag     carve-out for interactive elements inside a drag band
-                       (native interactive elements carve out AUTOMATICALLY —
-                       see the auto carve-out rule below; manual use is for
-                       clickable non-natives only)
-   - .lanna-lights-gutter  the sidebar Lanna band's traffic-light gutter: lights
-                       end at x≈68, the wordmark starts at 80px (5rem)
-   - .lanna-closed-toggle  same gutter for the sidebar toggle when the sidebar
-                       is closed — the lights are static, the toggle moves
-   ───────────────────────────────────────────────────────────────────────── */
+/* Electron frameless window drag regions and native titlebar overlay gutters (macOS traffic lights, Windows/Linux WCO). */
 .lanna-electron .lanna-drag {
 	-webkit-app-region: drag;
 }
-.lanna-electron .lanna-no-drag {
-	-webkit-app-region: no-drag;
-}
-/* THE AUTO CARVE-OUT (owner standardization ruling, 2026-09-29 night):
-   inside a drag band, every NATIVE interactive element is automatically
-   a no-drag island — "draggable anywhere that is not a clickable
-   element" becomes structural, not per-child discipline. TopBar
-   contents can differ arbitrarily; buttons/inputs/links always stay
-   clickable with zero opt-out bookkeeping. Manual .lanna-no-drag remains
-   only for clickable NON-native elements (spans/divs with onClick —
-   e.g. the graph chrome's control column). */
+.lanna-electron .lanna-no-drag,
 .lanna-electron .lanna-drag :is(button, input, textarea, select, a, summary, [contenteditable]) {
 	-webkit-app-region: no-drag;
 }
-/* 92px = measured lights' right edge (~75pt) + the lights' own 16px
-   inset from the window edge — comfortable, symmetric air (owner).
-   PHYSICAL-CONSTANT under zoom (owner round 7, 2026-10-05): ⌘±/⌘0 scale
-   every CSS px by the zoomFactor while the native lights never move —
-   so these lengths DIVIDE by --lanna-zoom (published by the renderer from
-   the lanna:zoom IPC) to render at the same physical size at every zoom.
-   The graph button stays glued next to the lights zoomed in; nothing
-   slides under them zoomed out. Default 1 until the first push lands. */
 .lanna-electron {
 	--lanna-zoom: 1;
 }
 .lanna-electron[data-lanna-platform="darwin"] .lanna-lights-gutter {
 	padding-left: calc(92px / var(--lanna-zoom));
 }
-/* The folded sidebar column clears the traffic lights, which sit over it. */
 @media (min-width: 768px) {
 	.lanna-electron[data-lanna-platform="darwin"] .lanna-collapsed-col {
 		width: calc(92px / var(--lanna-zoom) + 1.5rem);
@@ -967,58 +663,13 @@ body {
 .lanna-electron[data-lanna-platform="darwin"] .lanna-closed-toggle {
 	margin-left: calc(92px / var(--lanna-zoom));
 }
-
-/* Windows/Linux Window Controls Overlay: Chromium publishes the usable
-   titlebar rectangle in CSS coordinates (including resize/zoom changes).
-   Reserve the native buttons' actual right-side extent, no fixed width
-   and no second zoom division. The env fallbacks make fullscreen/absent
-   overlay a zero gutter. Keep this independent of .lanna-drag: rename mode
-   still needs to clear the native buttons when dragging is disabled. */
 .lanna-electron:is([data-lanna-platform="win32"], [data-lanna-platform="linux"]) {
 	--lanna-wco-right: max(0px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
 }
 .lanna-electron .lanna-wco-gutter {
 	padding-right: calc(0.75rem + var(--lanna-wco-right, 0px));
 }
-.lanna-electron .lanna-wco-floating {
-	right: calc(0.5rem + var(--lanna-wco-right, 0px));
-	max-width: max(0px, calc(100% - 5.5rem - var(--lanna-wco-right, 0px)));
-}
 
-/* --font-title deliberately NOT @theme inline (see comment above): the
-   session-name-serif toggle overrides this var at runtime, so the
-   .font-title utility must read it through var(), not carry a baked copy. */
-@theme {
-	--font-title: var(--font-ui);
-}
-
-/* Motion tokens (docs/research/motion.md, E35). Tailwind's stock ease-out
-   (0, 0, 0.2, 1) is too soft to read as a response: the curve below gets most
-   of the way in the first third of the duration, so a 200 ms move feels done
-   at about 70 ms. Overriding the theme's own names means every `ease-out`
-   utility and every bare `transition-*` in the app picks it up. */
-@theme {
-	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-	--ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-	--default-transition-duration: 160ms;
-	--default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-/* One timing scale: press under a frame budget the hand can feel, small
-   swaps under 200 ms, entrances near 250 ms, nothing a learner waits on past
-   400 ms. Reps change dozens of times a session from the keyboard, so their
-   motion stays at the short end. */
-:root {
-	--dur-press: 100ms;
-	--dur-fast: 160ms;
-	--dur-base: 220ms;
-	--dur-slow: 320ms;
-}
-
-/* Press: a control that is pushed gets a little smaller, which reads as
-   pressed on touch where hover does not exist. `scale` is its own property,
-   so it adds to the translate the learn buttons already use. */
 .lanna-press {
 	transition-property: background-color, color, opacity, scale, translate, transform;
 	transition-duration: var(--dur-fast);
@@ -1029,42 +680,18 @@ body {
 	transition-duration: var(--dur-press);
 }
 
-/* A progress fill moved by transform, not width, so the bar animates on the
-   compositor and never reflows the row. The track clips it (overflow-hidden);
-   --fill is 0 to 1. */
 .lanna-fill {
 	width: 100%;
 	height: 100%;
 	transform: translateX(calc((min(1, max(0, var(--fill, 0))) - 1) * 100%));
 	transition: transform 600ms var(--ease-out);
 }
-/* First paint draws the bar from empty, once, where the browser supports it;
-   later changes animate from the last value. */
 @starting-style {
 	.lanna-fill {
 		transform: translateX(-100%);
 	}
 }
 
-/* Safety net for any motion a component forgot to gate: under reduced motion
-   everything lands in its end state at once. Components with a meaningful
-   static frame (the spinner, the ring) set their own rule below. */
-@media (prefers-reduced-motion: reduce) {
-	*,
-	::before,
-	::after {
-		animation-duration: 0.01ms !important;
-		animation-iteration-count: 1 !important;
-		transition-duration: 0.01ms !important;
-		scroll-behavior: auto !important;
-	}
-}
-
-/* Card enter (owner round, 2026-10-05): the transcript cards' one-shot
-   mount — a subtle fade + 4px rise, the app's motion register (150ms,
-   dock-variant/settings-pop taste). Nothing on update, nothing on
-   unmount. Applied by the unified ThinkingBlock and the practice
-   cards; honors reduced-motion by appearing. */
 @keyframes lanna-card-enter {
 	from {
 		opacity: 0;
@@ -1075,97 +702,14 @@ body {
 		transform: translateY(0);
 	}
 }
-
 .lanna-card-enter {
 	animation: lanna-card-enter var(--dur-fast) var(--ease-out);
 }
 
-@media (prefers-reduced-motion: reduce) {
-	.lanna-card-enter {
-		animation: none;
-	}
-}
-
-/* Source-message arrival: a brief, static theme-colored spotlight. */
 .lanna-source-passage {
 	scroll-margin-top: 1rem;
 }
-.lanna-source-highlight {
-	background-color: var(--accent);
-	outline: 1px solid var(--border);
-	border-radius: 0.25rem;
-}
 
-/* ─── Learning colors (Quiet tool) ──────────────────────────────────────
-   The four kinds of practice (Nation's strands, src/core/strands.ts) are
-   told apart by icon, so the four --lanna-trail-* tokens are one neutral grey.
-   The action color, XP, the streak and "done" are the teal; a right answer
-   is the teal, a wrong one the muted red. The older token names stay as
-   aliases so every screen keeps its meaning. */
-:root,
-.dark {
-	--lanna-sun: var(--q-teal);
-	--lanna-sun-ink: var(--q-on-teal);
-	--lanna-sun-soft: var(--q-teal-wash);
-	--lanna-trail-red: var(--q-ink-3);
-	--lanna-trail-blue: var(--q-ink-3);
-	--lanna-trail-green: var(--q-ink-3);
-	--lanna-trail-yellow: var(--q-ink-3);
-	--lanna-go: var(--q-teal);
-	--lanna-go-soft: var(--q-teal-wash);
-	--lanna-go-ink: var(--q-on-teal);
-	--lanna-warn: var(--q-ink-2);
-	--lanna-warn-soft: var(--q-well-2);
-	--lanna-miss: var(--q-miss);
-	--lanna-miss-soft: var(--q-miss-wash);
-	--lanna-flame: var(--q-teal);
-	--lanna-xp: var(--q-teal);
-	--lanna-sky: var(--q-teal);
-	--lanna-gold: var(--q-teal);
-}
-
-@theme inline {
-	--color-sun: var(--lanna-sun);
-	--color-sun-ink: var(--lanna-sun-ink);
-	--color-sun-soft: var(--lanna-sun-soft);
-	--color-trail-red: var(--lanna-trail-red);
-	--color-trail-blue: var(--lanna-trail-blue);
-	--color-trail-green: var(--lanna-trail-green);
-	--color-trail-yellow: var(--lanna-trail-yellow);
-	--color-go: var(--lanna-go);
-	--color-go-soft: var(--lanna-go-soft);
-	--color-go-ink: var(--lanna-go-ink);
-	--color-warn: var(--lanna-warn);
-	--color-warn-soft: var(--lanna-warn-soft);
-	--color-miss: var(--lanna-miss);
-	--color-miss-soft: var(--lanna-miss-soft);
-	--color-flame: var(--lanna-flame);
-	--color-xp: var(--lanna-xp);
-	--color-sky: var(--lanna-sky);
-	--color-gold: var(--lanna-gold);
-}
-
-/* The climb's trail (components/climb.tsx): the done stretch draws itself
-   once, like a pen; a walked trail, not a loading bar. */
-@keyframes lanna-trail-draw {
-	from {
-		stroke-dashoffset: var(--lanna-trail-len, 0);
-	}
-	to {
-		stroke-dashoffset: 0;
-	}
-}
-.lanna-trail-draw {
-	animation: lanna-trail-draw 900ms var(--ease-in-out) both;
-}
-@media (prefers-reduced-motion: reduce) {
-	.lanna-trail-draw {
-		animation: none;
-	}
-}
-
-/* An ink stroke draws itself along its length: pathLength is 1, and the start
-   offset is a little past 1 so a round cap leaves no dot before the pen moves. */
 @keyframes ink-draw {
 	to {
 		stroke-dashoffset: 0;
@@ -1185,20 +729,7 @@ body {
 	opacity: 0;
 	animation: ink-fade 350ms var(--ease-out) var(--ink-delay, 0s) forwards;
 }
-@media (prefers-reduced-motion: reduce) {
-	.ink-draw {
-		stroke-dasharray: none;
-		stroke-dashoffset: 0;
-		animation: none;
-	}
-	.ink-fade {
-		opacity: 1;
-		animation: none;
-	}
-}
 
-/* Nothing in the real world appears from nothing: a pop starts at 0.94, not
-   0, and the overshoot comes from the curve, not an extra keyframe. */
 @keyframes lanna-pop {
 	from {
 		transform: scale(0.94);
@@ -1276,31 +807,6 @@ body {
 		transform: scale(1.08) rotate(-3deg);
 	}
 }
-@keyframes lanna-confetti {
-	0% {
-		transform: translate3d(0, 0, 0) rotate(0deg);
-		opacity: 1;
-	}
-	100% {
-		transform: translate3d(var(--dx), var(--dy), 0) rotate(var(--rot));
-		opacity: 0;
-	}
-}
-.lanna-pop {
-	animation: lanna-pop var(--dur-base) var(--ease-spring) both;
-}
-.lanna-shake {
-	animation: lanna-shake var(--dur-slow) var(--ease-in-out);
-}
-.lanna-rise {
-	animation: lanna-rise var(--dur-base) var(--ease-out) both;
-}
-.lanna-fade {
-	animation: lanna-fade var(--dur-fast) var(--ease-out) both;
-}
-/* A popover or dialog grows out of where it was opened: a short scale from
-   0.96 with no overshoot. The element sets its transform-origin (origin-*
-   utilities) to the side its trigger is on. */
 @keyframes lanna-menu-in {
 	from {
 		transform: scale(0.96);
@@ -1310,13 +816,6 @@ body {
 		transform: none;
 		opacity: 1;
 	}
-}
-.lanna-menu-in {
-	animation: lanna-menu-in var(--dur-fast) var(--ease-out) both;
-}
-.lanna-dialog-in {
-	transform-origin: center;
-	animation: lanna-menu-in var(--dur-fast) var(--ease-out) both;
 }
 @keyframes lanna-tooltip-in {
 	from {
@@ -1328,9 +827,6 @@ body {
 		opacity: 1;
 	}
 }
-.lanna-tooltip-in {
-	animation: lanna-tooltip-in 125ms var(--ease-out) both;
-}
 @keyframes lanna-sheet-in {
 	from {
 		transform: translateY(16px);
@@ -1341,76 +837,6 @@ body {
 		opacity: 1;
 	}
 }
-.lanna-sheet-in {
-	animation: lanna-sheet-in var(--dur-base) var(--ease-out) both;
-}
-.lanna-toast-in {
-	opacity: 1;
-	transform: translateY(0);
-	transition:
-		opacity var(--dur-base) var(--ease-out),
-		transform var(--dur-base) var(--ease-out);
-	@starting-style {
-		opacity: 0;
-		transform: translateY(8px);
-	}
-}
-.lanna-toast-top-in {
-	opacity: 1;
-	transform: translateY(0);
-	transition:
-		opacity var(--dur-base) var(--ease-out),
-		transform var(--dur-base) var(--ease-out);
-	@starting-style {
-		opacity: 0;
-		transform: translateY(-8px);
-	}
-}
-.lanna-float-up {
-	animation: lanna-float-up 800ms var(--ease-out) forwards;
-}
-/* The active unit: a still hairline ring set off from the badge, not a pulse
-   or a glow (the anti-slop list: no colored glows, no looping effects). */
-.lanna-here-ring::after {
-	content: "";
-	position: absolute;
-	inset: -5px;
-	border-radius: 9999px;
-	box-shadow: 0 0 0 1.5px var(--q-teal-line);
-	pointer-events: none;
-}
-.lanna-flicker {
-	animation: lanna-flicker var(--dur-base) var(--ease-out) 1;
-}
-.lanna-confetti-bit {
-	animation: lanna-confetti 1100ms var(--ease-out) forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.lanna-pop,
-	.lanna-shake,
-	.lanna-rise,
-	.lanna-fade,
-	.lanna-menu-in,
-	.lanna-dialog-in,
-	.lanna-tooltip-in,
-	.lanna-sheet-in,
-	.lanna-flicker,
-	.lanna-confetti-bit {
-		animation: none;
-	}
-	.lanna-toast-in,
-	.lanna-toast-top-in {
-		transition: none;
-	}
-	.lanna-float-up {
-		animation: lanna-fade-away 1200ms linear forwards;
-	}
-}
-
-/* The ring around "you are here" markers (trail design): a ripple that
-   grows and fades, on HTML spans and on SVG circles alike. */
-/* A stamp pressed onto the page: comes down a little large and askew, settles. */
 @keyframes lanna-stamp {
 	0% {
 		transform: scale(1.5) rotate(-10deg);
@@ -1425,18 +851,84 @@ body {
 		opacity: 1;
 	}
 }
-.lanna-stamp {
-	animation: lanna-stamp 0.5s var(--ease-out) both;
-}
-@media (prefers-reduced-motion: reduce) {
-	.lanna-stamp {
-		animation: none;
+@keyframes lanna-tile {
+	from {
+		transform: scaleY(0.25);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
 	}
 }
 
-/* A grid area with no item in it is an auto row of zero height (CSS Grid), so
-   the stamp area costs nothing when there is no stamp. An auto column shrinks
-   to its content's min-content width before a minmax() floor gives way. */
+.lanna-pop {
+	animation: lanna-pop var(--dur-base) var(--ease-spring) both;
+}
+.lanna-shake {
+	animation: lanna-shake var(--dur-slow) var(--ease-in-out);
+}
+.lanna-rise {
+	animation: lanna-rise var(--dur-base) var(--ease-out) both;
+}
+.lanna-fade {
+	animation: lanna-fade var(--dur-fast) var(--ease-out) both;
+}
+.lanna-menu-in {
+	animation: lanna-menu-in var(--dur-fast) var(--ease-out) both;
+}
+.lanna-dialog-in {
+	transform-origin: center;
+	animation: lanna-menu-in var(--dur-fast) var(--ease-out) both;
+}
+.lanna-tooltip-in {
+	animation: lanna-tooltip-in 125ms var(--ease-out) both;
+}
+.lanna-sheet-in {
+	animation: lanna-sheet-in var(--dur-base) var(--ease-out) both;
+}
+.lanna-toast-in,
+.lanna-toast-top-in {
+	opacity: 1;
+	transform: translateY(0);
+	transition:
+		opacity var(--dur-base) var(--ease-out),
+		transform var(--dur-base) var(--ease-out);
+}
+.lanna-toast-in {
+	@starting-style {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+.lanna-toast-top-in {
+	@starting-style {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+}
+.lanna-float-up {
+	animation: lanna-float-up 800ms var(--ease-out) forwards;
+}
+.lanna-here-ring::after {
+	content: "";
+	position: absolute;
+	inset: -5px;
+	border-radius: 9999px;
+	box-shadow: 0 0 0 1.5px var(--q-teal-line);
+	pointer-events: none;
+}
+.lanna-flicker {
+	animation: lanna-flicker var(--dur-base) var(--ease-out) 1;
+}
+.lanna-stamp {
+	animation: lanna-stamp 0.5s var(--ease-out) both;
+}
+.lanna-tile {
+	transform-origin: bottom;
+	animation: lanna-tile var(--dur-base) var(--ease-out) both;
+}
+
 .lanna-end {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -1457,49 +949,6 @@ body {
 	}
 }
 
-@keyframes lanna-tile {
-	from {
-		transform: scaleY(0.25);
-		opacity: 0;
-	}
-	to {
-		transform: none;
-		opacity: 1;
-	}
-}
-.lanna-tile {
-	transform-origin: bottom;
-	animation: lanna-tile var(--dur-base) var(--ease-out) both;
-}
-@media (prefers-reduced-motion: reduce) {
-	.lanna-tile {
-		animation: none;
-	}
-}
-
-@keyframes lanna-ring {
-	from {
-		transform: scale(1);
-		opacity: 0.55;
-	}
-	to {
-		transform: scale(2.4);
-		opacity: 0;
-	}
-}
-.lanna-ring {
-	transform-box: fill-box;
-	transform-origin: center;
-	animation: lanna-ring 1.8s var(--ease-out) infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-	.lanna-ring {
-		animation: none;
-		opacity: 0;
-	}
-}
-
-/* While the sidebar's edge is dragged the width follows the pointer with no transition, and the text under it is not selected. */
 html[data-sidebar-resizing] {
 	cursor: col-resize;
 	user-select: none;
@@ -1530,6 +979,7 @@ html[data-sidebar-resizing] .sidebar-motion {
 .lanna-voice .lanna-spoken button {
 	color: var(--q-teal-2);
 }
+
 @keyframes lanna-nib {
 	0%,
 	100% {
@@ -1562,16 +1012,7 @@ html[data-sidebar-resizing] .sidebar-motion {
 		opacity: 1;
 	}
 }
-@media (prefers-reduced-motion: reduce) {
-	.lanna-writing .lanna-prose > :last-child::after {
-		animation: none;
-		transform: none;
-		opacity: 1;
-	}
-	.lanna-recede {
-		transition: none;
-	}
-}
+
 @keyframes lanna-pen {
 	0% {
 		stroke-dashoffset: 1;
@@ -1590,12 +1031,6 @@ html[data-sidebar-resizing] .sidebar-motion {
 	stroke-dasharray: 1 2;
 	stroke-dashoffset: 1;
 	animation: lanna-pen 1.6s var(--ease-in-out) infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-	.lanna-pen {
-		stroke-dashoffset: 0;
-		animation: none;
-	}
 }
 .lanna-fade-out {
 	mask-image: linear-gradient(to bottom, #000 calc(100% - 9rem), transparent calc(100% - 2rem));
@@ -1637,41 +1072,10 @@ html[data-sidebar-resizing] .sidebar-motion {
 		transform: scale(1.06);
 	}
 }
-.speak-arc {
-	transform-box: fill-box;
-	transform-origin: left center;
-	animation: speak-arc 1100ms var(--ease-in-out) calc(var(--i, 0) * 140ms) infinite;
-}
-.speak-dot {
-	transform-box: fill-box;
-	animation: speak-dot 1000ms var(--ease-in-out) calc(var(--i, 0) * 160ms) infinite;
-}
-.speak-in > * {
-	animation: speak-in var(--dur-base) var(--ease-out) calc(min(var(--i, 0), 8) * 25ms) both;
-}
-.speak-lit {
-	animation: speak-lit var(--dur-fast) var(--ease-out);
-}
-@media (prefers-reduced-motion: reduce) {
-	:is(.speak-arc, .speak-dot, .speak-in > *, .speak-lit) {
-		animation: none;
-	}
-	.speak-arc {
-		opacity: 1;
-	}
-}
 @keyframes speak-deal {
 	from {
 		opacity: 0;
 		transform: translateX(12px) rotate(1deg);
-	}
-}
-.speak-deal {
-	animation: speak-deal var(--dur-base) var(--ease-out) both;
-}
-@media (prefers-reduced-motion: reduce) {
-	.speak-deal {
-		animation: none;
 	}
 }
 @keyframes lanna-shimmer {
@@ -1682,15 +1086,6 @@ html[data-sidebar-resizing] .sidebar-motion {
 		background-position: 0% center;
 	}
 }
-.lanna-shimmer {
-	animation: lanna-shimmer var(--shimmer-duration, 2s) linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-	.lanna-shimmer {
-		animation: none;
-	}
-}
-
 @keyframes freestyle-sweep {
 	from {
 		transform: scaleX(0);
@@ -1700,21 +1095,19 @@ html[data-sidebar-resizing] .sidebar-motion {
 	}
 }
 @keyframes freestyle-tick {
-	0% {
+	0%,
+	100% {
 		transform: scale(1);
 	}
 	45% {
 		transform: scale(1.25);
 	}
-	100% {
-		transform: scale(1);
-	}
 }
 @keyframes freestyle-land {
-	0% {
+	from {
 		transform: scale(0.98);
 	}
-	100% {
+	to {
 		transform: scale(1);
 	}
 }
@@ -1731,6 +1124,28 @@ html[data-sidebar-resizing] .sidebar-motion {
 	to {
 		clip-path: inset(0 0 0 0);
 	}
+}
+
+.speak-arc {
+	transform-box: fill-box;
+	transform-origin: left center;
+	animation: speak-arc 1100ms var(--ease-in-out) calc(var(--i, 0) * 140ms) infinite;
+}
+.speak-dot {
+	transform-box: fill-box;
+	animation: speak-dot 1000ms var(--ease-in-out) calc(var(--i, 0) * 160ms) infinite;
+}
+.speak-in > * {
+	animation: speak-in var(--dur-base) var(--ease-out) calc(min(var(--i, 0), 8) * 25ms) both;
+}
+.speak-lit {
+	animation: speak-lit var(--dur-fast) var(--ease-out);
+}
+.speak-deal {
+	animation: speak-deal var(--dur-base) var(--ease-out) both;
+}
+.lanna-shimmer {
+	animation: lanna-shimmer var(--shimmer-duration, 2s) linear infinite;
 }
 .freestyle-beat-sweep {
 	transform-origin: left center;
@@ -1754,11 +1169,63 @@ html[data-sidebar-resizing] .sidebar-motion {
 .freestyle-switch-thumb {
 	transition: transform var(--dur-fast) var(--ease-out);
 }
+
 @media (prefers-reduced-motion: reduce) {
-	.freestyle-beat-sweep,
-	.freestyle-beat-tick,
-	.freestyle-land {
+	*,
+	::before,
+	::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+	:is(
+		.braille-frame,
+		.lanna-card-enter,
+		.lanna-pop,
+		.lanna-shake,
+		.lanna-rise,
+		.lanna-fade,
+		.lanna-menu-in,
+		.lanna-dialog-in,
+		.lanna-tooltip-in,
+		.lanna-sheet-in,
+		.lanna-flicker,
+		.lanna-stamp,
+		.lanna-tile,
+		.lanna-shimmer,
+		.speak-arc,
+		.speak-dot,
+		.speak-in > *,
+		.speak-lit,
+		.speak-deal,
+		.freestyle-beat-sweep,
+		.freestyle-beat-tick,
+		.freestyle-land
+	) {
 		animation: none;
+	}
+	.ink-draw {
+		stroke-dasharray: none;
+		stroke-dashoffset: 0;
+		animation: none;
+	}
+	.ink-fade,
+	.speak-arc {
+		opacity: 1;
+		animation: none;
+	}
+	.lanna-writing .lanna-prose > :last-child::after {
+		animation: none;
+		transform: none;
+		opacity: 1;
+	}
+	.lanna-pen {
+		stroke-dashoffset: 0;
+		animation: none;
+	}
+	.lanna-float-up {
+		animation: lanna-fade-away 1200ms linear forwards;
 	}
 	.freestyle-card-in,
 	.debrief-wave,
@@ -1766,6 +1233,9 @@ html[data-sidebar-resizing] .sidebar-motion {
 		animation: lanna-fade var(--dur-fast) ease 0ms both;
 		clip-path: none;
 	}
+	.lanna-toast-in,
+	.lanna-toast-top-in,
+	.lanna-recede,
 	.freestyle-switch-thumb {
 		transition: none;
 	}
