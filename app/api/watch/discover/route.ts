@@ -1,31 +1,3 @@
-/**
- * GET /api/watch/discover — the picks for Watch (src/server/discover.ts):
- * the saved creators, the videos offered (best first), channels worth
- * saving, what was read from YouTube, and the refresh's progress. A visit
- * starts a refresh in the background when the picks are over six hours old.
- * POST {action: "add-creator", input} — save a channel (link, @handle or
- *   one of its videos), then refresh.
- * POST {action: "add-creators", input} — save every channel in pasted text
- *   (links, @handles, videos; apart by spaces, commas or lines); the answer
- *   names the ones that failed.
- * POST {action: "save-suggestions", ids?} — save the channels suggested (all, or the ones named).
- * POST {action: "dismiss-channel", id} — stop suggesting a channel.
- * POST {action: "remove-creator", id}
- * POST {action: "refresh"} — read the feeds and lists again now.
- * POST {action: "import", list: "history" | "recommended" | "subscriptions",
- *   via: "account" | "takeout", html? | videos? | channels?} — keep a list
- *   read from YouTube (a signed-in page from the desktop app, or the items
- *   of a Takeout file parsed in the browser). The page refreshes after the last list.
- * POST {action: "forget-youtube"} — drop every list read from YouTube.
- * POST {action: "account", text} — who the desktop app's YouTube session is
- * signed in as, from the account switcher's answer: name, handle, picture.
- * POST {action: "forget-account"} — signed out: drop who it was.
- * POST {action: "dismiss", videoId} — never offer this video again.
- * POST {action: "keep-ready", on} — prepare the best pick when no video waits.
- * POST {action: "creator-videos", id, query?} — a saved creator's newest
- *   uploads, or what a search of the channel finds, each checked for free.
- *   Answers {videos} (CreatorVideo[]), in the channel's own order.
- */
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import { BODY_LIMITS } from "@/src/server/body-limit";
 import {

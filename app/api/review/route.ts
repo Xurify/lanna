@@ -1,11 +1,3 @@
-/**
- * GET /api/review[?tz=<minutes>][&peek] — the deck's counts and the next card
- * (minting today's new cards as needed; ?peek never mints).
- * POST /api/review {cardId, given, ms?, activeMs?, rating?, hints?, picked?, spans?, tz?} — grade one answer and
- * schedule the card (FSRS). Returns the verdict, the rating used and the
- * updated card, the XP the answer earned and `status`, the deck as GET returns it.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage, tzOf } from "@/src/server/api-route";
 import { recordReviewXp } from "@/src/server/lesson";
 import { answerReview, reviewStatus, spansOf } from "@/src/server/review";
@@ -13,7 +5,6 @@ import { answerReview, reviewStatus, spansOf } from "@/src/server/review";
 export const dynamic = "force-dynamic";
 
 export const GET = apiRoute(async function GET(req: Request) {
-	// ?peek: counts only — never mints a new card (the sidebar badge).
 	const params = new URL(req.url).searchParams;
 	const peek = params.get("peek") !== null;
 	const baseline = params.get("mode") === "baseline";
@@ -51,10 +42,8 @@ export const POST = apiRoute(async function POST(req: Request) {
 			picked: body.picked === true,
 			spans,
 		});
-		// Reviews count toward the day's XP and the streak (Today screen).
 		const activeMs = typeof body.activeMs === "number" && Number.isFinite(body.activeMs) ? body.activeMs : undefined;
 		const xp = recordReviewXp(outcome.verdict, tzOf(req), new Date(), ms, activeMs);
-		// The deck after this answer rides along, so the next card needs no second request.
 		const baseline = body.baseline === true || new URL(req.url).searchParams.get("mode") === "baseline";
 		return Response.json({
 			...outcome,

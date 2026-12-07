@@ -1,10 +1,3 @@
-/**
- * GET /api/read/audio — how many stories already have ElevenLabs audio for
- * every sentence, what the rest would cost, and the batch being made.
- * POST /api/read/audio — make the missing clips in the background
- * (src/server/story-audio.ts); 409 while a batch runs or with no key.
- */
-
 import { apiRoute } from "@/src/server/api-route";
 import { revoiceStories, startStoryAudio, StoryAudioError, storyAudioStatusAsync } from "@/src/server/story-audio";
 

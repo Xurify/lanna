@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { ArrowLeftIcon } from "lucide-react";
 import { CapLabel } from "@/components/ui/cap-label";
 
-/** The top of every Speak page: one way back, the page's name, at most one line on what it is for. */
 export function SpeakHeader({
 	title,
 	lead,

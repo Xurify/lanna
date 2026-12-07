@@ -6,9 +6,6 @@ export const metadata = { title: "Progress" };
 
 export const dynamic = "force-dynamic";
 
-/** The Plan: goal, pace sliders, hours, milestones and weak spots in one
- *  place. Computed here with the page, so the first HTML
- *  already carries the dates. */
 export default function PlanRoute() {
 	const tz = new Date().getTimezoneOffset();
 	const summary = progressSummary(tz);

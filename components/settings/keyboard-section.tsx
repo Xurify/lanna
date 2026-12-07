@@ -1,13 +1,4 @@
 "use client";
-/**
- * The Keyboard section: view, rebind and reset shortcuts over core/keyboard.ts.
- * Overrides persist in localStorage (lanna:keymap, overrides only, merged over
- * DEFAULT_BINDINGS), so a rebind applies on the next keydown with no reload.
- *
- * Rebind captures the next keydown (capture phase). Escape cancels. displayOnly
- * actions belong to a surface and are listed but never rebindable. No conflict
- * detection: on a clash, the first match in registry order wins.
- */
 
 import { useEffect, useState } from "react";
 import {
@@ -28,7 +19,6 @@ const SCOPES: { scope: KeyScope; label: string }[] = [
 	{ scope: "chat", label: "Chat" },
 ];
 
-/** One change to the overrides map. binding null resets the action to its default. */
 function nextOverrides(
 	current: Partial<Record<KeyAction, string>>,
 	id: KeyAction,
@@ -47,12 +37,11 @@ export function KeyboardSection() {
 	const [confirmReset, setConfirmReset] = useState(false);
 	const [holdAccents, setHoldAccents] = useHoldAccents();
 
-	// localStorage is read post-mount (SSR-safe); `nonce` re-reads after writes.
+	// localStorage does not exist during server rendering, so it is read after mount.
 	useEffect(() => {
 		setOverrides(loadOverrides());
 	}, [nonce]);
 
-	// Capture listener, armed only while a rebind is pending.
 	useEffect(() => {
 		if (!rebinding) return;
 		const onKey = (event: KeyboardEvent) => {

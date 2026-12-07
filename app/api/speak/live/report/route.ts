@@ -1,5 +1,3 @@
-/** GET /api/speak/live/report — the saved talks and their trends. */
-
 import { apiRoute } from "@/src/server/api-route";
 import { liveReports } from "@/src/server/speak-live";
 

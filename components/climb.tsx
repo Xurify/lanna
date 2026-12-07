@@ -1,19 +1,5 @@
 "use client";
 
-/**
- * The climb (/curriculum): the path to the target level as a calm list.
- * Each CEFR stage is a section with a strip of its chapters (teal for done,
- * outlined for the one you are on, hairline for what is ahead, dashed for
- * what is still locked), and each chapter is a row that folds out to its
- * units. Compact mode shows only the stage you are on. The "mountain" view
- * (full mode only) reads the same data as a mountain per level beside the chapter
- * cards, highest level first.
- *
- * Pure render over the server's CurriculumState (src/core/curriculum.ts).
- * Starting a tutor unit or a scene is handed up, because those need a
- * configured model (the pages gate them with the setup dialog).
- */
-
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDownIcon, MapIcon } from "lucide-react";
@@ -37,7 +23,6 @@ type Mark = "done" | "next" | "ahead" | "locked";
 const markOf = (ch: ChapterState, current: boolean): Mark =>
 	ch.done ? "done" : current ? "next" : ch.open ? "ahead" : "locked";
 
-/** One chapter's mark: the teal check, a teal ring, a hairline ring, or a dashed one. */
 function ChapterMark({ mark, label }: { mark: Mark; label: string | number }) {
 	return (
 		<span
@@ -56,7 +41,6 @@ function ChapterMark({ mark, label }: { mark: Mark; label: string | number }) {
 	);
 }
 
-/** A stage's chapters as proportional segments, as the plan strip on Today. */
 function StageStrip({ chapters, currentId }: { chapters: ChapterState[]; currentId: string }) {
 	return (
 		<div className="q-strip" style={{ height: 10, marginTop: 0 }} aria-hidden="true">
@@ -82,7 +66,6 @@ const R = 13;
 const XL = 40;
 const XR = VW - 40;
 const nodeX = (i: number) => (i % 2 === 0 ? XL : XR);
-// The label knocks the trail out behind itself.
 const HALO = {
 	paintOrder: "stroke" as const,
 	stroke: "var(--q-card)",
@@ -90,7 +73,6 @@ const HALO = {
 	strokeLinejoin: "round" as const,
 };
 
-/** One level as a mountain: the chapters are stops on a dotted trail that zigzags up the slope, a flag at the top. Solid teal behind you, dotted ahead, the climber between stops by the units done in the chapter you are on. Names only; the descriptions are in the list beside it. */
 function ClimbMap({
 	stage,
 	chapters,
@@ -114,7 +96,6 @@ function ClimbMap({
 	const segs = (from: number, to: number) =>
 		trail.slice(from, to).reduce<string[]>((acc, p, i, arr) => (i > 0 ? [...acc, seg(arr[i - 1]!, p)] : acc), []);
 	const cur = currentIndex >= 0 ? chapters[currentIndex]! : undefined;
-	// The climber stands on the way from the current stop to the next, by the share of its units done.
 	const share = cur && cur.total > 0 ? Math.min(1, cur.doneCount / cur.total) : 0;
 	const from = trail[Math.max(reached, 0)]!;
 	const to = trail[Math.min(reached + 1, trail.length - 1)]!;
@@ -266,7 +247,6 @@ function ClimbMap({
 	);
 }
 
-/** The sign at the top of a level's trail: the level after it, or the goal. */
 function summitSign(stage: Stage, goal: string): string {
 	const next = STAGES[STAGES.findIndex((s) => s.id === stage.id) + 1];
 	return stage.level === goal || !next ? `${stage.level} · your goal` : `${next.level} · ${next.title}`;
@@ -301,7 +281,6 @@ export function Climb({
 }: ClimbProps) {
 	const weakBy = new Map((weak ?? []).map((w) => [w.unit as string, w]));
 	const currentRef = useRef<HTMLElement>(null);
-	// The whole list is tall: open it where the learner stands.
 	useEffect(() => {
 		if (mode === "full") currentRef.current?.scrollIntoView({ block: "center" });
 	}, [mode]);
@@ -452,8 +431,6 @@ export function Climb({
 	);
 }
 
-/** A chapter's card: title, where it stands, its units behind a fold (open
- *  where the work is). */
 function ChapterCard({
 	chapter: ch,
 	index,
@@ -513,7 +490,6 @@ function ChapterCard({
 	);
 }
 
-/** The same shape while the state loads, so nothing jumps (CLS 0). */
 function ClimbSkeleton({ compact, view }: { compact: boolean; view: "chapters" | "mountain" }) {
 	if (!compact && view === "mountain") {
 		return (

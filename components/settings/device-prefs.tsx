@@ -1,8 +1,4 @@
 "use client";
-/**
- * Device preferences stored on this device: spoken audio speed, volume, lesson sounds,
- * and word lookup translation mode (Dictionary, Hybrid, or Translator).
- */
 
 import { useEffect, useState, type ReactNode } from "react";
 import { SPEEDS, setSpeed, useSpeed } from "@/components/speech";
@@ -16,7 +12,6 @@ import { ProviderIcon } from "./provider-icons.tsx";
 
 import { useWordTranslationMode, type WordTranslationMode } from "./word-translation-mode.ts";
 
-/** Whether lookups go to DeepL: its key is stored and switched on. Re-read whenever a key is saved, deleted or switched. */
 function useDeeplActive(): boolean {
 	const [active, setActive] = useState(false);
 	const load = () =>

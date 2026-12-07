@@ -1,21 +1,3 @@
-/**
- * Stamps — turistické známky (2026-11-02; docs/research/gamification.md, E31).
- *
- * On Slovak trails, every peak and hut sells a round wooden stamp, and
- * hikers collect them in a book. The app's stamps are the same idea: one
- * for every chapter finished and every level climbed, and one for each
- * real achievement on the way (a week of days, a thousand words you can recall, a
- * story read, a lesson without a miss). A stamp marks an outcome, never an
- * action: lessons started, buttons pressed and minutes alone earn nothing,
- * so there is nothing to game. Stamps carry no XP and unlock nothing; they
- * are a record, which is why they can be shown without becoming the reason
- * to practice (the overjustification problem).
- *
- * Pure functions: the catalog, each stamp's state against the evidence,
- * what was newly earned, what is closest. The server gathers the evidence
- * (src/server/stamps.ts) and keeps the days earned in progress.json.
- */
-
 import { STAGES, type CurriculumState } from "./curriculum.ts";
 import { activeCourse } from "./course.ts";
 
@@ -39,48 +21,34 @@ export type StampKind =
 interface StampDef {
 	id: string;
 	kind: StampKind;
-	/** The name pressed on the stamp, in the course language. */
 	name: string;
-	/** What it marks, in English. */
 	line: string;
-	/** The count that earns it; 1 for a chapter, a summit or a first. */
 	goal: number;
-	/** The level, on a chapter or summit stamp. */
 	level?: string;
-	/** The stage, on a chapter or summit stamp (STAGES ids). */
 	stage?: string;
 }
 
-/** What the stamps are judged on. Every number is an outcome on record. */
 export interface StampEvidence {
 	lessons: number;
 	streakDays: number;
 	wordsKnown: number;
 	reviews: number;
 	perfectLessons: number;
-	/** Words once missed in review that are now known. */
 	comebacks: number;
-	/** The last seven days gave every kind of practice at least 15% of the time. */
 	balancedWeek: boolean;
 	storiesRead: number;
 	scenesSpoken: number;
 	listens: number;
 	bestBlitz: number;
-	/** Hours the map credits (src/core/curriculum.ts hoursDone). */
 	hoursDone: number;
 	examsPassed: number;
-	/** Chapter id → 0..1 done (1 = done). */
 	chapters: ReadonlyMap<string, number>;
-	/** Stage id → 0..1 done (1 = every chapter done). */
 	stages: ReadonlyMap<string, number>;
 }
 
 export interface StampState extends StampDef {
-	/** The day it was earned (YYYY-MM-DD), or null. */
 	earned: string | null;
-	/** The count on record toward the goal. */
 	have: number;
-	/** 0..1 toward the goal. */
 	progress: number;
 }
 
@@ -141,7 +109,6 @@ const DEEDS: StampDef[] = [
 	{ id: "exams-10", kind: "exams", name: "Desať skúšok", line: "Ten chapter exams passed", goal: 10 },
 ];
 
-/** The fixed stamps: the deeds, in book order. */
 export const DEED_STAMPS: readonly StampDef[] = DEEDS;
 
 const DEED_NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -240,8 +207,6 @@ function deedsIn(language: string | undefined): StampDef[] {
 	return names ? DEEDS.map((d) => ({ ...d, name: names[d.id] ?? d.name })) : DEEDS;
 }
 
-/** Every stamp there is for this learner: the deeds, a stamp per chapter
- *  and a summit stamp per level on the map. */
 export function stampCatalog(
 	curriculum: Pick<CurriculumState, "chapters"> | null,
 	language: string | undefined = activeCourse()?.code,
@@ -272,7 +237,6 @@ export function stampCatalog(
 	return [...summitStamps, ...chapterStamps, ...deedsIn(language)];
 }
 
-/** The number on record for a stamp's kind. */
 export function stampCount(def: StampDef, e: StampEvidence): number {
 	switch (def.kind) {
 		case "first":
@@ -308,13 +272,6 @@ export function stampCount(def: StampDef, e: StampEvidence): number {
 	}
 }
 
-/**
- * Every stamp's state. `earned` holds the days on record; a stamp whose
- * goal the evidence meets but that is not on record yet is reported earned
- * `today`, so the caller can write it down (syncStamps). A stamp on record
- * stays earned even if the evidence later falls under its goal: a streak
- * broken does not un-earn the week it marked.
- */
 export function stampStates(
 	defs: readonly StampDef[],
 	evidence: StampEvidence,
@@ -334,12 +291,10 @@ export function stampStates(
 	});
 }
 
-/** The stamps earned now that were not on record before. */
 export function newStamps(states: readonly StampState[], before: Readonly<Record<string, string>>): StampState[] {
 	return states.filter((s) => s.earned && !(s.id in before));
 }
 
-/** The closest unearned stamps: the furthest along first, then the smaller goal. */
 export function nextStamps(states: readonly StampState[], n = 3): StampState[] {
 	return states
 		.filter((s) => !s.earned)
@@ -347,8 +302,6 @@ export function nextStamps(states: readonly StampState[], n = 3): StampState[] {
 		.slice(0, n);
 }
 
-/** The stamps earned, newest first (ties keep book order: a summit before
- *  a chapter before a deed earned the same day). */
 export function recentStamps(states: readonly StampState[], n = 3): StampState[] {
 	return states
 		.map((s, i) => ({ s, i }))
@@ -358,7 +311,6 @@ export function recentStamps(states: readonly StampState[], n = 3): StampState[]
 		.slice(0, n);
 }
 
-/** The longest run of consecutive practiced days on record. */
 export function longestStreak(activeDays: ReadonlySet<string>): number {
 	const days = [...activeDays].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
 	let best = 0;
@@ -373,11 +325,8 @@ export function longestStreak(activeDays: ReadonlySet<string>): number {
 	return best;
 }
 
-/** The trail log: the totals a learner can be proud of, all outcomes. */
 export interface TrailLog {
-	/** Guided hours the map credits: a finished unit earns its share of its stage's hours, so this stays at 0 until the first unit is done. */
 	hours: number;
-	/** Minutes measured while the learner was active, all activities. */
 	minutes: number;
 	wordsKnown: number;
 	daysActive: number;

@@ -1,9 +1,4 @@
 "use client";
-/**
- * Settings → Reset: start over on this language. The server moves the
- * profile's data folder into data/backups/ (nothing is deleted), then the
- * page reloads into onboarding.
- */
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";

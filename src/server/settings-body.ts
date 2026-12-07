@@ -1,16 +1,3 @@
-/**
- * The shared settings-PUT body parsers — one seam per settings surface.
- * Extracted verbatim from the per-chat route (default-settings wave,
- * 2026-09-18): identical parse, identical errors. The section parsers
- * (settings-storage wave, 2026-09-19) follow the same house rules.
- *
- * Replace-whole semantics: the client sends the complete desired SECTION;
- * absent fields are absent overrides ({} clears everything). No merges, so
- * a stale client can never resurrect a cleared override. Unknown body keys
- * are dropped (same tolerance as parseSettingsBody) — unknown DISK keys are
- * a different concern and are preserved by the sanitizer (core/settings.ts).
- */
-
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import {
 	ALARM_TONES,
@@ -58,7 +45,6 @@ import {
 } from "../core/settings.ts";
 import { RETIRED_TOOL_KEYS, WRITABLE_TOOL_KEYS } from "../core/pending.ts";
 
-/** Parsed-or-rejected — `ok: false` carries the 400's error message. */
 export type SettingsBodyResult<T> = { ok: true; settings: T } | { ok: false; error: string };
 
 export function parseSettingsBody(body: unknown): SettingsBodyResult<ChatSettings> {
@@ -90,18 +76,11 @@ export function parseSettingsBody(body: unknown): SettingsBodyResult<ChatSetting
 	return { ok: true, settings };
 }
 
-// ─── Section parsers (settings-storage wave, 2026-09-19) ────────────────────
-// One parser per settings.json section; the route maps the URL section to
-// its parser via SETTINGS_SECTIONS below. Same discipline as
-// parseSettingsBody: strict on every known field (a bad type/shape is a
-// 400, never a silent clamp/drop), unknown keys dropped.
-
 function asRecord(body: unknown): Record<string, unknown> | null {
 	if (!body || typeof body !== "object" || Array.isArray(body)) return null;
 	return body as Record<string, unknown>;
 }
 
-/** general: { autoUpdate?: boolean } */
 function parseGeneralSettingsBody(body: unknown): SettingsBodyResult<GeneralSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -115,8 +94,6 @@ function parseGeneralSettingsBody(body: unknown): SettingsBodyResult<GeneralSett
 	return { ok: true, settings };
 }
 
-/** agent.models: only the six known background roles; each override's
- *  fields mirror ChatSettings (model pair + independent thinkingLevel). */
 function parseRoleOverride(
 	value: unknown,
 	role: string,
@@ -147,7 +124,6 @@ function parseRoleOverride(
 	return { ok: true, override };
 }
 
-/** A boolean map (tools / prompts switches): every value must be boolean. */
 function parseBooleanMap(value: unknown, field: string): { map?: Record<string, boolean>; error?: string } {
 	if (value === undefined) return {};
 	const raw = asRecord(value);
@@ -160,9 +136,6 @@ function parseBooleanMap(value: unknown, field: string): { map?: Record<string, 
 	return { map: out };
 }
 
-/** agent: { models?, tools?, prompts? } — model/thinking validity against
- *  the catalog is checked by the route (validateChatSettings discipline);
- *  prompt switch-on membership is checked by the route (needs the store). */
 export function parseAgentSettingsBody(body: unknown): SettingsBodyResult<AgentSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -225,7 +198,6 @@ export function parseAgentSettingsBody(body: unknown): SettingsBodyResult<AgentS
 	return { ok: true, settings };
 }
 
-/** A hex-or-null color field (appearance colors): null = default. */
 function parseHexOrNull(value: unknown, field: string): { color?: string | null; error?: string } {
 	if (value === null) return { color: null };
 	if (typeof value !== "string" || !isHexColor(value)) {
@@ -234,8 +206,6 @@ function parseHexOrNull(value: unknown, field: string): { color?: string | null;
 	return { color: value };
 }
 
-/** appearance: { mode?, background?, fontFamily?, proseFontSize?,
- *  sessionNameSerif?, mdRendering? } */
 function parseAppearanceSettingsBody(body: unknown): SettingsBodyResult<AppearanceSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -304,11 +274,6 @@ function parseAppearanceSettingsBody(body: unknown): SettingsBodyResult<Appearan
 	return { ok: true, settings };
 }
 
-/** models: { strong?, cheap?, vision? } — the slot tiers (model slots
- *  wave, 2026-09-20). Each slot is the same shape as a role override; a
- *  present-but-empty slot object is rejected (absent slot = unset; say
- *  what you mean). Catalog validity is checked by the route
- *  (validateChatSettings discipline). */
 function parseModelsSettingsBody(body: unknown): SettingsBodyResult<ModelsSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -320,10 +285,6 @@ function parseModelsSettingsBody(body: unknown): SettingsBodyResult<ModelsSettin
 		}
 		const parsed = parseRoleOverride(raw[key], key);
 		if (!parsed.ok) return { ok: false, error: parsed.error };
-		// BYOK (owner, 2026-09-22): a slot IS a model choice — no factory
-		// floor exists, so a thinkingLevel alone can never run; every slot
-		// write must carry the model (the level is an optional rider). An
-		// absent slot key clears the tier (replace-whole section).
 		if (!parsed.override.model) {
 			return {
 				ok: false,
@@ -335,14 +296,6 @@ function parseModelsSettingsBody(body: unknown): SettingsBodyResult<ModelsSettin
 	return { ok: true, settings };
 }
 
-/** compaction (owner round 14): the context-compaction threshold — the
- *  projected-token budget over which a session summarizes its own history
- *  into the compaction marker. Strict write side: a present
- *  thresholdTokens must be a number at or above the floor (the floor is
- *  anti-churn: each compaction keeps a ~20k-token recent tail, so a
- *  smaller threshold would re-summarize the tail it just wrote). Absent =
- *  factory default 150k at resolution. Replace-whole, like every
- *  section. */
 function parseCompactionSettingsBody(body: unknown): SettingsBodyResult<CompactionSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -410,9 +363,6 @@ export function parseNotificationSettingsBody(body: unknown): SettingsBodyResult
 	return { ok: true, settings };
 }
 
-/** devices: { preferredPort?: number } — the desktop shell reads this section
- *  from settings.json before the server starts, so a save lands on the next
- *  launch. An absent or null port clears back to the factory 31551. */
 export function parseDevicesSettingsBody(body: unknown): SettingsBodyResult<DevicesSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -530,8 +480,6 @@ export function parseAlarmSettingsBody(body: unknown): SettingsBodyResult<AlarmS
 	return { ok: true, settings: { alarms, emergencyHoldSeconds, idleReRingSeconds } };
 }
 
-/** The section→parser map for PUT /api/settings/[section] (the route also
- *  carries the special prompts sub-resource). */
 export const SETTINGS_SECTIONS = {
 	general: parseGeneralSettingsBody,
 	chat: parseSettingsBody,

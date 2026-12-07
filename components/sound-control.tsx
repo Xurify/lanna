@@ -8,7 +8,6 @@ import { Slider } from "@/components/ui/slider";
 import { setSoundOn, setVolume, sfx, soundOn, subscribeSound, volume } from "@/components/lesson/sound";
 import { stopSpeaking } from "@/components/speech";
 
-/** Reads the sound switch and the volume; the server render assumes full volume, so the first paint never differs. */
 export function useSound(): { on: boolean; level: number } {
 	const on = useSyncExternalStore(subscribeSound, soundOn, () => true);
 	const level = useSyncExternalStore(subscribeSound, volume, () => 1);
@@ -16,14 +15,8 @@ export function useSound(): { on: boolean; level: number } {
 }
 
 const LONG_PRESS_MS = 450;
-/** Resting on the button this long means "I want the volume"; passing over it on the way to somewhere else does not. */
 const HOVER_INTENT_MS = 700;
 
-/** The speaker button in a lesson or Review header. A click mutes or
- *  unmutes and nothing else happens. The volume, a horizontal slider, opens
- *  when the pointer rests on the button for a moment, on a right-click, on a
- *  press and hold on a touch screen, or from the keyboard (Up and Down change
- *  it). Moving the wheel over the button changes it too. */
 export function SoundControl({
 	className,
 	iconClass = "size-5",
@@ -80,18 +73,15 @@ export function SoundControl({
 			swallowClick.current = false;
 			return;
 		}
-		// A click is only a mute: cancel a pending hover and fold an open slider.
 		window.clearTimeout(hoverTimer.current);
 		setOpen(false);
 		const next = !on;
 		setSoundOn(next);
-		// Turning sound off silences a sentence that is already playing.
 		if (!next) stopSpeaking();
 	};
 
 	const move = (next: number) => {
 		setVolume(next);
-		// Moving the slider while muted is a request to hear it.
 		if (!soundOn()) setSoundOn(true);
 	};
 
@@ -160,7 +150,6 @@ export function SoundControl({
 					]}
 				/>
 			</button>
-			{/* Absolute, so opening it never moves the header. The padding keeps the hover alive across the gap. */}
 			{open && (
 				<div
 					role="group"

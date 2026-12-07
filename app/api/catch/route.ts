@@ -1,9 +1,3 @@
-/**
- * GET /api/catch — the item to answer now (src/server/catch-mistake.ts): the one waiting, or a new one.
- * POST /api/catch {id, sentence, token, typed} — the answer: whether the tap found the wrong word, the typed
- * word's verdict, and the whole item with its translations.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import { answerCatch, nextCatchItem } from "@/src/server/catch-mistake";
 

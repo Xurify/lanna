@@ -73,10 +73,6 @@ function chatAppContent(chatId: string): string | undefined {
 
 const TUTOR_UNIT_FRAGMENT = path.join(PATHS.root, "src", "agent", "prompts", "chat", "tutor-unit.md");
 
-/** A chat opened on a course unit (the record's tutorUnit) composes the
- *  unit-session fragment after the app content; other chats compose
- *  nothing. The file is not a numbered fragment: segment discovery must
- *  not compose it into every chat. */
 function tutorUnitFragment(chatId: string): string | undefined {
 	if (!stores.chatStore.getChat(chatId)?.tutorUnit) return undefined;
 	try {

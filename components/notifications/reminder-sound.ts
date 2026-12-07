@@ -1,12 +1,3 @@
-/**
- * Notification Audio Engine.
- *
- * Provides:
- * 1. WebAudio synthesized presets (chime, bell, harp, gentle, subtle).
- * 2. A custom sound the learner uploads, kept in data/sounds/ by /api/alert-sound.
- * 3. Shares the lesson sound switch and master volume (lanna-sound, lanna-volume).
- */
-
 import type { NotificationSoundPreset } from "@/src/core";
 import { soundOn, volume as appVolume } from "@/components/lesson/sound";
 
@@ -62,9 +53,6 @@ export async function deleteCustomSound(): Promise<void> {
 	await fetch(CUSTOM_SOUND_URL, { method: "DELETE" });
 }
 
-/**
- * Plays a WebAudio note with smooth attack and exponential release.
- */
 function playSynthNote(
 	ctx: AudioContext,
 	freq: number,
@@ -90,9 +78,6 @@ function playSynthNote(
 	osc.stop(startTime + duration);
 }
 
-/**
- * Plays the chosen reminder sound preset or custom uploaded audio.
- */
 export async function playReminderSound(preset: NotificationSoundPreset): Promise<void> {
 	if (!soundOn() || preset === "none") return;
 
@@ -114,7 +99,6 @@ export async function playReminderSound(preset: NotificationSoundPreset): Promis
 
 	switch (preset) {
 		case "chime": {
-			// Ascending melodic triad: C5 (523.25Hz), E5 (659.25Hz), G5 (783.99Hz)
 			playSynthNote(ctx, 523.25, now, 0.45, masterGain * 0.7, "triangle");
 			playSynthNote(ctx, 659.25, now + 0.12, 0.45, masterGain * 0.8, "triangle");
 			playSynthNote(ctx, 783.99, now + 0.24, 0.75, masterGain * 0.9, "sine");
@@ -122,7 +106,6 @@ export async function playReminderSound(preset: NotificationSoundPreset): Promis
 		}
 
 		case "bell": {
-			// Resonant desk bell: A5 (880Hz) + harmonics with long ringing decay
 			playSynthNote(ctx, 880, now, 1.2, masterGain, "sine");
 			playSynthNote(ctx, 1760, now, 0.8, masterGain * 0.4, "sine");
 			playSynthNote(ctx, 2640, now, 0.5, masterGain * 0.2, "sine");
@@ -130,7 +113,6 @@ export async function playReminderSound(preset: NotificationSoundPreset): Promis
 		}
 
 		case "harp": {
-			// Arpeggiated harp sequence: C5, G5, C6, E6
 			playSynthNote(ctx, 523.25, now, 0.5, masterGain * 0.6, "triangle");
 			playSynthNote(ctx, 783.99, now + 0.08, 0.5, masterGain * 0.7, "triangle");
 			playSynthNote(ctx, 1046.5, now + 0.16, 0.6, masterGain * 0.8, "sine");
@@ -139,14 +121,12 @@ export async function playReminderSound(preset: NotificationSoundPreset): Promis
 		}
 
 		case "gentle": {
-			// Warm soft double chime (marimba style)
 			playSynthNote(ctx, 440, now, 0.4, masterGain * 0.7, "sine");
 			playSynthNote(ctx, 554.37, now + 0.15, 0.6, masterGain * 0.8, "sine");
 			break;
 		}
 
 		case "subtle": {
-			// Quiet dual click blip
 			playSynthNote(ctx, 900, now, 0.08, masterGain * 0.5, "sine");
 			playSynthNote(ctx, 1200, now + 0.07, 0.1, masterGain * 0.5, "sine");
 			break;

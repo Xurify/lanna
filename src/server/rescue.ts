@@ -5,8 +5,6 @@ import { activeLanguage } from "./active-language.ts";
 
 const cache = new Map<string, RescueKit | null>();
 
-/** The language's lines for getting unstuck (curriculum/<language>/rescue.json),
- *  or null when the language has none yet. Read once per process per language. */
 export function rescueKit(profile = activeLanguage().id): RescueKit | null {
 	const hit = cache.get(profile);
 	if (hit !== undefined) return hit;

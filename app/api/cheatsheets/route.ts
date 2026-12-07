@@ -1,7 +1,3 @@
-/**
- * GET /api/cheatsheets: the running language's cheatsheets, newest first
- * POST /api/cheatsheets {title, text}: a new one; 422 when the text has no phrase
- */
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { activeLanguage } from "@/src/server/active-language";
 import { BODY_LIMITS } from "@/src/server/body-limit";

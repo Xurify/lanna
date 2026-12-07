@@ -1,29 +1,6 @@
 "use client";
 
-/**
- * THE NOTIFICATION CHANNEL'S CLIENT HALF (push-architecture slice 3,
- * 2026-10-02): ONE EventSource("/api/events") per open window, held for
- * the window's lifetime — the channel that retires the app's poll
- * lattice. Every server-initiated change arrives as a named SSE frame;
- * consumers respond by fetching truth (notify → fetch, the architecture's
- * whole trick — see src/core/events.ts and server/events-stream.ts).
- *
- * This file is the ONE place in the app that knows EventSource exists.
- * Auto-reconnect is EventSource's own — never fought, always exploited:
- * every (re)open fires the resync callbacks, so a reconnect heals with
- * one ordinary fetch per consumer (a dev-server restart self-heals here).
- *
- * Shape: the provider holds a hub (window-local fan-out — the client twin
- * of the server bus; per-window, NOT globalThis: each window's connection
- * is its own) and wires ONE source into it. The hooks are thin: latest-ref
- * callbacks (events fire between renders — never trust a stale closure)
- * plus hub membership for the component's lifetime.
- *
- * TEST SEAM: `connect` injects the source factory — the hub + wiring are
- * plain functions the tests drive directly (no React, no server); the
- * React glue is an adapter seam like lanna:turn-state (untested by
- * precedent, components/session.ts).
- */
+// EventSource reconnects automatically after a dropped connection, and its open event fires again on each reconnect.
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { SERVER_EVENT_TYPES, type ServerEventType, type ServerEvents } from "@/src/core";
 

@@ -1,8 +1,3 @@
-/**
- * GET /api/cheatsheets/<id>: the sheet, and how many of its words the dictionary knows and Review has
- * PUT /api/cheatsheets/<id> {title?, text}: replace the title and the phrases (the old version goes to trash/)
- * DELETE /api/cheatsheets/<id>: move it to trash/ (a repo sheet is removed by deleting its file, so this refuses it)
- */
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { BODY_LIMITS } from "@/src/server/body-limit";
 import { cheatsheetReviewState } from "@/src/server/cheatsheets";

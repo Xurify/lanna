@@ -1,10 +1,3 @@
-/**
- * /api/milestones/dated: scenes with a date (src/server/dated-scene.ts).
- * POST {text, date}: a scene in the learner's words on that day; returns the new report.
- * PUT {id, date}: move a scene to another day. PUT {id, outcome}: the line written
- * after its date. Both PUT answers return the report, so the page redraws in one step.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage, tzOf } from "@/src/server/api-route";
 import { addDatedScene, DatedSceneError, recordSceneOutcome, scheduleScene } from "@/src/server/dated-scene";
 import { milestonesReport } from "@/src/server/milestones";

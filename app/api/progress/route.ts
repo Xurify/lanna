@@ -1,15 +1,3 @@
-/**
- * GET /api/progress?tz=<minutes> — the Today screen's numbers: XP and
- * level, today's XP against the daily goal, the streak and week strip,
- * every unit's level on the skill path, and the review deck's counts.
- * PUT /api/progress {goal: {level?, minutesPerDay?, daysPerWeek?, purposes?, purposeNote?,
- * languages?, languageLevels?, explainIn?, translateInto?, prior?, onboarded?}} — the goal and profile
- * the setup wizard writes (src/core/onboarding.ts); the daily plan, the
- * projection and the tutor's profile block follow.
- * POST /api/progress {activity: "talk"|"story"|"tutor", unit?} — a tutor
- * session started from the Today page, for the day's speaking task.
- */
-
 import { apiRoute, readJsonBody, tzOf } from "@/src/server/api-route";
 import { dismissReturnRamp, progressSummary, recordActivity, setGoal } from "@/src/server/lesson";
 

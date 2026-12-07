@@ -102,9 +102,7 @@ export const videoStore = {
 			try {
 				writeFileAtomic(indexFile, `${[...seen.values()].map((entry) => JSON.stringify(entry)).join("\n")}\n`);
 				invalidateFileCache(indexFile);
-			} catch {
-				// Read-only data folder: return the resolved list for this call.
-			}
+			} catch {}
 		}
 		const sorted = [...seen.values()].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 		const finalGeneration = filled ? readJsonlCached<VideoIndexEntry>(indexFile).generation : result.generation;
@@ -149,17 +147,13 @@ export const videoStore = {
 			writeFileAtomic(indexFile, kept.length ? `${kept.join("\n")}\n` : "");
 			invalidateFileCache(indexFile);
 			listCache.delete(indexFile);
-		} catch {
-			// No index yet.
-		}
+		} catch {}
 		const dir = path.join(PATHS.media, "captions");
 		try {
 			for (const name of fs.readdirSync(dir)) {
 				if (name.startsWith(`${id}.`)) fs.rmSync(path.join(dir, name), { force: true });
 			}
-		} catch {
-			// No captions folder.
-		}
+		} catch {}
 		return existed;
 	},
 	putCaptions(id: string, lang: string, ext: "json" | "xml" | "vtt", text: string): string {
@@ -174,9 +168,7 @@ export const videoStore = {
 			const file = path.join(PATHS.media, "captions", `${id}.${lang}.${ext}`);
 			try {
 				return { ext, text: fs.readFileSync(file, "utf-8") };
-			} catch {
-				// Try next extension.
-			}
+			} catch {}
 		}
 		return null;
 	},

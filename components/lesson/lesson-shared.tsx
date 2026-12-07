@@ -19,12 +19,8 @@ export interface Rep {
 	item: LessonItem;
 	given: string;
 	verdict: RepVerdict;
-	/** Right with help: on the second try after the cue, or with the
-	 *  meaning shown early. Earns half (a priced hint). */
 	assisted?: boolean;
-	/** Right with a recognized valid variant (e.g. zas ↔ zase). */
 	variant?: boolean;
-	/** The answer before any cue: what the first-try measure counts. */
 	first?: FirstAnswer;
 	latencyMs?: number;
 }
@@ -37,7 +33,6 @@ const KIND_LABEL: Record<ItemKind, string> = {
 	listen: "Type what you hear",
 };
 
-/** A vocabulary rep blanks the word itself, so the ask is the word, not a form. */
 export function kindLabel(item: LessonItem): string {
 	if (item.task) return item.task.kind === "grid" ? "Read the grid" : "Find the cue";
 	if (item.kind === "choose" && unitInfo(item.unit).kind === "words") return "Choose the word";
@@ -72,16 +67,11 @@ export function Mark({ kind, className, style }: { kind: FirstTry; className?: s
 	);
 }
 
-// ─── One rep ────────────────────────────────────────────────────────────────
-
-/** The rep's form: the footer's Check submits it from outside. */
 export const REP_FORM = "lesson-rep";
 export const LESSON_COLUMN = cn(COLUMN, "lg:max-w-6xl");
 
 export const WHY_LABEL = "font-ui text-[12.5px] font-semibold text-ink-3 sm:pt-0.5";
 
-/** One labeled fact chip under a right answer: a small caption and the
- *  value, so the footer scans as "Form / How common / Memory". */
 export function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
 	return (
 		<div className="flex items-center gap-2.5 rounded-[10px] bg-card py-1.5 pl-2.5 pr-3.5 shadow-raise">
@@ -96,7 +86,6 @@ export function Fact({ icon, label, value }: { icon: React.ReactNode; label: str
 	);
 }
 
-/** How well the review deck knows this word, in one phrase. */
 export function knownLine(known: LessonItem["known"]): string | undefined {
 	if (!known) return "not in review yet";
 	if (known.state === "new" || known.reps === 0) return "new in review";

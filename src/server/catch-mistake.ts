@@ -1,11 +1,3 @@
-/**
- * Catch the mistake, served (2026-11-06). The next item is the one
- * waiting for an answer; otherwise a new one is made when a pair the learner
- * mixes up qualifies (src/core/catch-pair.ts) and an AI key is set, and kept
- * in data/profiles/<language>/catch-mistake.json. Only one item waits at a
- * time, and two requests at once share one model call.
- */
-
 import { randomUUID } from "node:crypto";
 import { activeProfile } from "../../config.ts";
 import { loadLexicon } from "../agent/lexicon.ts";
@@ -34,7 +26,6 @@ import { noteMixups } from "./mixups.ts";
 import { storyEngine } from "./story-engine-sync.ts";
 
 interface CatchOptions {
-	/** Test seam: a scripted engine replaces the cheap slot's. */
 	engine?: PiEngine;
 	model?: string;
 	now?: Date;
@@ -97,7 +88,6 @@ async function makeNext(opts: CatchOptions): Promise<CatchNext> {
 
 type CatchAnswerOutcome = { ok: true; result: CatchResult } | { ok: false; status: number; message: string };
 
-/** Grade one answer: the tapped word and the typed word. An item takes one answer. */
 export function answerCatch(
 	id: string,
 	input: { sentence: number; token: number; typed: string },
@@ -117,7 +107,6 @@ export function answerCatch(
 		at: now.toISOString(),
 	};
 	catchStore.update(item);
-	// The answer counts toward the pair like a lesson's first try, so a mended pair can reopen and a caught one can mend.
 	try {
 		const p = progressStore.read();
 		const before = JSON.stringify(p.mixups ?? {});

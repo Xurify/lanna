@@ -1,9 +1,5 @@
 "use client";
-/**
- * The pairing screen (E21): a phone or iPad types the six-digit code shown on
- * the computer. The error line sits under the button and takes no room, so a message never
- * moves the form or the centered block. The inputs are 16 px or larger, so iOS does not zoom when they focus.
- */
+// iOS Safari zooms the page when a focused input has a font size under 16 px.
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -29,7 +25,6 @@ export function PairForm({ next }: { next: string }) {
 				cache: "no-store",
 			});
 			if (res.ok) {
-				// A full load, so the new cookie is in place for every request that follows.
 				window.location.assign(next);
 				return;
 			}

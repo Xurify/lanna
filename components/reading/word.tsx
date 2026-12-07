@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * A tappable word (2026-10-28) — shared by the Read and
- * Watch tasks. The popover under (or above) the word shows the dictionary
- * form, the form "here", the gloss, the part of speech and whether the word
- * is new to the learner. A fresh word carries a dotted underline so the eye
- * knows where the new ground is; a word looked up keeps a faint mark.
- */
-
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookmarkCheckIcon, CheckIcon, ExternalLinkIcon, PlusIcon, StarIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -37,9 +29,6 @@ interface LookupFallback {
 	known?: boolean;
 }
 
-/** One tappable word. A fresh word (not met before) carries a dotted
- *  underline so the eye knows where the new ground is; a word looked up
- *  keeps a faint mark. The popover opens above or under the word depending on viewport space. */
 export function Word({
 	token,
 	looked,
@@ -144,7 +133,6 @@ export function Word({
 		}
 	};
 
-	/** "I know this" (E71): the word counts as known from now on, everywhere the app measures what you know. Press again to undo. */
 	const toggleKnown = async () => {
 		if (!resolvedSlug) return;
 		const next = !known;
@@ -225,17 +213,13 @@ export function Word({
 		};
 	}, [open]);
 
-	// The card is wider than a phone's margins allow for a word near the middle
-	// of the line, so it is nudged inside the screen edges with a CSS translate
-	// (the open animation and the anchor word are untouched).
 	useLayoutEffect(() => {
 		const pop = popRef.current;
 		if (!open || !pop) return;
 		pop.style.translate = "";
 		const anchor = ref.current?.getBoundingClientRect();
 		if (!anchor) return;
-		// The open animation scales the card, so its size comes from the layout box
-		// and its edge from the anchor word: the card hangs off the word's left or right.
+		// offsetWidth ignores CSS transforms, while getBoundingClientRect includes the open-animation scale.
 		const width = pop.offsetWidth;
 		const r = {
 			left: side === "left" ? anchor.left : anchor.right - width,
@@ -304,7 +288,6 @@ export function Word({
 						<span className="font-ui text-xl leading-7 font-[600] text-foreground" lang={langCode}>
 							{token.text}
 						</span>
-						{/* -mr: the icons' own padding would push their glyphs in from the card's right edge. */}
 						<span className="-mr-1.5 flex shrink-0 items-center gap-0.5">
 							<button
 								type="button"
@@ -380,7 +363,6 @@ export function Word({
 								</span>
 							</>
 						)}
-						{/* The language's own reference can already be Wiktionary (Estonian); one link is enough. */}
 						{!/wiktionary/i.test(referenceLabel ?? "") && (
 							<>
 								<a

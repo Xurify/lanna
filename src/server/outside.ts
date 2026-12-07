@@ -1,15 +1,9 @@
-/**
- * Listening outside the app (2026-11-07): log, list and remove the stretches
- * the learner logs by hand (src/core/outside.ts, src/store/outside.ts).
- */
-
 import crypto from "node:crypto";
 import { BACKDATE_DAYS, outsideSummary, parseEntry, type OutsideEntry, type OutsideSummary } from "../core/outside.ts";
 import { PACE_WINDOW_DAYS } from "../core/curriculum.ts";
 import { dayKey } from "../core/review.ts";
 import { outsideStore } from "../store/outside.ts";
 
-/** The day keys of the pace window, today last. */
 export function paceWindow(now: Date, tz?: number): string[] {
 	const keys: string[] = [];
 	for (let i = PACE_WINDOW_DAYS - 1; i >= 0; i--) keys.push(dayKey(new Date(now.getTime() - i * 86_400_000), tz));
@@ -17,10 +11,8 @@ export function paceWindow(now: Date, tz?: number): string[] {
 }
 
 interface OutsideState {
-	/** The last seven days' entries, newest first. */
 	recent: OutsideEntry[];
 	summary: OutsideSummary;
-	/** Days an entry can be dated to, today first. */
 	days: string[];
 }
 

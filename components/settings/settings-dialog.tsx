@@ -1,13 +1,4 @@
 "use client";
-/**
- * The settings dialog: a centered modal over whatever screen is open, with a
- * left section nav and one scrolling content column. It is surface-agnostic:
- * sections talk only to /api/settings* and localStorage, so it could move into
- * its own window.
- *
- * One record instance serves the whole dialog. Sections write through `write`,
- * and switching sections never refetches.
- */
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -64,8 +55,6 @@ import { BackupSection } from "./backup-section.tsx";
 import { sharedJson } from "@/lib/shared-fetch";
 import { SECONDARY, SMALL } from "@/components/ui/learn-buttons";
 
-/** The nav label is the section's heading. Ids are internal: deep links and tests use them.
- *  Listed in the order a learner reaches for them: lesson settings first, the app's own settings last. */
 export const SETTINGS_SECTIONS = [
 	{ id: "learner", label: "Learning", group: "Lessons" },
 	{ id: "sound", label: "Sound", group: "Lessons" },
@@ -83,7 +72,6 @@ export const SETTINGS_SECTIONS = [
 ] as const;
 export type SectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 
-/** Words a learner might type for a section, beyond its own label. */
 const SECTION_KEYWORDS: Record<SectionId, string> = {
 	learner: "languages goals level explain parallels purpose minutes days",
 	sound: "volume speed voice voices playback lesson sounds audio",
@@ -141,7 +129,6 @@ function SettingsDialog({
 }: {
 	onClose: () => void;
 	initialSection: SectionId | null;
-	/** Keys row to unfold on open. */
 	initialRow: string | null;
 }) {
 	return (
@@ -155,8 +142,6 @@ function SettingsDialog({
 	);
 }
 
-/** The dialog without the portal/backdrop â the SSR-testable frame
- *  (portals render nothing under renderToStaticMarkup). */
 function SettingsDialogBody({
 	onClose,
 	initialSection = "learner",
@@ -164,17 +149,14 @@ function SettingsDialogBody({
 }: {
 	onClose: () => void;
 	initialSection?: SectionId | null;
-	/** Keys row to unfold on arrival (null = none). */
 	initialRow?: string | null;
 }) {
 	const { onAppearanceChange } = useAppearance();
 	const [record, setRecord] = useState<UserSettings | null | undefined>(undefined);
 	const [error, setError] = useState<string | null>(null);
-	// MenuShell open-count â drives the content column's scroll lock.
 	const [openMenus, setOpenMenus] = useState(0);
 	const contentRef = useRef<HTMLDivElement | null>(null);
-	// While a MenuShell is open, wheel and touchmove on the content column are blocked.
-	// The scrollbar stays, so nothing shifts. Native listeners are needed: React attaches wheel and touch passively.
+	// React attaches wheel and touch listeners as passive, so preventDefault needs a native listener.
 	useEffect(() => {
 		const el = contentRef.current;
 		if (!el || openMenus === 0) return;
@@ -208,7 +190,6 @@ function SettingsDialogBody({
 		return () => window.removeEventListener("lanna:kbd-cycle-fields", focusSearch);
 	}, []);
 	const visibleSections = SETTINGS_SECTIONS.filter((s) => sectionMatches(s, query));
-	// A deep link while the dialog is already open changes initialSection; follow it.
 	useEffect(() => {
 		setActive(initialSection ?? "learner");
 		setPhoneShowsSection(initialSection !== null);
@@ -225,7 +206,6 @@ function SettingsDialogBody({
 		loadSettings();
 	}, [loadSettings]);
 
-	// Escape closes the dialog, the outer layer. Inner editors handle Esc first.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (belongsToLayoutAccent(event)) return;

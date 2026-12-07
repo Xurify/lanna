@@ -1,12 +1,3 @@
-/**
- * Speaking reports and their trends: every talking session keeps a report,
- * and each measure is carried across sessions the way unit accuracy is
- * (trendOf from mistakes.ts) so "better" means the change is bigger than
- * chance. A cell that slips in three or more sessions is flagged; a cell
- * that used to slip and has been clean lately is shown as a strength. Pure
- * and browser-safe.
- */
-
 import type { Cefr } from "./curriculum.ts";
 import type { FillerFinding, FillerPick } from "./fillers.ts";
 import type { FirstTryCell } from "./first-try.ts";
@@ -20,15 +11,12 @@ import { TREND_DAYS, trendOf, type Trend } from "./mistakes.ts";
 const DAY_MS = 86_400_000;
 
 export interface SpeakingSlip {
-	/** Index of the learner turn the slip is in. */
 	turn: number;
 	yours: string;
 	right: string;
 	kind: SlipKind;
 	rule?: string;
-	/** The grammar atlas cell, when the slip is on a case form. */
 	cell?: FirstTryCell;
-	/** The case drill it was counted on. */
 	drill?: string;
 	gender?: string;
 }
@@ -57,7 +45,6 @@ export interface SpeakingChunk {
 export interface SpeakingReport {
 	id: string;
 	kind: "scene" | "island";
-	/** The scene id or the island id. */
 	ref: string;
 	title: string;
 	lang: string;
@@ -66,9 +53,7 @@ export interface SpeakingReport {
 	startedAt: string;
 	endedAt: string;
 	metrics: SpeechMetrics;
-	/** The learner's words came from Phonic only, so accuracy is approximate. */
 	approximate: boolean;
-	/** The model read the talk; without one only the counts are known. */
 	judged: boolean;
 	slips: SpeakingSlip[];
 	strengths: string[];
@@ -77,7 +62,6 @@ export interface SpeakingReport {
 	newChunks: SpeakingChunk[];
 	fillers: FillerFinding;
 	recommended: FillerPick[];
-	/** The moves for getting unstuck said in the talk, and the help opened for them. */
 	rescue?: RescueRecord;
 	xp: number;
 	model?: string;
@@ -133,7 +117,6 @@ export interface SpeakingMetricTrend {
 	recent: number | null;
 	earlier: number | null;
 	trend: Trend;
-	/** The latest session's number, in words. */
 	now: string;
 }
 
@@ -253,7 +236,6 @@ export function speakingTrends(reports: readonly SpeakingReport[], now = new Dat
 	};
 }
 
-/** A lower English share is better, so the direction flips. */
 function invert(trend: Trend): Trend {
 	return trend === "better" ? "worse" : trend === "worse" ? "better" : trend;
 }

@@ -1,8 +1,3 @@
-/**
- * POST /api/words/favorite — toggle or set favorite status for a word slug
- * GET /api/words/favorite?slug=<slug> — check favorite status for a word slug
- */
-
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { savedPhraseStore } from "@/src/server/route-stores";
 

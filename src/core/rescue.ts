@@ -1,12 +1,4 @@
-/**
- * Getting unstuck in a live talk: six communication strategies (Dörnyei
- * 1995; Nakatani 2005) the learner can reach for when a word or a sentence
- * will not come. The help shows the English to aim for and asks the learner
- * to find the words; the start of the line and then the whole line cost XP, and both
- * fade as the learner says the move on their own in later talks
- * (docs/research/getting-unstuck.md). The lines are per language in
- * curriculum/<language>/rescue.json. Pure and browser-safe.
- */
+// The six communication strategies for getting unstuck are from Dörnyei (1995) and Nakatani (2005).
 
 import { foldDiacritics } from "./language.ts";
 
@@ -27,9 +19,7 @@ export interface RescueLine {
 	move: RescueMoveId;
 	text: string;
 	en: string;
-	/** The opening with the rest left out, shown before the whole line. */
 	start: string;
-	/** Word sequences that count as saying the move, matched without diacritics or punctuation. */
 	keys: string[];
 }
 
@@ -39,24 +29,19 @@ export interface RescueKit {
 	lines: RescueLine[];
 }
 
-/** How much a move still shows: the start and the whole line, the start only, or the name only. */
 export type RescueSupport = "whole" | "start" | "name";
 
-/** The help a learner asked for in one talk, and the moves they said. */
 export interface RescueRecord {
 	said: RescueMoveId[];
 	started: RescueMoveId[];
 	shown: RescueMoveId[];
-	/** The XP the help cost, priced when the talk was read. */
 	cost?: number;
 }
 
 export const RESCUE_COST = { start: 1, whole: 2 } as const;
 
-/** Talks a move must be said in without help (less the talks it was helped in) before its whole line, then its start at the usual price, stop being offered. */
 const RESCUE_FADE = { start: 1, name: 2 } as const;
 
-/** Only the last talks count, so a move said once long ago does not stay faded. */
 const RESCUE_WINDOW = 10;
 
 function fold(text: string): string {
@@ -76,12 +61,10 @@ export function rescuesSaid(learnerTurns: readonly string[], lines: readonly Res
 	return RESCUE_MOVE_IDS.filter((id) => said.has(id));
 }
 
-/** Whether a typed answer says the line's move, by the same keys the talk is read with. */
 export function rescueAnswerSays(answer: string, line: RescueLine): boolean {
 	return rescuesSaid([answer], [line]).length > 0 || fold(answer) === fold(line.text);
 }
 
-/** The moves said in a talk with no part of their line shown. */
 export function ownMoves(record: RescueRecord): RescueMoveId[] {
 	return record.said.filter((id) => !record.started.includes(id) && !record.shown.includes(id));
 }
@@ -90,7 +73,6 @@ function helped(record: RescueRecord, id: RescueMoveId): boolean {
 	return record.started.includes(id) || record.shown.includes(id);
 }
 
-/** A talk where the move was said unaided counts toward fading; a talk where its line was opened counts back. */
 export function rescueSupport(history: ReadonlyArray<RescueRecord | undefined>): Record<RescueMoveId, RescueSupport> {
 	const recent = history.slice(-RESCUE_WINDOW).filter((r): r is RescueRecord => !!r);
 	const support = {} as Record<RescueMoveId, RescueSupport>;
@@ -101,12 +83,10 @@ export function rescueSupport(history: ReadonlyArray<RescueRecord | undefined>):
 	return support;
 }
 
-/** What opening a move's start costs: more once the learner has shown they can say it alone. */
 export function rescueStartCost(support: RescueSupport): number {
 	return support === "name" ? RESCUE_COST.whole : RESCUE_COST.start;
 }
 
-/** The XP a talk's help costs; the whole line includes its start. */
 export function rescueCost(record: RescueRecord, support: Partial<Record<RescueMoveId, RescueSupport>> = {}): number {
 	const starts = record.started
 		.filter((id) => !record.shown.includes(id))

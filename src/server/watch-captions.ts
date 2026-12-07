@@ -27,9 +27,6 @@ const UA =
 	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 const ANDROID_VERSION = "20.10.38";
 
-/** The JSON object that starts right after `marker` in a script: braces
- *  matched with strings respected, so a watch page's player response is
- *  read whole. */
 export function extractJsonAfter(html: string, marker: RegExp): unknown {
 	const m = marker.exec(html);
 	if (!m) return null;
@@ -128,8 +125,7 @@ function metaOf(player: unknown, id: string, via: VideoMeta["via"]): VideoMeta |
 	};
 }
 
-/** The player response through YouTube's own app client: plain JSON, no
- *  page to scrape. */
+// YouTube's innertube player endpoint returns plain JSON, so no watch page needs scraping.
 async function metaFromInnertube(id: string, signal?: AbortSignal): Promise<VideoMeta | null> {
 	const res = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
 		method: "POST",
@@ -160,7 +156,6 @@ async function metaFromInnertube(id: string, signal?: AbortSignal): Promise<Vide
 	return metaOf(await res.json(), id, "innertube");
 }
 
-/** The player response as the watch page embeds it. */
 async function metaFromWatchPage(id: string, signal?: AbortSignal): Promise<VideoMeta | null> {
 	const res = await fetch(`https://www.youtube.com/watch?v=${id}&hl=en&bpctr=9999999999&has_verified=1`, {
 		headers: {
@@ -175,9 +170,6 @@ async function metaFromWatchPage(id: string, signal?: AbortSignal): Promise<Vide
 	return metaOf(extractJsonAfter(html, /ytInitialPlayerResponse\s*=\s*/), id, "watch-page");
 }
 
-/** The track to use, in the order of `langs`: for each language a
- *  human-made track first, then YouTube's automatic one. Null when the
- *  video has none in any of them. */
 export function pickTrack(
 	tracks: readonly CaptionTrack[],
 	langs: readonly string[] = captionLangs(),
@@ -190,8 +182,6 @@ export function pickTrack(
 	return null;
 }
 
-/** A video's player data: YouTube's app client first, its watch page when
- *  that lists no captions. Null when neither answers. */
 export async function fetchVideoMeta(id: string, signal?: AbortSignal): Promise<VideoMeta | null> {
 	let meta: VideoMeta | null = null;
 	try {
@@ -227,17 +217,11 @@ export async function fetchTrack(
 			const text = await res.text();
 			const cues = parseCaptions(text);
 			if (cues.length) return { ext, text, cues };
-		} catch {
-			// next format
-		}
+		} catch {}
 	}
 	return null;
 }
 
-/** The captions of a video in the first of the caption languages it has
- *  (Slovak, then Czech), from the first source that has them: YouTube's
- *  player API, the watch page, yt-dlp; then, only when asked, a
- *  transcription of the audio, which must be spoken in one of them. A kept track is reused. */
 export async function fetchCaptions(
 	id: string,
 	opts: {
@@ -245,7 +229,6 @@ export async function fetchCaptions(
 		lang?: string;
 		signal?: AbortSignal;
 		onStage?: (s: PrepareStage) => void;
-		/** A TikTok uploader's `@handle`, for the link yt-dlp opens. */
 		handle?: string;
 	} = {},
 ): Promise<FetchedCaptions> {
@@ -285,8 +268,7 @@ export async function fetchCaptions(
 						};
 					errors.push(`${meta.via}: the caption track came back empty`);
 				} else if (meta.tracks.length === 0 && meta.via === "innertube") {
-					// The app client sometimes lists no tracks at all: the
-					// watch page knows better.
+					// YouTube's app client sometimes lists no caption tracks; the watch page does.
 					continue;
 				} else break;
 			}
@@ -310,7 +292,6 @@ export async function fetchCaptions(
 		errors.push("transcription: no speech found");
 	}
 	const wanted = langs.map(captionLanguageName).join(" or ");
-	// A caller that chose `lang` wants that language, so no other profile is suggested.
 	const elsewhere = meta && !opts.lang ? elsewhereProfile(meta.tracks) : null;
 	const why = elsewhere
 		? `This video is in ${elsewhere.english}, not ${wanted}. It belongs in your ${elsewhere.english} profile.`

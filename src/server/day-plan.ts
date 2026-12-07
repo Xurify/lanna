@@ -1,14 +1,3 @@
-/**
- * The day across languages (2026-11-05): every language in the learner's
- * list with its own plan for today, its minutes a day and what it has had
- * today. Each language's plan is the one Today shows when it runs, read by
- * borrowing the language for one synchronous call (config.ts withProfile).
- *
- * The split is not stored apart: a language's share of the day is its own
- * goal minutes (goal.minutesPerDay), so its plan, its pace and its
- * estimates all read the same number. Setting the split writes those.
- */
-
 import { activeProfile, shownProfiles, withProfile } from "../../config.ts";
 import type { DayLanguage, LanguageDay } from "../core/day-plan.ts";
 import { profileLanguage } from "./active-language.ts";
@@ -43,8 +32,6 @@ export function languageDay(tz?: number, now = new Date()): LanguageDay {
 	};
 }
 
-/** Set each language's minutes a day (the split of the day). Languages not
- *  named keep theirs; ids not in the list are ignored. */
 export function setLanguageMinutes(minutes: Record<string, number>, tz?: number, now = new Date()): LanguageDay {
 	const listed = new Set(shownProfiles());
 	for (const [id, m] of Object.entries(minutes)) {

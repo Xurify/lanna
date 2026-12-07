@@ -1,6 +1,3 @@
-/** POST /api/cheatsheets/<id>/to-repo: move a local sheet into the repo as curriculum/<language>/cheatsheets/<title>.txt.
- *  Returns the repo sheet; its id is new ("repo-<name>"). The local copy goes to trash/. */
-
 import { apiRoute } from "@/src/server/api-route";
 import { cheatsheetStore } from "@/src/server/route-stores";
 

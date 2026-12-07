@@ -1,10 +1,3 @@
-/**
- * Words the learner marked as known (E71, src/store/known-words.ts).
- * GET ?slug=<slug> — {slug, known}.
- * POST {slug, known: true|false} — mark or unmark a dictionary word; answers
- * {slug, lemma, known}. 404 for a slug the dictionary does not have.
- */
-
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { knownWordStore, loadLexicon } from "@/src/server/route-stores";
 

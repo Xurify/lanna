@@ -19,9 +19,7 @@ function writeHoldAccents(next: boolean): void {
 	try {
 		localStorage.setItem(HOLD_ACCENTS_KEY, next ? "1" : "0");
 		window.dispatchEvent(new CustomEvent(HOLD_ACCENTS_EVENT, { detail: next }));
-	} catch {
-		// storage blocked
-	}
+	} catch {}
 }
 
 export function useHoldAccents(): [boolean, (next: boolean) => void] {

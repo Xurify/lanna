@@ -8,7 +8,6 @@ import { Poster } from "@/components/watch/thumb";
 import { Known } from "@/components/watch/video-card";
 import { belongsToLayoutAccent, coverageKind, formatClock, type VideoLibraryEntry, type WatchState } from "@/src/core";
 
-/** The plan's video first, then the ones not watched yet, then the rest; newest first in each group. */
 function inPickOrder(library: VideoLibraryEntry[], current: string | null): VideoLibraryEntry[] {
 	const rest = [...library].reverse().filter((v) => v.id !== current);
 	return [
@@ -18,16 +17,13 @@ function inPickOrder(library: VideoLibraryEntry[], current: string | null): Vide
 	];
 }
 
-/** Pick which of your videos to watch today: the pick starts and stays in today's plan. */
 export function ChooseVideo({
 	current,
 	onClose,
 	onChosen,
 }: {
-	/** The video the plan shows now. */
 	current: string | null;
 	onClose: () => void;
-	/** The video is today's pick now; open it. */
 	onChosen: (id: string) => void;
 }) {
 	const [library, setLibrary] = useState<VideoLibraryEntry[] | null>(null);

@@ -1,15 +1,5 @@
-/**
- * Slovak Rhythmic Law & Suprasegmental Cadence Engine (2026-11).
- *
- * Implements:
- * 1. Syllable segmentation and quantity classification (short vs long mora).
- * 2. Slovak Rhythmic Law (Rytmický zákon) validation and suffix shortening.
- * 3. Fixed initial stress cadence formatting for syllable-timed entrainment.
- *
- * Grounded in:
- * - Dupoux et al. (2001, 2008): L2 stress deafness in fixed-stress vs variable-stress systems.
- * - Kráľ (1988), Pauliny (1979), Rubach (1993): Slovak phonotactics and the Rhythmic Law.
- */
+// Stress deafness in second-language listeners depends on whether the language has fixed or variable stress (Dupoux et al. 2001, 2008).
+// Slovak phonotactics and the Rhythmic Law are described by Kráľ (1988), Pauliny (1979) and Rubach (1993).
 
 type SyllableQuantity = "short" | "long";
 
@@ -48,11 +38,9 @@ export interface RhythmicAnalysis {
 	suggestion?: string;
 }
 
-/** Standard Slovak vowels. */
 const VOWELS_SHORT = new Set(["a", "ä", "e", "i", "y", "o", "u"]);
 const VOWELS_LONG = new Set(["á", "é", "í", "ý", "ó", "ú"]);
 
-/** Syllabic liquid consonants (can act as syllable nuclei between consonants). */
 const LIQUIDS_SHORT = new Set(["r", "l"]);
 const LIQUIDS_LONG = new Set(["ŕ", "ĺ"]);
 
@@ -66,15 +54,6 @@ function isConsonant(char: string): boolean {
 	return /[\p{L}]/u.test(c) && !isVowel(c);
 }
 
-/**
- * Finds all syllable nuclei in a Slovak word with their position and length.
- * Diphthongs: ia, ie, iu, ô (always long).
- * Word-final -ou: short diphthong nucleus in rhythmic counting (ženou).
- * Long vowels: á, é, í, ó, ú, ý (always long).
- * Long syllabic liquids: ŕ, ĺ between consonants (always long).
- * Short vowels: a, ä, e, i, o, u, y (short).
- * Short syllabic liquids: r, l between consonants (short).
- */
 export function findNuclei(word: string): NucleusSpan[] {
 	const w = word.toLowerCase().normalize("NFC");
 	const nuclei: NucleusSpan[] = [];
@@ -94,7 +73,6 @@ export function findNuclei(word: string): NucleusSpan[] {
 			continue;
 		}
 
-		// Check rising diphthongs starting with 'i' (ia, ie, iu)
 		if (c === "i" && i + 1 < w.length && "aeu".includes(w[i + 1]!)) {
 			nuclei.push({
 				nucleus: w.slice(i, i + 2),
@@ -106,7 +84,6 @@ export function findNuclei(word: string): NucleusSpan[] {
 			continue;
 		}
 
-		// Diphthong 'ô' [uo]
 		if (c === "ô") {
 			nuclei.push({
 				nucleus: "ô",
@@ -118,7 +95,6 @@ export function findNuclei(word: string): NucleusSpan[] {
 			continue;
 		}
 
-		// Long monophthongs
 		if (VOWELS_LONG.has(c)) {
 			nuclei.push({
 				nucleus: c,
@@ -130,7 +106,6 @@ export function findNuclei(word: string): NucleusSpan[] {
 			continue;
 		}
 
-		// Short vowels
 		if (VOWELS_SHORT.has(c)) {
 			nuclei.push({
 				nucleus: c,
@@ -142,7 +117,6 @@ export function findNuclei(word: string): NucleusSpan[] {
 			continue;
 		}
 
-		// Syllabic liquids: r, l, ŕ, ĺ
 		if (LIQUIDS_SHORT.has(c) || LIQUIDS_LONG.has(c)) {
 			const prevIsConsonant = i === 0 || isConsonant(w[i - 1]!);
 			const nextIsConsonant = i + 1 === w.length || isConsonant(w[i + 1]!);
@@ -183,9 +157,6 @@ function splitConsonants(cluster: string): string[] {
 	return result;
 }
 
-/**
- * Segments a Slovak word into syllables and classifies each syllable's quantity.
- */
 export function segmentSyllables(word: string): Syllable[] {
 	const clean = word.trim().normalize("NFC");
 	if (!clean) return [];
@@ -239,30 +210,20 @@ export function segmentSyllables(word: string): Syllable[] {
 	return syllables;
 }
 
-/**
- * Checks if a syllable or stem ends in a long quantity.
- */
 export function isLongQuantity(text: string): boolean {
 	const nuclei = findNuclei(text);
 	if (nuclei.length === 0) return false;
 	return nuclei[nuclei.length - 1]!.quantity === "long";
 }
 
-/**
- * Shortens a long vowel, diphthong, or suffix according to standard Slovak morphophonology:
- * á -> a, é -> e, í -> i, ó -> o, ú -> u, ý -> y
- * ia -> a, ie -> e, iu -> u, ô -> o
- */
 export function shortenEnding(suffix: string): string {
 	let s = suffix;
 
-	// Diphthongs
 	s = s.replace(/ia/g, "a");
 	s = s.replace(/ie/g, "e");
 	s = s.replace(/iu/g, "u");
 	s = s.replace(/ô/g, "o");
 
-	// Long vowels
 	s = s.replace(/á/g, "a");
 	s = s.replace(/é/g, "e");
 	s = s.replace(/í/g, "i");
@@ -273,11 +234,6 @@ export function shortenEnding(suffix: string): string {
 	return s;
 }
 
-/**
- * Applies the Slovak Rhythmic Law to a stem + suffix combination.
- * If the stem's final syllable is long and the suffix begins with a long nucleus,
- * the suffix is systematically shortened.
- */
 export function applyRhythmicLaw(stem: string, suffix: string): RhythmicLawResult {
 	const stemNuclei = findNuclei(stem);
 	const lastStemNucleus = stemNuclei.length > 0 ? stemNuclei[stemNuclei.length - 1]! : null;
@@ -313,7 +269,6 @@ export function applyRhythmicLaw(stem: string, suffix: string): RhythmicLawResul
 	};
 }
 
-/** Known lexical patterns that are genuine exceptions to the Rhythmic Law in standard Slovak. */
 const EXCEPTION_PATTERNS: Array<{ regex: RegExp; reason: string }> = [
 	{
 		regex: /(?:páv|líšč|orl|vtáč|kamzíč|žab)(?:í|ie|ia)/i,
@@ -328,10 +283,6 @@ const EXCEPTION_PATTERNS: Array<{ regex: RegExp; reason: string }> = [
 	},
 ];
 
-/**
- * Analyzes an existing word for Rhythmic Law compliance.
- * Identifies whether consecutive long syllables exist, and whether they represent an exception.
- */
 export function analyzeRhythmicLaw(word: string): RhythmicAnalysis {
 	const clean = word.trim().normalize("NFC");
 	const syllables = segmentSyllables(clean);
@@ -391,13 +342,6 @@ export function analyzeRhythmicLaw(word: string): RhythmicAnalysis {
 	};
 }
 
-/**
- * Formats a Slovak sentence with primary word-initial stress accents ('ˈ')
- * and syllable hyphenation to entrain syllable-timed cadence.
- *
- * Example:
- * "Chválime Slovensko" -> "ˈChvá-li-me ˈSlo-ven-sko"
- */
 export function formatStressCadence(text: string): string {
 	const normalized = text.normalize("NFC");
 	const tokens = normalized.split(/(\s+|[.,!?;:"'—–]+)/);

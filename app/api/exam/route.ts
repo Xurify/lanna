@@ -1,12 +1,3 @@
-/**
- * The chapter exam (Skúška, phase 6a, E14), record only:
- *   GET  /api/exam?chapter=<id>&seed=<n> — the eight choose items drawn
- *        from the chapter's own units (deterministic per seed).
- *   POST /api/exam {chapter, seed, answers} — the finished exam: graded
- *        here from the same seed's draw, the attempt kept on the record
- *        (progress.json's exams), nothing gated yet.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import { examFor, recordExam } from "@/src/server/exam";
 

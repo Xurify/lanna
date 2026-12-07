@@ -7,8 +7,8 @@ import { sharedJson } from "@/lib/shared-fetch";
 import type { ProfileEntry, ProfileInfo } from "@/components/language-actions";
 import { SettingsRow } from "./controls.tsx";
 
-/** Languages Windows has a speech voice for, from Microsoft's "Appendix A: Supported languages and voices"
- *  (support.microsoft.com/topic/4486e345-7730-53da-fcfe-55cc64300f01, read 2026-11-08). */
+// Windows speech voices by language are listed in Microsoft's 'Appendix A: Supported languages and voices'.
+// Source: support.microsoft.com/topic/4486e345-7730-53da-fcfe-55cc64300f01
 const WINDOWS_VOICE_LANGUAGES = new Set([
 	"ar",
 	"bg",
@@ -47,7 +47,7 @@ const WINDOWS_VOICE_LANGUAGES = new Set([
 	"vi",
 ]);
 
-/** Opens Settings → Time & language → Speech, where Windows adds voices. */
+// ms-settings:speech opens the Windows Speech settings page.
 const WINDOWS_SPEECH_SETTINGS = "ms-settings:speech";
 
 type SystemVoiceStatus = { kind: "installed"; names: string[] } | { kind: "missing"; windowsHasOne: boolean };

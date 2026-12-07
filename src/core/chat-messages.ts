@@ -128,8 +128,7 @@ export function concludedByDismissalPair(
 ): [LannaMessage & AssistantMessage, LannaMessage & ToolResultMessage] {
 	const callId = `call_conc_${problemCallId}`;
 	const now = Date.now();
-	// pi-ai's history serializers read only the content blocks, so these
-	// stamps are placeholders.
+	// pi-ai's history serializers read only the content blocks, not the message stamps.
 	const syntheticStamps = {
 		api: "faux",
 		provider: "synthetic",

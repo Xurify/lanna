@@ -1,6 +1,3 @@
-/** POST /api/review/enqueue {slugs: string[]} — put specific words into the
- *  deck now (ahead of frequency order). Returns the slugs added. */
-
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { enqueueWords } from "@/src/server/review";
 

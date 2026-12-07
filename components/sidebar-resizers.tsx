@@ -21,7 +21,6 @@ function saveChatsHeight(px: number) {
 		: `${CHATS_HEIGHT_COOKIE}=; path=/; max-age=0; samesite=lax`;
 }
 
-/** The drag edge on the chats section's top border: drag up for a taller list, down to give the room back, double-click to return to the default, arrow keys for 16 px steps. */
 export function ChatsResizer({
 	sectionRef,
 	navRef,
@@ -85,7 +84,6 @@ export function ChatsResizer({
 	);
 }
 
-/** The drag edge on the sidebar's right side: drag to change the width between SIDEBAR_MIN and SIDEBAR_MAX, double-click for the widest, arrow keys for 16 px steps. The width is saved when the drag ends. */
 export function SidebarResizer({ width, setWidth }: { width: number; setWidth: (px: number) => void }) {
 	const save = (px: number) => {
 		document.cookie = `${SIDEBAR_WIDTH_COOKIE}=${clampSidebarWidth(px)}; path=/; max-age=31536000; samesite=lax`;
@@ -96,7 +94,6 @@ export function SidebarResizer({ width, setWidth }: { width: number; setWidth: (
 		const x0 = e.clientX;
 		const w0 = width;
 		let last = w0;
-		// Without the width transition the edge follows the pointer at once.
 		document.documentElement.dataset.sidebarResizing = "1";
 		const move = (ev: PointerEvent) => {
 			last = clampSidebarWidth(w0 + ev.clientX - x0);

@@ -38,7 +38,7 @@ const IMAGE_TYPES: Record<string, string> = {
 };
 
 const SAVED_IMAGE_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}\.(?:png|jpe?g|gif|webp|bmp)$/i;
-/** Windows opens a device for these names whatever the extension. */
+// Windows opens a device for these names whatever the extension.
 const WINDOWS_DEVICE = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i;
 
 export const GET = apiRoute(async function GET(req: Request) {

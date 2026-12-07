@@ -40,8 +40,6 @@ import { TargetLadder } from "@/components/target-ladder";
 import { videoUrl } from "@/src/core";
 import { MenuShell, COLUMN } from "./watch-shared";
 
-// ─── The pre-watch pass ─────────────────────────────────────────────────────
-
 export type RegenKind = "regenerate" | "translate";
 
 export function Preview({
@@ -102,7 +100,6 @@ export function Preview({
 			if (refreshed.ok) onVideo((await refreshed.json()) as VideoRecord);
 			setMarked((previous) => [...previous, word.lemma]);
 		} catch {
-			// Keep the word listed if the request fails; the next open measures again.
 		} finally {
 			setMarking(null);
 		}

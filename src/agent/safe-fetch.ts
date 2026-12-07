@@ -12,7 +12,7 @@ export class SafeFetchError extends Error {
 	}
 }
 
-/** Reserved ranges from IANA's IPv4 and IPv6 special-purpose address registries (RFC 6890). */
+// The reserved ranges come from IANA's IPv4 and IPv6 special-purpose address registries (RFC 6890).
 const BLOCKED = new net.BlockList();
 for (const [address, prefix] of [
 	["0.0.0.0", 8],
@@ -50,7 +50,8 @@ for (const [address, prefix] of [
 	BLOCKED.addSubnet(address, prefix, "ipv6");
 }
 
-/** The IPv4 address an IPv6 address carries: IPv4-mapped (::ffff:a.b.c.d), IPv4-translated (::ffff:0:a.b.c.d, RFC 2765) and the NAT64 prefix (RFC 6052). */
+// IPv4-translated addresses (::ffff:0:a.b.c.d) are defined in RFC 2765.
+// The NAT64 prefix is defined in RFC 6052.
 function embeddedIPv4(ip: string): string | null {
 	// The URL parser writes every IPv6 form in one canonical shape, so one pattern covers them all.
 	const canonical = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
@@ -61,7 +62,6 @@ function embeddedIPv4(ip: string): string | null {
 	return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
 }
 
-/** True only for an address on the public internet. */
 export function isPublicAddress(address: string): boolean {
 	const ip = address.replace(/^\[|\]$/g, "").split("%")[0] ?? "";
 	const family = net.isIP(ip);
@@ -103,7 +103,6 @@ function toHeaders(raw: http.IncomingHttpHeaders): Headers {
 	return headers;
 }
 
-/** Connects to the addresses it was given and to nothing else, so a name that resolves differently a moment later cannot reach another host. */
 const connectPinned: Transport = (request) =>
 	new Promise((resolve, reject) => {
 		const client = request.url.protocol === "https:" ? https : http;
@@ -137,7 +136,6 @@ const connectPinned: Transport = (request) =>
 		outgoing.end();
 	});
 
-/** What the guard calls out to. Tests replace these; nothing else does. */
 export const safeFetchSeams: {
 	resolve: Resolver;
 	transport: Transport;
@@ -155,9 +153,7 @@ interface SafeFetchOptions {
 	headers?: Record<string, string>;
 	body?: Uint8Array | string;
 	signal?: AbortSignal;
-	/** Decoded bytes the response may hold. */
 	maxBytes?: number;
-	/** The whole request, redirects and body included. */
 	timeoutMs?: number;
 	maxRedirects?: number;
 }
@@ -166,7 +162,8 @@ const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-/** What the Fetch spec drops on a cross-origin redirect (the "authorization" step of HTTP-redirect fetch), plus the cookie and proxy credentials undici and browsers never forward. */
+// The Fetch spec drops the Authorization header on a cross-origin redirect (the authorization step of HTTP-redirect fetch).
+// undici and browsers never forward cookie or proxy-authorization headers either.
 const CREDENTIAL_HEADERS = new Set(["authorization", "cookie", "proxy-authorization"]);
 
 function withoutCredentials(headers: Record<string, string>): Record<string, string> {
@@ -174,7 +171,6 @@ function withoutCredentials(headers: Record<string, string>): Record<string, str
 }
 const NO_BODY_STATUSES = new Set([101, 204, 205, 304]);
 
-/** Throws unless the URL is plain http(s) to a public host; returns the addresses to connect to. */
 export async function assertPublicUrl(input: string | URL): Promise<{ url: URL; addresses: string[] }> {
 	let url: URL;
 	try {
@@ -235,12 +231,6 @@ function decoderFor(encoding: string): Transform | null {
 	}
 }
 
-/**
- * A fetch for URLs that someone other than the app chose. It refuses anything
- * that is not plain http(s) on the standard ports to a public address, checks
- * every redirect the same way, connects only to the addresses it checked, and
- * caps the redirects, the time and the decoded size.
- */
 export async function safeFetch(input: string | URL, options: SafeFetchOptions = {}): Promise<Response> {
 	const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
 	const signal = AbortSignal.any([

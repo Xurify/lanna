@@ -1,11 +1,3 @@
-/**
- * GET /api/line — today's line: the sentence to play (not shown until heard),
- * the morning and evening hearings, and the last 14 days (src/server/line.ts).
- * POST /api/line {phase, itemId, typed, plays?, activeMs?} — one hearing: the
- * typed words are scored against the sentence that was served, and the time
- * on the page counts as listening minutes.
- */
-
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { lineState, recordLine } from "@/src/server/line";
 

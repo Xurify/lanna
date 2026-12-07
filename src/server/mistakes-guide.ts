@@ -30,9 +30,6 @@ Reply with one JSON object and nothing else:
 At most 4 patterns, 4 guesses and 4 steps.`;
 }
 
-/** The Strong slot when set (finding the reason behind several misses is
- *  reasoning, and it runs a few times a week), else Cheap; with the slot's
- *  own thinking level. */
 function guideEngine(): { engine: PiEngine; model: string } | null {
 	const slot = aiSlot("strong");
 	if (!slot?.model) return null;
@@ -44,8 +41,6 @@ function guideEngine(): { engine: PiEngine; model: string } | null {
 	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
 }
 
-/** Write the guide from the saved analysis. The same facts reuse the saved
- *  guide at no cost; `force` writes again. */
 export async function writeGuide(
 	opts: { force?: boolean; now?: Date; engine?: Parameters<typeof runSubagent>[1]["engine"]; model?: string } = {},
 ): Promise<MistakesReport> {
@@ -84,7 +79,6 @@ export async function writeGuide(
 	const at = (opts.now ?? new Date()).toISOString();
 	const entries = loadLexicon()?.entries ?? [];
 	const practice = resolvePractice(data?.practice, data?.patterns.map((p) => p.title) ?? [], entries, aspectFrames());
-	// The pairs the guide named are tested before they are taught, like a family's.
 	if (practice?.pairs.length) {
 		const p = progressStore.read();
 		p.mixups = addGuideProbes(

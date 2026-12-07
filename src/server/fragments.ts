@@ -19,7 +19,6 @@ import { type FetchedCaptions } from "./watch-tracks.ts";
 
 const MAX_LINES = 6000;
 
-/** A video in the library has its caption track kept: read it, not YouTube. */
 function libraryCaptions(id: string): FetchedCaptions | null {
 	const rec = videoStore.get(id);
 	const raw = rec ? videoStore.captions(id, rec.source.trackLang) : null;
@@ -38,7 +37,6 @@ function libraryCaptions(id: string): FetchedCaptions | null {
 	};
 }
 
-/** The caption lines of a video, from the kept copy, the library's, or YouTube. */
 async function captionLines(
 	id: string,
 	opts: { captions?: (id: string) => Promise<FetchedCaptions>; signal?: AbortSignal; now?: Date },
@@ -68,10 +66,6 @@ async function captionLines(
 	return v;
 }
 
-/** Glossing up to 6000 lines against the lexicon is the work, and the same
- *  video is opened, closed and opened again from the shelf. A short memo keeps
- *  the last few analyses; short, because the strip reads the learner's words
- *  as they stand and a lesson changes them. */
 const ANALYSIS_TTL_MS = 2 * 60_000;
 const analyses = (): TtlMemo<FragmentAnalysis> =>
 	((globalThis as { __lhFragments?: TtlMemo<FragmentAnalysis> }).__lhFragments ??= new TtlMemo({
@@ -83,14 +77,12 @@ export function analyzeFragments(
 	id: string,
 	opts: { captions?: (id: string) => Promise<FetchedCaptions>; signal?: AbortSignal; now?: Date } = {},
 ): Promise<FragmentAnalysis> {
-	// A caller that brings its own caption source (a test) is not shared with.
 	if (opts.captions || opts.now) return analyzeNow(id, opts);
 	return analyses()
 		.run(`${activeProfile()}|${id}`, () => analyzeNow(id, opts))
 		.then(({ prepared: _stale, ...a }) => ({ ...a, ...preparedOf(id) }));
 }
 
-/** Whether the library holds the video, read fresh: preparing it must show at once. */
 function preparedOf(id: string): Pick<FragmentAnalysis, "prepared"> {
 	const kept = videoStore.get(id);
 	return kept
@@ -115,7 +107,6 @@ async function analyzeNow(
 	const segments = glossSegments(src.lines, [], lexicon, k);
 	const rankOf = commonness(lexicon);
 	const facts = lineFacts(segments, rankOf);
-	// Another language's spellings would read as unknown words: the share is not measured, the strip stays plain.
 	const lines = measurable ? facts.lines : facts.lines.map(({ u: _u, beyond: _b, ...l }) => ({ ...l, fresh: 0 }));
 	const lex = measurable ? facts.lex : {};
 	const all = rangeStats(lines, lex, 0, lines.length - 1);

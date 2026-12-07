@@ -20,7 +20,7 @@ Standard Estonian has 9 distinctive vowel phonemes:
 | **ö** | [ø] | Front close-mid rounded | Like German _K**ö**nig_ or French _p**eu**_ | _töö_ (work), _öelda_ (to say) |
 | **ü** | [y] | Front close rounded | Like German _T**ü**r_ or French _l**u**ne_ | _süsi_ (coal), _üks_ (one) |
 
-_Critical contrast: Never confuse `õ` (back unrounded), `ö` (front rounded), and `o` (back rounded). They create distinct words: `sõda` (war) vs. `söeda` (to coals) vs. `soda` (soda)._
+_Critical contrast: Never confuse `õ` (back unrounded), `ö` (front rounded), and `o` (back rounded). They create distinct words: `lõhe` (salmon) vs. `lohe` (dragon), and `töö` (work) vs. `too!` (bring!)._
 
 ---
 

@@ -1,10 +1,3 @@
-/**
- * The theme choice, shared by the server (app/layout.tsx reads the cookie into the first
- * HTML, so the right mode is painted from the first frame) and the browser (the Settings
- * control and ThemeSync write it). "day" and "night" are explicit choices; no cookie means
- * follow the system, which CSS does with a media query and no script.
- */
-
 export const THEME_COOKIE = "lanna-theme";
 export type ThemeChoice = "system" | "day" | "night";
 
@@ -12,7 +5,6 @@ export function themeFromCookie(value: string | undefined): ThemeChoice {
 	return value === "day" || value === "night" ? value : "system";
 }
 
-/** The saved choice in this browser: the cookie, else the older localStorage key (moved to the cookie on the first read). */
 export function readThemeChoice(): ThemeChoice {
 	try {
 		const m = document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`));
@@ -53,9 +45,7 @@ export function applyTheme(choice: ThemeChoice, persist = true): void {
 					? `${THEME_COOKIE}=; path=/; max-age=0; samesite=lax`
 					: `${THEME_COOKIE}=${choice}; path=/; max-age=31536000; samesite=lax`;
 			localStorage.removeItem("lanna:theme");
-		} catch {
-			// cookies blocked: the choice still applies for this page view
-		}
+		} catch {}
 	}
 	const night = choice === "night" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
 	const nextDatasetTheme = choice === "system" ? undefined : choice;

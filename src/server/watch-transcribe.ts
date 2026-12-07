@@ -46,9 +46,7 @@ function pythonPath(): string | null {
 		if (path.isAbsolute(c)) {
 			try {
 				if (fs.statSync(/*turbopackIgnore: true*/ c).isFile()) return c;
-			} catch {
-				// continue
-			}
+			} catch {}
 			continue;
 		}
 		for (const dir of searchDirs) {
@@ -56,9 +54,7 @@ function pythonPath(): string | null {
 			const file = path.join(/*turbopackIgnore: true*/ dir, c);
 			try {
 				if (fs.statSync(file).isFile()) return file;
-			} catch {
-				// continue
-			}
+			} catch {}
 		}
 	}
 	return null;
@@ -98,7 +94,6 @@ function checkFasterWhisper(): Promise<boolean> {
 const YT_DLP_RECHECK_MS = 30_000;
 const ytDlp = processWide("watch.ytDlp", () => ({ path: null as string | null, checkedAt: 0 }));
 
-/** yt-dlp on the PATH (or YTDLP_PATH), when it is. */
 function ytDlpPath(now = Date.now()): string | null {
 	if (now - ytDlp.checkedAt < YT_DLP_RECHECK_MS) return ytDlp.path;
 	ytDlp.path = findYtDlp();
@@ -115,9 +110,7 @@ function findYtDlp(): string | null {
 			const file = path.join(/*turbopackIgnore: true*/ dir, name);
 			try {
 				if (fs.statSync(file).isFile()) return file;
-			} catch {
-				// not here
-			}
+			} catch {}
 		}
 	}
 	return null;
@@ -130,7 +123,6 @@ export async function canTranscribeAudio(): Promise<boolean> {
 	return hasTranscriptionKey() || checkFasterWhisper();
 }
 
-/** What the Watch page can promise right now, without waiting on Python. */
 export function canTranscribeAudioNow(): boolean {
 	if (ytDlpPath() === null) return false;
 	if (hasTranscriptionKey()) return true;
@@ -142,9 +134,6 @@ export function warmTranscriptionCheck(): void {
 	void canTranscribeAudio();
 }
 
-/** The captions through yt-dlp: it keeps up with YouTube's changes better
- *  than any hand-written fetch. Subtitles only; nothing else is written.
- *  The first of `langs` the video has captions in wins. */
 export async function captionsViaYtDlp(
 	id: string,
 	langs: readonly string[],
@@ -495,9 +484,7 @@ export async function captionsForSpotify(
 	};
 }
 
-/** A TikTok clip, downloaded by yt-dlp into `media/audio/` (the MP4 for
- *  playback, its cover) and transcribed from its audio: TikTok offers no
- *  caption track yt-dlp can read for most videos. */
+// TikTok offers no caption track that yt-dlp can read for most videos.
 export async function captionsForTikTok(
 	id: string,
 	accepted: readonly string[],

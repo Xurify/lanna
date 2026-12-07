@@ -1,12 +1,3 @@
-/**
- * A scene with a date, as a row inside Today's "Where you are" card
- * (2026-11-06; creator-hooks proposal 3). The days left are the
- * figure; the status is a word, never a color alone; the line under it is the
- * app's own estimate or its honest "not measured yet". It links to Speak to
- * rehearse, and to Milestones once the date has passed with no line written.
- * Weekly rehearsal is not built yet.
- */
-
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { dateInWords, daysLeftWords, type DatedStatus } from "@/src/core";
@@ -43,7 +34,6 @@ export function DatedSceneCard({ scene }: DatedSceneCardProps) {
 				</p>
 			</div>
 			<div className="min-w-0 flex-1">
-				{/* The learner's own words, whole: the generated title is cut short. */}
 				<h3
 					className="line-clamp-2 text-[15px] font-[550] leading-snug tracking-[-0.006em] text-foreground first-letter:uppercase"
 					title={scene.title}

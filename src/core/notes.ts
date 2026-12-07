@@ -5,11 +5,8 @@ export interface NoteLink {
 	title?: string;
 	site?: string;
 	description?: string;
-	/** An https picture, or /api/notes/image?f=<file> for one kept in data/. */
 	image?: string;
-	/** The site's own icon, kept like the picture. */
 	icon?: string;
-	/** Set when the link is a YouTube video, which can play beside the note. */
 	videoId?: string;
 }
 
@@ -29,20 +26,17 @@ const MAX_LINK_CHARS = 2048;
 
 interface NoteMoment {
 	sec: number;
-	/** The rest of the line the stamp sits on. */
 	text: string;
 }
 
 const STAMP = /\[(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\](?!\()/g;
 
-/** A mention in a note's Markdown: `@[Title](https://…)`. A plain Markdown link stays `[text](https://…)`. */
 export const MENTION = /@\[((?:\\.|[^\]\\\n])*)\]\((https?:\/\/[^\s)]+)\)/g;
 
 export function mentionMarkdown(title: string, url: string): string {
 	return `@[${title.replace(/[\\\]]/g, (c) => `\\${c}`).replace(/\n/g, " ")}](${url.replace(/\)/g, "%29")})`;
 }
 
-/** The words of a note's Markdown without its markup: a mention or a link reads as its title. */
 export function plainText(markdown: string): string {
 	return markdown
 		.replace(MENTION, (_, title: string) => title.replace(/\\(.)/g, "$1"))
@@ -80,7 +74,6 @@ export function noteMoments(body: string): NoteMoment[] {
 	return moments;
 }
 
-/** The YouTube video that plays beside the note: its first YouTube link. */
 export function noteVideo(note: Pick<Note, "links">): NoteLink | undefined {
 	return note.links?.find((l) => l.videoId);
 }
@@ -91,7 +84,6 @@ export function noteHeading(note: Pick<Note, "title" | "body" | "links">): strin
 	return first ?? note.links?.[0]?.title ?? "Untitled note";
 }
 
-/** A pasted link as the note keeps it: a YouTube video in its watch form, anything else as plain http(s). */
 export function normalizeLink(raw: string): Pick<NoteLink, "url" | "videoId"> | null {
 	const s = raw.trim();
 	if (!s || s.length > MAX_LINK_CHARS || /\s/.test(s)) return null;
@@ -108,7 +100,6 @@ export function normalizeLink(raw: string): Pick<NoteLink, "url" | "videoId"> | 
 	return { url: url.toString() };
 }
 
-/** The one link in a paste, or null when the paste is anything more than a link. */
 export function pastedLink(text: string): string | null {
 	const s = text.trim();
 	return /^https?:\/\/\S+$/i.test(s) && normalizeLink(s) ? s : null;
@@ -146,9 +137,8 @@ interface PageMeta {
 	title?: string;
 	site?: string;
 	description?: string;
-	/** Absolute http(s) address of the preview picture. */
 	image?: string;
-	/** Absolute http(s) address of the site's icon: a touch icon first (the biggest), then the plain icon, then /favicon.ico. */
+	// Browsers fall back to /favicon.ico when a page names no icon.
 	icon?: string;
 }
 
@@ -176,7 +166,6 @@ const tidy = (s: string | undefined, max: number) => {
 	return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 };
 
-/** What a page says about itself for a link preview: Open Graph first (ogp.me), then Twitter cards, then plain HTML. */
 export function pageMeta(html: string, pageUrl: string): PageMeta {
 	const head = html.slice(0, 300_000);
 	const meta: Record<string, string> = {};

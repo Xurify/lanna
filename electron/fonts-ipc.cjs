@@ -1,20 +1,6 @@
 "use strict";
 
-/*
- * Settings → Appearance → Reading font (desktop). The renderer's
- * window.queryLocalFonts resolves with an empty list in Electron 44 even when
- * the user allows it, so the picker had nothing to show but a short list of
- * common families. The families come from the OS instead, asked in the main
- * process with a fixed command per platform (no shell, no input from the
- * page), deduped and sorted, and kept for the life of the app:
- *
- *   win32   System.Drawing's installed font families, through PowerShell
- *   darwin  NSFontManager's families, through osascript (JavaScript)
- *   linux   fontconfig's families (fc-list)
- *
- * An empty result or a failure resolves with [] and the picker falls back to
- * its common families. Only family names leave this file.
- */
+// Electron 44's renderer window.queryLocalFonts resolves with an empty list even when the user allows it.
 
 const { execFile } = require("node:child_process");
 
@@ -40,9 +26,6 @@ const COMMANDS = {
 	linux: { file: "fc-list", args: [":", "family"] },
 };
 
-/** Family names out of a command's output: one per line (fontconfig may give
- *  "Family,Alias" or "Family:style"; the first name is the family), no hidden
- *  system faces (a leading "." or "@"), deduped, A to Z. */
 function parseFontList(stdout) {
 	const names = new Set();
 	for (const line of String(stdout).split(/\r?\n/)) {
@@ -83,9 +66,7 @@ function killPendingFontProcesses() {
 		activeChildren.delete(child);
 		try {
 			child.kill("SIGTERM");
-		} catch {
-			// Helper already exited.
-		}
+		} catch {}
 	}
 }
 

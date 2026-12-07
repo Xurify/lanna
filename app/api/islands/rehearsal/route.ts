@@ -1,8 +1,3 @@
-/**
- * POST /api/islands/rehearsal {id, activeSec, transcript?, longestPauseMs?, tz?} — a
- * rehearsed monologue: the vault chunks heard, XP, and the day's Speaking minutes.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
 import { islandPage, recordRehearsal } from "@/src/server/islands";
 

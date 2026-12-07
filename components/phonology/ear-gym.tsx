@@ -144,7 +144,6 @@ export function EarGym({
 	const answered = answers.length > index;
 	const finished = total > 0 && index >= total;
 
-	// Both words of a pair must come from one engine: an Edge clip next to an ElevenLabs one sounds like two speakers.
 	const play = (word: string, hidden: boolean, gender: "female" | "male", slow = false) => {
 		const seq = ++playSeq.current;
 		setPlaying({ word, hidden });

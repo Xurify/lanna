@@ -3,15 +3,13 @@ const fs = require("node:fs");
 const PREFERRED_PORT = 31551;
 const MIN_PORT = 1024;
 const MAX_PORT = 65535;
-// ChatGPT sign-in listens on 1455 (docs/development.md): never take it.
+// ChatGPT sign-in listens for its OAuth callback on port 1455.
 const RESERVED_PORTS = [1455];
 
 function usablePort(value) {
 	return Number.isInteger(value) && value >= MIN_PORT && value <= MAX_PORT && !RESERVED_PORTS.includes(value);
 }
 
-/** The port saved in Settings → Devices (settings.json), or null when there is
- *  none yet, the file cannot be read, or the value is not a usable port. */
 function readPreferredPort(file) {
 	try {
 		const settings = JSON.parse(fs.readFileSync(file, "utf8"));

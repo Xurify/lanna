@@ -1,26 +1,3 @@
-/**
- * GET /api/read?tz=<minutes> — the reading state: the story to read now
- * (the shelf's best fit for the learner), the library with every story's
- * readings, whether a new one can be written, and what is being written in
- * the background. ?id=<story> — one story. ?progress — the story being
- * written right now, sentence by sentence.
- * POST /api/read {action: "next"} — the next episode: the newest unread
- * one, or a new one written on the cheap model slot and kept under
- * data/profiles/<language>/stories/ (src/server/reading.ts).
- * POST /api/read {action: "write", topic?} — write a new episode on the
- * cheap model slot and keep it on disk, even if unread stories exist.
- * POST /api/read {action: "finish", storyId, answers, tapped, ms?, tz?} —
- * a finished reading: the comprehension score, XP, the words sent to the
- * review deck, and a fresh summary.
- * POST /api/read {action: "import", url? | text?, title?, difficulty?} — a
- * text of the learner's own: kept, cut into parts, and its first unread
- * part written (src/server/read-import.ts).
- * POST /api/read {action: "import", urls, difficulty?} — several links
- * at once: each is read and kept, the answer says how many were added and
- * which could not be read, and their first parts are written afterwards.
- * POST /api/read {action: "part", sourceId, part} — that part, written now
- * when it is not yet. {action: "remove-source", sourceId} hides a text.
- */
 import { apiRoute, readJsonBody, publicErrorMessage, tzOf, tzOffset } from "@/src/server/api-route";
 import { keepChapterStories, keepChapterStory } from "@/src/server/chapter-stories";
 import { importLinks, importReading, ReadImportError, removeSource } from "@/src/server/read-import";

@@ -39,7 +39,7 @@ Each language has a new bank of 24 entries: `curriculum/russian/explanations.md`
 
 The banks were drafted by Haiku 5.5 and then checked form by form. That check found seven wrong statements before merge:
 
-- **Estonian, sounds:** the entry repeated an invented contrast from the skill itself: _söeda_ "to coals" and _soda_ "soda", from `phonology-and-orthography.md:23`. _Söeda_ is not an Estonian form, and soda is _sooda_. The entry now uses _lõhe_ "salmon" / _lohe_ "dragon" and _töö_ "work" / _too!_ "bring!". The skill line is still wrong. It is outside this change and needs a fix in the skill.
+- **Estonian, sounds:** the entry repeated an invented contrast from the skill itself: _söeda_ "to coals" and _soda_ "soda", from `phonology-and-orthography.md:23`. _Söeda_ is not an Estonian form, and soda is _sooda_. The entry now uses _lõhe_ "salmon" / _lohe_ "dragon" and _töö_ "work" / _too!_ "bring!". The skill line now uses the same two pairs.
 - **Estonian, partitive object:**
   - The entry listed _Väljas ootab inimesi_ as an object example, but _inimesi_ there is a partitive subject.
   - It claimed _mõistma_ always takes the partitive, using a negative sentence as proof. A negative sentence takes the partitive anyway, and _mõistsin selle ära_ takes a total object.

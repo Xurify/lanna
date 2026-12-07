@@ -11,16 +11,8 @@ import { Word } from "@/components/reading/word";
 import { languageByCode, storySpeech, type StoryRecord, type StorySentence, type StoryToken } from "@/src/core";
 import { kindOf, sourceLine } from "./reader-shared";
 
-// ─── The text ───────────────────────────────────────────────────────────────
-
-/** Opening marks (Slovak „, parentheses, « ¿ ¡) stay with the word after them; closing marks and punctuation stay with the word before. */
 const OPENERS = /^[„([«¡¿]+$/;
 
-/**
- * The tokens of a sentence as groups that cannot break inside: a word with the punctuation that touches
- * it, so a full stop or a closing quote is never left alone at the start of a line. Whitespace between
- * groups stays breakable.
- */
 export function groupTokens(tokens: readonly StoryToken[]): Array<{ indexes: number[]; space: boolean }> {
 	const groups: Array<{ indexes: number[]; space: boolean }> = [];
 	let pending: number[] = [];
@@ -139,7 +131,6 @@ export function Text({
 		};
 	}, [popover]);
 
-	// Space plays or pauses; T shows or hides the translation.
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			const target = e.target as HTMLElement | null;
@@ -156,7 +147,6 @@ export function Text({
 		return () => window.removeEventListener("keydown", onKey);
 	});
 
-	// Narration runs on as a paragraph; a speaker's lines are one block under the speaker's name.
 	interface StoryBlock {
 		speaker?: string;
 		sentences: { sentence: StorySentence; index: number }[];

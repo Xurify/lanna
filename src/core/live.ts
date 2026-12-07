@@ -1,10 +1,5 @@
-/**
- * Live talk: full-duplex speech with the tutor, alongside the turn-by-turn
- * scene, on one of two engines. Each engine speaks the languages its vendor
- * lists (Phonic: docs.phonic.ai/docs/build/agents/supported_languages;
- * OpenAI: the gpt-realtime language list), and a language no engine speaks is
- * never hidden, only disabled with the reason. Pure and browser-safe.
- */
+// Phonic's supported languages are listed at docs.phonic.ai/docs/build/agents/supported_languages.
+// OpenAI's gpt-realtime language list is the other engine's source.
 
 import type { Cefr } from "./curriculum.ts";
 import type { Island } from "./islands.ts";
@@ -16,7 +11,7 @@ interface LiveLanguage {
 	english: string;
 }
 
-/** ISO 639-1 code → the code Phonic expects. Estonian is absent. */
+// Phonic has no Estonian.
 const PHONIC_LANGUAGES: Readonly<Record<string, string>> = { sk: "sk", ru: "ru" };
 
 export function phonicCode(code: string): string | null {
@@ -30,7 +25,6 @@ interface LiveProviderInfo {
 	label: string;
 	keyEnv: string;
 	keyLabel: string;
-	/** ISO 639-1 codes the engine speaks: Phonic's own list, and gpt-realtime's published set. */
 	languages: readonly string[];
 }
 
@@ -54,7 +48,6 @@ export interface LiveOption {
 	label: string;
 	keyEnv: string;
 	keyLabel: string;
-	/** The code the engine takes for this language; both engines take ISO 639-1. */
 	lang: string;
 	enabled: boolean;
 	reason?: string;
@@ -62,9 +55,7 @@ export interface LiveOption {
 
 export interface LiveAvailability {
 	enabled: boolean;
-	/** The engine a call starts on unless the learner picks another. */
 	provider?: LiveProviderId;
-	/** The engines that speak this language; the rest are not offered. */
 	options: LiveOption[];
 	missing?: "language" | "key";
 	reason?: string;
@@ -106,17 +97,13 @@ export function liveAvailability(
 	return { enabled: true, provider: first.id, options };
 }
 
-/** A short live talk, and the bars the ladder's Holding step needs. */
 export const LIVE_MIN_TALK_SEC = 180;
 
 export interface LiveTurn {
 	role: "tutor" | "learner";
-	/** The transcript: verbatim from the local clip for a learner turn, the engine's for the tutor. */
 	text: string;
-	/** Ms from the first turn of the talk. */
 	start: number;
 	end: number;
-	/** The learner's words came from the engine only: accuracy is approximate. */
 	approximate?: boolean;
 }
 
@@ -133,20 +120,15 @@ export interface LiveToolEvent {
 
 export interface LiveCallInput {
 	kind: "scene" | "island";
-	/** The scene id, or the island id. */
 	ref: string;
-	/** The scene's or island's title, as the screen had it. */
 	title?: string;
 	turns: LiveTurn[];
-	/** Gaps over one second inside the learner's own turns, measured from the mic. */
 	pausesMs: number[];
-	/** Every learner turn used the engine's transcript, not a local one. */
 	approximate: boolean;
 	startedAt: string;
 	endedAt: string;
 	tools: LiveToolEvent[];
 	conversationId?: string;
-	/** The moves whose start or whole line the learner opened during the talk. */
 	rescue?: Pick<RescueRecord, "started" | "shown">;
 }
 
@@ -262,7 +244,6 @@ interface LiveToolSchema {
 	parameters: Record<string, unknown>;
 }
 
-/** The same five tools in the shape OpenAI's function calling takes. */
 export const LIVE_TOOL_SCHEMAS: readonly LiveToolSchema[] = LIVE_TOOLS.map((tool) => ({
 	name: tool.tool_schema.function.name,
 	description: tool.tool_schema.function.description,
@@ -292,7 +273,7 @@ export interface LivePageData {
 	kit: boolean;
 	recent: SpeakingReport[];
 	rescue: LiveRescueMove[];
-	/** The BCP 47 tag of the language being practised. */
+	// Language tags follow BCP 47.
 	lang: string;
 }
 
@@ -317,22 +298,19 @@ export interface LiveConfig {
 export interface LiveStartCommon {
 	provider: LiveProviderId;
 	level: Cefr;
-	/** The code the engine is speaking in, so the screen can print it on a line of the language. */
 	language: string;
 	title: string;
 	kind: "scene" | "island";
 	ref: string;
-	/** The island's chunks, shown as chips while talking. */
 	vault: Array<{ id: string; sk: string; en: string }>;
-	/** Fillers from the language's kit the learner might reach for. */
 	fillers: string[];
-	/** The moves for getting unstuck, each with as much of its line as the learner still needs. */
 	rescue: LiveRescueMove[];
 }
 
 export type LiveRescueMove = RescueLine & { support: RescueSupport };
 
-/** Phonic takes one config frame on its socket; OpenAI WebRTC takes the session on the client secret. */
+// Phonic takes its config as one frame on its socket.
+// OpenAI WebRTC takes the session on the client secret.
 export type LiveStart =
 	| (LiveStartCommon & { provider: "phonic"; token: string; url: string; config: LiveConfig })
 	| (LiveStartCommon & { provider: "openai"; token: string; callUrl: string; model: string });
@@ -342,8 +320,6 @@ export function liveXp(sec: number, learnerTurns: number): number {
 	return Math.round(Math.min(learnerTurns, 30) * 2 + (Math.min(sec, 900) / 60) * 4) + 10;
 }
 
-/** What the review model answered, read leniently: a shape the prompt asked
- *  for, bounded strings, nothing invented when a field is missing. */
 export interface LiveReview {
 	slips: Array<{ turn: number; yours: string; right: string; kind: string; rule: string; lemma: string }>;
 	strengths: string[];
@@ -369,9 +345,7 @@ function jsonOf(raw: string): Record<string, unknown> | null {
 	}
 }
 
-// Phonic rejects an audio_chunk longer than 40 ms, and the capture worklet posts
-// 128 ms frames, so the remainder is carried into the next frame rather than
-// sent whole.
+// Phonic rejects an audio_chunk longer than 40 ms.
 export function pcmChunks(
 	carry: Int16Array | null,
 	frame: Int16Array,

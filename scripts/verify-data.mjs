@@ -18,13 +18,17 @@ function* walk(dir) {
 	}
 }
 
+function stripBom(text) {
+	return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 async function brokenLines(file) {
 	let broken = 0;
 	const lines = readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity });
 	for await (const line of lines) {
 		if (!line.trim()) continue;
 		try {
-			JSON.parse(line);
+			JSON.parse(stripBom(line));
 		} catch {
 			broken += 1;
 		}
@@ -46,7 +50,7 @@ for (const file of walk(root)) {
 	} else if (file.endsWith(".json")) {
 		files += 1;
 		try {
-			JSON.parse(fs.readFileSync(file, "utf8"));
+			JSON.parse(stripBom(fs.readFileSync(file, "utf8")));
 		} catch {
 			problems += 1;
 			console.log(`${relative}\tjson\t1`);

@@ -1,9 +1,4 @@
 "use client";
-/**
- * Settings → Learning: the languages you know and the one the tutor explains
- * in, changeable without re-running setup. Each click saves (PUT /api/progress
- * {goal}). The rest of the profile lives in setup, one link away.
- */
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -48,16 +43,13 @@ interface Goals {
 	level: Cefr;
 	minutesPerDay: number;
 	daysPerWeek: number;
-	/** XP earned per measured hour so far; null until there is an hour of it. */
 	xpPerHour: number | null;
 }
 
-/** The last thing the tab showed, so opening it again paints at once and the fetch only corrects it. */
 let last: { state: Langs; goals: Goals; profile: ProfileInfo | null } | null = null;
 
 const BAR = "animate-pulse rounded-md bg-well-2 motion-reduce:animate-none";
 
-/** The tab's shape before its data: the groups keep their place, so nothing moves when the real ones arrive. */
 function Placeholder() {
 	return (
 		<div aria-hidden="true" data-testid="learner-loading" className="flex flex-col gap-7">
@@ -82,18 +74,15 @@ export function LearnerSection({ onClose, children }: { onClose: () => void; chi
 	const router = useRouter();
 	const [state, setState] = useState<Langs | null>(last?.state ?? null);
 	const [goals, setGoals] = useState<Goals | null>(last?.goals ?? null);
-	// What the goal controls show while edited: the saved goals stay as they were until Save.
 	const [draft, setDraft] = useState<Goals | null>(null);
 	const [profile, setProfile] = useState<ProfileInfo | null>(last?.profile ?? null);
 	const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error" | "failed">("idle");
-	// A click made before the refresh lands must not be overwritten by the older answer.
 	const edited = useRef(false);
 	const hidden = useHiddenLanguages();
 	const [revealHidden, setRevealHidden] = useState(false);
 
 	useEffect(() => {
 		let gone = false;
-		// Both answers arrive together, so the target language never pops in above the rest after the first paint.
 		void Promise.all([
 			fetch("/api/progress").then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))) as Promise<{
 				goal?: LearnerGoal;
@@ -162,7 +151,6 @@ export function LearnerSection({ onClose, children }: { onClose: () => void; chi
 		}
 	};
 
-	/** The goals are saved with a button, not on each click: a stray click on a number should not change the plan. The day's XP goal is not saved at all: it follows the minutes. */
 	const saveGoals = async () => {
 		if (!draft) return;
 		setStatus("saving");
@@ -528,7 +516,6 @@ export function LearnerSection({ onClose, children }: { onClose: () => void; chi
 	);
 }
 
-/** Hidden languages stay out of this list too until asked for, so opening Settings in front of someone does not name them. */
 function HiddenCount({ count, revealed, onToggle }: { count: number; revealed: boolean; onToggle: () => void }) {
 	if (count === 0) return null;
 	return (

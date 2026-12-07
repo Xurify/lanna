@@ -1,9 +1,3 @@
-/**
- * GET /api/phrases — lists saved / bookmarked phrases
- * POST /api/phrases — saves a new phrase
- * DELETE /api/phrases — removes a saved phrase by id or text
- */
-
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { savedPhraseStore } from "@/src/server/route-stores";
 

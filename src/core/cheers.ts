@@ -1,10 +1,3 @@
-/**
- * Exclamations said in the language being learned: the praise after a right
- * answer and the heading at the end of a lesson (E78). Every form is backed
- * by the Slovak lexicon or English Wiktionary; the sources are listed in
- * docs/research/target-language-ui.md.
- */
-
 interface Cheer {
 	text: string;
 	gloss: string;

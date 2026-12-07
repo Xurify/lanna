@@ -103,9 +103,7 @@ function sourcesOf(brief: string, fetched: readonly string[]): ResearchResult["s
 			let title = url;
 			try {
 				title = new URL(url).hostname;
-			} catch {
-				// not a URL: keep it as written
-			}
+			} catch {}
 			sources.push({ title, url });
 		}
 	}

@@ -1,23 +1,3 @@
-/**
- * The trajectory (2026-10-29) — where the learner will be if
- * they keep this pace: the past drawn from the day records, the future
- * drawn forward at a pace, on one of three measures (hours toward the
- * level, units done, words met). Pure and browser-safe; the Today card and
- * the hours sheet only draw what this returns.
- *
- * Each day record keeps a snapshot of the three measures (hours the map
- * credits, units done, words met), so the past is what happened, jumps
- * included (a placement check credits a stretch of the map in one day).
- * Days from before the snapshots are reconstructed from the day's share of
- * the activity and scaled to meet the first real snapshot.
- *
- * The future uses the credited gain per practice hour, measured over the
- * recent days (minus the days of a placement check, which is a measurement,
- * not practice). Until there is enough history to measure it, hours assume
- * one credited hour per practice hour and units fall back to lessons per
- * hour; words wait for a week of snapshots.
- */
-
 import { MIN_PACE_DAYS, PACE_WINDOW_DAYS } from "./curriculum.ts";
 
 export type TrajectoryMetric = "hours" | "units" | "words";
@@ -28,37 +8,26 @@ export const TRAJECTORY_METRICS: ReadonlyArray<{ id: TrajectoryMetric; title: st
 	{ id: "words", title: "Words", unit: "words" },
 ];
 
-/** Snapshots a words line needs before it is drawn. */
 export const MIN_WORD_SNAPSHOTS = 7;
-/** The window the credited rate is measured over, before falling back to all history. */
 const RATE_WINDOW_DAYS = 28;
-/** A measured rate needs at least this many days between its first and last snapshot... */
 const MIN_RATE_SPAN_DAYS = 7;
-/** ...and at least this many practice hours inside them. */
 const MIN_RATE_HOURS = 1;
 
 export interface TrajectoryDay {
 	day: string;
 	minutes: number;
-	/** Lessons finished that day, over all units. */
 	lessons: number;
-	/** Snapshots at the end of the day; null on days before they were kept. */
 	hours: number | null;
 	units: number | null;
 	words: number | null;
-	/** The day had a placement check: its jump is a measurement, not practice. */
 	placed?: boolean;
 }
 
 export interface TrajectoryInput {
-	/** Consecutive calendar days, oldest first, ending today. */
 	days: readonly TrajectoryDay[];
 	hoursDone: number;
-	/** Hours the target level asks for (GUIDED_HOURS). */
 	hoursTarget: number;
-	/** Units done on the whole map, so a change of target never moves the past. */
 	unitsDone: number;
-	/** Units up to the target level. */
 	unitsTotal: number;
 	wordsNow: number | null;
 	goalMinutes: number;
@@ -66,39 +35,31 @@ export interface TrajectoryInput {
 }
 
 interface TrajectoryPace {
-	/** On a day the learner studies. */
 	minutesPerDay: number;
 	daysPerWeek: number;
-	/** From the last 14 days (true) or from the saved goal (false). */
 	measured: boolean;
 }
 
 export interface TrajectoryPoint {
-	/** Days from today: negative is the past. */
 	day: number;
 	value: number;
 }
 
 export interface Trajectory {
 	metric: TrajectoryMetric;
-	/** False while there is not enough history to draw this measure. */
 	ready: boolean;
 	now: number;
 	past: TrajectoryPoint[];
 	future: TrajectoryPoint[];
-	/** Gain per calendar day at the pace. */
 	ratePerDay: number;
-	/** Gain per hour of practice: measured from the recent days, or assumed until they say. */
 	perPracticeHour: number;
 	basis: "measured" | "assumed";
 	target: number | null;
-	/** Days from today until the target, 0 when already there, null when never at this pace. */
 	daysToTarget: number | null;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** The pace of the last 14 days, or the goal's until a week of study is on record. */
 export function measuredPace(days: readonly TrajectoryDay[], goalMinutes: number, goalDays: number): TrajectoryPace {
 	const recent = days.slice(-PACE_WINDOW_DAYS);
 	const active = recent.filter((d) => d.minutes > 0);
@@ -118,28 +79,22 @@ function cumulative(days: readonly TrajectoryDay[], pick: (d: TrajectoryDay) => 
 	return days.map((d) => (c += pick(d)));
 }
 
-/** Each day's value, or the last one before it; null before the first. */
 function carryForward(values: ReadonlyArray<number | null>): Array<number | null> {
 	let last: number | null = null;
 	return values.map((v) => (last = v ?? last));
 }
 
-/** Days until `target` at `ratePerDay`: 0 when already there, null when it never gets there. */
 export function daysToReach(now: number, ratePerDay: number, target: number): number | null {
 	if (now >= target) return 0;
 	if (ratePerDay <= 0) return null;
 	return Math.ceil((target - now) / ratePerDay);
 }
 
-/** How far to draw: a little past the target, bounded; a flat pace draws a quarter. */
 export function horizonDays(daysToTarget: number | null): number {
 	if (daysToTarget === null) return 90;
 	return Math.min(730, Math.max(60, Math.ceil(daysToTarget * 1.15)));
 }
 
-/** The past: real snapshots (carried over days between them), reconstructed
- *  from the activity before the first one, or from the value now when there
- *  are none. Words are never reconstructed. */
 function buildPast(
 	days: readonly TrajectoryDay[],
 	snaps: ReadonlyArray<number | null>,
@@ -169,8 +124,6 @@ function buildPast(
 	return points;
 }
 
-/** Gain per practice hour from `from` on: the rises between the snapshots,
- *  over the minutes practiced in the same days, placement days left out. */
 function creditedRate(
 	days: readonly TrajectoryDay[],
 	snaps: ReadonlyArray<number | null>,

@@ -55,9 +55,7 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
 					const data = (await response.json()) as Partial<ActivityFeed>;
 					if (alive) setFeed({ tasks: data.tasks ?? [] });
 				}
-			} catch {
-				// Transport blip: keep the last feed.
-			}
+			} catch {}
 		})();
 		return () => {
 			alive = false;

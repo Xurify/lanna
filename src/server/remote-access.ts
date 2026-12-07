@@ -1,39 +1,14 @@
-/**
- * Remote access (E21, 2026-11-01): who may open Lanna from another
- * device. OFF by default, and then nothing changes: the server answers this
- * computer only, as it always has.
- *
- * ON, for Tailscale Serve: Serve connects from this computer, so the server
- * keeps listening on 127.0.0.1 in both states and nothing binds to the LAN.
- * A request that names only this computer and came through no proxy gets the
- * same answer as with the switch off: the browser on the PC, the packaged
- * window and the dev server pass. A request that came through the proxy (a
- * phone over Serve) must carry a paired device's cookie, or the packaged
- * window's secret, which a phone never has. Only the pairing page, its one POST
- * and the static assets are public.
- * A request is proxied when it carries a Tailscale identity header, Forwarded or
- * X-Real-IP, or names a tailnet host in Host or X-Forwarded-Host. Such a header
- * only makes a request stricter, never looser. Serve's identity headers are not
- * proof of access by themselves: Funnel and tagged-device traffic may arrive
- * without them, so the tailnet name catches them. A Serve that rewrote Host to
- * loopback and sent no identity header would look like this computer (see
- * docs/research/remote-access.md).
- *
- * Pure: no file and no clock here. The store (remote-access-store.ts) keeps
- * the file and the codes; the proxy and the routes call these rules.
- */
+// Tailscale Serve connects from the same computer it runs on.
+// Serve's identity headers do not prove access alone: Funnel and tagged-device traffic may arrive without them.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { loopbackHost } from "./desktop-access.ts";
 
 export const DEVICE_COOKIE = "lanna_device";
-/** A paired device stays signed in this long, unless it is revoked first. */
 export const DEVICE_SESSION_DAYS = 180;
-/** A pairing code works this long, and for this many wrong tries. */
 export const PAIRING_CODE_MINUTES = 5;
 export const PAIRING_MAX_FAILURES = 5;
 export const PAIRING_CODE_DIGITS = 6;
 
-/** `desktop:dev` listens here; the fallback when no port is known. */
 const DEFAULT_PORT = 3010;
 
 const REMOTE_OFF_MESSAGE = "Remote access is off. Turn it on in Settings → Devices, on this computer.";
@@ -50,14 +25,8 @@ const WEB_ACCESS_OFF =
 	"Web access is off. Turn it on in Settings → Devices, or run npm run web:password on the server.";
 const CROSS_ORIGIN = "This request did not come from Lanna’s own page.";
 
-/**
- * Headers that only a proxy sends. The x-forwarded-* family is deliberately not
- * here: Next sets all four on every request the app sees (its base server fills
- * each one that is missing), so they prove nothing. addressedBy reads the host
- * names instead. Tailscale's identity headers come only with tailnet traffic,
- * so their absence proves nothing either; their presence refuses when remote
- * access is off.
- */
+// Next.js sets all four x-forwarded-* headers on every request, filling in any that are missing.
+// Tailscale identity headers come only with tailnet traffic.
 const PROXY_HEADERS = [
 	"forwarded",
 	"x-real-ip",
@@ -77,13 +46,9 @@ export type AccessInput = {
 	method: string;
 	host: string | null;
 	headers: Headers;
-	/** The owner's switch (access.json). */
 	enabled: boolean;
-	/** The packaged desktop window: its per-launch secret matched. */
 	desktopWindow: boolean;
-	/** The pre-remote desktop check (desktopAPIAuthorized): with LANNA_DESKTOP_SERVER=1 the API needs the secret. */
 	desktopApiOk: boolean;
-	/** A live, unexpired paired-device session was presented. */
 	paired: boolean;
 	publicMode?: PublicMode | null;
 };
@@ -94,16 +59,11 @@ type AccessDecision =
 	| { action: "pair" }
 	| { action: "login" };
 
-/** Whether a request came through a reverse proxy (Tailscale Serve, a tunnel, anything). */
 function proxied(headers: Headers): boolean {
 	return PROXY_HEADERS.some((name) => headers.has(name));
 }
 
-/**
- * Every name the request was addressed by: its Host, and the original Host when
- * Next's router passed it on (x-forwarded-host). The app worker sees the router's
- * own Host, so the original name has to be read from that header, and both must pass.
- */
+// Next's router passes the original Host in x-forwarded-host; the app worker sees the router's own Host.
 function addressedBy(input: Pick<AccessInput, "host" | "headers">): (string | null)[] {
 	const original = input.headers.get("x-forwarded-host");
 	return original ? [input.host, original] : [input.host];
@@ -113,7 +73,6 @@ export function fromThisComputer(headers: Headers, host: string | null): boolean
 	return !proxied(headers) && addressedBy({ host, headers }).every((name) => loopbackHost(name));
 }
 
-/** A MagicDNS name of a tailnet: `<machine>.<tailnet>.ts.net`, with or without a port. */
 export function tailnetHost(host: string | null): boolean {
 	if (!host) return false;
 	const name = (host.startsWith("[") ? host.slice(0, host.indexOf("]") + 1) : (host.split(":")[0] ?? "")).toLowerCase();
@@ -130,7 +89,6 @@ function staticPath(pathname: string): boolean {
 	);
 }
 
-/** Public while remote access is on: the pairing page, the one request that pairs, and static assets. */
 export function publicPath(pathname: string, method: string): boolean {
 	if (pathname === "/pair") return method === "GET" || method === "HEAD";
 	if (pathname === "/api/access/pair") return method === "POST";
@@ -147,7 +105,8 @@ export function validPublicHost(host: string): boolean {
 	return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host);
 }
 
-/** Next 16 does not hand the TCP peer to proxy.ts, and every x-forwarded-* header is either filled in by Next or sent by the client, so only a secret the reverse proxy adds can prove a request came through it. */
+// Next 16 does not pass the TCP peer to proxy.ts.
+// x-forwarded-* headers are either set by Next or sent by the client, so they prove nothing.
 export function publicModeFrom(
 	headers: Headers,
 	env: Record<string, string | undefined> = process.env,
@@ -172,7 +131,7 @@ function changesState(method: string): boolean {
 	return method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
 }
 
-/** nginx sends the upstream's own name (127.0.0.1:3010) as Host unless told otherwise, which would look like this computer, so no request at the public address is treated as local. */
+// nginx sends the upstream's own name (127.0.0.1:3010) as Host unless told otherwise.
 function decidePublic(input: AccessInput, mode: PublicMode): AccessDecision {
 	if (!validPublicHost(mode.host) || !mode.secretConfigured)
 		return { action: "refuse", message: PUBLIC_NOT_CONFIGURED };
@@ -194,30 +153,13 @@ export function safeNext(path: string | null | undefined): string {
 	return path;
 }
 
-/** nginx's $proxy_add_x_forwarded_for appends the peer to whatever X-Forwarded-For the client sent, so only the last entry is the proxy's. */
+// nginx's $proxy_add_x_forwarded_for appends the peer to whatever X-Forwarded-For the client sent,
+// so only the last entry is the proxy's.
 export function clientAddress(headers: Headers): string {
 	const last = (headers.get("x-forwarded-for") ?? "").split(",").pop()?.trim() ?? "";
 	return last ? last.slice(0, 64) : "unknown";
 }
 
-/**
- * The one decision for every page and API request.
- *
- * With public mode on, a request that carries the public proxy's secret came
- * in from the internet and takes the public rules whatever Host it names: the
- * client sets Host, so a tailnet name in it does not make it a tailnet request.
- *
- * This computer's own request (no proxy marked it, and every name it was
- * addressed by is loopback) gets the same answer with the switch on or off:
- * pages pass, and the API passes when the desktop check does. Nothing asks
- * this computer's browser for a code (E21, 2026-11-01).
- *
- * Any other request came through a proxy or names a tailnet host. OFF: a request
- * a proxy marked is refused (Serve running while the switch is off must not let
- * anyone in), and so is any other name. ON: every name must be this computer or
- * a tailnet name. Then the desktop window, the public pairing and static paths,
- * or a paired device passes; everything else is sent to pairing.
- */
 export function decideAccess(input: AccessInput): AccessDecision {
 	const api = input.pathname === "/api" || input.pathname.startsWith("/api/");
 	const names = addressedBy(input);
@@ -241,7 +183,6 @@ export function decideAccess(input: AccessInput): AccessDecision {
 	return { action: "pair" };
 }
 
-/** The value of one cookie from a Cookie header, or null. */
 export function readCookie(headers: Headers, name: string): string | null {
 	const raw = headers.get("cookie");
 	if (!raw) return null;
@@ -253,29 +194,24 @@ export function readCookie(headers: Headers, name: string): string | null {
 	return null;
 }
 
-/** A base for a request URL that is not absolute: the dev router can pass a bare path, and `new URL(path)` would throw. */
 const URL_BASE = "http://127.0.0.1";
 
-/** Served over HTTPS, either directly or through a proxy that says so. */
 export function secureRequest(url: string, headers: Headers): boolean {
 	return new URL(url, URL_BASE).protocol === "https:" || headers.get("x-forwarded-proto") === "https";
 }
 
-/** The Set-Cookie line that signs a device in. HttpOnly, so page scripts never read it. */
 export function deviceCookie(token: string, secure: boolean): string {
 	const attributes = ["Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${DEVICE_SESSION_DAYS * 86_400}`];
 	if (secure) attributes.push("Secure");
 	return [`${DEVICE_COOKIE}=${token}`, ...attributes].join("; ");
 }
 
-/** The Set-Cookie line that clears the device cookie. */
 export function clearDeviceCookie(secure: boolean): string {
 	const attributes = ["Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
 	if (secure) attributes.push("Secure");
 	return [`${DEVICE_COOKIE}=`, ...attributes].join("; ");
 }
 
-/** Tokens and codes are stored as SHA-256 digests, never as the value itself. */
 export function hashSecret(value: string): string {
 	return createHash("sha256").update(value).digest("hex");
 }
@@ -286,20 +222,17 @@ export function sameHash(a: string, b: string): boolean {
 	return x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** A typed pairing code: digits only, spaces and dashes ignored. Null when it is not a code. */
 export function normalizeCode(input: unknown): string | null {
 	if (typeof input !== "string") return null;
 	const digits = input.replace(/[\s-]/g, "");
 	return new RegExp(`^\\d{${PAIRING_CODE_DIGITS}}$`).test(digits) ? digits : null;
 }
 
-/** `482913` → `482 913`, for reading aloud and for the Settings display. */
 export function formatCode(code: string): string {
 	const half = Math.floor(code.length / 2);
 	return `${code.slice(0, half)} ${code.slice(half)}`;
 }
 
-/** A readable default name for a device, from its browser's user agent. The owner can rename it on the pairing page. */
 export function deviceNameFromAgent(agent: string | null): string {
 	const ua = agent ?? "";
 	if (/iPad/.test(ua)) return "iPad";
@@ -311,7 +244,6 @@ export function deviceNameFromAgent(agent: string | null): string {
 	return "Browser";
 }
 
-/** A name the owner typed: no control characters, 40 characters at most. */
 export function cleanDeviceName(input: unknown, fallback: string): string {
 	if (typeof input !== "string") return fallback;
 	const name = input
@@ -321,7 +253,6 @@ export function cleanDeviceName(input: unknown, fallback: string): string {
 	return name || fallback;
 }
 
-/** The port the app is listening on, for the `tailscale serve` command: the one the request came in on, else PORT, else 3010. */
 export function listeningPort(url: string, env: Record<string, string | undefined> = process.env): number {
 	return Number(new URL(url, URL_BASE).port) || Number(env.PORT) || DEFAULT_PORT;
 }

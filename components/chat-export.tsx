@@ -135,7 +135,7 @@ export function ChatExportMenu({ chatId, title, messages, nativeMessages, plain 
 	const print = (e: React.MouseEvent) => {
 		blurAfterPointerClick(e);
 		setOpen(false);
-		// The print dialog blocks painting, so let the menu close first.
+		// window.print() blocks painting while the print dialog is open.
 		setTimeout(() => window.print(), 100);
 	};
 

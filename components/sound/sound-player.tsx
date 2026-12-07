@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * Zvuk, the sound step (phase 7, src/core/sounds.ts): a listening check on
- * the two twins, then shadowing. Each line plays, the learner has the gap
- * the tutorial asks for (SHADOW_GAP_MS), then speaks the line; the recording
- * goes through the same speech-to-text and clarity score a Speak line uses,
- * so nothing here needs an Azure key. A line is clear at the Speak bar
- * (PRON_CLEAR); three tries, then it is left as not yet. A finished round
- * is saved to its path unit (POST /api/sound).
- */
-
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -126,10 +116,8 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 	}, [saveFailed, saveRefused]);
 
 	const recorder = useRef<Recorder | null>(null);
-	/** Bumped on every step, so a late timer or recording never writes into a later one. */
 	const run = useRef(0);
 
-	// The order is drawn after mount, so the server and the first paint agree.
 	useEffect(() => {
 		setOrder(listenOrder(sound));
 		setMicOk(micSupported());
@@ -217,8 +205,6 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 		return () => window.removeEventListener("keydown", onKey);
 	});
 
-	// ── Listening check ────────────────────────────────────────────────
-
 	function pick(sk: string) {
 		if (chosen || !order) return;
 		setChosen(sk);
@@ -238,8 +224,6 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 		setItem(item + 1);
 	}
 
-	// ── Shadowing ──────────────────────────────────────────────────────
-
 	async function listenLine(index: number) {
 		const id = ++run.current;
 		setStage("playing");
@@ -252,7 +236,6 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 		setStage("gap");
 		await delay(SHADOW_GAP_MS);
 		if (id !== run.current) return;
-		// Without a microphone there is nothing to score: the learner says it aloud and presses Next.
 		if (!micOk) {
 			setStage("ready");
 			setAloudOnly(true);
@@ -354,7 +337,6 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 	}
 
 	function nextLine() {
-		// Clear leaves the line clear; any other scored try leaves it not yet (the learner chose to move on, or had no tries left); nothing scored is unscored.
 		if (scoreIsClear()) advance("clear");
 		else if (score) advance("not-yet");
 		else advance("unscored");
@@ -389,8 +371,6 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 		setSttMissing(false);
 		setStage("ready");
 	}
-
-	// ── Views ──────────────────────────────────────────────────────────
 
 	const progress =
 		phase === "listen"

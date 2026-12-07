@@ -1,14 +1,3 @@
-/**
- * The spending report (Xurify, 2026-10-28: "are you keeping track of how
- * much everything has cost? Where can I view that myself?") — behind
- * GET /api/usage and Settings → Spending. Every number is folded at read
- * time from what is already on disk: each chat's `turns` log (one entry
- * per model turn, with the model), the sub-agent jobs, the story episodes written for the
- * Read task (each carries its own usage), and the audio library's index.
- * Nothing is estimated from elsewhere; a turn whose model has no price in
- * the catalog counts as unpriced and is shown as such.
- */
-
 import { listPastJobs } from "../store/jobs.ts";
 import fs from "node:fs";
 import path from "node:path";
@@ -32,7 +21,6 @@ function monthOf(iso: string): string {
 	return iso.slice(0, 7);
 }
 
-/** Why?, Talk, Story or Practice, read off the first user message; a course is "learn". */
 export function sessionMode(chat: Pick<ChatRecord, "kind" | "messages" | "title">): SessionMode {
 	if (chat.kind !== "practice" && chat.kind !== "chat") return "learn";
 	const first = chat.messages.find((m) => m.role === "user");
@@ -234,7 +222,6 @@ function buildUsageReport(
 		m.usd += (s.costUsd ?? 0) + s.jobsUsd;
 		byModeMap.set(s.mode, m);
 	}
-	// Story episodes (the Read task): one generation each, priced like a turn.
 	let storiesUsd = 0;
 	let storiesUnpriced = 0;
 	const storyIndex = storyStore.list();
@@ -247,7 +234,6 @@ function buildUsageReport(
 			addMonth(s.createdAt, usd);
 		}
 	}
-	// Spoken scenes (the Speak task): a few short calls each, priced like turns.
 	let speakUsd = 0;
 	let speakUnpriced = 0;
 	const speakIndex = speakStore.list();
@@ -260,9 +246,6 @@ function buildUsageReport(
 			addMonth(e.startedAt, usd);
 		}
 	}
-	// Videos prepared for the Watch task: the translation and the questions,
-	// then what was asked of a video once kept: its study sections and its
-	// briefing (Get ready).
 	let videosUsd = 0;
 	let videosUnpriced = 0;
 	const videoIndex = videoStore.list();
@@ -283,7 +266,6 @@ function buildUsageReport(
 			addMonth(r.createdAt, usd);
 		}
 	}
-	// Placement checks: the judged answers and the Socratic stage.
 	let placementUsd = 0;
 	let placementUnpriced = 0;
 	const placementIndex = placementStore.list();

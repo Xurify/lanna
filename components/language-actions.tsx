@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Switching, removing and adding target languages, shared by the sidebar's
- * language menu and Settings → Learning, so both ask the same questions and
- * restart the same way (components/switch-language.ts).
- */
-
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -43,12 +37,10 @@ export function useLanguageActions({
 	onChanged: (next?: ProfileInfo) => void;
 }) {
 	const [removing, setRemoving] = useState<ProfileEntry | null>(null);
-	// The language the Add dialog opens on, or true for none.
 	const [adding, setAdding] = useState<string | boolean>(false);
 	const [note, setNote] = useState<string | null>(null);
 	const [switching, setSwitching] = useState<string | null>(null);
 
-	/** Pick a language: it runs at once and the page loads again in it. */
 	const choose = async (id: string) => {
 		if (!profile || id === profile.active || switching) return;
 		const entry = profile.profiles.find((p) => p.id === id);
@@ -90,7 +82,6 @@ export function useLanguageActions({
 
 	return {
 		choose: (id: string) => void choose(id),
-		/** The language being switched to while the page reloads. */
 		switching,
 		askRemove: (entry: ProfileEntry) => {
 			setNote(null);
@@ -182,7 +173,6 @@ function ConfirmDialog({
 	useEffect(() => {
 		const previous = document.activeElement as HTMLElement | null;
 		confirmRef.current?.focus();
-		// Capture phase: the Settings dialog under this one closes on Escape too, and one Escape should close only this.
 		const onKey = (event: KeyboardEvent) => {
 			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
 			event.preventDefault();

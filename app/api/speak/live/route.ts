@@ -1,10 +1,3 @@
-/**
- * GET /api/speak/live — whether a live talk can start here, the scenes and
- * islands to pick from, and the last few talks.
- * POST /api/speak/live {kind, ref, provider} — a short-lived call credential
- * for the chosen engine, and what the browser needs to open it. The key stays
- * on this side.
- */
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import { livePage, liveStart } from "@/src/server/speak-live";
 import { LIVE_PROVIDERS, type LiveProviderId } from "@/src/core";

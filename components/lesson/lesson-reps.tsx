@@ -30,11 +30,6 @@ import {
 } from "@/src/core";
 import { TaskGrid, type Rep, kindLabel, REP_FORM } from "./lesson-shared";
 
-/** From the practiced stage on, a type or choose rep hides the English
- *  until the answer: the Slovak sentence has to be parsed to know the
- *  form (parsing at speed is the gap the lessons found), and the
- *  dictionary-form chip is cue enough. A relearn rep and a new unit keep
- *  it (docs/research/desirable-difficulties.md). */
 export function hidesMeaning(stage: LessonPlan["stage"], item: LessonItem): boolean {
 	if (!stage || stage === "new") return false;
 	if (item.again) return false;
@@ -42,19 +37,13 @@ export function hidesMeaning(stage: LessonPlan["stage"], item: LessonItem): bool
 }
 
 function hintFor(item: LessonItem): string {
-	// A vocabulary rep blanks the word itself, so its hint is the meaning;
-	// a grammar rep shows the dictionary form (core/lesson.ts decides).
 	return item.hint ?? item.lemma;
 }
 
-/** The cue under the sentence, labeled so it never reads as a stray word:
- *  "means" for a vocabulary rep (the English), "base form" for a grammar
- *  rep (the dictionary form to inflect). */
 function HintChip({ item, pictured }: { item: LessonItem; pictured: boolean }) {
 	const lang = useActiveLanguage();
 	const pairs = unitInfo(item.unit).kind === "pairs";
 	const meaning = (unitInfo(item.unit).kind === "words" || pairs) && !!item.hint;
-	// On a meaning rep the word's meaning would answer the question.
 	const answers = meaning && !pairs && item.kind === "meaning";
 	return (
 		<>
@@ -85,10 +74,8 @@ const PLAY_SLOW =
 	"lanna-press flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-card text-ink-3 shadow-[0_0_0_1px_var(--q-line-2)] hover:bg-well hover:text-ink-2";
 const PLAY_SMALL =
 	"lanna-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-teal-wash text-teal-2 hover:bg-[var(--q-teal-line)]";
-/** The target form in a sentence that is read, not blanked (a meaning rep, a twin). */
 const MARKED =
 	"bg-transparent px-0.5 font-semibold text-teal-2 underline decoration-teal decoration-2 underline-offset-[6px]";
-/** The slot the answer sits in: the mockup's `.q-slot`, sized to the 44px sentence. */
 const SLOT = "inline-flex h-12 items-center align-baseline sm:h-[58px]";
 
 export function RepView({
@@ -221,12 +208,6 @@ function shownPicture(item: LessonItem): WordPicture | undefined {
 	return pictureFor(item.unit, item.lemma, item.translation);
 }
 
-/** After a first miss: the smallest cue and one more try. The trigger word
- *  (the preposition that decides the case) when there is one, else which
- *  form is wanted in plain words; never the rule, never the bridge — those
- *  come with the answer after the second miss. A graded hint keeps the
- *  retry a retrieval, not a reading (Aleven & Koedinger 2002; docs/
- *  research/desirable-difficulties.md). A missed choice retries typed. */
 function HintPanel({
 	item,
 	miss,
@@ -320,8 +301,6 @@ function HintPanel({
 						: it decides the form.
 					</p>
 				) : item.form && !vocabulary ? (
-					// A pairs rep is typed as the twin's dictionary form (what the
-					// options showed), not the inflected form the sentence has.
 					<p className="text-foreground">Wanted: {pairs ? item.answer : item.form}.</p>
 				) : (
 					<p className="text-foreground">
@@ -374,17 +353,10 @@ function ClozeRep({
 	const lang = useActiveLanguage();
 	const [given, setGiven] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
-	// A missed choice retries typed: recognition failed, so the second try
-	// is production (recall beats recognition; a second pick from three
-	// would be a guess).
 	const retypes = item.kind === "choose" && miss !== null;
 	const typed = item.kind === "type" || item.kind === "listen" || retypes;
 	const listen = item.kind === "listen";
-	// A meaning rep is input: the whole sentence, spoken as it appears, the
-	// target form marked, and three meanings to choose from.
 	const meaning = item.kind === "meaning";
-	// A pairs rep (Dvojičky): the sentence shows the twin's real form, and
-	// the choice between the pair's two lemmas is the question.
 	const pairsRep = unitInfo(item.unit).kind === "pairs";
 	const target = pairsRep ? (item.form ?? item.answer) : item.answer;
 
@@ -395,8 +367,6 @@ function ClozeRep({
 
 	useEffect(() => onReady(given.trim().length > 0), [given, onReady]);
 
-	// The retry: select the wrong answer so typing replaces it; a missed
-	// choice starts an empty field.
 	useEffect(() => {
 		if (miss === null || !typed) return;
 		inputRef.current?.focus();
@@ -408,12 +378,9 @@ function ClozeRep({
 		onGrade(given, listen ? gradeListen(item, given, tag) : compareAnswer(item.answer, given, tag, item.alternatives));
 	};
 
-	/** An option's verdict: a form against the answer, a meaning against
-	 *  the translation. */
 	const judge = (o: string): RepVerdict =>
 		meaning ? (o === item.translation ? "exact" : "wrong") : compareAnswer(item.answer, o, tag, item.alternatives);
 
-	// 1–4 pick an option (not during a typed retry).
 	useEffect(() => {
 		if ((item.kind !== "choose" && !meaning) || locked || retypes) return;
 		const onKey = (e: KeyboardEvent) => {
@@ -429,14 +396,11 @@ function ClozeRep({
 		return () => window.removeEventListener("keydown", onKey);
 	});
 
-	// The filled-in word is the right form, so it reads as right (green) even
-	// after a miss; the bar below says what was wrong.
 	const verdictInk = result
 		? result.verdict === "accents"
 			? "text-ink-2 underline decoration-ink-3 decoration-2 underline-offset-[8px]"
 			: "text-teal-2 underline decoration-teal decoration-2 underline-offset-[8px]"
 		: "";
-	// During the retry the trigger word is underlined: noticing it is the skill.
 	const triggerAt = miss !== null && item.trigger ? item.before.trimEnd().lastIndexOf(" ") + 1 : -1;
 	const beforeText =
 		triggerAt >= 0 &&
@@ -475,7 +439,6 @@ function ClozeRep({
 		/>
 	);
 
-	// Listening before the answer: nothing to read, only to hear and type.
 	if (listen && !locked) {
 		return (
 			<form id={REP_FORM} onSubmit={(e) => (e.preventDefault(), submit())}>
@@ -538,17 +501,12 @@ function ClozeRep({
 					>
 						{beforeText}
 						{meaning ? (
-							// Input: the form is there to be met, not produced — marked, never blanked.
 							<mark className={MARKED}>{item.answer}</mark>
 						) : locked ? (
 							<span className={cn("lanna-pop", SLOT, verdictInk)}>{pairsRep ? target : item.answer}</span>
 						) : pairsRep && !typed ? (
-							// Dvojičky: the twin's form is the evidence, so it stays marked
-							// and the choice between the two lemmas is the question.
 							<mark className={MARKED}>{target}</mark>
 						) : typed ? (
-							// Grows with what is typed (a hidden twin sizes it), so a long
-							// answer is never clipped.
 							<span
 								className="relative mx-1 inline-block max-w-full align-baseline"
 								style={{ minWidth: `${Math.max(4, item.answer.length + 2)}ch` }}
@@ -628,10 +586,6 @@ function ClozeRep({
 	);
 }
 
-/** A form-reading task (aspect chapters, src/core/aspect-tasks.ts). A grid
- *  shows its forms and asks which cell holds one; a cue shows the sentence and
- *  asks which word decided its form. Both are a choice, never typed and never
- *  retried; the answer and the Why? panel follow the choice. */
 function TaskRep({
 	item,
 	locked,
@@ -719,7 +673,6 @@ function BuildRep({
 	onGrade: (given: string, verdict: RepVerdict) => void;
 	onReady: (ready: boolean) => void;
 }) {
-	// Bank entries by position (words can repeat in a sentence).
 	const [picked, setPicked] = useState<number[]>([]);
 	const bank = item.bank ?? [];
 	const tokens = item.tokens ?? [];
@@ -757,8 +710,6 @@ function BuildRep({
 			>
 				“{item.translation}”
 			</p>
-			{/* After the answer: the sentence as one line, with a replay button
-			    (it also plays on its own when the answer lands). */}
 			{locked && (
 				<div className="lanna-pop mt-6 flex items-center gap-3" data-testid="build-sentence">
 					<button

@@ -5,26 +5,18 @@ import { HeadphonesIcon, MonitorPlayIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isDownloadedMediaId, isSpotifyId } from "@/src/core";
 
-/** YouTube's sizes of a thumbnail, best first. `maxresdefault` is 1280×720 and
- *  only exists for videos uploaded in HD; `sddefault` (640×480) and
- *  `hqdefault` (480×360) are 4:3 with black bars above and below the 16:9
- *  picture, which `object-cover` in a 16:9 box crops away exactly. */
+// YouTube's maxresdefault thumbnail is 1280×720 and exists only for videos uploaded in HD.
+// sddefault (640×480) and hqdefault (480×360) are 4:3, with black bars above and below a 16:9 picture.
 const SIZES = ["maxresdefault", "sddefault", "hqdefault"] as const;
 
-/** YouTube answers a size a video does not have with a 120×90 grey stand-in
- *  (status 404, but a picture, so the browser reports it as loaded). */
+// YouTube answers a thumbnail size a video does not have with a 120×90 grey stand-in.
+// The stand-in has status 404, but it is a picture, so the browser reports it as loaded.
 const STAND_IN_WIDTH = 120;
 
-/** A video's YouTube thumbnail in a 16:9 box that fills its parent's width, so
- *  a row or a card does not move when the image arrives. Loaded from YouTube's
- *  image host in the browser. It steps down through the sizes when one is
- *  missing, fades in when it has loaded, and shows the icon when YouTube has
- *  none at all. */
 export function Poster({ id, watched = false, className }: { id: string; watched?: boolean; className?: string }) {
 	const spotify = isSpotifyId(id);
 	const downloaded = isDownloadedMediaId(id);
 	const [at, setAt] = useState({ id, size: 0, loaded: false });
-	// The same card showing another video starts from the best size again.
 	const size = at.id === id ? at.size : 0;
 	const loaded = at.id === id && at.loaded;
 	const maxSteps = downloaded ? 1 : SIZES.length;
@@ -34,7 +26,7 @@ export function Poster({ id, watched = false, className }: { id: string; watched
 		el.naturalWidth === 0 || (!downloaded && el.naturalWidth <= STAND_IN_WIDTH)
 			? next()
 			: setAt({ id, size, loaded: true });
-	// A picture that finished (or failed) before the page was interactive fired its events to nobody.
+	// An image can finish loading before its load listener is attached, so its complete flag is checked.
 	useEffect(() => {
 		if (img.current?.complete && !loaded) settle(img.current);
 	}, [id, size]);
@@ -59,7 +51,7 @@ export function Poster({ id, watched = false, className }: { id: string; watched
 					)}
 				</span>
 			) : (
-				// next/image would need YouTube's image host allowed in its config; the plain image needs no setup.
+				// next/image needs remote image hosts listed in next.config; a plain img does not.
 				// eslint-disable-next-line @next/next/no-img-element
 				<img
 					ref={img}

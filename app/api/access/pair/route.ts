@@ -1,8 +1,3 @@
-/**
- * POST /api/access/pair: the device side of pairing (E21). While remote access
- * is on, this is one of the few requests an unpaired phone may make. A right
- * code signs the device in for 180 days; the cookie is HttpOnly.
- */
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import {
 	cleanDeviceName,

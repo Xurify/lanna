@@ -1,12 +1,3 @@
-/**
- * Saved Phrases and Word Bank — pure models and calculations.
- *
- * Supports:
- * - Bookmarked / saved phrases from stories, scenes, lessons, and custom inputs.
- * - Favorited words with one-tap toggle across the app.
- * - Lingvist-style memory retention calculations based on FSRS stability and repetition history.
- */
-
 export interface SavedPhrase {
 	id: string;
 	text: string;
@@ -29,9 +20,7 @@ export interface WordBankItem {
 	rank?: number;
 	cat?: string;
 	state: WordLearningState;
-	/** Stability in days from FSRS (0 if unreviewed). */
 	stability: number;
-	/** Estimated retention percentage (0 - 100%). Lingvist-style mastery gauge. */
 	retention: number;
 	reps: number;
 	lapses: number;
@@ -41,7 +30,6 @@ export interface WordBankItem {
 	favorite: boolean;
 	known: boolean;
 	inDeck: boolean;
-	/** Set only while searching: how the word matched (see word-search.ts). */
 	match?: { kind: "start" | "contains" | "form" | "meaning" | "example"; span?: [number, number]; via?: string };
 }
 
@@ -56,11 +44,6 @@ export interface WordBankSummary {
 	averageRetention: number;
 }
 
-/**
- * A 0–100 score for how well a card is held, from its FSRS stability and its
- * repetition and lapse history. It is the app's own heuristic, not a measured
- * probability of recall, and it is not a vocabulary size.
- */
 export function calculateRetention(card?: {
 	state: "new" | "learning" | "review";
 	reps?: number;
@@ -86,7 +69,6 @@ export function calculateRetention(card?: {
 	return score;
 }
 
-/** "mastered" means a card that has been answered at least once and scores 80 or more. The Words list counts it as Known, next to the words the learner marked. */
 export function classifyWordState(card?: {
 	state: "new" | "learning" | "review";
 	reps?: number;

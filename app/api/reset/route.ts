@@ -1,14 +1,8 @@
-/**
- * POST /api/reset {confirm: "RESET"} — start over on the active language
- * profile. The data folder is moved to data/backups/, not deleted.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import { dataLocations, resetProfileData } from "@/src/server/reset";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/reset — where the data and the backups are. */
 export const GET = apiRoute(async function GET() {
 	return Response.json(dataLocations());
 });

@@ -1,31 +1,3 @@
-/**
- * Russian rules a program can check for certain (2026-12-07).
- *
- * The same contract as the Slovak checker (core/slovak-check.ts): each rule
- * here has one right answer and needs no judgment, so a hit is evidence the
- * tutor can quote. No hit proves nothing. Every word list is closed, and a
- * rule fires only on the forms it names, so a correct sentence stays clean
- * (tests run every shipped Russian story sentence through it).
- *
- *   жи/ши, ча/ща, чу/щу      no ы after ж ш ч щ, no я/ю after ч щ
- *   г к х + и                no ы after г к х
- *   one script per word      no Latin look-alike letter inside a Cyrillic word
- *   -ся / -сь                -ся after a consonant, -сь after a vowel
- *   -тся / -ться             infinitive after хочу, могу, надо, буду; -тся after он, она
- *   со мной, ко мне, обо мне the preposition takes a vowel before these words
- *   prepositions and case    у меня, для тебя, с ним, к нему: the case the preposition governs
- *   у него, к ней            н- on a third-person pronoun after a preposition
- *   живу в Москве            a verb of being somewhere takes в + prepositional
- *   на улице                 улица and остановка take на
- *   к маме                   к takes the dative
- *   у мамы, с мамой          person nouns after one-case prepositions
- *   вижу брата, вижу маму    the accusative object (animate masculine = genitive)
- *   мой брат, моя мама       possessive and noun agree in gender
- *   не знаю                  не is written apart from a verb
- *   потому что, чтобы        spelling of the two conjunctions
- *   буду + imperfective      no perfective infinitive after буду or начал
- */
-
 interface RussianIssue {
 	rule:
 		| "hushing-spelling"
@@ -47,11 +19,8 @@ interface RussianIssue {
 		| "chtoby"
 		| "budu-perfective"
 		| "phase-perfective";
-	/** The text as written. */
 	found: string;
-	/** What standard Russian writes instead, when there is one answer. */
 	fix?: string;
-	/** One plain sentence for the tutor. */
 	why: string;
 }
 
@@ -73,8 +42,6 @@ function capitalized(word: string, like: string): string {
 		? word[0]!.toLocaleUpperCase("ru") + word.slice(1)
 		: word;
 }
-
-// ─── Spelling ───────────────────────────────────────────────────────────────
 
 const HUSHING = /[жшчщ]ы|[чщ][яю]/u;
 const HUSHING_FIX: Record<string, string> = { ы: "и", я: "а", ю: "у" };
@@ -106,8 +73,6 @@ const LATIN_TO_CYRILLIC: Record<string, string> = {
 	ó: "о",
 	ý: "у",
 };
-
-// ─── Reflexive endings ──────────────────────────────────────────────────────
 
 const PAST_REFLEXIVE_AFTER_VOWEL = /л([аои])ся$/u;
 const PRESENT_REFLEXIVE_AFTER_VOWEL = /([аея])юся$/u;
@@ -169,8 +134,6 @@ const INFINITIVE_AFTER = new Set([
 ]);
 const THIRD_PERSON_SUBJECT = new Set(["он", "она", "оно", "кто"]);
 const DATIVE_PRONOUN = new Set(["мне", "тебе", "ему", "ей", "нам", "вам", "им", "себе"]);
-
-// ─── Prepositions ───────────────────────────────────────────────────────────
 
 const VOCALIZED_BEFORE: Record<string, { full: string; words: ReadonlySet<string> }> = {
 	с: { full: "со", words: new Set(["мной", "мною", "всем", "всеми", "всей", "всех", "всего", "всё", "все"]) },
@@ -263,7 +226,6 @@ for (const [variant, form] of [
 	CASES_OF_FORM.set(variant, CASES_OF_FORM.get(form)!);
 }
 
-/** The cases each preposition governs, the one assumed for a fix first. */
 const PREPOSITION_CASES: Record<string, readonly Case[]> = {
 	у: ["genitive"],
 	без: ["genitive"],
@@ -319,7 +281,6 @@ const N_PRONOUN: Record<string, string> = {
 	ее: "неё",
 };
 
-/** его, её and их are also possessives, which can stand alone after с (сравнить с его). */
 const POSSESSIVE_PRONOUN = new Set(["его", "её", "ее", "их"]);
 const N_BEFORE_POSSESSIVE = new Set(["у", "к", "от", "для", "без", "до", "из", "около"]);
 
@@ -376,8 +337,6 @@ const STATIC_VERBS = new Set([
 	"отдыхала",
 	"отдыхали",
 ]);
-/** Nouns whose prepositional after в ends in -у (the second locative), and
- *  accusatives of time, measure and manner that stay -у after в. */
 const V_PLUS_U_IS_RIGHT = new Set([
 	"саду",
 	"лесу",
@@ -457,9 +416,6 @@ const NA_PLACES: Record<string, string> = {
 	остановку: "на остановку",
 };
 
-// ─── Nouns the rules know ───────────────────────────────────────────────────
-
-/** Person nouns in the nominative that a learner puts after a preposition unchanged. */
 const PERSON_NOUNS = new Set([
 	"мама",
 	"папа",
@@ -626,8 +582,6 @@ for (const [lemma, forms] of Object.entries(DETERMINER_FORMS)) {
 DETERMINER["мое"] = { gender: "neuter", lemma: "мой" };
 DETERMINER["твое"] = { gender: "neuter", lemma: "твой" };
 DETERMINER["свое"] = { gender: "neuter", lemma: "свой" };
-
-// ─── Verbs ──────────────────────────────────────────────────────────────────
 
 const NE_VERBS = new Set(
 	"знаю знаешь знает знаем знаете знают знал знала знали хочу хочешь хочет хотим хотите хотят хотел хотела хотели могу можешь может можем можете могут мог могла могли был была было были будет буду будешь будем будете будут понимаю понимаешь понимает понимаем понял поняла поняли люблю любишь любит помню помнишь помнит умею умеешь умеет надо".split(

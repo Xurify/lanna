@@ -5,71 +5,37 @@ import { APP_IDENTITY, piEngineFor, type PiEngine } from "../models.ts";
 import { providerEventObserver } from "../provider-events.ts";
 import type { ModelRole } from "../../../config.ts";
 
-/**
- * The shared sub-agent runner: one helper every
- * background agent (researcher, visual-maker, extractor,
- * auditor) runs on — a stateless pi Agent built per call, driven to
- * completion, with the seams the job runner and the money channel need.
- *
- * Error semantics mirror the old ToolLoopAgent.generate: provider/loop
- * failures THROW (pi encodes them in the stream; this helper surfaces
- * them), and an abort throws an AbortError so every existing
- * `signal.aborted` early-return keeps working unchanged.
- */
-
 interface SubagentRunOptions {
-	/** The role whose engine (model + thinking level) this run uses. */
 	role: ModelRole;
-	/** Test seam: a scripted engine replaces the role's production one. */
 	engine?: PiEngine;
 	systemPrompt: string;
-	/** Initial transcript (continuation semantics: ends user / toolResult). */
 	messages?: AgentMessage[];
-	/** Fresh-run prompt text (mutually exclusive with a continuation). */
 	prompt?: string;
-	/** Max model calls (the old stepCountIs safety net). */
 	maxTurns: number;
-	/** Abort mid-model-call (the real-kill semantics). */
 	abortSignal?: AbortSignal;
-	/** Money channel: one call per model request. */
 	onUsage?: (usage: Usage) => void;
-	/** Activity line per tool execution (job record progress). */
 	onToolStart?: (toolName: string, args: unknown) => void;
-	/** Per completed assistant message (extraction's step log). */
 	onAssistantMessage?: (message: AssistantMessage, step: number) => void;
-	/** The assistant's text so far, on every stream update (a screen that
-	 *  shows a draft as it is written). */
 	onPartialText?: (text: string) => void;
-	/** Extra stop rule (extractor: stop after a clean submit). */
 	shouldStop?: (message: AssistantMessage, toolResults: ToolResultMessage[]) => boolean;
-	/** Debug: when set AND LANNA_PROVIDER_EVENTS=1, raw provider stream
-	 *  events append to data/debug/provider-events/<chatId>.jsonl (context
-	 *  "job:<role>"). Absent or env-off → no observer. */
 	chatId?: string;
 }
 
 interface SubagentRunResult {
-	/** The messages this run added (assistant + tool results). */
 	newMessages: AgentMessage[];
-	/** The final assistant text (the deliverable). */
 	text: string;
 }
 
 function subagentEngine(role: ModelRole, override?: PiEngine): PiEngine {
-	// BYOK (owner, 2026-09-22): no factory pins — the override is the only
-	// real path (the runner injects settings-resolved engines); a missed
-	// injection hits the honest thrower in models.ts instead of a guess.
 	return override ?? piEngineFor(role);
 }
 
 export async function runSubagent(tools: AgentTool<any, any>[], opts: SubagentRunOptions): Promise<SubagentRunResult> {
 	const engine = subagentEngine(opts.role, opts.engine);
 	let turns = 0;
-	// Debug recorder (owner, 2026-10-04): raw provider events per job run.
 	const providerEvents = opts.chatId ? providerEventObserver(opts.chatId, `job:${opts.role}`) : undefined;
 	const agent = new Agent({
 		identity: APP_IDENTITY,
-		// One unsaved conversation per invocation, stable through every turn.
 		sessionId: randomUUID(),
 		initialState: {
 			systemPrompt: opts.systemPrompt,
@@ -80,8 +46,7 @@ export async function runSubagent(tools: AgentTool<any, any>[], opts: SubagentRu
 		},
 		streamFn: engine.streamFn,
 		...(providerEvents ? { onProviderStreamEvent: providerEvents } : {}),
-		// 0.87.1: shouldStopAfterTurn → finishTurn (same call point; "end"
-		// exits before the steering poll, exactly the old boolean-true).
+		// In pi, finishTurn returning { action: "end" } exits before the steering queue is polled.
 		finishTurn: (turn) => {
 			turns++;
 			return turns >= opts.maxTurns || opts.shouldStop?.(turn.message, turn.toolResults) === true
@@ -105,8 +70,6 @@ export async function runSubagent(tools: AgentTool<any, any>[], opts: SubagentRu
 					if ((event.message as { role?: string }).role === "assistant") {
 						const m = event.message as AssistantMessage;
 						if (m.stopReason === "aborted") {
-							// The call was cancelled — no completed step, no billed
-							// usage (the abort path asserts zero steps).
 							aborted = true;
 							break;
 						}
@@ -150,9 +113,6 @@ export async function runSubagent(tools: AgentTool<any, any>[], opts: SubagentRu
 	}
 	if (errorMessage !== undefined) throw new Error(errorMessage);
 
-	// 0.87.1: drop the seeded leading SystemMessage (transcript rework —
-	// see the turn stream's settle) before slicing past the input count, or
-	// the seed displaces the slice and the last INPUT message leaks in.
 	const newMessages = agent.state.messages.filter((m) => (m as { role?: string }).role !== "system").slice(before);
 	const assistants = newMessages.filter((m) => (m as { role?: string }).role === "assistant") as AssistantMessage[];
 	const last = assistants[assistants.length - 1];

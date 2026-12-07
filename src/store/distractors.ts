@@ -1,11 +1,3 @@
-/**
- * Near-miss wrong answers — the active profile's
- * data/profiles/<language>/distractors/near-misses.jsonl: one line per Slovak
- * sentence, the English meanings the cheap model wrote that differ from the
- * right one in a single detail. Append-only; the last line for a sentence
- * wins. The only module that touches distractors/. Rule E1: paid for once.
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
@@ -18,7 +10,6 @@ export interface NearMiss {
 	near: string[];
 	model: string;
 	createdAt: string;
-	/** What writing it cost (the batch it came from, shared out by sentence). */
 	tokens?: { input: number; output: number };
 }
 
@@ -44,9 +35,7 @@ function read(): Map<string, NearMiss> {
 		try {
 			const e = JSON.parse(line) as NearMiss;
 			if (e && typeof e.sk === "string" && Array.isArray(e.near)) map.set(key(e.sk), e);
-		} catch {
-			// a torn line (crash mid-append) is skipped, never fatal
-		}
+		} catch {}
 	}
 	cache = { file, mtime: stat.mtimeMs, size: stat.size, map };
 	return map;
@@ -62,7 +51,6 @@ export const distractorStore = {
 		cache = null;
 		ensureReadmes();
 	},
-	/** Test seam. */
 	reset(): void {
 		cache = null;
 	},

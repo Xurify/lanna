@@ -18,16 +18,6 @@ import {
 import { PenRule, PenUnderline } from "@/components/lesson/ink";
 import { belongsToLayoutAccent, referencePageUrl, unitInfo, type LessonPlan } from "@/src/core";
 
-/**
- * The learn-first intro: a click-through case sketch before the first rep.
- * Each stage says what the preposition means, draws it, shows one real
- * sentence with its translation and only its ending lit, then the same word
- * before and after (dictionary form, form after the cue) and one plain line on
- * why. A last step sums up the rule and links the case page on slovak.wiki.
- * Nothing here is graded and no first try is counted. Units without a sketch
- * skip the intro and open on rep 1.
- */
-
 export function LessonIntro({ plan, onStart }: { plan: LessonPlan; onStart: () => void }) {
 	const stages = sketchStages(plan.unit);
 	const summary = sketchSummary(plan.unit);
@@ -111,8 +101,6 @@ export function LessonIntro({ plan, onStart }: { plan: LessonPlan; onStart: () =
 		</>
 	);
 }
-
-// ─── Pieces ────────────────────────────────────────────────────────────────
 
 function introCard(plan: LessonPlan, progress: string, body: React.ReactNode) {
 	const info = unitInfo(plan.unit);

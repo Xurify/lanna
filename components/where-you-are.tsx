@@ -1,12 +1,3 @@
-/**
- * Where you are (2026-11-06; creator-hooks proposals 3 and 4):
- * one card on Today for the horizon. The stage sentence names the gap that
- * limits the learner; two meters under it carry the same numbers, the binding
- * one in teal, with the need as a marker on the track; a dated scene, when
- * there is one, sits in the same card. One primitive, rows in a card, and no
- * primary button: the plan's Start stays the one next step (E4a).
- */
-
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { QIcon } from "@/components/quiet/icon";
@@ -14,7 +5,6 @@ import { DatedSceneCard } from "@/components/dated-scene-card";
 import type { DatedSceneView, StageMeter, StageView } from "@/src/core";
 
 function Meter({ label, meter, unit, hot }: { label: string; meter: StageMeter; unit: string; hot: boolean }) {
-	// The track runs a little past the need, so the marker never sits on the edge.
 	const max = Math.max(meter.need, meter.have) * 1.08;
 	const fill = max > 0 ? Math.min(1, meter.have / max) : 0;
 	const target = max > 0 ? meter.need / max : 0;

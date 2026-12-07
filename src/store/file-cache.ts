@@ -62,9 +62,7 @@ function signatureOf(stats: fs.BigIntStats): FileStatSignature {
 	return { ino: stats.ino, mtimeNs: stats.mtimeNs, ctimeNs: stats.ctimeNs, size: stats.size };
 }
 
-// Timestamps tick in coarse steps (about 16 ms on NTFS, one jiffy on Linux), so two same-size writes in
-// one tick share mtime, ctime and size. Every write here replaces the file by rename, which gives it a
-// new inode, so the inode tells those versions apart.
+// Timestamps tick in coarse steps (about 16 ms on NTFS, one jiffy on Linux), so same-size writes in one tick can share mtime, ctime and size.
 export function sameStat(left: FileStatSignature, right: FileStatSignature): boolean {
 	return (
 		left.ino === right.ino &&
@@ -109,9 +107,7 @@ function parseJsonlChunk<T>(text: string, target: T[], parseLine?: (line: string
 		try {
 			const parsed = parseLine ? parseLine(line) : (JSON.parse(line) as T);
 			if (parsed !== undefined) target.push(parsed);
-		} catch {
-			// Skip truncated or torn lines from interrupted appends.
-		}
+		} catch {}
 	}
 }
 
@@ -201,7 +197,6 @@ export function readJsonlCached<T>(
 				return { entries: cached.entries as T[], generation, exists: true };
 			}
 		} catch {
-			// Fall back to a full read below.
 		} finally {
 			fs.closeSync(fileDescriptor);
 		}

@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Catch the mistake (app/catch): two or three sentences with one wrong word. The learner taps the wrong
- * word, types the word that belongs there, and then sees the whole item. The card keeps its height while
- * an item loads, so nothing below it moves.
- */
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DiacriticBar } from "@/components/diacritic-bar";

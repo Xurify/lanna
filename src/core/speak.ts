@@ -1,56 +1,19 @@
-/**
- * Speak (2026-10-28) — the output strand's voice-first task:
- * a role-play scene from what Slovak is for, where the learner SAYS each
- * line (dictation into text; typing is the fallback), the tutor answers
- * in Slovak out loud and in writing, and every slip in a case, verb or
- * aspect ending gets a prompt to repair, not a silent recast. The scene
- * ends with a short summary of the slips, which feeds the review deck.
- *
- * Why (the research behind the shape; docs/research/comprehensible-input.md):
- *   - Input alone leaves accuracy gaps: learners who read well and speak
- *     badly are the immersion profile (Swain 1985). Output with feedback
- *     is one of Nation's four strands, and before this task the app's
- *     only output was a text chat.
- *   - Prompts instead of recasts: a correction the learner has to produce
- *     themselves ("do škol…? skús ešte raz"). Classroom research found
- *     corrective feedback helps and prompts work at least as well as
- *     recasts (Lyster & Ranta 1997, an observation study; Lyster & Saito
- *     2010, a meta-analysis). Using prompts with an AI tutor is this app's
- *     design choice resting on that, not shown for an AI tutor. One prompt
- *     per reply, on the known weak points only; everything else is let go
- *     so the scene keeps moving.
- *   - Saying it, not writing it: speaking at a conversational pace is a
- *     different skill from composing in a text box, and the one the
- *     learner lacks. Voice in, voice out; the text is there to read along.
- *
- * Pure and browser-safe. The model calls, the files and the speech-to-
- * text live in src/server/speak.ts.
- */
+// Corrective feedback helps learners, and prompts work at least as well as recasts (Lyster & Ranta 1997; Lyster & Saito 2010).
+// Input alone leaves accuracy gaps (Swain 1985).
 
 import type { Cefr } from "./curriculum.ts";
 import { foldDiacritics } from "./language.ts";
 import { PRON_GOOD, type PronEngine, type PronScore } from "./pronounce.ts";
 import type { StoryUsage } from "./reading.ts";
 
-// ─── Scenes ─────────────────────────────────────────────────────────────────
-
 export interface SpeakScene {
 	id: string;
-	/** The scene's name: in the language when its story bible gives one. */
 	title: string;
-	/** One line in English. */
 	blurb: string;
-	/** The tutor's role, as the first message states it. */
 	brief: string;
-	/** What the learner is there to do, for the screen. */
 	task: string;
 }
 
-/** The scenes the Talk task has always had, now spoken. The ids are
- *  what the curriculum's goals and the purposes point at
- *  (src/core/onboarding.ts PURPOSES[].scenes). These are the plain
- *  versions; a language's story bible (world.json `scenes`) sets them in
- *  its own places, with the title in the language. */
 export const SPEAK_SCENES: SpeakScene[] = [
 	{
 		id: "cafe",
@@ -119,24 +82,14 @@ export const SPEAK_SCENES: SpeakScene[] = [
 	},
 ];
 
-/** A scene as the Speak screen lists it: why it is offered, how often it was
- *  said, whether it has a step-by-step script in this language, and the last time. */
 export interface SpeakSceneEntry extends SpeakScene {
 	suggested: boolean;
-	/** "chapter": the current chapter's scene; "goal": one of the learner's purposes. */
 	why: "chapter" | "goal" | null;
 	done: number;
 	scripted: boolean;
 	last: { at: string; turns: number; corrections: number } | null;
 }
 
-/** A brief's two halves: who the tutor plays, and the situation. The plain
- *  scenes write "a waiter in a small café; I want to order…"; a generated
- *  story bible may write "You are Kadri, the owner of a café in Tartu. It is
- *  morning and the learner comes to the counter." Both give the role
- *  ("Kadri, the owner of a café in Tartu") without the "you are", which the
- *  tutor's prompt adds itself and the Speak screen must not show: under
- *  "You meet" it read as if the learner were Kadri (owner, 2026-11-07). */
 export function briefParts(brief: string): { role: string; situation: string } {
 	const b = brief.trim().replace(/^(?:you are|you're|you play)\s+/i, "");
 	const semi = b.indexOf(";");
@@ -153,13 +106,11 @@ export function briefParts(brief: string): { role: string; situation: string } {
 	return { role, situation };
 }
 
-/** Who the learner meets, for the screen: "A waiter in…", "Your new colleague…", "Kadri, the owner…". */
 export function sceneCounterpart(brief: string): string {
 	const role = briefParts(brief).role.replace(/^my\s+/i, "your ");
 	return role.charAt(0).toLocaleUpperCase() + role.slice(1);
 }
 
-/** A scene as a language's story bible sets it, over the plain version. */
 export function sceneIn(scene: SpeakScene, override?: Partial<Omit<SpeakScene, "id">>): SpeakScene {
 	return override ? { ...scene, ...override } : scene;
 }
@@ -168,11 +119,6 @@ export function speakScene(id: string): SpeakScene | undefined {
 	return SPEAK_SCENES.find((s) => s.id === id);
 }
 
-// ─── The session record ─────────────────────────────────────────────────────
-
-/** What kind of slip a prompt or correction is about. Case, verb and
- *  aspect are the learner's known weak points and the only ones prompted
- *  mid-scene; the rest are kept for the end. */
 export type SlipKind = "case" | "verb" | "aspect" | "word" | "order" | "spelling" | "other";
 
 const SLIP_KINDS: readonly SlipKind[] = ["case", "verb", "aspect", "word", "order", "spelling", "other"];
@@ -187,62 +133,42 @@ export const SLIP_LABEL: Readonly<Record<SlipKind, string>> = {
 	other: "form",
 };
 
-/** A repair prompt on the learner's last line: the slip quoted, and the
- *  Slovak hint the tutor opens with, in brackets ("do škol…? skús ešte raz"). */
 export interface SpeakPrompt {
-	/** The learner's words with the slip. */
 	yours: string;
-	/** The tutor's hint in Slovak: the trigger plus an opening, never the form. */
 	hint: string;
 	kind: SlipKind;
 }
 
 export interface SpeakTurn {
 	role: "tutor" | "learner";
-	/** Slovak. */
 	text: string;
-	/** English meaning (tutor turns; shown on demand). */
 	en?: string;
-	/** Tutor turn: a prompt on the learner's line before it. */
 	prompt?: SpeakPrompt;
-	/** Tutor turn after a prompt: the learner repaired the form. */
 	repaired?: boolean;
-	/** Learner turn: how the line arrived. */
 	via?: "voice" | "typed";
-	/** Learner turn: the recording's file name in the session folder. */
 	audio?: string;
-	/** Learner turn: how long the recording was. */
 	ms?: number;
-	/** Learner turn: how clearly it was said (src/core/pronounce.ts). */
 	pron?: PronScore;
 	at: string;
 }
 
-/** One correction in the end-of-scene summary. */
 export interface SpeakCorrection {
 	yours: string;
 	right: string;
-	/** The rule in a few words, in English. */
 	rule: string;
 	kind: SlipKind;
-	/** The dictionary form of the word the slip was on, when there is one. */
 	lemma?: string;
-	/** Its lexicon slug, resolved by the server; feeds the review deck. */
 	slug?: string;
 }
 
 export interface SpeakSummary {
 	corrections: SpeakCorrection[];
-	/** Two phrases from the scene worth keeping (Slovak). */
 	keep: string[];
-	/** One encouraging line in English about what went well. */
 	note?: string;
-	/** The summary could not be read: no corrections are known, so none are claimed. */
 	unreadable?: boolean;
 }
 
 export interface SpeakSession {
-	/** "sp-<date>-<scene>-<rand>" */
 	id: string;
 	lang: string;
 	scene: string;
@@ -253,18 +179,13 @@ export interface SpeakSession {
 	endedAt?: string;
 	turns: SpeakTurn[];
 	summary?: SpeakSummary;
-	/** The model and every call's tokens (priced at read time). */
 	usage: StoryUsage;
 	xp?: number;
-	/** Slugs sent to the review deck at the end. */
 	queued?: string[];
-	/** Wall time of the whole scene. */
 	ms?: number;
-	/** Pronunciation across the spoken turns, set at the end. */
 	pron?: { average: number; lines: number; clear: number; engine: PronEngine };
 }
 
-/** data/profiles/<lang>/speak/index.jsonl: one line per scene. */
 export interface SpeakIndexEntry {
 	id: string;
 	scene: string;
@@ -272,7 +193,6 @@ export interface SpeakIndexEntry {
 	level: Cefr;
 	startedAt: string;
 	endedAt?: string;
-	/** Learner lines. */
 	turns: number;
 	prompts: number;
 	repaired: number;
@@ -284,15 +204,13 @@ export interface SpeakIndexEntry {
 export function speakId(now: Date, scene: string): string {
 	const day = now.toISOString().slice(0, 10);
 	return `sp-${day}-${scene}-${now.getTime().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 5)}`;
-} /** Learner lines in a scene before the tutor wraps it up. */
+}
 export const SPEAK_TURNS = 8;
 const SPEAK_TURN_XP = 3;
 export const SPEAK_REPAIR_XP = 5;
 const SPEAK_BONUS = 10;
-/** Learner turns that earn XP at most, so one-word lines cannot pad a scene. */
 const SPEAK_XP_TURNS_CAP = 10;
 
-/** A spoken line scored "Clear" (at or above PRON_GOOD in src/core/pronounce.ts) earns this on top. */
 export const SPEAK_CLEAR_XP = 2;
 
 export function speakXp(learnerTurns: number, repaired: number, clear = 0): number {
@@ -305,7 +223,6 @@ export function speakXp(learnerTurns: number, repaired: number, clear = 0): numb
 	);
 }
 
-/** The counts the index and the end screen show. */
 export function speakCounts(turns: readonly SpeakTurn[]): {
 	learner: number;
 	prompts: number;
@@ -333,16 +250,11 @@ export function speakCounts(turns: readonly SpeakTurn[]): {
 	return { learner, prompts, repaired, spoken, clear };
 }
 
-// ─── What the model writes ──────────────────────────────────────────────────
-
-/** One tutor reply, as the model's JSON says it. */
 export interface TutorReply {
 	sk: string;
 	en: string;
 	prompt?: SpeakPrompt;
-	/** The learner's last line repaired the slip prompted before it. */
 	repaired?: boolean;
-	/** The scene is over (the tutor said goodbye); the summary follows. */
 	end?: boolean;
 }
 
@@ -356,9 +268,7 @@ function firstObject(text: string): unknown {
 	const t = unfence(text);
 	try {
 		return JSON.parse(t);
-	} catch {
-		// prose around the object: take the outermost braces
-	}
+	} catch {}
 	const start = t.indexOf("{");
 	const end = t.lastIndexOf("}");
 	if (start >= 0 && end > start) {
@@ -386,13 +296,6 @@ function promptOf(v: unknown): SpeakPrompt | undefined {
 	return { yours, hint, kind: slipKind(o.kind) };
 }
 
-/**
- * Read the tutor's reply. The model is asked for one JSON object
- * {sk, en, prompt, repaired, end}; a reply that is not JSON is taken as
- * the Slovak line itself (the scene keeps moving; the meaning is empty).
- * A prompt with no hint or no quoted slip is dropped: a half prompt is
- * worse than none.
- */
 export function parseTutorReply(text: string): TutorReply {
 	const o = firstObject(text);
 	if (!o || typeof o !== "object") {
@@ -409,8 +312,6 @@ export function parseTutorReply(text: string): TutorReply {
 	return reply;
 }
 
-/** Read the end-of-scene summary: at most three corrections, two
- *  phrases to keep, one line of encouragement. */
 export function parseSummary(text: string): SpeakSummary {
 	const o = firstObject(text);
 	const out: SpeakSummary = { corrections: [], keep: [] };
@@ -444,10 +345,6 @@ export function parseSummary(text: string): SpeakSummary {
 	return out;
 }
 
-// ─── Matching what was said ─────────────────────────────────────────────────
-
-/** Words of a line, folded for comparison: lowercase, no diacritics, no
- *  punctuation. "Dobrý deň, prosím kávu." → ["dobry", "den", "prosim", "kavu"]. */
 export function foldedWords(text: string, tag = "sk-SK"): string[] {
 	return foldDiacritics(text.toLocaleLowerCase(tag))
 		.split(/[^\p{L}\p{N}]+/u)
@@ -455,18 +352,11 @@ export function foldedWords(text: string, tag = "sk-SK"): string[] {
 }
 
 interface WordMatch {
-	/** Share of the expected words heard (0..1). */
 	score: number;
-	/** Expected words not heard. */
 	missing: string[];
-	/** Heard words not expected. */
 	extra: string[];
 }
 
-/** How much of an expected line a transcript contains, word by word and
- *  order-blind (speech-to-text drops and swaps; the ear forgives order).
- *  Used by the fluency "say it faster" check and the speak screen's
- *  "did it hear me" line. */
 export function wordMatch(expected: string, heard: string): WordMatch {
 	const want = foldedWords(expected);
 	const got = foldedWords(heard);

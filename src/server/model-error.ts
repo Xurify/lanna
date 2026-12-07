@@ -1,5 +1,3 @@
-/** A failed model call said so a learner can act on it: which provider and model, what went wrong, and where to fix it. */
-
 import { AUTH_PROVIDER_KEYS } from "../core/auth-keys.ts";
 import { lookupModelName } from "../agent/subscription-credentials-registry.ts";
 import { briefError } from "./tasks.ts";
@@ -60,7 +58,6 @@ function clip(text: string, max: number): string {
 	return text.length > max ? `${text.slice(0, max - 3).trimEnd()}...` : text;
 }
 
-/** One message for a failed model call. `model` is the slot's "provider:id". */
 export function describeModelError(
 	err: unknown,
 	model?: string | null,
@@ -105,7 +102,6 @@ export function describeModelError(
 	return clip(`${what} ${detail}`, MESSAGE_CHARS);
 }
 
-/** A `.catch` for a model call: rethrows the failure described, a stop as it is. */
 export function rethrowModelError(model: string | null | undefined): (err: unknown) => never {
 	return (err) => {
 		if (err instanceof Error && err.name === "AbortError") throw err;
@@ -113,8 +109,6 @@ export function rethrowModelError(model: string | null | undefined): (err: unkno
 	};
 }
 
-/** The HTTP status for a failed model-backed request: 503 when no model is
- *  set, 404 or 400 when the message matches, else 502 (the provider failed). */
 export function modelErrorStatus(message: string, problems: { notFound?: RegExp; badRequest?: RegExp } = {}): number {
 	if (/No model is configured/.test(message)) return 503;
 	if (problems.notFound?.test(message)) return 404;

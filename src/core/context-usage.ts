@@ -1,11 +1,6 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { LannaMessage } from "./chat-messages.ts";
 
-/** Latest completed conversation measurement, never a request-size estimate.
- * Ordered compaction markers invalidate every earlier reading. Live callers
- * must exclude assistant slots that have not received message_end.
- * Reasoning is already inside output; totalTokens is deliberately not used.
- */
 export function measuredContextTokens(
 	messages: readonly LannaMessage[],
 	incompleteIds: ReadonlySet<string> = new Set(),

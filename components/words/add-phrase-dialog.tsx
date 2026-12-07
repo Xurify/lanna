@@ -15,7 +15,6 @@ export function AddPhraseDialog({
 	onSave,
 }: {
 	onClose: () => void;
-	/** Resolves false when the phrase could not be saved, so the dialog stays open with the draft. */
 	onSave: (draft: PhraseDraft) => Promise<boolean>;
 }) {
 	const language = useActiveLanguage()?.english ?? "the language you are learning";

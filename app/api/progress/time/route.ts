@@ -1,17 +1,9 @@
-/**
- * POST /api/progress/time {activity, ms, tz?} — active practice time that no
- * finished session carries: a lesson or card left unfinished, a tab closed
- * mid-session (the client sends it as it leaves). Adds minutes to the day
- * and to the activity, nothing else; counts and XP wait for a session that
- * finishes. Returns {minutes} added (src/core/active-time.ts).
- */
 import { apiRoute, readJsonBody, tzOffset } from "@/src/server/api-route";
 import { recordActiveTime } from "@/src/server/lesson";
 import { isTimedActivity } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
-/** No single send is longer than this (the tab was open, not the learner). */
 const MAX_MS = 6 * 3_600_000;
 
 export const POST = apiRoute(async function POST(req: Request) {

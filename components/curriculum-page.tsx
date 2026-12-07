@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * /curriculum — the whole map, every chapter open. The Today
- * page shows the same path folded to the current chapter; this is where
- * the learner sees how far the road goes and what each stage buys.
- */
-
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { TodayLink } from "@/components/today-link";
@@ -57,7 +51,7 @@ export function CurriculumPage({
 	const choose = (next: ClimbView) => {
 		setView(next);
 		saveClimbView(next);
-		// replaceState keeps the URL shareable without a server round trip or a scroll reset.
+		// history.replaceState changes the URL without a navigation or a scroll reset.
 		window.history.replaceState(null, "", next === "chapters" ? pathname : `${pathname}?view=${next}`);
 	};
 	const onTabKey = (e: React.KeyboardEvent, i: number) => {

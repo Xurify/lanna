@@ -1,22 +1,9 @@
-/**
- * Ranked search over the word list. A learner who types "s" expects words that start with s, not
- * every word whose English meaning happens to contain the letter. Ranks, best first:
- *   1 the headword starts with the query     2 the headword contains it
- *   3 an inflected form matches              4 the English meaning has a word starting with it
- *   5 an example sentence has it (queries of 3 or more letters only)
- * A query of several words ("veľký záujem") finds a sentence that has them side by side; the last word
- * may still be unfinished. One letter matches headword starts only. Two letters never search examples. Case and diacritics are
- * ignored in both directions ("c" finds "čas", "cas" finds "čas").
- */
-
 export type WordMatchKind = "start" | "contains" | "form" | "meaning" | "example";
 
 export interface WordSearchMatch {
 	rank: 1 | 2 | 3 | 4 | 5;
 	kind: WordMatchKind;
-	/** Where the query sits in the headword, for highlighting (kinds start and contains). */
 	span?: [number, number];
-	/** The matching meaning word, form or sentence, for the quiet "matches meaning: speak" line. */
 	via?: string;
 }
 
@@ -27,7 +14,6 @@ export interface SearchableWord {
 	examples?: readonly { sk: string; en?: string }[];
 }
 
-/** Lowercase and strip accents one character at a time, so indexes still line up with the original text. */
 export function fold(text: string): string {
 	let out = "";
 	for (const ch of text) {
@@ -37,10 +23,8 @@ export function fold(text: string): string {
 	return out;
 }
 
-/** The letters-only words of `text`, folded and joined by single spaces. */
 const wordsOf = (text: string): string => (fold(text).match(/\p{L}+/gu) ?? []).join(" ");
 
-/** `q` sits in `text` at the start of a word: one word's beginning, or several words in a row. */
 const startsAtWord = (text: string, q: string): boolean => {
 	const words = wordsOf(text);
 	const query = wordsOf(q);
@@ -78,7 +62,6 @@ export function matchWord(rawQuery: string, w: SearchableWord): WordSearchMatch 
 	return null;
 }
 
-/** Best match first, then the commoner word (lower frequency rank). */
 export function compareMatches(
 	a: { match: WordSearchMatch; rank?: number },
 	b: { match: WordSearchMatch; rank?: number },

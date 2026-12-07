@@ -1,22 +1,9 @@
-/**
- * The lesson outbox (2026-10-30). A finished lesson is written
- * here before its end screen waits on anything, then sent to POST /api/lesson
- * in the background. An entry leaves the outbox only once the server has
- * recorded it, so a window closed mid-save, a dropped connection or a restart
- * cannot lose a lesson. The server answers a retry of an id it has already
- * recorded without counting the lesson again (src/server/lesson.ts).
- *
- * The outbox lives in localStorage: the write is synchronous, so a lesson is
- * kept the moment it is finished and the end screen never waits for a request.
- */
-
 import type { StampState, UnitId } from "@/src/core";
 import { adoptFormerStorage } from "@/components/former-storage";
 
 export interface Recorded {
 	queued: string[];
 	newBest?: number;
-	/** Stamps earned by this save (src/core/stamps.ts). */
 	newStamps?: StampState[];
 	summary: {
 		streak: { days: number; activeToday: boolean };
@@ -30,12 +17,9 @@ export interface Recorded {
 
 interface Pending {
 	id: string;
-	/** The language profile the lesson was finished in ("sk", "ru"). */
 	lang: string;
 	at: string;
-	/** The POST /api/lesson body, without the id. */
 	body: Record<string, unknown>;
-	/** The status the server refused it with. A refused lesson stays in the outbox. */
 	refused?: number;
 }
 
@@ -62,16 +46,13 @@ function read(): Pending[] {
 function write(list: Pending[]): void {
 	try {
 		storage()?.setItem(KEY, JSON.stringify(list));
-	} catch {
-		// Storage full or blocked: the lesson is still sent now, just not kept.
-	}
+	} catch {}
 }
 
 function newId(): string {
 	return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-/** Keep a finished lesson. Synchronous: once this returns, the lesson is in the outbox. */
 export function enqueueLesson(lang: string, body: Record<string, unknown>): Pending {
 	const entry: Pending = { id: newId(), lang, at: new Date().toISOString(), body };
 	write([...read(), entry]);
@@ -115,7 +96,6 @@ function retryLater(lang: string): void {
 }
 
 async function drain(lang: string): Promise<void> {
-	// A refused lesson is skipped for the rest of this run, so it cannot loop.
 	const refusedNow = new Set<string>();
 	for (;;) {
 		const next = read().find((p) => p.lang === lang && !refusedNow.has(p.id));
@@ -148,7 +128,6 @@ async function drain(lang: string): Promise<void> {
 			continue;
 		}
 		if (res && res.status >= 400 && res.status < 500) {
-			// Never dropped: a lesson stays until the server records it. It is marked and sent again on a later run.
 			const status = res.status;
 			refusedNow.add(next.id);
 			write(read().map((p) => (p.id === next.id ? { ...p, refused: status } : p)));
@@ -160,8 +139,6 @@ async function drain(lang: string): Promise<void> {
 	}
 }
 
-/** Send this language's waiting lessons, oldest first, until none are left or
- *  the server cannot be reached. Two calls at once share one run. */
 export function flushOutbox(lang: string): Promise<void> {
 	running ??= drain(lang).finally(() => {
 		running = null;
@@ -169,8 +146,6 @@ export function flushOutbox(lang: string): Promise<void> {
 	return running;
 }
 
-/** Send what is waiting now, and again whenever the app comes back to life:
- *  the window gains focus, or the network returns. */
 export function watchOutbox(lang: () => string | null): () => void {
 	const again = () => {
 		const code = lang();
@@ -185,7 +160,6 @@ export function watchOutbox(lang: () => string | null): () => void {
 	};
 }
 
-/** Test seam: forget the in-memory state (timers, waiters, the failure count). */
 export function _resetOutboxForTests(): void {
 	clearTimeout(retry);
 	retry = undefined;

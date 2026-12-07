@@ -1,18 +1,3 @@
-/**
- * Meaning questions with wrong answers worth reading (Lanna,
- * 2026-10-30). A lesson's meaning reps come out of the
- * local builders with length-matched wrong meanings, which a learner can rule
- * out without knowing a word of the language. This swaps them for close ones:
- *
- *   cached near-miss → close dictionary neighbors → (the old options)
- *
- * and, only when a sentence has fewer than two close ones, asks the cheap
- * model once for two near-misses, in one batch for the whole plan, kept on
- * disk (src/store/distractors.ts). The wait is capped; past the cap the
- * plan goes out with what the dictionary gave and the model's answer is kept
- * for next time. No model configured: dictionary neighbors only.
- */
-
 import { activeProfile } from "../../config.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import { processWide } from "../core/process-wide.ts";
@@ -30,7 +15,6 @@ import { applyKnownToLesson, lessonFor, lessonSeed } from "./lesson.ts";
 import { withOpenMixups } from "./mixups.ts";
 import type { AtlasGender } from "../core/grammar.ts";
 
-/** Close wrong options a sentence should have before the model is asked. */
 const WANT_CLOSE = 2;
 const BATCH_MAX = 16;
 const DEFAULT_WAIT_MS = 6_000;
@@ -66,7 +50,6 @@ function cachedNeighbors(lexicon: Lexicon, index: NeighborIndex, translation: st
 
 let translationsFor: { lexicon: Lexicon; bySentence: Map<string, string[]> } | null = null;
 
-/** Every translation the dictionary gives a sentence, across the entries that share it. */
 function sentenceTranslations(lexicon: Lexicon, sentence: string): string[] {
 	if (translationsFor?.lexicon !== lexicon) {
 		const bySentence = new Map<string, string[]>();
@@ -96,10 +79,8 @@ function neighborIndex(lexicon: Lexicon): NeighborIndex {
 }
 
 interface BetterOptionsOptions {
-	/** Test seam: a scripted engine replaces the cheap slot's. */
 	engine?: PiEngine;
 	model?: string;
-	/** Longest the plan waits for the model; the answer is kept regardless. */
 	waitMs?: number;
 	seed?: number;
 }
@@ -267,7 +248,6 @@ export async function unitLesson(
 	return plan;
 }
 
-/** A lesson plan with its meaning reps' options made close. */
 async function lessonWithBetterOptions(plan: LessonPlan, opts?: BetterOptionsOptions): Promise<LessonPlan> {
 	await betterOptions(
 		plan.items.filter((i) => i.kind === "meaning"),

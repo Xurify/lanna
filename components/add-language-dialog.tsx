@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Add a language: pick one from the catalog, and the app builds it in the
- * background (src/server/language-add.ts). The dialog closes as soon as the
- * work starts; the sidebar's Background section shows its progress and a
- * notice offers the switch when it is ready.
- */
-
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -26,7 +19,6 @@ interface CatalogRow {
 	tag: string;
 	ready: boolean;
 	adding: boolean;
-	/** A removed built-in language: adding puts it back at once. */
 	restoreOnly?: boolean;
 	writtenCourse?: boolean;
 }
@@ -43,7 +35,6 @@ interface Estimate {
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
-/** What a course will cost on one model, before anything is spent. */
 function priceLine(e: Estimate): string {
 	if (e.slot === "dictionary") return "Free";
 	if (e.subscription) return "Included in your subscription";
@@ -93,7 +84,6 @@ export function AddLanguageDialog({
 	}, []);
 
 	useEffect(() => {
-		// Capture phase: opened from Settings, one Escape must close this dialog and leave Settings open.
 		const onKey = (event: KeyboardEvent) => {
 			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
 			event.preventDefault();
@@ -162,7 +152,6 @@ export function AddLanguageDialog({
 					</button>
 				</div>
 
-				{/* One scroll for the whole middle: the title and the buttons stay in view, and no list scrolls inside another. */}
 				<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-1">
 					<div
 						role="listbox"

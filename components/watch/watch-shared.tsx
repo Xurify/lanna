@@ -29,8 +29,6 @@ export interface Outcome {
 export const COLUMN = "mx-auto w-full max-w-3xl px-6";
 export const SLOW_RATE = 0.75;
 
-// ─── Chrome ─────────────────────────────────────────────────────────────────
-
 export function Frame({ children, strip = true }: { children: React.ReactNode; strip?: boolean }) {
 	return (
 		<>
@@ -89,9 +87,6 @@ export function TopBar({
 	);
 }
 
-// ─── The end ────────────────────────────────────────────────────────────────
-
-/** A verdict on one sentence, as the server answers it. */
 interface SentenceReply {
 	ok: boolean;
 	corrected: string;
@@ -100,8 +95,6 @@ interface SentenceReply {
 	xp: number;
 }
 
-/** The end's sentence step: one sentence for each word the video gave
- *  (docs/plans/watch-sentences.md). The meaning shows after the first try. */
 export function SentenceStep({ videoId, targets }: { videoId: string; targets: SentenceTarget[] }) {
 	return (
 		<section className="mt-10 text-left" data-testid="watch-sentences">

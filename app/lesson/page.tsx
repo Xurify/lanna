@@ -6,11 +6,6 @@ export const metadata = { title: "Lesson" };
 
 export const dynamic = "force-dynamic";
 
-/** A lesson (?unit=<id>), a blitz (?mode=blitz), the Mix-ups lesson
- *  (?mode=mixups) or the personal lesson (?mode=personal): the fast local
- *  drill loop. The plan is built here, with the page, so the first question
- *  is in the first HTML and never swaps after load. A unit lesson opens on
- *  the learn-first case sketch when the unit has one, before rep 1. */
 export default async function LessonPage({
 	searchParams,
 }: {

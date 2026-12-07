@@ -1,19 +1,9 @@
 "use client";
-/**
- * Settings primitives: sections, groups, rows and controls. Everything SSRs
- * clean (render tests pin the markup). A dependency-grayed row dims as a whole
- * and locks its control; the row owns the dim.
- *
- * Spacing runs on one scale: 32 px between groups, 12 px from a group's title to
- * its rows, 8 px between rows, 12-16 px inside a row. A group never sits closer
- * to its neighbour than to its own rows.
- */
 
 import { useId, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { CapLabel } from "@/components/ui/cap-label";
 
-/** A section block: a heading with a quiet hint, then its groups. */
 export function SettingsSection({
 	title,
 	hint,
@@ -21,7 +11,6 @@ export function SettingsSection({
 	testid,
 }: {
 	title: string;
-	/** One quiet line under the header — only where it earns its place. */
 	hint?: string;
 	children: React.ReactNode;
 	testid?: string;
@@ -37,7 +26,6 @@ export function SettingsSection({
 	);
 }
 
-/** A labeled sub-group inside a section. */
 export function SettingsGroup({
 	label,
 	hint,
@@ -60,8 +48,6 @@ export function SettingsGroup({
 	);
 }
 
-/** One label + one control. Label left (with optional muted hint), control
- *  right — the settings row shape. */
 export function SettingsRow({
 	label,
 	hint,
@@ -74,9 +60,7 @@ export function SettingsRow({
 	hint?: ReactNode;
 	children: React.ReactNode;
 	testid?: string;
-	/** Dims the whole row when the control is inert (parent off, no file yet). */
 	dimmed?: boolean;
-	/** Put the control under the text, full width. Default: when the hint is longer than one short line. */
 	stack?: boolean;
 }) {
 	const stacked = stack ?? (typeof hint === "string" ? hint.length > 64 : false);
@@ -98,7 +82,6 @@ export function SettingsRow({
 	);
 }
 
-/** A collapsed block for rarely used controls. Closed by default; the hint stays visible. Content mounts only while open, so hidden controls take no tab stop. */
 export function SettingsDisclosure({
 	label,
 	hint,
@@ -110,7 +93,6 @@ export function SettingsDisclosure({
 	hint: string;
 	children: React.ReactNode;
 	testid?: string;
-	/** Open on mount (the SSR pins render the content). */
 	defaultOpen?: boolean;
 }) {
 	const [open, setOpen] = useState(defaultOpen);
@@ -144,7 +126,6 @@ export function SettingsDisclosure({
 	);
 }
 
-/** A segmented control with radio semantics: exactly one option is active. The caller writes the choice. */
 export function SettingsSegmented<T extends string | number>({
 	options,
 	value,
@@ -156,7 +137,6 @@ export function SettingsSegmented<T extends string | number>({
 	value: T;
 	onChange: (next: T) => void;
 	ariaLabel: string;
-	/** The group's test id; each option reads `${testid}-${value}`. */
 	testid: string;
 }) {
 	return (
@@ -182,7 +162,6 @@ export function SettingsSegmented<T extends string | number>({
 	);
 }
 
-/** The on/off switch: a button in the switch role. On uses the go color, so it does not read as disabled. */
 export function Toggle({
 	checked,
 	disabled,
@@ -195,14 +174,9 @@ export function Toggle({
 	checked: boolean;
 	disabled?: boolean;
 	onChange: (next: boolean) => void;
-	/** Accessible name for the switch role. */
 	label: string;
-	/** Icon rendered as the knob disc, e.g. the invert toggle's contrast circle. */
 	discIcon?: ReactNode;
-	/** Optional native tooltip on the switch. */
 	title?: string;
-	/** Overrides the test id derived from the label, so a visible name can
-	 *  change without re-pinning every test that finds the switch. */
 	testid?: string;
 }) {
 	return (
@@ -222,7 +196,6 @@ export function Toggle({
 			)}
 		>
 			{discIcon ? (
-				// The icon is the disc: same size, slide and colors.
 				<span
 					className={cn(
 						"absolute left-px top-px flex size-4 items-center justify-center rounded-full transition-transform",
@@ -232,7 +205,6 @@ export function Toggle({
 					{discIcon}
 				</span>
 			) : (
-				// 1px inset from the track's border, in both states.
 				<span
 					className={cn(
 						"absolute left-px top-px size-4 rounded-full shadow-sm transition-transform",
@@ -245,8 +217,6 @@ export function Toggle({
 	);
 }
 
-/** A thin hex/text input committing on blur + Enter (settings pace, not
- *  typing pace — every commit is a section PUT). */
 export function CommitInput({
 	value,
 	placeholder,
@@ -255,7 +225,6 @@ export function CommitInput({
 	testid,
 	type = "text",
 }: {
-	/** "" = unset (the factory default). Mirrors the stored record, so a clamped commit snaps back to the stored value. */
 	value: string;
 	placeholder?: string;
 	onCommit: (next: string) => void;
@@ -263,7 +232,6 @@ export function CommitInput({
 	testid?: string;
 	type?: "text" | "number";
 }) {
-	// The draft exists only while editing; blur shows the stored value again.
 	const [draft, setDraft] = useState(value);
 	const [editing, setEditing] = useState(false);
 	return (

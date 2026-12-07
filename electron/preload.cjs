@@ -1,48 +1,3 @@
-/*
- * Preload (2026-09-17, narrow-window wave): the ONLY bridge between the
- * sandboxed renderer and the main process. contextIsolation + sandbox are
- * on (electron/main.cjs), so this file is the renderer's entire access to
- * Electron — keep it a minimal, explicit API surface.
- *
- *   window.lanna.platform — read-only OS identity for native window-control
- *   gutters (darwin: left traffic lights; win32/linux: right overlay).
- *
- *   window.lanna.expandWindow() — widen the window to the sidebar auto-close
- *   threshold (928px) when the sidebar is opened below it. The main
- *   process clamps: no-op if the window is already wide enough.
- *
- *   window.lanna.onZoom(cb) / window.lanna.getZoom() — the zoom truth (owner
- *   round 7, 2026-10-05): every ⌘±/⌘0 change arrives as "lanna:zoom" with
- *   the new factor; getZoom covers the first-paint race. The renderer
- *   publishes it as --lanna-zoom so physical-constant lengths (the traffic-
- *   light gutter) can divide by it.
- *
- *   window.lanna.onUpdateStatus(cb) / window.lanna.installUpdate() — the
- *   auto-update channel (Wave C, 2026-10-10): "lanna:update-status" pushes
- *   {status, version, revision} on updater events; installUpdate asks main
- *   to kill the server and quit-and-install. getUpdateState retrieves the
- *   snapshot for a late subscriber; checkForUpdates requests a manual
- *   check (including download/install-on-quit, even with automatic checks OFF).
- *
- *   window.lanna.onOpenSettings(cb) — menu navigation, buffered until React
- *   subscribes after a window is reopened. Browser builds have no bridge.
- *
- *   window.lanna.fonts.list() — Settings → Appearance: the installed font
- *   families (names only), read by the main process.
- *
- *   window.lanna.storage — Settings → Storage: the HTTP cache's size and
- *   clearing it. Nothing else on disk is reachable from the renderer.
- *
- *   window.lanna.youtube — Watch → picks: sign in to YouTube in a window with its
- *   own session, read the history, home and channels pages, sign out
- *   (electron/youtube.cjs). Only page text comes back; never a cookie.
- *
- *   window.lanna.notifications — reminder alerts: raise the OS notification in
- *   the shell (Chromium refuses the renderer's own Notification API here), and
- *   hear back when the learner clicks it (electron/notifications-ipc.cjs).
- *
- * Channel names are mirrored in electron/main.cjs — keep them in sync.
- */
 const { contextBridge, ipcRenderer } = require("electron");
 
 let openSettingsListener = null;
@@ -55,7 +10,6 @@ ipcRenderer.on("lanna:open-settings", (_event, section) => {
 contextBridge.exposeInMainWorld("lanna", {
 	platform: process.platform,
 	expandWindow: () => ipcRenderer.send("lanna:expand-window"),
-	/** Tell the window frame which theme the page is in, so its background and title bar follow. */
 	setTheme: (night) => ipcRenderer.send("lanna:theme", night === true),
 	onZoom: (cb) => {
 		const listener = (_event, factor) => cb(factor);
@@ -71,17 +25,13 @@ contextBridge.exposeInMainWorld("lanna", {
 	installUpdate: () => ipcRenderer.send("lanna:update-install"),
 	getUpdateState: () => ipcRenderer.invoke("lanna:update:get"),
 	checkForUpdates: () => ipcRenderer.invoke("lanna:update:check"),
-	/** Settings → Storage: the HTTP cache's size in bytes, and clearing it
-	 *  (clear resolves with the size after). Nothing else is cleared. */
 	storage: {
 		cacheSize: () => ipcRenderer.invoke("lanna:storage:cache-size"),
 		clearCache: () => ipcRenderer.invoke("lanna:storage:clear-cache"),
 	},
-	/** Settings → Appearance: the installed font families, A to Z; [] when the OS would not say. */
 	fonts: {
 		list: () => ipcRenderer.invoke("lanna:fonts:list"),
 	},
-	/** Reminder alerts → the OS notification. `notify` resolves false when the OS cannot show one. */
 	notifications: {
 		notify: (payload) => ipcRenderer.invoke("lanna:notify", payload),
 		onOpen: (cb) => {
@@ -95,9 +45,6 @@ contextBridge.exposeInMainWorld("lanna", {
 		stop: () => ipcRenderer.invoke("lanna:alarm:stop"),
 		keepAwake: (mode) => ipcRenderer.invoke("lanna:alarm:keep-awake", mode),
 	},
-	/** Watch → picks: sign in to YouTube in a window of its own, read one list's
-	 *  page (history, recommended, subscriptions) and who is signed in through
-	 *  that session, sign out. */
 	youtube: {
 		status: () => ipcRenderer.invoke("lanna:youtube", { op: "status" }),
 		connect: () => ipcRenderer.invoke("lanna:youtube", { op: "connect" }),

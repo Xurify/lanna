@@ -1,18 +1,3 @@
-/**
- * A course built from the dictionary alone, with no model (2026-11-05): the
- * free choice in the add dialog. It is plainer than a written one. The
- * lessons are the grammar cells the dictionary's forms fill most often
- * (cases by number, verb forms by tense and person), in that order; a rule
- * is a template naming the cell, with a real Tatoeba sentence as its
- * example; a case that the dictionary's prepositions decide gets those
- * prepositions as its trigger words. There are no word themes (only the
- * frequency bands), the tutor sessions are general, and there is no story
- * bible.
- *
- * The result goes through the same check as a written course
- * (checkCourse), so a unit with too few sentences is dropped either way.
- */
-
 import {
 	courseUnitsFor,
 	type Course,
@@ -24,7 +9,6 @@ import {
 } from "./course.ts";
 import type { LexiconEntry } from "./review.ts";
 
-/** Case names across the catalog's languages, as Wiktionary tags them. */
 const CASES = [
 	"nominative",
 	"accusative",
@@ -46,7 +30,6 @@ const CASES = [
 	"comitative",
 	"prepositional",
 ];
-/** Verb forms worth a lesson each, most basic first. */
 const VERB_FORMS: Array<{ tags: string[]; title: string; term: string }> = [
 	{ tags: ["present", "first-person"], title: "I and we: the present", term: "Present tense, first person" },
 	{ tags: ["present", "second-person"], title: "You: the present", term: "Present tense, second person" },
@@ -89,9 +72,6 @@ interface Candidate {
 	example?: { text: string; answer: string; lemma: string; words: number; rank: number };
 }
 
-/** How many sentences a unit would drill, and an example: a sentence of
- *  three to eight words on the commonest word that has one (the shortest
- *  sentences are often a stray form such as "ok" read as a form of "oko"). */
 function measure(unit: CourseUnit, entries: readonly LexiconEntry[], tag: string): Candidate {
 	let sentences = 0;
 	let example: Candidate["example"];
@@ -110,10 +90,6 @@ function measure(unit: CourseUnit, entries: readonly LexiconEntry[], tag: string
 	return { unit, sentences, ...(example ? { example } : {}) };
 }
 
-/** Which case each preposition takes, read from the sentences: the case of
- *  the unambiguous noun forms right after it, when one case has at least
- *  two thirds of them and three sentences. ("útoku" is genitive, dative
- *  and locative alike, so it says nothing about the "do" before it.) */
 function prepositionCases(
 	entries: readonly LexiconEntry[],
 	preps: ReadonlySet<string>,
@@ -153,7 +129,6 @@ function prepositionCases(
 	return out;
 }
 
-/** The prepositions that take this case, commonest first. */
 function triggersFor(kase: string, byPrep: ReadonlyMap<string, string>): string[] {
 	return [...byPrep.entries()]
 		.filter(([, k]) => k === kase)
@@ -235,9 +210,6 @@ const GOALS: CourseGoal[] = [
 	{ id: "can-write-formal", title: "Can write a formal email", tagline: "The right register" },
 ];
 
-/** The free course: lessons from the dictionary's grammar, in the order a
- *  learner meets forms most, spread over chapters with general tutor
- *  sessions and the Speak scenes as goals. */
 export function proceduralCourse(
 	entries: readonly LexiconEntry[],
 	language: string,
@@ -254,7 +226,6 @@ export function proceduralCourse(
 			for (const c of cells) for (const t of c.split(" ")) present.add(t);
 
 	const candidates: Candidate[] = [];
-	// Verb forms first: the present by person, then the other tenses.
 	const indicative = present.has("indicative");
 	for (const v of VERB_FORMS) {
 		if (!v.tags.every((t) => present.has(t))) continue;
@@ -279,7 +250,6 @@ export function proceduralCourse(
 			),
 		);
 	}
-	// Cases by number; a case that its prepositions decide gets them as triggers.
 	for (const kase of CASES) {
 		if (!present.has(kase) || kase === "nominative") continue;
 		const after = triggersFor(kase, byPrep);
@@ -298,8 +268,6 @@ export function proceduralCourse(
 			};
 			const plain = measure(unit, entries, tag);
 			const triggered = after.length ? measure({ ...unit, after }, entries, tag) : null;
-			// The preposition is a cue the learner can see: keep it when it still
-			// leaves a lesson (it also lets in forms a case shares with another).
 			candidates.push(
 				triggered && triggered.sentences >= 12 && triggered.sentences >= 0.6 * plain.sentences ? triggered : plain,
 			);
@@ -326,7 +294,6 @@ export function proceduralCourse(
 	}
 
 	const kept = candidates.filter((c) => c.sentences >= 12 && c.example);
-	// Verbs keep their order; cases go most common first, singular before plural.
 	const verbs = kept.filter((c) => c.unit.cat === "Verbs");
 	const nouns = kept.filter((c) => c.unit.cat !== "Verbs").sort((a, b) => b.sentences - a.sentences);
 	const ordered: Candidate[] = [];
@@ -346,7 +313,6 @@ export function proceduralCourse(
 		};
 	});
 
-	// Chapters: two or three lessons, a tutor session, a goal.
 	const tutors = TUTORS(english);
 	const chapterCount = Math.max(3, Math.min(GOALS.length, Math.ceil(units.length / 2)));
 	const stageOf = (i: number): CourseStage => {

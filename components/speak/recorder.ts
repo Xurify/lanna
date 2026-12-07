@@ -1,46 +1,26 @@
 "use client";
 
-/**
- * The microphone (Speak, rewritten 2026-10-31): one recording
- * at a time, kept as 16 kHz mono PCM WAV — the one format every engine we
- * send a line to accepts (ElevenLabs, Deepgram, Azure's scoring). The
- * browser captures through the same AudioWorklet dictation uses
- * (public/worklets/pcm-capture.js), so there is no MediaRecorder and no
- * container to guess: no WebM, no MP4. The worklet also posts the RMS of
- * every render quantum, which is the loudness meter and the stop-on-
- * silence clock. Nothing is streamed; the clip goes to /api/stt whole,
- * then to the scene with the line.
- */
+// ElevenLabs, Deepgram and Azure pronunciation scoring accept 16 kHz mono PCM WAV.
 
 import type { PronScore } from "@/src/core";
 
 interface Recording {
-	/** 16 kHz mono 16-bit PCM WAV — the line, as recorded. */
 	wav: Blob;
-	/** Length of the clip, from its samples. */
 	ms: number;
-	/** When the voice first rose above the floor, from the start (ms), or null. */
 	spokeAt: number | null;
 }
 
 interface RecorderOptions {
-	/** 0..1 loudness, about 120 times a second (one per render quantum). */
 	onLevel?: (level: number) => void;
-	/** Stop by itself this long after the voice goes quiet (after it was heard). */
 	silenceMs?: number;
-	/** Never run longer than this. */
 	maxMs?: number;
-	/** Called when the recorder stopped itself (silence or the cap). */
 	onAutoStop?: () => void;
 }
 
-/** The capture rate, mono. */
 const RATE = 16_000;
 
-/** RMS below this is silence (about -36 dB). */
 const FLOOR = 0.016;
 
-/** 0..1 loudness from RMS: -50 dB is 0, -10 dB is 1. */
 const levelOf = (rms: number) => Math.min(1, Math.max(0, (20 * Math.log10(rms + 1e-6) + 50) / 40));
 
 export function micSupported(): boolean {
@@ -71,7 +51,6 @@ export class Recorder {
 		return this.node !== null && !this.stopped;
 	}
 
-	/** Ask for the microphone and start. Throws when refused. */
 	async start(opts: RecorderOptions = {}): Promise<void> {
 		if (this.node) return;
 		this.opts = opts;
@@ -85,8 +64,6 @@ export class Recorder {
 			audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
 		});
 		try {
-			// A context at the capture rate: the worklet's frames arrive as
-			// 16 kHz linear16, so nothing is resampled on the way in or out.
 			const ctx = new AudioContext({ sampleRate: RATE });
 			this.ctx = ctx;
 			await ctx.audioWorklet.addModule("/worklets/pcm-capture.js");
@@ -98,7 +75,7 @@ export class Recorder {
 			node.port.onmessage = (e: MessageEvent) =>
 				this.onMessage(e.data as { type?: string; rms?: number; buffer?: ArrayBuffer });
 			source.connect(node);
-			// Pull the graph. The worklet writes no output, so this is silence.
+			// An AudioWorkletNode only runs while it is connected toward the destination.
 			node.connect(ctx.destination);
 			this.startedAt = Date.now();
 			this.lastLoud = this.startedAt;
@@ -108,13 +85,11 @@ export class Recorder {
 		}
 	}
 
-	/** Stop and get the clip. */
 	async stop(): Promise<Recording> {
 		const done = this.done;
 		if (!done) return { wav: encodeWav([]), ms: 0, spokeAt: null };
 		if (this.stopped) return done;
 		this.stopped = true;
-		// Cut the input, then take the tail the worklet has not posted yet.
 		this.source?.disconnect();
 		this.source = null;
 		await this.flush();
@@ -133,7 +108,6 @@ export class Recorder {
 		return recording;
 	}
 
-	/** Stop and throw the clip away. */
 	cancel(): void {
 		if (!this.node) return;
 		this.stopped = true;
@@ -170,13 +144,10 @@ export class Recorder {
 		onAutoStop?.();
 	}
 
-	/** Ask the worklet for the partial frame it holds; wait for its answer. */
 	private flush(): Promise<void> {
 		const node = this.node;
 		if (!node) return Promise.resolve();
 		return new Promise<void>((res) => {
-			// The worklet always answers; the timeout is a belt for a dead
-			// audio thread, so a stop can never hang the screen.
 			const timer = setTimeout(() => {
 				this.flushed = null;
 				res();
@@ -206,7 +177,6 @@ export class Recorder {
 	}
 }
 
-/** Mono 16-bit PCM frames → a WAV blob whose header names `rate`. */
 export function encodeWav(frames: Int16Array[], rate = RATE): Blob {
 	const length = frames.reduce((n, f) => n + f.length, 0);
 	const out = new DataView(new ArrayBuffer(44 + length * 2));
@@ -218,12 +188,12 @@ export function encodeWav(frames: Int16Array[], rate = RATE): Blob {
 	str(8, "WAVE");
 	str(12, "fmt ");
 	out.setUint32(16, 16, true);
-	out.setUint16(20, 1, true); // PCM
-	out.setUint16(22, 1, true); // mono
+	out.setUint16(20, 1, true);
+	out.setUint16(22, 1, true);
 	out.setUint32(24, rate, true);
-	out.setUint32(28, rate * 2, true); // bytes a second
-	out.setUint16(32, 2, true); // bytes a sample
-	out.setUint16(34, 16, true); // bits a sample
+	out.setUint32(28, rate * 2, true);
+	out.setUint16(32, 2, true);
+	out.setUint16(34, 16, true);
 	str(36, "data");
 	out.setUint32(40, length * 2, true);
 	let at = 44;
@@ -236,8 +206,6 @@ export function encodeWav(frames: Int16Array[], rate = RATE): Blob {
 	return new Blob([out.buffer], { type: "audio/wav" });
 }
 
-/** Score a recording against the line it should be, through /api/pronounce.
- *  Null when nothing was heard; throws when no engine is set. */
 export async function scoreClip(wav: Blob, reference: string, heard?: string): Promise<PronScore | null> {
 	const form = new FormData();
 	form.set("audio", wav, "line.wav");
@@ -249,8 +217,6 @@ export async function scoreClip(wav: Blob, reference: string, heard?: string): P
 	return data.score ?? null;
 }
 
-/** Send a recording to /api/stt. Returns "" for silence; throws when no
- *  engine is set or the engine refused. */
 export async function transcribeClip(wav: Blob, lang?: string): Promise<string> {
 	const form = new FormData();
 	form.set("audio", wav, "line.wav");

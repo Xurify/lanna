@@ -62,7 +62,6 @@ export function AddReadingDialog({
 	const tooManyLinks = links.length > MAX_LINKS_PER_ADD;
 
 	useEffect(() => {
-		// Capture phase: the reader's own Escape handler leaves the page, and this dialog must close first.
 		const onKey = (event: KeyboardEvent) => {
 			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
 			event.preventDefault();

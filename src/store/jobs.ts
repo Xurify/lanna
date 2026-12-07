@@ -33,8 +33,6 @@ export function deletePastJobsForChat(chatId: string): void {
 		if (readJob(file)?.chatId !== chatId) continue;
 		try {
 			fs.unlinkSync(path.join(jobsDir(), file));
-		} catch {
-			// already gone
-		}
+		} catch {}
 	}
 }

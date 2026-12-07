@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * The path (2026-10-28) — the whole A1→B2 map as stages and
- * chapters, each unit a node whose ring fills as it is done, locked until
- * its chapter opens. The Today page shows it compact (the current chapter
- * open, the rest folded); /curriculum shows every chapter open. An open
- * chapter ends with its exam (E15): one row whose line says where it stands.
- *
- * Pure render over the server's CurriculumState (src/core/curriculum.ts);
- * starting a tutor unit or a goal's Talk scene is handed up, because those
- * need a configured model (the Today page gates them with the setup dialog).
- */
-
 import Link from "next/link";
 import { AlertTriangleIcon, BotMessageSquareIcon, FlagIcon, StarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -29,7 +17,6 @@ import {
 	type UnitState,
 	type WeakSpotSummary,
 } from "@/src/core";
-/** The second line of a unit: what the ledger shows, or what it needs. */
 function unitLine(u: UnitState, active: boolean): string {
 	const pct = u.accuracy !== null && u.reps > 0 ? `${Math.round(u.accuracy * 100)}% right` : "";
 	if (u.kind === "goal")
@@ -530,10 +517,6 @@ export function UnitRow({
 	);
 }
 
-/** A chapter's exam, the last row of its open units (E14, E15). Record
- *  only: the line says where it stands, and nothing on the path opens or
- *  closes on it. Its ring is a unit's ring: it fills to the best score,
- *  and turns teal once the exam is passed. */
 export function ExamRow({ chapterId, summary }: { chapterId: string; summary: ExamSummary }) {
 	const best = summary.best;
 	return (

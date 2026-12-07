@@ -4,11 +4,6 @@ import { useEffect, useRef } from "react";
 import { FragmentsPanel } from "@/components/watch/fragments";
 import type { FragmentRange } from "@/src/core";
 
-/**
- * "Pick a stretch" in a sheet over the shelf. In a grid a panel has no row of
- * its own to open in, and a sheet keeps the shelf where it was. Escape closes
- * it and stops there: on this screen Escape otherwise leaves Watch.
- */
 export function StretchDialog({
 	videoId,
 	title,
@@ -31,7 +26,6 @@ export function StretchDialog({
 			e.stopPropagation();
 			onClose();
 		};
-		// Capture, so the window's own Escape (leave Watch) never sees it.
 		document.addEventListener("keydown", onKey, true);
 		return () => {
 			document.removeEventListener("keydown", onKey, true);

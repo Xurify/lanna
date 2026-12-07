@@ -1,11 +1,4 @@
 "use client";
-/**
- * A typed gap in a real caption line, one after another (E62, E70): the
- * line is spoken, the learner types the missing word or phrase. Retrieval
- * first: the first miss shows the first letter and the line's English, the
- * second the answer and its meaning. "I don't know" is a miss. Study
- * sections and Get ready both drill with it; each saves its own way.
- */
 
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircleIcon, Volume2Icon } from "lucide-react";
@@ -38,15 +31,11 @@ export function GapDrill({
 	testid = "watch-gap",
 }: {
 	title: string;
-	/** The language of the lines (`lang` on the text). */
 	lang: string;
 	reps: SectionRep[];
-	/** The gaps answered so far, when the learner finishes or stops with some
-	 *  answered: the caller saves them and answers with the outcome. */
 	onSave: (results: GapResult[], activeMs: number) => Promise<GapOutcome>;
 	onBack: () => void;
 	backLabel?: string;
-	/** The prefix of every data-testid on the drill. */
 	testid?: string;
 }) {
 	const lang = useActiveLanguage();
@@ -104,7 +93,6 @@ export function GapDrill({
 		}
 		await save(results);
 	};
-	/** Stop part way: the gaps answered so far count; with none, only the time does. */
 	const stop = () => {
 		if (results.length) return void save(results);
 		const ms = time.finish();
@@ -158,7 +146,6 @@ export function GapDrill({
 	if (!rep) return null;
 	const shown = stage.kind === "shown";
 	const cue = stage.kind === "ask" && stage.misses > 0;
-	// The line is an excerpt of the captions: in the language's quotation marks, the cut's trailing comma dropped.
 	const [qOpen, qClose] = quotesFor(langCode);
 	const after = excerpt(rep.after);
 	return (

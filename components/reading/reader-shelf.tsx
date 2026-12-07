@@ -13,9 +13,6 @@ import { genreInfo, type LibraryEntry, type ReadingState } from "@/src/core";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { kindOf, COLUMN, sourceMeta } from "./reader-shared";
 
-// ─── The library ────────────────────────────────────────────────────────────
-
-/** Filters appear once there are enough stories to need them; search later still. */
 const FILTERS_FROM = 6;
 const SEARCH_FROM = 11;
 

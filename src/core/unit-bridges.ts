@@ -1,13 +1,3 @@
-/**
- * THE BRIDGES (2026-10-28): the same grammar point seen from a language the
- * learner already knows. Each grammar unit in src/core/lesson.ts carries an
- * Estonian line (`bridge`, spec D3); this file adds Finnish, Russian and
- * German, and `unitBridges()` picks the ones the learner's profile lists
- * (Xurify: "sometimes I do want to see the Estonian way and not just
- * English, or other languages"). A line is a hook, not a second lesson:
- * one parallel, and the place where the other language misleads.
- */
-
 import { BRIDGE_LANGS, languageName, type BridgeLang } from "./onboarding.ts";
 import { allUnits, type UnitId } from "./lesson.ts";
 
@@ -118,14 +108,10 @@ const MORE: Partial<Record<UnitId, Lines>> = {
 
 interface UnitBridge {
 	lang: BridgeLang;
-	/** The language's name, for the label in front of the line. */
 	name: string;
 	text: string;
 }
 
-/** The bridge lines a unit has in the given languages, in the order given
- *  (the learner's own: strongest first). Empty for a words unit or a
- *  learner with none. */
 export function unitBridges(unit: UnitId, langs: readonly BridgeLang[]): UnitBridge[] {
 	const info = allUnits().find((u) => u.id === unit);
 	if (!info) return [];
@@ -138,7 +124,6 @@ export function unitBridges(unit: UnitId, langs: readonly BridgeLang[]): UnitBri
 	return out;
 }
 
-/** The units that carry a line in a language (for the tests). */
 export function unitsBridgedIn(lang: BridgeLang): UnitId[] {
 	return allUnits()
 		.filter((u) => (lang === "et" ? !!u.bridge : !!MORE[u.id]?.[lang]))

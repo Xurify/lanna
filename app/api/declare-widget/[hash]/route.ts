@@ -1,7 +1,3 @@
-/**
- * GET /api/declare-widget/<hash> — the stored widget source, fetched by the
- * sandboxed Declare runtime inside the chat's widget iframe.
- */
 import { IMMUTABLE, apiRoute } from "@/src/server/api-route";
 import fs from "node:fs";
 import path from "node:path";

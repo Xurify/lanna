@@ -1,10 +1,3 @@
-/**
- * POST /api/placement/answer {id, itemId, given, verdict, ms?} — one
- * answer on the ladder: the server may ask the model whether a typed miss
- * is a valid alternative, folds the verdict in, and returns the next item
- * (null when the ladder is done) with the bracket so far.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import { answerPlacement } from "@/src/server/placement";
 

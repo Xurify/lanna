@@ -115,9 +115,7 @@ export function useDiscover(initial: State | null) {
 		try {
 			const response = await fetch("/api/watch/discover");
 			if (response.ok) setState((await response.json()) as State);
-		} catch {
-			// Keep existing state on network blip.
-		}
+		} catch {}
 	}, []);
 	useEffect(() => {
 		if (!initial) void load();

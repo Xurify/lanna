@@ -47,7 +47,6 @@ function backedUp(relative: string): boolean {
 	return !LEFT_OUT.some((rule) => (rule.path.endsWith("/") ? relative.startsWith(rule.path) : relative === rule.path));
 }
 
-/** A key from the bucket that names a file inside the data folder: forward slashes, no empty, "." or ".." part, no drive or root. */
 function restorable(relative: string): boolean {
 	if (!relative || /[\u0000\\:]/.test(relative) || relative.startsWith("/")) return false;
 	return relative.split("/").every((part) => part !== "" && part !== "." && part !== "..");
@@ -222,13 +221,11 @@ async function cloudflareToken(run: ShellRun = shellRun): Promise<string> {
 	return (JSON.parse(stdout) as { token: string }).token;
 }
 
-/** The token in use, described without keeping it: a saved token, a replaced one and none at all read differently. */
 export function tokenPrint(): string {
 	const token = keyValue(ENV_TOKEN)?.trim();
 	return token ? `token ${token.length} ${token.slice(-4)}` : "wrangler";
 }
 
-/** A token saved under API keys reads as Settings; anything else, a shadowing .env.local included, as the environment. */
 function tokenSource(token: string): "settings" | "env" {
 	return authStore.authVars()[ENV_TOKEN]?.trim() === token ? "settings" : "env";
 }
@@ -252,7 +249,7 @@ export async function wranglerAuth(run: ShellRun = shellRun): Promise<BackupAuth
 	}
 }
 
-/** Wrangler's own sign-in: it opens the browser and waits for the callback. */
+// Wrangler's login opens the browser and waits for the callback.
 export async function cloudflareSignIn(run: ShellRun = shellRun): Promise<void> {
 	await run(`${WRANGLER} login`, { timeout: LOGIN_TIMEOUT });
 }
@@ -261,7 +258,6 @@ export async function cloudflareSignOut(run: ShellRun = shellRun): Promise<void>
 	await run(`${WRANGLER} logout`);
 }
 
-/** Cloudflare's own answer, so a caller can tell a missing bucket from a real refusal. */
 class CloudflareHttpError extends Error {
 	constructor(
 		readonly status: number,
@@ -271,13 +267,10 @@ class CloudflareHttpError extends Error {
 	}
 }
 
-/** The bucket is not in the account yet: a check says that instead of reading out a 404. */
 export class BucketMissing extends Error {}
 
-/** The token is real but cannot list an account, which reading the bucket needs before anything else. */
 export class AccountNotVisible extends Error {}
 
-/** Drop the token saved under API keys, so Settings → Backup can sign this computer out of it. */
 export function forgetStoredToken(): void {
 	deleteKey(ENV_TOKEN);
 }
@@ -312,7 +305,6 @@ async function cloudflareAccount(call: (url: string, init?: RequestInit) => Prom
 	return account;
 }
 
-/** Create the bucket when the account has none yet, so the first upload needs no terminal. */
 export async function ensureBucket(name = BACKUP_BUCKET, fetcher: Fetcher = fetch): Promise<void> {
 	const call = cloudflareCall(fetcher);
 	const account = await cloudflareAccount(call);

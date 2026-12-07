@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** A custom single-choice menu (the app uses no native select: its popup is drawn by the browser). */
+// A native select's popup is drawn by the browser and cannot be styled.
 export function ChoiceMenu({
 	value,
 	options,
@@ -22,7 +22,6 @@ export function ChoiceMenu({
 	ariaLabel: string;
 	className?: string;
 	quiet?: boolean;
-	/** The settings look: the same height and corners as the settings model triggers. */
 	compact?: boolean;
 	align?: "start" | "end";
 	disabled?: boolean;

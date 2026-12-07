@@ -1,15 +1,3 @@
-/**
- * GET /api/mistakes — the saved analysis of your answers (the first visit
- * takes one), the guide written from it if there is one, and whether it is
- * still current (src/server/mistakes.ts).
- * POST /api/mistakes {action: "analyze"} — read the lesson log again and
- * save a new snapshot with its time; no model call.
- * POST /api/mistakes {action: "guide", force?} — write the guide from the
- * saved analysis on the cheap model slot; the same facts reuse the saved one.
- * POST /api/mistakes {action: "listen-guide", force?} — the deep read of the
- * listening, written from the same saved analysis and kept apart from the guide.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import { analyzeNow, mistakesReport, writeGuide, writeListenGuide } from "@/src/server/mistakes";
 

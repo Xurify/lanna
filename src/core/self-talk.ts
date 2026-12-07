@@ -1,20 +1,5 @@
-/**
- * Guided Self-Talk (2026-11-12) — solo speaking practice
- * inspired by Dr. Lýdia Machová's Language Mentoring methodology.
- *
- * Why (docs/research/comprehensible-input.md & Machová 2018):
- *   - Low-anxiety output: Speaking to a human or tutor triggers social
- *     anxiety and fear of making mistakes (affective filter, Krashen 1982).
- *     Self-talk provides deliberate output practice (Swain 1985) in a zero-judgment
- *     environment where the learner can speak freely out loud.
- *   - The 4 Stages: Describing immediate surroundings (A1), narrating daily
- *     actions in real time (A1-A2), describing pictures (A2-B1), and rehearsing
- *     imaginary monologues/opinions (B1-B2).
- *   - Useful chunks (scaffolding): Providing sentence starters prevents cognitive
- *     freezes without turning the exercise into rote reading.
- *
- * Pure and browser-safe. Time spent active counts toward the Speaking strand (P9 & P2).
- */
+// The method is Dr. Lýdia Machová's Language Mentoring (Machová 2018).
+// Anxiety acts as an affective filter that blocks input (Krashen 1982).
 
 import type { Cefr } from "./curriculum.ts";
 import { foldDiacritics } from "./language.ts";
@@ -34,11 +19,8 @@ export interface SelfTalkPrompt {
 	titleEn: string;
 	prompt: string;
 	promptEn: string;
-	/** Suggested target duration in seconds (e.g. 60s for beginners, 90s for intermediate). */
 	targetSec: number;
-	/** Sentence starters to prevent freezing and maintain fluency. */
 	starters: UsefulChunk[];
-	/** High-frequency words relevant to the prompt. */
 	suggestedWords: UsefulChunk[];
 }
 
@@ -245,12 +227,9 @@ export const SELF_TALK_PROMPTS: SelfTalkPrompt[] = [
 	},
 ];
 
-/** Base XP for completing a self-talk session. */
 export const SELF_TALK_BASE_XP = 15;
-/** Bonus XP for meeting or exceeding the target speaking duration. */
 export const SELF_TALK_BONUS_XP = 10;
 
-/** Retrieve a specific prompt by its unique ID. */
 export const OWN_TOPIC_MAX = 80;
 const OWN_PREFIX = "own:";
 
@@ -286,7 +265,6 @@ export function getSelfTalkPromptById(id: string): SelfTalkPrompt | undefined {
 	return SELF_TALK_PROMPTS.find((p) => p.id === id);
 }
 
-/** Calculate XP earned based on active speaking seconds vs prompt target. */
 export function calculateSelfTalkXp(activeSec: number, targetSec: number): { xp: number; metTarget: boolean } {
 	if (activeSec < 10) return { xp: 0, metTarget: false };
 	const metTarget = activeSec >= targetSec;
@@ -296,16 +274,13 @@ export function calculateSelfTalkXp(activeSec: number, targetSec: number): { xp:
 	return { xp, metTarget };
 }
 
-/** Check which of the prompt's suggested vocabulary words were uttered in the transcript. */
 export function findUsedSuggestedWords(transcript: string, suggested: UsefulChunk[]): UsefulChunk[] {
 	if (!transcript.trim()) return [];
 	const foldedText = foldDiacritics(transcript.toLowerCase());
 	return suggested.filter((item) => {
 		const rawWord = item.sk.toLowerCase();
 		const foldedWord = foldDiacritics(rawWord);
-		// Check exact folded word
 		if (foldedText.includes(foldedWord)) return true;
-		// Check stem (strip last vowel or inflectional suffix for words of length >= 4)
 		if (foldedWord.length >= 4) {
 			const stem = foldedWord.slice(0, -1);
 			if (foldedText.includes(stem)) return true;

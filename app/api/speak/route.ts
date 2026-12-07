@@ -1,17 +1,3 @@
-/**
- * GET /api/speak — the scenes (the chapter's and the purposes' first),
- * whether a model and a speech-to-text engine are set, a scene left
- * unfinished, recent scenes (src/server/speak.ts). ?id=<scene id> adds
- * that scene's record as `session` (to carry on with it).
- * POST /api/speak {action: "start", scene} — open a scene: the record and
- *   the tutor's first line.
- * POST /api/speak {action: "turn", id, text, via, ms?, pron?} — the learner's
- *   line (text, or multipart with the recording as `audio`; `pron` the score
- *   /api/pronounce gave it); the tutor's reply.
- * POST /api/speak {action: "end", id, ms?, tz?} — the summary, XP, the day's
- *   speaking, the slips' words into the review deck.
- * POST /api/speak {action: "drop", id} — forget a scene that never got going.
- */
 import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
 import { BODY_LIMITS } from "@/src/server/body-limit";
 import { speakStore } from "@/src/server/route-stores";
@@ -39,8 +25,6 @@ interface Body {
 	pron?: unknown;
 }
 
-/** A pronunciation score the client got from /api/pronounce, as JSON (a
- *  string in multipart, an object in JSON); anything else is dropped. */
 function pronOf(v: unknown): PronScore | undefined {
 	const o = typeof v === "string" ? (JSON.parse(v.slice(0, 20_000)) as unknown) : v;
 	return isPronScore(o) ? o : undefined;

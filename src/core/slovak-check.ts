@@ -1,30 +1,3 @@
-/**
- * Slovak rules a program can check for certain (2026-11-01).
- *
- * The accuracy eval (docs/research/slovak-accuracy-eval.md) found models
- * accepting "s sestrou" with the rule in their context, and rejecting
- * curated, correct sentences. So the rules that need no judgment are checked
- * here, and their hits are handed to the tutor as evidence:
- *
- *   s/z/k/v → so/zo/ku/vo   before a word starting with the same sound group
- *   bezo mňa, predo mnou    -o before mňa, mnou, mne (also so mnou, ku mne)
- *   bezo mňa, so mnou       the case of "ja" after a one-case preposition
- *   Baví ma, not *Baví mi   the verbs of interest and feeling take the accusative
- *   dvoje dvere             plural-only nouns count with dvoje, troje, štvoro
- *   nie je                  never "nieje"
- *   no Czech letters        ř, ě, ů, or bohemism "jedná sa o"
- *   budem + perfective      a short list of common perfective infinitives, and "budem ísť"
- *   dva / dve / dvaja       against the noun's gender, when the dictionary
- *                           gives that form one gender only
- *   clitic order            sa/si before a short dative (páči sa mi),
- *                           som/si/sme/ste second after a pronoun (ja som čítal),
- *                           and no clause-initial past auxiliary (Som ho videl)
- *
- * A sentence equal to a curated dictionary example is `verified`. No hit
- * proves nothing: most mistakes need a person or a model. Pure; the
- * dictionary comes in through `lookup`.
- */
-
 interface SlovakIssue {
 	rule:
 		| "vocalized-preposition"
@@ -41,31 +14,22 @@ interface SlovakIssue {
 		| "past-agreement"
 		| "hrdina-instrumental"
 		| "soft-caron-before-ei";
-	/** The text as written. */
 	found: string;
-	/** What standard Slovak writes instead, when there is one answer. */
 	fix?: string;
-	/** One plain sentence for the tutor. */
 	why: string;
 }
 
 interface SlovakCheck {
-	/** The whole text is a curated dictionary example. */
 	verified: boolean;
 	issues: SlovakIssue[];
 }
 
 export interface SlovakLookup {
-	/** Genders the dictionary gives this lowercased form ("feminine",
-	 *  "neuter", "masculine-animate", "masculine-inanimate"); empty when it is
-	 *  not a noun form it knows. */
 	genders(form: string): string[];
-	/** The text is a curated example sentence. */
 	isVerifiedExample(text: string): boolean;
 	hrdinaInstrumentalFix?(form: string): string | null;
 }
 
-/** Vocalized prepositions: the bare form before a word that starts with these letters. */
 const VOCALIZE: Record<string, { before: RegExp; full: string; letters: string }> = {
 	s: { before: /^[szšž]/i, full: "so", letters: "s, z, š or ž" },
 	z: { before: /^[szšž]/i, full: "zo", letters: "s, z, š or ž" },
@@ -73,8 +37,6 @@ const VOCALIZE: Record<string, { before: RegExp; full: string; letters: string }
 	v: { before: /^[vf]/i, full: "vo", letters: "v or f" },
 };
 
-/** Prepositions that take -o before the pronoun "ja" in mňa, mnou, mne
- *  (Pravidlá slovenského pravopisu; "bezo mňa", "predo mnou"). */
 const VOCALIZE_BEFORE_ME: Record<string, string> = {
 	s: "so",
 	z: "zo",
@@ -92,7 +54,6 @@ const VOCALIZE_BEFORE_ME: Record<string, string> = {
 };
 const ME = new Set(["mňa", "mnou", "mne"]);
 
-/** Prepositions with one case only, and the form of "ja" in it, already vocalized. */
 const ME_IN_CASE: Record<string, { form: string; caseName: string; full: string }> = {
 	bez: { form: "mňa", caseName: "genitive", full: "bezo" },
 	bezo: { form: "mňa", caseName: "genitive", full: "bezo" },
@@ -112,8 +73,6 @@ const ME_IN_CASE: Record<string, { form: string; caseName: string; full: string 
 	so: { form: "mnou", caseName: "instrumental", full: "so" },
 };
 
-/** Third-person forms of baviť, zaujímať, mrzieť, nudiť, tešiť, hnevať, with
- *  the thing as subject: the person is accusative (ma, ťa), never mi, ti. */
 const EXPERIENCER = new Set(
 	[
 		"baví bavia bavilo bavil bavila bavili",
@@ -130,16 +89,11 @@ const EXPERIENCER = new Set(
 const ACCUSATIVE_OF: Record<string, string> = { mi: "ma", ti: "ťa" };
 const ACCUSATIVE_CLITICS = new Set(["ma", "ťa", "ho", "ju", "nás", "vás", "ich"]);
 
-/** Plural-only nouns ("hodinky" is left out: it is also the plural of "hodinka"). */
 const PLURAL_ONLY = new Set(["dvere", "nohavice", "okuliare", "nožnice", "rifle", "džínsy"]);
 const COLLECTIVE: Record<string, string> = { dva: "dvoje", dve: "dvoje", tri: "troje", štyri: "štvoro" };
 
-/** Every form but "bude": with it the infinitive can be the subject ("Najlepšie
- *  bude zavolať mu.") or hang on modal "dať sa" ("Bude sa to dať opraviť?"),
- *  and both are right. */
 const BUDEM = new Set(["budem", "budeš", "budeme", "budete", "budú"]);
 
-/** Common perfective infinitives (each one checked against KSSJ "dok."). */
 const PERFECTIVE = new Set([
 	"urobiť",
 	"spraviť",
@@ -178,13 +132,10 @@ const PERFECTIVE = new Set([
 
 const CLITICS = new Set(["sa", "si", "to", "ho", "mu", "mi", "ti", "ju", "ich", "ma", "ťa", "nám", "vám", "im", "jej"]);
 
-/** mi, ti, mu have no stressed use; nám, jej, im can open a sentence ("Nám sa to páči."). */
 const DATIVE_BEFORE_REFLEXIVE = /(?<!\p{L})(mi|ti|mu)\s+(sa)(?!\p{L})|(?<!\p{L})(mi|mu)\s+(si)(?!\p{L})/giu;
 
-/** Ja, ty, my or vy opens the clause, so the auxiliary stands second, before the past form. */
 const AUXILIARY_AFTER_PAST = /(?<!\p{L})(ja|ty|my|vy)\s+(\p{L}{2,}l[aoi]?)\s+(som|si|sme|ste)(?!\p{L})/giu;
 
-/** "sme" is always "we", so a past form beside it ends in -li. Nouns ending in -l (hotel, festival) are skipped through the dictionary. */
 const SINGULAR_PAST_WITH_SME =
 	/(?<!\p{L})(?:(\p{L}*[aeiouy]l[ao]?)( +)(sme)|(sme)( +)(\p{L}*[aeiouy]l[ao]?))(?!\p{L})/giu;
 
@@ -213,7 +164,6 @@ const PREPOSITIONS = new Set([
 	"bez",
 ]);
 
-/** čítal → čítali, robila → robili, bol → boli; -ol and -iel forms drop the vowel (mohol → mohli, išiel → išli), so they get no fix. */
 function pluralPast(past: string): string | null {
 	const stem = past.replace(/[ao]$/u, (end, at) => (past[at - 1] === "l" ? "" : end));
 	if (stem.toLocaleLowerCase("sk") === "bol") return `${stem}i`;
@@ -221,7 +171,6 @@ function pluralPast(past: string): string | null {
 	return `${stem}i`;
 }
 
-/** Past auxiliaries never open a declarative clause; "Som tu" has no l-participle and stays valid. */
 const CLAUSE_INITIAL_AUX =
 	/(?:(?:^|[.!?]\s+|:\s+)([Ss](?:om|i|me|te))|(?<=\s)(Som|Si|Sme|Ste))\s+((?:(?:sa|si|ho|mu|mi|ti|to|ju|ich|ma|ťa|nám|vám|im|jej)\s+)*)(\p{L}{2,}l[aoi]?)(?!\p{L})/gu;
 
@@ -333,7 +282,6 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 		if (w.toLocaleLowerCase("sk") === "nieje")
 			issues.push({ rule: "nie-je", found: w, fix: capitalized("nie je", w), why: '"nie je" is always two words.' });
 
-	// A capitalized word after the first is a name: "Počúvam Dvořáka." is right.
 	const czech = words
 		.find((w, i) => (i === 0 || w[0] === w[0]!.toLocaleLowerCase("sk")) && /[řěůŘĚŮ]/u.test(w))
 		?.match(/[řěůŘĚŮ]/u);
@@ -346,7 +294,6 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 
 	for (let i = 0; i < words.length; i++) {
 		if (!BUDEM.has(lower[i]!)) continue;
-		// The infinitive right after budem, or after its clitics: "budem musieť urobiť" is right.
 		let j = i + 1;
 		while (j < lower.length && CLITICS.has(lower[j]!)) j++;
 		const next = lower[j] ?? "";
@@ -508,7 +455,6 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 	return { verified: !!lookup?.isVerifiedExample(clean), issues };
 }
 
-/** The checker's findings as one line for the tutor, or null when it has nothing to say. */
 export const OWN_REPLY_NOTE = "[Checker on your own reply";
 
 export const OWN_REPLY_THEN =
@@ -516,14 +462,6 @@ export const OWN_REPLY_THEN =
 
 const CONTRAST_MARK = /(?<!\p{L})(not|never|wrong|instead|wrote|nie|nikdy|nesprávne|zle|namiesto)(?!\p{L})|[✗→]|~~/iu;
 
-/**
- * The tutor's own Slovak, checked before its reply is committed. A hit the
- * learner wrote is a quote, and a hit set against its fix in the same
- * sentence, with a word that marks it wrong or replaced ("not bez mňa but
- * bezo mňa"), is a contrast; neither is the tutor's slip. A fix elsewhere in
- * the reply does not excuse it: "bezo mňa ... bezo mnou = without me" is two
- * claims. Only rules with one right answer count.
- */
 export function ownReplyNote(
 	reply: string,
 	learnerText: string,

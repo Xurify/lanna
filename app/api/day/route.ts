@@ -1,11 +1,3 @@
-/**
- * GET /api/day?tz=<minutes> — today across every language in the list:
- * each language's plan, its minutes a day and what it has had today
- * (src/server/day-plan.ts).
- * PUT /api/day {minutes: {<language id>: <minutes a day>}} — split the day:
- * each named language's minutes a day, which its plan and estimates follow.
- */
-
 import { apiRoute, readJsonBody, tzOf } from "@/src/server/api-route";
 import { languageDay, setLanguageMinutes } from "@/src/server/day-plan";
 

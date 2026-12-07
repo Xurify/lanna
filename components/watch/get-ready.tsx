@@ -311,7 +311,7 @@ function Summary({ video, record, intro }: { video: VideoRecord; record: PrepRec
 		try {
 			await speak(record.summary[index]!.sk, lang ?? undefined);
 		} catch {
-			// TTS may be unavailable in the browser; text remains readable.
+			// speechSynthesis may be unavailable in the browser.
 		} finally {
 			setPlaying((current) => (current === index ? null : current));
 		}

@@ -40,11 +40,6 @@ function videoFor(id: string) {
 
 const isForeign = (video: VideoRecord) => foreignCaptions({ lang: video.lang, trackLang: video.source.trackLang });
 
-/** The lines the briefing is built on. Captions in the language: the video's
- *  own lines. Foreign captions (Czech): their rendering in the language, kept
- *  on the lines since E70 and glossed here with no model call; a video kept
- *  before that is rendered once more (one chunked request, on the briefing's
- *  cost) and the rendering kept in the record. */
 async function linesFor(
 	video: VideoRecord,
 	engine: PiEngine,
@@ -76,7 +71,6 @@ async function linesFor(
 	return { lines: glossed.map((g, i) => ({ ...g, i: video.segments[i]!.i })), rendered: true };
 }
 
-/** The kept briefing, or null when none was made yet. */
 export function keptPrep(id: string): PrepRecord | null {
 	return videoStore.prep(id);
 }
@@ -86,13 +80,9 @@ interface PrepOptions {
 	engine?: PiEngine;
 	model?: string;
 	now?: Date;
-	/** Tests: gloss against this lexicon (null for none) instead of the profile's. */
 	lexicon?: Lexicon | null;
 }
 
-/** The summary glossed and measured: the words the learner knows, the words
- *  the level expects (the keys counted as taught, so a summary that uses
- *  them is not punished for it). */
 function measureSummary(
 	sentences: readonly { sk: string; en: string }[],
 	lexicon: Lexicon | null,
@@ -110,10 +100,6 @@ function measureSummary(
 	return { summary, known: round(videoCoverage(summary)), expected: round(knownCoverage(summary, taught)) };
 }
 
-/** The briefing: the kept one, or one cheap-slot request (two when the
- *  summary needs a redraft) when there is none or `force` asks again.
- *  Throws when no model is set or nothing in the answer held against the
- *  video. */
 export async function makePrep(id: string, opts: PrepOptions = {}): Promise<PrepRecord> {
 	const video = videoFor(id);
 	const kept = videoStore.prep(id);
@@ -154,7 +140,6 @@ export async function makePrep(id: string, opts: PrepOptions = {}): Promise<Prep
 	let measured = measureSummary(parsed.summary, lexicon, k, parsed.keys, lines);
 	let drafts = parsed.summary.length ? 1 : 0;
 	if (parsed.summary.length >= PREP_SUMMARY_MIN && measured.expected < PREP_SUMMARY_FLOOR) {
-		// Written again once with the hard words named; the better draft stays.
 		const taught = new Set(keyWords(parsed.keys).map((w) => w.lemma.toLocaleLowerCase()));
 		const hard = [
 			...new Set(
@@ -180,9 +165,7 @@ export async function makePrep(id: string, opts: PrepOptions = {}): Promise<Prep
 				const second = measureSummary(again, lexicon, k, parsed.keys, lines);
 				if (second.expected >= measured.expected) measured = second;
 			}
-		} catch {
-			// the first draft stays: a summary a little hard beats none
-		}
+		} catch {}
 	}
 	const rec: PrepRecord = {
 		videoId: id,
@@ -211,11 +194,6 @@ function firstObject(text: string): string {
 	return text.slice(start, end + 1);
 }
 
-/** The keys typed into their lines: XP per gap (a typed rep; half when
- *  accents only or helped), the day's reps and minutes, missed words to
- *  Review, missed lines to the Watch lines in Listen (as for a watching: not
- *  from foreign or automatic captions), and the record marked done. Only the
- *  briefing's own gaps count. */
 export function recordPrep(
 	input: { videoId: string; results: readonly GapResult[]; activeMs?: number; tz?: number },
 	now = new Date(),

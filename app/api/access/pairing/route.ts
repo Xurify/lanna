@@ -1,8 +1,3 @@
-/**
- * POST /api/access/pairing: makes the six-digit code a device types on its own
- * screen (E21). One code at a time, valid for five minutes and five wrong
- * tries. Only the desktop window or a paired device can ask for one.
- */
 import { apiRoute } from "@/src/server/api-route";
 import { formatCode } from "@/src/server/remote-access";
 import { createPairingCode } from "@/src/server/remote-access-store";

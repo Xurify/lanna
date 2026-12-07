@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * Watch → fragments (2026-11-06): pick a stretch of a video
- * instead of all of it. The strip shows how much of each moment the learner
- * knows; the best stretches are marked and listed (found on the server with
- * no model call, src/core/fragments.ts); a stretch can also be dragged out by
- * hand. Preparing it translates only its lines.
- */
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoaderCircleIcon, ScissorsIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -31,13 +23,11 @@ import {
 } from "@/src/core";
 
 const BUCKETS = 72;
-/** Where a plain click on the strip puts a stretch: about this long, around the click. */
 const CLICK_SEC = 100;
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; a: FragmentAnalysis };
 type Pick = { from: number; to: number };
 
-/** The colour of a slice of the strip by how much of it is known. */
 function heatClass(share: number | null): string {
 	if (share === null) return "h-0.5 bg-well-2";
 	const band = coverageBand(share).band;
@@ -67,8 +57,8 @@ export function FragmentsPanel({
 	onPrepare: (range?: FragmentRange) => void;
 	onClose: () => void;
 	bare?: boolean;
-	/** No card or rule of its own: the dialog around it is the card. */ plain?: boolean;
-	/** The video's name, under the heading. */ title?: string;
+	plain?: boolean;
+	title?: string;
 }) {
 	const [load, setLoad] = useState<Load>({ state: "loading" });
 	const [sel, setSel] = useState<Pick | null>(null);
@@ -82,7 +72,6 @@ export function FragmentsPanel({
 			return;
 		}
 		setLoad({ state: "loading" });
-		// The request is shared and kept (not tied to this panel), so closing the panel does not waste it.
 		fragmentAnalyses
 			.run(videoId, async () => {
 				const res = await fetch(`/api/watch/fragments?id=${encodeURIComponent(videoId)}`);

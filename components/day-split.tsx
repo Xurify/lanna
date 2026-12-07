@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Split the day across languages: the minutes for today and each
- * language's share of them. Saving writes each language's minutes a day
- * (PUT /api/day), which its plan, pace and estimates read.
- */
-
 import { useState } from "react";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";

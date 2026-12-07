@@ -1,6 +1,5 @@
 import type { VoiceUsageEntry } from "../core/voice-usage.ts";
 
-/** The day every rate below was read off its provider's page. */
 export const VOICE_RATES_AS_OF = "2026-12-07";
 
 const VOICE_RATES = {

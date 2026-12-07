@@ -1,23 +1,5 @@
 "use client";
 
-/**
- * The reader (2026-10-28) — the Read task's screen. One
- * episode of a graded story at the learner's level: the text in large
- * Slovak type, every word tappable for its dictionary form and meaning,
- * every sentence with its own play button and a Play all that reads the
- * episode aloud sentence by sentence, a translation a tap away, then a
- * short comprehension check and an end screen that names the new words
- * and the words looked up (both now in the review deck).
- *
- * The story comes from /api/read (src/server/reading.ts): the newest
- * unread episode, or a new one written on the cheap model slot and kept
- * on disk. Nothing here calls a model directly; the only paid step is
- * writing a new episode, and the screen says so before it does.
- *
- * Full screen like a lesson (a focus mode; Escape leaves). The research
- * behind the design is in src/core/reading.ts.
- */
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircleIcon, SparklesIcon } from "lucide-react";
@@ -70,9 +52,6 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 	const [saveRefused, setSaveRefused] = useState(false);
 	const lastSave = useRef<PendingSession | null>(null);
 	const startedAt = useRef(Date.now());
-	// Reading is mostly not clicking: the day's minutes count the time this
-	// tab is visible and focused while an episode is being read or its
-	// questions answered (`ms` stays the wall-clock).
 	const activeTime = useActiveTime("read", "passive", {
 		active: stage === "reading" || stage === "questions",
 	});
@@ -85,9 +64,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 		try {
 			const response = await fetch(`/api/read?tz=${new Date().getTimezoneOffset()}`, { signal: controller.signal });
 			if (response.ok && !controller.signal.aborted) setState((await response.json()) as ReadingState);
-		} catch {
-			// Keep existing state on abort or offline blip.
-		}
+		} catch {}
 	}, []);
 	useEffect(() => () => loadControllerRef.current?.abort(), []);
 
@@ -534,8 +511,6 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 	);
 }
 
-// ─── Writing ────────────────────────────────────────────────────────────────
-
 function Writing({ initial, ownText }: { initial: WritingProgress | null; ownText: boolean }) {
 	const lang = useActiveLanguage();
 	const [progress, setProgress] = useState<WritingProgress | null>(initial);
@@ -552,9 +527,7 @@ function Writing({ initial, ownText }: { initial: WritingProgress | null; ownTex
 				};
 				if (body.generating) setProgress(body.generating);
 			}
-		} catch {
-			// Next push or fallback retries.
-		}
+		} catch {}
 	}, []);
 
 	useEffect(() => {

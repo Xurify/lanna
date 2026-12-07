@@ -8,7 +8,7 @@ Lanna is a local-first, agent-assisted language learning harness. Read these bef
 4. [docs/corpus.md](docs/corpus.md): where generated data lives and the rules for adding more.
 5. [README.md](README.md): how to run it, the keys and commands, and the limits worth knowing.
 
-There is no decisions file and no changelog. Why something was built, what was checked and what is not verified yet goes in the pull request's description and the commit message. A rule the owner sets that every future change must follow goes in this file. An id such as E38 in an older comment or note points to `docs/DECISIONS.md` in git history: `git show 5ff5eb25:docs/DECISIONS.md`.
+There is no decisions file and no changelog. Why something was built, what was checked and what is not verified yet goes in the pull request's description and the commit message. A rule the owner sets that every future change must follow goes in this file. An id such as E38 in an older note points to the old decisions file, kept in git history: `git show 5ff5eb25:docs/DECISIONS.md`.
 
 ## Product principles
 

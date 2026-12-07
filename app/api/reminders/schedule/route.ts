@@ -1,13 +1,3 @@
-/**
- * GET /api/reminders/schedule?tz=<minutes>
- *
- * Computes today's intelligent reminder schedule:
- * 1. Analyzes learner activity logs from past 30 days to extract habit clusters.
- * 2. Computes peak study hours and optimal reminder windows.
- * 3. Inspects today's progress against the daily goal (minutes completed vs target).
- * 4. Pulls pending tasks from the daily plan to pair with scheduled focus slots.
- * 5. Returns combined nudges (custom times + smart trend times + evening deadline).
- */
 import { apiRoute, tzOf } from "@/src/server/api-route";
 import { shownProfiles } from "@/config";
 import { languageDay } from "@/src/server/day-plan";
@@ -42,14 +32,12 @@ export const GET = apiRoute(async function GET(req: Request) {
 	const tz = tzOf(req) ?? 0;
 	const todayIso = new Date(Date.now() - tz * 60_000).toISOString().slice(0, 10);
 
-	// 1. Read stored settings
 	const settingsRecord = readSettingsRecord();
 	const settings: NotificationSettings = {
 		...DEFAULT_NOTIFICATION_SETTINGS,
 		...(settingsRecord?.notifications ?? {}),
 	};
 
-	// 2. Read recent activity logs across all profiles to analyze habitual windows
 	const profiles = shownProfiles();
 	const allDays: DayLog[] = [];
 	for (const pid of profiles) {
@@ -58,11 +46,9 @@ export const GET = apiRoute(async function GET(req: Request) {
 	}
 	const trends = analyzeStudyTrends(allDays);
 
-	// 3. Read today across every language in the list (the split of the day)
 	const dayPlan = languageDay(tz);
 	const activeSummary = progressSummary(tz);
 
-	// 4. Build schedule taking into account all languages and their task plans
 	const schedule = buildDailyNudges({
 		settings,
 		trends,

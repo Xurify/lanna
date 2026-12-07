@@ -1,14 +1,3 @@
-/**
- * GET /api/languages — the languages the app can add, and which are ready
- * or being added.
- * POST /api/languages {action: "add", id, slot?: "strong" | "cheap" | "dictionary"} — start adding one in the
- * background (src/server/language-add.ts). The task shows in the sidebar's
- * Background section and ends in a ready notice; GET /api/activity has it.
- * POST /api/languages {action: "remove", id} — take a language off the
- * list: an added one's words and grammar map are deleted, a built-in one is
- * hidden. The learner's progress in it stays. Adding a hidden built-in puts
- * it back.
- */
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import {
 	addEstimates,

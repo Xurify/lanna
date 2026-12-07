@@ -51,7 +51,6 @@ async function decodeFile(file: File): Promise<DecodedClip> {
 	}
 }
 
-/** Pick the part of a sound file to keep: drag either edge on the waveform, preview it, then save it as a WAV. */
 export function ClipTrimmer({
 	file,
 	onSave,

@@ -1,66 +1,23 @@
-/**
- * Watch (2026-10-28; Xurify: "input YouTube videos in and the
- * app helps turn that into comprehensible input or like a guided video,
- * but video format (so like double subtitles — so I see both as I
- * watch)") — the pure model behind the Watch task: a YouTube video the
- * learner chose, its Slovak captions cut into lines a listener can hold,
- * every line translated and every word glossed against the lexicon, a
- * pre-watch pass that says how much of it the learner knows and teaches
- * the unknown words worth having first, a step mode that plays one line
- * at a time with the text hidden until asked for, a short comprehension
- * check at the end, and a log of what was understood on the first
- * unaided listen (the listening-speed signal the milestone page reads).
- *
- * Why this shape:
- *   - Real video is the input the learner actually wants (Slovak
- *     YouTube), and the one that was out of reach: the stated gap is
- *     catching the words but not assembling the meaning fast enough — a
- *     parsing-speed problem, not a vocabulary one. So the core of the
- *     task is "listen first, then reveal", one line at a time, with
- *     replay and slow-down before the text (Chang & Millett 2014: repeated
- *     listening with the text as support, not substitute).
- *   - Coverage still decides whether the video is input or noise (van
- *     Zeeland & Schmitt 2013: ~95% known for comfortable listening; the
- *     Listen task's LISTEN_FLOOR is the app's own, a little below). The pre-watch pass measures it with the
- *     same known-words estimate the Read and Listen tasks use, says so
- *     plainly, and pre-teaches the unknown words that recur (Webb 2007:
- *     meeting a word before the text lifts comprehension of the text).
- *   - Dual subtitles while watching (L2 + L1) help comprehension and word
- *     learning more than L2-only for learners below the video's level
- *     (Danan 2004; Vanderplank 2016); hiding the L1 line in step mode
- *     keeps the task from becoming reading.
- *   - Nothing is downloaded: the video plays in YouTube's own embedded
- *     player; only the caption track (what YouTube serves to every
- *     viewer) is fetched, translated once and kept.
- *
- * Browser-safe: types, URL parsing, caption parsing, the line cutter, the
- * coverage and pre-teach rules, XP, the listening-speed summary. The
- * fetching, translation and files live in src/server/watch*.ts and
- * src/store/videos.ts.
- */
+// Repeated listening with the text as support helps (Chang & Millett 2014).
+// Meeting a word before the text lifts comprehension of the text (Webb 2007).
+// Dual L2 and L1 subtitles help more than L2 alone for learners below the video's level (Danan 2004; Vanderplank 2016).
 
 import type { Lang } from "./onboarding.ts";
 import type { Cefr } from "./curriculum.ts";
 import { LISTEN_FLOOR } from "./listen.ts";
 import { type StoryQuestion, type StoryToken, type StoryUsage, type StoryWord } from "./reading.ts";
 
-// ─── The video record ───────────────────────────────────────────────────────
-
-/** One caption cue as YouTube serves it (seconds). */
+// YouTube caption cues give start time and duration in seconds.
 export interface CaptionCue {
 	start: number;
 	dur: number;
 	text: string;
-	/** Second each word of `text` starts, when the track gives word times
-	 *  (YouTube's automatic json3 captions do). */
+	// YouTube's automatic json3 captions include the start time of each word.
 	at?: number[];
-	/** Indexes of the words of `text` where a new speaker starts: YouTube
-	 *  marks one with ">>" (and `isSpeakerChange` in json3). */
+	// YouTube marks a new speaker with '>>' in captions; json3 flags it as isSpeakerChange.
 	turns?: number[];
 }
 
-/** One line of the guided video: a stretch of speech short enough to hold
- *  in the ear, with its times, translation and glossed words. */
 export interface VideoSegment {
 	i: number;
 	start: number;
@@ -68,9 +25,6 @@ export interface VideoSegment {
 	sk: string;
 	en: string;
 	tokens: StoryToken[];
-	/** Foreign captions (Czech for Slovak): the line as a speaker of the
-	 *  learner's language would say it, the model's rendering the known-word
-	 *  share was measured on (E53). Absent on videos kept before it was kept. */
 	rendered?: string;
 }
 
@@ -78,76 +32,46 @@ export type CaptionSource = "captions" | "auto-captions" | "transcription";
 
 export interface VideoSourceInfo {
 	kind: CaptionSource;
-	/** The caption track's language code ("sk"). */
 	trackLang: string;
 	trackName?: string;
-	/** How the track was obtained. */
 	via: "watch-page" | "innertube" | "yt-dlp" | "deepgram" | "whisper" | "elevenlabs" | "test";
 }
 
-/** An unknown word worth meeting before the video: it recurs, or it is
- *  common Slovak the learner has not met yet. */
 export interface PreTeachWord extends StoryWord {
-	/** Times it appears in the video. */
 	count: number;
 	rank?: number;
 	cat?: string;
-	/** The first line it appears in (segment index) and that line. */
 	at: number;
 	example: string;
 }
 
 export interface VideoRecord {
-	/** The YouTube video id (11 characters). */
+	// YouTube video ids are 11 characters long.
 	id: string;
 	lang: string;
 	url: string;
 	title: string;
 	channel?: string;
-	/** The channel's id, so its name can link to it; videos kept before it was kept get it from the picks' check of the same video. */
 	channelId?: string;
 	durationSec: number;
 	source: VideoSourceInfo;
-	/** The learner's level when the video was prepared (the questions'
-	 *  plan follows it). */
 	level: Cefr;
 	createdAt: string;
 	segments: VideoSegment[];
 	questions: StoryQuestion[];
 	preTeach: PreTeachWord[];
-	/** Share of running words the learner knows (0..1): studied, or a
-	 *  grammar word, name or number. */
 	coverage: number;
-	/** The share a learner at the level is expected to know, the words the
-	 *  level assumes included. Absent on videos kept before it was measured. */
 	expected?: number;
-	/** Which measuring rule `coverage` and `expected` came from (MEASURE_VERSION).
-	 *  A kept video with an older one is measured again from its stored lines. */
 	measure?: number;
-	/** When `coverage` was last measured; a video measured before the learner
-	 *  marked words as known (E71) is measured again from its stored lines. */
 	measuredAt?: string;
 	wordCount: number;
-	/** Distinct dictionary words the learner has not met. */
 	unknownCount: number;
-	/** What the translation and the questions cost. */
 	usage: StoryUsage;
-	/** Where the translation (`en` on each line) came from. */
 	translatedBy: "model" | "none";
-	/** The language the lines were translated into. Absent = English. */
 	translatedInto?: Lang;
-	/** Lines the model could not translate back into its answer: they keep
-	 *  their Slovak and have an empty translation. Absent when none. */
 	untranslated?: number;
-	/** Why the last translation failed, the provider and model named. Cleared by a translation that works. */
 	translationError?: string;
-	/** Set when only a stretch of the video was prepared (src/core/fragments.ts):
-	 *  `durationSec`, the lines and the coverage are the stretch's, and this says
-	 *  where it sits in the whole video, whose length is `ofSec`. */
 	fragment?: { startSec: number; endSec: number; ofSec: number };
-	/** Foreign captions: coverage, the word counts and the pre-teach words come
-	 *  from a model's Slovak rendering of the lines (the lines shown stay as
-	 *  captioned), so the share is an estimate. */
 	coverageEstimated?: boolean;
 }
 
@@ -155,7 +79,6 @@ export interface VideoIndexEntry {
 	id: string;
 	title: string;
 	channel?: string;
-	/** The channel's id, so its name can link to it; videos kept before it was kept get it from the picks' check of the same video. */
 	channelId?: string;
 	durationSec: number;
 	level: Cefr;
@@ -167,26 +90,16 @@ export interface VideoIndexEntry {
 	preTeach: string[];
 	source: CaptionSource;
 	model: string;
-	/** The video's language and its caption track's. Absent on older lines,
-	 *  which the store fills in on first read. */
 	lang?: string;
 	trackLang?: string;
-	/** The share is an estimate from a Slovak rendering of foreign captions. */
 	estimated?: boolean;
-	/** Only a stretch of the video was prepared (VideoRecord.fragment). */
 	fragment?: { startSec: number; endSec: number; ofSec: number };
 }
 
-/** Captions in another language than the video's (Czech for Slovak). */
 export function foreignCaptions(v: { lang?: string; trackLang?: string }): boolean {
 	return !!v.lang && !!v.trackLang && v.lang !== v.trackLang;
 }
 
-/** What the known-word share means for a video: "exact" when the captions
- *  are in its language; "estimated" for foreign captions measured on a Slovak
- *  rendering of them (src/server/watch-translate.ts renderInLanguage); "none" for
- *  foreign captions kept before that existed (Czech words matched against
- *  Slovak would read far too low). */
 export function coverageKind(v: {
 	lang?: string;
 	trackLang?: string;
@@ -195,48 +108,36 @@ export function coverageKind(v: {
 	return !foreignCaptions(v) ? "exact" : v.estimated ? "estimated" : "none";
 }
 
-/** How one line went in step mode. */
 export interface SegmentStat {
 	i: number;
 	words: number;
-	/** The line's length in seconds. */
 	sec: number;
 	replays: number;
-	/** Played slowed down at least once. */
 	slow: boolean;
-	/** The Slovak text or the meaning was shown before the verdict. */
 	revealed: boolean;
-	/** "first": understood on the first unaided listen; "after": after a
-	 *  replay, a slow-down or the text; "no": not understood. */
 	got: "first" | "after" | "no";
 }
 
 export type WatchMode = "step" | "flow";
 
 export interface WatchLogEntry {
-	/** The minutes the day counted for this watching: the measured playing time, capped. */
 	minutes?: number;
-	/** The playing time the client measured, in ms (`ms` is the wall-clock time since the start). */
 	activeMs?: number;
 	videoId: string;
 	at: string;
 	day: string;
 	ms?: number;
 	mode: WatchMode;
-	/** Lines in the video, and how they went (step mode; zeros in flow). */
 	segments: number;
 	gotFirst: number;
 	gotAfter: number;
 	missed: number;
 	replays: number;
 	slowed: number;
-	/** The comprehension check. */
 	correct: number;
 	total: number;
 	answers: number[];
-	/** Words tapped for a gloss (slugs; words the dictionary lacks by text). */
 	tapped: string[];
-	/** Words sent to the review deck by this watching. */
 	queued: string[];
 	xp: number;
 	stats: SegmentStat[];
@@ -246,23 +147,15 @@ export interface VideoLibraryEntry extends VideoIndexEntry {
 	watches: number;
 	lastWatchedAt?: string;
 	lastScore?: { correct: number; total: number };
-	/** Share of lines got on the first listen, last time (step mode). */
 	lastGotFirst?: number;
 }
 
-/** What GET /api/watch answers. */
 export interface WatchState {
 	library: VideoLibraryEntry[];
-	/** A model is configured, so a video can be translated and questioned. */
 	canPrepare: boolean;
-	/** The language a video prepared now is translated into (Settings → Learning). */
 	translateInto: Lang;
-	/** yt-dlp and a Deepgram key are available: a video without captions
-	 *  can be transcribed from its audio. */
 	canTranscribe: boolean;
-	/** Videos being prepared right now, with the step they are at. */
 	preparing: Array<{ id: string; stage: PrepareStage }>;
-	/** Videos watched today. */
 	watchedToday: number;
 }
 
@@ -278,8 +171,6 @@ export const PREPARE_STAGE_LINE: Record<PrepareStage, string> = {
 	error: "Something went wrong",
 };
 
-// ─── URLs ───────────────────────────────────────────────────────────────────
-
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const SPOTIFY_ID = /^sp_([A-Za-z0-9]{22})$/;
 const TIKTOK_ID = /^tt_(\d{15,21})$/;
@@ -292,13 +183,10 @@ export function isTikTokId(id: string): boolean {
 	return TIKTOK_ID.test(id);
 }
 
-/** Media Lanna downloads and plays from its own folder (a Spotify track, a
- *  TikTok clip), as opposed to a video in YouTube's player. */
 export function isDownloadedMediaId(id: string): boolean {
 	return isSpotifyId(id) || isTikTokId(id);
 }
 
-/** Whether a caption track's address is one YouTube served, so a player response cannot point the server at another host. */
 export function isYouTubeCaptionUrl(raw: string): boolean {
 	try {
 		const url = new URL(raw);
@@ -314,8 +202,6 @@ export function isYouTubeCaptionUrl(raw: string): boolean {
 	}
 }
 
-/** The video id in a pasted YouTube link (watch, youtu.be, shorts, embed,
- *  live, a bare id), a Spotify track or a TikTok video link, or null. */
 export function parseVideoUrl(input: string): string | null {
 	const s = input.trim();
 	if (VIDEO_ID.test(s) || SPOTIFY_ID.test(s) || TIKTOK_ID.test(s)) return s;
@@ -357,13 +243,11 @@ export function openOnLabel(id: string): string {
 
 const TIKTOK_HANDLE = /^@[\w.-]+$/;
 
-/** The `@handle` in a pasted TikTok video link, or undefined. */
 export function tikTokHandleIn(input: string): string | undefined {
 	return /tiktok\.com\/(@[\w.-]+)\/video\//i.exec(input)?.[1];
 }
 
-/** The page of a video. A TikTok link needs the uploader's `@handle` (its `channel`);
- *  without one it falls back to `tiktok.com/@/video/…`, which yt-dlp reads but people cannot share. */
+// yt-dlp reads a TikTok URL with an empty @handle, but people cannot share that link.
 export function videoUrl(id: string, channel?: string): string {
 	if (isSpotifyId(id)) return `https://open.spotify.com/track/${id.slice(3)}`;
 	if (isTikTokId(id)) {
@@ -372,8 +256,6 @@ export function videoUrl(id: string, channel?: string): string {
 	}
 	return `https://www.youtube.com/watch?v=${id}`;
 }
-
-// ─── Caption formats ────────────────────────────────────────────────────────
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
@@ -489,7 +371,6 @@ export function parseJson3(text: string): CaptionCue[] {
 	return cues;
 }
 
-/** Cues as json3, the shape a transcript is cached in, with each word's time when the cue has them. */
 export function cuesToJson3(cues: readonly CaptionCue[]): string {
 	return JSON.stringify({
 		events: cues.map((c) => {
@@ -582,7 +463,6 @@ export function parseVtt(text: string): CaptionCue[] {
 	return cues;
 }
 
-/** Whichever format the text is in. */
 export function parseCaptions(text: string): CaptionCue[] {
 	const t = text.trim();
 	if (!t) return [];
@@ -592,37 +472,18 @@ export function parseCaptions(text: string): CaptionCue[] {
 	return [];
 }
 
-// ─── Cutting the captions into lines ────────────────────────────────────────
-
-/** A line is at most this many characters, about what one subtitle row
- *  holds; a sentence that ends within SEGMENT_SLACK_CHARS more finishes on
- *  the line instead of leaving its last words alone on the next. */
 const SEGMENT_MAX_CHARS = 84;
 const SEGMENT_SLACK_CHARS = 16;
-/** And at most this many words or seconds: what the ear can hold while
- *  parsing (working-memory span for L2 speech is short; the Listen task's
- *  sentences stop at twelve words). */
 export const SEGMENT_MAX_WORDS = 16;
 const SEGMENT_MAX_SEC = 8;
 const SEGMENT_SLACK_SEC = 1.5;
-/** A line shorter than this is joined to the next unless a silence follows. */
 const SEGMENT_MIN_WORDS = 3;
-/** A pause this long between two words ends a line that is not too short. */
 const SEGMENT_PAUSE_SEC = 0.9;
-/** Silence longer than this ends a line whatever it holds. */
 const SEGMENT_GAP_SEC = 1.6;
-/** A comma ends a line once the line is this full. */
 const SEGMENT_CLAUSE_SHARE = 0.6;
-/** A cut at the length limit goes where a comma or a pause scores this much. */
 const SEGMENT_CUT_SCORE = 0.3;
-/** Roughly how long a character takes to say (conversational speech runs
- *  12 to 15 characters a second), for telling a pause from a long word when
- *  the track gives only when each word starts. */
 const SEC_PER_CHAR = 0.07;
-/** Videos longer than this are refused: the translation alone would be
- *  thousands of lines, and an hour of input is not one session. */
 export const MAX_VIDEO_SEC = 90 * 60;
-/** About what MAX_VIDEO_SEC of speech makes (a line runs 4–5 s). */
 export const MAX_SEGMENTS = 1100;
 
 const wordsOf = (s: string) => s.split(/\s+/).filter(Boolean);
@@ -1040,15 +901,8 @@ export function segmentCues(
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-// ─── Coverage, pre-teaching ─────────────────────────────────────────────────
-
-/** How many unknown words to teach before the video. */
 export const PRE_TEACH_MAX = 8;
 
-/** Share of word tokens the learner is expected to know. Grammar words
- *  and names are known (glossSentence never marks them fresh). */
-/** Bump when what `coverage` means changes, so kept videos are measured again.
- *  2: known is what the learner studied; `expected` is the level's credit. */
 export const MEASURE_VERSION = 2;
 
 export function videoCoverage(segments: readonly { tokens: readonly StoryToken[] }[]): number {
@@ -1077,9 +931,6 @@ export function videoExpected(segments: readonly { tokens: readonly StoryToken[]
 	return totalWords === 0 ? 1 : expectedWordsCount / totalWords;
 }
 
-/** The unknown words worth meeting before the video: the ones that recur
- *  (every meeting then counts), then the commonest. Only dictionary words
- *  with a gloss; one entry per word. */
 export function pickPreTeach(
 	segments: readonly VideoSegment[],
 	max = PRE_TEACH_MAX,
@@ -1114,7 +965,6 @@ export function pickPreTeach(
 	return ranked.slice(0, max).map(({ score: _score, ...w }) => w);
 }
 
-/** What the coverage means for the ear, in one word and one line. */
 export function coverageBand(coverage: number): {
 	band: "comfortable" | "stretch" | "hard" | "too-hard";
 	title: string;
@@ -1146,11 +996,6 @@ export function coverageBand(coverage: number): {
 	};
 }
 
-// ─── XP, the listening-speed summary ────────────────────────────────────────
-
-/** A first watching earns a point a line; every line got on the first
- *  listen two more, after help one more; each question right five. A
- *  rewatch earns the lines' bonuses and the questions only. */
 export function watchXp(
 	segments: number,
 	gotFirst: number,
@@ -1161,18 +1006,13 @@ export function watchXp(
 	return (rewatch ? 0 : Math.min(60, segments)) + gotFirst * 2 + gotAfter + correct * 5;
 }
 
-/** Minutes the daily plan books for a video: its length plus a third for
- *  replays and the check, within reason. */
 export function watchMinutes(durationSec: number): number {
 	return Math.max(3, Math.min(20, Math.ceil((durationSec * 1.35) / 60) + 1));
 }
 
 interface ListeningSpeed {
-	/** Words per minute of speech in the lines got on the first listen. */
 	wpmFirst: number | null;
-	/** Words per minute over every line played. */
 	wpmAll: number;
-	/** Lines got first time over lines judged. */
 	shareFirst: number;
 }
 
@@ -1190,10 +1030,6 @@ export function listeningSpeed(stats: readonly SegmentStat[]): ListeningSpeed {
 	};
 }
 
-// ─── The model's answers ────────────────────────────────────────────────────
-
-/** The translations the model was asked for: a JSON object {"t": [...]}
- *  (or a bare array) with exactly one English line per Slovak line. */
 export function parseTranslations(text: string, count: number): string[] {
 	const start = Math.min(...[text.indexOf("{"), text.indexOf("[")].filter((i) => i >= 0));
 	if (!Number.isFinite(start)) throw new Error("no JSON in the model's answer");
@@ -1217,7 +1053,6 @@ export function parseTranslations(text: string, count: number): string[] {
 	return out;
 }
 
-/** "ep" ids are the stories'; a video is keyed by its YouTube id. */
 export function isVideoId(id: string): boolean {
 	return VIDEO_ID.test(id) || SPOTIFY_ID.test(id) || TIKTOK_ID.test(id);
 }

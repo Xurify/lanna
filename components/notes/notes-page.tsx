@@ -65,8 +65,6 @@ function prettyUrl(url: string): string {
 
 const newestFirst = (notes: Note[]) => [...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
-// ─── The page ───────────────────────────────────────────────────────────────
-
 const ROW = "flex h-12 items-center";
 
 type SwitchTarget = { kind: "select"; id: string } | { kind: "new" };
@@ -270,8 +268,6 @@ export function NotesPage({
 	);
 }
 
-// ─── The sheet ──────────────────────────────────────────────────────────────
-
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
 interface NoteSheetHandle {
@@ -386,7 +382,6 @@ const NoteSheet = forwardRef<
 		queue({ links: next.map((l) => l.url) }, true);
 	};
 
-	/** Adds a link and returns null, or says why it was not added. */
 	const addLink = (raw: string): string | null => {
 		const found = normalizeLink(raw);
 		if (!found) return "That is not a link.";

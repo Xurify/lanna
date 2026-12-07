@@ -28,8 +28,6 @@ import {
 } from "@/src/core";
 import { GrammarExplain, type Rep, LESSON_COLUMN, WHY_LABEL, Fact, knownLine } from "./lesson-shared";
 
-// ─── Feedback ───────────────────────────────────────────────────────────────
-
 export function FeedbackSheet({
 	rep,
 	tag,
@@ -54,13 +52,10 @@ export function FeedbackSheet({
 	const lang = useActiveLanguage();
 	const praise = useMemo(() => praiseFor(lessonLanguage(), Math.floor(Math.random() * 1000)), []);
 	const { item, verdict, given } = rep;
-	// After a miss the rule opens by itself: feedback after a failed
-	// retrieval should explain, not only correct (Butler, Godbole & Marsh
-	// 2013). A right answer keeps it behind Why?.
+	// Feedback after a failed retrieval should explain, not only correct (Butler, Godbole & Marsh 2013).
 	const [open, setOpen] = useState(verdict === "wrong" && item.kind !== "build" && item.kind !== "meaning");
 	const bridgeLangs = useContext(BridgesContext);
 	const info = unitInfo(item.unit);
-	// A whole typed sentence (listening) is answered with the whole sentence.
 	const expected =
 		item.kind === "meaning"
 			? item.translation
@@ -95,7 +90,6 @@ export function FeedbackSheet({
 		unitBridges(item.unit, bridgeLangs).length > 0 ||
 		examples.length > 0;
 	const [marked, setMarked] = useState(false);
-	// "Tricky": put the word in the review deck now, ahead of its turn.
 	const mark = async () => {
 		setMarked(true);
 		try {
@@ -117,7 +111,6 @@ export function FeedbackSheet({
 			data-word-lookup-enabled="true"
 		>
 			<div className={cn(LESSON_COLUMN, "max-h-[45dvh] overflow-y-auto overscroll-contain py-4")}>
-				{/* Header row: verdict on the left, actions on the right, on one line. */}
 				<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
 					<div className="flex items-center gap-3">
 						{verdict === "accents" ? (
@@ -175,7 +168,6 @@ export function FeedbackSheet({
 					</div>
 				</div>
 
-				{/* Details, aligned under the title (past the badge). */}
 				<div className="mt-3 flex flex-col gap-3 sm:pl-9">
 					{verdict !== "exact" && (
 						<p className="font-prose text-[17px] text-foreground">
@@ -243,7 +235,6 @@ export function FeedbackSheet({
 					)}
 				</div>
 
-				{/* "Why?" opens here, under the verdict: the lesson stays where it is. */}
 				{open && (
 					<div className="lanna-rise mt-3 sm:pl-9" data-testid="lesson-why-panel">
 						<div className="rounded-[10px] bg-card px-3.5 py-2.5 font-prose text-[15px] leading-relaxed text-foreground shadow-[inset_0_0_0_1px_var(--q-line-2)]">

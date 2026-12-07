@@ -13,29 +13,22 @@ function Working({ label }: { label: string }) {
 	);
 }
 
-/** A result from before research ran inside the turn: the call holds only an acknowledgement. */
 function hasBrief(output: unknown): boolean {
 	return typeof (output as { brief?: unknown } | null)?.brief === "string";
 }
 
-/** The research call: a working line while the researcher runs, then its brief. */
 export function JobCard({ part }: ArtifactPartProps) {
 	if (part.state === "input-available" || part.state === "input-streaming") return <Working label="Researching" />;
 	if (part.state !== "output-available" || !hasBrief(part.output)) return null;
 	return <ResearchBriefCard output={part.output} />;
 }
 
-/** The pdf call: a working line while the reader runs, then its brief. */
 export function PdfJobCard({ part }: ArtifactPartProps) {
 	if (part.state === "input-available" || part.state === "input-streaming") return <Working label="Reading the PDF" />;
 	if (part.state !== "output-available" || !hasBrief(part.output)) return null;
 	return <PdfBriefCard output={part.output} />;
 }
 
-/**
- * The PDF reading brief (sources v0) — markdown body + the consulted-pages
- * line.
- */
 function PdfBriefCard({ output }: { output: unknown }) {
 	const result = output as PdfResult | undefined;
 	if (!result || typeof result.brief !== "string") {
@@ -46,9 +39,6 @@ function PdfBriefCard({ output }: { output: unknown }) {
 		);
 	}
 	const failed = result.brief.startsWith("PDF failed");
-	// Read = extract/render output entered the loop; consulted = every page
-	// incl. search hits (the full audit set — the brief's citations may point
-	// there). The ?? fallbacks tolerate pre-split persisted records.
 	const readList = result.pagesRead ?? result.pagesConsulted ?? [];
 	const consultedList = result.pagesConsulted ?? [];
 	return (
@@ -72,7 +62,6 @@ function PdfBriefCard({ output }: { output: unknown }) {
 	);
 }
 
-/** The research brief — markdown body + a small source link list. */
 function ResearchBriefCard({ output }: { output: unknown }) {
 	const result = output as ResearchResult | undefined;
 	if (!result || typeof result.brief !== "string") {

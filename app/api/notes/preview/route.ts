@@ -1,5 +1,3 @@
-/** GET /api/notes/preview?url= — the card for one link, for a mention, kept in link-previews.json after the first look (src/server/notes.ts). */
-
 import { apiRoute } from "@/src/server/api-route";
 import { previewLink } from "@/src/server/notes";
 

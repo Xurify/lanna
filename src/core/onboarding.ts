@@ -1,12 +1,3 @@
-/**
- * Onboarding: how the app learns what the learner wants and where they stand, without a chat.
- * Three structured sources feed the plan:
- *   purposes  - what Slovak is for; derives the target level (overridable)
- *   placement - a staircase drill of lexicon sentences; passed tiers skip their chapters
- *   the ledger - lesson-screen measurements afterwards; "re-check my level" reruns the staircase
- * The tutor reads all of it as a profile block (learnerProfileText). Pure and browser-safe.
- */
-
 import {
 	CEFR_ORDER,
 	allChapters,
@@ -25,21 +16,15 @@ import type { FirstTally } from "./first-try.ts";
 import { weakSpotList, weakSpotsLine, type WeakRecord } from "./weak-spots.ts";
 import { mixupList, mixupsLine, type MixupRecord } from "./mixups.ts";
 
-// ─── What Slovak is for ─────────────────────────────────────────────────────
-
 export type Purpose = "family" | "daily" | "work" | "offices" | "media" | "exam" | "curious" | "other";
 
 interface PurposeInfo {
 	id: Purpose;
 	title: string;
 	blurb: string;
-	/** lucide icon name (components/lesson/unit-icon.tsx). */
 	glyph: string;
-	/** The level this purpose needs, by the map's can-do goals. */
 	level: Cefr;
-	/** Can-do goals on the map (src/core/curriculum.ts) that serve it. */
 	goals: string[];
-	/** Talk scenes (components/lesson/tutor.ts) that prove it. */
 	scenes: string[];
 }
 
@@ -116,7 +101,6 @@ export const PURPOSES: PurposeInfo[] = [
 		scenes: ["cafe", "way", "family"],
 	},
 	{
-		// Free-text catch-all: the learner's note goes to the tutor verbatim.
 		id: "other",
 		title: "Something else",
 		blurb: "Say it in a sentence; the tutor reads it",
@@ -138,15 +122,11 @@ export function purposeInfo(id: Purpose): PurposeInfo {
 	return PURPOSES.find((p) => p.id === id)!;
 }
 
-/** "Daily life in Slovakia" → "daily life in Slovakia": for mid-sentence use. */
 export function purposePhrase(id: Purpose): string {
 	const t = purposeInfo(id).title;
 	return t.charAt(0).toLowerCase() + t.slice(1);
 }
 
-/** The target the purposes imply: the highest level any of them needs
- *  (an exam's own level wins when given). Nothing picked → A2: enough to
- *  get by, and the map says how far it is from there. */
 export function suggestedLevel(purposes: readonly Purpose[], examLevel?: Cefr): Cefr {
 	let best: Cefr = "A2";
 	for (const id of purposes) {
@@ -156,7 +136,7 @@ export function suggestedLevel(purposes: readonly Purpose[], examLevel?: Cefr): 
 	return best;
 }
 
-/** What each level buys in daily life, in plain words. Based on the CEFR Companion Volume (2020). */
+// Based on the CEFR Companion Volume (2020).
 export const LEVEL_CAN_DO: Record<Cefr, string> = {
 	A1: "Say hello, order a coffee, count, ask the way. Set phrases and a lot of pointing; people switch to English fast.",
 	A2: "Shop, book the doctor, say what you did today, get around town. Simple talk with people who slow down for you.",
@@ -165,12 +145,10 @@ export const LEVEL_CAN_DO: Record<Cefr, string> = {
 	C1: "Nuance, humor, long articles and novels, any meeting. Mistakes are rare and nobody slows down for you.",
 };
 
-/** The level a purpose needs: the exam's own level when given. */
 function purposeLevel(id: Purpose, examLevel?: Cefr): Cefr {
 	return id === "exam" && examLevel ? examLevel : purposeInfo(id).level;
 }
 
-/** Which purposes a level covers and which need a higher one. "Something else" is skipped. */
 export function levelFit(
 	level: Cefr,
 	purposes: readonly Purpose[],
@@ -187,7 +165,6 @@ export function levelFit(
 	return { covered, short };
 }
 
-/** One sentence on how `level` serves the purposes, or "" with none. */
 export function levelFitLine(level: Cefr, purposes: readonly Purpose[], examLevel?: Cefr): string {
 	const { covered, short } = levelFit(level, purposes, examLevel);
 	const list = (ps: readonly Purpose[]) => ps.map(purposePhrase).join(", ");
@@ -202,7 +179,6 @@ export function levelFitLine(level: Cefr, purposes: readonly Purpose[], examLeve
 	return parts.join(" ");
 }
 
-/** Goal unit ids the purposes serve (for the map's "your goal" marks). */
 export function purposeGoals(purposes: readonly Purpose[]): Set<string> {
 	return new Set(purposes.flatMap((p) => purposeInfo(p).goals));
 }
@@ -211,9 +187,6 @@ export function purposeScenes(purposes: readonly Purpose[]): string[] {
 	return [...new Set(purposes.flatMap((p) => purposeInfo(p).scenes))];
 }
 
-// ─── What the learner brings ────────────────────────────────────────────────
-
-/** A language the learner may know. The `primary` ones are chips; the rest sit behind a searchable panel. */
 export type Lang =
 	| "et"
 	| "fi"
@@ -281,11 +254,9 @@ export type Lang =
 
 export type Prior = "none" | "words" | "sentences" | "reading";
 
-/** The languages the lessons carry a bridge line for (src/core/unit-bridges.ts). */
 export type BridgeLang = "et" | "fi" | "ru" | "de";
 export const BRIDGE_LANGS: readonly BridgeLang[] = ["et", "fi", "ru", "de"];
 
-/** CEFR level (A1 to C2) or "native". Sets how much weight the language carries in lessons. */
 export type LangLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | "native";
 export const LANG_LEVELS: ReadonlyArray<{ id: LangLevel; title: string; line: string }> = [
 	{ id: "A1", title: "A1", line: "A few words and set phrases" },
@@ -296,12 +267,9 @@ export const LANG_LEVELS: ReadonlyArray<{ id: LangLevel; title: string; line: st
 	{ id: "C2", title: "C2", line: "Everything, with ease; near native" },
 	{ id: "native", title: "Native", line: "I grew up with it" },
 ];
-/** Level assumed when none is saved. */
 const DEFAULT_LANG_LEVEL: LangLevel = "B2";
 const LEVEL_RANK: Record<LangLevel, number> = { A1: 0, A2: 1, B1: 2, B2: 3, C1: 4, C2: 5, native: 6 };
-/** Legacy three-step levels, read as CEFR. */
 const LEGACY_LEVEL: Record<string, LangLevel> = { basic: "A2", good: "B2", fluent: "native" };
-/** A level the learner still needs a hand with: lines in it stay short. */
 function isLowLevel(level: LangLevel): boolean {
 	return LEVEL_RANK[level] <= LEVEL_RANK.A2;
 }
@@ -309,14 +277,10 @@ function isLowLevel(level: LangLevel): boolean {
 interface KnownLanguageInfo {
 	id: Lang;
 	title: string;
-	/** What the language is like, in a few words (the chip's tooltip and the tutor's note). */
 	line: string;
-	/** Shown as a chip without opening the panel. */
 	primary?: boolean;
 }
 
-/** Bridge languages first, then the Slavic family, then other case
- *  languages, then the rest of Europe; the panel holds everything else. */
 export const KNOWN_LANGUAGES: readonly KnownLanguageInfo[] = [
 	{ id: "et", title: "Estonian", line: "14 cases, no gender", primary: true },
 	{ id: "fi", title: "Finnish", line: "15 cases, no gender", primary: true },
@@ -398,7 +362,6 @@ export function isLang(v: unknown): v is Lang {
 function isLangLevel(v: unknown): v is LangLevel {
 	return typeof v === "string" && LANG_LEVELS.some((l) => l.id === v);
 }
-/** A stored level, new or legacy, as a CEFR level; undefined when neither. */
 export function normalizeLangLevel(v: unknown): LangLevel | undefined {
 	if (isLangLevel(v)) return v;
 	return typeof v === "string" ? LEGACY_LEVEL[v] : undefined;
@@ -413,10 +376,8 @@ export function languageName(id: Lang): string {
 	return languageInfo(id).title;
 }
 
-/** Legacy profiles kept one first language. */
 const LEGACY_FIRST: Record<string, Lang | undefined> = { et: "et", en: "en" };
 
-/** Every language the learner knows, strongest first. A profile that never said reads as Estonian and English. */
 export function knownLanguages(
 	goal: Pick<LearnerGoal, "languages" | "firstLanguage" | "bridges"> | null | undefined,
 ): Lang[] {
@@ -428,14 +389,10 @@ export function knownLanguages(
 	return ["et", "en"];
 }
 
-/** How well the learner knows a language (DEFAULT_LANG_LEVEL when unsaid). */
 function languageLevel(goal: Pick<LearnerGoal, "languageLevels"> | null | undefined, lang: Lang): LangLevel {
 	return normalizeLangLevel(goal?.languageLevels?.[lang]) ?? DEFAULT_LANG_LEVEL;
 }
 
-/** The known languages the lessons can show a form in: the best-known
- *  first (a native or C-level one leads the retry hint, an A-level one is
- *  an aside), ties in the learner's own order. */
 export function bridgeLanguages(
 	goal: Pick<LearnerGoal, "languages" | "languageLevels" | "firstLanguage" | "bridges"> | null | undefined,
 ): BridgeLang[] {
@@ -448,12 +405,10 @@ export function bridgeLanguages(
 
 export const MAX_EXPLAIN = 2;
 
-/** Whether parallels from the learner's languages are shown (absent = on). */
 export function parallelsOn(goal: Pick<LearnerGoal, "showParallels"> | null | undefined): boolean {
 	return goal?.showParallels !== false;
 }
 
-/** One-line explanation of parallels, naming the learner's own languages that the lessons have a line for. `target` is the language being learned; only the lessons' own language has parallels. */
 export function parallelsLine(
 	goal: Pick<LearnerGoal, "languages" | "languageLevels" | "firstLanguage" | "bridges"> | null | undefined,
 	target: { code: string; english: string },
@@ -477,15 +432,12 @@ export function parallelsLine(
 	return `When a ${target.english} rule mirrors one in ${list}, the Why? panel and the tutor's hints show the matching line as a memory aid (${example}), ${names.length === 1 ? "" : "best-known first, "}never a lesson in ${names.length === 1 ? "that language" : "those languages"}. You can turn it off in Settings → Learning.`;
 }
 
-/** Explanation languages in order: the first carries the explanation, the second the key line and terms. English by default. */
 export function explanationLanguages(goal: Pick<LearnerGoal, "explainIn"> | null | undefined): Lang[] {
 	const raw = goal?.explainIn;
 	const list = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter(isLang);
 	return list.length ? [...new Set(list)].slice(0, MAX_EXPLAIN) : ["en"];
 }
 
-/** The language a video's lines are translated into: the chosen one while the learner still knows it and is not
- *  studying it, otherwise English. */
 export function translationLanguage(
 	goal: Pick<LearnerGoal, "translateInto" | "languages" | "firstLanguage" | "bridges"> | null | undefined,
 	studying: string,
@@ -494,7 +446,6 @@ export function translationLanguage(
 	return isLang(pick) && pick !== studying && (pick === "en" || knownLanguages(goal).includes(pick)) ? pick : "en";
 }
 
-/** How much of the target language the learner brings. */
 export function priorsFor(target: string): Array<{ id: Prior; title: string; line: string }> {
 	return [
 		{ id: "none", title: "Nothing yet", line: "Start at the very beginning" },
@@ -510,52 +461,29 @@ export function isPrior(v: unknown): v is Prior {
 	return typeof v === "string" && (PRIOR_IDS as readonly string[]).includes(v);
 }
 
-// ─── The learner's goal record ──────────────────────────────────────────────
-
-/** The goal record kept under `goal` in progress.json (src/store/progress.ts). */
 export interface LearnerGoal {
 	level: Cefr;
 	minutesPerDay: number;
 	daysPerWeek?: number;
 	purposes?: Purpose[];
-	/** The learner's own words for "other". */
 	purposeNote?: string;
-	/** Languages the learner knows, strongest first. */
 	languages?: Lang[];
-	/** Level per language as the learner pressed it; absent = none pressed yet (the tutor reads DEFAULT_LANG_LEVEL). Legacy "basic" | "good" | "fluent" are read via languageLevel(). */
 	languageLevels?: Partial<Record<Lang, LangLevel>>;
-	/** @deprecated Legacy free text; still read, no longer written. */
 	otherLanguages?: string[];
-	/** Languages the tutor explains in, up to MAX_EXPLAIN; the first leads. A single string is read as a list of one. */
 	explainIn?: Lang[] | Lang;
-	/** The language videos are translated into. Absent = English; read through `translationLanguage()`. */
 	translateInto?: Lang;
-	/** @deprecated Legacy; read through `knownLanguages()`. */
 	firstLanguage?: string;
-	/** @deprecated See `firstLanguage`. */
 	bridges?: string[];
 	prior?: Prior;
-	/** Show parallels from the learner's languages in the Why? panel and tutor hints. Absent = on. */
 	showParallels?: boolean;
-	/** ISO time the setup was completed (or skipped). Absent = first run. */
 	onboardedAt?: string;
-	/** The last placement: when, the level it found, and the first chapter
-	 *  the learner works in (every chapter before it is skipped on the map). */
 	placedAt?: string;
 	placedLevel?: Cefr;
 	startChapter?: string;
-	/** The Socratic stage's closing line from the last check: the edge in words. */
 	placedNote?: string;
-	/** The last vocabulary-size check (src/core/vocab-probe.ts): the
-	 *  estimate in lemmas and when. The words calculator trusts it over
-	 *  the level's band. */
 	vocabulary?: { size: number; at: string; reliable: boolean };
 }
 
-/** The goal's fields that belong to the learner, not to one language: what
- *  they know and how they want it explained. Every language reads the same
- *  copy (<data>/learner.json, 2026-11-05), so a learner of three languages
- *  states them once. */
 export const LEARNER_FIELDS = [
 	"languages",
 	"languageLevels",
@@ -568,44 +496,36 @@ export const LEARNER_FIELDS = [
 ] as const;
 export type LearnerFields = Pick<LearnerGoal, (typeof LEARNER_FIELDS)[number]>;
 
-/** The learner's fields of a goal, the ones that are set. */
 export function learnerFieldsOf(goal: LearnerGoal): LearnerFields {
 	const out: Record<string, unknown> = {};
 	for (const k of LEARNER_FIELDS) if (goal[k] !== undefined) out[k] = goal[k];
 	return out as LearnerFields;
 }
 
-/** A language's goal without the learner's fields. */
 export function withoutLearnerFields<G extends LearnerGoal>(goal: G): G {
 	const out = { ...goal };
 	for (const k of LEARNER_FIELDS) delete out[k];
 	return out;
 }
 
-/** A language's goal with the learner's own fields in place of its copy. */
 export function withLearnerFields<G extends LearnerGoal>(goal: G, fields: LearnerFields): G {
 	return { ...withoutLearnerFields(goal), ...fields };
 }
 
 export const DEFAULT_DAYS_PER_WEEK = 6;
-/** Quick picks; the stepper accepts any value up to MAX_MINUTES. */
 export const MINUTE_CHOICES = [10, 15, 20, 30, 45, 60, 90, 120] as const;
 export const MAX_MINUTES = 600;
 
-/** XP an hour before there is an hour of measured study to read it from: the first days of a real profile ran 105 to 160. */
 export const DEFAULT_XP_PER_HOUR = 120;
 
-/** The XP that counts as a day done: the plan's minutes a day at the learner's own XP an hour (a typical one until it is measured), to the nearest 10. The learner picks how long to study; this follows. */
 export function xpForPlan(minutesPerDay: number, xpPerHour: number | null): number {
 	return Math.max(10, Math.min(500, Math.round(((minutesPerDay / 60) * (xpPerHour ?? DEFAULT_XP_PER_HOUR)) / 10) * 10));
 }
 
-/** Guided hours a week at the planned minutes and days. */
 export function weeklyHours(minutesPerDay: number, daysPerWeek = DEFAULT_DAYS_PER_WEEK): number {
 	return (minutesPerDay / 60) * daysPerWeek;
 }
 
-/** The month the target is reached from zero, at the planned pace. */
 export function etaFromScratch(
 	level: Cefr,
 	minutesPerDay: number,
@@ -620,19 +540,14 @@ export function etaFromScratch(
 	return d.toISOString().slice(0, 10);
 }
 
-// ─── Placement: the staircase ───────────────────────────────────────────────
-
 interface PlacementTier {
 	id: string;
 	level: Cefr;
 	title: string;
-	/** Drill units probed, two reps each (choose, then type). */
 	units: UnitId[];
-	/** Chapters the tier stands for: passing it skips them on the map. */
 	chapters: string[];
 }
 
-/** Slovak's four tiers, each the grammar of a stretch of the map. */
 const SLOVAK_TIERS: PlacementTier[] = [
 	{
 		id: "a1a",
@@ -664,9 +579,6 @@ const SLOVAK_TIERS: PlacementTier[] = [
 	},
 ];
 
-/** A generated course's tiers, cut the way Slovak's are: the A1 chapters
- *  in two halves, then A2, then B1, each probed on up to four of its grammar
- *  units spread over its chapters (First words opens the first tier). */
 function courseTiers(course: Course): PlacementTier[] {
 	const grammar = new Set(course.units.filter((u) => u.kind === "grammar").map((u) => u.id));
 	const at = (stage: string) => course.chapters.filter((c) => c.stage === stage);
@@ -691,7 +603,6 @@ function courseTiers(course: Course): PlacementTier[] {
 	return tiers;
 }
 
-/** Four tiers, each the grammar of a stretch of the map: the running language's course (src/core/course.ts), else Slovak's. A tier passes at PASS_SHARE of its reps. */
 export const placementTiers = perCourse((course): PlacementTier[] => (course ? courseTiers(course) : SLOVAK_TIERS));
 
 export const REPS_PER_UNIT = 2;
@@ -701,13 +612,9 @@ export function placementTier(id: string): PlacementTier | undefined {
 	return placementTiers().find((t) => t.id === id);
 }
 
-/** The tier to start a re-check from: the one whose chapters hold the
- *  learner's current chapter (or the first). */
 export function tierForChapter(chapter: string | undefined): number {
 	const i = placementTiers().findIndex((t) => t.chapters.includes(chapter ?? ""));
 	if (i >= 0) return i;
-	// A chapter past the last tier's (B2: the check stops at B1 grammar)
-	// re-checks from the last tier, not from the first.
 	const idx = allChapters().findIndex((c) => c.id === chapter);
 	const last = allChapters().findIndex((c) => c.id === placementTiers()[placementTiers().length - 1]!.chapters.at(-1));
 	return idx > last ? placementTiers().length - 1 : 0;
@@ -717,10 +624,7 @@ export interface PlacementRep {
 	tier: string;
 	unit: UnitId;
 	verdict: "exact" | "accents" | "wrong";
-	/** "probe": the Socratic stage's verdict on the unit, folded into reps
-	 *  (held = both right, slip = one, gap = none). Absent = the drill. */
 	source?: "drill" | "probe";
-	/** A typed miss the model accepted as a valid alternative (counts as right). */
 	judged?: boolean;
 }
 
@@ -731,36 +635,22 @@ export interface TierResult {
 	reps: number;
 	correct: number;
 	passed: boolean;
-	/** A re-check started above this tier: it was not asked again and
-	 *  stands as passed (the learner already works past it). */
 	held?: boolean;
 }
 
 export interface PlacementOutcome {
-	/** The level the learner works at now: the stage of the first chapter
-	 *  after the tiers passed (A1 when none was). */
 	level: Cefr;
 	tiers: TierResult[];
-	/** The tier the check started at (0 for a first placement). */
 	from: number;
-	/** Every tier passed: the check ran out, nothing above B1 grammar was
-	 *  measured, so the level is a floor, not a reading. */
 	ceiling: boolean;
-	/** The first chapter to work in. */
 	startChapter: string;
-	/** Per probed unit: its reps and hits; `placed` marks it as evidence
-	 *  from placement (both right = tested out). */
 	units: Record<string, UnitEvidence & { placed: true }>;
 	testedOut: UnitId[];
 	weak: UnitId[];
 }
 
-/** Does a verdict count as right? Accent slips do, as in lessons. */
 const isHit = (v: PlacementRep["verdict"]) => v !== "wrong";
 
-/**
- * Fold answered reps into the outcome. Pure. Tiers below `from` (a re-check start) were not asked and count as held.
- */
 export function placementOutcome(reps: readonly PlacementRep[], opts: { from?: number } = {}): PlacementOutcome {
 	const from = Math.max(0, Math.min(placementTiers().length - 1, opts.from ?? 0));
 	const tiers: TierResult[] = [];
@@ -816,63 +706,44 @@ export function placementOutcome(reps: readonly PlacementRep[], opts: { from?: n
 	};
 }
 
-/** Should the staircase climb after this tier's reps? */
 export function tierPassed(tier: PlacementTier, reps: readonly PlacementRep[]): boolean {
 	const mine = reps.filter((r) => r.tier === tier.id);
 	return mine.length >= tier.units.length && mine.filter((r) => isHit(r.verdict)).length / mine.length >= PASS_SHARE;
-} /** The tier a unit belongs to (undefined for a unit no tier probes). */
+}
 export function tierOfUnit(unit: UnitId): PlacementTier | undefined {
 	return placementTiers().find((t) => t.units.includes(unit));
 }
 
-// ─── The edge: the Socratic stage ───────────────────────────────────────────
-
-/** How the tutor read the learner's answers on one unit: held (produces
- *  the form and knows what decided it), slip (right form, shaky reason, or
- *  one miss in a row of hits), gap (cannot produce it). */
 export type ProbeResult = "held" | "slip" | "gap";
 
 export interface ProbeVerdict {
 	unit: UnitId;
 	result: ProbeResult;
-	/** The evidence in one line: what was produced or missed. */
 	note: string;
 }
 
 export interface ProbeAsk {
 	unit: UnitId;
-	/** The task in the explanation language ("Put the word in the right form.") */
 	prompt: string;
-	/** The Slovak frame: a sentence with ___ (and the word in brackets), or
-	 *  a sentence to transform. */
 	sk: string;
-	/** produce: a form; why: say what decided a form the learner just gave. */
 	kind: "produce" | "why";
 }
 
 export interface ProbeReply {
-	/** One or two sentences to the learner: what the last answer showed. */
 	say: string;
 	verdict?: ProbeVerdict;
 	ask?: ProbeAsk;
-	/** The stage is over: two sentences on the edge found. */
 	done?: string;
 }
 
 export interface ProbeTurn {
 	reply: ProbeReply;
-	/** The learner's answer to `reply.ask` (absent while open or when skipped). */
 	answer?: string;
 	at: string;
 }
 
-/** The most questions the stage asks: one or two per unit at the edge. */
 export const PROBE_TURNS = 6;
 
-/** The units the stage may probe, in order of value: the drill's misses
- *  first (slip or gap?), then the luck rung, then the units of the first
- *  tier the drill never reached (a strong learner can be moved up on
- *  evidence). At most eight. */
 export function probeUnits(outcome: PlacementOutcome, luck: UnitId | null = null): UnitId[] {
 	const out: UnitId[] = outcome.weak.filter((u) => u !== luck).slice(0, luck ? 7 : 8);
 	if (luck) out.push(luck);
@@ -880,7 +751,6 @@ export function probeUnits(outcome: PlacementOutcome, luck: UnitId | null = null
 	const next = stopped < 0 ? placementTiers()[outcome.tiers.length] : undefined;
 	const after = stopped >= 0 ? undefined : next;
 	for (const u of after?.units ?? []) if (!out.includes(u)) out.push(u);
-	// A failed tier's untested-out units too: the drill asked two reps each.
 	if (stopped >= 0)
 		for (const u of placementTiers()[stopped]!.units)
 			if (!out.includes(u) && !outcome.testedOut.includes(u)) out.push(u);
@@ -889,8 +759,6 @@ export function probeUnits(outcome: PlacementOutcome, luck: UnitId | null = null
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-/** Read the tutor's JSON turn; anything malformed becomes a plain `say`.
- *  A verdict or an ask on a unit outside `units` is dropped. */
 export function parseProbeReply(text: string, units: readonly UnitId[]): ProbeReply {
 	let o: Record<string, unknown> | null = null;
 	const m = text.match(/\{[\s\S]*\}/);
@@ -937,8 +805,6 @@ export function parseProbeReply(text: string, units: readonly UnitId[]): ProbeRe
 	return reply;
 }
 
-/** A verdict as placement reps: held = both right, slip = one of two,
- *  gap = none. Two reps, like the drill's, so a tier's pass rule holds. */
 export function probeReps(verdicts: readonly ProbeVerdict[]): PlacementRep[] {
 	const out: PlacementRep[] = [];
 	for (const v of verdicts) {
@@ -951,17 +817,12 @@ export function probeReps(verdicts: readonly ProbeVerdict[]): PlacementRep[] {
 	return out;
 }
 
-/** The drill's reps with the stage's verdicts folded in: a unit the tutor
- *  judged is scored by that judgement (the last one wins), not by its two
- *  drill reps. A tier the drill never reached scores from the stage alone. */
 export function withProbe(drill: readonly PlacementRep[], verdicts: readonly ProbeVerdict[]): PlacementRep[] {
 	const last = new Map<UnitId, ProbeVerdict>();
 	for (const v of verdicts) last.set(v.unit, v);
 	const kept = drill.filter((r) => !last.has(r.unit));
 	return [...kept, ...probeReps([...last.values()])];
 }
-
-// ─── The profile the tutor reads ────────────────────────────────────────────
 
 const PRIOR_LINE: Record<Prior, string> = {
 	none: "started from nothing",
@@ -970,9 +831,6 @@ const PRIOR_LINE: Record<Prior, string> = {
 	reading: "started able to read some of the language, with shaky endings",
 };
 
-/** One unit's line in the tutor's "Measured weak points": its unaided first
- *  tries when it has six (with the slips behind the wrong ones), else its
- *  lesson answers, labeled as such. Null when neither has six reps. */
 interface MeasuredWeak {
 	accuracy: number;
 	text: string;
@@ -1010,16 +868,13 @@ export function measuredWeak(
 	return null;
 }
 
-/** Another language the learner studies in this app, and where it stands on its own map. */
 export interface StudiedLanguage {
 	english: string;
-	/** Absent until that language is set up. */
 	working?: Cefr;
 	target?: Cefr;
 	placed?: Cefr;
 }
 
-/** The tutor's line on the other languages studied in this app: they are bridges at the level the app measures, unless "Knows" says more. */
 export function studiedLine(studied: readonly StudiedLanguage[]): string | null {
 	if (studied.length === 0) return null;
 	const parts = studied.map((l) => {
@@ -1030,7 +885,6 @@ export function studiedLine(studied: readonly StudiedLanguage[]): string | null 
 	return `- Also studying in this app: ${parts.join(", ")}. Use these as bridges at those levels unless "Knows" gives a higher one, and never quiz them here.`;
 }
 
-/** The learner as a short profile block for the tutor's system prompt, for learning `target`. Null when nothing is known yet. `tries_` is each unit's first tries (src/core/first-try.ts); `mixups_` the pairs of words they confuse (src/core/mixups.ts). */
 export function learnerProfileText(
 	target: { code: string; english: string },
 	goal: LearnerGoal | undefined,
@@ -1066,7 +920,6 @@ export function learnerProfileText(
 		};
 		const names = [...known.map((l) => `${languageName(l)} (${levelOf(l)})`), ...other];
 		const notes = known.filter((l) => l !== "en").map((l) => `${languageName(l)}: ${languageInfo(l).line}`);
-		// The language being learned is never an explanation language of its own lessons.
 		const explain = explanationLanguages(goal).filter((l) => l !== target.code);
 		const [first, second] = explain.length ? explain : (["en"] as Lang[]);
 		lines.push(
@@ -1137,24 +990,12 @@ export function learnerProfileText(
 	].join("\n");
 }
 
-// ─── The verdict on a missed item ───────────────────────────────────────────
-
-/** What the miss footer says: the form, the judge's reason as clean
- *  sentences, and the unit's rule so the verdict teaches the pattern once
- *  instead of only naming the case. */
 interface MissVerdict {
-	/** "The form here is kuchára" (the form is bolded by the UI). */
 	form: string;
-	/** The judge's note, normalized: no quotes around the Slovak words, no
-	 *  semicolons, one full stop per sentence, none doubled. */
 	reason: string | null;
-	/** The unit's rule in one line, when it adds to the reason. */
 	pattern: string | null;
 }
 
-/** Normalize a model's one-line note into prose: 'ponuku' → ponuku, a
- *  semicolon starts a new sentence, trailing punctuation is trimmed, the
- *  first letter is capitalised and exactly one full stop closes it. */
 export function cleanNote(note: string | undefined | null): string | null {
 	if (!note) return null;
 	let t = note
@@ -1175,14 +1016,10 @@ export function cleanNote(note: string | undefined | null): string | null {
 export function missVerdict(item: Pick<LessonItem, "answer" | "unit" | "trigger">, note?: string | null): MissVerdict {
 	const reason = cleanNote(note);
 	const info = unitInfo(item.unit);
-	// A word unit's rule is advice, not a pattern: left out.
 	const pattern = info && info.kind !== "words" ? info.rule : null;
 	return { form: item.answer, reason, pattern };
 }
 
-// ─── Calm items for the check ───────────────────────────────────────────────
-
-/** Grim vocabulary (crime, violence, death) kept out of the check's items. Matches Slovak and English. */
 const GRIM =
 	/\b(murder|kill|corpse|blood|weapon|gun|knife|war|rape|suicide|terror|bomb|hostage|victim|prison|jail|crime|criminal|thie(?:f|ves)|st(?:eal|ole|olen)|die[ds]?|dying|dead|death|police|shoot|shot|stab|attack|drugs?)\b|\b(vrah|vražd|zabi|zabíj|mŕtv|krv|zbra[ňn]|nož|vojn|znásil|samovra|teror|bomb|rukojem|obe[ťt]|väzen|väzn|zloči|trestn|zlode|ukrad|krádež|zomr|zomier|smrť|smrti|políc|strie[ľl]|zastrel|bodn|útok|útoč|drog)/iu;
 
@@ -1190,7 +1027,6 @@ export function isGrim(text: string): boolean {
 	return GRIM.test(text.normalize("NFC"));
 }
 
-/** The lexicon without grim examples; entries left with no examples are dropped. */
 export function calmEntries<
 	E extends { lemma?: string; sk?: string; en: string; examples: Array<{ text?: string; sk?: string; en: string }> },
 >(entries: readonly E[]): E[] {

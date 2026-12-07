@@ -8,8 +8,6 @@ import { questionLine, type KnownWords } from "./reading.ts";
 import { usageStep } from "./usage-step.ts";
 import { code } from "./watch-tracks.ts";
 
-// ─── Translation and questions on the cheap slot ────────────────────────────
-
 type PromptLang = Pick<LanguageInfo, "english" | "promptExamples">;
 
 function translateSystem(lang: PromptLang = activeLanguage(), into: string = "English"): string {
@@ -57,17 +55,11 @@ export async function ask(engine: PiEngine, system: string, prompt: string, usag
 	return text;
 }
 
-/** Lines per translation call: enough context to translate well, few
- *  enough that a miscount is cheap to redo. */
 const TRANSLATE_CHUNK = 40;
 
-/** What a chunked ask wants of the model: the translation of the lines, or
- *  (foreign captions) their Slovak rendering. */
 interface ChunkJob {
 	system: () => string;
-	/** The line before the lines to do, e.g. "Translate these 40 lines, one English string each". */
 	ask: (n: number) => string;
-	/** What the context lines are not asked for. */
 	skip: string;
 }
 const translateJob = (into: string): ChunkJob => ({
@@ -96,9 +88,6 @@ export async function translateLines(
 	return askInChunks(engine, lines, usage, title, foreign, translateJob(languageName(into)));
 }
 
-/** Foreign captions only: each line said in Slovak, so the known-word share can
- *  be measured on Slovak words. One line per line; "" for a line the model
- *  could not count back. */
 export async function renderInLanguage(
 	engine: PiEngine,
 	lines: readonly string[],
@@ -179,9 +168,6 @@ async function askInChunks(
 	return results.flat();
 }
 
-/** One chunk asked for as a whole, then once more. A chunk the model still
- *  miscounts is split in two, and each half is asked on its own with the
- *  lines around it as context: a shorter ask miscounts less often. */
 async function translateChunk(
 	engine: PiEngine,
 	chunk: readonly string[],
@@ -227,9 +213,6 @@ async function translateChunk(
 	}
 	const failed = lastError instanceof Error ? lastError : new Error(String(lastError));
 	if (chunk.length < 2) {
-		// A line the model cannot count back into its answer stays in the
-		// video with no English, rather than refusing the whole video; the
-		// blanks are counted and shown.
 		if (/^(the model returned|the model's|no JSON)/.test(failed.message)) return chunk.map(() => "");
 		throw failed;
 	}
@@ -269,7 +252,6 @@ export async function questionsFor(
 	usage: StoryUsage,
 ): Promise<StoryQuestion[]> {
 	const plan = QUESTION_PLAN[k.level];
-	// The whole transcript when it fits; the Slovak alone past that.
 	const full = segments.map((s) => `${s.sk} — ${s.en}`).join("\n");
 	const transcript =
 		full.length <= 24_000

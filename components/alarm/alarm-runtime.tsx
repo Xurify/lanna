@@ -36,9 +36,7 @@ export function AlarmRuntime({ initialAlarm }: { initialAlarm?: unknown }) {
 			setSettings(next);
 			publishAlarmSettings(next);
 			syncDesktopKeepAwake();
-		} catch {
-			// Offline or startup race: retry on visibility change or next settings save.
-		}
+		} catch {}
 	}, []);
 
 	useEffect(() => {

@@ -69,29 +69,18 @@ import { ask, translateLines, renderInLanguage, questionsFor } from "./watch-tra
 import { glossSegments, measureSegmentStats } from "./watch-gloss.ts";
 
 interface PrepareOptions {
-	/** Test seam: a scripted engine replaces the cheap slot's. */
 	engine?: PiEngine;
 	model?: string;
-	/** Test seam: captions without YouTube. */
 	captions?: (id: string) => Promise<FetchedCaptions>;
-	/** Transcribe the audio when the video has no captions (yt-dlp + Whisper / ElevenLabs / Deepgram). */
 	transcribe?: boolean;
 	now?: Date;
-	/** Prepare again even when the video is already in the library. */
 	force?: boolean;
-	/** Prepare only this stretch of the video (src/core/fragments.ts): only its
-	 *  lines are translated and questioned, whatever the video's length. The
-	 *  library keeps one cut of a video; a different one replaces it. */
 	range?: FragmentRange;
-	/** Skip the questions (no model call); tests only. */
 	questions?: boolean;
 	signal?: AbortSignal;
 }
 
-/** Most words one watching sends to the review deck: the app's own cap, so a long video does not flood it. */
 const WATCH_WORDS_MAX = 12;
-
-// ─── Preparing a video ──────────────────────────────────────────────────────
 
 const stages = processWide(
 	"watch.stages",
@@ -99,7 +88,6 @@ const stages = processWide(
 );
 const inFlight = processWide("watch.inFlight", () => new Map<string, Promise<VideoRecord>>());
 
-/** Is the kept record the cut asked for: the whole video, or this stretch? */
 function sameCut(kept: VideoRecord, range: FragmentRange | undefined): boolean {
 	if (!range) return !kept.fragment;
 	return (
@@ -119,8 +107,6 @@ const taskIdOf = (id: string) => `video:${id}`;
 function setStage(id: string, stage: PrepareStage, error?: string) {
 	stages.set(id, { stage, ...(error ? { error } : {}), at: Date.now() });
 	if (stage !== "done" && stage !== "error") updateTask(taskIdOf(id), { step: PREPARE_STAGE_LINE[stage] });
-	// Finished entries fade after a minute, so the library's "preparing"
-	// list stays honest.
 	if (stage === "done" || stage === "error")
 		setTimeout(() => stages.get(id)?.stage === stage && stages.delete(id), 60_000).unref?.();
 }
@@ -133,9 +119,6 @@ function ensureReadmesOnce(): void {
 	readmesCheckedDirs.add(mediaDir);
 }
 
-/** Prepare a video from a pasted link: fetch, cut, translate, gloss,
- *  question, keep. One preparation per video at a time; a second caller
- *  waits for the first. */
 export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<VideoRecord> {
 	const id = parseVideoUrl(url);
 	if (!id)
@@ -203,9 +186,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		if (fetched.raw) {
 			try {
 				videoStore.putCaptions(id, fetched.source.trackLang, fetched.raw.ext, fetched.raw.text);
-			} catch {
-				// the raw track is a courtesy
-			}
+			} catch {}
 		}
 		let engine = opts.engine;
 		let model = opts.model;
@@ -236,9 +217,6 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		signal.throwIfAborted();
 		const untranslated = en.filter((t) => t === "").length;
 		const segments = glossSegments(lines, en, lexicon, k);
-		// Foreign captions (Czech): the known-word share is measured on a Slovak rendering of the lines,
-		// since Czech spellings would read as unknown words. The lines shown stay as captioned. Without a
-		// usable rendering the share is left out (coverageKind "none") instead of guessed low.
 		let measured = segments;
 		let estimated = false;
 		if (fetched.source.trackLang !== code() && !modelFailure) {
@@ -355,20 +333,12 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		.finally(() => inFlight.delete(key));
 }
 
-/** Start a preparation and answer as soon as it is safely under way: a kept
- *  video, or an error from the captions step (no captions, a video in another
- *  language, no model), comes back as before; once the lines are being
- *  translated, the rest runs as the task and this answers `background`.
- *  Before, the route ignored `background` and held the request through the
- *  whole translation, so the shelf showed its own "Adding" row next to the
- *  task's row for the same video until the end. */
 export async function prepareVideoInBackground(
 	url: string,
 	opts: PrepareOptions & { pollMs?: number } = {},
 ): Promise<VideoRecord | { background: true; id: string }> {
 	const id = parseVideoUrl(url);
 	const job = prepareVideo(url, opts);
-	// A failure after the answer is on the task (failTask), not unhandled here.
 	job.catch(() => undefined);
 	if (!id) return job;
 	let timer: ReturnType<typeof setInterval> | undefined;
@@ -385,11 +355,6 @@ export async function prepareVideoInBackground(
 	}
 }
 
-/** Translate a kept video's lines again, nothing else: no download, no new
- *  captions, the lines as they are. One request, plus one for questions when
- *  the video has none (the model failed on them too). Runs as the video's
- *  task; a failure is kept on the video, so its page says why. Throws at once,
- *  before any task, for an unknown video or no model. */
 export function translateVideo(
 	id: string,
 	opts: Pick<PrepareOptions, "engine" | "model" | "questions"> = {},
@@ -479,16 +444,6 @@ export function translateVideo(
 		.finally(() => inFlight.delete(id));
 }
 
-// ─── The library ────────────────────────────────────────────────────────────
-
-/** A kept video measured by the current rule. One kept under an older rule is
- *  glossed again from its stored lines (local, no model call) and saved, so
- *  its shares match what the learner knows now. Foreign captions keep theirs:
- *  their share came from a model's rendering that is not kept. */
-/** A kept video measured under an older rule, or before the learner marked
- *  words as known (E71), is glossed again from its stored lines: no model
- *  call. Foreign captions are measured on the rendering kept on each line;
- *  a foreign video kept before the rendering was kept keeps its estimate. */
 export function remeasureVideo(rec: VideoRecord, now = new Date()): VideoRecord {
 	const marked = knownWordStore.updatedAt();
 	const stale = rec.measure !== MEASURE_VERSION || (!!marked && (!rec.measuredAt || rec.measuredAt < marked));
@@ -528,8 +483,6 @@ export function remeasureVideo(rec: VideoRecord, now = new Date()): VideoRecord 
 	}
 }
 
-/** A kept video as the page should show it. */
-/** The channel a kept video belongs to, for a link to it. Videos kept before the id was kept take it from the picks' check of the same video, or from a saved creator of the same name. */
 function channelIdOf(
 	v: { id: string; channel?: string; channelId?: string },
 	scans: ReturnType<typeof discoverStore.scans>,
@@ -608,12 +561,9 @@ export function watchState(tz?: number, now = new Date()): WatchState {
 	};
 }
 
-/** The newest video not yet watched (the daily plan's Watch task). */
 export function pendingVideo(): VideoLibraryEntry | null {
 	return [...videoLibrary()].reverse().find((v) => v.watches === 0) ?? null;
 }
-
-// ─── Recording a watching ───────────────────────────────────────────────────
 
 interface WatchResultInput {
 	videoId: string;
@@ -622,7 +572,6 @@ interface WatchResultInput {
 	answers: number[];
 	tapped: string[];
 	ms?: number;
-	/** Active milliseconds since the last send (src/core/active-time.ts). */
 	activeMs?: number;
 	tz?: number;
 }
@@ -639,10 +588,6 @@ interface WatchOutcome {
 	summary: ProgressSummary;
 }
 
-/** A finished watching: the check is graded, the pre-taught words, the
- *  words looked up and the words of the lines not understood go to the
- *  review deck, the day gets its XP and minutes, and the watching goes to
- *  the log the milestone page reads. */
 export function recordWatch(input: WatchResultInput, now = new Date()): WatchOutcome {
 	const video = videoStore.get(input.videoId);
 	if (!video) throw new Error(`unknown video ${input.videoId}`);
@@ -660,7 +605,6 @@ export function recordWatch(input: WatchResultInput, now = new Date()): WatchOut
 	const missedWords = stats
 		.filter((s) => s.got === "no")
 		.flatMap((s) => video.segments[s.i]!.tokens.filter((t) => t.fresh && t.slug).map((t) => t.slug!));
-	// The words the learner asked about come first, so a long video cannot crowd them out.
 	const slugs = [
 		...new Set([
 			...input.tapped.filter((s) => /^[a-z0-9-]+$/.test(s)),
@@ -700,9 +644,7 @@ export function recordWatch(input: WatchResultInput, now = new Date()): WatchOut
 		stats,
 	};
 	videoStore.appendWatch(entry);
-	// The lines not understood on the first listen come back in Listen (docs/research/creator-hooks.md, proposal 7).
 	try {
-		// Foreign captions (Czech for Slovak) would be played in another language, and automatic ones can misspell what was said, so their lines do not come back.
 		if (
 			!foreignCaptions({ lang: video.lang, trackLang: video.source.trackLang }) &&
 			video.source.kind !== "auto-captions"
@@ -785,8 +727,6 @@ export function importVideoToRead(videoId: string, now = new Date()): StoryRecor
 	return story;
 }
 
-// ─── The sentence step ──────────────────────────────────────────────────────
-
 function sentenceSystem(name: string = activeLanguage().english): string {
 	return `You check one ${name} sentence that a beginner wrote to use a given ${name} word. You answer with ONE JSON object and nothing else: {"ok": true, "corrected": "...", "why": "..."}.
 
@@ -802,16 +742,10 @@ interface SentenceAnswer {
 	ok: boolean;
 	corrected: string;
 	why: string;
-	/** Answered from a verdict kept before: no model call. */
 	cached: boolean;
 	xp: number;
 }
 
-/** A learner's sentence for one word of a video's sentence step. The
- *  program checks what it can see for certain first; the cheap slot judges
- *  the rest and every verdict is kept. The same sentence for the same word
- *  is answered from the kept verdict. XP the first time a word is accepted
- *  for a video. */
 export async function checkSentence(
 	input: { videoId: string; lemma: string; sentence: string; tz?: number },
 	opts: { engine?: PiEngine; model?: string; now?: Date } = {},

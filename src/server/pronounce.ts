@@ -1,18 +1,3 @@
-/**
- * Pronunciation service (2026-10-28) — behind /api/pronounce.
- * Scores one recording against the line it should be (src/core/
- * pronounce.ts for the shape and the rules):
- *
- *   azure — Azure Speech pronunciation assessment, sound by sound, when
- *           AZURE_SPEECH_KEY and AZURE_SPEECH_REGION are set (Settings →
- *           Keys). Wants 16 kHz mono PCM WAV, the recorder's only format.
- *   match — otherwise, intelligibility: the speech-to-text transcript
- *           against the expected words.
- *
- * The report reads every scored line in the fluency log and the recent
- * scenes, so the end screens can say which sounds and words to work on.
- */
-
 import { activeLanguage } from "./active-language.ts";
 import {
 	matchScore,
@@ -29,7 +14,6 @@ import { fluencyStore, speakStore } from "../store/speak.ts";
 import { keyValue, redactSecrets } from "./keys.ts";
 import { sttEngine, transcribe } from "./speak.ts";
 
-/** Azure's locale for the active language. */
 const LOCALE: Record<string, string | undefined> = {
 	sk: "sk-SK",
 	ru: "ru-RU",
@@ -54,8 +38,6 @@ function azureKeys(): { key: string; region: string } | null {
 	return key && region && /^[a-z0-9]{4,40}$/.test(region) ? { key, region } : null;
 }
 
-/** Dev only: LANNA_PRON_SCRIPT=1 scores every line without a key, with a
- *  made-up but steady result (for working on the screens). */
 function scripted(): boolean {
 	return process.env.NODE_ENV !== "production" && process.env.LANNA_PRON_SCRIPT === "1";
 }
@@ -88,7 +70,6 @@ function scriptedScore(reference: string, heard?: string): PronScore {
 	};
 }
 
-/** Which engine would score a line; null when there is no way to hear it. */
 export function pronounceEngine(): PronEngine | null {
 	if (scripted()) return "azure";
 	if (azureKeys()) return "azure";
@@ -98,15 +79,11 @@ export function pronounceEngine(): PronEngine | null {
 
 interface AssessInput {
 	audio: Uint8Array;
-	/** The line expected. Empty for free speech: Azure then scores what it heard. */
 	reference: string;
-	/** A transcript already made (saves a second speech-to-text call on the match engine). */
 	heard?: string;
 	lang?: "sk" | "ru";
 }
 
-/** Score one recording (16 kHz mono WAV). Null when nothing could be heard.
- *  Throws when the engine refused or none is set. */
 export async function assess(input: AssessInput): Promise<PronScore | null> {
 	const engine = pronounceEngine();
 	if (!engine)
@@ -119,7 +96,6 @@ export async function assess(input: AssessInput): Promise<PronScore | null> {
 	if (engine === "azure") {
 		const score = await assessAzure(input.audio, input.reference, LOCALE[lang] ?? `${lang}-${lang.toUpperCase()}`);
 		if (score) return score;
-		// Nothing recognized: fall through to the transcript when there is one.
 		if (!input.heard) return null;
 	}
 	const heard = input.heard ?? (await transcribe(input.audio, lang, "pronounce")).text;
@@ -153,8 +129,6 @@ async function assessAzure(audio: Uint8Array, reference: string, locale: string)
 	return parseAzure((await res.json()) as AzureResult);
 }
 
-/** Every scored line lately: the last rounds of "say it faster" and the
- *  last scenes. Oldest first. */
 function recentScores(opts: { rounds?: number; scenes?: number } = {}): PronScore[] {
 	const out: PronScore[] = [];
 	const rounds = fluencyStore
@@ -172,7 +146,6 @@ function recentScores(opts: { rounds?: number; scenes?: number } = {}): PronScor
 	return out;
 }
 
-/** The sounds and words to work on, from the recent scored lines. */
 export function pronunciationReport(): PronReport {
 	return pronReport(recentScores(), { languageId: activeLanguage().id });
 }

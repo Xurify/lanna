@@ -59,6 +59,7 @@
 		"dev:sandbox": "bun scripts/dev-sandbox.ts",
 		"sandbox:run": "bun scripts/sandbox-run.ts",
 		"verify:ui": "node scripts/verify-ui.mjs",
+		"audit:comments": "bun scripts/audit-comments-and-docs.ts",
 		"audit:content": "bun scripts/audit-content.ts",
 		"story:brief": "bun scripts/story-brief.ts",
 		"story:gaps": "bun scripts/story-gloss-gaps.ts",

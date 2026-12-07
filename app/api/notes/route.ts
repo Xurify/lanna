@@ -1,10 +1,3 @@
-/**
- * GET /api/notes — every note, newest first (src/server/notes.ts).
- * POST /api/notes {title?, body?, links?} — a new note; links are any http(s) addresses.
- * PATCH /api/notes?id= {title?, body?, links?} — change a note; links replaces the whole list.
- * DELETE /api/notes?id= — move a note to notes-trash.jsonl.
- */
-
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { createNote, listNotes, removeNote, updateNote } from "@/src/server/notes";
 

@@ -1,26 +1,5 @@
 "use client";
 
-/**
- * Setup (onboarding, 2026-10-28) — the minute that replaces
- * the placement chat. Four short screens, every one skippable, no model
- * call anywhere:
- *
- *   1  What it is for        — can-do purposes that map onto the map's
- *                              goals and scenes; the target follows
- *   2  What you bring        — the languages you know and how well,
- *                              how much of the language already
- *   3  Time                  — minutes a day, days a week, and the date
- *                              that pace reaches the target
- *   4  Where you stand       — the placement drill (src/core/onboarding.ts
- *                              staircase), or "start at the beginning"
- *
- * The profile is written to progress.json after screen 3 (PUT
- * /api/progress {goal}), so skipping the drill loses nothing; the drill's
- * result (POST /api/placement) tests units out and picks the first
- * chapter. Everything the tutor later needs is in that record.
- * ?edit=1 reopens the same screens pre-filled, with a re-check option.
- */
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -85,7 +64,6 @@ interface Draft {
 
 const COLUMN = "mx-auto w-full max-w-2xl px-6";
 
-/** When a language leaves the known list it leaves the explanation list too; English stands in for an empty one. */
 export function keepExplain(explain: readonly Lang[], languages: readonly Lang[]): Lang[] {
 	const kept = explain.filter((l) => l === "en" || languages.includes(l));
 	return kept.length ? kept : ["en"];
@@ -118,12 +96,12 @@ export function Start({
 	hoursDone,
 	onCheck = false,
 }: {
-	/** The language being learned (the running profile). */ target: { code: string; english: string };
+	target: { code: string; english: string };
 	goal: LearnerGoal | null;
 	edit: boolean;
 	hoursDone: number;
 	currentChapter: string;
-	/** Open on the check (the last screen), not the first. */ onCheck?: boolean;
+	onCheck?: boolean;
 }) {
 	const router = useRouter();
 	const [step, setStep] = useState<Step>(onCheck ? 4 : 1);
@@ -133,8 +111,6 @@ export function Start({
 	const [check, setCheck] = useState<CheckStart | null>(null);
 	const [stage, setStage] = useState<"ladder" | "edge" | "words">("ladder");
 	const [checkMs, setCheckMs] = useState(0);
-	// Only the level check is practice, not the setup form around it: the
-	// clock starts when the check loads and ends when it is saved.
 	const activeTime = useActiveTime("placement", "interactive", { start: false });
 	const [outcome, setOutcome] = useState<CheckResult | null>(null);
 	const [drilling, setDrilling] = useState(false);
@@ -214,7 +190,6 @@ export function Start({
 		}
 	};
 	const skipAll = async () => {
-		// Skipping still records that setup was seen, with sane defaults.
 		if (
 			await fetch(`/api/progress?tz=${tz}`, {
 				method: "PUT",
@@ -244,7 +219,6 @@ export function Start({
 		}
 	};
 
-	/** The ladder is done: the tutor's questions at the edge come next. */
 	const ladderDone = useCallback((ms: number) => {
 		setCheckMs(ms);
 		setStage("edge");
@@ -273,7 +247,6 @@ export function Start({
 
 	const stageError = useCallback((msg: string) => setError(msg), []);
 
-	/** The Socratic follow-up: an Ask chat seeded with the misses. */
 	const goDeeper = () => {
 		const missed = outcome?.missed ?? [];
 		const lines = missed
@@ -321,8 +294,6 @@ export function Start({
 						<XIcon className="size-5" />
 					</Link>
 				) : (
-					// First run: Today sends a fresh profile here, so closing
-					// is the same as skipping (the record is stamped either way).
 					<button
 						type="button"
 						onClick={() => void skipAll()}
@@ -765,10 +736,6 @@ function Choices<T extends string>({
 	);
 }
 
-/** The check's result: the level with its evidence — the tiers, the
- *  tutor's reading of the edge, the words counted, what was tested out,
- *  what comes first in the plan — and the two ways on: the path, or the
- *  tutor for more. */
 interface CheckResult extends PlacementOutcome {
 	probe: { verdicts: ProbeVerdict[]; summary: string; skipped: boolean };
 	vocabulary: VocabEstimate | null;
@@ -790,7 +757,7 @@ function Result({
 	outcome: CheckResult;
 	edit: boolean;
 	onDeeper: () => void;
-	/** The language's English name. */ target: string;
+	target: string;
 }) {
 	const lang = useActiveLanguage();
 	const chapter = allChapters().find((c) => c.id === outcome.startChapter);

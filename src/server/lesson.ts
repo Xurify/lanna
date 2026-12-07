@@ -1,11 +1,3 @@
-/**
- * Lesson + progress service (redesign) — behind /lesson,
- * /api/lesson and /api/progress. Lessons are built locally from the
- * lexicon (core/lesson.ts), so a rep never waits on a model. Finishing a
- * lesson records XP and the day, and every missed word goes into the
- * spaced-review deck, so the lesson and the review loop feed each other.
- */
-
 import { activeProfile } from "../../config.ts";
 import { loadLexicon } from "../agent/lexicon.ts";
 import { processWide } from "../core/process-wide.ts";
@@ -114,7 +106,6 @@ import { lessonMixupEvent, mixupLessonFor, noteMixups, withOpenMixups } from "./
 import { enqueueWords, reviewStatus } from "./review.ts";
 
 const RECENT_CAP = 240;
-/** Days of history the trajectory draws. */
 const TRAJECTORY_DAYS = 120;
 
 function entries() {
@@ -197,17 +188,14 @@ function withKnown<T extends LessonPlan>(plan: T): T {
 	return plan;
 }
 
-/** The Mix-ups lesson (src/core/mixups.ts), with what the deck knows of each word. */
 export function mixupsFor(seed = Date.now()): LessonPlan {
 	return withKnown(mixupLessonFor(seed));
 }
 
-/** The personal lesson (src/core/personal.ts), with what the deck knows of each word. */
 export function personalFor(seed = Date.now()): LessonPlan {
 	return withKnown(personalLessonFor(seed));
 }
 
-/** Blitz runs over the units you have started (at least the first three). */
 export function blitzFor(seed = Date.now()): LessonPlan {
 	const progress = progressStore.read();
 	const started = allUnits()
@@ -233,19 +221,11 @@ export interface RepResult {
 	slug: string;
 	kind: ItemKind;
 	verdict: RepVerdict;
-	/** Right on the second try, after the hint. */
 	assisted?: boolean;
-	/** The first answer, before any cue (src/core/first-try.ts): the rep's
-	 *  first try, which the grammar atlas and the tutor read. */
 	first?: FirstAnswer;
-	/** Time from presentation to first submission in milliseconds. */
 	latencyMs?: number;
-	/** What the learner saw and wrote — kept in the lesson log
-	 *  (data/profiles/<language>/lessons/<day>.jsonl, store/corpus.ts) so a
-	 *  lesson is a record, not just a score. Absent on old clients. */
 	detail?: {
 		unit?: string;
-		/** A form-reading task (grid, cue): no first try and no mix-up. */
 		task?: "grid" | "cue";
 		lemma?: string;
 		gloss?: string;
@@ -265,16 +245,11 @@ export interface RepResult {
 interface LessonResultInput {
 	unit: UnitId;
 	mode: "lesson" | "blitz";
-	/** A Mix-ups or personal lesson: counts XP, the day and the mix-ups, never a unit. */
 	focus?: LessonFocus;
 	reps: RepResult[];
 	ms?: number;
-	/** Active milliseconds since the last send (src/core/active-time.ts);
-	 *  what the day's minutes count, `ms` stays the wall-clock for the log. */
 	activeMs?: number;
 	tz?: number;
-	/** The outbox's id for this lesson (components/lesson/outbox.ts). A save
-	 *  with an id already recorded is answered, not counted again. */
 	clientId?: string;
 }
 
@@ -283,13 +258,10 @@ interface LessonOutcome {
 	correct: number;
 	total: number;
 	perfect: boolean;
-	/** Missed words now queued in the review deck. */
 	queued: string[];
 	newBest?: number;
-	/** Stamps earned by this save (src/core/stamps.ts), for the end screen. */
 	newStamps?: StampState[];
 	summary: ProgressSummary;
-	/** A retry of a save already recorded: this is the first answer, again. */
 	duplicate?: boolean;
 }
 
@@ -302,7 +274,6 @@ function dayOf(p: ProgressRecord, key: string): DayRecord {
 	return p.days[key]!;
 }
 
-/** How many recent lesson saves are remembered by id, for retries. */
 const ACK_CAP = 200;
 
 export function recordLesson(input: LessonResultInput, now = new Date()): LessonOutcome {
@@ -312,8 +283,6 @@ export function recordLesson(input: LessonResultInput, now = new Date()): Lesson
 	const day = dayOf(p, today(input.tz, now));
 	const stampsBefore = { ...(p.stamps ?? {}) };
 	const { xp, correct, total, perfect } = lessonScore(input.reps, input.mode);
-	// A Mix-ups or personal lesson is built from targets, not a unit: its
-	// reps count toward no drill and no unit, only the day, XP and the mix-ups.
 	const focused = input.focus !== undefined;
 	if (
 		input.mode === "lesson" &&
@@ -324,9 +293,6 @@ export function recordLesson(input: LessonResultInput, now = new Date()): Lesson
 		const goal = p.goal ?? defaultGoal();
 		day.lessonUnit = nextLessonUnit(curriculumState(p.units, goal.level, { startChapter: goal.startChapter }));
 	}
-	// Each rep's first try goes to the drill it practiced (a mixed lesson
-	// counts toward the cases it drilled). This runs before `unit` is read:
-	// recordFirstTry returns a new record, and `unit` must be that one.
 	const tries = input.reps.map((r) => (focused ? { count: null } : repTry(r)));
 	for (const { count } of tries) {
 		if (count) p.units[count.unit] = recordFirstTry(p.units[count.unit] ?? { lessons: 0, reps: 0, correct: 0 }, count);
@@ -360,12 +326,9 @@ export function recordLesson(input: LessonResultInput, now = new Date()): Lesson
 		unit.correct += correct;
 		unit.lastAt = now.toISOString();
 	}
-	// The weak-spots record (src/core/weak-spots.ts): every lesson rep counts
-	// against a flagged unit, and a unit under the bar gets flagged.
 	if (unit && input.mode === "lesson" && total > 0) {
 		const t = tallyWeak(p.weak ?? {}, input.unit, correct, total - correct, now);
 		p.weak = t.weak;
-		// This lesson under the bar flags the unit (a lesson just mended is not re-flagged by its own reps).
 		if (!t.mended && !p.weak[input.unit] && lessonFlagsWeak(total, correct)) {
 			p.weak = flagWeak(
 				p.weak,
@@ -380,14 +343,11 @@ export function recordLesson(input: LessonResultInput, now = new Date()): Lesson
 	day.xp += xp;
 	p.xp += xp;
 	p.recent = [...p.recent, ...input.reps.map((r) => r.itemId.replace(/~again$/, ""))].slice(-RECENT_CAP);
-	// Every miss goes to the review deck — the lesson and the deck feed each other.
 	const missed = [...new Set(input.reps.filter((r) => r.verdict !== "exact" || r.assisted).map((r) => r.slug))];
 	const queued = missed.length ? enqueueWords(missed, now) : [];
 	const outcome = { xp, correct, total, perfect, queued, newBest };
 	if (input.clientId) p.lessonAcks = [...(p.lessonAcks ?? []), { id: input.clientId, outcome }].slice(-ACK_CAP);
 	progressStore.write(p);
-	// The lesson itself — every sentence and answer — goes to the corpus
-	// log; progress.json keeps only the totals.
 	try {
 		appendLessonLog({
 			id: `lesson_${now.getTime().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
@@ -406,7 +366,6 @@ export function recordLesson(input: LessonResultInput, now = new Date()): Lesson
 	} catch (err) {
 		console.warn("[lesson] could not append the lesson log:", err instanceof Error ? err.message : err);
 	}
-	// The plan reads the saved analysis's trends, so an old snapshot is renewed.
 	refreshSnapshotIfStale(now);
 	const summary = progressSummary(input.tz, now);
 	const newStamps = summary.stamps.all.filter((st) => st.earned && !(st.id in stampsBefore));
@@ -415,9 +374,6 @@ export function recordLesson(input: LessonResultInput, now = new Date()): Lesson
 
 const tag = () => activeLanguage().tag;
 
-/** A rep's first try, located from the lexicon here: the word's entry, and
- *  the try it counts as (null when it counts toward nothing). The slip and
- *  the gender come from the dictionary, not from the client. */
 function repTry(r: RepResult): { entry?: LexiconEntry; count: FirstTryCount | null } {
 	const entry = loadLexicon()?.bySlug.get(r.slug);
 	const d = r.detail;
@@ -428,7 +384,6 @@ function repTry(r: RepResult): { entry?: LexiconEntry; count: FirstTryCount | nu
 	};
 }
 
-/** One rep for the lesson log. A lesson rep passes its lexicon entry and first try; placement reps pass neither. */
 function logRep(
 	r: RepResult,
 	{ entry, count }: { entry?: LexiconEntry; count?: FirstTryCount | null } = {},
@@ -458,7 +413,6 @@ function logRep(
 	};
 }
 
-/** A review answer counts toward XP and the day (called by /api/review). */
 export function recordReviewXp(
 	verdict: RepVerdict,
 	tz?: number,
@@ -477,9 +431,6 @@ export function recordReviewXp(
 	return xp;
 }
 
-/** Active time that no finished session carries: a lesson or card left
- *  unfinished, a tab closed mid-session (the client sends it on leaving).
- *  Adds minutes only; counts and XP wait for a session that finishes. */
 export function recordActiveTime(activity: TimedActivity, ms: number, tz?: number, now = new Date()): number {
 	const p = progressStore.read();
 	const day = dayOf(p, today(tz, now));
@@ -510,9 +461,6 @@ export function recordSound(
 
 type Activity = "talk" | "story" | "tutor";
 
-/** A Talk, a Story or a tutor unit's session was started: the day's plan
- *  counts it as the speaking task; a tutor unit counts the session toward
- *  the unit (TUTOR_SESSIONS of them complete it). */
 export function recordActivity(activity: Activity, unit?: string, tz?: number, now = new Date()): ProgressSummary {
 	const p = progressStore.read();
 	const day = dayOf(p, today(tz, now));
@@ -536,16 +484,11 @@ export interface UnitSummary {
 	tagline: string;
 	glyph: string;
 	rule: string;
-	/** The unit kind: grammar, words or pairs (the Today tile labels words lessons). */
 	kind?: UnitKind;
-	/** The Slovak linguistic term the unit names, when it has one. */
 	slovakTerm?: string;
 	lessons: number;
-	/** Reps answered in this unit, and the share right — the evidence the
-	 *  path shows instead of a guessed level. */
 	reps: number;
 	level: number;
-	/** 0..1 toward completion (see unitDone). */
 	progress: number;
 	done: boolean;
 	accuracy: number | null;
@@ -556,46 +499,29 @@ export interface ProgressSummary {
 	level: { level: number; into: number; span: number };
 	todayXp: number;
 	dailyGoal: number;
-	/** XP earned per hour of measured study, over the days that have measured minutes; null under an hour of it. `dailyGoal` is the plan's minutes at this rate (a typical one while it is null). */
 	xpPerHour: number | null;
 	streak: { days: number; restUsed: boolean; activeToday: boolean };
-	/** The last 7 days, oldest first, for the week strip. */
 	week: Array<{ day: string; xp: number }>;
 	units: UnitSummary[];
-	/** The unit the Continue button opens. */
 	next: UnitId;
 	bestBlitz: number;
 	review: { due: number; newLeft: number; total: number; available: boolean };
-	/** The whole A1→B2 map and where the learner stands on it. */
 	curriculum: CurriculumState;
-	/** Today's tasks on that map. */
 	plan: DailyPlan;
 	returnRamp?: ReturnRampView | null;
-	/** What Today offers once the plan is done (src/core/after-plan.ts). */
 	afterPlan: AfterPlan;
 	goal: GoalRecord;
 	projection: Projection;
-	/** This week's minutes by Nation's four strands, against a quarter each. */
 	balance: StrandBalance;
-	/** What the projected graph draws from (src/core/trajectory.ts). */
 	trajectory: TrajectoryInput;
-	/** The units on record as weak spots (src/core/weak-spots.ts), most urgent first. */
 	weakSpots: WeakSpotSummary[];
-	/** Pairs of words on record as mix-ups and probes (src/core/mixups.ts): open ones first. */
 	mixups: MixupSummary[];
-	/** Each chapter's exam on record (src/core/exam.ts), by chapter id. */
 	exams: Record<string, ExamSummary>;
-	/** The goal's daily minutes against what the last `windowDays` days logged. */
 	pace: { goalMinutes: number; plannedMinutes: number; logged: number; windowDays: number; dailyAverage: number };
-	/** Unfinished plan tasks from the last RECENT_DAYS days (src/core/carry-over.ts). */
 	backlog: number;
-	/** Minutes practiced today. */
 	todayMinutes: number;
-	/** Review cards answered at least once whose score is 80 or more (calculateRetention: the scheduler's stability less a lapse penalty, the app's own heuristic). Not a vocabulary size: it counts deck cards, not words outside the deck. */
 	wordsKnown: number;
-	/** The stamp book (src/core/stamps.ts, src/server/stamps.ts). */
 	stamps: StampReport;
-	/** The trail log: the totals, every one an outcome. */
 	log: TrailLog;
 }
 
@@ -1023,14 +949,6 @@ export function dismissReturnRamp(tz?: number, now = new Date()): ProgressSummar
 	return progressSummary(tz, now);
 }
 
-/**
- * Change the goal: the target level and planned minutes (the old inline
- * form) or the whole profile the setup wizard writes (purposes, the
- * languages, prior knowledge, days a week). Every field is
- * validated here; unknown values keep what was there. `onboardedAt` is
- * stamped the first time the wizard saves (or is skipped), so the Today
- * page stops redirecting to it.
- */
 export function setGoal(
 	goal: Partial<GoalRecord> & { onboarded?: boolean },
 	tz?: number,
@@ -1069,19 +987,14 @@ export function setGoal(
 		const levels: Partial<Record<Lang, LangLevel>> = {};
 		for (const [k, v] of Object.entries(goal.languageLevels)) {
 			const lv = normalizeLangLevel(v);
-			// B2 is stored when pressed: the picker shows what is saved, and an unset level reads as B2 for the tutor.
 			if (isLang(k) && known.includes(k) && lv) levels[k] = lv;
 		}
 		if (Object.keys(levels).length) next.languageLevels = levels;
 		else delete next.languageLevels;
 	} else if (next.languageLevels && next.languages) {
-		// Languages that left the list take their level with them.
 		for (const k of Object.keys(next.languageLevels) as Lang[])
 			if (!next.languages.includes(k)) delete next.languageLevels[k];
 	}
-	// The running language is left out of its own pickers, so a list saved
-	// here never names it. The list is shared with the other languages,
-	// which may name it (Slovak in a Russian setup): keep it and its level.
 	const own = activeLanguage().code;
 	if (
 		Array.isArray(goal.languages) &&
@@ -1127,22 +1040,14 @@ export function setGoal(
 	return progressSummary(tz, now);
 }
 
-// ─── Placement: recording the check ─────────────────────────────────────────
-
 interface PlacementResultInput {
-	/** The outcome the three stages folded into (src/server/placement.ts). */
 	outcome: PlacementOutcome;
-	/** Every ladder item answered, for the lesson log. */
 	reps: Array<RepResult & { tier: string }>;
 	ms?: number;
 	activeMs?: number;
 	tz?: number;
-	/** The Socratic stage's closing line. */
 	note?: string;
-	/** The vocabulary-size estimate, when the learner did the word check. */
 	vocabulary?: GoalRecord["vocabulary"];
-	/** Why each missed unit was missed, in the tutor's or the judge's words
-	 *  (src/server/placement.ts), for the weak-spots record. */
 	weakNotes?: Partial<Record<UnitId, string>>;
 }
 
@@ -1150,15 +1055,6 @@ export interface PlacementResult extends PlacementOutcome {
 	summary: ProgressSummary;
 }
 
-/**
- * Record a finished placement: the outcome is written into the units
- * ledger as placed evidence (every rep right = tested out; a miss = a weak
- * unit the daily plan will strengthen), the goal remembers the level and
- * the chapter to start in, and every rep goes to the lesson log like a
- * lesson's. No XP: it is a measurement. A re-check replaces the earlier
- * placement's evidence only on the tiers it asked again (`outcome.from`);
- * a unit with lessons behind it keeps its lesson evidence untouched.
- */
 export function recordPlacement(input: PlacementResultInput, now = new Date()): PlacementResult {
 	const p = progressStore.read();
 	const { outcome } = input;
@@ -1167,8 +1063,6 @@ export function recordPlacement(input: PlacementResultInput, now = new Date()): 
 		if (rec.placed && rec.lessons === 0 && asked.has(id as UnitId)) delete p.units[id];
 	let weak = p.weak ?? {};
 	for (const [id, e] of Object.entries(outcome.units)) {
-		// The check's word on a unit it asked about: a miss flags it, a clean
-		// run clears it, whatever flagged it before.
 		if (e.reps > 0 && e.correct < e.reps)
 			weak = flagWeak(
 				weak,

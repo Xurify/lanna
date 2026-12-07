@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * The chapter exam (E14, on the path from E15): eight choose items drawn
- * from the chapter's own units, one at a time. Keys 1–4 pick and Enter
- * moves on. The options and the feedback band are the lesson's own parts:
- * the band sits in the same place for every item, and the blank in the
- * sentence stays a blank, so nothing above the options moves when an answer
- * comes in. The result shows the score, what was missed, and a try again
- * with a fresh draw. The client sends only its picks; the server grades
- * from the seed and keeps the attempt on the record. Record only: nothing
- * is gated yet.
- */
-
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -122,12 +110,9 @@ export function ExamPlayer({
 			setPicked(null);
 			return;
 		}
-		// The exam is over: grade locally for the screen, and send the picks
-		// for the server's own grade from the seed — the record.
 		submitAttempt(scoreExam(items, answers));
 	}, [phase, picked, index, items, answers, draw, submitAttempt]);
 
-	// A fresh draw: for a retry, or for a first draw that did not load.
 	const retry = useCallback(() => {
 		setDrawing(true);
 		setError(null);
@@ -328,7 +313,6 @@ export function ExamPlayer({
 		);
 	}
 
-	// ── playing ──
 	return (
 		<TaskFrame>
 			<TaskTop
@@ -373,10 +357,6 @@ export function ExamPlayer({
 					</PracticeCard>
 				</div>
 			</div>
-			{/* One bar at the bottom, in the same place for every item: the keys
-			    before an answer, the verdict and Next after it (the lesson's
-			    layout). The sentence is shown whole here, so the question above
-			    never has to change. */}
 			<Dock tone={picked === null ? "plain" : right ? "right" : "miss"} live testId="exam-footer">
 				<div className={cn(COLUMN, "flex min-h-20 items-center justify-between gap-4 py-4")}>
 					{picked === null ? (

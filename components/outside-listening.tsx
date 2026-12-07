@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Listening outside the app, on Today (2026-11-07): log a stretch of a
- * podcast, TV or a video elsewhere as focused or background, and see the
- * last 14 days. It stays apart from the measured minutes; the milestones page
- * counts focused time at OUTSIDE_WEIGHT.focused (src/core/outside.ts).
- */
-
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { XIcon } from "lucide-react";

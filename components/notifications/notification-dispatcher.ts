@@ -1,12 +1,5 @@
-/**
- * Reminder alerts to the OS, the in-app banner bus and the sound engine.
- *
- * The desktop shell raises the OS notification itself
- * (electron/notifications-ipc.cjs): Chromium refuses the renderer's own
- * Notification API there, reporting Notification.permission as "denied" and
- * erroring in the constructor even though the shell grants the permission
- * (measured with Electron 45 on Windows).
- */
+// In Electron, Chromium reports Notification.permission as 'denied' and the constructor errors,
+// even when the shell grants permission (measured on Electron 45, Windows).
 
 import type { ScheduledNudge, NotificationSoundPreset } from "@/src/core";
 import { playReminderSound } from "./reminder-sound.ts";
@@ -80,9 +73,7 @@ export async function dispatchReminderAlert(options: DispatchAlertOptions): Prom
 
 	try {
 		await playReminderSound(soundPreset);
-	} catch {
-		// A missing or undecodable sound must not stop the alert
-	}
+	} catch {}
 
 	if (inAppBanner) {
 		if (typeof window !== "undefined") {
@@ -91,9 +82,7 @@ export async function dispatchReminderAlert(options: DispatchAlertOptions): Prom
 		for (const handler of bannerHandlers) {
 			try {
 				handler(nudge);
-			} catch {
-				// One banner's failure must not stop the others
-			}
+			} catch {}
 		}
 	}
 
@@ -113,7 +102,7 @@ export async function dispatchReminderAlert(options: DispatchAlertOptions): Prom
 				body: nudge.message,
 				icon: "/favicon.ico",
 				tag: nudge.id,
-				silent: true, // Audio comes from our own sound engine.
+				silent: true,
 			});
 			notification.onclick = () => {
 				window.focus();
@@ -121,9 +110,7 @@ export async function dispatchReminderAlert(options: DispatchAlertOptions): Prom
 				if (onActionClick) onActionClick();
 				else openNudge(nudge);
 			};
-		} catch {
-			// A refused notification leaves the in-app banner as the alert
-		}
+		} catch {}
 	}
 }
 

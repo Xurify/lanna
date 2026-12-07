@@ -4,21 +4,6 @@ import { ArrowRightIcon, CornerDownLeftIcon, SquareIcon } from "lucide-react";
 import { belongsToLayoutAccent } from "@/src/core";
 import { cn } from "@/lib/utils";
 
-/**
- * The chat composer — content row ONLY (the persistent rounded shell lives in
- * the chat view's overlay, so the shell can later morph chat → question
- * without remounting).
- *
- * Corner-radius math (concentric with the shell): shell rounded-2xl (16px) −
- * row padding p-1.5 (6px) = button rounded-[10px] = 25% of the 40px button.
- */
-/** What one Enter press does, in precedence order: stop a busy stream,
- *  otherwise send the message, otherwise — practice sessions only — fire
- *  the next-problem signal while the between-problems pause is live
- *  (owner round 16: Enter on an EMPTY composer is the go-ahead; typing
- *  anything makes Enter a send again). Pure so the static-render harness
- *  can pin the decision (key events can't be simulated in
- *  renderToStaticMarkup). */
 export function enterAction(state: {
 	busy: boolean;
 	canSend: boolean;
@@ -56,24 +41,11 @@ export function Composer({
 	onStop: () => void;
 	canSend: boolean;
 	autoFocus?: boolean;
-	/** The page's handle to the textarea — the dictation-end focus (owner,
-	 *  2026-10-01): a run ending hands the cursor to the bare composer. */
 	inputRef?: React.RefObject<HTMLTextAreaElement | null>;
-	/** Escape while a dictation runs stops it (STT wave, 2026-09-17). No-op
-	 *  when absent — Esc otherwise means nothing in the composer. */
 	onEscape?: () => void;
-	/** Clipboard paste handler (e.g. for image attachments). */
 	onPaste?: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
-	/** The textarea's placeholder (owner refinement round, 2026-09-24):
-	 *  active sessions read "Ask, answer, or steer the lesson…"; the fresh
-	 *  new-session page asks the graph view's opening question instead. */
 	placeholder?: string;
-	/** The practice pause is live (owner round 16): Enter on the empty
-	 *  composer fires the next-problem signal instead of doing nothing —
-	 *  the keyboard-first move-on. */
 	nextProblem?: boolean;
-	/** The signal's dispatcher (send({type:"next"})) — the chip and the
-	 *  empty-Enter share it. */
 	onNext?: () => void;
 }) {
 	const act = () => {
@@ -122,20 +94,6 @@ export function Composer({
 				)}
 			/>
 			{toolbar && <div className="flex min-w-0 items-center gap-1">{toolbar}</div>}
-			{/* The button follows the text (owner report 2026-10-03): while
-				 a turn runs WITH text typed it stays the SEND affordance
-				 (click = steer — steering must be clickable, not Enter-only);
-				 only an empty composer morphs it to Stop. ESC keeps its
-				 confirm-popup abort in every state, so stop is never
-				 unreachable. No tooltip — the ↵ glyph is the affordance
-				 (owner, subtlety round 2026-09-25).
-
-				 THE NEXT MORPH (owner round 16 refinement, 2026-10-06): an
-				 empty composer in the practice pause morphs the button into
-				 a wide green NEXT PROBLEM — the affordance IS the button
-				 (click and Enter share one lane), and typing anything
-				 returns the regular send. The green is the app's correct-
-				 answer register (answered-card's green-500/600). */}
 			{nextProblem && !busy && !canSend ? (
 				<button
 					type="submit"

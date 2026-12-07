@@ -9,7 +9,6 @@ export interface RescueOpened {
 	shown: RescueMoveId[];
 }
 
-/** The phrases for getting unstuck during a live talk: the English to aim for, then the start and the whole line for XP. */
 export function RescuePanel({
 	moves,
 	opened,

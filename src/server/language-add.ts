@@ -1,18 +1,3 @@
-/**
- * Adding a language from the app (2026-11-05): one background task
- * (server/tasks.ts, so it shows in the sidebar's Background section and
- * ends in a ready notice) downloads open data, has a model write the course
- * and the story bible, and writes <data>/languages/<id>/: lexicon.json,
- * course.json, world.json, prompt.md, and language.json last,
- * which is what makes the language appear. Without a model there is no
- * course, so the add does not start.
- *
- * Every step keeps its result under build/, so a failed or stopped add
- * resumes where it ended. The large files are streamed and filtered on the
- * fly; nothing but the filtered rows is kept. The word rules are pure, in
- * src/core/language-build.ts.
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -67,9 +52,7 @@ import { piModels } from "../agent/models.ts";
 import { isSubscriptionModel } from "../core/prices.ts";
 import { failTask, finishTask, listTasks, removeTask, startTask, updateTask } from "./tasks.ts";
 
-/** Words kept per language, commonest first. */
 const WORD_LIMIT = 3000;
-/** Frequency rows a Wiktionary entry has to appear in to be read at all. */
 const WANTED = 30_000;
 const UA = "Lanna/1.0 (language-learning app; adds a language from open data)";
 const TATOEBA = "https://downloads.tatoeba.org/exports/per_language";
@@ -79,11 +62,8 @@ const taskIdOf = (id: string) => `language:${id}`;
 const dirOf = (id: string) => path.join(PATHS.languages, id);
 const buildDir = (id: string) => path.join(dirOf(id), "build");
 
-/** Whether a catalog language is added: its words, course and language.json
- *  are all written (config.ts addedLanguageIds). */
 const languageAdded = (id: string) => addedLanguageIds().includes(id);
 
-/** What the course writer is told the dictionary holds. */
 function courseInventory(
 	entries: ReadonlyArray<{ cat: string; lemma?: string; formTags?: Record<string, string[]> }>,
 	tag: string,
@@ -112,8 +92,6 @@ interface CatalogRow {
 	tag: string;
 	ready: boolean;
 	adding: boolean;
-	/** A built-in language the learner removed from their list: adding it
-	 *  puts it back at once, with no download. */
 	restoreOnly?: boolean;
 	writtenCourse?: boolean;
 }
@@ -137,7 +115,6 @@ export function languageCatalog(): CatalogRow[] {
 		adding: running.has(taskIdOf(l.id)),
 		...(fs.existsSync(path.join(ROOT, "curriculum", l.id, "course.json")) ? { writtenCourse: true } : {}),
 	}));
-	// A built-in language ships whole and is not in the catalog: once removed, it is listed here so it can come back.
 	for (const id of hidden) {
 		const info = languageById(id);
 		if (!info) continue;
@@ -154,7 +131,6 @@ export function languageCatalog(): CatalogRow[] {
 	return rows;
 }
 
-/** Put a removed built-in language back in the list. True when it was removed. */
 export function restoreLanguage(id: string): boolean {
 	const { hidden } = readProfileChoice();
 	if (!hidden.includes(id)) return false;
@@ -164,18 +140,11 @@ export function restoreLanguage(id: string): boolean {
 
 interface AddDeps {
 	fetch?: typeof fetch;
-	/** The model call that writes the course and the story bible. Defaults
-	 *  to the Strong slot, else the Cheap one. */
 	ask?: Ask;
-	/** Sentences a grammar unit needs (tests run on a few words). */
 	minUnitSentences?: number;
-	/** Who builds the course (the add dialog's choice). */
 	slot?: CourseWriter;
 }
 
-/** One model call: the answer, what it used, the thinking level it ran at,
- *  and whether it stopped at `cap` (the most output tokens it may write)
- *  rather than finishing. */
 type Ask = (
 	system: string,
 	prompt: string,
@@ -185,10 +154,6 @@ type Ask = (
 
 type DraftKind = "course" | "world";
 
-/** A call's tokens before any course has been written on this model: the
- *  prompts are about 3,500 and 1,500 tokens, the answers as above, plus the
- *  thinking the level allows. Replaced by measured calls as soon as there
- *  are some (see addEstimate). */
 const FIRST_GUESS: Record<DraftKind, { input: number; output: number }> = {
 	course: { input: 3_500, output: 8_000 },
 	world: { input: 1_500, output: 3_000 },
@@ -204,18 +169,12 @@ const THINKING_GUESS: Record<string, number> = {
 };
 
 interface AddEstimate {
-	/** The slot that would write it, or the dictionary alone. */
 	slot: CourseWriter;
-	/** "provider:id" and the model's display name. */
 	model: string;
 	name: string;
-	/** The thinking level the course would be written at. */
 	level: string;
-	/** USD, or null when the catalog has no price (a subscription model). */
 	typicalUsd: number | null;
-	/** The most it can cost: each call cut at its cap, then answered to the doubled cap. */
 	mostUsd: number | null;
-	/** Earlier calls on this model and level the typical figure comes from; 0 = a first guess. */
 	measured: number;
 	subscription: boolean;
 }
@@ -224,11 +183,9 @@ interface DraftCall {
 	model: string;
 	level?: string;
 	usage: StoryUsage;
-	/** Stopped at its cap. */
 	cut?: boolean;
 }
 
-/** Every course or story-bible call made so far, on any language. */
 function pastCalls(kind: DraftKind): DraftCall[] {
 	let names: string[];
 	try {
@@ -248,16 +205,6 @@ const median = (xs: number[]) => {
 const sum = (usage: StoryUsage, key: "inputTokens" | "outputTokens") =>
 	usage.steps.reduce((n, st) => n + (st[key] ?? 0), 0);
 
-/**
- * The output caps for one draft (thinking included). The provider stops a
- * call at its cap, so the most a language can cost is known before it
- * starts; but a cap that is too low cuts a good answer short, and a cut
- * JSON answer is worth nothing. So the cap is generous: room for the answer
- * plus twice the thinking the level allows, and at least twice the longest
- * answer this model at this level has given. A call that still stops at the
- * cap is tried once more with twice the room. Never past the model's own
- * limit.
- */
 export function capPlan(kind: DraftKind, writer: WriterSlot = "strong"): { first: number; second: number } {
 	const resolved = courseEngine(writer);
 	const level = resolved?.engine.level ?? "off";
@@ -271,10 +218,6 @@ export function capPlan(kind: DraftKind, writer: WriterSlot = "strong"): { first
 	return { first, second: Math.round(Math.min(limit, 2 * first)) };
 }
 
-/** What writing a course will cost on the model and thinking level that
- *  would write it: the median of earlier calls on that same model and
- *  level when there are any (models differ in tokenizer, length and
- *  thinking), else a first guess; the most is fixed by the caps. */
 export function addEstimate(writer: WriterSlot = "strong"): AddEstimate | null {
 	const resolved = courseEngine(writer);
 	if (!resolved) return null;
@@ -310,9 +253,6 @@ export function addEstimate(writer: WriterSlot = "strong"): AddEstimate | null {
 	};
 }
 
-/** The choices the add dialog offers: the Strong slot's model and the
- *  Cheap slot's, each priced; one entry when both are the same model and
- *  thinking level. */
 export function addEstimates(): AddEstimate[] {
 	const strong = aiSlot("strong")?.model ? addEstimate("strong") : null;
 	const cheap = aiSlot("cheap")?.model ? addEstimate("cheap") : null;
@@ -323,7 +263,6 @@ export function addEstimates(): AddEstimate[] {
 	return [...models, DICTIONARY_ESTIMATE];
 }
 
-/** The free choice: the course is built from the dictionary alone. */
 const DICTIONARY_ESTIMATE: AddEstimate = {
 	slot: "dictionary",
 	model: "",
@@ -335,7 +274,6 @@ const DICTIONARY_ESTIMATE: AddEstimate = {
 	subscription: false,
 };
 
-/** Why a language cannot be added with `writer` now, or null. */
 function addBlocker(writer: CourseWriter = "strong"): string | null {
 	if (writer === "dictionary") return null;
 	return aiStatus("strong").ready || aiStatus().ready
@@ -343,8 +281,6 @@ function addBlocker(writer: CourseWriter = "strong"): string | null {
 		: 'Writing the course with a model needs one in Settings → AI models. Pick "From the dictionary only" to build it without one.';
 }
 
-/** Start adding a catalog language in the background. Starting one that is
- *  already being added returns the running task. */
 export function startLanguageAdd(id: string, deps: AddDeps = {}): { taskId: string; done: Promise<void> } {
 	const lang = catalogLanguage(id);
 	if (!lang) throw new Error(`"${id}" is not a language the app can add`);
@@ -369,21 +305,12 @@ export function startLanguageAdd(id: string, deps: AddDeps = {}): { taskId: stri
 	return { taskId: taskIdOf(id), done };
 }
 
-/** Whether a language can be removed from the list now: it is not the one
- *  running, it is not being added, and it is listed (built-in) or has
- *  downloaded data (added). */
 export function languageRemovable(id: string): boolean {
 	if (id === activeProfile()) return false;
 	if (isBuiltIn(id) ? isHidden(id) : !fs.existsSync(dirOf(id))) return false;
 	return !listTasks().some((t) => t.id === taskIdOf(id) && t.status === "running");
 }
 
-/**
- * Remove a language from the list. An added one loses its words, sentences
- * and grammar map under <data>/languages/<id>/. A built-in one is hidden
- * (profile.json "hidden"). The learner's progress (<data>/profiles/<id>/) stays, so adding it again picks
- * up where they were. A switch to it that waits for a restart is undone.
- */
 export function removeLanguage(id: string): void {
 	const name = languageById(id)?.english ?? catalogLanguage(id)?.english ?? id;
 	if (id === activeProfile()) throw new Error(`${name} is the language running now. Switch to another one first.`);
@@ -397,7 +324,6 @@ export function removeLanguage(id: string): void {
 		...(choice.active === id ? { active: activeProfile() } : {}),
 		...(builtIn ? { hidden: [...choice.hidden, id] } : {}),
 	});
-	// A task card offering the switch to it would now point at nothing.
 	removeTask(taskIdOf(id));
 }
 
@@ -445,15 +371,8 @@ async function cached<T>(id: string, name: string, run: () => Promise<T>): Promi
 
 const yieldNow = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-/** Parsed lines yield to the event loop every this many bytes, so a request
- *  waits at most one slice between its steps. 8 KB is about 80 Tatoeba lines,
- *  a fraction of a millisecond of parsing. */
 const PARSE_SLICE_BYTES = 8 * 1024;
 
-/** The lines of a download, decompressed as they arrive. `onBytes` hears
- *  the decompressed total, for the progress line. Lines are split here, not
- *  by readline: readline keeps reading while its lines wait, and a 1 GB
- *  Wiktionary file then sits in memory whole. */
 export async function* lines(
 	get: typeof fetch,
 	url: string,
@@ -501,7 +420,6 @@ export async function* lines(
 	}
 }
 
-/** Report a step at most every two seconds: a download fires thousands of chunks. */
 function stepper(taskId: string) {
 	let last = 0;
 	return (step: string, force = false) => {
@@ -557,7 +475,6 @@ async function tatoebaSentences(
 		const en = english.get(link.get(sid)!);
 		if (en) out.push({ id: sid, text, en });
 	}
-	// Shortest first: the collector keeps the first sentences that fit a word.
 	return out.sort((a, b) => a.text.length - b.text.length || a.id - b.id);
 }
 
@@ -618,14 +535,9 @@ async function wiktionary(
 	return list;
 }
 
-/** Which model writes a course: the learner picks it when adding the
- *  language (it happens once per language, so it is not a setting). The
- *  Strong slot by default: it is teaching content. */
 type WriterSlot = "strong" | "cheap";
-/** Who builds the course: a model slot, or the dictionary alone (free). */
 type CourseWriter = WriterSlot | "dictionary";
 
-/** The picked slot's model, or the other slot's when that one is empty. */
 function courseEngine(writer: WriterSlot = "strong") {
 	const other: WriterSlot = writer === "strong" ? "cheap" : "strong";
 	const slot = aiSlot(writer)?.model ? aiSlot(writer) : aiSlot(other);
@@ -648,7 +560,6 @@ const askOn =
 			);
 		const usage: StoryUsage = { model: resolved.model, steps: [] };
 		const { engine } = resolved;
-		// The cap rides every request, so the provider ends the answer there.
 		const capped = {
 			...engine,
 			streamFn: ((m, c, o) => engine.streamFn(m, c, { ...o, maxTokens: cap })) as typeof engine.streamFn,
@@ -685,9 +596,6 @@ function jsonOf(text: string): unknown {
 	}
 }
 
-/** One model draft, kept in build/<name>-draft.json with its cost (it shows
- *  in Settings → Spending), checked, and asked once more with what was
- *  wrong when the check fails. */
 async function drafted<T>(
 	id: string,
 	name: DraftKind,

@@ -1,23 +1,4 @@
 "use client";
-/**
- * THE APPEARANCE APPLICATION (thin settings wave, 2026-09-19): the settings
- * record's appearance section actually DOES something — resolved against
- * the factory defaults and applied as RUNTIME CSS variables on <html>.
- *
- * Why variables and not className swaps: every seam the settings touch was
- * built token-first (--font-prose, --lanna-prose-size, --lanna-ink-strong, …),
- * so application is setProperty and nothing re-renders. The ONE thing the
- * variables can't reach — the mode — is dark-only this wave (the light
- * palette is designed in the later design wave; <html class="dark"> is
- * static in app/layout.tsx).
- *
- * The provider is mounted at the ROOT LAYOUT level (like ActivityProvider):
- * every page picks appearance up on load. The settings page writes a
- * section, hands the new appearance here, and the vars move immediately.
- *
- * (The open-settings keyboard chord lives in components/keyboard-shortcuts.tsx
- * with the other navigations — mod+, opens the dialog from anywhere.)
- */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { AppearanceSettings } from "@/src/core";
@@ -25,9 +6,7 @@ import { appearanceVars, resolveAppearance, staleVarNames } from "@/lib/appearan
 import { sharedJson } from "@/lib/shared-fetch";
 
 interface AppearanceContextValue {
-	/** Resolved appearance; factory until the record arrives. */
 	appearance: ReturnType<typeof resolveAppearance>;
-	/** Called by the settings page after a successful section PUT. */
 	onAppearanceChange: (delta: AppearanceSettings | undefined) => void;
 }
 
@@ -52,15 +31,8 @@ export function AppearanceProvider({
 	const [delta, setDelta] = useState<AppearanceSettings | undefined>(initialDelta);
 	const appliedRef = useRef<string>(JSON.stringify(appearanceVars(resolveAppearance(initialDelta))));
 
-	// The vars apply on every change — stringified as the change signal.
 	const vars = useMemo(() => appearanceVars(resolveAppearance(delta)), [delta]);
 	const key = useMemo(() => JSON.stringify(vars), [vars]);
-	// REMOVAL is half the job (owner repro, fix wave): a later write that
-	// OMITS a var (empty field = factory, serif toggle back on) must clear
-	// the previously-set inline value or the stale one wins forever —
-	// backgrounds never reset, toggles looked dead. Every name this effect
-	// has ever set is tracked; names absent from the new set are removed so
-	// the factory stylesheet value returns.
 	const appliedNamesRef = useRef<Set<string>>(new Set(Object.keys(appearanceVars(resolveAppearance(initialDelta)))));
 	useEffect(() => {
 		if (appliedRef.current === key) return;

@@ -2,7 +2,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { PATHS } from "../../config.ts";
 
-/** Next buffers at most this much of a request (next.config.ts proxyClientMaxBodySize). */
+// Next.js buffers a proxied request body only up to its proxyClientMaxBodySize limit.
 export const ALERT_SOUND_MAX_BYTES = 10 * 1024 * 1024;
 
 interface AlertSound {
@@ -13,7 +13,6 @@ interface AlertSound {
 
 export class AlertSoundError extends Error {}
 
-/** Shared by every language profile: a reminder tone is not tied to a language. */
 export function alertSoundDir(): string {
 	return path.join(PATHS.base, "sounds");
 }
@@ -75,7 +74,7 @@ export async function readAlertSoundBytes(): Promise<{ sound: AlertSound; bytes:
 	}
 }
 
-/** Safari plays media only from a server that answers Range requests with 206 (RFC 9110 §14). */
+// Safari plays media only from a server that answers Range requests with 206 (RFC 9110 §14).
 export function alertSoundResponse(bytes: Uint8Array, mimeType: string, range: string | null): Response {
 	const total = bytes.byteLength;
 	const headers = { "Content-Type": mimeType, "Accept-Ranges": "bytes" };

@@ -1,10 +1,3 @@
-/**
- * Mix-ups service (src/core/mixups.ts): reads lesson and review answers
- * into the `mixups` record in progress.json, builds the Mix-ups lesson
- * (/lesson?mode=mixups) and puts an open mix-up's rule on the regular
- * lesson reps of its words.
- */
-
 import { activeProfile } from "../../config.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import { processWide } from "../core/process-wide.ts";
@@ -52,7 +45,6 @@ function entries() {
 	return loadLexicon()?.entries ?? [];
 }
 
-/** A lesson rep as the mix-up rules read it, or null when it does not count. */
 export function lessonMixupEvent(
 	rep: {
 		slug: string;
@@ -65,7 +57,6 @@ export function lessonMixupEvent(
 	const d = rep.detail;
 	if (!d?.answer || d.task || !rep.first || !mixupEventOf({ kind: rep.kind, again: d.again, first: rep.first }))
 		return null;
-	// A Dvojičky pick shows both words: a miss on it counts even where the family cannot drill the pair yet.
 	const visible = d.unit?.startsWith("pairs-") === true;
 	return {
 		slug: rep.slug,
@@ -78,7 +69,6 @@ export function lessonMixupEvent(
 	};
 }
 
-/** Count events into a progress record in place (the caller writes it). */
 export function noteMixups(p: ProgressRecord, events: readonly MixupEvent[]): string[] {
 	if (events.length === 0) return [];
 	const lexicon = getMixupLexicon();

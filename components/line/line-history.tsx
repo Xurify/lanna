@@ -1,15 +1,3 @@
-/**
- * The last 14 days of today's line (2026-11-06). One column a
- * day, two marks: the morning in the app's de-emphasis gray, the evening in
- * the teal, joined by a hairline when both are in, so the lift from one to the
- * other is the shape the eye reads (the "emphasis" form: one hue plus gray;
- * the pair passes the CVD and normal-vision separation checks on both themes,
- * and the legend and today's figures in the caption carry identity besides the
- * color). Built from HTML columns, not an SVG, so the text keeps its size on a
- * phone. A table twin sits behind one button, so every value is reachable
- * without the chart.
- */
-
 import { cn } from "@/lib/utils";
 import type { LineDay } from "@/src/core";
 
@@ -34,7 +22,6 @@ function count(h: { caught: number; words: number } | null): string {
 	return h ? `${h.caught} of ${h.words}` : "not heard";
 }
 
-/** A mark at its share of the plot, from the baseline. */
 function Dot({ at, tone }: { at: number; tone: "morning" | "evening" }) {
 	return (
 		<span

@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * Today — the Lanna front page, in the Quiet tool layout (redesign
- * 2026-11-02, from the mockup r3-3-quiet/home-desktop and home-phone).
- *
- * A main column and a rail. The column says how the day stands (greeting,
- * a strip with one segment per task), draws the next task as a card with
- * Start (Enter starts it), says what the answers show is weakest, and shows
- * the week's balance. The rail keeps the score and the plan as a checklist.
- * Every other door is one search away: the jump bar at the foot of the
- * column (components/quiet/jump.tsx).
- */
-
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -60,10 +48,8 @@ const ChooseVideo = dynamic(() => import("@/components/watch/choose-video").then
 	ssr: false,
 });
 
-/** Minutes a language's setup takes (four screens and the level check). */
 const SETUP_MINUTES = 5;
 
-/** "Verb forms" from "Grammar: Verb forms": the unit's name without its kind. */
 function bare(title: string): string {
 	return title.replace(/^(Grammar|Words|Tutor|Goal):\s*/, "");
 }
@@ -125,12 +111,10 @@ export function Today({
 				setFailed(false);
 			})
 			.catch(() => setFailed(true));
-		// Every language's plan for today, when the list has more than one.
 		void fetch(`/api/day?tz=${new Date().getTimezoneOffset()}`)
 			.then((r) => (r.ok ? (r.json() as Promise<LanguageDay>) : null))
 			.then((x) => x && setDay(x))
 			.catch(() => {});
-		// Today so far: the same log the Log page shows, for today only.
 		void fetch(`/api/daylog?tz=${new Date().getTimezoneOffset()}`)
 			.then((r) => (r.ok ? (r.json() as Promise<DayLog>) : null))
 			.then((x) => x && setDayLog(x))
@@ -149,7 +133,6 @@ export function Today({
 
 	const hidden = (t: PlanTask) => t.via === "tutor" && keyless && !t.done;
 	const tasks = (s?.plan.tasks ?? []).filter((t) => !hidden(t));
-	// With more than one language the plan is every language's, largest share first.
 	const multi = (day?.languages.length ?? 0) > 1;
 	const groups = multi
 		? day!.languages.map((lang) => {
@@ -164,8 +147,6 @@ export function Today({
 		? groups.flatMap((g) => g.steps)
 		: tasks.map((t) => ({ key: t.id, lang: null, task: t, minutes: t.minutes, done: t.done }));
 	const up = steps.find((x) => !x.done) ?? null;
-	// Enter starts the day's next step (input once the plan is done).
-	// Tasks that open a tutor chat start a model turn, so they wait for a click.
 	const enterable = s ? (up ? !up.task || Boolean(up.task.href) : true) : false;
 	const lessonUpNext =
 		steps.find((x) => !x.done && (!x.lang || x.lang.running) && x.task?.href?.startsWith("/lesson?unit="))?.task
@@ -182,7 +163,6 @@ export function Today({
 			if (e.key !== "Enter" || !enterable || !s || setupOpen || choosingVideo) return;
 			if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
 			const t = e.target as HTMLElement | null;
-			// A focused control answers Enter itself.
 			if (
 				t &&
 				(t.tagName === "INPUT" ||
@@ -219,7 +199,6 @@ export function Today({
 		runTutor(run);
 	};
 
-	/** A tutor unit on the path: a practice session with the unit's brief. */
 	const tutorUnit = (u: UnitState) => {
 		const unit = curriculumUnit(u.id);
 		if (!unit) return;
@@ -232,8 +211,6 @@ export function Today({
 			}),
 		);
 	};
-	/** The plan's speaking task: a tutor unit, or a spoken scene (/speak, a
-	 *  link the row follows itself). */
 	const speak = (task: PlanTask) => {
 		if (task.via === "tutor" && task.unit) {
 			const u = (s?.curriculum.chapters ?? []).flatMap((c) => c.units).find((x) => x.id === task.unit);
@@ -246,8 +223,6 @@ export function Today({
 		else if (!(t.via === "tutor" && keyless)) speak(t);
 		else settings.open("keys");
 	};
-	/** A step in another language switches to it first; the page then loads
-	 *  there (a tutor task, which has no page of its own, lands on Today). */
 	function start(x: Step) {
 		if (x.lang && !x.lang.running) {
 			setBusy(true);
@@ -310,7 +285,6 @@ export function Today({
 	return (
 		<div className="@container h-dvh" data-own-scroll data-testid="today">
 			<div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] @6xl:grid-cols-[minmax(0,1fr)_376px] @6xl:grid-rows-1">
-				{/* Phone and tablet: the score is a top bar, since the rail is not there. */}
 				<header
 					className="lanna-drag lanna-wco-gutter relative z-[2] flex h-[60px] items-center gap-2.5 bg-background px-4 shadow-[inset_0_-1px_0_var(--q-line)] @6xl:hidden"
 					data-testid="today-topbar"
@@ -597,7 +571,6 @@ export function Today({
 								</section>
 							)}
 
-							{/* On a phone the rail is not there, so its charts follow the plan. */}
 							{s && (
 								<section className="mt-6 q-rise @6xl:hidden" style={{ animationDelay: "60ms" }} data-testid="week-card">
 									<h2 className="q-sh">
@@ -673,7 +646,6 @@ function PlanSkeleton() {
 	);
 }
 
-/** The next task as a card: its kind, its minutes, what it is, and Start. */
 function UpNext({
 	task,
 	busy,
@@ -742,7 +714,6 @@ function UpNext({
 	);
 }
 
-/** What the Review card says under its title: the mockup's line, with the deck's own numbers. */
 function reviewMeta(s: Summary): React.ReactNode {
 	if (s.returnRamp?.day === 1 && s.review.due > 8) {
 		return <>Type it, don&apos;t pick it. 8 of {s.review.due} due now; the rest waits for Day 2.</>;
@@ -755,7 +726,6 @@ function reviewMeta(s: Summary): React.ReactNode {
 	);
 }
 
-/** The plan is done: time left goes to input (src/core/after-plan.ts), with a lesson as the second choice. */
 function AllDone({
 	minutes,
 	goal,

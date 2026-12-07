@@ -1,9 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/**
- * SVGL-sourced brand icons for AI model providers, tool services, and subscriptions.
- * https://svgl.app/
- */
+// Brand icons come from SVGL (https://svgl.app/).
 
 export function ProviderIcon({ provider, className }: { provider: string; className?: string }) {
 	const key = provider
@@ -51,8 +48,6 @@ export function ProviderIcon({ provider, className }: { provider: string; classN
 		);
 	}
 
-	// Phonic (speech-to-speech): a sound mark in the text color, since no
-	// published brand asset is licensed here.
 	if (key.includes("phonic")) {
 		return (
 			<svg
@@ -73,7 +68,7 @@ export function ProviderIcon({ provider, className }: { provider: string; classN
 		);
 	}
 
-	// DeepL (official Simple Icons mark; brand navy #0F2B46 vanishes in Night, so it follows the text color)
+	// Official Simple Icons mark for DeepL.
 	if (key.includes("deepl")) {
 		return (
 			<svg role="img" viewBox="0 0 24 24" fill="currentColor" className={cn("size-4 shrink-0", className)}>
@@ -394,7 +389,6 @@ export function ProviderIcon({ provider, className }: { provider: string; classN
 		);
 	}
 
-	// TypeSafe (security & typed code shield)
 	if (key.includes("typesafe")) {
 		return (
 			<svg
@@ -412,7 +406,6 @@ export function ProviderIcon({ provider, className }: { provider: string; classN
 		);
 	}
 
-	// OpenCode (code brackets mark)
 	if (key.includes("opencode")) {
 		return (
 			<svg
@@ -430,7 +423,6 @@ export function ProviderIcon({ provider, className }: { provider: string; classN
 		);
 	}
 
-	// Radius AI (geometric concentric radius mark)
 	if (key.includes("radius")) {
 		return (
 			<svg
@@ -466,7 +458,6 @@ export function ProviderIcon({ provider, className }: { provider: string; classN
 		);
 	}
 
-	// Generic / Fallback letter badge
 	const initial =
 		provider
 			.replace(/[^a-zA-Z0-9]/g, "")

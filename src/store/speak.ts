@@ -1,25 +1,3 @@
-/**
- * Spoken scenes and the fluency log (2026-10-28) — the
- * active profile's data/profiles/<language>/:
- *
- *   speak/<id>.json       one scene: every line (the tutor's Slovak with
- *                         its meaning, the learner's with how it arrived),
- *                         every repair prompt, the end summary, the model
- *                         and tokens it cost (src/core/speak.ts
- *                         SpeakSession). Rewritten after each turn.
- *   speak/<id>/<n>.wav    the learner's own recording of line n, a 16 kHz
- *                         mono PCM WAV — their voice in Slovak, kept for
- *                         whatever they build next.
- *   speak/index.jsonl     one line per scene (SpeakIndexEntry), written
- *                         when the scene ends.
- *   fluency/log.jsonl     one line per timed re-read or "say it faster"
- *                         round (src/core/fluency.ts FluencyLogEntry).
- *
- * Same idioms as the other stores: sync fs, small files, atomic renames,
- * torn lines skipped. The tutor's audio is not here: it goes through
- * the shared audio library (<data>/audio/) like every other spoken line.
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
@@ -70,26 +48,21 @@ export const speakStore = {
 			() => null,
 		);
 	},
-	/** Write the whole session (after every turn, so a crash loses one line at most). */
 	put(s: SpeakSession): void {
 		writeFileAtomic(sessionFile(s.id), JSON.stringify(s, null, "\t"));
 	},
-	/** The scene is over: its index line. */
 	index(s: SpeakSession): void {
 		appendJsonl(INDEX(), speakIndexEntry(s));
 	},
-	/** Every finished scene's index line, oldest first. */
 	list(): SpeakIndexEntry[] {
 		return readJsonl<SpeakIndexEntry>(INDEX()).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 	},
-	/** Keep a recording of the learner's line `n`; returns the file name. */
 	putRecording(id: string, n: number, data: Uint8Array): string {
 		if (!ID.test(id)) throw new Error(`bad speak id ${id}`);
 		const name = `${String(n).padStart(2, "0")}.wav`;
 		writeFileAtomic(path.join(PATHS.speak, id, name), data);
 		return name;
 	},
-	/** Scenes started but never ended (an abandoned tab), newest first. */
 	unfinished(): SpeakSession[] {
 		let files: string[];
 		try {
@@ -111,7 +84,6 @@ export const fluencyStore = {
 	append(entry: FluencyLogEntry): void {
 		appendJsonl(FLUENCY_LOG(), entry);
 	},
-	/** Every round, oldest first. */
 	list(): FluencyLogEntry[] {
 		return readJsonl<FluencyLogEntry>(FLUENCY_LOG());
 	},

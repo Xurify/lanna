@@ -1,4 +1,3 @@
-/** POST /api/cheatsheets/<id>/add {text}: add the phrases the sheet does not have yet. Returns the sheet and how many were added. */
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { BODY_LIMITS } from "@/src/server/body-limit";
 import { cheatsheetStore } from "@/src/server/route-stores";

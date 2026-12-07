@@ -1,7 +1,5 @@
 "use client";
 
-/** A Tatra-like skyline: x in 0..1 across, y in 0..1 (0 = the top). The
- *  highest peak sits near the end, where the goal is. */
 const RIDGE: Array<[number, number]> = [
 	[0, 0.86],
 	[0.06, 0.7],
@@ -24,7 +22,6 @@ const RIDGE: Array<[number, number]> = [
 	[1, 0.5],
 ];
 
-/** The ridge's height at `x`, by straight lines between the points. */
 export function ridgeY(x: number): number {
 	const t = Math.max(0, Math.min(1, x));
 	for (let i = 1; i < RIDGE.length; i++) {

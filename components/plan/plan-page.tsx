@@ -1,19 +1,5 @@
 "use client";
 
-/**
- * /progress — everything about the road, in one place (Lanna,
- * 2026-10-28). Xurify: the goal line on Today was crowded and its tools
- * hard to find, the date should move "seamlessly" as you tweak the time
- * you give it (the way Acorns shows when you will reach a sum), and the
- * milestones chart should say what each row is when you hover it.
- *
- * So: the goal and the re-check of the level; two sliders, minutes a day
- * and days a week, that move every date on the page as they are dragged
- * (src/core/plan.ts; nothing waits on the server) and are saved only when
- * asked; the hours to each level; the milestones; the weak spots. Today
- * keeps one line and a door here.
- */
-
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { TodayLink } from "@/components/today-link";
@@ -48,7 +34,6 @@ import {
 } from "@/src/core";
 import type { LearnerFacts, MilestoneEstimate, StampState, TrailLog } from "@/src/core";
 
-/** The part of the milestones report (src/server/milestones.ts) the page reads. */
 interface PlanReport {
 	facts: LearnerFacts;
 	milestones: MilestoneEstimate[];
@@ -60,16 +45,12 @@ function monthOf(iso: string | null): string | null {
 	return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 }
 
-/** "45 min", "1 h 30 min". */
 function clock(minutes: number): string {
 	if (minutes < 60) return `${minutes} min`;
 	const h = Math.floor(minutes / 60);
 	return minutes % 60 === 0 ? `${h} h` : `${h} h ${minutes % 60} min`;
 }
 
-/** Hours credited so far, as a person would say them: "2.4", "37". The
- *  credit is a sum of fractional unit hours, so the raw number can run to
- *  sixteen decimals. */
 function hoursText(h: number): string {
 	return h < 10 ? String(Math.round(h * 10) / 10) : String(Math.round(h));
 }
@@ -195,7 +176,6 @@ export function PlanPage({
 					</section>
 				)}
 
-				{/* The goal, and where the level is checked again. */}
 				<section className="mt-10" data-testid="plan-goal" aria-label="Your goal">
 					<h2 className="q-sh">Your goal</h2>
 					<p className="text-[28px] font-semibold leading-[1.15] tracking-[-0.022em] text-foreground">{goal.level}</p>
@@ -216,7 +196,6 @@ export function PlanPage({
 					</p>
 				</section>
 
-				{/* The sliders: every date below moves as they do. */}
 				<section className="mt-10" data-testid="plan-pace" aria-label="Your pace">
 					<h2 className="q-sh">Your pace</h2>
 					<p
@@ -325,7 +304,6 @@ export function PlanPage({
 					)}
 				</section>
 
-				{/* The trail log: the totals, every one an outcome (src/core/stamps.ts TrailLog). */}
 				{log && (
 					<section className={CARD} data-testid="plan-log" aria-label="Totals">
 						<h2 className={H2}>Totals</h2>
@@ -356,7 +334,6 @@ export function PlanPage({
 					</section>
 				)}
 
-				{/* The stamp book (E31): what was done, never how long it took. */}
 				{stamps && stamps.length > 0 && (
 					<section id="stamps" className={cn(CARD, "scroll-mt-20")} data-testid="plan-stamps" aria-label="Stamp book">
 						<h2 className={H2}>Stamp book</h2>
@@ -370,7 +347,6 @@ export function PlanPage({
 					</section>
 				)}
 
-				{/* Hours to each level at the slider's pace. */}
 				<section className={CARD} data-testid="plan-hours" aria-label="Hours to each level">
 					<div className="flex items-baseline justify-between gap-3">
 						<h2 className={H2}>Guided hours to each level</h2>
@@ -418,7 +394,6 @@ export function PlanPage({
 					</p>
 				</section>
 
-				{/* When can I…?, at the slider's pace. */}
 				{milestones.length > 0 && (
 					<section className={CARD} data-testid="plan-milestones" aria-label="When can I…?">
 						<div className="flex items-baseline justify-between gap-3">

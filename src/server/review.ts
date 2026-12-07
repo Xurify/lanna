@@ -1,10 +1,3 @@
-/**
- * Spaced review service — the cloze deck behind /review and
- * /api/review. Mints cards from the lexicon (agent/lexicon.ts) in
- * frequency order, a daily budget of new ones, and schedules every answer
- * with FSRS (core/fsrs.ts). Persistence: src/store/review.ts.
- */
-
 import { activeProfile } from "../../config.ts";
 import { processWide } from "../core/process-wide.ts";
 import { fastLower, loadLexicon } from "../agent/lexicon.ts";
@@ -114,13 +107,10 @@ function orderedCategoryPool(category: string | undefined): LexiconEntry[] {
 	return category ? (byCategory.get(category) ?? []) : [];
 }
 
-/** Parse the lexicon and sort the deck order now, so the first card does not pay for it. */
 export function warmLexicon(): void {
 	orderedLexicon();
 }
 
-/** Mint the next unseen word's best sentence. Words already in the deck
- *  (any example) are skipped: one card per word until it is learned. */
 function mintNext(cards: Record<string, ReviewCard>, now: Date, preferSlugs: string[] = []): ReviewCard | undefined {
 	const have = new Set(Object.values(cards).map((c) => c.slug));
 	const lexicon = loadLexicon();
@@ -140,26 +130,17 @@ function mintNext(cards: Record<string, ReviewCard>, now: Date, preferSlugs: str
 
 interface ReviewPrompt {
 	card: ReviewCard;
-	/** The sentence around and between the gaps (one more piece than gaps). */
 	pieces: string[];
-	/** The hidden words in sentence order: the card's word, and other words of the sentence when the card hides several. */
 	gaps: string[];
-	/** What is graded: the gaps joined by spaces. */
 	answer: string;
-	/** Words the blank hides, and which of them is the card's word. */
 	words: number;
 	target: number;
-	/** Where the gaps sit in the sentence; the answer sends them back, so it is graded against the blank that was on screen. */
 	spans: Span[];
-	/** Days each rating would schedule — the button labels. */
 	intervals: Record<Rating, number>;
-	/** Four choices including the answer, for multiple-choice mode. */
 	options: string[];
-	/** The word's facts for the verdict chips (see the lesson footer). */
 	rank?: number;
 	cat?: string;
 	form?: string;
-	/** Where the sentence comes from: the dictionary's own curated text or Tatoeba. */
 	sentenceSource?: string;
 }
 
@@ -328,7 +309,6 @@ export function blankOf(
 	);
 }
 
-/** The blank an answer in the log was given to. A line logged before spans were kept, or one whose sentence has changed since, shows the card's word alone. */
 function loggedBlank(card: ReviewCard, spans: Span[] | undefined): Blank {
 	const own: Span = [card.at, card.at + card.answer.length];
 	const target = spans?.findIndex(([from, to]) => from === own[0] && to === own[1]) ?? -1;
@@ -666,9 +646,6 @@ export async function reviewMissWithNote(
 
 type MissTarget = Pick<ReviewCard, "slug" | "lemma" | "gloss" | "sentence" | "answer" | "at">;
 
-/** The gap a wrong answer is explained on: the card's own word when it is
- *  the one missed, otherwise the first other hidden word typed wrong, as
- *  the dictionary's commonest entry with that form. */
 const slovakGrammarWord = (form: string) => (tag().startsWith("sk") ? grammarWord(form) : undefined);
 
 function missedGap(
@@ -782,10 +759,6 @@ function missOf(
 	return { reason, ...(entry ? { entry } : {}), ...(otherEntry ? { otherEntry } : {}) };
 }
 
-/** A review answer as a first try (src/core/first-try.ts) on the drill its
- *  sentence practices, unless a hint came before the answer. Returns what
- *  the log keeps of it: the drill, the word's gender and a counted slip. A
- *  card with no drill (plain vocabulary) counts toward nothing. */
 function noteFirstTry(
 	card: ReviewCard,
 	input: ReviewAnswer,
@@ -819,10 +792,6 @@ function noteFirstTry(
 	return { unit, ...(entry.gender ? { gender: entry.gender } : {}), ...(count?.slip ? { slip: count.slip } : {}) };
 }
 
-/** The weak-spots record (src/core/weak-spots.ts): a card whose cloze is
- *  a grammar form counts its answer against that unit, and a card that
- *  keeps lapsing flags the unit. Words with no form (plain vocabulary)
- *  stay the deck's business. */
 function noteWeakForm(card: ReviewCard, rating: Rating, now: Date, formMissed = rating === 1): void {
 	const entry = loadLexicon()?.bySlug.get(card.slug);
 	const unit = entry
@@ -865,9 +834,6 @@ export function updateReviewSettings(patch: Partial<ReviewSettings>): ReviewSett
 	return next;
 }
 
-/** Queue specific words (the tutor taught them) ahead of the frequency
- *  order. Returns the slugs actually added. Not counted against the daily
- *  new-card budget: the learner just met these words. */
 export function enqueueWords(slugs: string[], now = new Date()): string[] {
 	const cards = reviewStore.readCards();
 	const added: string[] = [];

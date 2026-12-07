@@ -63,7 +63,7 @@ function subscribeLanguage(onChange: () => void): () => void {
 	};
 }
 
-// React hydrates with the server snapshot (no language) and only then reads the client one. With useState(knownLanguage), a component that hydrated after the fetch had landed started with a language the server HTML did not have, and React threw the tree away ("Hydration failed").
+// A client value that differs from the server snapshot makes React discard the tree during hydration.
 export function useActiveLanguage(): LanguageInfo | null {
 	return useSyncExternalStore(
 		subscribeLanguage,

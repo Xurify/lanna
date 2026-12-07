@@ -1,8 +1,3 @@
-/**
- * Measures what the app keeps on this computer for Settings → Data. Read-only:
- * saved voice clips, learning progress and backups are never cleared from Settings.
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
@@ -10,7 +5,6 @@ import { activeLanguage } from "./active-language.ts";
 import { STORAGE_AREAS, type StorageArea, type StorageReport } from "../core/storage.ts";
 import { BACKUPS_DIR } from "./reset.ts";
 
-/** Size and file count of everything under `dir`. A missing folder is empty. */
 async function measureTree(dir: string): Promise<{ bytes: number; files: number }> {
 	let bytes = 0;
 	let files = 0;
@@ -29,9 +23,7 @@ async function measureTree(dir: string): Promise<{ bytes: number; files: number 
 				try {
 					bytes += (await fs.promises.stat(full)).size;
 					files += 1;
-				} catch {
-					// Removed while measuring: not counted.
-				}
+				} catch {}
 			}
 		}
 	};
@@ -39,7 +31,6 @@ async function measureTree(dir: string): Promise<{ bytes: number; files: number 
 	return { bytes, files };
 }
 
-/** What the app keeps for the learner, measured now. */
 export async function storageReport(): Promise<StorageReport> {
 	const paths: Record<StorageArea["id"], string> = { clips: PATHS.audio, progress: PATHS.data, backups: BACKUPS_DIR };
 	const areas: StorageArea[] = [];

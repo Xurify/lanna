@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * The tutor's scene board: the scene in hand on a stage (its drawing, who you
- * meet, your part, how it opens, the ways in) and every scene beneath it as a
- * postcard. Picking a postcard redraws the stage.
- *
- * Keys: arrows pick a scene, Enter starts it, Escape leaves (the player's).
- */
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { KeyboardIcon, ListChecksIcon, LoaderCircleIcon, MicIcon, RepeatIcon, Volume2Icon } from "lucide-react";

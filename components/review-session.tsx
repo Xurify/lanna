@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Spaced-review page: Clozemaster-style cloze cards from the dictionary's
- * sentences, scheduled with FSRS. Grading is local and instant
- * (core/language.ts compareAnswer); the confirmed rating goes to POST /api/review.
- */
-
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -92,7 +86,6 @@ interface AnsweredLine {
 	helped: boolean;
 }
 
-/** How the lexicon's `src` reads on the card. */
 const HELP_BUTTON =
 	"q-btn sec !h-auto min-h-14 flex-col !items-start !gap-0 py-1.5 text-left !whitespace-normal disabled:!opacity-60 @2xl:min-h-12 @2xl:!h-12 @2xl:flex-row @2xl:!items-center @2xl:!gap-2 @2xl:!whitespace-nowrap";
 
@@ -123,10 +116,7 @@ interface Status {
 
 type Mode = "type" | "choice";
 const MODE_KEY = "lanna-review-mode";
-/** How long the loading skeleton waits before it shows, so a deck that
- *  lands inside this window never flashes one. */
 const SKELETON_DELAY_MS = 300;
-/** The deck as it last loaded, so a return visit starts with a card on screen. */
 let knownStatus: Status | null = null;
 
 const COLUMN = "mx-auto w-full max-w-[760px] px-4 @xl:px-8";
@@ -141,17 +131,10 @@ function readPref(key: string, fallback: string): string {
 function writePref(key: string, value: string) {
 	try {
 		localStorage.setItem(key, value);
-	} catch {
-		// not remembered
-	}
+	} catch {}
 }
 
-/**
- * Splits each piece of the sentence around the gaps. Punctuation that touches
- * a gap ("." after it, "„" before it) comes out as head and foot, so it renders
- * in the same nowrap run as the gap's box. The box is an atomic inline, and
- * a browser may break the line right after it, stranding the period below it.
- */
+// A browser may break the line right after an inline-block atom, stranding trailing punctuation on the next line.
 function clozeRuns(pieces: string[]) {
 	return pieces.map((piece, i) => {
 		const head = i > 0 ? (/^[^\s\p{L}\p{N}]*/u.exec(piece)?.[0] ?? "") : "";
@@ -435,10 +418,7 @@ export function ReviewSession({
 	const [verdict, setVerdict] = useState<AnswerVerdict | null>(null);
 	const [reason, setReason] = useState<MissReason | null>(null);
 	const [suggested, setSuggested] = useState<Rating>(3);
-	// Hints taken on this card: 1 = the meaning, 2 = the dictionary form too.
-	// Each one is allowed and priced (caps the rating; core/review.ts).
 	const [hint, setHint] = useState(0);
-	// Read on first render, so the card never paints the default and then flips.
 	const [mode, setMode] = useState<Mode>(() => (readPref(MODE_KEY, "type") === "choice" ? "choice" : "type"));
 	const [saving, setSaving] = useState(false);
 	const [rateError, setRateError] = useState<string | null>(null);
@@ -453,29 +433,23 @@ export function ReviewSession({
 	const closeSettings = useCallback(() => setSettingsOpen(false), []);
 	usePopoverDismiss(bandRef, settingsOpen, closeSettings);
 	const [hidden, setHidden] = useState<{ id: string; lemma: string } | null>(null);
-	// Cards whose sentence went to the saved phrases from this page.
 	const [savedIds, setSavedIds] = useState<ReadonlySet<string>>(() => new Set());
 	const [newestLineAtOpen, setNewestLineAtOpen] = useState<string | undefined>(() => {
 		const seed = initialStatus ?? knownStatus;
 		return seed ? (seed.answered?.[0]?.reviewedAt ?? "") : undefined;
 	});
 	const shownAt = useRef(Date.now());
-	// One card at a time: its active time (the gaps between actions, each
-	// capped) is what the day's minutes count; `ms` stays the card's wall-clock.
 	const activeTime = useActiveTime("review", "interactive");
 	const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 	const sentenceRef = useRef<HTMLFormElement>(null);
 	const bodyRef = useRef<HTMLElement>(null);
 
-	// The skeleton waits a beat, so a deck that lands at once never flashes one.
 	const [slow, setSlow] = useState(false);
 	useEffect(() => {
 		const t = window.setTimeout(() => setSlow(true), SKELETON_DELAY_MS);
 		return () => window.clearTimeout(t);
 	}, []);
 
-	// `keepCard` is the mount's background refresh: when the same card is
-	// still due, what the learner has typed and the card's timer carry on.
 	const show = useCallback(
 		(next: Status, keepCard = false) => {
 			const sameCard = keepCard && !!next.next && next.next.card.id === knownStatus?.next?.card.id;
@@ -491,7 +465,6 @@ export function ReviewSession({
 				setRateError(null);
 				setSavePhraseError(null);
 				shownAt.current = Date.now();
-				// A card is on screen: time it. The caught-up screen is not practice.
 				if (next.next) activeTime.restart();
 				else activeTime.finish();
 			}
@@ -571,8 +544,6 @@ export function ReviewSession({
 	useEffect(() => {
 		if (cardId && !verdict && !picks) inputRefs.current[0]?.focus();
 	}, [cardId, verdict, picks]);
-	// Tab moves through the blanks in sentence order and wraps. Refs are null for
-	// blanks that are not on screen, so the filter keeps only the live ones.
 	const cycleBlanks = useCallback(() => inputRefs.current.filter((el): el is HTMLInputElement => el !== null), []);
 	useFieldCycle(cycleBlanks);
 
@@ -629,12 +600,10 @@ export function ReviewSession({
 				}),
 			});
 			if (!response.ok) throw new Error();
-			// The answer's response carries the deck as it stands now: one round trip, not two.
 			const body = (await response.json().catch(() => null)) as { status?: Status } | null;
 			setSessionRated((count) => count + 1);
 			if (body?.status) show(body.status);
 			else await load();
-			// The sidebar's due badge counts the same deck.
 			window.dispatchEvent(new Event("lanna:review-changed"));
 		} catch {
 			activeTime.restart();
@@ -727,8 +696,6 @@ export function ReviewSession({
 		}
 	};
 
-	// Keyboard: Enter checks / accepts the suggested rating; 1–4 rate, or
-	// pick an option before the answer when choosing.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (!rawPrompt || baselineDone || belongsToLayoutAccent(event) || event.repeat) return;
@@ -795,7 +762,6 @@ export function ReviewSession({
 			setSettingsError("Could not update new words per day. Try again.");
 		}
 	};
-	// The stepper shows the new value at once; the save lands behind it.
 	const [newPerDay, setNewPerDay] = useState<number | null>(null);
 	const chooseMode = (m: Mode) => {
 		setMode(m);
@@ -812,7 +778,6 @@ export function ReviewSession({
 
 	const counts = status?.counts;
 	const day = useDaySummary(initialSummary);
-	// The bar counts cards, not answers. A card that comes back (a miss goes into relearning) is the same card, so answering it again neither moves the bar nor grows its total; it moves when a card is seen for the first time today. Counting answers made "24 of 25" become "49 of 50" after one card was repeated. The total holds the whole day, so it does not grow while the day goes on: new cards that already exist (the one on screen included, and the ones lessons put in the deck), and cards that fall due later today, are in it from the start. Without them "26 of 26" turned into "45 of 45" by evening.
 	const done = counts?.cardsToday ?? 0;
 	const newLeft = counts ? counts.newLeft + counts.pendingNew : 0;
 	const left = counts ? counts.dueUntouched + newLeft : 0;
@@ -947,7 +912,6 @@ export function ReviewSession({
 								</div>
 							)}
 
-							{/* A card that arrives late must not push the page: its space is held from the first frame, drawn only after the skeleton delay. */}
 							{!loadError && (!status || (prompt && !lang)) && (
 								<div
 									className={cn("min-h-[300px] pt-8 @xl:pt-12", !slow && "invisible")}

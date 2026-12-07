@@ -72,12 +72,10 @@ export function NotificationsSection({
 	const [testSent, setTestSent] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
-	// Load desktop permission & custom sound state
 	useEffect(() => {
 		setPermission(getDesktopNotificationPermission());
 		void getCustomSoundInfo().then(setCustomSound);
 
-		// Fetch trend insights
 		const tz = new Date().getTimezoneOffset();
 		fetch(`/api/reminders/schedule?tz=${tz}`)
 			.then((res) => (res.ok ? res.json() : null))

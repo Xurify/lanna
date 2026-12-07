@@ -1,11 +1,3 @@
-/**
- * The voice ledger: one line per paid voice call in <data>/voice-usage.jsonl,
- * shared by every language profile because the bill is. Units only; the
- * spending report prices them with src/server/voice-prices.ts. The first
- * time the ledger is opened it starts with the ElevenLabs clips already in
- * the audio library, so spoken clips made before tracking still count.
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
@@ -140,7 +132,6 @@ export function voiceSpend(entries: VoiceUsageEntry[]): VoiceSpend {
 	};
 }
 
-/** A 16-bit PCM WAV's length from its header's byte rate; 16 kHz mono when the header is missing. */
 export function wavSeconds(audio: Uint8Array): number {
 	const view = new DataView(audio.buffer, audio.byteOffset, audio.byteLength);
 	const isRiff = audio.byteLength >= 44 && view.getUint32(0, false) === 0x52494646;
@@ -166,7 +157,6 @@ function tokensFrom(value: unknown): RealtimeTokens | null {
 	return tokens;
 }
 
-/** The browser's report of a call it held the socket for, or null when it is not one. */
 export function parseClientVoiceUsage(body: unknown): ClientVoiceUsage | null {
 	if (!body || typeof body !== "object") return null;
 	const raw = body as Record<string, unknown>;

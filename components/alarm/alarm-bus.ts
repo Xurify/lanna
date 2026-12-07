@@ -40,9 +40,7 @@ export function recordFiredAlarmSlot(slotKey: string): void {
 		if (current.includes(slotKey)) return;
 		const next = [...current, slotKey].slice(-MAX_FIRED_SLOTS);
 		localStorage.setItem(FIRED_SLOTS_KEY, JSON.stringify(next));
-	} catch {
-		// Ignore blocked storage.
-	}
+	} catch {}
 }
 
 export function readActiveAlarmSession(): ActiveAlarmSession | null {
@@ -69,9 +67,7 @@ export function writeActiveAlarmSession(session: ActiveAlarmSession | null): voi
 	try {
 		if (!session) localStorage.removeItem(ACTIVE_ALARM_KEY);
 		else localStorage.setItem(ACTIVE_ALARM_KEY, JSON.stringify(session));
-	} catch {
-		// Ignore blocked storage.
-	}
+	} catch {}
 }
 
 export function triggerWakeAlarm(alarm: WakeAlarm, options: { testMode?: boolean } = {}): void {

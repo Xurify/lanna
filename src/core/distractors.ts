@@ -1,25 +1,7 @@
-/**
- * Wrong answers worth reading (2026-10-30, from "a lot of these
- * questions are very easy"). A meaning question is only a test when the
- * wrong meanings are close to the right one: the same sentence with the
- * person, tense or polarity changed. Three sources, best first:
- *
- *   1. near-misses the cheap model wrote for this exact sentence, kept on
- *      disk (src/server/distractors.ts), so a sentence is paid for once;
- *   2. neighbors: other dictionary translations that share most of their
- *      words with the right one ("Do you look like an actor?" next to "Do I
- *      look like an actor?"), found with an inverted index, free;
- *   3. the old length-matched pool, only to fill a short list.
- *
- * Pure: the server decides what to ask the model for.
- */
-
 import { shuffle } from "./lesson.ts";
 import { meaningKey } from "./meaning-key.ts";
 
-/** Jaccard overlap below which a neighbor is just another sentence. */
 export const MIN_CLOSE = 0.3;
-/** At or above it a neighbor is a paraphrase, which could also be right. */
 const MAX_CLOSE = 0.85;
 
 const WORD = /[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu;
@@ -41,8 +23,6 @@ export interface NeighborIndex {
 	byWord: Map<string, number[]>;
 }
 
-/** Index translations by word. Words in more than 4% of them (the, I, a)
- *  find nothing specific and are left out of the candidate lookup. */
 export function buildNeighborIndex(translations: readonly string[]): NeighborIndex {
 	const sentences = [...new Set(translations.map((t) => t.trim()).filter(Boolean))];
 	const sets = sentences.map((s) => new Set(tokens(s)));
@@ -64,8 +44,6 @@ interface Neighbor {
 	score: number;
 }
 
-/** Translations close to `own`, closest first, never `own` itself nor a
- *  paraphrase of it. */
 export function neighbors(index: NeighborIndex, own: string, limit = 12): Neighbor[] {
 	const mine = new Set(tokens(own));
 	const hits = new Map<number, number>();
@@ -83,18 +61,9 @@ export function neighbors(index: NeighborIndex, own: string, limit = 12): Neighb
 
 interface OptionChoice {
 	options: string[];
-	/** How many wrong options came from near-misses or close neighbors. */
 	close: number;
 }
 
-/**
- * The right meaning plus `count - 1` wrong ones. Cached near-misses first,
- * then close neighbors (a random few of the closest, so a repeat differs),
- * then the length-matched pool to fill. `close` tells the caller whether a
- * model near-miss is still worth asking for. `sameAs` holds the sentence's
- * other translations in the dictionary: each is right too, so none is
- * offered as a wrong one.
- */
 export function chooseOptions(
 	own: string,
 	near: readonly string[],

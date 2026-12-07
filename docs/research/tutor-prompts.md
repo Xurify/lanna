@@ -1,6 +1,6 @@
 # Are the tutor prompts built for language learning?
 
-**Question:** the teacher prompts (`src/agent/prompts/teacher/`) were mostly general tutoring doctrine: derivations from unconditional truths, demos, and research on any subject. Only about 290 words named a language, in `22-language-steps.md`. Vocabulary, sound, listening, drills and spaced recall barely appeared. Are the prompts geared to language learning?
+**Question:** the teacher prompts (then a `teacher/` folder of prompt files; now `src/agent/prompts/chat/` and `src/agent/prompts/shared/`) were mostly general tutoring doctrine: derivations from unconditional truths, demos, and research on any subject. Only about 290 words named a language, in `22-language-steps.md`. Vocabulary, sound, listening, drills and spaced recall barely appeared. Are the prompts geared to language learning?
 
 **Answer, before this change:** no. The method asked the tutor to build understanding from axioms and to check each step before building on it. That fits a physics lesson. For Slovak it pushed the tutor toward explanation before production, and it had nothing to say about the words, the sounds, or the review schedule.
 
@@ -29,6 +29,4 @@ The sources above are cited from the authors' published work as known to the aut
 
 ## What is still open
 
-- The prober files (`src/agent/prompts/prober/`) still use legacy search language and references to deprecated graph tools. Those are handled in a separate prober refactoring track.
-- The practice prompts (`src/agent/prompts/practice/`) maintain their own practice loop.
 - Numeric prefixes on prompt fragment filenames (`05-`, `10-`, etc.) remain actively enforced by runtime loaders and test suites (`FRAGMENT_RE = /^\d+-[\w.-]+\.md$/`) to guarantee deterministic composition order and block non-prompt files like `README.md` from leaking into LLM contexts.

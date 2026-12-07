@@ -118,7 +118,7 @@ Share of a full day's planned minutes, averaged over a Talk day and a Story day:
 
 Not changed: the lesson patterns for practiced units, the review deck, Talk, Read, the tutor prompts. Open: a fluency strand (easy re-reading and re-listening at speed) and a second output task; both would move the balance further toward the target.
 
-Where it lives in the code: `src/core/listen.ts`, `src/server/listen.ts`, `app/listen/`, `components/listen/listen-player.tsx` (the Listen task); `LESSON_PATTERN` and the `meaning` rep kind in `src/core/lesson.ts`; `BUDGET_ORDER` in `src/core/curriculum.ts`; `src/core/strands.ts` and `components/strand-balance.tsx` (the balance).
+Where it lives in the code: `src/core/listen.ts`, `src/server/listen.ts`, `app/listen/`, `components/listen/listen-player.tsx` (the Listen task); `LESSON_PATTERN` and the `meaning` rep kind in `src/core/lesson.ts`; `BUDGET_ORDER` in `src/core/curriculum.ts`; `src/core/strands.ts` and `components/log/day-log-view.tsx` (the balance).
 
 ## Sources
 
