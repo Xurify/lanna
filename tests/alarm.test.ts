@@ -8,12 +8,15 @@ import { runInNewContext } from "node:vm";
 import {
 	alarmMatchesMoment,
 	alarmSlotKey,
+	compareAlarmCandidates,
 	findDueAlarm,
 	formatAlarmCountdown,
 	formatAlarmDays,
 	nextAlarmOccurrence,
 	sanitizeAlarmSettings,
 	sanitizeUserSettings,
+	sentenceWordCount,
+	type AlarmCandidateMeta,
 	type WakeAlarm,
 } from "../src/core/index.ts";
 import { parseAlarmSettingsBody } from "../src/server/settings-body.ts";
@@ -80,6 +83,49 @@ describe("wake-up alarm core schedule", () => {
 		assert.equal(formatAlarmDays([1, 2, 3, 4, 5]), "Weekdays");
 		assert.equal(formatAlarmDays([0, 6]), "Weekends");
 		assert.equal(formatAlarmDays([0, 3, 1]), "Mon, Wed, Sun");
+	});
+
+	it("ranks high-frequency everyday sentences first, then missed/hard words, then remaining cards", () => {
+		const candidates: Array<{ id: string; meta: AlarmCandidateMeta }> = [
+			{
+				id: "rare-unmissed",
+				meta: { rank: 3500, curated: false, wordCount: 6, lapses: 0, hardWord: false, dueIndex: 0 },
+			},
+			{
+				id: "rare-leech",
+				meta: { rank: 2400, curated: false, wordCount: 7, lapses: 4, hardWord: true, dueIndex: 1 },
+			},
+			{
+				id: "rare-lapsed",
+				meta: { rank: 1900, curated: false, wordCount: 5, lapses: 1, hardWord: false, dueIndex: 2 },
+			},
+			{
+				id: "freq-tatoeba-long",
+				meta: { rank: 120, curated: false, wordCount: 14, lapses: 0, hardWord: false, dueIndex: 3 },
+			},
+			{
+				id: "freq-curated-natural",
+				meta: { rank: 180, curated: true, wordCount: 6, lapses: 0, hardWord: false, dueIndex: 4 },
+			},
+			{
+				id: "freq-curated-top",
+				meta: { rank: 40, curated: true, wordCount: 5, lapses: 0, hardWord: false, dueIndex: 5 },
+			},
+		];
+
+		const ordered = [...candidates]
+			.sort((left, right) => compareAlarmCandidates(left.meta, right.meta))
+			.map((entry) => entry.id);
+
+		assert.deepEqual(ordered, [
+			"freq-curated-top",
+			"freq-curated-natural",
+			"freq-tatoeba-long",
+			"rare-leech",
+			"rare-lapsed",
+			"rare-unmissed",
+		]);
+		assert.equal(sentenceWordCount("Na námestí je veľa ľudí."), 5);
 	});
 });
 

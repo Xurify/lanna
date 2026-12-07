@@ -204,3 +204,84 @@ export function formatAlarmCountdown(minutesUntil: number): string {
 export function shortDayLabel(day: AlarmDay): string {
 	return SHORT_DAY_NAMES[day];
 }
+
+export const HIGH_FREQUENCY_RANK_CUTOFF = 1000;
+const IDEAL_MIN_WORDS = 4;
+const IDEAL_MAX_WORDS = 10;
+
+export interface AlarmCandidateMeta {
+	rank?: number;
+	curated?: boolean;
+	wordCount: number;
+	lapses: number;
+	hardWord?: boolean;
+	dueIndex: number;
+}
+
+export function sentenceWordCount(sentence: string): number {
+	const trimmed = sentence.trim();
+	if (!trimmed) return 0;
+	return trimmed.split(/\s+/).length;
+}
+
+function lengthDistance(wordCount: number): number {
+	if (wordCount >= IDEAL_MIN_WORDS && wordCount <= IDEAL_MAX_WORDS) return 0;
+	if (wordCount < IDEAL_MIN_WORDS) return IDEAL_MIN_WORDS - wordCount;
+	return wordCount - IDEAL_MAX_WORDS;
+}
+
+export function alarmCandidateTier(meta: AlarmCandidateMeta): 0 | 1 | 2 {
+	const isHighFrequency = meta.curated === true || (meta.rank !== undefined && meta.rank <= HIGH_FREQUENCY_RANK_CUTOFF);
+	if (isHighFrequency) return 0;
+	if (meta.hardWord === true || meta.lapses > 0) return 1;
+	return 2;
+}
+
+export function compareAlarmCandidates(left: AlarmCandidateMeta, right: AlarmCandidateMeta): number {
+	const leftTier = alarmCandidateTier(left);
+	const rightTier = alarmCandidateTier(right);
+	if (leftTier !== rightTier) return leftTier - rightTier;
+
+	if (leftTier === 0) {
+		const leftCurated = left.curated === true ? 0 : 1;
+		const rightCurated = right.curated === true ? 0 : 1;
+		if (leftCurated !== rightCurated) return leftCurated - rightCurated;
+
+		const leftLengthPenalty = lengthDistance(left.wordCount);
+		const rightLengthPenalty = lengthDistance(right.wordCount);
+		if (leftLengthPenalty !== rightLengthPenalty) return leftLengthPenalty - rightLengthPenalty;
+
+		const leftRank = left.rank ?? Number.MAX_SAFE_INTEGER;
+		const rightRank = right.rank ?? Number.MAX_SAFE_INTEGER;
+		if (leftRank !== rightRank) return leftRank - rightRank;
+
+		const leftMissed = left.hardWord === true || left.lapses > 0 ? 0 : 1;
+		const rightMissed = right.hardWord === true || right.lapses > 0 ? 0 : 1;
+		if (leftMissed !== rightMissed) return leftMissed - rightMissed;
+		if (left.lapses !== right.lapses) return right.lapses - left.lapses;
+	} else if (leftTier === 1) {
+		const leftHard = left.hardWord === true ? 0 : 1;
+		const rightHard = right.hardWord === true ? 0 : 1;
+		if (leftHard !== rightHard) return leftHard - rightHard;
+
+		if (left.lapses !== right.lapses) return right.lapses - left.lapses;
+
+		const leftLengthPenalty = lengthDistance(left.wordCount);
+		const rightLengthPenalty = lengthDistance(right.wordCount);
+		if (leftLengthPenalty !== rightLengthPenalty) return leftLengthPenalty - rightLengthPenalty;
+
+		const leftRank = left.rank ?? Number.MAX_SAFE_INTEGER;
+		const rightRank = right.rank ?? Number.MAX_SAFE_INTEGER;
+		if (leftRank !== rightRank) return leftRank - rightRank;
+	} else {
+		const leftLengthPenalty = lengthDistance(left.wordCount);
+		const rightLengthPenalty = lengthDistance(right.wordCount);
+		if (leftLengthPenalty !== rightLengthPenalty) return leftLengthPenalty - rightLengthPenalty;
+
+		const leftRank = left.rank ?? Number.MAX_SAFE_INTEGER;
+		const rightRank = right.rank ?? Number.MAX_SAFE_INTEGER;
+		if (leftRank !== rightRank) return leftRank - rightRank;
+	}
+
+	return left.dueIndex - right.dueIndex;
+}
