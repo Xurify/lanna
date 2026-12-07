@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookmarkCheckIcon, CheckIcon, ExternalLinkIcon, PlusIcon, StarIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { speak, useActiveLanguage } from "@/components/speech";
-import { useWordTranslationMode } from "@/components/settings/device-prefs";
+import { useWordTranslationMode } from "@/components/settings/word-translation-mode";
 import { translationEngineLabel, type StoryToken, type TranslationEngine } from "@/src/core";
 import { wordLinks } from "@/components/words/word-links";
 

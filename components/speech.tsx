@@ -12,7 +12,10 @@ import { cn } from "@/lib/utils";
 import { IconSwap } from "@/components/ui/icon-swap";
 import { sharedJson } from "@/lib/shared-fetch";
 import { soundOn, subscribeSound, volume } from "@/components/lesson/sound";
+import { registerSpeechStopper, stopSpeaking } from "@/components/speech-control";
 import { LANGUAGES, isLanguageId, voiceLanguage, type LanguageInfo } from "@/src/core";
+
+export { stopSpeaking };
 
 // ─── The active language (fetched once per page load) ──────────────────────────
 
@@ -20,21 +23,43 @@ let profilePromise: Promise<LanguageInfo> | null = null;
 let knownLanguage: LanguageInfo | null = null;
 const languageListeners = new Set<() => void>();
 
+function builtinFromDocument(): LanguageInfo | null {
+	if (typeof document === "undefined") return null;
+	const id = document.documentElement.dataset.lannaLanguage;
+	return isLanguageId(id) ? (LANGUAGES[id] ?? null) : null;
+}
+
 function activeLanguage(): Promise<LanguageInfo> {
+	if (!knownLanguage) {
+		const domLanguage = builtinFromDocument();
+		if (domLanguage) {
+			knownLanguage = domLanguage;
+			return Promise.resolve(domLanguage);
+		}
+	}
 	profilePromise ??= sharedJson<{ active?: string; language?: LanguageInfo }>("/api/profile")
-		.then((p) => p.language ?? (isLanguageId(p.active) ? LANGUAGES[p.active] : undefined) ?? LANGUAGES.slovak)
+		.then(
+			(profile) =>
+				profile.language ?? (isLanguageId(profile.active) ? LANGUAGES[profile.active] : undefined) ?? LANGUAGES.slovak,
+		)
 		.catch(() => LANGUAGES.slovak)
-		.then((l) => {
-			knownLanguage = l;
+		.then((language) => {
+			knownLanguage = language;
 			languageListeners.forEach((notify) => notify());
-			return l;
+			return language;
 		});
 	return profilePromise;
 }
 
 function subscribeLanguage(onChange: () => void): () => void {
 	languageListeners.add(onChange);
-	void activeLanguage();
+	const domLanguage = !knownLanguage ? builtinFromDocument() : null;
+	if (domLanguage) {
+		knownLanguage = domLanguage;
+		queueMicrotask(onChange);
+	} else if (!knownLanguage) {
+		void activeLanguage();
+	}
 	return () => {
 		languageListeners.delete(onChange);
 	};
@@ -177,15 +202,13 @@ export function useVoicing(): string | null {
 	);
 }
 
-/** Silence everything now: the clip or voice playing, and a clip still loading. */
-export function stopSpeaking(): void {
+registerSpeechStopper(() => {
 	generation++;
 	const stop = stopCurrent;
 	stopCurrent = null;
 	stop?.();
 	setVoicing(null);
-	if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
-}
+});
 
 function speakWithBrowser(text: string, lang: LanguageInfo, rate: number): Promise<void> {
 	return new Promise((resolve) => {

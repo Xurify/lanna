@@ -11,11 +11,29 @@ const WHOLE_PAGE = "full" as PrefetchKind;
 const INTENTS = ["pointerover", "focusin", "touchstart", "pointerdown"] as const;
 
 const log = createRenderAheadLog();
+const prefetchedLessons = new Map<string, number>();
+const warmedLessonUnits = new Set<string>();
 
 let mountedRouter: ReturnType<typeof useRouter> | null = null;
 
 export function renderAhead(path: string): void {
 	if (mountedRouter && log.shouldRender(path, location.pathname)) mountedRouter.prefetch(path, { kind: WHOLE_PAGE });
+}
+
+export function renderAheadLesson(href: string): void {
+	if (!mountedRouter || !href.startsWith("/lesson")) return;
+	const now = Date.now();
+	const last = prefetchedLessons.get(href);
+	if (last !== undefined && now - last < 30_000) return;
+	prefetchedLessons.set(href, now);
+	mountedRouter.prefetch(href, { kind: WHOLE_PAGE });
+	const unit = new URL(href, location.origin).searchParams.get("unit");
+	if (unit && !warmedLessonUnits.has(unit)) {
+		warmedLessonUnits.add(unit);
+		void fetch(`/api/lesson?unit=${encodeURIComponent(unit)}&warm`).catch(() => {
+			warmedLessonUnits.delete(unit);
+		});
+	}
 }
 
 function linkedPath(target: EventTarget | null): string | null {

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { TodayLink } from "@/components/today-link";
 import { SidebarToggle } from "@/components/sidebar";
-import { SourceItem } from "@/components/sources/sources-note";
+import { SourceItem } from "@/components/sources/sources-note-body";
 import { FEATURES, SOURCES, sourcesOf } from "@/src/core";
 
 /**

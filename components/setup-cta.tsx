@@ -16,8 +16,8 @@
  */
 
 import type { AuthKeyStatus } from "@/src/core";
-import { classifyKeys, type ProviderKeyInfo } from "@/components/settings/keys-section";
-import { useModelCatalog } from "@/components/model-picker";
+import { classifyKeys, type ProviderKeyInfo } from "@/components/settings/classify-keys";
+import { useModelCatalog } from "@/components/model-catalog-hook";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ModelCatalogResponse } from "@/src/core";

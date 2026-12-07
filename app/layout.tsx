@@ -7,9 +7,8 @@ import "./press.css";
 import { AppShell, SidebarProvider } from "@/components/sidebar";
 import { CHATS_HEIGHT_COOKIE, SIDEBAR_MAX, SIDEBAR_WIDTH_COOKIE } from "@/lib/sidebar-size";
 import { appearanceVars, resolveAppearance } from "@/lib/appearance-vars";
-import { activeProfile, readSettingsRecord } from "@/src/server";
+import { activeLanguage, activeProfile, profileStatus, readSettingsRecord } from "@/src/server";
 import { activeCourse, type AppearanceSettings } from "@/src/core";
-import Script from "next/script";
 import { ActivityProvider } from "@/components/activity-dock";
 import { TaskNotice } from "@/components/task-notice";
 import { ServerEventsProvider } from "@/components/server-events";
@@ -86,15 +85,26 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	const sidebarCollapsed = jar.get("lanna-sidebar")?.value === "collapsed";
 	const sidebarWidth = Number(jar.get(SIDEBAR_WIDTH_COOKIE)?.value) || SIDEBAR_MAX;
 	const chatsHeight = Number(jar.get(CHATS_HEIGHT_COOKIE)?.value) || 0;
-	// Saved appearance goes into the first HTML (no flash of the factory
-	// palette or font before the client provider would have applied it).
 	let appearance: AppearanceSettings | undefined;
+	let initialAlarm: unknown = null;
 	try {
-		const a = readSettingsRecord()?.appearance;
-		appearance = a && typeof a === "object" ? (a as AppearanceSettings) : undefined;
+		const record = readSettingsRecord();
+		const appearanceRecord = record?.appearance;
+		appearance =
+			appearanceRecord && typeof appearanceRecord === "object" ? (appearanceRecord as AppearanceSettings) : undefined;
+		initialAlarm = record?.alarm ?? null;
 	} catch {
 		appearance = undefined;
+		initialAlarm = null;
 	}
+	let initialProfile = null;
+	try {
+		const status = profileStatus();
+		initialProfile = { active: status.active, profiles: status.profiles };
+	} catch {
+		initialProfile = null;
+	}
+	const langCode = activeLanguage().code;
 	const vars = appearanceVars(resolveAppearance(appearance));
 	const course = activeCourse();
 	return (
@@ -107,23 +117,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			suppressHydrationWarning
 		>
 			<body className="min-h-dvh antialiased">
-				{/* A language added from the app runs its generated course: the browser
-			    gets the same one as the server before any module of the core loads
-			    (src/core/course.ts). */}
 				{course && (
-					<Script
+					<script
 						id="lanna-course"
-						strategy="beforeInteractive"
-					>{`globalThis.__lhCourse=${JSON.stringify(course).replace(/</g, "\\u003c")};`}</Script>
+						dangerouslySetInnerHTML={{
+							__html: `globalThis.__lhCourse=${JSON.stringify(course).replace(/</g, "\\u003c")};`,
+						}}
+					/>
 				)}
-				{/* The notification channel rides OUTSIDE everything: sidebar, dock,
-				 and pages all subscribe as the polls retire (push S3, 2026-10-02). */}
 				<ServerEventsProvider>
-					<AppearanceProvider initialDelta={appearance}>
+					<AppearanceProvider initialDelta={appearance} initialLoaded>
 						<SidebarProvider
 							defaultCollapsed={sidebarCollapsed}
 							defaultWidth={sidebarWidth}
 							defaultChatsHeight={chatsHeight}
+							initialProfile={initialProfile}
 						>
 							<ActivityProvider>
 								<AppShell>{children}</AppShell>
@@ -137,13 +145,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 				<InstantNavigation />
 				<KeyboardFocusMode />
 				<OriginStamp />
-				{/* Lessons finished but not yet recorded are sent again (components/lesson/outbox.ts). */}
-				<OutboxFlush />
-				{/* Auto-update banner (Wave C): fixed card, Electron-only pushes. */}
+				<OutboxFlush langCode={langCode} />
 				<UpdateBanner />
-				{/* Daily activity alerts, smart nudges, and audio reminders. */}
 				<ReminderScheduler />
-				<AlarmRuntime />
+				<AlarmRuntime initialAlarm={initialAlarm} />
 			</body>
 		</html>
 	);

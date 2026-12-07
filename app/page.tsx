@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import { Today } from "@/components/today";
 import {
 	datedScenesForToday,
+	dayLog,
 	languageDay,
 	lineState,
+	outsideState,
 	prepareCorpus,
 	progressSummary,
 	readSettingsRecord,
@@ -67,6 +69,20 @@ export default function HomePage() {
 	} catch {
 		stage = null;
 	}
+	const timezoneOffset = new Date().getTimezoneOffset();
+	const todayIso = new Date(Date.now() - timezoneOffset * 60_000).toISOString().slice(0, 10);
+	let initialDayLog = null;
+	try {
+		initialDayLog = dayLog(todayIso, timezoneOffset);
+	} catch {
+		initialDayLog = null;
+	}
+	let initialOutside = null;
+	try {
+		initialOutside = outsideState(new Date(), timezoneOffset);
+	} catch {
+		initialOutside = null;
+	}
 	return (
 		<Today
 			initialConfigured={slotsConfigured(record?.models)}
@@ -75,6 +91,8 @@ export default function HomePage() {
 			initialLine={line}
 			initialStage={stage}
 			initialDated={dated}
+			initialDayLog={initialDayLog}
+			initialOutside={initialOutside}
 		/>
 	);
 }

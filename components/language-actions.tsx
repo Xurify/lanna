@@ -6,13 +6,18 @@
  * restart the same way (components/switch-language.ts).
  */
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
-import { AddLanguageDialog } from "@/components/add-language-dialog";
 import { landingAfterSwitch, switchLanguage } from "@/components/switch-language";
+
+const AddLanguageDialog = dynamic(
+	() => import("@/components/add-language-dialog").then((module) => module.AddLanguageDialog),
+	{ ssr: false },
+);
 
 export interface ProfileEntry {
 	id: string;
@@ -20,7 +25,7 @@ export interface ProfileEntry {
 	endonym: string;
 	english: string;
 	lexicon: boolean;
-	seed: boolean;
+	seed?: boolean;
 	removable?: boolean;
 }
 

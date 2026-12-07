@@ -158,9 +158,9 @@ export async function betterOptions(items: readonly OptionItem[], opts: BetterOp
 	for (const item of items) if (item.translation) item.options = choose(item).options;
 }
 
-export function unitLesson(unit: UnitId, opts: { gender?: AtlasGender } = {}): Promise<LessonPlan> {
+export function unitLesson(unit: UnitId, opts: { gender?: AtlasGender; waitMs?: number } = {}): Promise<LessonPlan> {
 	const seed = lessonSeed(unit, opts.gender);
-	return lessonWithBetterOptions(lessonFor(unit, seed, opts), { seed });
+	return lessonWithBetterOptions(lessonFor(unit, seed, opts), { seed, waitMs: opts.waitMs });
 }
 
 /** A lesson plan with its meaning reps' options made close. */

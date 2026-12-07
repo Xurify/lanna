@@ -38,13 +38,13 @@ const CPU = Number(opt("--cpu", "1"));
  *  They are loose on purpose: they catch a regression of the kind that made the app feel
  *  slow (a serial fetch chain, a blocking write), not noise. Tighten when the numbers settle. */
 export const BUDGETS = {
-	navUrlMs: 250,
-	navStableMs: 600,
-	coldLoadMs: 1500,
-	apiMs: 250,
-	longTaskTotalMs: 400,
-	jsKbPerRoute: 1400,
-	actPaintMs: 100,
+	navUrlMs: 220,
+	navStableMs: 450,
+	coldLoadMs: 850,
+	apiMs: 300,
+	longTaskTotalMs: 200,
+	jsKbPerRoute: 400,
+	actPaintMs: 60,
 	actDoneMs: 400,
 };
 
@@ -53,12 +53,17 @@ const ROUTES = [
 	{ path: "/curriculum", door: "curriculum-door", name: "Curriculum" },
 	{ path: "/review", door: "review-door", name: "Review" },
 	{ path: "/read", door: "read-door", name: "Read" },
+	{ path: "/listen", door: "listen-door", name: "Listen" },
+	{ path: "/watch", door: "watch-door", name: "Media" },
 	{ path: "/speak", door: "speak-door", name: "Speak" },
+	{ path: "/speed", door: "fluency-door", name: "Speed" },
 	{ path: "/words", door: "words-door", name: "Words" },
 	{ path: "/progress", door: "progress-door", name: "Progress" },
+	{ path: "/chat/new", door: "ask-door", name: "Ask" },
 	{ path: "/milestones", name: "Milestones" },
 	{ path: "/mistakes", name: "Mistakes" },
 	{ path: "/grammar", name: "Grammar" },
+	{ path: "/write", name: "Write" },
 	{ path: "/lesson?unit=words", name: "Lesson" },
 ];
 
@@ -380,7 +385,11 @@ async function interactions(browser, base) {
 		await safe("Today: Start (first rep shown)", async () => {
 			await page.goto(base + "/", { waitUntil: "load" });
 			await sleep(600);
-			const sel = (await page.$('[data-next="true"]')) ? '[data-next="true"]' : null;
+			const sel = (await page.$('[data-next="true"] button.primary'))
+				? '[data-next="true"] button.primary'
+				: (await page.$('[data-next="true"] button'))
+					? '[data-next="true"] button'
+					: null;
 			if (!sel) throw new Error("no Start button on Today");
 			return act(
 				page,
@@ -421,6 +430,7 @@ async function main() {
 				stable: median(cs.map((c) => c.stable)),
 				jsKb: median(cs.map((c) => c.jsBytes / 1024)),
 				longN: median(cs.map((c) => c.long.length)),
+				longOver100: median(cs.map((c) => c.long.filter((entry) => entry.d > 100).length)),
 				longMs: median(cs.map((c) => c.long.reduce((a, l) => a + l.d, 0))),
 				api: cs[cs.length - 1].api,
 			});
@@ -468,9 +478,10 @@ async function main() {
 				r0(c.stable),
 				r0(c.jsKb),
 				`${r0(c.longN)}/${r0(c.longMs)}`,
+				r0(c.longOver100),
 				c.api.length,
 			]),
-			["route", "ttfb", "fcp", "load", "stable", "jsKb", "long n/ms", "api"],
+			["route", "ttfb", "fcp", "load", "stable", "jsKb", "long n/ms", ">100ms", "api"],
 		),
 	);
 	console.log("\nAPI waterfall on load (start = ms after navigation start, dur = start -> end)");

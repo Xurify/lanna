@@ -1,13 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-	alarmSlotKey,
-	DEFAULT_ALARM_SETTINGS,
-	findDueAlarm,
-	sanitizeAlarmSettings,
-	type AlarmSettings,
-} from "@/src/core";
+import { alarmSlotKey, findDueAlarm, sanitizeAlarmSettings, type AlarmSettings } from "@/src/core";
 import { useSettingsSaved } from "@/components/settings-signal";
 import {
 	publishAlarmSettings,
@@ -19,10 +14,13 @@ import {
 	writeActiveAlarmSession,
 	type ActiveAlarmSession,
 } from "./alarm-bus.ts";
-import { AlarmOverlay } from "./alarm-overlay.tsx";
 
-export function AlarmRuntime() {
-	const [settings, setSettings] = useState<AlarmSettings>(DEFAULT_ALARM_SETTINGS);
+const AlarmOverlay = dynamic(() => import("./alarm-overlay.tsx").then((module) => module.AlarmOverlay), {
+	ssr: false,
+});
+
+export function AlarmRuntime({ initialAlarm }: { initialAlarm?: unknown }) {
+	const [settings, setSettings] = useState<AlarmSettings>(() => sanitizeAlarmSettings(initialAlarm));
 	const [activeSession, setActiveSession] = useState<ActiveAlarmSession | null>(null);
 	const settingsRef = useRef<AlarmSettings>(settings);
 	settingsRef.current = settings;
@@ -44,11 +42,16 @@ export function AlarmRuntime() {
 	}, []);
 
 	useEffect(() => {
+		publishAlarmSettings(settingsRef.current);
+		syncDesktopKeepAwake();
+
 		const restored = readActiveAlarmSession();
 		if (restored) {
 			setActiveSession(restored);
 		}
-		void fetchAlarmSettings();
+		if (initialAlarm === undefined) {
+			void fetchAlarmSettings();
+		}
 
 		const unsubscribeTrigger = subscribeAlarmTrigger((session) => {
 			setActiveSession(session);
@@ -71,13 +74,15 @@ export function AlarmRuntime() {
 			unsubscribeTrigger();
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 		};
-	}, [fetchAlarmSettings]);
+	}, [fetchAlarmSettings, initialAlarm]);
 
 	useSettingsSaved((section) => {
 		if (section === "alarm") void fetchAlarmSettings();
 	});
 
+	const hasAlarms = settings.alarms.length > 0;
 	useEffect(() => {
+		if (!hasAlarms) return;
 		const timer = setInterval(() => {
 			if (activeSessionRef.current) return;
 			const current = settingsRef.current;
@@ -103,7 +108,7 @@ export function AlarmRuntime() {
 		}, 1000);
 
 		return () => clearInterval(timer);
-	}, []);
+	}, [hasAlarms]);
 
 	const handleDismiss = useCallback(() => {
 		writeActiveAlarmSession(null);

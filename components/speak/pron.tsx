@@ -6,13 +6,18 @@
  * pronounce.ts for the scores and the report).
  */
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDownIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SECONDARY, SMALL } from "@/components/ui/learn-buttons";
-import { SoundPictures } from "@/components/phonology/sound-pictures";
 import { speak, useActiveLanguage } from "@/components/speech";
+
+const SoundPictures = dynamic(
+	() => import("@/components/phonology/sound-pictures").then((module) => module.SoundPictures),
+	{ ssr: false },
+);
 import {
 	PRON_CLEAR,
 	PRON_GOOD,

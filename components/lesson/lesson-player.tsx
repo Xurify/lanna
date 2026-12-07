@@ -12,6 +12,7 @@
  * ("Why?"), never in the loop.
  */
 
+import dynamic from "next/dynamic";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -61,19 +62,35 @@ import {
 } from "@/components/task-frame";
 import { startTutorChat, whyPrompt } from "@/components/lesson/tutor";
 import { SettingsLink } from "@/components/settings/settings-link";
-import { GrammarExplain } from "@/components/lesson/grammar-explain";
-import { TaskGrid } from "@/components/lesson/task-grid";
 import { Bridges, BridgesContext } from "@/components/lesson/bridges";
-import { LessonIntro } from "@/components/lesson/lesson-intro";
 import { sketchStages } from "@/components/lesson/case-sketch";
-import { MatchRound } from "@/components/lesson/match-round";
-import { TableRound } from "@/components/lesson/table-round";
-import { PatternIntro } from "@/components/lesson/pattern-intro";
-import { WordIntro } from "@/components/lesson/word-intro";
 import { HelpLadder, PictureBox, WordCard } from "@/components/lesson/rep-panel";
 import { enqueueLesson, flushOutbox, onSettled, type Recorded } from "@/components/lesson/outbox";
 import { readOrigin } from "@/components/origin";
 import { StampDisc } from "@/components/stamp";
+
+const GrammarExplain = dynamic(
+	() => import("@/components/lesson/grammar-explain").then((module) => module.GrammarExplain),
+	{ ssr: false },
+);
+const TaskGrid = dynamic(() => import("@/components/lesson/task-grid").then((module) => module.TaskGrid), {
+	ssr: false,
+});
+const LessonIntro = dynamic(() => import("@/components/lesson/lesson-intro").then((module) => module.LessonIntro), {
+	ssr: false,
+});
+const MatchRound = dynamic(() => import("@/components/lesson/match-round").then((module) => module.MatchRound), {
+	ssr: false,
+});
+const TableRound = dynamic(() => import("@/components/lesson/table-round").then((module) => module.TableRound), {
+	ssr: false,
+});
+const PatternIntro = dynamic(() => import("@/components/lesson/pattern-intro").then((module) => module.PatternIntro), {
+	ssr: false,
+});
+const WordIntro = dynamic(() => import("@/components/lesson/word-intro").then((module) => module.WordIntro), {
+	ssr: false,
+});
 import {
 	bareUnitTitle,
 	belongsToLayoutAccent,

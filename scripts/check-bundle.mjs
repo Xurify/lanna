@@ -6,12 +6,11 @@ import zlib from "node:zlib";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export const DEFAULT_ROUTE_GZIP_KB = 500;
-export const DEFAULT_ROUTE_RAW_KB = 1600;
+export const DEFAULT_ROUTE_GZIP_KB = 350;
+export const DEFAULT_ROUTE_RAW_KB = 1100;
 export const ROUTE_OVERRIDES = {
-	"/chat/[id]": { gzipKb: 1000, rawKb: 3000 },
-	"/watch": { gzipKb: 650, rawKb: 2100 },
-	"/notes": { gzipKb: 520, rawKb: 1650 },
+	"/chat/[id]": { gzipKb: 580, rawKb: 1800 },
+	"/watch": { gzipKb: 400, rawKb: 1250 },
 };
 
 function normalizeChunkPath(chunkPath) {

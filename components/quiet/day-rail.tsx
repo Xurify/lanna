@@ -130,7 +130,9 @@ export function useDaySummary(initial: Summary | null = null) {
 			})
 			.catch(() => setFailed(true));
 	};
-	useEffect(load, []);
+	useEffect(() => {
+		if (!initial) load();
+	}, [initial]);
 	return { s, failed, load };
 }
 /** The date the screens show: "Monday, November 2". */

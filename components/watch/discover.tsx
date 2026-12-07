@@ -13,69 +13,11 @@ import { CheckIcon, LoaderCircleIcon, RefreshCwIcon, UploadIcon } from "lucide-r
 import { cn } from "@/lib/utils";
 import { timeAgo } from "@/components/sidebar";
 import { useActiveLanguage } from "@/components/speech";
-import { parseTakeoutHistory, parseTakeoutSubscriptions, takeoutKind, type DiscoverStateView } from "@/src/core";
+import { parseTakeoutHistory, parseTakeoutSubscriptions, takeoutKind } from "@/src/core";
 import { Avatar } from "@/components/watch/avatar";
+import { post, useDiscover, type Discover } from "@/components/watch/use-discover";
 
-type State = DiscoverStateView;
-
-export async function post(body: Record<string, unknown>): Promise<{ ok: boolean; body: Record<string, unknown> }> {
-	try {
-		const res = await fetch("/api/watch/discover", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify(body),
-		});
-		return {
-			ok: res.ok,
-			body: (await res.json().catch(() => ({}))) as Record<string, unknown>,
-		};
-	} catch (err) {
-		return {
-			ok: false,
-			body: { message: err instanceof Error ? err.message : String(err) },
-		};
-	}
-}
-
-/** The discover state, polled while a refresh runs. */
-export function useDiscover(initial: State | null) {
-	const [state, setState] = useState<State | null>(initial);
-	const load = useCallback(async () => {
-		try {
-			const res = await fetch("/api/watch/discover");
-			if (res.ok) setState((await res.json()) as State);
-		} catch {
-			// the page keeps what it has
-		}
-	}, []);
-	useEffect(() => {
-		void load();
-	}, [load]);
-	const running = state?.refresh.running ?? false;
-	useEffect(() => {
-		if (!running) return;
-		const t = window.setInterval(() => void load(), 2000);
-		return () => window.clearInterval(t);
-	}, [running, load]);
-	// A picture the server was still fetching when the page was drawn: ask once more after it has had time.
-	const missing = !!state && [...state.creators, ...state.suggestions].some((c) => !c.avatar);
-	const asked = useRef(false);
-	useEffect(() => {
-		if (!missing || asked.current) return;
-		const t = window.setTimeout(() => {
-			asked.current = true;
-			void load();
-		}, 3500);
-		return () => window.clearTimeout(t);
-	}, [missing, load]);
-	const apply = useCallback((body: Record<string, unknown>) => {
-		const s = (body.state ?? body) as State;
-		if (s && Array.isArray(s.picks)) setState(s);
-	}, []);
-	return { state, setState, load, apply };
-}
-
-export type Discover = ReturnType<typeof useDiscover>;
+export { post, useDiscover, type Discover };
 
 // ─── Your YouTube ───────────────────────────────────────────────────────────
 

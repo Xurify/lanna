@@ -85,6 +85,9 @@ export async function dispatchReminderAlert(options: DispatchAlertOptions): Prom
 	}
 
 	if (inAppBanner) {
+		if (typeof window !== "undefined") {
+			window.dispatchEvent(new CustomEvent("lanna:reminder-banner", { detail: nudge }));
+		}
 		for (const handler of bannerHandlers) {
 			try {
 				handler(nudge);

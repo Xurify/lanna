@@ -15,6 +15,7 @@
 import Link from "next/link";
 import { AlertTriangleIcon, BotMessageSquareIcon, FlagIcon, StarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { renderAheadLesson } from "@/components/instant-navigation";
 import { UnitBadge } from "@/components/unit-badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -563,8 +564,10 @@ export function UnitRow({
 		);
 	}
 	if (u.kind === "drill" || u.kind === "words") {
+		const href = `/lesson?unit=${u.id}`;
+		const warm = () => renderAheadLesson(href);
 		return (
-			<Link href={`/lesson?unit=${u.id}`} className={cls} data-testid={`unit-${u.id}`}>
+			<Link href={href} className={cls} data-testid={`unit-${u.id}`} onPointerEnter={warm} onFocus={warm}>
 				{body}
 			</Link>
 		);

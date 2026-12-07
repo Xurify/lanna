@@ -7,8 +7,18 @@ import { CountryFlag } from "@/components/ui/country-flag";
 import { subscribeToBannerAlerts } from "./notification-dispatcher.ts";
 import { openNudge } from "./notification-store.ts";
 
-export function ReminderBanner() {
-	const [activeNudge, setActiveNudge] = useState<ScheduledNudge | null>(null);
+export function ReminderBanner({
+	initialNudge = null,
+	onDismiss,
+}: {
+	initialNudge?: ScheduledNudge | null;
+	onDismiss?: () => void;
+}) {
+	const [activeNudge, setActiveNudge] = useState<ScheduledNudge | null>(initialNudge);
+
+	useEffect(() => {
+		if (initialNudge) setActiveNudge(initialNudge);
+	}, [initialNudge]);
 
 	useEffect(() => {
 		const unsubscribe = subscribeToBannerAlerts((nudge) => {
@@ -21,9 +31,10 @@ export function ReminderBanner() {
 		if (!activeNudge) return;
 		const timer = setTimeout(() => {
 			setActiveNudge(null);
+			onDismiss?.();
 		}, 10000);
 		return () => clearTimeout(timer);
-	}, [activeNudge]);
+	}, [activeNudge, onDismiss]);
 
 	if (!activeNudge) return null;
 

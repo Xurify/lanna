@@ -2,7 +2,6 @@
 
 import { cn } from "@/lib/utils";
 import { cjk } from "@streamdown/cjk";
-import { code } from "@streamdown/code";
 
 import type { ComponentProps, HTMLAttributes } from "react";
 import type { LannaViewMessage } from "@/src/core";
@@ -60,7 +59,6 @@ export const streamdownPlugins = {
 		...cjk,
 		remarkPluginsAfter: [...cjk.remarkPluginsAfter, remarkBreaks],
 	},
-	code,
 } satisfies PluginConfig;
 
 export const MessageResponse = memo(

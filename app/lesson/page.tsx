@@ -28,7 +28,7 @@ export default async function LessonPage({
 					? mixupsFor()
 					: mode === "personal"
 						? personalFor()
-						: await unitLesson(id, { gender: gen });
+						: await unitLesson(id, { gender: gen, waitMs: 0 });
 		if (plan.items.length === 0) plan = null;
 	} catch {
 		plan = null;

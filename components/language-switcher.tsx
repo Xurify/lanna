@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -32,7 +33,6 @@ import {
 import { CapLabel, withCapLabels } from "@/components/ui/cap-label";
 import { NAV, navItemFor, type NavId } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { MenuShell } from "@/components/menu-shell";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { sharedJson } from "@/lib/shared-fetch";
@@ -40,6 +40,10 @@ import { useActivity, type FeedTask } from "@/components/activity-dock";
 import { useLanguageActions, type ProfileEntry, type ProfileInfo } from "@/components/language-actions";
 import { catalogLanguage } from "@/src/core";
 import { shownLanguages, useHiddenLanguages } from "@/components/hidden-languages";
+
+const MenuShell = dynamic(() => import("@/components/menu-shell").then((module) => module.MenuShell), {
+	ssr: false,
+});
 
 interface Counts {
 	due: number;
@@ -234,9 +238,17 @@ function LanguageSheet({
 	);
 }
 
-export function LanguageSwitcher({ phone = false, drawerOpen = true }: { phone?: boolean; drawerOpen?: boolean }) {
+export function LanguageSwitcher({
+	phone = false,
+	drawerOpen = true,
+	initialProfile = null,
+}: {
+	phone?: boolean;
+	drawerOpen?: boolean;
+	initialProfile?: ProfileInfo | null;
+}) {
 	const pathname = usePathname();
-	const [profile, setProfile] = useState<ProfileInfo | null>(null);
+	const [profile, setProfile] = useState<ProfileInfo | null>(initialProfile);
 	const [counts, setCounts] = useState<Counts | null>(null);
 	const [open, setOpen] = useState(false);
 	const { feed } = useActivity();
@@ -246,19 +258,28 @@ export function LanguageSwitcher({ phone = false, drawerOpen = true }: { phone?:
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const menuRef = useRef<HTMLDivElement>(null);
 
-	const refresh = useCallback(() => {
-		const timezoneOffset = new Date().getTimezoneOffset();
+	const refreshProfile = useCallback(() => {
 		void sharedJson<ProfileInfo>("/api/profile")
 			.then(setProfile)
 			.catch(() => {});
-		void sharedJson<{ counts: Counts }>(`/api/review?peek&tz=${timezoneOffset}`, 300)
+	}, []);
+
+	const refreshCounts = useCallback(() => {
+		const timezoneOffset = new Date().getTimezoneOffset();
+		void sharedJson<{ counts: Counts }>(`/api/review?peek&tz=${timezoneOffset}`, 5000)
 			.then((snapshot) => setCounts(snapshot.counts))
 			.catch(() => {});
 	}, []);
 
+	const refresh = useCallback(() => {
+		refreshProfile();
+		refreshCounts();
+	}, [refreshProfile, refreshCounts]);
+
 	useEffect(() => {
-		refresh();
-	}, [refresh, pathname]);
+		if (!initialProfile) refreshProfile();
+		refreshCounts();
+	}, [initialProfile, refreshProfile, refreshCounts]);
 	useEffect(() => {
 		if (open) refresh();
 	}, [open, refresh]);
@@ -266,9 +287,9 @@ export function LanguageSwitcher({ phone = false, drawerOpen = true }: { phone?:
 		if (phone && !drawerOpen) setOpen(false);
 	}, [phone, drawerOpen]);
 	useEffect(() => {
-		window.addEventListener("lanna:review-changed", refresh);
-		return () => window.removeEventListener("lanna:review-changed", refresh);
-	}, [refresh]);
+		window.addEventListener("lanna:review-changed", refreshCounts);
+		return () => window.removeEventListener("lanna:review-changed", refreshCounts);
+	}, [refreshCounts]);
 
 	useEffect(() => {
 		if (!open || phone) return;

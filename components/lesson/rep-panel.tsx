@@ -1,13 +1,6 @@
+import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
 import { PaintSwatch } from "@/components/lesson/paint-swatch";
-import { AnimalScene } from "@/components/lesson/animal-scene";
-import { BodyScene } from "@/components/lesson/body-scene";
-import { ClothesScene } from "@/components/lesson/clothes-scene";
-import { FoodScene } from "@/components/lesson/food-scene";
-import { HomeScene } from "@/components/lesson/home-scene";
-import { NatureScene } from "@/components/lesson/nature-scene";
-import { TransportScene } from "@/components/lesson/transport-scene";
-import { WeatherScene } from "@/components/lesson/weather-scene";
 import {
 	firstLetterOf,
 	helpPrice,
@@ -17,6 +10,32 @@ import {
 	type LessonItem,
 	type WordPicture,
 } from "@/src/core";
+
+const AnimalScene = dynamic(() => import("@/components/lesson/animal-scene").then((module) => module.AnimalScene), {
+	ssr: false,
+});
+const BodyScene = dynamic(() => import("@/components/lesson/body-scene").then((module) => module.BodyScene), {
+	ssr: false,
+});
+const ClothesScene = dynamic(() => import("@/components/lesson/clothes-scene").then((module) => module.ClothesScene), {
+	ssr: false,
+});
+const FoodScene = dynamic(() => import("@/components/lesson/food-scene").then((module) => module.FoodScene), {
+	ssr: false,
+});
+const HomeScene = dynamic(() => import("@/components/lesson/home-scene").then((module) => module.HomeScene), {
+	ssr: false,
+});
+const NatureScene = dynamic(() => import("@/components/lesson/nature-scene").then((module) => module.NatureScene), {
+	ssr: false,
+});
+const TransportScene = dynamic(
+	() => import("@/components/lesson/transport-scene").then((module) => module.TransportScene),
+	{ ssr: false },
+);
+const WeatherScene = dynamic(() => import("@/components/lesson/weather-scene").then((module) => module.WeatherScene), {
+	ssr: false,
+});
 
 export function PictureBox({ picture, label, className }: { picture: WordPicture; label: string; className?: string }) {
 	return (

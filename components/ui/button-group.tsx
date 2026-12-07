@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { Slot } from "radix-ui";
+import { Slot } from "@/components/ui/slot";
 
 import { cn } from "@/lib/utils";
 
@@ -43,7 +43,7 @@ function ButtonGroupText({
 }: React.ComponentProps<"div"> & {
 	asChild?: boolean;
 }) {
-	const Comp = asChild ? Slot.Root : "div";
+	const Comp = asChild ? Slot : "div";
 
 	return (
 		<Comp

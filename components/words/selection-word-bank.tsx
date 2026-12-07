@@ -17,7 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { fitPopoverTop, POPOVER_EDGE, POPOVER_GAP } from "@/components/words/popover-fit";
 import { speak, useActiveLanguage } from "@/components/speech";
-import { useWordTranslationMode, type WordTranslationMode } from "@/components/settings/device-prefs";
+import { useWordTranslationMode, type WordTranslationMode } from "@/components/settings/word-translation-mode";
 import { wordLinks } from "@/components/words/word-links";
 import { translationEngineLabel, type TranslationEngine } from "@/src/core";
 import { askAbout } from "@/components/lesson/tutor";

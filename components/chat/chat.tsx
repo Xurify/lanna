@@ -1,17 +1,27 @@
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import type { StickToBottomContext } from "use-stick-to-bottom";
 import { useChatSession } from "@/components/session";
 import { isTurnRunning, type SessionKind } from "@/components/session/state";
 import { visibleQueuedSteers } from "@/components/session-core";
-import { SetupDialog } from "@/components/setup-dialog";
 import { Conversation, ConversationContent } from "@/components/ai-elements/conversation";
 import { ChatBoard, useDrill } from "@/components/chat-board";
 import { DictationBar } from "@/components/dictation";
 import { useFieldCycle } from "@/components/field-cycle";
 import { SessionFind } from "@/components/session-find";
-import { MermaidOverlay, SessionMermaidContext } from "@/components/session-overlay";
-import { AbortTurnDialog } from "@/components/abort-turn-dialog";
+import { SessionMermaidContext } from "@/components/session-mermaid-context";
 import { TopBar } from "@/components/top-bar";
+
+const SetupDialog = dynamic(() => import("@/components/setup-dialog").then((module) => module.SetupDialog), {
+	ssr: false,
+});
+const MermaidOverlay = dynamic(() => import("@/components/session-overlay").then((module) => module.MermaidOverlay), {
+	ssr: false,
+});
+const AbortTurnDialog = dynamic(
+	() => import("@/components/abort-turn-dialog").then((module) => module.AbortTurnDialog),
+	{ ssr: false },
+);
 import { useShowWorking } from "@/components/show-working";
 import { activeProblemOf, type LannaMessage } from "@/src/core";
 import { ChatActionsContext } from "@/components/chat/chat-actions";
@@ -307,17 +317,19 @@ export function Chat({
 									onClose={diagrams.closeFigure}
 								/>
 							)}
-							<AbortTurnDialog
-								mode={escape.abortAsk}
-								onClose={escape.closeAbortAsk}
-								onConfirm={escape.confirmAbort}
-								busy={busy}
-							/>
+							{escape.abortAsk !== null && (
+								<AbortTurnDialog
+									mode={escape.abortAsk}
+									onClose={escape.closeAbortAsk}
+									onConfirm={escape.confirmAbort}
+									busy={busy}
+								/>
+							)}
 						</div>
 					</div>
 				</div>
 			</SessionMermaidContext.Provider>
-			<SetupDialog open={setup.setupOpen} onClose={setup.closeSetup} onDone={setup.finishSetup} />
+			{setup.setupOpen && <SetupDialog open={setup.setupOpen} onClose={setup.closeSetup} onDone={setup.finishSetup} />}
 		</ChatActionsContext.Provider>
 	);
 }

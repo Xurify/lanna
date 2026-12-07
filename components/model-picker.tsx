@@ -8,73 +8,11 @@ import { ModelMenuList, ThinkingMenuList } from "@/components/settings/model-men
 import { composeSlotModel } from "@/components/settings/ai-section";
 import { MenuShell } from "@/components/menu-shell";
 import { Hint } from "@/components/ui/hint";
-import { notifySettingsSaved, onSettingsSaved, useSettingsSaved } from "@/components/settings-signal";
+import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-signal";
 import { defaultOrderLevel, populateLevel, thinkingLabel } from "@/components/thinking-default";
 
-/** /api/models is cached per page load. The menu re-fetches on every open and swaps in the fresh list (stale-while-revalidate). */
-let catalogCache: ModelCatalogResponse | undefined;
-let catalogInflight: Promise<void> | undefined;
-let catalogGeneration = 0;
-let stopCatalogSignals: (() => void) | undefined;
-const catalogReaders = new Set<() => void>();
-const publishCatalog = () => {
-	for (const reader of catalogReaders) reader();
-};
-function fetchCatalog(revalidate = false): void {
-	if (revalidate) {
-		catalogGeneration++;
-		catalogInflight = undefined;
-	}
-	if (catalogInflight) return;
-	const generation = catalogGeneration;
-	catalogInflight = fetch("/api/models")
-		.then((r) => {
-			if (!r.ok) throw new Error(`catalog request failed: ${r.status}`);
-			return r.json() as Promise<ModelCatalogResponse>;
-		})
-		.then((c) => {
-			if (generation === catalogGeneration) {
-				catalogCache = c;
-				publishCatalog();
-			}
-		})
-		.catch(() => {
-			/* existing unavailable/usage-only posture, no retry timer */
-		})
-		.finally(() => {
-			if (generation === catalogGeneration) catalogInflight = undefined;
-		});
-}
-export function useModelCatalog(): { catalog: ModelCatalogResponse | undefined; refresh: () => void } {
-	const [catalog, setCatalog] = useState(catalogCache);
-	useEffect(() => {
-		const first = catalogReaders.size === 0;
-		const read = () => setCatalog(catalogCache);
-		catalogReaders.add(read);
-		if (first) {
-			stopCatalogSignals = onSettingsSaved((section) => {
-				if (section === "keys") {
-					catalogGeneration++;
-					catalogInflight = undefined;
-					catalogCache = undefined;
-					publishCatalog();
-					fetchCatalog();
-				} else if (section === "models") fetchCatalog(true);
-			});
-			fetchCatalog(true);
-		} else fetchCatalog();
-		read();
-		return () => {
-			catalogReaders.delete(read);
-			if (!catalogReaders.size) {
-				stopCatalogSignals?.();
-				stopCatalogSignals = undefined;
-			}
-		};
-	}, []);
-	const refresh = useCallback(() => fetchCatalog(true), []);
-	return { catalog, refresh };
-}
+import { useModelCatalog } from "@/components/model-catalog-hook";
+export { useModelCatalog };
 
 /** provider:id → contextWindow from the cached catalog. pi's live catalog is the only limit source; a missing model reads null and the meter shows usage only. */
 export function catalogLimits(catalog: Pick<ModelCatalogResponse, "models">): Map<string, number> {

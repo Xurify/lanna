@@ -15,6 +15,7 @@
  * pick at the learner's level. "/" focuses the link field.
  */
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -35,13 +36,25 @@ import { KeyNote } from "@/components/quiet/empty-state";
 import { PRIMARY } from "@/components/ui/learn-buttons";
 import { cn } from "@/lib/utils";
 import { ChannelLink } from "@/components/watch/channel-link";
-import { CreatorsPanel } from "@/components/watch/creators-panel";
 import { useAddToRead } from "@/components/watch/read-import";
-import { YouTubeSection, type useDiscover } from "@/components/watch/discover";
-import { NotesPanel } from "@/components/watch/notes-panel";
+import type { useDiscover } from "@/components/watch/use-discover";
 import { atLevel, PicksPanel } from "@/components/watch/picks-panel";
 import { PreparingContext, usePreparing } from "@/components/watch/preparing";
-import { StretchDialog } from "@/components/watch/stretch-dialog";
+
+const CreatorsPanel = dynamic(
+	() => import("@/components/watch/creators-panel").then((module) => module.CreatorsPanel),
+	{ ssr: false },
+);
+const NotesPanel = dynamic(() => import("@/components/watch/notes-panel").then((module) => module.NotesPanel), {
+	ssr: false,
+});
+const YouTubeSection = dynamic(() => import("@/components/watch/discover").then((module) => module.YouTubeSection), {
+	ssr: false,
+});
+const StretchDialog = dynamic(
+	() => import("@/components/watch/stretch-dialog").then((module) => module.StretchDialog),
+	{ ssr: false },
+);
 import { selectOnRightClick } from "@/components/ui/select-on-right-click";
 import { Poster } from "@/components/watch/thumb";
 import { isShelfTab, type ShelfTab } from "@/components/watch/shelf-tab";
