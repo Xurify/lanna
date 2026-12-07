@@ -1,12 +1,12 @@
-import { routerCatalog, type Explanation } from "./explanation-bank.ts";
+import { bankLanguageName, routerCatalog, type Explanation } from "./explanation-bank.ts";
 
 export interface ExplanationRoute {
 	entryId: string | null;
 	exact: boolean;
 }
 
-export function routerSystemPrompt(bank: readonly Explanation[]): string {
-	return `You route a Slovak learner's chat message to one checked grammar explanation entry, or null if none directly covers it.
+export function routerSystemPrompt(bank: readonly Explanation[], profile = "slovak"): string {
+	return `You route a ${bankLanguageName(profile)} learner's chat message to one checked grammar explanation entry, or null if none directly covers it.
 
 Catalog:
 ${routerCatalog(bank)}

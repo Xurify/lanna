@@ -48,15 +48,13 @@ function checkerNoteFor(profile: string, text: string): string | null {
 }
 
 function chatCheckerNote(text: string, plan?: TurnAgentPlan): string | null {
-	const profile = activeProfile();
 	if (text.startsWith("[")) return null;
-	if (profile !== "slovak") return checkerNoteFor(profile, text);
-	const slovak = checkerNoteFor(profile, text);
+	const checker = checkerNoteFor(activeProfile(), text);
 	const explanation =
 		plan?.explainDecision?.kind === "guided" && text === plan.explainQuestionText
 			? plan.explainDecision.note
 			: explanationContextFor(text);
-	return [slovak, explanation].filter(Boolean).join("\n\n") || null;
+	return [checker, explanation].filter(Boolean).join("\n\n") || null;
 }
 
 function replyCheckerNote(reply: string, learnerText: string): string | null {
