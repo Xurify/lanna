@@ -29,6 +29,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isWithinDir } from "../src/core/path-safety.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** The port a normal `npm run dev` uses; the sandbox never takes it. */
@@ -48,8 +49,7 @@ export function freePort(avoid: readonly number[] = [REAL_PORT]): Promise<number
 
 /** Refuse a data folder inside the repo: that is where the real `data/` lives. */
 export function assertSafeDataDir(dir: string, root: string = ROOT): void {
-	const rel = path.relative(path.resolve(root), path.resolve(dir));
-	if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) {
+	if (isWithinDir(root, dir)) {
 		throw new Error(
 			`refusing ${dir}: a sandbox data folder must be outside the repo (${root}), where your real data/ lives`,
 		);
@@ -146,6 +146,12 @@ async function main(): Promise<void> {
 			stdio: "inherit",
 		});
 		if (stories.status !== 0) process.exit(stories.status ?? 1);
+		const watch = spawnSync(process.execPath, [...loaderArgs, path.join(ROOT, "scripts", "seed-watch.ts")], {
+			cwd: ROOT,
+			env: plan.env as NodeJS.ProcessEnv,
+			stdio: "inherit",
+		});
+		if (watch.status !== 0) process.exit(watch.status ?? 1);
 	}
 
 	const next = createRequire(import.meta.url).resolve("next/dist/bin/next");

@@ -195,6 +195,15 @@ describe("read tool — only the learner's sent files", () => {
 	});
 
 	it("refuses a relative path that climbs out of the sent-files folder", async () => {
-		await assert.rejects(() => run({ path: path.relative(PATHS.sentFiles, TEXT_FIXTURE) }), { message: OUTSIDE });
+		const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-read-climb-"));
+		try {
+			const outsideFile = path.join(outsideDir, "outside.txt");
+			fs.writeFileSync(outsideFile, "outside");
+			const climbing = path.relative(PATHS.sentFiles, outsideFile);
+			assert.equal(path.isAbsolute(climbing), false);
+			await assert.rejects(() => run({ path: climbing }), { message: OUTSIDE });
+		} finally {
+			fs.rmSync(outsideDir, { recursive: true, force: true });
+		}
 	});
 });

@@ -1,0 +1,2806 @@
+{
+	"source": "fixture:russian-verification",
+	"license": "Fixture sentences for offline verification",
+	"words": [
+		{
+			"slug": "privet",
+			"lemma": "привет",
+			"sk": "привет",
+			"en": "hi; hello",
+			"cat": "Phrases",
+			"rank": 1,
+			"examples": [
+				{
+					"text": "Привет, как дела?",
+					"sk": "Привет, как дела?",
+					"en": "Hi, how are you?",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Привет",
+						"at": 0
+					}
+				},
+				{
+					"text": "Привет, мой друг!",
+					"sk": "Привет, мой друг!",
+					"en": "Hi, my friend!",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Привет",
+						"at": 0
+					}
+				},
+				{
+					"text": "Он сказал привет.",
+					"sk": "Он сказал привет.",
+					"en": "He said hi.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "привет",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "zdravstvuyte",
+			"lemma": "здравствуйте",
+			"sk": "здравствуйте",
+			"en": "hello (formal)",
+			"cat": "Phrases",
+			"rank": 2,
+			"examples": [
+				{
+					"text": "Здравствуйте, рад вас видеть.",
+					"sk": "Здравствуйте, рад вас видеть.",
+					"en": "Hello, glad to see you.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Здравствуйте",
+						"at": 0
+					}
+				},
+				{
+					"text": "Здравствуйте, проходите сюда.",
+					"sk": "Здравствуйте, проходите сюда.",
+					"en": "Hello, come in here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Здравствуйте",
+						"at": 0
+					}
+				},
+				{
+					"text": "Она сказала здравствуйте.",
+					"sk": "Она сказала здравствуйте.",
+					"en": "She said hello.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "здравствуйте",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "spasibo",
+			"lemma": "спасибо",
+			"sk": "спасибо",
+			"en": "thank you",
+			"cat": "Phrases",
+			"rank": 3,
+			"examples": [
+				{
+					"text": "Спасибо за помощь.",
+					"sk": "Спасибо за помощь.",
+					"en": "Thank you for the help.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Спасибо",
+						"at": 0
+					}
+				},
+				{
+					"text": "Большое спасибо вам.",
+					"sk": "Большое спасибо вам.",
+					"en": "Thank you very much.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "спасибо",
+						"at": 8
+					}
+				},
+				{
+					"text": "Он сказал спасибо.",
+					"sk": "Он сказал спасибо.",
+					"en": "He said thank you.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "спасибо",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "pozhaluysta",
+			"lemma": "пожалуйста",
+			"sk": "пожалуйста",
+			"en": "please; you are welcome",
+			"cat": "Phrases",
+			"rank": 4,
+			"examples": [
+				{
+					"text": "Пожалуйста, дайте воду.",
+					"sk": "Пожалуйста, дайте воду.",
+					"en": "Please, give me water.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Пожалуйста",
+						"at": 0
+					}
+				},
+				{
+					"text": "Войдите, пожалуйста, сюда.",
+					"sk": "Войдите, пожалуйста, сюда.",
+					"en": "Come in, please.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "пожалуйста",
+						"at": 9
+					}
+				},
+				{
+					"text": "Пожалуйста, повторите это.",
+					"sk": "Пожалуйста, повторите это.",
+					"en": "Please, repeat that.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Пожалуйста",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "da",
+			"lemma": "да",
+			"sk": "да",
+			"en": "yes",
+			"cat": "Phrases",
+			"rank": 5,
+			"examples": [
+				{
+					"text": "Да, я согласен.",
+					"sk": "Да, я согласен.",
+					"en": "Yes, I agree.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Да",
+						"at": 0
+					}
+				},
+				{
+					"text": "Да, это правильно.",
+					"sk": "Да, это правильно.",
+					"en": "Yes, that is right.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Да",
+						"at": 0
+					}
+				},
+				{
+					"text": "Да, мы готовы.",
+					"sk": "Да, мы готовы.",
+					"en": "Yes, we are ready.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Да",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "net",
+			"lemma": "нет",
+			"sk": "нет",
+			"en": "no; not",
+			"cat": "Phrases",
+			"rank": 6,
+			"examples": [
+				{
+					"text": "Нет, это далеко.",
+					"sk": "Нет, это далеко.",
+					"en": "No, that is far.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Нет",
+						"at": 0
+					}
+				},
+				{
+					"text": "Нет, спасибо вам.",
+					"sk": "Нет, спасибо вам.",
+					"en": "No, thank you.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Нет",
+						"at": 0
+					}
+				},
+				{
+					"text": "Нет, я дома.",
+					"sk": "Нет, я дома.",
+					"en": "No, I am at home.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Нет",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "poka",
+			"lemma": "пока",
+			"sk": "пока",
+			"en": "bye",
+			"cat": "Phrases",
+			"rank": 7,
+			"examples": [
+				{
+					"text": "Пока, до завтра!",
+					"sk": "Пока, до завтра!",
+					"en": "Bye, see you tomorrow!",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Пока",
+						"at": 0
+					}
+				},
+				{
+					"text": "Пока, береги себя!",
+					"sk": "Пока, береги себя!",
+					"en": "Bye, take care!",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Пока",
+						"at": 0
+					}
+				},
+				{
+					"text": "Она сказала пока.",
+					"sk": "Она сказала пока.",
+					"en": "She said bye.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "пока",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "khorosho",
+			"lemma": "хорошо",
+			"sk": "хорошо",
+			"en": "good; well",
+			"cat": "Phrases",
+			"rank": 8,
+			"examples": [
+				{
+					"text": "Хорошо, договорились сегодня.",
+					"sk": "Хорошо, договорились сегодня.",
+					"en": "Good, agreed today.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Хорошо",
+						"at": 0
+					}
+				},
+				{
+					"text": "Всё хорошо сейчас.",
+					"sk": "Всё хорошо сейчас.",
+					"en": "Everything is well now.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "хорошо",
+						"at": 4
+					}
+				},
+				{
+					"text": "Он хорошо читает.",
+					"sk": "Он хорошо читает.",
+					"en": "He reads well.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "хорошо",
+						"at": 3
+					}
+				}
+			]
+		},
+		{
+			"slug": "ladno",
+			"lemma": "ладно",
+			"sk": "ладно",
+			"en": "okay; fine",
+			"cat": "Phrases",
+			"rank": 9,
+			"examples": [
+				{
+					"text": "Ладно, пойдём вместе.",
+					"sk": "Ладно, пойдём вместе.",
+					"en": "Okay, let us go together.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Ладно",
+						"at": 0
+					}
+				},
+				{
+					"text": "Ладно, я согласен.",
+					"sk": "Ладно, я согласен.",
+					"en": "Fine, I agree.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Ладно",
+						"at": 0
+					}
+				},
+				{
+					"text": "Ладно, до встречи.",
+					"sk": "Ладно, до встречи.",
+					"en": "Okay, see you.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Ладно",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "solntse",
+			"lemma": "солнце",
+			"sk": "солнце",
+			"en": "sun",
+			"cat": "Nouns",
+			"rank": 10,
+			"examples": [
+				{
+					"text": "Солнце светит ярко.",
+					"sk": "Солнце светит ярко.",
+					"en": "The sun shines brightly.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Солнце",
+						"at": 0
+					}
+				},
+				{
+					"text": "Тёплое солнце встаёт.",
+					"sk": "Тёплое солнце встаёт.",
+					"en": "The warm sun rises.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "солнце",
+						"at": 7
+					}
+				},
+				{
+					"text": "Мы видим солнце.",
+					"sk": "Мы видим солнце.",
+					"en": "We see the sun.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "солнце",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "dozhd",
+			"lemma": "дождь",
+			"sk": "дождь",
+			"en": "rain",
+			"cat": "Nouns",
+			"rank": 11,
+			"examples": [
+				{
+					"text": "Идёт сильный дождь.",
+					"sk": "Идёт сильный дождь.",
+					"en": "Heavy rain is falling.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "дождь",
+						"at": 13
+					}
+				},
+				{
+					"text": "Дождь стучит тихо.",
+					"sk": "Дождь стучит тихо.",
+					"en": "The rain taps quietly.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Дождь",
+						"at": 0
+					}
+				},
+				{
+					"text": "Сегодня снова дождь.",
+					"sk": "Сегодня снова дождь.",
+					"en": "Today there is rain again.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "дождь",
+						"at": 14
+					}
+				}
+			]
+		},
+		{
+			"slug": "sneg",
+			"lemma": "снег",
+			"sk": "снег",
+			"en": "snow",
+			"cat": "Nouns",
+			"rank": 12,
+			"examples": [
+				{
+					"text": "Белый снег лежит.",
+					"sk": "Белый снег лежит.",
+					"en": "White snow is lying.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "снег",
+						"at": 6
+					}
+				},
+				{
+					"text": "Снег падает мягко.",
+					"sk": "Снег падает мягко.",
+					"en": "The snow falls softly.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Снег",
+						"at": 0
+					}
+				},
+				{
+					"text": "Зимой идёт снег.",
+					"sk": "Зимой идёт снег.",
+					"en": "In winter snow falls.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "снег",
+						"at": 11
+					}
+				}
+			]
+		},
+		{
+			"slug": "veter",
+			"lemma": "ветер",
+			"sk": "ветер",
+			"en": "wind",
+			"cat": "Nouns",
+			"rank": 13,
+			"examples": [
+				{
+					"text": "Дует холодный ветер.",
+					"sk": "Дует холодный ветер.",
+					"en": "A cold wind is blowing.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "ветер",
+						"at": 14
+					}
+				},
+				{
+					"text": "Ветер шумит громко.",
+					"sk": "Ветер шумит громко.",
+					"en": "The wind roars loudly.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Ветер",
+						"at": 0
+					}
+				},
+				{
+					"text": "Сильный ветер стих.",
+					"sk": "Сильный ветер стих.",
+					"en": "The strong wind calmed.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "ветер",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "oblako",
+			"lemma": "облако",
+			"sk": "облако",
+			"en": "cloud",
+			"cat": "Nouns",
+			"rank": 14,
+			"examples": [
+				{
+					"text": "Белое облако плывёт.",
+					"sk": "Белое облако плывёт.",
+					"en": "A white cloud floats.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "облако",
+						"at": 6
+					}
+				},
+				{
+					"text": "Облако закрыло небо.",
+					"sk": "Облако закрыло небо.",
+					"en": "A cloud covered the sky.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Облако",
+						"at": 0
+					}
+				},
+				{
+					"text": "Вижу большое облако.",
+					"sk": "Вижу большое облако.",
+					"en": "I see a big cloud.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "облако",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "khleb",
+			"lemma": "хлеб",
+			"sk": "хлеб",
+			"en": "bread",
+			"cat": "Nouns",
+			"rank": 15,
+			"examples": [
+				{
+					"text": "Свежий хлеб вкусный.",
+					"sk": "Свежий хлеб вкусный.",
+					"en": "Fresh bread is tasty.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "хлеб",
+						"at": 7
+					}
+				},
+				{
+					"text": "Хлеб лежит здесь.",
+					"sk": "Хлеб лежит здесь.",
+					"en": "The bread is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Хлеб",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я купил хлеб.",
+					"sk": "Я купил хлеб.",
+					"en": "I bought bread.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "хлеб",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "syr",
+			"lemma": "сыр",
+			"sk": "сыр",
+			"en": "cheese",
+			"cat": "Nouns",
+			"rank": 16,
+			"examples": [
+				{
+					"text": "Этот сыр свежий.",
+					"sk": "Этот сыр свежий.",
+					"en": "This cheese is fresh.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "сыр",
+						"at": 5
+					}
+				},
+				{
+					"text": "Сыр очень вкусный.",
+					"sk": "Сыр очень вкусный.",
+					"en": "The cheese is very tasty.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Сыр",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я люблю сыр.",
+					"sk": "Я люблю сыр.",
+					"en": "I love cheese.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "сыр",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "yaytso",
+			"lemma": "яйцо",
+			"sk": "яйцо",
+			"en": "egg",
+			"cat": "Nouns",
+			"rank": 17,
+			"examples": [
+				{
+					"text": "Одно яйцо готово.",
+					"sk": "Одно яйцо готово.",
+					"en": "One egg is ready.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "яйцо",
+						"at": 5
+					}
+				},
+				{
+					"text": "Яйцо лежит тут.",
+					"sk": "Яйцо лежит тут.",
+					"en": "The egg is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Яйцо",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я ем яйцо.",
+					"sk": "Я ем яйцо.",
+					"en": "I eat an egg.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "яйцо",
+						"at": 5
+					}
+				}
+			]
+		},
+		{
+			"slug": "yabloko",
+			"lemma": "яблоко",
+			"sk": "яблоко",
+			"en": "apple",
+			"cat": "Nouns",
+			"rank": 18,
+			"examples": [
+				{
+					"text": "Красное яблоко сладкое.",
+					"sk": "Красное яблоко сладкое.",
+					"en": "A red apple is sweet.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "яблоко",
+						"at": 8
+					}
+				},
+				{
+					"text": "Яблоко лежит там.",
+					"sk": "Яблоко лежит там.",
+					"en": "The apple is there.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Яблоко",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я взял яблоко.",
+					"sk": "Я взял яблоко.",
+					"en": "I took an apple.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "яблоко",
+						"at": 7
+					}
+				}
+			]
+		},
+		{
+			"slug": "sup",
+			"lemma": "суп",
+			"sk": "суп",
+			"en": "soup",
+			"cat": "Nouns",
+			"rank": 19,
+			"examples": [
+				{
+					"text": "Горячий суп готов.",
+					"sk": "Горячий суп готов.",
+					"en": "The hot soup is ready.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "суп",
+						"at": 8
+					}
+				},
+				{
+					"text": "Суп очень вкусный.",
+					"sk": "Суп очень вкусный.",
+					"en": "The soup is very tasty.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Суп",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я ем суп.",
+					"sk": "Я ем суп.",
+					"en": "I eat soup.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "суп",
+						"at": 5
+					}
+				}
+			]
+		},
+		{
+			"slug": "ryba",
+			"lemma": "рыба",
+			"sk": "рыба",
+			"en": "fish",
+			"cat": "Nouns",
+			"rank": 20,
+			"examples": [
+				{
+					"text": "Свежая рыба вкусная.",
+					"sk": "Свежая рыба вкусная.",
+					"en": "Fresh fish is tasty.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "рыба",
+						"at": 7
+					}
+				},
+				{
+					"text": "Рыба плывёт быстро.",
+					"sk": "Рыба плывёт быстро.",
+					"en": "The fish swims fast.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Рыба",
+						"at": 0
+					}
+				},
+				{
+					"text": "Здесь продаётся рыба.",
+					"sk": "Здесь продаётся рыба.",
+					"en": "Fish is sold here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "рыба",
+						"at": 16
+					}
+				}
+			]
+		},
+		{
+			"slug": "tort",
+			"lemma": "торт",
+			"sk": "торт",
+			"en": "cake",
+			"cat": "Nouns",
+			"rank": 21,
+			"examples": [
+				{
+					"text": "Этот торт сладкий.",
+					"sk": "Этот торт сладкий.",
+					"en": "This cake is sweet.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "торт",
+						"at": 5
+					}
+				},
+				{
+					"text": "Торт стоит здесь.",
+					"sk": "Торт стоит здесь.",
+					"en": "The cake is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Торт",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мы купили торт.",
+					"sk": "Мы купили торт.",
+					"en": "We bought a cake.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "торт",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "voda",
+			"lemma": "вода",
+			"sk": "вода",
+			"en": "water",
+			"cat": "Nouns",
+			"rank": 22,
+			"examples": [
+				{
+					"text": "Чистая вода холодная.",
+					"sk": "Чистая вода холодная.",
+					"en": "Clean water is cold.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "вода",
+						"at": 7
+					}
+				},
+				{
+					"text": "Вода стоит рядом.",
+					"sk": "Вода стоит рядом.",
+					"en": "The water is nearby.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Вода",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мне нужна вода.",
+					"sk": "Мне нужна вода.",
+					"en": "I need water.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "вода",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "kofe",
+			"lemma": "кофе",
+			"sk": "кофе",
+			"en": "coffee",
+			"cat": "Nouns",
+			"rank": 23,
+			"examples": [
+				{
+					"text": "Горячий кофе готов.",
+					"sk": "Горячий кофе готов.",
+					"en": "Hot coffee is ready.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "кофе",
+						"at": 8
+					}
+				},
+				{
+					"text": "Кофе пахнет вкусно.",
+					"sk": "Кофе пахнет вкусно.",
+					"en": "The coffee smells great.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Кофе",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я пью кофе.",
+					"sk": "Я пью кофе.",
+					"en": "I drink coffee.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "кофе",
+						"at": 6
+					}
+				}
+			]
+		},
+		{
+			"slug": "moloko",
+			"lemma": "молоко",
+			"sk": "молоко",
+			"en": "milk",
+			"cat": "Nouns",
+			"rank": 24,
+			"examples": [
+				{
+					"text": "Свежее молоко холодное.",
+					"sk": "Свежее молоко холодное.",
+					"en": "Fresh milk is cold.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "молоко",
+						"at": 7
+					}
+				},
+				{
+					"text": "Молоко стоит тут.",
+					"sk": "Молоко стоит тут.",
+					"en": "The milk is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Молоко",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я пью молоко.",
+					"sk": "Я пью молоко.",
+					"en": "I drink milk.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "молоко",
+						"at": 6
+					}
+				}
+			]
+		},
+		{
+			"slug": "pivo",
+			"lemma": "пиво",
+			"sk": "пиво",
+			"en": "beer",
+			"cat": "Nouns",
+			"rank": 25,
+			"examples": [
+				{
+					"text": "Холодное пиво готово.",
+					"sk": "Холодное пиво готово.",
+					"en": "Cold beer is ready.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "пиво",
+						"at": 9
+					}
+				},
+				{
+					"text": "Пиво стоит здесь.",
+					"sk": "Пиво стоит здесь.",
+					"en": "The beer is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Пиво",
+						"at": 0
+					}
+				},
+				{
+					"text": "Он взял пиво.",
+					"sk": "Он взял пиво.",
+					"en": "He took a beer.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "пиво",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "vino",
+			"lemma": "вино",
+			"sk": "вино",
+			"en": "wine",
+			"cat": "Nouns",
+			"rank": 26,
+			"examples": [
+				{
+					"text": "Красное вино здесь.",
+					"sk": "Красное вино здесь.",
+					"en": "The red wine is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "вино",
+						"at": 8
+					}
+				},
+				{
+					"text": "Вино стоит там.",
+					"sk": "Вино стоит там.",
+					"en": "The wine is there.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Вино",
+						"at": 0
+					}
+				},
+				{
+					"text": "Она любит вино.",
+					"sk": "Она любит вино.",
+					"en": "She likes wine.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "вино",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "dom",
+			"lemma": "дом",
+			"sk": "дом",
+			"en": "house",
+			"cat": "Nouns",
+			"rank": 27,
+			"examples": [
+				{
+					"text": "Наш дом большой.",
+					"sk": "Наш дом большой.",
+					"en": "Our house is big.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "дом",
+						"at": 4
+					}
+				},
+				{
+					"text": "Дом стоит рядом.",
+					"sk": "Дом стоит рядом.",
+					"en": "The house stands nearby.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Дом",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я вижу дом.",
+					"sk": "Я вижу дом.",
+					"en": "I see a house.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "дом",
+						"at": 7
+					}
+				}
+			]
+		},
+		{
+			"slug": "dver",
+			"lemma": "дверь",
+			"sk": "дверь",
+			"en": "door",
+			"cat": "Nouns",
+			"rank": 28,
+			"examples": [
+				{
+					"text": "Эта дверь открыта.",
+					"sk": "Эта дверь открыта.",
+					"en": "This door is open.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "дверь",
+						"at": 4
+					}
+				},
+				{
+					"text": "Дверь тихо закрылась.",
+					"sk": "Дверь тихо закрылась.",
+					"en": "The door closed quietly.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Дверь",
+						"at": 0
+					}
+				},
+				{
+					"text": "Откройте эту дверь.",
+					"sk": "Откройте эту дверь.",
+					"en": "Open this door.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "дверь",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "okno",
+			"lemma": "окно",
+			"sk": "окно",
+			"en": "window",
+			"cat": "Nouns",
+			"rank": 29,
+			"examples": [
+				{
+					"text": "Большое окно чистое.",
+					"sk": "Большое окно чистое.",
+					"en": "The big window is clean.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "окно",
+						"at": 8
+					}
+				},
+				{
+					"text": "Окно открыто сейчас.",
+					"sk": "Окно открыто сейчас.",
+					"en": "The window is open now.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Окно",
+						"at": 0
+					}
+				},
+				{
+					"text": "Закройте это окно.",
+					"sk": "Закройте это окно.",
+					"en": "Close this window.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "окно",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "stol",
+			"lemma": "стол",
+			"sk": "стол",
+			"en": "table",
+			"cat": "Nouns",
+			"rank": 30,
+			"examples": [
+				{
+					"text": "Новый стол большой.",
+					"sk": "Новый стол большой.",
+					"en": "The new table is big.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "стол",
+						"at": 6
+					}
+				},
+				{
+					"text": "Стол стоит здесь.",
+					"sk": "Стол стоит здесь.",
+					"en": "The table stands here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Стол",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мы купили стол.",
+					"sk": "Мы купили стол.",
+					"en": "We bought a table.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "стол",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "stul",
+			"lemma": "стул",
+			"sk": "стул",
+			"en": "chair",
+			"cat": "Nouns",
+			"rank": 31,
+			"examples": [
+				{
+					"text": "Этот стул удобный.",
+					"sk": "Этот стул удобный.",
+					"en": "This chair is comfortable.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "стул",
+						"at": 5
+					}
+				},
+				{
+					"text": "Стул стоит рядом.",
+					"sk": "Стул стоит рядом.",
+					"en": "The chair stands nearby.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Стул",
+						"at": 0
+					}
+				},
+				{
+					"text": "Принесите один стул.",
+					"sk": "Принесите один стул.",
+					"en": "Bring one chair.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "стул",
+						"at": 15
+					}
+				}
+			]
+		},
+		{
+			"slug": "krovat",
+			"lemma": "кровать",
+			"sk": "кровать",
+			"en": "bed",
+			"cat": "Nouns",
+			"rank": 32,
+			"examples": [
+				{
+					"text": "Моя кровать мягкая.",
+					"sk": "Моя кровать мягкая.",
+					"en": "My bed is soft.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "кровать",
+						"at": 4
+					}
+				},
+				{
+					"text": "Кровать стоит там.",
+					"sk": "Кровать стоит там.",
+					"en": "The bed stands there.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Кровать",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мы купили кровать.",
+					"sk": "Мы купили кровать.",
+					"en": "We bought a bed.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "кровать",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "klyuch",
+			"lemma": "ключ",
+			"sk": "ключ",
+			"en": "key",
+			"cat": "Nouns",
+			"rank": 33,
+			"examples": [
+				{
+					"text": "Мой ключ здесь.",
+					"sk": "Мой ключ здесь.",
+					"en": "My key is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "ключ",
+						"at": 4
+					}
+				},
+				{
+					"text": "Ключ лежит рядом.",
+					"sk": "Ключ лежит рядом.",
+					"en": "The key is nearby.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Ключ",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я нашёл ключ.",
+					"sk": "Я нашёл ключ.",
+					"en": "I found the key.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "ключ",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "divan",
+			"lemma": "диван",
+			"sk": "диван",
+			"en": "sofa",
+			"cat": "Nouns",
+			"rank": 34,
+			"examples": [
+				{
+					"text": "Наш диван мягкий.",
+					"sk": "Наш диван мягкий.",
+					"en": "Our sofa is soft.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "диван",
+						"at": 4
+					}
+				},
+				{
+					"text": "Диван стоит тут.",
+					"sk": "Диван стоит тут.",
+					"en": "The sofa is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Диван",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мы купили диван.",
+					"sk": "Мы купили диван.",
+					"en": "We bought a sofa.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "диван",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "shkaf",
+			"lemma": "шкаф",
+			"sk": "шкаф",
+			"en": "wardrobe",
+			"cat": "Nouns",
+			"rank": 35,
+			"examples": [
+				{
+					"text": "Этот шкаф высокий.",
+					"sk": "Этот шкаф высокий.",
+					"en": "This wardrobe is tall.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "шкаф",
+						"at": 5
+					}
+				},
+				{
+					"text": "Шкаф стоит рядом.",
+					"sk": "Шкаф стоит рядом.",
+					"en": "The wardrobe stands nearby.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Шкаф",
+						"at": 0
+					}
+				},
+				{
+					"text": "Откройте этот шкаф.",
+					"sk": "Откройте этот шкаф.",
+					"en": "Open this wardrobe.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "шкаф",
+						"at": 14
+					}
+				}
+			]
+		},
+		{
+			"slug": "derevo",
+			"lemma": "дерево",
+			"sk": "дерево",
+			"en": "tree",
+			"cat": "Nouns",
+			"rank": 36,
+			"examples": [
+				{
+					"text": "Высокое дерево зелёное.",
+					"sk": "Высокое дерево зелёное.",
+					"en": "The tall tree is green.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "дерево",
+						"at": 8
+					}
+				},
+				{
+					"text": "Дерево растёт быстро.",
+					"sk": "Дерево растёт быстро.",
+					"en": "The tree grows fast.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Дерево",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мы видим дерево.",
+					"sk": "Мы видим дерево.",
+					"en": "We see a tree.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "дерево",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "les",
+			"lemma": "лес",
+			"sk": "лес",
+			"en": "forest",
+			"cat": "Nouns",
+			"rank": 37,
+			"examples": [
+				{
+					"text": "Этот лес тихий.",
+					"sk": "Этот лес тихий.",
+					"en": "This forest is quiet.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "лес",
+						"at": 5
+					}
+				},
+				{
+					"text": "Лес очень красивый.",
+					"sk": "Лес очень красивый.",
+					"en": "The forest is very pretty.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Лес",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мы видим лес.",
+					"sk": "Мы видим лес.",
+					"en": "We see a forest.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "лес",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "gora",
+			"lemma": "гора",
+			"sk": "гора",
+			"en": "mountain",
+			"cat": "Nouns",
+			"rank": 38,
+			"examples": [
+				{
+					"text": "Высокая гора далеко.",
+					"sk": "Высокая гора далеко.",
+					"en": "The tall mountain is far.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "гора",
+						"at": 8
+					}
+				},
+				{
+					"text": "Гора видна отсюда.",
+					"sk": "Гора видна отсюда.",
+					"en": "The mountain is visible from here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Гора",
+						"at": 0
+					}
+				},
+				{
+					"text": "Какая красивая гора!",
+					"sk": "Какая красивая гора!",
+					"en": "What a pretty mountain!",
+					"src": "fixture",
+					"cloze": {
+						"answer": "гора",
+						"at": 15
+					}
+				}
+			]
+		},
+		{
+			"slug": "reka",
+			"lemma": "река",
+			"sk": "река",
+			"en": "river",
+			"cat": "Nouns",
+			"rank": 39,
+			"examples": [
+				{
+					"text": "Широкая река течёт.",
+					"sk": "Широкая река течёт.",
+					"en": "The wide river flows.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "река",
+						"at": 8
+					}
+				},
+				{
+					"text": "Река очень глубокая.",
+					"sk": "Река очень глубокая.",
+					"en": "The river is very deep.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Река",
+						"at": 0
+					}
+				},
+				{
+					"text": "Здесь рядом река.",
+					"sk": "Здесь рядом река.",
+					"en": "A river is nearby here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "река",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "more",
+			"lemma": "море",
+			"sk": "море",
+			"en": "sea",
+			"cat": "Nouns",
+			"rank": 40,
+			"examples": [
+				{
+					"text": "Тёплое море шумит.",
+					"sk": "Тёплое море шумит.",
+					"en": "The warm sea roars.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "море",
+						"at": 7
+					}
+				},
+				{
+					"text": "Море сегодня спокойное.",
+					"sk": "Море сегодня спокойное.",
+					"en": "The sea is calm today.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Море",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мы видим море.",
+					"sk": "Мы видим море.",
+					"en": "We see the sea.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "море",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "ozero",
+			"lemma": "озеро",
+			"sk": "озеро",
+			"en": "lake",
+			"cat": "Nouns",
+			"rank": 41,
+			"examples": [
+				{
+					"text": "Чистое озеро глубокое.",
+					"sk": "Чистое озеро глубокое.",
+					"en": "The clean lake is deep.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "озеро",
+						"at": 7
+					}
+				},
+				{
+					"text": "Озеро очень тихое.",
+					"sk": "Озеро очень тихое.",
+					"en": "The lake is very quiet.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Озеро",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мы видим озеро.",
+					"sk": "Мы видим озеро.",
+					"en": "We see a lake.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "озеро",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "tsvetok",
+			"lemma": "цветок",
+			"sk": "цветок",
+			"en": "flower",
+			"cat": "Nouns",
+			"rank": 42,
+			"examples": [
+				{
+					"text": "Красный цветок пахнет.",
+					"sk": "Красный цветок пахнет.",
+					"en": "The red flower smells nice.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "цветок",
+						"at": 8
+					}
+				},
+				{
+					"text": "Цветок растёт здесь.",
+					"sk": "Цветок растёт здесь.",
+					"en": "The flower grows here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Цветок",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я купил цветок.",
+					"sk": "Я купил цветок.",
+					"en": "I bought a flower.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "цветок",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "ruka",
+			"lemma": "рука",
+			"sk": "рука",
+			"en": "hand",
+			"cat": "Nouns",
+			"rank": 43,
+			"examples": [
+				{
+					"text": "Правая рука болит.",
+					"sk": "Правая рука болит.",
+					"en": "My right hand hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "рука",
+						"at": 7
+					}
+				},
+				{
+					"text": "Рука очень тёплая.",
+					"sk": "Рука очень тёплая.",
+					"en": "The hand is very warm.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Рука",
+						"at": 0
+					}
+				},
+				{
+					"text": "Вот моя рука.",
+					"sk": "Вот моя рука.",
+					"en": "Here is my hand.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "рука",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "glaz",
+			"lemma": "глаз",
+			"sk": "глаз",
+			"en": "eye",
+			"cat": "Nouns",
+			"rank": 44,
+			"examples": [
+				{
+					"text": "Левый глаз устал.",
+					"sk": "Левый глаз устал.",
+					"en": "My left eye is tired.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "глаз",
+						"at": 6
+					}
+				},
+				{
+					"text": "Глаз видит хорошо.",
+					"sk": "Глаз видит хорошо.",
+					"en": "The eye sees well.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Глаз",
+						"at": 0
+					}
+				},
+				{
+					"text": "Болит правый глаз.",
+					"sk": "Болит правый глаз.",
+					"en": "My right eye hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "глаз",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "litso",
+			"lemma": "лицо",
+			"sk": "лицо",
+			"en": "face",
+			"cat": "Nouns",
+			"rank": 45,
+			"examples": [
+				{
+					"text": "Его лицо спокойное.",
+					"sk": "Его лицо спокойное.",
+					"en": "His face is calm.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "лицо",
+						"at": 4
+					}
+				},
+				{
+					"text": "Лицо было радостным.",
+					"sk": "Лицо было радостным.",
+					"en": "The face was joyful.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Лицо",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я умыл лицо.",
+					"sk": "Я умыл лицо.",
+					"en": "I washed my face.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "лицо",
+						"at": 7
+					}
+				}
+			]
+		},
+		{
+			"slug": "zub",
+			"lemma": "зуб",
+			"sk": "зуб",
+			"en": "tooth",
+			"cat": "Nouns",
+			"rank": 46,
+			"examples": [
+				{
+					"text": "Этот зуб болит.",
+					"sk": "Этот зуб болит.",
+					"en": "This tooth hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "зуб",
+						"at": 5
+					}
+				},
+				{
+					"text": "Зуб уже прошёл.",
+					"sk": "Зуб уже прошёл.",
+					"en": "The tooth already healed.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Зуб",
+						"at": 0
+					}
+				},
+				{
+					"text": "У меня болит зуб.",
+					"sk": "У меня болит зуб.",
+					"en": "My tooth hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "зуб",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "zhivot",
+			"lemma": "живот",
+			"sk": "живот",
+			"en": "belly; stomach",
+			"cat": "Nouns",
+			"rank": 47,
+			"examples": [
+				{
+					"text": "Мой живот болит.",
+					"sk": "Мой живот болит.",
+					"en": "My stomach hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "живот",
+						"at": 4
+					}
+				},
+				{
+					"text": "Живот уже прошёл.",
+					"sk": "Живот уже прошёл.",
+					"en": "My belly feels better now.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Живот",
+						"at": 0
+					}
+				},
+				{
+					"text": "У него болит живот.",
+					"sk": "У него болит живот.",
+					"en": "His stomach hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "живот",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "spina",
+			"lemma": "спина",
+			"sk": "спина",
+			"en": "back",
+			"cat": "Nouns",
+			"rank": 48,
+			"examples": [
+				{
+					"text": "Моя спина болит.",
+					"sk": "Моя спина болит.",
+					"en": "My back hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "спина",
+						"at": 4
+					}
+				},
+				{
+					"text": "Спина устала сегодня.",
+					"sk": "Спина устала сегодня.",
+					"en": "My back is tired today.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Спина",
+						"at": 0
+					}
+				},
+				{
+					"text": "У меня болит спина.",
+					"sk": "У меня болит спина.",
+					"en": "My back aches.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "спина",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "serdtse",
+			"lemma": "сердце",
+			"sk": "сердце",
+			"en": "heart",
+			"cat": "Nouns",
+			"rank": 49,
+			"examples": [
+				{
+					"text": "Сердце бьётся быстро.",
+					"sk": "Сердце бьётся быстро.",
+					"en": "The heart beats fast.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Сердце",
+						"at": 0
+					}
+				},
+				{
+					"text": "Моё сердце спокойно.",
+					"sk": "Моё сердце спокойно.",
+					"en": "My heart is calm.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "сердце",
+						"at": 4
+					}
+				},
+				{
+					"text": "Я слышу сердце.",
+					"sk": "Я слышу сердце.",
+					"en": "I hear my heart.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "сердце",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "avtobus",
+			"lemma": "автобус",
+			"sk": "автобус",
+			"en": "bus",
+			"cat": "Nouns",
+			"rank": 50,
+			"examples": [
+				{
+					"text": "Наш автобус приехал.",
+					"sk": "Наш автобус приехал.",
+					"en": "Our bus arrived.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "автобус",
+						"at": 4
+					}
+				},
+				{
+					"text": "Автобус идёт быстро.",
+					"sk": "Автобус идёт быстро.",
+					"en": "The bus goes fast.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Автобус",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я жду автобус.",
+					"sk": "Я жду автобус.",
+					"en": "I am waiting for the bus.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "автобус",
+						"at": 6
+					}
+				}
+			]
+		},
+		{
+			"slug": "poezd",
+			"lemma": "поезд",
+			"sk": "поезд",
+			"en": "train",
+			"cat": "Nouns",
+			"rank": 51,
+			"examples": [
+				{
+					"text": "Скорый поезд идёт.",
+					"sk": "Скорый поезд идёт.",
+					"en": "The fast train is coming.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "поезд",
+						"at": 7
+					}
+				},
+				{
+					"text": "Поезд прибывает скоро.",
+					"sk": "Поезд прибывает скоро.",
+					"en": "The train arrives soon.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Поезд",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мы ждём поезд.",
+					"sk": "Мы ждём поезд.",
+					"en": "We are waiting for the train.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "поезд",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "mashina",
+			"lemma": "машина",
+			"sk": "машина",
+			"en": "car",
+			"cat": "Nouns",
+			"rank": 52,
+			"examples": [
+				{
+					"text": "Новая машина быстрая.",
+					"sk": "Новая машина быстрая.",
+					"en": "The new car is fast.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "машина",
+						"at": 6
+					}
+				},
+				{
+					"text": "Машина стоит рядом.",
+					"sk": "Машина стоит рядом.",
+					"en": "The car is parked nearby.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Машина",
+						"at": 0
+					}
+				},
+				{
+					"text": "Вот моя машина.",
+					"sk": "Вот моя машина.",
+					"en": "Here is my car.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "машина",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "samolyot",
+			"lemma": "самолёт",
+			"sk": "самолёт",
+			"en": "plane",
+			"cat": "Nouns",
+			"rank": 53,
+			"examples": [
+				{
+					"text": "Большой самолёт летит.",
+					"sk": "Большой самолёт летит.",
+					"en": "The big plane flies.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "самолёт",
+						"at": 8
+					}
+				},
+				{
+					"text": "Самолёт скоро взлетит.",
+					"sk": "Самолёт скоро взлетит.",
+					"en": "The plane will take off soon.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Самолёт",
+						"at": 0
+					}
+				},
+				{
+					"text": "Мы видим самолёт.",
+					"sk": "Мы видим самолёт.",
+					"en": "We see a plane.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "самолёт",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "platye",
+			"lemma": "платье",
+			"sk": "платье",
+			"en": "dress",
+			"cat": "Nouns",
+			"rank": 54,
+			"examples": [
+				{
+					"text": "Новое платье красивое.",
+					"sk": "Новое платье красивое.",
+					"en": "The new dress is pretty.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "платье",
+						"at": 6
+					}
+				},
+				{
+					"text": "Платье висит здесь.",
+					"sk": "Платье висит здесь.",
+					"en": "The dress hangs here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Платье",
+						"at": 0
+					}
+				},
+				{
+					"text": "Она купила платье.",
+					"sk": "Она купила платье.",
+					"en": "She bought a dress.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "платье",
+						"at": 11
+					}
+				}
+			]
+		},
+		{
+			"slug": "rubashka",
+			"lemma": "рубашка",
+			"sk": "рубашка",
+			"en": "shirt",
+			"cat": "Nouns",
+			"rank": 55,
+			"examples": [
+				{
+					"text": "Белая рубашка чистая.",
+					"sk": "Белая рубашка чистая.",
+					"en": "The white shirt is clean.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "рубашка",
+						"at": 6
+					}
+				},
+				{
+					"text": "Рубашка лежит тут.",
+					"sk": "Рубашка лежит тут.",
+					"en": "The shirt is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Рубашка",
+						"at": 0
+					}
+				},
+				{
+					"text": "Вот моя рубашка.",
+					"sk": "Вот моя рубашка.",
+					"en": "Here is my shirt.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "рубашка",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "bryuki",
+			"lemma": "брюки",
+			"sk": "брюки",
+			"en": "trousers; pants",
+			"cat": "Nouns",
+			"rank": 56,
+			"examples": [
+				{
+					"text": "Эти брюки новые.",
+					"sk": "Эти брюки новые.",
+					"en": "These trousers are new.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "брюки",
+						"at": 4
+					}
+				},
+				{
+					"text": "Брюки лежат здесь.",
+					"sk": "Брюки лежат здесь.",
+					"en": "The pants are here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Брюки",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я купил брюки.",
+					"sk": "Я купил брюки.",
+					"en": "I bought trousers.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "брюки",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "kurtka",
+			"lemma": "куртка",
+			"sk": "куртка",
+			"en": "jacket",
+			"cat": "Nouns",
+			"rank": 57,
+			"examples": [
+				{
+					"text": "Тёплая куртка здесь.",
+					"sk": "Тёплая куртка здесь.",
+					"en": "The warm jacket is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "куртка",
+						"at": 7
+					}
+				},
+				{
+					"text": "Куртка висит рядом.",
+					"sk": "Куртка висит рядом.",
+					"en": "The jacket hangs nearby.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Куртка",
+						"at": 0
+					}
+				},
+				{
+					"text": "Вот моя куртка.",
+					"sk": "Вот моя куртка.",
+					"en": "Here is my jacket.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "куртка",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "palto",
+			"lemma": "пальто",
+			"sk": "пальто",
+			"en": "coat",
+			"cat": "Nouns",
+			"rank": 58,
+			"examples": [
+				{
+					"text": "Длинное пальто тёплое.",
+					"sk": "Длинное пальто тёплое.",
+					"en": "The long coat is warm.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "пальто",
+						"at": 8
+					}
+				},
+				{
+					"text": "Пальто висит там.",
+					"sk": "Пальто висит там.",
+					"en": "The coat hangs there.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Пальто",
+						"at": 0
+					}
+				},
+				{
+					"text": "Я купил пальто.",
+					"sk": "Я купил пальто.",
+					"en": "I bought a coat.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "пальто",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "sumka",
+			"lemma": "сумка",
+			"sk": "сумка",
+			"en": "bag",
+			"cat": "Nouns",
+			"rank": 59,
+			"examples": [
+				{
+					"text": "Моя сумка тяжёлая.",
+					"sk": "Моя сумка тяжёлая.",
+					"en": "My bag is heavy.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "сумка",
+						"at": 4
+					}
+				},
+				{
+					"text": "Сумка стоит тут.",
+					"sk": "Сумка стоит тут.",
+					"en": "The bag is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Сумка",
+						"at": 0
+					}
+				},
+				{
+					"text": "Вот твоя сумка.",
+					"sk": "Вот твоя сумка.",
+					"en": "Here is your bag.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "сумка",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "shapka",
+			"lemma": "шапка",
+			"sk": "шапка",
+			"en": "cap; hat",
+			"cat": "Nouns",
+			"rank": 60,
+			"examples": [
+				{
+					"text": "Зимняя шапка тёплая.",
+					"sk": "Зимняя шапка тёплая.",
+					"en": "The winter hat is warm.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "шапка",
+						"at": 7
+					}
+				},
+				{
+					"text": "Шапка лежит здесь.",
+					"sk": "Шапка лежит здесь.",
+					"en": "The cap is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Шапка",
+						"at": 0
+					}
+				},
+				{
+					"text": "Где моя шапка?",
+					"sk": "Где моя шапка?",
+					"en": "Where is my cap?",
+					"src": "fixture",
+					"cloze": {
+						"answer": "шапка",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "krasnyy",
+			"lemma": "красный",
+			"sk": "красный",
+			"en": "red",
+			"cat": "Adjectives",
+			"rank": 61,
+			"examples": [
+				{
+					"text": "Красный дом большой.",
+					"sk": "Красный дом большой.",
+					"en": "The red house is big.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Красный",
+						"at": 0
+					}
+				},
+				{
+					"text": "Это красный цветок.",
+					"sk": "Это красный цветок.",
+					"en": "This is a red flower.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "красный",
+						"at": 4
+					}
+				},
+				{
+					"text": "Мне нравится красный.",
+					"sk": "Мне нравится красный.",
+					"en": "I like red.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "красный",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "zhyoltyy",
+			"lemma": "жёлтый",
+			"sk": "жёлтый",
+			"en": "yellow",
+			"cat": "Adjectives",
+			"rank": 62,
+			"examples": [
+				{
+					"text": "Жёлтый автобус едет.",
+					"sk": "Жёлтый автобус едет.",
+					"en": "The yellow bus comes.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Жёлтый",
+						"at": 0
+					}
+				},
+				{
+					"text": "Это жёлтый цветок.",
+					"sk": "Это жёлтый цветок.",
+					"en": "This is a yellow flower.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "жёлтый",
+						"at": 4
+					}
+				},
+				{
+					"text": "Мне нравится жёлтый.",
+					"sk": "Мне нравится жёлтый.",
+					"en": "I like yellow.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "жёлтый",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "zelyonyy",
+			"lemma": "зелёный",
+			"sk": "зелёный",
+			"en": "green",
+			"cat": "Adjectives",
+			"rank": 63,
+			"examples": [
+				{
+					"text": "Зелёный лес тихий.",
+					"sk": "Зелёный лес тихий.",
+					"en": "The green forest is quiet.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Зелёный",
+						"at": 0
+					}
+				},
+				{
+					"text": "Это зелёный шарф.",
+					"sk": "Это зелёный шарф.",
+					"en": "This is a green scarf.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "зелёный",
+						"at": 4
+					}
+				},
+				{
+					"text": "Мне нравится зелёный.",
+					"sk": "Мне нравится зелёный.",
+					"en": "I like green.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "зелёный",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "siniy",
+			"lemma": "синий",
+			"sk": "синий",
+			"en": "dark blue",
+			"cat": "Adjectives",
+			"rank": 64,
+			"examples": [
+				{
+					"text": "Синий поезд быстрый.",
+					"sk": "Синий поезд быстрый.",
+					"en": "The dark blue train is fast.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Синий",
+						"at": 0
+					}
+				},
+				{
+					"text": "Это синий дом.",
+					"sk": "Это синий дом.",
+					"en": "This is a dark blue house.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "синий",
+						"at": 4
+					}
+				},
+				{
+					"text": "Мне нравится синий.",
+					"sk": "Мне нравится синий.",
+					"en": "I like dark blue.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "синий",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "goluboy",
+			"lemma": "голубой",
+			"sk": "голубой",
+			"en": "light blue",
+			"cat": "Adjectives",
+			"rank": 65,
+			"examples": [
+				{
+					"text": "Голубой цветок красивый.",
+					"sk": "Голубой цветок красивый.",
+					"en": "The light blue flower is pretty.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Голубой",
+						"at": 0
+					}
+				},
+				{
+					"text": "Это голубой шарф.",
+					"sk": "Это голубой шарф.",
+					"en": "This is a light blue scarf.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "голубой",
+						"at": 4
+					}
+				},
+				{
+					"text": "Мне нравится голубой.",
+					"sk": "Мне нравится голубой.",
+					"en": "I like light blue.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "голубой",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "chyornyy",
+			"lemma": "чёрный",
+			"sk": "чёрный",
+			"en": "black",
+			"cat": "Adjectives",
+			"rank": 66,
+			"examples": [
+				{
+					"text": "Чёрный кофе горячий.",
+					"sk": "Чёрный кофе горячий.",
+					"en": "The black coffee is hot.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Чёрный",
+						"at": 0
+					}
+				},
+				{
+					"text": "Это чёрный стол.",
+					"sk": "Это чёрный стол.",
+					"en": "This is a black table.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "чёрный",
+						"at": 4
+					}
+				},
+				{
+					"text": "Мне нравится чёрный.",
+					"sk": "Мне нравится чёрный.",
+					"en": "I like black.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "чёрный",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "belyy",
+			"lemma": "белый",
+			"sk": "белый",
+			"en": "white",
+			"cat": "Adjectives",
+			"rank": 67,
+			"examples": [
+				{
+					"text": "Белый снег мягкий.",
+					"sk": "Белый снег мягкий.",
+					"en": "The white snow is soft.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Белый",
+						"at": 0
+					}
+				},
+				{
+					"text": "Это белый дом.",
+					"sk": "Это белый дом.",
+					"en": "This is a white house.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "белый",
+						"at": 4
+					}
+				},
+				{
+					"text": "Мне нравится белый.",
+					"sk": "Мне нравится белый.",
+					"en": "I like white.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "белый",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "seryy",
+			"lemma": "серый",
+			"sk": "серый",
+			"en": "grey",
+			"cat": "Adjectives",
+			"rank": 68,
+			"examples": [
+				{
+					"text": "Серый день тихий.",
+					"sk": "Серый день тихий.",
+					"en": "The grey day is quiet.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Серый",
+						"at": 0
+					}
+				},
+				{
+					"text": "Это серый дом.",
+					"sk": "Это серый дом.",
+					"en": "This is a grey house.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "серый",
+						"at": 4
+					}
+				},
+				{
+					"text": "Мне нравится серый.",
+					"sk": "Мне нравится серый.",
+					"en": "I like grey.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "серый",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "korichnevyy",
+			"lemma": "коричневый",
+			"sk": "коричневый",
+			"en": "brown",
+			"cat": "Adjectives",
+			"rank": 69,
+			"examples": [
+				{
+					"text": "Коричневый стол новый.",
+					"sk": "Коричневый стол новый.",
+					"en": "The brown table is new.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Коричневый",
+						"at": 0
+					}
+				},
+				{
+					"text": "Это коричневый шкаф.",
+					"sk": "Это коричневый шкаф.",
+					"en": "This is a brown wardrobe.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "коричневый",
+						"at": 4
+					}
+				},
+				{
+					"text": "Мне нравится коричневый.",
+					"sk": "Мне нравится коричневый.",
+					"en": "I like brown.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "коричневый",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "rozovyy",
+			"lemma": "розовый",
+			"sk": "розовый",
+			"en": "pink",
+			"cat": "Adjectives",
+			"rank": 70,
+			"examples": [
+				{
+					"text": "Розовый цветок красивый.",
+					"sk": "Розовый цветок красивый.",
+					"en": "The pink flower is pretty.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Розовый",
+						"at": 0
+					}
+				},
+				{
+					"text": "Это розовый торт.",
+					"sk": "Это розовый торт.",
+					"en": "This is a pink cake.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "розовый",
+						"at": 4
+					}
+				},
+				{
+					"text": "Мне нравится розовый.",
+					"sk": "Мне нравится розовый.",
+					"en": "I like pink.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "розовый",
+						"at": 13
+					}
+				}
+			]
+		}
+	]
+}
