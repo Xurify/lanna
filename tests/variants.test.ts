@@ -42,6 +42,13 @@ describe("word variants and doublets", () => {
 		assert.equal(compareAnswer("auto", "koleso", "sk-SK", ["vozidlo"]), "wrong");
 	});
 
+	it("accepts aga for Estonian kuid, but not kuid for aga", () => {
+		assert.equal(compareAnswer("kuid", "aga", "et-EE"), "exact");
+		assert.equal(compareAnswer("Kuid", "ent", "et-EE"), "exact");
+		assert.equal(compareAnswer("aga", "kuid", "et-EE"), "wrong");
+		assert.equal(compareAnswer("kuid", "aga", "sk-SK"), "wrong");
+	});
+
 	it("distinguishes variant matches from primary expected matches with isVariantMatch", () => {
 		// Variant matches
 		assert.equal(isVariantMatch("Zas", "Zase"), true);

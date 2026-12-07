@@ -1,35 +1,49 @@
-/**
- * ChatStore — the fs JSON adapter (one file per chat in data/chats/).
- *
- * Implements core/ports.ts ChatStore; the record shapes live in
- * core/contracts.ts (ChatRecord/ChatSummary). Idioms: sync fs, tiny
- * records, id-guarded filenames, JSON with tab indentation. Wired in the
- * composition root (src/server/stores.ts); nothing else constructs it.
- */
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PATHS } from "../../config.ts";
+import type { LannaMessage } from "../core/chat-messages.ts";
+import { CURRENT_CHAT_VERSION } from "../core/contracts.ts";
+import type { ChatRecord, ChatSettings, ChatSummary, TurnUsage } from "../core/contracts.ts";
 import { emit } from "../core/events.ts";
 import type { ChatStore } from "../core/ports.ts";
-import type { ChatRecord, ChatSettings, ChatSummary, TurnUsage } from "../core/contracts.ts";
-import { CURRENT_CHAT_VERSION } from "../core/contracts.ts";
-import type { LannaMessage } from "../core/chat-messages.ts";
+import { processWide } from "../core/process-wide.ts";
+import { sameStat, statFile, type FileStatSignature } from "./file-cache.ts";
+
+interface CachedChatSummary {
+	stat: FileStatSignature;
+	summary: ChatSummary | null;
+}
+
+interface CachedChatList {
+	dirMtimeNs: bigint;
+	summaries: ChatSummary[];
+}
+
+const summaryCache = processWide("store.chats.summaries", () => new Map<string, CachedChatSummary>());
+const listCache = processWide("store.chats.lists", () => new Map<string, CachedChatList>());
 
 function chatFile(id: string): string {
 	if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`Invalid chat id: ${id}`);
 	return path.join(PATHS.chats, `${id}.json`);
 }
 
-/** THE SILENCE LAW (push S6, 2026-10-02): chats-changed announces ONLY
- *  list-SHAPE mutations — createChat, renameChat, deleteChat (below,
- *  each emits post-write). The content writers (saveMessages,
- *  appendTurnUsage, saveSettings) are
- *  DELIBERATELY SILENT: saveMessages fires per turn-persist and would
- *  spam the bus, and every list-visible change it causes (title, order,
- *  busy) is already announced by turn-started /
- *  turn-settled, which the sidebar refetches on. Silence here is law,
- *  not oversight. */
+function projectSummary(record: ChatRecord): ChatSummary | null {
+	const { messages, turns: _turns, ...rest } = record;
+	const { tree: _tree, ...summary } = rest as typeof rest & { tree?: unknown };
+	try {
+		return {
+			...summary,
+			kind: summary.kind ?? "chat",
+			archived: !!summary.archivedAt,
+			messageCount: messages.length,
+			pendingProblem: false,
+		};
+	} catch (error) {
+		console.error(`[chat ${summary.id}] summary projection failed:`, error);
+		return null;
+	}
+}
+
 function createChat(title: string, kind?: "practice" | "chat"): ChatRecord {
 	const now = new Date().toISOString();
 	const record: ChatRecord = {
@@ -43,19 +57,20 @@ function createChat(title: string, kind?: "practice" | "chat"): ChatRecord {
 	fs.mkdirSync(PATHS.chats, { recursive: true });
 	writeChat(record);
 	emit("chats-changed", {});
-	return { ...record, version: CURRENT_CHAT_VERSION }; // the in-memory twin of what landed on disk
+	return { ...record, version: CURRENT_CHAT_VERSION };
 }
 
-/** THE WRITE CHOKE POINT (schema-versioning wave, owner 2026-10-10): every
- *  record persist goes through here and carries the CURRENT version stamp —
- *  lazy migration means existing files only get stamped on their next write.
- *  A future-version guard lives on the read side (getChat). */
 function writeChat(record: ChatRecord): void {
-	fs.writeFileSync(
-		chatFile(record.id),
-		JSON.stringify({ ...record, version: CURRENT_CHAT_VERSION }, null, "\t"),
-		"utf-8",
-	);
+	const file = chatFile(record.id);
+	const stamped: ChatRecord = { ...record, version: CURRENT_CHAT_VERSION };
+	fs.writeFileSync(file, JSON.stringify(stamped, null, "\t"), "utf-8");
+	const nextStat = statFile(file);
+	if (nextStat) {
+		summaryCache.set(file, { stat: nextStat, summary: projectSummary(stamped) });
+	} else {
+		summaryCache.delete(file);
+	}
+	listCache.delete(PATHS.chats);
 }
 
 function getChat(id: string): ChatRecord | null {
@@ -65,59 +80,68 @@ function getChat(id: string): ChatRecord | null {
 	} catch {
 		return null;
 	}
-	// Honest refusal (owner ruling 2026-10-10): a record stamped NEWER than
-	// this build (the downgrade scenario) reads as absent, never misparsed —
-	// the next read-modify-write must not rewrite what it doesn't understand.
-	const v = (parsed as { version?: unknown }).version;
-	if (typeof v === "number" && v > CURRENT_CHAT_VERSION) {
+	const version = (parsed as { version?: unknown }).version;
+	if (typeof version === "number" && version > CURRENT_CHAT_VERSION) {
 		console.error(
-			`[chat ${id}] record stamped with schema version ${v} > ${CURRENT_CHAT_VERSION} — this app build is older; refusing to read it`,
+			`[chat ${id}] record stamped with schema version ${version} > ${CURRENT_CHAT_VERSION} — this app build is older; refusing to read it`,
 		);
 		return null;
 	}
 	return parsed as ChatRecord;
 }
 
+function summaryForFile(filePath: string, id: string): ChatSummary | null {
+	const currentStat = statFile(filePath);
+	if (!currentStat) {
+		summaryCache.delete(filePath);
+		return null;
+	}
+	const cached = summaryCache.get(filePath);
+	if (cached && sameStat(cached.stat, currentStat)) return cached.summary;
+	const record = getChat(id);
+	const summary = record ? projectSummary(record) : null;
+	summaryCache.set(filePath, { stat: currentStat, summary });
+	return summary;
+}
+
 function listChats(): ChatSummary[] {
+	const dir = PATHS.chats;
 	try {
-		fs.mkdirSync(PATHS.chats, { recursive: true });
-		return fs
-			.readdirSync(PATHS.chats)
-			.filter((f) => f.endsWith(".json"))
-			.map((f) => getChat(f.slice(0, -5)))
-			.filter((r): r is ChatRecord => r !== null)
-			.map(({ messages, turns: _turns, ...record }) => {
-				const { tree: _tree, ...summary } = record as typeof record & { tree?: unknown };
-				// Per-record isolation (Wave B): a record whose messages fail the
-				// projection (e.g. pre-Wave-B UIMessage-format scratch — the
-				// zero-back-compat wipe makes these "corrupt") must not blank the
-				// whole sidebar — same isolation getChat's per-file catch gives.
-				try {
-					return {
-						// turns stay out of the list payload (list =
-						// summaries; usage aggregates ride the full record, the picker
-						// never needs them).
-						...summary,
-						// Older records without a kind are Ask chats.
-						kind: summary.kind ?? "chat",
-						archived: !!summary.archivedAt,
-						messageCount: messages.length,
-					};
-				} catch (err) {
-					console.error(`[chat ${summary.id}] summary projection failed:`, err);
-					return null;
+		const dirStat = statFile(dir);
+		if (!dirStat) {
+			fs.mkdirSync(dir, { recursive: true });
+			listCache.delete(dir);
+			return [];
+		}
+		const names = fs.readdirSync(dir).filter((name) => name.endsWith(".json"));
+		const cachedList = listCache.get(dir);
+		if (cachedList && cachedList.dirMtimeNs === dirStat.mtimeNs && cachedList.summaries.length === names.length) {
+			let allMatch = true;
+			for (const name of names) {
+				const filePath = path.join(dir, name);
+				const currentStat = statFile(filePath);
+				const cachedEntry = summaryCache.get(filePath);
+				if (!currentStat || !cachedEntry || !sameStat(cachedEntry.stat, currentStat)) {
+					allMatch = false;
+					break;
 				}
-			})
-			.filter((s): s is ChatSummary => s !== null)
-			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+			}
+			if (allMatch) return cachedList.summaries.map((summary) => ({ ...summary }));
+		}
+		const summaries: ChatSummary[] = [];
+		for (const name of names) {
+			const filePath = path.join(dir, name);
+			const summary = summaryForFile(filePath, name.slice(0, -5));
+			if (summary) summaries.push(summary);
+		}
+		summaries.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+		listCache.set(dir, { dirMtimeNs: dirStat.mtimeNs, summaries });
+		return summaries.map((summary) => ({ ...summary }));
 	} catch {
 		return [];
 	}
 }
 
-/** Persist the full native message list (the record IS the agent state —
- *  Wave B: replay is state.messages = record.messages). SILENT by the
- *  events law — see the SILENCE LAW comment at createChat. */
 function saveMessages(id: string, messages: LannaMessage[]): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
@@ -126,29 +150,20 @@ function saveMessages(id: string, messages: LannaMessage[]): void {
 	writeChat(record);
 }
 
-/** Append one usage entry to the record's turn log — idempotent per
- * turn id: each REQUEST carries its own id, so a replay of the same turn's
- * persist appends once, while continuation turns (which share a response
- *  message id) each keep their usage. */
 function appendTurnUsage(id: string, entry: TurnUsage): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
-	record.turns = record.turns?.some((t) => t.id === entry.id) ? record.turns : [...(record.turns ?? []), entry];
+	record.turns = record.turns?.some((turn) => turn.id === entry.id) ? record.turns : [...(record.turns ?? []), entry];
 	writeChat(record);
 }
 
-/** Persist the per-chat model/thinking settings — replace-whole (the
- * picker sends the complete object; absent = config defaults). */
 function saveSettings(id: string, settings: ChatSettings): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
-	// Like saveTree: a settings tweak is not conversation activity, so it
-	// deliberately does NOT bump updatedAt (sidebar order must not churn).
 	record.settings = settings;
 	writeChat(record);
 }
 
-/** The tutor unit a chat practices, and whether its session is counted. */
 function setTutorUnit(id: string, unit: string): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
@@ -163,11 +178,6 @@ function markTutorCounted(id: string): void {
 	writeChat(record);
 }
 
-/** Rename a session (the header's click-to-edit title, 2026-09-17). Like
- * saveSettings, a rename is NOT conversation activity: updatedAt stays put
- * so sidebar order never churns. Same fallback as createChat — the empty
- * string becomes "Untitled session" (the API gate rejects it first; this
- * is the honest floor for any other caller). */
 function renameChat(id: string, title: string): ChatRecord {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
@@ -187,59 +197,52 @@ function setArchived(id: string, archived: boolean): ChatRecord {
 	return record;
 }
 
-/** Delete the session from the list (session-deletion wave 6, owner
- *  2026-09-22). False when the id is unknown — the route turns that into
- *  a 404. The record's graph traces and jobs are the route's choreography
- *  (core/graph-deletion.ts), not the store's.
- *  Lanna (Xurify, 2026-10-27: every generated thing is kept): the
- *  file is MOVED to chats/trash/, not unlinked — a deleted session leaves
- *  the app but stays on disk for the corpus. Move it back up to restore. */
 function deleteChat(id: string): boolean {
 	const file = chatFile(id);
-	if (!fs.existsSync(file)) return false; // never existed, already deleted — same answer
+	if (!fs.existsSync(file)) return false;
 	try {
 		const trash = path.join(PATHS.chats, "trash");
 		fs.mkdirSync(trash, { recursive: true });
 		let target = path.join(trash, `${id}.json`);
 		if (fs.existsSync(target)) target = path.join(trash, `${id}.${Date.now().toString(36)}.json`);
 		fs.renameSync(file, target);
-		emit("chats-changed", {}); // only a real removal — the present-entry law
+		summaryCache.delete(file);
+		listCache.delete(PATHS.chats);
+		emit("chats-changed", {});
 		return true;
 	} catch {
-		return false; // unreadable or locked — same answer as unknown
+		return false;
 	}
 }
 
-/** The trash folder (deleteChat moves records here). */
 function trashDir(): string {
 	return path.join(PATHS.chats, "trash");
 }
 
-/** The trashed file for an id, newest copy first; null when not in the trash. */
 function trashedFile(id: string): string | null {
 	const dir = trashDir();
 	if (!fs.existsSync(dir)) return null;
 	const plain = path.join(dir, `${id}.json`);
 	const copies = fs
 		.readdirSync(dir)
-		.filter((f) => f.startsWith(`${id}.`) && f.endsWith(".json"))
-		.map((f) => path.join(dir, f))
-		.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+		.filter((name) => name.startsWith(`${id}.`) && name.endsWith(".json"))
+		.map((name) => path.join(dir, name))
+		.sort((left, right) => fs.statSync(right).mtimeMs - fs.statSync(left).mtimeMs);
 	return copies.includes(plain) ? plain : (copies[0] ?? null);
 }
 
-/** Is this session in the trash (deleted, but kept on disk)? */
 export function trashedChat(id: string): boolean {
 	return trashedFile(id) !== null;
 }
 
-/** Move a trashed session back into the list. False when it is not in the
- *  trash or a live record with that id already exists. */
 export function restoreChat(id: string): boolean {
 	const from = trashedFile(id);
-	if (!from || fs.existsSync(chatFile(id))) return false;
+	const destination = chatFile(id);
+	if (!from || fs.existsSync(destination)) return false;
 	try {
-		fs.renameSync(from, chatFile(id));
+		fs.renameSync(from, destination);
+		summaryCache.delete(destination);
+		listCache.delete(PATHS.chats);
 		emit("chats-changed", {});
 		return true;
 	} catch {

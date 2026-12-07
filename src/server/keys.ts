@@ -33,7 +33,7 @@ import {
 	validateKeyShape,
 } from "../core/auth-keys.ts";
 import { authKeyDisabled, authKeySavedAt, authStore } from "../store/auth.ts";
-import { isSubscriptionProvider } from "../agent/subscriptions.ts";
+import { isSubscriptionProvider } from "../core/contracts/subscriptions.ts";
 import { subscriptionSignedIn } from "../store/subscription-credentials.ts";
 
 // Once-per-process boot record, anchored on globalThis so HMR re-imports

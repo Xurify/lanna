@@ -6,7 +6,9 @@
  * spaced-review deck, so the lesson and the review loop feed each other.
  */
 
+import { activeProfile } from "../../config.ts";
 import { loadLexicon } from "../agent/lexicon.ts";
+import { processWide } from "../core/process-wide.ts";
 import {
 	buildBlitz,
 	buildLesson,
@@ -94,6 +96,8 @@ import {
 	type WeakSpotSummary,
 } from "../core/weak-spots.ts";
 import { defaultGoal, progressStore, type DayRecord, type GoalRecord, type ProgressRecord } from "../store/progress.ts";
+import { analysisStore } from "../store/analysis.ts";
+import { knownWordStore } from "../store/known-words.ts";
 import { stampEvidence, syncStamps, type StampReport } from "./stamps.ts";
 import type { StampState, TrailLog } from "../core/stamps.ts";
 import { reviewStore } from "../store/review.ts";
@@ -118,7 +122,7 @@ function entries() {
 }
 
 export function lessonSeed(unit: UnitId, gender?: AtlasGender, now = new Date()): number {
-	const rec = progressStore.read().units[unit];
+	const rec = progressStore.readSnapshot().record.units[unit];
 	const sitting = `${unit}:${gender ?? ""}:${rec?.lessons ?? 0}:${rec?.reps ?? 0}:${dayKey(now)}`;
 	// FNV-1a, 32 bit: the offset basis and the prime are the published ones.
 	let hash = 2166136261;
@@ -126,33 +130,21 @@ export function lessonSeed(unit: UnitId, gender?: AtlasGender, now = new Date())
 	return hash >>> 0;
 }
 
-/**
- * The lesson for a unit, shaped by how far the learner is with it: a first
- * lesson recognizes before it produces; once the unit holds (two lessons at
- * 60%+) almost every rep is typed. Either way some reps come from
- * neighboring units the learner has reached (CONTRAST first), so the case
- * has to be chosen from the trigger rather than assumed from the lesson's
- * title. The mix makes the learner read the trigger; the evidence that
- * interleaving helps is mixed for language material, so this is a design
- * choice, not a proven gain (docs/research/desirable-difficulties.md).
- */
 export function lessonFor(
 	unit: UnitId,
 	seed = Date.now(),
 	opts?: { gender?: AtlasGender; stage?: UnitStage; warmup?: boolean },
 ): LessonPlan {
 	const info = allUnits().find((u) => u.id === unit)!;
-	// Dvojičky build their own reps: a choice between the two twins, from
-	// pairs.json, not the cloze classifier.
+	const progress = progressStore.readSnapshot().record;
 	if (info.kind === "pairs")
 		return withKnown(
 			pairsLessonFor(entries(), unit, {
 				seed,
-				recent: new Set(progressStore.read().recent),
+				recent: new Set(progress.recent),
 				...(opts?.warmup ? { length: 6 } : {}),
 			}),
 		);
-	const progress = progressStore.read();
 	const rec = progress.units[unit];
 	const stage = opts?.stage ?? unitStage(rec?.lessons ?? 0, rec && rec.reps > 0 ? rec.correct / rec.reps : null);
 	const grammar = allUnits()
@@ -161,8 +153,6 @@ export function lessonFor(
 	const reached = (u: UnitId) => (progress.units[u]?.lessons ?? 0) > 0 || grammar.indexOf(u) < grammar.indexOf(unit);
 	const contrast = (CONTRAST[unit] ?? []).filter(reached);
 	const others = grammar.filter((u) => u !== unit && !contrast.includes(u) && (progress.units[u]?.lessons ?? 0) > 0);
-	// Vocabulary, word-order and mixed units are not interleaved with others:
-	// the first two are a different kind of rep, the third is the mix itself.
 	const mix =
 		opts?.warmup || info.kind === "words" || info.union || info.pattern || opts?.gender
 			? []
@@ -184,13 +174,24 @@ export function lessonFor(
 	);
 }
 
-/** Attach what the review deck knows about each item's word: its own card,
- *  else the most-practiced card of the same word, else null. */
+export function applyKnownToLesson<T extends LessonPlan>(plan: T): T {
+	return withKnown(plan);
+}
+
 function withKnown<T extends LessonPlan>(plan: T): T {
-	const cards = Object.values(reviewStore.readCards());
+	const snapshot = reviewStore.readCardsSnapshot();
 	for (const item of plan.items) {
-		const own = cards.find((c) => c.id === item.id);
-		const card = own ?? cards.filter((c) => c.slug === item.slug).sort((a, b) => b.reps - a.reps)[0];
+		const own = snapshot.cards[item.id];
+		let card = own;
+		if (!card) {
+			const sameSlug = snapshot.bySlug.get(item.slug);
+			if (sameSlug && sameSlug.length > 0) {
+				card = sameSlug[0];
+				for (let index = 1; index < sameSlug.length; index++) {
+					if (sameSlug[index]!.reps > card!.reps) card = sameSlug[index];
+				}
+			}
+		}
 		item.known = card ? { state: card.state, due: card.due, reps: card.reps } : null;
 	}
 	return plan;
@@ -598,9 +599,6 @@ export interface ProgressSummary {
 	log: TrailLog;
 }
 
-/** The video the daily plan should show: the one watched today (so the
- *  task reads as done), else the one the learner picked for today, else
- *  the newest added and not watched yet; undefined when none exists. */
 function pendingWatch(day: string):
 	| {
 			id: string;
@@ -613,34 +611,43 @@ function pendingWatch(day: string):
 	  }
 	| undefined {
 	try {
-		const watches = videoStore.watches();
-		const library = videoStore.list();
-		const todays = watches.filter((w) => w.day === day).at(-1);
-		const watched = new Set(watches.map((w) => w.videoId));
+		const watches = videoStore.watchesSnapshot().entries;
+		const library = videoStore.listSnapshot().entries;
+		let todays: (typeof watches)[number] | undefined;
+		const watched = new Set<string>();
+		for (const watch of watches) {
+			watched.add(watch.videoId);
+			if (watch.day === day) todays = watch;
+		}
 		const chosen = videoStore.chosenFor(day);
-		const v =
-			(todays && library.find((e) => e.id === todays.videoId)) ??
-			(chosen ? library.find((e) => e.id === chosen) : undefined) ??
-			[...library].reverse().find((e) => !watched.has(e.id));
-		// Nothing waits: the picks are read again when stale, and the best one prepared
-		// when the learner keeps one ready. Imported late: discover imports this module.
-		if (!v && process.env.NODE_ENV !== "test") {
+		let video =
+			(todays ? library.find((entry) => entry.id === todays!.videoId) : undefined) ??
+			(chosen ? library.find((entry) => entry.id === chosen) : undefined);
+		if (!video) {
+			for (let index = library.length - 1; index >= 0; index--) {
+				if (!watched.has(library[index]!.id)) {
+					video = library[index];
+					break;
+				}
+			}
+		}
+		if (!video && process.env.NODE_ENV !== "test") {
 			void import("./discover.ts")
-				.then((d) => {
-					d.refreshIfStale();
-					d.keepOneReady();
+				.then((discover) => {
+					discover.refreshIfStale();
+					discover.keepOneReady();
 				})
 				.catch(() => {});
 		}
-		return v
+		return video
 			? {
-					id: v.id,
-					title: v.title,
-					minutes: watchMinutes(v.durationSec),
-					...(v.id === chosen ? { chosen: true } : {}),
-					...(coverageKind(v) === "none"
-						? { captionLang: captionLanguageName(v.trackLang!) }
-						: { coverage: v.coverage, ...(coverageKind(v) === "estimated" ? { estimated: true } : {}) }),
+					id: video.id,
+					title: video.title,
+					minutes: watchMinutes(video.durationSec),
+					...(video.id === chosen ? { chosen: true } : {}),
+					...(coverageKind(video) === "none"
+						? { captionLang: captionLanguageName(video.trackLang!) }
+						: { coverage: video.coverage, ...(coverageKind(video) === "estimated" ? { estimated: true } : {}) }),
 				}
 			: undefined;
 	} catch {
@@ -648,88 +655,151 @@ function pendingWatch(day: string):
 	}
 }
 
-/** The newest video added and never watched, for the step after the plan. */
 function unwatchedVideo(): { id: string; title: string; minutes: number } | undefined {
 	try {
-		const watched = new Set(videoStore.watches().map((w) => w.videoId));
-		const v = [...videoStore.list()].reverse().find((e) => !watched.has(e.id));
-		return v ? { id: v.id, title: v.title, minutes: watchMinutes(v.durationSec) } : undefined;
+		const watched = new Set(videoStore.watchesSnapshot().entries.map((watch) => watch.videoId));
+		const library = videoStore.listSnapshot().entries;
+		for (let index = library.length - 1; index >= 0; index--) {
+			const video = library[index]!;
+			if (!watched.has(video.id)) {
+				return { id: video.id, title: video.title, minutes: watchMinutes(video.durationSec) };
+			}
+		}
+		return undefined;
 	} catch {
 		return undefined;
 	}
 }
 
-/** Day of the year for a local YYYY-MM-DD key, so rotation turns at local midnight. */
+interface ProgressSummaryCacheEntry {
+	stamp: string;
+	validUntilMs: number;
+	summary: ProgressSummary;
+}
+
+const progressSummaryCache = processWide(
+	"server.lesson.progressSummary",
+	() => new Map<string, ProgressSummaryCacheEntry>(),
+);
+
 function dayOfYearOf(key: string): number {
-	const [y, m, d] = key.split("-").map(Number) as [number, number, number];
-	return Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 86_400_000);
+	const [year, month, day] = key.split("-").map(Number) as [number, number, number];
+	return Math.floor((Date.UTC(year, month - 1, day) - Date.UTC(year, 0, 1)) / 86_400_000);
 }
 
 export function progressSummary(tz?: number, now = new Date()): ProgressSummary {
-	const p = progressStore.read();
+	const profile = activeProfile();
 	const key = today(tz, now);
+	const nowMs = now.getTime();
+	const progressSnapshot = progressStore.readSnapshot();
+	const cardsSnapshot = reviewStore.readCardsSnapshot();
+	const logSnapshot = reviewStore.readLogSummarySnapshot(nowMs - 2 * 86_400_000);
+	const metaSnapshot = reviewStore.readMetaSnapshot();
+	const knownSnapshot = knownWordStore.readSnapshot();
+	const storyReadsSnapshot = storyStore.readsSnapshot();
+	const storyListSnapshot = storyStore.listSnapshot();
+	const videoListSnapshot = videoStore.listSnapshot();
+	const videoWatchesSnapshot = videoStore.watchesSnapshot();
+	const analysisSnapshot = analysisStore.readSnapshot();
+
+	const cacheKey = `${profile}|${key}|${tz ?? "local"}`;
+	const stamp = [
+		progressSnapshot.generation,
+		cardsSnapshot.generation,
+		logSnapshot.generation,
+		metaSnapshot.generation,
+		knownSnapshot.generation,
+		storyReadsSnapshot.generation,
+		storyListSnapshot.generation,
+		videoListSnapshot.generation,
+		videoWatchesSnapshot.generation,
+		analysisSnapshot.generation,
+		videoStore.chosenFor(key) ?? "",
+	].join(":");
+	const cached = progressSummaryCache.get(cacheKey);
+	if (cached && cached.stamp === stamp && nowMs < cached.validUntilMs) {
+		return cached.summary;
+	}
+
+	let record: ProgressRecord = progressSnapshot.record as ProgressRecord;
+	let mutated = false;
+	const ensureMutable = (): ProgressRecord => {
+		if (!mutated) {
+			record = structuredClone(progressSnapshot.record);
+			mutated = true;
+		}
+		return record;
+	};
+
 	const active = new Set(
-		Object.entries(p.days)
-			.filter(([, d]) => d.xp > 0 || (d.talks ?? 0) + (d.stories ?? 0) + (d.tutors ?? 0) > 0)
-			.map(([k]) => k),
+		Object.entries(record.days)
+			.filter(
+				([, dayRecord]) =>
+					dayRecord.xp > 0 || (dayRecord.talks ?? 0) + (dayRecord.stories ?? 0) + (dayRecord.tutors ?? 0) > 0,
+			)
+			.map(([dayKeyValue]) => dayKeyValue),
 	);
 	const week: Array<{ day: string; xp: number }> = [];
-	for (let i = 6; i >= 0; i--) {
-		const d = dayKey(new Date(now.getTime() - i * 86_400_000), tz);
-		week.push({ day: d, xp: p.days[d]?.xp ?? 0 });
+	for (let offset = 6; offset >= 0; offset--) {
+		const dayValue = dayKey(new Date(nowMs - offset * 86_400_000), tz);
+		week.push({ day: dayValue, xp: record.days[dayValue]?.xp ?? 0 });
 	}
-	const units: UnitSummary[] = allUnits().map((u) => {
-		const r = p.units[u.id];
-		const lessons = r?.lessons ?? 0;
-		const accuracy = r && r.reps > 0 ? r.correct / r.reps : null;
+	const units: UnitSummary[] = allUnits().map((unit) => {
+		const unitRecord = record.units[unit.id];
+		const lessons = unitRecord?.lessons ?? 0;
+		const accuracy = unitRecord && unitRecord.reps > 0 ? unitRecord.correct / unitRecord.reps : null;
 		return {
-			id: u.id,
-			title: u.title,
-			tagline: u.tagline,
-			glyph: u.glyph,
-			rule: u.rule,
-			kind: u.kind,
-			slovakTerm: u.slovakTerm,
+			id: unit.id,
+			title: unit.title,
+			tagline: unit.tagline,
+			glyph: unit.glyph,
+			rule: unit.rule,
+			kind: unit.kind,
+			slovakTerm: unit.slovakTerm,
 			lessons,
-			reps: r?.reps ?? 0,
+			reps: unitRecord?.reps ?? 0,
 			level: unitLevel(lessons),
 			progress: unitProgress(lessons, accuracy),
 			done: unitDone(lessons, accuracy),
 			accuracy,
 		};
 	});
-	// Continue = the first open drill on the map (then a words unit): the
-	// curriculum's chapter order, with locks. Never dead-ends.
-	const goal = p.goal ?? defaultGoal();
-	const curriculum = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
+	const goal = record.goal ?? defaultGoal();
+	const curriculum = curriculumState(record.units, goal.level, { startChapter: goal.startChapter });
 	const next = nextLessonUnit(curriculum);
-	const rs = reviewStatus(now, tz, { mint: false });
+	const reviewState = reviewStatus(now, tz, { mint: false });
 	const review = {
-		due: rs.counts.due + rs.counts.learning,
-		newLeft: rs.counts.newLeft,
-		total: rs.counts.total,
-		available: rs.available,
+		due: reviewState.counts.due + reviewState.counts.learning,
+		newLeft: reviewState.counts.newLeft,
+		total: reviewState.counts.total,
+		available: reviewState.available,
 	};
-	const d = p.days[key];
+	const todayEntry = record.days[key];
 	const pinnedLesson =
-		d?.lessonUnit && isUnitId(d.lessonUnit) && (d.units?.[d.lessonUnit] ?? 0) > 0 ? d.lessonUnit : undefined;
+		todayEntry?.lessonUnit && isUnitId(todayEntry.lessonUnit) && (todayEntry.units?.[todayEntry.lessonUnit] ?? 0) > 0
+			? todayEntry.lessonUnit
+			: undefined;
 	const earlier: DayPlanSnapshot[] = [];
-	for (let i = 1; i <= RECENT_DAYS; i++) {
-		const day = dayKey(new Date(now.getTime() - i * 86_400_000), tz);
-		const record = p.days[day];
-		if (record?.planned)
-			earlier.push({ day, tasks: record.planned.map((t) => ({ ...t, done: t.done || doneInLedger(t.id, record) })) });
+	for (let offset = 1; offset <= RECENT_DAYS; offset++) {
+		const dayValue = dayKey(new Date(nowMs - offset * 86_400_000), tz);
+		const dayRecord = record.days[dayValue];
+		if (dayRecord?.planned) {
+			earlier.push({
+				day: dayValue,
+				tasks: dayRecord.planned.map((task) => ({ ...task, done: task.done || doneInLedger(task.id, dayRecord) })),
+			});
+		}
 	}
 	const rawCarried = carriedTasks(earlier, key, new Set(), { maxMissedDays: Infinity });
 	const snapshotCarried = carriedTasks(earlier, key, new Set());
 	const priorActiveDays = [...active].filter((day) => day < key).sort();
 	const lastActiveDay = priorActiveDays.at(-1) ?? null;
 	const missedDays = lastActiveDay ? Math.max(0, isoDaysBetween(lastActiveDay, key) - 1) : 0;
-	const todayLoggedMinutes = Math.round(d?.minutes ?? 0);
+	const todayLoggedMinutes = Math.round(todayEntry?.minutes ?? 0);
 	const rampEligible = Boolean(goal.onboardedAt) || priorActiveDays.length > 0;
 	const initialRamp = rampEligible
 		? resolveReturnRamp({
-				stored: p.returnRamp,
+				stored: record.returnRamp,
 				activeDays: active,
 				today: key,
 				goalMinutes: goal.minutesPerDay,
@@ -737,29 +807,29 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 				todayPlanDone: false,
 				clearedCarryOver: 0,
 			})
-		: { nextRecord: p.returnRamp, view: null };
+		: { nextRecord: record.returnRamp, view: null };
 	const clearAllCarryOver =
 		missedDays >= RAMP_GAP_THRESHOLD_DAYS || (initialRamp.view?.reason === "return" && initialRamp.view.day === 1);
 	const carried = clearAllCarryOver ? [] : snapshotCarried;
 	const clearedCarryOver = Math.max(0, rawCarried.length - carried.length);
 	const plan = dailyPlan({
 		state: curriculum,
-		evidence: p.units,
+		evidence: record.units,
 		day: {
-			units: d?.units ?? {},
-			reviews: d?.reviews ?? 0,
-			blitz: d?.blitz ?? 0,
-			mixups: d?.mixups ?? 0,
-			personal: d?.personal ?? 0,
-			talks: d?.talks ?? 0,
-			stories: d?.stories ?? 0,
-			tutors: d?.tutors ?? 0,
-			reads: d?.reads ?? 0,
-			listens: d?.listens ?? 0,
-			watches: d?.watches ?? 0,
-			speaks: d?.speaks ?? 0,
-			rereads: d?.rereads ?? 0,
-			fasts: d?.fasts ?? 0,
+			units: todayEntry?.units ?? {},
+			reviews: todayEntry?.reviews ?? 0,
+			blitz: todayEntry?.blitz ?? 0,
+			mixups: todayEntry?.mixups ?? 0,
+			personal: todayEntry?.personal ?? 0,
+			talks: todayEntry?.talks ?? 0,
+			stories: todayEntry?.stories ?? 0,
+			tutors: todayEntry?.tutors ?? 0,
+			reads: todayEntry?.reads ?? 0,
+			listens: todayEntry?.listens ?? 0,
+			watches: todayEntry?.watches ?? 0,
+			speaks: todayEntry?.speaks ?? 0,
+			rereads: todayEntry?.rereads ?? 0,
+			fasts: todayEntry?.fasts ?? 0,
 		},
 		review,
 		minutesPerDay: goal.minutesPerDay,
@@ -767,23 +837,22 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		lessonUnit: pinnedLesson,
 		dayOfYear: dayOfYearOf(key),
 		scenes: purposeScenes(goal.purposes ?? []),
-		weak: weakSpotList(p.weak).map((w) => w.unit),
-		mixups: mixupList(p.mixups)
-			.filter((m) => m.status === "active")
-			.map((m) => m.words),
+		weak: weakSpotList(record.weak).map((weakSpot) => weakSpot.unit),
+		mixups: mixupList(record.mixups)
+			.filter((mixup) => mixup.status === "active")
+			.map((mixup) => mixup.words),
 		worse: slippingUnits(),
 		personal: personalPlanEntry(now) ?? undefined,
-		// A timed re-read needs an episode read on an earlier day.
-		reread: storyStore.reads().some((r) => r.day < key),
+		reread: storyReadsSnapshot.entries.some((entry) => entry.day < key),
 		watch: pendingWatch(key),
 		story: planStoryTitle(key),
-		carried: carried.map((c) => ({ id: c.id, from: c.from })),
+		carried: carried.map((item) => ({ id: item.id, from: item.from })),
 		...(initialRamp.view ? { ramp: { day: initialRamp.view.day, minutes: initialRamp.view.todayMinutes } } : {}),
 	});
 	const todayPlanDone = plan.total > 0 && plan.done >= plan.total;
 	const resolvedRamp = rampEligible
 		? resolveReturnRamp({
-				stored: p.returnRamp,
+				stored: record.returnRamp,
 				activeDays: active,
 				today: key,
 				goalMinutes: goal.minutesPerDay,
@@ -791,86 +860,108 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 				todayPlanDone,
 				clearedCarryOver,
 			})
-		: { nextRecord: p.returnRamp, view: null };
-	const snapshot = plan.tasks.map((t) => ({ id: t.id, title: t.title, done: t.done }));
-	const todayRecord = (p.days[key] ??= { xp: 0, lessons: 0, reps: 0, reviews: 0 });
-	let dirty = false;
-	if (JSON.stringify(p.returnRamp) !== JSON.stringify(resolvedRamp.nextRecord)) {
-		if (resolvedRamp.nextRecord === undefined) delete p.returnRamp;
-		else p.returnRamp = resolvedRamp.nextRecord;
-		dirty = true;
+		: { nextRecord: record.returnRamp, view: null };
+	if (JSON.stringify(record.returnRamp) !== JSON.stringify(resolvedRamp.nextRecord)) {
+		const mutable = ensureMutable();
+		if (resolvedRamp.nextRecord === undefined) delete mutable.returnRamp;
+		else mutable.returnRamp = resolvedRamp.nextRecord;
 	}
-	if (JSON.stringify(todayRecord.planned) !== JSON.stringify(snapshot)) {
-		todayRecord.planned = snapshot;
-		dirty = true;
+	const snapshot = plan.tasks.map((task) => ({ id: task.id, title: task.title, done: task.done }));
+	if (JSON.stringify(todayEntry?.planned) !== JSON.stringify(snapshot)) {
+		const mutable = ensureMutable();
+		const mutableToday = (mutable.days[key] ??= { xp: 0, lessons: 0, reps: 0, reviews: 0 });
+		mutableToday.planned = snapshot;
 	}
-	if (dirty) progressStore.write(p);
-	const backlog = plan.tasks.filter((t) => t.from).length;
+	const backlog = plan.tasks.filter((task) => task.from).length;
 	const recentMinutes: number[] = [];
-	for (let i = 13; i >= 0; i--)
-		recentMinutes.push(p.days[dayKey(new Date(now.getTime() - i * 86_400_000), tz)]?.minutes ?? 0);
-	// The week by strand (src/core/strands.ts): the last seven days' ledgers.
-	const balance = strandBalance(week.map((w) => p.days[w.day]).filter((x): x is DayRecord => !!x));
+	for (let offset = 13; offset >= 0; offset--) {
+		recentMinutes.push(record.days[dayKey(new Date(nowMs - offset * 86_400_000), tz)]?.minutes ?? 0);
+	}
+	const balance = strandBalance(week.map((item) => record.days[item.day]).filter((item): item is DayRecord => !!item));
 	const stageIds = new Set(
-		STAGES.filter((s) => CEFR_ORDER.indexOf(s.level) <= CEFR_ORDER.indexOf(goal.level)).map((s) => s.id),
+		STAGES.filter((stage) => CEFR_ORDER.indexOf(stage.level) <= CEFR_ORDER.indexOf(goal.level)).map(
+			(stage) => stage.id,
+		),
 	);
-	const toTarget = curriculum.chapters.filter((c) => stageIds.has(c.stage));
-	const wordsNow = Object.values(reviewStore.readCards()).filter((c) => !c.suspended).length;
-	// The day's snapshots (src/core/trajectory.ts). Every recorder that moves
-	// them (a lesson, a tutor session, a placement) returns this summary, so
-	// the day's last value is written as it changes.
+	const toTarget = curriculum.chapters.filter((chapter) => stageIds.has(chapter.stage));
+	let wordsNow = 0;
+	for (const card of cardsSnapshot.list) {
+		if (!card.suspended) wordsNow += 1;
+	}
 	const hoursNow = Math.round(hoursDone(curriculum) * 100) / 100;
-	const unitsNow = curriculum.chapters.reduce((n, c) => n + c.doneCount, 0);
-	if (todayRecord.hoursDone !== hoursNow || todayRecord.unitsDone !== unitsNow || todayRecord.words !== wordsNow) {
-		todayRecord.hoursDone = hoursNow;
-		todayRecord.unitsDone = unitsNow;
-		todayRecord.words = wordsNow;
-		progressStore.write(p);
+	const unitsNow = curriculum.chapters.reduce((count, chapter) => count + chapter.doneCount, 0);
+	const currentToday = record.days[key];
+	if (
+		currentToday?.hoursDone !== hoursNow ||
+		currentToday?.unitsDone !== unitsNow ||
+		currentToday?.words !== wordsNow
+	) {
+		const mutable = ensureMutable();
+		const mutableToday = (mutable.days[key] ??= { xp: 0, lessons: 0, reps: 0, reviews: 0 });
+		mutableToday.hoursDone = hoursNow;
+		mutableToday.unitsDone = unitsNow;
+		mutableToday.words = wordsNow;
 	}
 	const trajectoryDays: TrajectoryDay[] = [];
-	for (let i = TRAJECTORY_DAYS - 1; i >= 0; i--) {
-		const day = dayKey(new Date(now.getTime() - i * 86_400_000), tz);
-		const r = p.days[day];
+	for (let offset = TRAJECTORY_DAYS - 1; offset >= 0; offset--) {
+		const dayValue = dayKey(new Date(nowMs - offset * 86_400_000), tz);
+		const dayRecord = record.days[dayValue];
 		trajectoryDays.push({
-			day,
-			minutes: r?.minutes ?? 0,
-			lessons: Object.values(r?.units ?? {}).reduce((a, b) => a + b, 0),
-			hours: r?.hoursDone ?? null,
-			units: r?.unitsDone ?? null,
-			words: r?.words ?? null,
-			...((r?.minutesBy?.placement ?? 0) > 0 ? { placed: true } : {}),
+			day: dayValue,
+			minutes: dayRecord?.minutes ?? 0,
+			lessons: Object.values(dayRecord?.units ?? {}).reduce((left, right) => left + right, 0),
+			hours: dayRecord?.hoursDone ?? null,
+			units: dayRecord?.unitsDone ?? null,
+			words: dayRecord?.words ?? null,
+			...((dayRecord?.minutesBy?.placement ?? 0) > 0 ? { placed: true } : {}),
 		});
 	}
 	let loggedRecent = 0;
-	for (let i = 0; i < RECENT_DAYS; i++)
-		loggedRecent += p.days[dayKey(new Date(now.getTime() - i * 86_400_000), tz)]?.minutes ?? 0;
+	for (let offset = 0; offset < RECENT_DAYS; offset++) {
+		loggedRecent += record.days[dayKey(new Date(nowMs - offset * 86_400_000), tz)]?.minutes ?? 0;
+	}
 	const streak = streakOf(active, key, Math.max(0, DAYS_IN_WEEK - (goal.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK)));
-	// The stamp book: judge every stamp on today's evidence and write down
-	// the ones earned since the last look (a review session or a story earns
-	// stamps too, not only a lesson).
-	const { evidence, log } = stampEvidence(p, curriculum, balance, streak.days, active);
-	const timed = Object.values(p.days).filter((d) => (d.minutes ?? 0) > 0);
-	const timedMinutes = timed.reduce((n, d) => n + (d.minutes ?? 0), 0);
+	const { evidence, log } = stampEvidence(record, curriculum, balance, streak.days, active);
+	const timed = Object.values(record.days).filter((dayRecord) => (dayRecord.minutes ?? 0) > 0);
+	const timedMinutes = timed.reduce((count, dayRecord) => count + (dayRecord.minutes ?? 0), 0);
 	const xpPerHour =
-		timedMinutes >= 60 ? Math.round((timed.reduce((n, d) => n + (d.xp ?? 0), 0) / timedMinutes) * 60) : null;
-	const stamps = syncStamps(p, curriculum, evidence, key);
-	if (stamps.minted.length) progressStore.write(p);
-	return {
-		xp: p.xp,
-		level: xpLevel(p.xp),
-		todayXp: p.days[key]?.xp ?? 0,
+		timedMinutes >= 60
+			? Math.round((timed.reduce((count, dayRecord) => count + (dayRecord.xp ?? 0), 0) / timedMinutes) * 60)
+			: null;
+	const stamps = syncStamps(
+		mutated ? record : { ...record, stamps: record.stamps ? { ...record.stamps } : undefined },
+		curriculum,
+		evidence,
+		key,
+	);
+	if (stamps.minted.length) {
+		const mutable = ensureMutable();
+		mutable.stamps = {
+			...(mutable.stamps ?? {}),
+			...Object.fromEntries(stamps.minted.map((stampItem) => [stampItem.id, key])),
+		};
+	}
+	if (mutated) progressStore.write(record);
+	const summary: ProgressSummary = {
+		xp: record.xp,
+		level: xpLevel(record.xp),
+		todayXp: record.days[key]?.xp ?? 0,
 		dailyGoal: xpForPlan(goal.minutesPerDay, xpPerHour),
 		xpPerHour,
 		streak,
 		week,
 		units,
 		next,
-		bestBlitz: p.bestBlitz ?? 0,
+		bestBlitz: record.bestBlitz ?? 0,
 		review,
 		curriculum,
 		plan,
 		returnRamp: resolvedRamp.view,
-		afterPlan: afterPlan({ video: unwatchedVideo(), listensToday: d?.listens ?? 0, listenMinutes: LISTEN_MINUTES }),
+		afterPlan: afterPlan({
+			video: unwatchedVideo(),
+			listensToday: todayEntry?.listens ?? 0,
+			listenMinutes: LISTEN_MINUTES,
+		}),
 		goal,
 		projection: projection(curriculum, {
 			target: goal.level,
@@ -885,14 +976,14 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 			hoursDone: hoursNow,
 			hoursTarget: GUIDED_HOURS[goal.level],
 			unitsDone: unitsNow,
-			unitsTotal: toTarget.reduce((n, c) => n + c.total, 0),
+			unitsTotal: toTarget.reduce((count, chapter) => count + chapter.total, 0),
 			wordsNow,
 			goalMinutes: goal.minutesPerDay,
 			goalDays: goal.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK,
 		},
-		weakSpots: weakSpotList(p.weak),
-		mixups: mixupList(p.mixups),
-		exams: examSummaries(p.exams),
+		weakSpots: weakSpotList(record.weak),
+		mixups: mixupList(record.mixups),
+		exams: examSummaries(record.exams),
 		pace: {
 			goalMinutes: goal.minutesPerDay,
 			plannedMinutes: plan.minutes,
@@ -901,11 +992,21 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 			dailyAverage: Math.round(loggedRecent / RECENT_DAYS),
 		},
 		backlog,
-		todayMinutes: Math.round(p.days[key]?.minutes ?? 0),
+		todayMinutes: Math.round(record.days[key]?.minutes ?? 0),
 		wordsKnown: log.wordsKnown,
 		stamps: stamps.report,
 		log,
 	};
+	if (!mutated) {
+		let nextDueBoundaryMs = nowMs + 60_000;
+		for (const card of cardsSnapshot.list) {
+			if (card.suspended || card.state === "new") continue;
+			const dueAt = Date.parse(card.due);
+			if (dueAt > nowMs && dueAt < nextDueBoundaryMs) nextDueBoundaryMs = dueAt;
+		}
+		progressSummaryCache.set(cacheKey, { stamp, validUntilMs: nextDueBoundaryMs, summary });
+	}
+	return summary;
 }
 
 export function dismissReturnRamp(tz?: number, now = new Date()): ProgressSummary {

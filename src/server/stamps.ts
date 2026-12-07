@@ -52,28 +52,29 @@ export function stampEvidence(
 ): { evidence: StampEvidence; log: TrailLog } {
 	const days = Object.values(p.days);
 	const sum = (pick: (d: (typeof days)[number]) => number | undefined) => days.reduce((n, d) => n + (pick(d) ?? 0), 0);
-	let cards: Array<{
+	let cards: readonly {
 		state: "new" | "learning" | "review";
 		reps?: number;
 		lapses?: number;
 		memory?: { stability?: number };
 		suspended?: boolean;
-	}> = [];
+	}[] = [];
 	try {
-		cards = Object.values(reviewStore.readCards()).filter((c) => !c.suspended);
+		cards = reviewStore.readCardsSnapshot().list;
 	} catch {
 		cards = [];
 	}
 	let wordsKnown = 0;
 	let comebacks = 0;
-	for (const c of cards) {
-		if (classifyWordState(c) !== "mastered") continue;
-		wordsKnown++;
-		if ((c.lapses ?? 0) > 0) comebacks++;
+	for (const card of cards) {
+		if (card.suspended) continue;
+		if (classifyWordState(card) !== "mastered") continue;
+		wordsKnown += 1;
+		if ((card.lapses ?? 0) > 0) comebacks += 1;
 	}
 	let storiesRead = 0;
 	try {
-		storiesRead = storyStore.reads().length;
+		storiesRead = storyStore.readsSnapshot().entries.length;
 	} catch {
 		storiesRead = 0;
 	}

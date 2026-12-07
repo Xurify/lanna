@@ -37,12 +37,12 @@ import { sceneFor } from "./speak.ts";
 import { analyseTalk, speakingReports, talkLevel, type TalkOutcome } from "./speaking-analysis.ts";
 
 const PHONIC_TOKEN_URL = "https://api.phonic.ai/v1/auth/session_token";
-const PHONIC_SOCKET = "wss://api.phonic.ai/v1/sts/ws";
+export const PHONIC_SOCKET = "wss://api.phonic.ai/v1/sts/ws";
 const PHONIC_TTL_SEC = 600;
 // GA Realtime API: the server mints the client secret, the browser posts its
 // SDP offer to this URL with it (developers.openai.com/api/docs/guides/realtime-webrtc).
 const OPENAI_SECRETS_URL = "https://api.openai.com/v1/realtime/client_secrets";
-const OPENAI_CALLS_URL = "https://api.openai.com/v1/realtime/calls";
+export const OPENAI_CALLS_URL = "https://api.openai.com/v1/realtime/calls";
 const OPENAI_MODEL = "gpt-realtime-2.1";
 const OPENAI_TRANSCRIBE = "gpt-4o-transcribe";
 const OPENAI_VOICE = "marin";

@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { activeProfile, PATHS } from "../../config.ts";
+import { clearAllFileCaches } from "../store/file-cache.ts";
 
 export const BACKUPS_DIR = path.join(PATHS.base, "backups");
 
@@ -34,5 +35,6 @@ export function resetProfileData(now = new Date()): ResetOutcome {
 	fs.mkdirSync(BACKUPS_DIR, { recursive: true });
 	if (fs.existsSync(PATHS.data)) fs.renameSync(PATHS.data, backup);
 	fs.mkdirSync(PATHS.data, { recursive: true });
+	clearAllFileCaches();
 	return { profile: activeProfile(), backup };
 }

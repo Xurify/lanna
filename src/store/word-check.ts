@@ -3,6 +3,13 @@ import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { StoryUsage } from "../core/reading.ts";
 import type { EstimateRange, WordCheckMarker, WordCheckVerdict } from "../core/word-estimate.ts";
+import {
+	appendJsonlCached,
+	invalidateFileCache,
+	readJsonCached,
+	readJsonlCached,
+	writeJsonAtomicCached,
+} from "./file-cache.ts";
 
 export interface WordCheckAnswerRecord {
 	at: string;
@@ -67,81 +74,72 @@ const OPEN = () => path.join(DIR(), "open.json");
 const HISTORY = () => path.join(DIR(), "history.json");
 const JUDGEMENTS = () => path.join(DIR(), "judgements.json");
 
-function readJson<T>(file: string, fallback: T): T {
-	try {
-		return JSON.parse(fs.readFileSync(file, "utf-8")) as T;
-	} catch {
-		return fallback;
-	}
-}
-
-function writeJsonAtomic(file: string, value: unknown): void {
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	const tmp = `${file}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(value, null, "\t"), "utf-8");
-	fs.renameSync(tmp, file);
-}
-
-function readLines<T>(file: string): T[] {
-	let text: string;
-	try {
-		text = fs.readFileSync(file, "utf-8");
-	} catch {
-		return [];
-	}
-	return text
-		.split("\n")
-		.filter(Boolean)
-		.flatMap((line) => {
-			try {
-				return [JSON.parse(line) as T];
-			} catch {
-				return [];
-			}
-		});
-}
-
-function appendLine(file: string, value: unknown): void {
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	fs.appendFileSync(file, `${JSON.stringify(value)}\n`, "utf-8");
-}
-
 export const wordCheckStore = {
+	answersSnapshot(): { entries: readonly WordCheckAnswerRecord[]; generation: number } {
+		const result = readJsonlCached<WordCheckAnswerRecord>(ANSWERS());
+		return { entries: result.entries, generation: result.generation };
+	},
 	answers(): WordCheckAnswerRecord[] {
-		return readLines<WordCheckAnswerRecord>(ANSWERS());
+		return [...this.answersSnapshot().entries];
 	},
 	appendAnswer(answer: WordCheckAnswerRecord): void {
-		appendLine(ANSWERS(), answer);
+		appendJsonlCached(ANSWERS(), answer);
+	},
+	sessionsSnapshot(): { entries: readonly WordCheckSessionRecord[]; generation: number } {
+		const result = readJsonlCached<WordCheckSessionRecord>(SESSIONS());
+		return { entries: result.entries, generation: result.generation };
 	},
 	sessions(): WordCheckSessionRecord[] {
-		return readLines<WordCheckSessionRecord>(SESSIONS());
+		return [...this.sessionsSnapshot().entries];
 	},
 	appendSession(session: WordCheckSessionRecord): void {
-		appendLine(SESSIONS(), session);
+		appendJsonlCached(SESSIONS(), session);
 	},
 	open(): OpenWordCheck | null {
-		return readJson<OpenWordCheck | null>(OPEN(), null);
+		const cached = readJsonCached<OpenWordCheck | null>(
+			OPEN(),
+			(raw) => JSON.parse(raw) as OpenWordCheck,
+			() => null,
+		).value;
+		return cached ? structuredClone(cached) : null;
 	},
 	putOpen(check: OpenWordCheck): void {
-		writeJsonAtomic(OPEN(), check);
+		writeJsonAtomicCached(OPEN(), JSON.stringify(check, null, "\t"), structuredClone(check));
 	},
 	closeOpen(): void {
-		fs.rmSync(OPEN(), { force: true });
+		const file = OPEN();
+		fs.rmSync(file, { force: true });
+		invalidateFileCache(file);
+	},
+	historySnapshot(): { days: Readonly<Record<string, EstimateDay>>; generation: number } {
+		const result = readJsonCached<HistoryFile>(
+			HISTORY(),
+			(raw) => JSON.parse(raw) as HistoryFile,
+			() => ({ days: {} }),
+		);
+		return { days: result.value.days ?? {}, generation: result.generation };
 	},
 	history(): Record<string, EstimateDay> {
-		return readJson<HistoryFile>(HISTORY(), { days: {} }).days ?? {};
+		return structuredClone(this.historySnapshot().days);
 	},
 	putDay(day: string, snapshot: EstimateDay): void {
 		const days = wordCheckStore.history();
 		const before = days[day];
 		if (before && JSON.stringify(before) === JSON.stringify(snapshot)) return;
-		writeJsonAtomic(HISTORY(), { days: { ...days, [day]: snapshot } });
+		const next: HistoryFile = { days: { ...days, [day]: snapshot } };
+		writeJsonAtomicCached(HISTORY(), JSON.stringify(next, null, "\t"), structuredClone(next));
 	},
 	judgements(): Record<string, MeaningJudgementRecord> {
-		return readJson<Record<string, MeaningJudgementRecord>>(JUDGEMENTS(), {});
+		const cached = readJsonCached<Record<string, MeaningJudgementRecord>>(
+			JUDGEMENTS(),
+			(raw) => JSON.parse(raw) as Record<string, MeaningJudgementRecord>,
+			() => ({}),
+		).value;
+		return structuredClone(cached);
 	},
 	putJudgement(key: string, judgement: MeaningJudgementRecord): void {
-		writeJsonAtomic(JUDGEMENTS(), { ...wordCheckStore.judgements(), [key]: judgement });
+		const next = { ...wordCheckStore.judgements(), [key]: judgement };
+		writeJsonAtomicCached(JUDGEMENTS(), JSON.stringify(next, null, "\t"), structuredClone(next));
 	},
 };
 
@@ -150,10 +148,14 @@ type MeasuredVocabulary = { size: number; at: string; reliable: boolean };
 export function latestMeasuredVocabulary(
 	fromLevelCheck: MeasuredVocabulary | undefined,
 ): MeasuredVocabulary | undefined {
-	const lastCheck = wordCheckStore
-		.sessions()
-		.filter((s) => s.measured)
-		.at(-1);
+	const sessions = wordCheckStore.sessionsSnapshot().entries;
+	let lastCheck: WordCheckSessionRecord | undefined;
+	for (let index = sessions.length - 1; index >= 0; index--) {
+		if (sessions[index]!.measured) {
+			lastCheck = sessions[index];
+			break;
+		}
+	}
 	if (!lastCheck) return fromLevelCheck;
 	if (fromLevelCheck && fromLevelCheck.at > lastCheck.endedAt) return fromLevelCheck;
 	return { size: lastCheck.after.total, at: lastCheck.endedAt, reliable: true };

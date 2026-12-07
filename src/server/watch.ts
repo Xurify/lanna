@@ -23,7 +23,6 @@ import { promisify } from "node:util";
 import { activeProfile, curriculumFile, PATHS, shownProfiles } from "../../config.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
 import type { Usage } from "@earendil-works/pi-ai";
 import { processWide } from "../core/process-wide.ts";
 import { captionLanguageName, type LanguageInfo } from "../core/language.ts";
@@ -98,15 +97,8 @@ import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { completeLadderRung } from "./target-ladder.ts";
 import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
 import { coverageKind } from "../core/watch.ts";
-import {
-	commonness,
-	glossSentence,
-	knownWords,
-	questionLine,
-	storyEngine,
-	storyNames,
-	type KnownWords,
-} from "./reading.ts";
+import { commonness, glossSentence, knownWords, questionLine, storyNames, type KnownWords } from "./reading.ts";
+import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 import { enqueueWords } from "./review.ts";
 import { describeModelError, rethrowModelError } from "./model-error.ts";
 import { failTask, finishTask, startTask, updateTask } from "./tasks.ts";
@@ -1163,6 +1155,7 @@ function stepOf(u: Usage): StoryUsage["steps"][number] {
 }
 
 async function ask(engine: PiEngine, system: string, prompt: string, usage: StoryUsage): Promise<string> {
+	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
 	const { text } = await runSubagent([], {
 		role: "researcher",
 		engine,
@@ -1512,7 +1505,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		let engine = opts.engine;
 		let model = opts.model;
 		if (!engine) {
-			const resolved = storyEngine();
+			const resolved = await loadStoryEngine();
 			if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
 			engine = resolved.engine;
 			model ??= resolved.model;
@@ -1704,13 +1697,14 @@ export function translateVideo(
 	if (existing) return existing;
 	let engine = opts.engine;
 	let model = opts.model;
-	if (!engine) {
-		const resolved = storyEngine();
-		if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
-		engine = resolved.engine;
-		model ??= resolved.model;
-	}
+	if (!engine && !hasStoryModel()) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const job = (async () => {
+		if (!engine) {
+			const resolved = await loadStoryEngine();
+			if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
+			engine = resolved.engine;
+			model ??= resolved.model;
+		}
 		const task = startTask({
 			id: taskIdOf(id),
 			kind: "video",
@@ -1854,22 +1848,38 @@ export function currentVideo(id: string): VideoRecord | null {
 }
 
 export function videoLibrary(): VideoLibraryEntry[] {
-	for (const e of videoStore.list()) {
-		if (e.measure === MEASURE_VERSION || e.estimated) continue;
-		const rec = videoStore.get(e.id);
-		if (rec) remeasureVideo(rec);
+	let list = videoStore.listSnapshot().entries;
+	let remeasured = false;
+	for (const entry of list) {
+		if (entry.measure === MEASURE_VERSION || entry.estimated) continue;
+		const record = videoStore.get(entry.id);
+		if (record) {
+			remeasureVideo(record);
+			remeasured = true;
+		}
 	}
-	const watches = videoStore.watches();
-	const scans = discoverStore.scans();
+	if (remeasured) list = videoStore.listSnapshot().entries;
+	const watches = videoStore.watchesSnapshot().entries;
+	const watchesByVideo = new Map<string, { count: number; last: WatchLogEntry }>();
+	for (const watch of watches) {
+		const existing = watchesByVideo.get(watch.videoId);
+		if (existing) {
+			existing.count += 1;
+			existing.last = watch;
+		} else {
+			watchesByVideo.set(watch.videoId, { count: 1, last: watch });
+		}
+	}
+	const scans = discoverStore.scansSnapshot();
 	const creators = discoverStore.creators().creators;
-	return videoStore.list().map((v) => {
-		const mine = watches.filter((w) => w.videoId === v.id);
-		const last = mine[mine.length - 1];
-		const channelId = channelIdOf(v, scans, creators);
+	return list.map((video) => {
+		const stats = watchesByVideo.get(video.id);
+		const last = stats?.last;
+		const channelId = channelIdOf(video, scans, creators);
 		return {
-			...v,
+			...video,
 			...(channelId ? { channelId } : {}),
-			watches: mine.length,
+			watches: stats?.count ?? 0,
 			...(last
 				? {
 						lastWatchedAt: last.at,
@@ -1887,13 +1897,13 @@ export function watchState(tz?: number, now = new Date()): WatchState {
 	const today = dayKey(now, tz);
 	return {
 		library: videoLibrary(),
-		canPrepare: storyEngine() !== null,
-		translateInto: translationLanguage(progressStore.read().goal, code()),
+		canPrepare: hasStoryModel(),
+		translateInto: translationLanguage(progressStore.readSnapshot().record.goal, code()),
 		canTranscribe: canTranscribeAudioNow(),
 		preparing: [...stages.entries()]
-			.filter(([, s]) => s.stage !== "done" && s.stage !== "error")
-			.map(([id, s]) => ({ id, stage: s.stage })),
-		watchedToday: videoStore.watches().filter((w) => w.day === today).length,
+			.filter(([, stageState]) => stageState.stage !== "done" && stageState.stage !== "error")
+			.map(([id, stageState]) => ({ id, stage: stageState.stage })),
+		watchedToday: videoStore.watchesSnapshot().entries.filter((watch) => watch.day === today).length,
 	};
 }
 
@@ -2122,7 +2132,7 @@ export async function checkSentence(
 	const earlier = videoStore.sentences().filter((s) => s.videoId === video.id && s.lemma === lemma);
 	const same = earlier.find((s) => s.sentence === sentence);
 	if (same) return { ok: same.ok, corrected: same.corrected, why: same.why, cached: true, xp: 0 };
-	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : storyEngine();
+	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : await loadStoryEngine();
 	if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const gloss =
 		video.preTeach.find((w) => w.lemma === lemma)?.gloss ??

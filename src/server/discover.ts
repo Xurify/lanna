@@ -24,7 +24,6 @@ import { createHash } from "node:crypto";
 import { activeProfile } from "../../config.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
 import type { Usage } from "@earendil-works/pi-ai";
 import {
 	agoToIso,
@@ -63,7 +62,8 @@ import { discoverStore, type YouTubeSignals } from "../store/discover.ts";
 import { knownWordStore } from "../store/known-words.ts";
 import { videoStore } from "../store/videos.ts";
 import { activeLanguage } from "./active-language.ts";
-import { knownWords, storyEngine, type KnownWords } from "./reading.ts";
+import { knownWords, type KnownWords } from "./reading.ts";
+import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 import {
 	extractJsonAfter,
 	fetchTrack,
@@ -659,10 +659,11 @@ async function interestSearches(
 	const kept = discoverStore.searches();
 	if (kept && !opts.force && kept.key === key && now.getTime() - Date.parse(kept.at) < SEARCHES_AFTER_MS)
 		return kept.queries;
-	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : storyEngine();
+	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : await loadStoryEngine();
 	if (!resolved) return kept?.queries ?? [];
 	const usage: StoryUsage = { model: resolved.model, steps: [] };
 	const prompt = `Write ${SEARCH_COUNT} searches.\n\nWhat they watch and follow:\n${lines.map((l) => `- ${l}`).join("\n")}`;
+	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
 	const { text } = await runSubagent([], {
 		role: "researcher",
 		engine: resolved.engine,
@@ -1018,7 +1019,7 @@ export function picks(now = new Date()): PickedVideo[] {
  *  background (one or two cheap requests), so Today's Watch task has one.
  *  Only a pick the learner can follow (88% known or more). */
 export function keepOneReady(): string | null {
-	if (!discoverStore.creators().keepReady || !storyEngine()) return null;
+	if (!discoverStore.creators().keepReady || !hasStoryModel()) return null;
 	const watched = new Set(videoStore.watches().map((w) => w.videoId));
 	if (videoStore.list().some((v) => !watched.has(v.id)) || watchState().preparing.length > 0) return null;
 	const top = picks().find(
@@ -1081,7 +1082,7 @@ export function discoverState(now = new Date()): DiscoverStateView {
 		},
 		...(yt.account && (yt.account.name || yt.account.photo) ? { youtubeAccount: yt.account } : {}),
 		searches: discoverStore.searches()?.queries ?? [],
-		canSearch: storyEngine() !== null,
+		canSearch: hasStoryModel(),
 		checked: scans.length,
 		offered: all.length,
 	};

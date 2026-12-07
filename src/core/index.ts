@@ -94,6 +94,7 @@ export * from "./curriculum.ts";
 export * from "./return-ramp.ts";
 export * from "./carry-over.ts";
 export * from "./chapter-stories.ts";
+export * from "./clip-trim.ts";
 export * from "./color-words.ts";
 export * from "./word-pictures.ts";
 export * from "./word-card.ts";

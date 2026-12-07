@@ -1624,10 +1624,8 @@ export function buildItem(c: Candidate, kind: ItemKind, pool: readonly string[],
 	}
 	const person = vocabulary ? undefined : unstatedPerson(exampleText(ex), form);
 	if (person) item.person = person;
-	const alts = [
-		...knownVariants(answer),
-		...(info.match ? sameCellForms(c.entry, answer, activeCourse()?.tag ?? "sk-SK") : []),
-	];
+	const tag = activeCourse()?.tag ?? "sk-SK";
+	const alts = [...knownVariants(answer, tag), ...(info.match ? sameCellForms(c.entry, answer, tag) : [])];
 	if (alts.length > 0) item.alternatives = alts;
 	const trigger = vocabulary ? undefined : triggerOf(exampleText(ex), at, c.unit);
 	if (trigger) item.trigger = trigger;

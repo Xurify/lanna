@@ -43,6 +43,9 @@ export * from "./tasks.ts";
 export * from "./model-error.ts";
 export * from "./model-catalog.ts";
 export { subscriptionsResponse } from "./subscriptions.ts";
+export { subscriptionCredentials } from "./subscription-credentials-init.ts";
+export { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
+export { storyEngine } from "./story-engine-sync.ts";
 export { sessionCost } from "./pricing.ts";
 // Lanna: language profiles + curriculum seeding, speech synthesis,
 // spaced review, and the lexicon lookup the review page and tutor share.

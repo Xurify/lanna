@@ -28,12 +28,25 @@ const VARIANTS_BY_TAG: Record<string, readonly (readonly string[])[]> = {
 	sk: SLOVAK_VARIANTS,
 };
 
+/** Words that can always stand in for the key, but not the other way round:
+ *  "aga" also works as a particle ("Mina aga lähen koju"), where "kuid" and "ent" cannot. */
+const ESTONIAN_STAND_INS: Readonly<Record<string, readonly string[]>> = {
+	kuid: ["aga", "ent"],
+	ent: ["aga", "kuid"],
+};
+
+const STAND_INS_BY_TAG: Record<string, Readonly<Record<string, readonly string[]>>> = {
+	"et-EE": ESTONIAN_STAND_INS,
+	et: ESTONIAN_STAND_INS,
+};
+
 /** Get accepted variants for a given word and language tag. */
 export function knownVariants(word: string, tag = "sk-SK"): string[] {
 	const n = normalizeAnswer(word, tag);
 	if (!n) return [];
 	const sets = VARIANTS_BY_TAG[tag] ?? VARIANTS_BY_TAG[tag.slice(0, 2)] ?? [];
-	const results: string[] = [];
+	const standIns = STAND_INS_BY_TAG[tag] ?? STAND_INS_BY_TAG[tag.slice(0, 2)] ?? {};
+	const results: string[] = [...(standIns[n] ?? [])];
 	for (const set of sets) {
 		const matches = set.some((member) => normalizeAnswer(member, tag) === n);
 		if (matches) {
