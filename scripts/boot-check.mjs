@@ -143,8 +143,16 @@ async function probeServer(base) {
 	}
 }
 
+function assetExists(dir, asset) {
+	const fullPath = path.join(dir, asset);
+	return (
+		fs.existsSync(fullPath) ||
+		(asset.endsWith(".json") && (fs.existsSync(`${fullPath}.br`) || fs.existsSync(`${fullPath}.gz`)))
+	);
+}
+
 function checkImage(dir) {
-	for (const asset of REQUIRED_ASSETS) check(`present: ${asset}`, fs.existsSync(path.join(dir, asset)));
+	for (const asset of REQUIRED_ASSETS) check(`present: ${asset}`, assetExists(dir, asset));
 	const leaked = fs.readdirSync(dir).filter((name) => FORBIDDEN_FILES.some((pattern) => pattern.test(name)));
 	check("no data, keys or env files in the image", leaked.length === 0, leaked.join(", "));
 	check(
