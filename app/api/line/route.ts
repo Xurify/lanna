@@ -6,18 +6,17 @@
  * on the page counts as listening minutes.
  */
 
-import { BODY_LIMITS, bodyTooLarge, lineState, recordLine } from "@/src/server";
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { lineState, recordLine } from "@/src/server/line";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json(lineState());
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		phase?: unknown;
 		itemId?: unknown;
 		typed?: unknown;
@@ -39,4 +38,4 @@ export async function POST(req: Request) {
 	const out = recordLine({ phase: body.phase, itemId: body.itemId.slice(0, 120), typed, plays, activeMs });
 	if (!out.ok) return Response.json({ message: out.message }, { status: out.status });
 	return Response.json({ record: out.record, score: out.score, state: lineState() });
-}
+});

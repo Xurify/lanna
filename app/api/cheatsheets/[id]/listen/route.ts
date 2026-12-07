@@ -1,13 +1,7 @@
-import {
-	BODY_LIMITS,
-	bodyTooLarge,
-	cheatsheetStore,
-	recordOnce,
-	recordSheetListen,
-	sessionClientId,
-	sheetListenFor,
-	type SheetListenRep,
-} from "@/src/server";
+import { apiRoute, readJsonBody, tzOffset } from "@/src/server/api-route";
+import { cheatsheetStore } from "@/src/server/route-stores";
+import { recordOnce, sessionClientId } from "@/src/server/session-acks";
+import { recordSheetListen, sheetListenFor, type SheetListenRep } from "@/src/server/sheet-listen";
 
 export const dynamic = "force-dynamic";
 
@@ -15,20 +9,18 @@ const NOT_FOUND = () => Response.json({ message: "This cheatsheet is not here." 
 
 const sectionOf = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 80) : undefined);
 
-export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const GET = apiRoute(async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
 	const { id } = await ctx.params;
 	const sheet = cheatsheetStore.get(id);
 	if (!sheet) return NOT_FOUND();
 	return Response.json(sheetListenFor(sheet, { section: sectionOf(new URL(req.url).searchParams.get("section")) }));
-}
+});
 
-export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
+export const POST = apiRoute(async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
 	const { id } = await ctx.params;
 	const sheet = cheatsheetStore.get(id);
 	if (!sheet) return NOT_FOUND();
-	const body = (await req.json().catch(() => null)) as {
+	const body = (await readJsonBody(req)) as {
 		reps?: unknown;
 		section?: unknown;
 		ms?: unknown;
@@ -56,8 +48,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 				section: sectionOf(body.section),
 				ms: num(body.ms),
 				activeMs: num(body.activeMs),
-				tz: Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined,
+				tz: tzOffset(tz),
 			}),
 		),
 	);
-}
+});

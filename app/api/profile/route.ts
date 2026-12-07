@@ -1,24 +1,17 @@
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { shownProfiles, type LanguageProfile } from "@/config";
+import { profileStatus, selectProfile } from "@/src/server/language";
+import { secureRequest } from "@/src/server/remote-access";
 import { deviceLanguageCookie } from "@/src/core";
-import {
-	BODY_LIMITS,
-	bodyTooLarge,
-	profileStatus,
-	secureRequest,
-	selectProfile,
-	shownProfiles,
-	type LanguageProfile,
-} from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json(profileStatus());
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { active?: unknown } | null;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as { active?: unknown } | null;
 	if (typeof body?.active !== "string" || !shownProfiles().includes(body.active)) {
 		return Response.json({ message: "active must be a language in the list" }, { status: 400 });
 	}
@@ -26,4 +19,4 @@ export async function POST(req: Request) {
 	return Response.json(status, {
 		headers: { "set-cookie": deviceLanguageCookie(status.active, secureRequest(req.url, req.headers)) },
 	});
-}
+});

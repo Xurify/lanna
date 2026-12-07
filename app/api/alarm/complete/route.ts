@@ -1,5 +1,6 @@
+import { apiRoute, readJsonBody, tzOffset } from "@/src/server/api-route";
+import { completeAlarmDrill } from "@/src/server/alarm";
 import type { AnswerVerdict } from "@/src/core";
-import { BODY_LIMITS, bodyTooLarge, completeAlarmDrill } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +16,8 @@ function boundedNumber(value: unknown, max = 3_600_000): number | undefined {
 		: undefined;
 }
 
-export async function POST(request: Request) {
-	const oversized = bodyTooLarge(request, BODY_LIMITS.json);
-	if (oversized) return oversized;
-
-	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+export const POST = apiRoute(async function POST(request: Request) {
+	const body = (await readJsonBody(request)) as Record<string, unknown> | null;
 	if (!body || !Array.isArray(body.blitzReps)) {
 		return Response.json({ message: "blitzReps array is required" }, { status: 400 });
 	}
@@ -52,8 +50,7 @@ export async function POST(request: Request) {
 		];
 	});
 
-	const timezoneOffset =
-		typeof body.tz === "number" && Number.isFinite(body.tz) && Math.abs(body.tz) <= 840 ? body.tz : undefined;
+	const timezoneOffset = tzOffset(body.tz);
 
 	const result = completeAlarmDrill({
 		languageId: boundedString(body.languageId, 40),
@@ -65,4 +62,4 @@ export async function POST(request: Request) {
 	});
 
 	return Response.json(result);
-}
+});

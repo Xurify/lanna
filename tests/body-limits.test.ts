@@ -90,7 +90,42 @@ describe("routes refuse an oversized body with 413", () => {
 	}
 });
 
-describe("every route that takes a body checks its size first", () => {
+describe("a chunked body that announces no length is counted", () => {
+	const chunked = (route: string, method: "POST" | "PUT", bytes: number) => {
+		const chunk = new Uint8Array(64 * 1024).fill(0x20);
+		let sent = 0;
+		const body = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				if (sent >= bytes) return controller.close();
+				sent += chunk.byteLength;
+				controller.enqueue(chunk);
+			},
+		});
+		return new Request(`http://localhost/api/${route}`, {
+			method,
+			headers: { "content-type": "application/json" },
+			body,
+			duplex: "half",
+		} as RequestInit);
+	};
+
+	for (const [route, method, limit] of [
+		["lesson", "POST", BODY_LIMITS.json],
+		["cheatsheets", "POST", BODY_LIMITS.cheatsheet],
+		["stt", "POST", BODY_LIMITS.recording],
+	] as const) {
+		it(`${method} /api/${route}`, async () => {
+			const handlers = (await import(`../app/api/${route}/route.ts`)) as Record<
+				string,
+				(request: Request) => Promise<Response>
+			>;
+			const response = await handlers[method]!(chunked(route, method, limit + 64 * 1024));
+			assert.equal(response.status, 413);
+		});
+	}
+});
+
+describe("every route handler goes through apiRoute", () => {
 	const root = path.join(import.meta.dirname, "..", "app", "api");
 	const routes = (dir: string): string[] =>
 		fs
@@ -102,14 +137,14 @@ describe("every route that takes a body checks its size first", () => {
 						? [path.join(dir, entry.name)]
 						: [],
 			);
-	const handled = /^export async function (POST|PUT|PATCH|DELETE)\((req|request)\b/m;
-	const own = ["access", "subscriptions"];
 
 	for (const file of routes(root)) {
 		const relative = path.relative(root, file).split(path.sep).join("/");
-		if (own.some((prefix) => relative.startsWith(`${prefix}/`) || relative === `${prefix}/route.ts`)) continue;
 		const source = fs.readFileSync(file, "utf8");
-		if (!handled.test(source)) continue;
-		it(relative, () => assert.match(source, /bodyTooLarge\(/));
+		it(relative, () => {
+			assert.doesNotMatch(source, /^export (async )?function (GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b/m);
+			assert.doesNotMatch(source, /from "@\/src\/server"/);
+			assert.match(source, /= apiRoute\(/);
+		});
 	}
 });

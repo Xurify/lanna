@@ -1,14 +1,3 @@
-import {
-	BODY_LIMITS,
-	bodyTooLarge,
-	clampChatLevel,
-	effectiveSettings,
-	getChat,
-	parseSettingsBody,
-	stores,
-	validateChatSettings,
-} from "@/src/server";
-
 /**
  * The per-chat model control (model-control wave): replace-whole settings —
  * the picker sends the complete desired object ({} clears all overrides).
@@ -25,13 +14,17 @@ import {
  * The body parsing itself is shared with the draft route
  * (src/server/settings-body.ts, default-settings wave 2026-09-18).
  */
-export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { getChat } from "@/src/server/chats";
+import { clampChatLevel, validateChatSettings } from "@/src/server/model-catalog";
+import { parseSettingsBody } from "@/src/server/settings-body";
+import { effectiveSettings, stores } from "@/src/server/stores";
+
+export const PUT = apiRoute(async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
 	if (!getChat(id)) return Response.json({ error: "Not found" }, { status: 404 });
 
-	const body = await req.json().catch(() => null);
+	const body = await readJsonBody(req);
 	const parsed = parseSettingsBody(body);
 	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
 
@@ -48,4 +41,4 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 	const settings = clampChatLevel(parsed.settings, effectiveSettings().models.strong);
 	stores.chatStore.saveSettings(id, settings);
 	return Response.json({ settings });
-}
+});

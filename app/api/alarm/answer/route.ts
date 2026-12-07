@@ -1,4 +1,5 @@
-import { answerAlarmDrillItem, BODY_LIMITS, bodyTooLarge } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
+import { answerAlarmDrillItem } from "@/src/server/alarm";
 
 export const dynamic = "force-dynamic";
 
@@ -6,11 +7,8 @@ function finiteNumber(value: unknown, min = 0, max = 3_600_000): number | undefi
 	return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max ? value : undefined;
 }
 
-export async function POST(request: Request) {
-	const oversized = bodyTooLarge(request, BODY_LIMITS.json);
-	if (oversized) return oversized;
-
-	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+export const POST = apiRoute(async function POST(request: Request) {
+	const body = (await readJsonBody(request)) as Record<string, unknown> | null;
 	if (!body || (body.source !== "review" && body.source !== "blitz") || typeof body.given !== "string") {
 		return Response.json({ message: "source and given are required" }, { status: 400 });
 	}
@@ -21,8 +19,7 @@ export async function POST(request: Request) {
 		return Response.json({ message: "expected is required for blitz items" }, { status: 400 });
 	}
 
-	const timezoneOffset =
-		typeof body.tz === "number" && Number.isFinite(body.tz) && Math.abs(body.tz) <= 840 ? body.tz : undefined;
+	const timezoneOffset = tzOffset(body.tz);
 	const alternatives = Array.isArray(body.alternatives)
 		? body.alternatives.filter((entry): entry is string => typeof entry === "string").slice(0, 8)
 		: undefined;
@@ -42,6 +39,6 @@ export async function POST(request: Request) {
 		});
 		return Response.json(outcome);
 	} catch (error) {
-		return Response.json({ message: error instanceof Error ? error.message : String(error) }, { status: 404 });
+		return Response.json({ message: publicErrorMessage(error) }, { status: 404 });
 	}
-}
+});

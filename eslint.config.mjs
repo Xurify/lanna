@@ -10,6 +10,8 @@ import importPlugin from "eslint-plugin-import";
  *
  *   components/**  →  "@/src/core"  (the pure core barrel) — ONLY
  *   app/**         →  "@/src/core" + "@/src/server" (the server barrel) — ONLY
+ *   app/api/**     →  "@/src/core" + any module under "@/src/server/" (direct,
+ *                    so each route bundles only what it uses)
  *   src/core/**    →  never imports src/agent, src/server, src/store (pure
  *                    core: adapters implement core/ports.ts, never the reverse)
  *   src/agent/**   →  never imports src/server, src/store (dependencies —
@@ -18,6 +20,39 @@ import importPlugin from "eslint-plugin-import";
  *
  * tests/ and scripts/ are internal — unrestricted.
  */
+
+const importLaw = (appServerExcept, appMessage) => [
+	"error",
+	{
+		zones: [
+			{
+				target: "./components",
+				from: "./src",
+				// NOTE: the plugin resolves `except` relative to the zone's `from` path.
+				except: ["./core/index.ts", "./core/tutor.ts"],
+				message: 'Browser shell imports ONLY the pure core barrel: `from "@/src/core"`.',
+			},
+			{
+				target: "./app",
+				from: "./src",
+				except: ["./core/index.ts", "./core/tutor.ts", appServerExcept],
+				message: appMessage,
+			},
+			{
+				target: "./src/core",
+				from: ["./src/agent", "./src/server", "./src/store"],
+				message:
+					"Pure core never imports IO layers (agent/server/store): adapters implement core/ports.ts, and the composition root (src/server/stores.ts) passes them in.",
+			},
+			{
+				target: "./src/agent",
+				from: ["./src/server", "./src/store"],
+				message:
+					"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters.",
+			},
+		],
+	},
+];
 
 export default defineConfig([
 	// electron/** — the desktop shell: plain Node, no framework, outside the
@@ -44,39 +79,19 @@ export default defineConfig([
 		},
 		rules: {
 			...nextPlugin.configs.recommended.rules,
-			"import/no-restricted-paths": [
-				"error",
-				{
-					zones: [
-						{
-							target: "./components",
-							from: "./src",
-							// NOTE: the plugin resolves `except` relative to the zone's `from` path.
-							except: ["./core/index.ts", "./core/tutor.ts"],
-							message: 'Browser shell imports ONLY the pure core barrel: `from "@/src/core"`.',
-						},
-						{
-							target: "./app",
-							from: "./src",
-							except: ["./core/index.ts", "./core/tutor.ts", "./server/index.ts"],
-							message:
-								"app/ (transport + server components) imports ONLY the barrels: `@/src/core` and `@/src/server`.",
-						},
-						{
-							target: "./src/core",
-							from: ["./src/agent", "./src/server", "./src/store"],
-							message:
-								"Pure core never imports IO layers (agent/server/store): adapters implement core/ports.ts, and the composition root (src/server/stores.ts) passes them in.",
-						},
-						{
-							target: "./src/agent",
-							from: ["./src/server", "./src/store"],
-							message:
-								"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters.",
-						},
-					],
-				},
-			],
+			"import/no-restricted-paths": importLaw(
+				"./server/index.ts",
+				"app/ (transport + server components) imports ONLY the barrels: `@/src/core` and `@/src/server`.",
+			),
+		},
+	},
+	{
+		files: ["app/api/**/*.ts"],
+		rules: {
+			"import/no-restricted-paths": importLaw(
+				"./server",
+				"app/api route handlers import `@/src/core` and modules under `@/src/server/*`, never src/store or src/agent.",
+			),
 		},
 	},
 ]);

@@ -1,8 +1,8 @@
-import { dayKey, isVideoId, type SegmentStat, type WatchMode } from "@/src/core";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOf, tzOffset } from "@/src/server/api-route";
+import { videoStore } from "@/src/server/route-stores";
+import { recordOnce, sessionClientId } from "@/src/server/session-acks";
+import { briefError } from "@/src/server/tasks";
 import {
-	BODY_LIMITS,
-	bodyTooLarge,
-	briefError,
 	checkSentence,
 	currentVideo,
 	importVideoToRead,
@@ -10,22 +10,15 @@ import {
 	prepareStage,
 	prepareVideo,
 	prepareVideoInBackground,
-	recordOnce,
 	recordWatch,
-	sessionClientId,
 	translateVideo,
-	videoStore,
 	watchState,
-} from "@/src/server";
+} from "@/src/server/watch";
+import { dayKey, isVideoId, type SegmentStat, type WatchMode } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
-function tzOf(v: unknown): number | undefined {
-	const tz = Number(v);
-	return Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined;
-}
-
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
 	const id = url.searchParams.get("id");
 	if (id) {
@@ -34,13 +27,11 @@ export async function GET(req: Request) {
 	}
 	const status = url.searchParams.get("status");
 	if (status) return Response.json(prepareStage(status) ?? { stage: videoStore.get(status) ? "done" : "captions" });
-	return Response.json(watchState(tzOf(url.searchParams.get("tz"))));
-}
+	return Response.json(watchState(tzOf(req)));
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		action?: unknown;
 		url?: unknown;
 		transcribe?: unknown;
@@ -78,7 +69,7 @@ export async function POST(req: Request) {
 			}
 			return Response.json(await prepareVideo(body.url, opts));
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
+			const message = publicErrorMessage(err);
 			if (err instanceof NoCaptionsError)
 				return Response.json(
 					{
@@ -111,7 +102,7 @@ export async function POST(req: Request) {
 			translateVideo(body.videoId).catch(() => undefined);
 			return Response.json({ background: true, id: body.videoId }, { status: 202 });
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
+			const message = publicErrorMessage(err);
 			return Response.json(
 				{ message: briefError(message) },
 				{ status: /No model is configured/.test(message) ? 503 : 502 },
@@ -129,7 +120,7 @@ export async function POST(req: Request) {
 		if (typeof body.videoId !== "string" || !isVideoId(body.videoId))
 			return Response.json({ message: "videoId is required" }, { status: 400 });
 		if (!videoStore.get(body.videoId)) return Response.json({ message: "no such video" }, { status: 404 });
-		videoStore.choose(dayKey(new Date(), tzOf(body.tz)), body.videoId);
+		videoStore.choose(dayKey(new Date(), tzOffset(Number(body.tz))), body.videoId);
 		return Response.json({ ok: true });
 	}
 	if (body.action === "import-read") {
@@ -139,7 +130,7 @@ export async function POST(req: Request) {
 			const story = importVideoToRead(body.videoId);
 			return Response.json({ storyId: story.id, story });
 		} catch (err) {
-			return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 404 });
+			return Response.json({ message: publicErrorMessage(err) }, { status: 404 });
 		}
 	}
 	if (body.action === "finish") {
@@ -177,12 +168,12 @@ export async function POST(req: Request) {
 						tapped,
 						ms: typeof body.ms === "number" ? body.ms : undefined,
 						activeMs: typeof body.activeMs === "number" ? body.activeMs : undefined,
-						tz: tzOf(body.tz),
+						tz: tzOffset(Number(body.tz)),
 					}),
 				),
 			);
 		} catch (err) {
-			return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 404 });
+			return Response.json({ message: publicErrorMessage(err) }, { status: 404 });
 		}
 	}
 	if (body.action === "sentence") {
@@ -190,10 +181,15 @@ export async function POST(req: Request) {
 			return Response.json({ message: "videoId, lemma and sentence are required" }, { status: 400 });
 		try {
 			return Response.json(
-				await checkSentence({ videoId: body.videoId, lemma: body.lemma, sentence: body.sentence, tz: tzOf(body.tz) }),
+				await checkSentence({
+					videoId: body.videoId,
+					lemma: body.lemma,
+					sentence: body.sentence,
+					tz: tzOffset(Number(body.tz)),
+				}),
 			);
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
+			const message = publicErrorMessage(err);
 			return Response.json(
 				{ message: briefError(message) },
 				{
@@ -207,4 +203,4 @@ export async function POST(req: Request) {
 		}
 	}
 	return Response.json({ message: "action must be add, translate, finish, import-read or sentence" }, { status: 400 });
-}
+});

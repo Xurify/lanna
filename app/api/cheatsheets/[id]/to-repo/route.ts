@@ -1,11 +1,12 @@
 /** POST /api/cheatsheets/<id>/to-repo: move a local sheet into the repo as curriculum/<language>/cheatsheets/<title>.txt.
  *  Returns the repo sheet; its id is new ("repo-<name>"). The local copy goes to trash/. */
 
-import { cheatsheetStore } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { cheatsheetStore } from "@/src/server/route-stores";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const POST = apiRoute(async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
 	const { id } = await ctx.params;
 	try {
 		const sheet = cheatsheetStore.toRepo(id);
@@ -18,4 +19,4 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
 			{ status: 500 },
 		);
 	}
-}
+});

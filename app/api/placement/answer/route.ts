@@ -5,16 +5,15 @@
  * (null when the ladder is done) with the bracket so far.
  */
 
-import { answerPlacement, BODY_LIMITS, bodyTooLarge } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
+import { answerPlacement } from "@/src/server/placement";
 
 export const dynamic = "force-dynamic";
 
 const VERDICTS = new Set(["exact", "accents", "wrong"]);
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		id?: unknown;
 		itemId?: unknown;
 		given?: unknown;
@@ -34,6 +33,6 @@ export async function POST(req: Request) {
 			}),
 		);
 	} catch (err) {
-		return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 400 });
+		return Response.json({ message: publicErrorMessage(err) }, { status: 400 });
 	}
-}
+});
