@@ -252,16 +252,21 @@ function readTranslationCache(): Record<string, CachedTranslation> {
 	return entries;
 }
 
+let translationCacheWriteChain: Promise<void> = Promise.resolve();
+
 function writeTranslationCacheEntry(key: string, value: CachedTranslation): void {
 	const cache = readTranslationCache();
 	cache[key] = value;
-	try {
-		const file = translationCacheFile();
-		fs.mkdirSync(path.dirname(file), { recursive: true });
-		fs.writeFileSync(file, JSON.stringify(cache, null, "\t"), "utf-8");
-	} catch {
-		// ignore write errors in read-only environments
-	}
+	const file = translationCacheFile();
+	const serialized = JSON.stringify(cache, null, "\t");
+	translationCacheWriteChain = translationCacheWriteChain
+		.then(async () => {
+			await fs.promises.mkdir(path.dirname(file), { recursive: true });
+			await fs.promises.writeFile(file, serialized, "utf-8");
+		})
+		.catch(() => {
+			// Ignore write errors in read-only environments.
+		});
 }
 
 function deriveVerbSurfaceGloss(surface: string, baseEn: string, isNegative: boolean): string | undefined {

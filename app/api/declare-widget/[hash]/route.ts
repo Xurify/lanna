@@ -21,7 +21,7 @@ export const GET = apiRoute(async function GET(req: Request, { params }: { param
 	const file = path.join(DECLARE_WIDGETS_DIR, `${hash}.declare`);
 	let source: string;
 	try {
-		source = fs.readFileSync(file, "utf-8");
+		source = await fs.promises.readFile(file, "utf-8");
 	} catch {
 		return new Response("not found", { status: 404 });
 	}

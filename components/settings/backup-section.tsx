@@ -5,7 +5,8 @@
  * this asks it, shows the answer per place, and starts one run when asked.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
 import { Button } from "@/components/ui/button";
 import {
 	BACKUP_AREAS,
@@ -81,13 +82,21 @@ export function BackupSection() {
 	const [folderDraft, setFolderDraft] = useState("");
 	const [folderError, setFolderError] = useState<string | null>(null);
 
+	const loadControllerRef = useRef<AbortController | null>(null);
+	const suppressSseUntilRef = useRef(0);
 	const load = useCallback(async () => {
+		loadControllerRef.current?.abort();
+		const controller = new AbortController();
+		loadControllerRef.current = controller;
 		try {
-			const res = await fetch("/api/backup", { cache: "no-store" });
-			if (!res.ok) throw new Error(String(res.status));
-			setState((await res.json()) as BackupState);
-			setLoadFailed(false);
-		} catch {
+			const response = await fetch("/api/backup", { cache: "no-store", signal: controller.signal });
+			if (!response.ok) throw new Error(String(response.status));
+			if (!controller.signal.aborted) {
+				setState((await response.json()) as BackupState);
+				setLoadFailed(false);
+			}
+		} catch (error) {
+			if ((error as { name?: string })?.name === "AbortError") return;
 			setLoadFailed(true);
 		}
 	}, []);
@@ -96,6 +105,7 @@ export function BackupSection() {
 		setBusy(action);
 		setNotice(null);
 		setFolderError(null);
+		suppressSseUntilRef.current = Date.now() + 1500;
 		try {
 			const res = await fetch("/api/backup", {
 				method: "POST",
@@ -105,13 +115,13 @@ export function BackupSection() {
 			const body = (await res.json().catch(() => null)) as (BackupState & { message?: string }) | null;
 			if (!res.ok || !body) {
 				const message = body?.message ?? CHECK_FAILED;
-				// A folder that could not be used is answered at the field that named it.
 				if (action === "use-folder") {
 					setFolderError(message);
 					setEditingFolder(true);
 				} else setNotice(message);
 				return;
 			}
+			suppressSseUntilRef.current = Date.now() + 500;
 			setState(body);
 			if (action === "use-folder") {
 				setEditingFolder(false);
@@ -161,26 +171,29 @@ export function BackupSection() {
 
 	useEffect(() => {
 		void load();
+		return () => loadControllerRef.current?.abort();
 	}, [load]);
 
-	/** Nothing on screen is a look of its own, so ask for one: this computer before any place is on,
-	 *  and a place that just joined. */
 	useEffect(() => {
 		if (!state || busy !== null) return;
 		if (!state.here || placesOf(state).some(({ check }) => check === null)) void act("check");
-	}, [state, act]);
+	}, [state, busy, act]);
 
 	const folder = state?.folder ?? null;
 	const bucketOn = state?.bucketOn ?? false;
 	const auth = state?.auth ?? null;
 	const job = state?.job ?? null;
 	const running = Boolean(job && !job.finishedAt);
-	/** A run happens on the server, so the page asks again while one is going. */
-	useEffect(() => {
-		if (!running) return;
-		const timer = setInterval(() => void load(), 1500);
-		return () => clearInterval(timer);
+	const refreshFromEvent = useCallback(() => {
+		if (!running && Date.now() < suppressSseUntilRef.current) return;
+		void load();
 	}, [running, load]);
+	useServerPushSync("backup-changed", refreshFromEvent, {
+		active: running,
+		debounceMs: 250,
+		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
+		resyncWhenIdle: false,
+	});
 	const working = busy !== null || running;
 	const here = state?.here ?? null;
 	const folderCheck = state?.checks.folder ?? null;

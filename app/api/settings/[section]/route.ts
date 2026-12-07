@@ -38,7 +38,7 @@ import {
 import { allSegmentPaths, promptOverrides, readSettingsRecord, writeSettingsRecord } from "@/src/server/route-stores";
 import { SETTINGS_SECTIONS, type SettingsBodyResult } from "@/src/server/settings-body";
 import { effectiveSettings } from "@/src/server/stores";
-import type { AgentSettings, ChatSettings, ModelsSettings } from "@/src/core";
+import { emit, type AgentSettings, type ChatSettings, type ModelsSettings } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
@@ -123,5 +123,6 @@ export const PUT = apiRoute(async function PUT(request: Request, ctx: { params: 
 	const record = readSettingsRecord() ?? { version: 1 };
 	const next = { ...record, [section]: sectionOut };
 	writeSettingsRecord(next);
+	if (section === "notifications") emit("reminders-changed", {});
 	return Response.json({ settings: next });
 });

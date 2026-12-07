@@ -1,7 +1,7 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useServerEvent } from "@/components/server-events";
+import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import type { SubscriptionId, SubscriptionStatus } from "@/src/core";
 import { ConnectionRow } from "./connection-controls.tsx";
@@ -9,8 +9,8 @@ import { ConnectionRow } from "./connection-controls.tsx";
 const PATH = "/api/subscriptions";
 const HEADERS = { "Content-Type": "application/json", "x-lanna-subscriptions": "1" };
 
-async function readStatus(): Promise<SubscriptionStatus[]> {
-	const response = await fetch(PATH, { headers: HEADERS, cache: "no-store" });
+async function readStatus(signal?: AbortSignal): Promise<SubscriptionStatus[]> {
+	const response = await fetch(PATH, { headers: HEADERS, cache: "no-store", signal });
 	if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as { error?: string }).error);
 	return (await response.json()) as SubscriptionStatus[];
 }
@@ -33,24 +33,33 @@ async function send(
 function useSubscriptions() {
 	const [statuses, setStatuses] = useState<SubscriptionStatus[]>([]);
 	const [unavailable, setUnavailable] = useState<string | null>(null);
+	const controllerRef = useRef<AbortController | null>(null);
 	const refresh = useCallback(() => {
-		readStatus()
+		controllerRef.current?.abort();
+		const controller = new AbortController();
+		controllerRef.current = controller;
+		readStatus(controller.signal)
 			.then((next) => {
+				if (controller.signal.aborted) return;
 				setStatuses(next);
 				setUnavailable(null);
 			})
-			.catch((error: unknown) =>
-				setUnavailable(error instanceof Error && error.message ? error.message : "Sign-ins are unavailable."),
-			);
+			.catch((error: unknown) => {
+				if ((error as { name?: string })?.name === "AbortError") return;
+				setUnavailable(error instanceof Error && error.message ? error.message : "Sign-ins are unavailable.");
+			});
 	}, []);
-	useEffect(refresh, [refresh]);
-	useServerEvent("subscriptions-changed", refresh);
-	const signingIn = statuses.some((s) => s.login);
 	useEffect(() => {
-		if (!signingIn) return;
-		const timer = setInterval(refresh, 1500);
-		return () => clearInterval(timer);
-	}, [signingIn, refresh]);
+		refresh();
+		return () => controllerRef.current?.abort();
+	}, [refresh]);
+	const signingIn = statuses.some((status) => status.login);
+	useServerPushSync("subscriptions-changed", refresh, {
+		active: signingIn,
+		debounceMs: 150,
+		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
+		resyncWhenIdle: false,
+	});
 	const act = useCallback(
 		async (op: "start" | "respond" | "cancel" | "sign-out", provider: SubscriptionId, value?: string) => {
 			const next = await send(op, provider, value);
@@ -152,7 +161,9 @@ export function SubscriptionsSection() {
 	const [error, setError] = useState<string | null>(null);
 	const run = (op: "start" | "sign-out", id: SubscriptionId) => {
 		setError(null);
-		act(op, id).catch((e: unknown) => setError(e instanceof Error && e.message ? e.message : "That did not work."));
+		act(op, id).catch((caughtError: unknown) =>
+			setError(caughtError instanceof Error && caughtError.message ? caughtError.message : "That did not work."),
+		);
 	};
 	if (unavailable) return <p className="text-xs text-muted-foreground">{unavailable}</p>;
 	return (

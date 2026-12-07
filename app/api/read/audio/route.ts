@@ -6,21 +6,21 @@
  */
 
 import { apiRoute } from "@/src/server/api-route";
-import { revoiceStories, startStoryAudio, StoryAudioError, storyAudioStatus } from "@/src/server/story-audio";
+import { revoiceStories, startStoryAudio, StoryAudioError, storyAudioStatusAsync } from "@/src/server/story-audio";
 
 export const dynamic = "force-dynamic";
 
-export const GET = apiRoute(function GET() {
-	return Response.json(storyAudioStatus());
+export const GET = apiRoute(async function GET() {
+	return Response.json(await storyAudioStatusAsync());
 });
 
 export const POST = apiRoute(async function POST() {
 	await revoiceStories();
 	try {
 		void startStoryAudio();
-	} catch (err) {
-		if (err instanceof StoryAudioError) return Response.json({ message: err.message }, { status: 409 });
-		throw err;
+	} catch (error) {
+		if (error instanceof StoryAudioError) return Response.json({ message: error.message }, { status: 409 });
+		throw error;
 	}
-	return Response.json(storyAudioStatus(), { status: 202 });
+	return Response.json(await storyAudioStatusAsync(), { status: 202 });
 });

@@ -129,4 +129,33 @@ describe("eventsResponse (the SSE seam)", () => {
 		assert.match(decode(value!), /event: chats-changed/);
 		await reader.cancel();
 	});
+
+	it("flushes an immediate comment frame when initialPing is enabled", async () => {
+		const response = eventsResponse({ initialPing: true });
+		const reader = response.body!.getReader();
+		const first = await reader.read();
+		assert.equal(first.done, false);
+		assert.equal(decode(first.value!), ": connected\n\n");
+		emit("backup-changed", {});
+		emit("access-changed", {});
+		emit("reading-changed", { storyId: "ep-001" });
+		emit("story-audio-changed", {});
+		emit("reminders-changed", {});
+		const frames: string[] = [];
+		for (let index = 0; index < 5; index += 1) {
+			const chunk = await reader.read();
+			frames.push(decode(chunk.value!));
+		}
+		assert.deepEqual(
+			frames.map((frame) => frame.split("\n")[0]),
+			[
+				"event: backup-changed",
+				"event: access-changed",
+				"event: reading-changed",
+				"event: story-audio-changed",
+				"event: reminders-changed",
+			],
+		);
+		await reader.cancel();
+	});
 });

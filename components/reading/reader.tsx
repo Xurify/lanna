@@ -81,6 +81,7 @@ import {
 import { fillStyle } from "@/components/ui/fill";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { keepSession, onSessionSaved, RefusedError, sendSession, type PendingSession } from "@/components/session-save";
+import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
 
 export function kindOf(story: Pick<StoryRecord, "genre" | "episode" | "source">): string {
 	if (story.source) return `Part ${story.source.part} of ${story.source.parts}`;
@@ -98,7 +99,6 @@ interface Outcome {
 }
 
 const COLUMN = "mx-auto w-full max-w-3xl px-6";
-const LIBRARY_REFRESH_MS = 4000;
 
 export function Reader({ initial, initialStory }: { initial: ReadingState | null; initialStory?: StoryRecord | null }) {
 	const lang = useActiveLanguage();
@@ -134,14 +134,19 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 		active: stage === "reading" || stage === "questions",
 	});
 
+	const loadControllerRef = useRef<AbortController | null>(null);
 	const load = useCallback(async () => {
+		loadControllerRef.current?.abort();
+		const controller = new AbortController();
+		loadControllerRef.current = controller;
 		try {
-			const res = await fetch(`/api/read?tz=${new Date().getTimezoneOffset()}`);
-			if (res.ok) setState((await res.json()) as ReadingState);
+			const response = await fetch(`/api/read?tz=${new Date().getTimezoneOffset()}`, { signal: controller.signal });
+			if (response.ok && !controller.signal.aborted) setState((await response.json()) as ReadingState);
 		} catch {
-			// the page keeps what it has
+			// Keep existing state on abort or offline blip.
 		}
 	}, []);
+	useEffect(() => () => loadControllerRef.current?.abort(), []);
 
 	const goToShelf = useCallback(() => {
 		openedFromShelfRef.current = false;
@@ -203,12 +208,13 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 		void load();
 	}, [load]);
 
-	const firstPartsBeingWritten = stage === "shelf" && (state?.sources ?? []).some((s) => s.preparing);
-	useEffect(() => {
-		if (!firstPartsBeingWritten) return;
-		const timer = setInterval(() => void load(), LIBRARY_REFRESH_MS);
-		return () => clearInterval(timer);
-	}, [firstPartsBeingWritten, load]);
+	const firstPartsBeingWritten = stage === "shelf" && (state?.sources ?? []).some((source) => source.preparing);
+	useServerPushSync("reading-changed", () => void load(), {
+		active: firstPartsBeingWritten,
+		debounceMs: 250,
+		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
+		resyncWhenIdle: stage === "shelf",
+	});
 
 	const open = (id: string) => {
 		if (stageRef.current === "shelf") openedFromShelfRef.current = true;
@@ -587,33 +593,38 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 
 // ─── Writing ────────────────────────────────────────────────────────────────
 
-/** The sentences arrive as the model writes them: the learner starts
- *  reading before the questions are even written. */
 function Writing({ initial, ownText }: { initial: WritingProgress | null; ownText: boolean }) {
 	const lang = useActiveLanguage();
 	const [progress, setProgress] = useState<WritingProgress | null>(initial);
-	useEffect(() => {
-		let live = true;
-		const tick = async () => {
-			try {
-				const res = await fetch("/api/read?progress");
-				if (res.ok && live) {
-					const body = (await res.json()) as {
-						generating: WritingProgress | null;
-					};
-					if (body.generating) setProgress(body.generating);
-				}
-			} catch {
-				// the next tick tries again
+	const controllerRef = useRef<AbortController | null>(null);
+	const tick = useCallback(async () => {
+		controllerRef.current?.abort();
+		const controller = new AbortController();
+		controllerRef.current = controller;
+		try {
+			const response = await fetch("/api/read?progress", { signal: controller.signal });
+			if (response.ok && !controller.signal.aborted) {
+				const body = (await response.json()) as {
+					generating: WritingProgress | null;
+				};
+				if (body.generating) setProgress(body.generating);
 			}
-		};
-		void tick();
-		const timer = setInterval(() => void tick(), 700);
-		return () => {
-			live = false;
-			clearInterval(timer);
-		};
+		} catch {
+			// Next push or fallback retries.
+		}
 	}, []);
+
+	useEffect(() => {
+		void tick();
+		return () => controllerRef.current?.abort();
+	}, [tick]);
+
+	useServerPushSync("reading-changed", () => void tick(), {
+		active: true,
+		debounceMs: 150,
+		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
+		resyncWhenIdle: true,
+	});
 	const mine = !ownText || !!progress?.title;
 	const heading =
 		progress?.title && ownText

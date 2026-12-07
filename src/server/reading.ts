@@ -29,6 +29,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { activeProfile } from "../../config.ts";
 import { fastLower, lexiconMetadata, loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import { emit } from "../core/events.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { PiEngine } from "../agent/models.ts";
 import type { Usage } from "@earendil-works/pi-ai";
@@ -1196,8 +1197,15 @@ async function writeStory(opts: GenerateOptions): Promise<StoryRecord> {
 		...(sourceRecord ? { title: sourceRecord.title } : {}),
 	};
 	writing.progress = progress;
+	emit("reading-changed", sourceRecord ? { sourceId: sourceRecord.id } : {});
+	let lastSentenceCount = 0;
 	const onPartial = (text: string) => {
-		progress.sentences = sentencesSoFar(text);
+		const sentences = sentencesSoFar(text);
+		progress.sentences = sentences;
+		if (sentences.length !== lastSentenceCount) {
+			lastSentenceCount = sentences.length;
+			emit("reading-changed", sourceRecord ? { sourceId: sourceRecord.id } : {});
+		}
 	};
 	try {
 		const voices = opts.engine ? null : await availableVoiceIds();
@@ -1262,9 +1270,13 @@ async function writeStory(opts: GenerateOptions): Promise<StoryRecord> {
 			first = { ...first, id: `${first.id}-${now.getTime().toString(36).slice(-4)}` };
 		storyStore.put(first);
 		ensureReadmes();
+		emit("reading-changed", { storyId: first.id, ...(sourceRecord ? { sourceId: sourceRecord.id } : {}) });
 		return first;
 	} finally {
-		if (writing.progress === progress) writing.progress = null;
+		if (writing.progress === progress) {
+			writing.progress = null;
+			emit("reading-changed", sourceRecord ? { sourceId: sourceRecord.id } : {});
+		}
 	}
 }
 
@@ -1354,12 +1366,16 @@ export function writeFirstParts(sourceIds: readonly string[], opts: GenerateOpti
 	);
 	const jobs = waiting.map((id) => {
 		writing.firstPartsBeingWritten.add(id);
+		emit("reading-changed", { sourceId: id });
 		return generateStory({ ...opts, source: { id, part: 1 }, wanted: false })
-			.catch((err) => {
+			.catch((error) => {
 				writing.firstPartsGivenUp.add(id);
-				console.warn("[read] own part:", err instanceof Error ? err.message : err);
+				console.warn("[read] own part:", error instanceof Error ? error.message : error);
 			})
-			.finally(() => writing.firstPartsBeingWritten.delete(id));
+			.finally(() => {
+				writing.firstPartsBeingWritten.delete(id);
+				emit("reading-changed", { sourceId: id });
+			});
 	});
 	return Promise.all(jobs).then(() => undefined);
 }
@@ -1584,6 +1600,8 @@ export function recordRead(input: ReadResultInput, now = new Date()): ReadOutcom
 		xp,
 	};
 	storyStore.appendRead(entry);
+	emit("reading-changed", { storyId: story.id, ...(story.source ? { sourceId: story.source.id } : {}) });
+	emit("reminders-changed", {});
 	if (story.source && hasStoryModel()) {
 		kickSourceParts(story.source.id, story.source.part + 2);
 	} else if (hasStoryModel()) {

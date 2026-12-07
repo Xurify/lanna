@@ -26,8 +26,7 @@
  */
 import { subscribe, type ServerEvent } from "../core/events.ts";
 
-/** One window's subscription as an SSE Response. */
-export function eventsResponse(): Response {
+export function eventsResponse(options: { initialPing?: boolean } = {}): Response {
 	const encoder = new TextEncoder();
 	let teardown: (() => void) | undefined;
 	const stream = new ReadableStream<Uint8Array>({
@@ -42,9 +41,6 @@ export function eventsResponse(): Response {
 				unsubscribe?.();
 				if (heartbeat) clearInterval(heartbeat);
 			};
-			// Enqueue is the ONLY place the socket can reject us (the reader
-			// died) — any failure routes through stop() so the listener and
-			// the heartbeat never outlive the connection.
 			const frame = (chunk: string) => {
 				if (closed) return;
 				try {
@@ -54,13 +50,12 @@ export function eventsResponse(): Response {
 				}
 			};
 
-			// Attach FIRST, synchronously: no event can fall between
-			// construction and subscription (single-threaded — the same
-			// attach-then-replay law as the turn stream's subscribe()).
 			unsubscribe = subscribe((event: ServerEvent) => {
 				const { type, ...payload } = event;
 				frame(`event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`);
 			});
+			// Chromium delays EventSource.onopen until the first response body chunk flushes.
+			if (options.initialPing) frame(": connected\n\n");
 			heartbeat = setInterval(() => frame(": ping\n\n"), 25_000);
 
 			teardown = stop;

@@ -22,9 +22,13 @@ export const POST = apiRoute({ maxBytes: MAX_WIDGET_BYTES }, async function POST
 
 	const hash = createHash("sha256").update(source).digest("hex").slice(0, 16);
 	const file = path.join(DECLARE_WIDGETS_DIR, `${hash}.declare`);
-	if (!fs.existsSync(file)) {
-		fs.mkdirSync(DECLARE_WIDGETS_DIR, { recursive: true });
-		fs.writeFileSync(file, source, "utf-8");
+	const exists = await fs.promises
+		.access(file)
+		.then(() => true)
+		.catch(() => false);
+	if (!exists) {
+		await fs.promises.mkdir(DECLARE_WIDGETS_DIR, { recursive: true });
+		await fs.promises.writeFile(file, source, "utf-8");
 	}
 	return Response.json({ url: `/api/declare-widget/${hash}`, source });
 });

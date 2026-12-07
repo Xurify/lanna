@@ -490,7 +490,7 @@ async function captionsViaYtDlp(
 ): Promise<FetchedCaptions | null> {
 	const bin = ytDlpPath();
 	if (!bin) return null;
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-captions-"));
+	const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "lanna-captions-"));
 	try {
 		const subLangs = langs.map((lang) => `${lang},${lang}-orig,${lang}.*`).join(",");
 		const { stdout } = await run(
@@ -520,15 +520,19 @@ async function captionsViaYtDlp(
 			subtitles?: Record<string, unknown>;
 			automatic_captions?: Record<string, unknown>;
 		};
-		const files = fs.readdirSync(dir).filter((f) => f.startsWith(`${id}.`) && /\.(json3|srv3|xml|vtt)$/.test(f));
+		const files = (await fs.promises.readdir(dir)).filter(
+			(file) => file.startsWith(`${id}.`) && /\.(json3|srv3|xml|vtt)$/.test(file),
+		);
 		for (const lang of langs) {
-			const file = files.find((f) => f.startsWith(`${id}.${lang}.`) || f.startsWith(`${id}.${lang}-`));
+			const file = files.find(
+				(candidate) => candidate.startsWith(`${id}.${lang}.`) || candidate.startsWith(`${id}.${lang}-`),
+			);
 			if (!file) continue;
-			const text = fs.readFileSync(path.join(dir, file), "utf-8");
+			const text = await fs.promises.readFile(path.join(dir, file), "utf-8");
 			const cues = parseCaptions(text);
 			if (!cues.length) continue;
 			const ext = file.endsWith(".json3") ? "json" : file.endsWith(".vtt") ? "vtt" : "xml";
-			const manual = Object.keys(info.subtitles ?? {}).some((k) => k.split("-")[0] === lang);
+			const manual = Object.keys(info.subtitles ?? {}).some((key) => key.split("-")[0] === lang);
 			return {
 				meta: {
 					id,
@@ -543,7 +547,7 @@ async function captionsViaYtDlp(
 		}
 		return null;
 	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
+		await fs.promises.rm(dir, { recursive: true, force: true });
 	}
 }
 
@@ -652,7 +656,7 @@ async function transcribeFileViaElevenLabs(
 ): Promise<Transcript | null> {
 	const key = keyValue("ELEVENLABS_API_KEY");
 	if (!key) return null;
-	const audio = fs.readFileSync(audioPath);
+	const audio = await fs.promises.readFile(audioPath);
 	const form = new FormData();
 	form.append("model_id", "scribe_v3");
 	form.append("language_code", lang);
@@ -731,7 +735,7 @@ async function transcribeAudioFile(
 
 	const dgKey = keyValue("DEEPGRAM_API_KEY");
 	if (dgKey) {
-		const audio = fs.readFileSync(audioPath);
+		const audio = await fs.promises.readFile(audioPath);
 		const res = await fetch(
 			`https://api.deepgram.com/v1/listen?model=nova-3&language=${encodeURIComponent(cloudLang)}&smart_format=true&punctuate=true&utterances=true`,
 			{
@@ -791,7 +795,7 @@ async function captionsForSpotify(
 		throw new Error("Python + spotdl are required to download Spotify tracks.");
 	}
 	const audioDir = path.join(PATHS.media, "audio");
-	fs.mkdirSync(audioDir, { recursive: true });
+	await fs.promises.mkdir(audioDir, { recursive: true });
 	const mp3Path = path.join(audioDir, `${id}.mp3`);
 	const jpgPath = path.join(audioDir, `${id}.jpg`);
 	const url = videoUrl(id);
@@ -842,8 +846,8 @@ async function captionsForTikTok(
 	const bin = ytDlpPath();
 	if (!bin) throw new Error("yt-dlp is required to download TikTok videos. Install it and put it on the PATH.");
 	const audioDir = path.join(PATHS.media, "audio");
-	fs.mkdirSync(audioDir, { recursive: true });
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-tiktok-"));
+	await fs.promises.mkdir(audioDir, { recursive: true });
+	const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "lanna-tiktok-"));
 	try {
 		const { stdout } = await run(
 			bin,
@@ -874,15 +878,15 @@ async function captionsForTikTok(
 			channel?: string;
 			duration?: number;
 		};
-		const files = fs.readdirSync(dir);
-		const clip = files.find((f) => f.startsWith("clip.") && f.endsWith(".mp4"));
+		const files = await fs.promises.readdir(dir);
+		const clip = files.find((file) => file.startsWith("clip.") && file.endsWith(".mp4"));
 		if (!clip) throw new Error("yt-dlp downloaded no MP4 for this TikTok video.");
 		const mp4Path = path.join(audioDir, `${id}.mp4`);
-		fs.copyFileSync(path.join(dir, clip), mp4Path);
-		const cover = files.find((f) => f.endsWith(".jpg"));
-		if (cover) fs.copyFileSync(path.join(dir, cover), path.join(audioDir, `${id}.jpg`));
+		await fs.promises.copyFile(path.join(dir, clip), mp4Path);
+		const cover = files.find((file) => file.endsWith(".jpg"));
+		if (cover) await fs.promises.copyFile(path.join(dir, cover), path.join(audioDir, `${id}.jpg`));
 
-		const mp3 = files.find((f) => f.startsWith("clip.") && f.endsWith(".mp3"));
+		const mp3 = files.find((file) => file.startsWith("clip.") && file.endsWith(".mp3"));
 		if (!mp3) throw new Error("yt-dlp could not extract the audio of this TikTok video (it needs ffmpeg).");
 		const mp3Path = path.join(dir, mp3);
 
@@ -906,16 +910,16 @@ async function captionsForTikTok(
 			raw: {
 				ext: "json",
 				text: JSON.stringify({
-					events: cues.map((c) => ({
-						tStartMs: Math.round(c.start * 1000),
-						dDurationMs: Math.round(c.dur * 1000),
-						segs: [{ utf8: c.text }],
+					events: cues.map((cue) => ({
+						tStartMs: Math.round(cue.start * 1000),
+						dDurationMs: Math.round(cue.dur * 1000),
+						segs: [{ utf8: cue.text }],
 					})),
 				}),
 			},
 		};
 	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
+		await fs.promises.rm(dir, { recursive: true, force: true });
 	}
 }
 
@@ -927,7 +931,7 @@ async function captionsViaAudioTranscription(
 ): Promise<FetchedCaptions | null> {
 	const bin = ytDlpPath();
 	if (!bin || !(await canTranscribeAudio())) return null;
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-audio-"));
+	const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "lanna-audio-"));
 	try {
 		const { stdout } = await run(
 			bin,
@@ -952,7 +956,7 @@ async function captionsViaAudioTranscription(
 			uploader?: string;
 			duration?: number;
 		};
-		const file = fs.readdirSync(dir).find((f) => f.endsWith(".mp3"));
+		const file = (await fs.promises.readdir(dir)).find((candidate) => candidate.endsWith(".mp3"));
 		if (!file) return null;
 		const transcribed = await transcribeAudioFile(
 			path.join(dir, file),
@@ -982,7 +986,7 @@ async function captionsViaAudioTranscription(
 			},
 		};
 	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
+		await fs.promises.rm(dir, { recursive: true, force: true });
 	}
 }
 
