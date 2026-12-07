@@ -41,13 +41,7 @@ function TutorUnitLink({ unitId, children }: { unitId: string; children: ReactNo
 	);
 }
 
-export function ChatLink({
-	href,
-	children,
-	node: _node,
-	className: _className,
-	...rest
-}: ComponentProps<"a"> & ExtraProps) {
+function ChatLink({ href, children, node: _node, className: _className, ...rest }: ComponentProps<"a"> & ExtraProps) {
 	const target =
 		href === "streamdown:incomplete-link"
 			? ({ kind: "text" } as const)

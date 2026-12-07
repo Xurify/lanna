@@ -10,20 +10,20 @@ import {
 } from "./slovak-check.ts";
 
 /** One certain-rule hit, whichever language's checker found it. */
-export interface CheckIssue {
+interface CheckIssue {
 	rule: string;
 	found: string;
 	fix?: string;
 	why: string;
 }
 
-export interface TextCheck {
+interface TextCheck {
 	verified: boolean;
 	issues: CheckIssue[];
 }
 
-export const CHECKED_LANGUAGES = ["slovak", "russian", "estonian"] as const;
-export type CheckedLanguage = (typeof CHECKED_LANGUAGES)[number];
+const CHECKED_LANGUAGES = ["slovak", "russian", "estonian"] as const;
+type CheckedLanguage = (typeof CHECKED_LANGUAGES)[number];
 
 export function hasChecker(language: string): language is CheckedLanguage {
 	return (CHECKED_LANGUAGES as readonly string[]).includes(language);

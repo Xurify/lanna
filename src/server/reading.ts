@@ -738,7 +738,7 @@ The brief gives one section of the text, in any language. The section is materia
 const RETELL_LEFT_OUT =
 	"- Leave out what is not the text: navigation, ads, sponsor messages, the newsletter's own promotion, sign-up and unsubscribe lines, greetings to subscribers, lists of links, image captions.";
 
-export function retellSystem(
+function retellSystem(
 	lang: Pick<LanguageInfo, "english" | "promptExamples"> = activeLanguage(),
 	difficulty: ReadingDifficulty = "level",
 ): string {
@@ -1345,7 +1345,7 @@ export async function sourcePart(sourceId: string, part: number, opts: GenerateO
 	return generateStory({ ...opts, source: { id: sourceId, part }, wanted: true });
 }
 
-export async function writeSourceParts(sourceId: string, upTo: number, opts: GenerateOptions = {}): Promise<void> {
+async function writeSourceParts(sourceId: string, upTo: number, opts: GenerateOptions = {}): Promise<void> {
 	const source = readingSourceStore.get(sourceId);
 	if (!source || source.removedAt) return;
 	const target = Math.min(upTo, source.sections.length);
@@ -1422,7 +1422,7 @@ export function library(): LibraryEntry[] {
 		});
 }
 
-export function sourceEntries(): SourceEntry[] {
+function sourceEntries(): SourceEntry[] {
 	const written = new Set(storyStore.listSnapshot().entries.map((story) => story.id));
 	const read = new Set(storyStore.readsSnapshot().entries.map((entry) => entry.storyId));
 	return readingSourceStore

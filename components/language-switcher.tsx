@@ -51,7 +51,7 @@ interface Counts {
 	newLeft: number;
 }
 
-export function AddingRow({ task, sheet = false }: { task: FeedTask; sheet?: boolean }) {
+function AddingRow({ task, sheet = false }: { task: FeedTask; sheet?: boolean }) {
 	const id = task.language?.id ?? "";
 	const english = task.language?.english ?? task.title;
 	const endonym = catalogLanguage(id)?.endonym ?? english;
@@ -74,7 +74,7 @@ export function AddingRow({ task, sheet = false }: { task: FeedTask; sheet?: boo
 	);
 }
 
-export function LanguageSheetBody({
+function LanguageSheetBody({
 	profiles,
 	active,
 	switching,

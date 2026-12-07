@@ -24,7 +24,7 @@ export function helpSteps(rep: HelpRep): HelpStep[] {
 	return steps;
 }
 
-export type HelpPrice = "half XP" | "no extra cost" | "used";
+type HelpPrice = "half XP" | "no extra cost" | "used";
 
 export function helpPrice(step: HelpStep, used: readonly HelpStep[], missed: boolean): HelpPrice {
 	if (used.includes(step)) return "used";

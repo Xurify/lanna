@@ -433,7 +433,7 @@ async function fillAvatarsNow(signal?: AbortSignal): Promise<void> {
 	}
 }
 
-export function listCreators(): Creator[] {
+function listCreators(): Creator[] {
 	return discoverStore.creators().creators;
 }
 
@@ -1021,7 +1021,7 @@ function excluded(dismissed: ReadonlySet<string> = discoverStore.dismissed()): S
 	return out;
 }
 
-export function picks(now = new Date()): PickedVideo[] {
+function picks(now = new Date()): PickedVideo[] {
 	return rankPicks(Object.values(discoverStore.scansSnapshot()), { exclude: excluded(), now });
 }
 

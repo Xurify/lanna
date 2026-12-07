@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-export interface ChatActions {
+interface ChatActions {
 	chatId: string;
 	syncFromServer: () => Promise<void>;
 	openSetup: () => void;

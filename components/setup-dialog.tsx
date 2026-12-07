@@ -114,7 +114,7 @@ export function prefillLevelFromPin(
  * app's shared dropdown language, ProviderMenuList), one paste input,
  * Save. A save that 400s keeps the line inline (the keys section's
  * shape-gates write user-facing error text). */
-export function SetupKeysBody({
+function SetupKeysBody({
 	providers,
 	provider,
 	value,

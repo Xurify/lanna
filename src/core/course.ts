@@ -320,7 +320,7 @@ export function courseUnitsFor(
 	return out;
 }
 
-export function tagSets(u: Pick<CourseUnit, "tags" | "variants">): string[][] {
+function tagSets(u: Pick<CourseUnit, "tags" | "variants">): string[][] {
 	if (u.variants?.length) return u.variants.filter((v) => v.length > 0);
 	return u.tags?.length ? [u.tags] : [];
 }
@@ -391,7 +391,7 @@ const ID = /^[a-z][a-z0-9-]{1,40}$/;
 const str = (v: unknown, max = 400) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 /** A unit's title as a heading: the first letter capital, after a "Words:" label too. The course prompt's example used to read "Words: a theme", and the model copied the lowercase into every words unit ("Words: hello and thanks"). */
-export function tidyTitle(title: string): string {
+function tidyTitle(title: string): string {
 	const m = /^(Words|Grammar|Tutor|Goal):\s*(.*)$/s.exec(title);
 	const capital = (s: string) => s.replace(/^\p{Ll}/u, (c) => c.toLocaleUpperCase());
 	return m ? `${m[1]}: ${capital(m[2]!)}` : capital(title);

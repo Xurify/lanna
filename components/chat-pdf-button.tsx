@@ -1,8 +1,5 @@
 "use client";
-
-import { useRef, useState } from "react";
-import { FileTextIcon, LoaderCircleIcon, XIcon } from "lucide-react";
-import { Hint } from "@/components/ui/hint";
+import { FileTextIcon, XIcon } from "lucide-react";
 import type { AttachedPdf } from "@/src/core";
 import { cn } from "@/lib/utils";
 
@@ -13,69 +10,6 @@ export async function uploadLearnerPdf(file: File): Promise<AttachedPdf> {
 	const data = (await res.json().catch(() => ({}))) as Partial<AttachedPdf> & { message?: string };
 	if (!res.ok || !data.path) throw new Error(data.message ?? "The PDF could not be added.");
 	return { path: data.path, name: data.name ?? file.name, pages: data.pages ?? 0 };
-}
-
-export function ChatPdfButton({
-	onAttached,
-	compact = false,
-}: {
-	onAttached: (pdf: AttachedPdf) => void;
-	compact?: boolean;
-}) {
-	const input = useRef<HTMLInputElement>(null);
-	const [state, setState] = useState<"idle" | "saving">("idle");
-	const [error, setError] = useState<string | null>(null);
-
-	async function upload(file: File) {
-		setState("saving");
-		setError(null);
-		try {
-			const attached = await uploadLearnerPdf(file);
-			onAttached(attached);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : "The PDF could not be added.");
-		} finally {
-			setState("idle");
-		}
-	}
-
-	return (
-		<>
-			<Hint label={error ?? "Add a PDF for the tutor to read"} side="top">
-				<button
-					type="button"
-					data-testid="chat-pdf-button"
-					aria-label={error ? `Adding the PDF failed: ${error}` : "Add a PDF"}
-					disabled={state === "saving"}
-					onClick={() => input.current?.click()}
-					className={cn(
-						"flex h-8 shrink-0 items-center justify-center gap-1 rounded-full font-ui text-xs font-medium text-ink-3 transition-colors hover:bg-well hover:text-foreground disabled:opacity-60 data-[error=true]:text-miss",
-						compact ? "w-8" : "px-2",
-					)}
-					data-error={error ? "true" : undefined}
-				>
-					{state === "saving" ? (
-						<LoaderCircleIcon className="size-4 animate-spin" />
-					) : (
-						<FileTextIcon className="size-4" />
-					)}
-					{!compact && "PDF"}
-				</button>
-			</Hint>
-			<input
-				ref={input}
-				type="file"
-				accept="application/pdf,.pdf"
-				className="hidden"
-				tabIndex={-1}
-				onChange={(e) => {
-					const file = e.target.files?.[0];
-					e.target.value = "";
-					if (file) void upload(file);
-				}}
-			/>
-		</>
-	);
 }
 
 export function DraftPdfChips({

@@ -54,10 +54,10 @@ export interface RescueRecord {
 export const RESCUE_COST = { start: 1, whole: 2 } as const;
 
 /** Talks a move must be said in without help (less the talks it was helped in) before its whole line, then its start at the usual price, stop being offered. */
-export const RESCUE_FADE = { start: 1, name: 2 } as const;
+const RESCUE_FADE = { start: 1, name: 2 } as const;
 
 /** Only the last talks count, so a move said once long ago does not stay faded. */
-export const RESCUE_WINDOW = 10;
+const RESCUE_WINDOW = 10;
 
 function fold(text: string): string {
 	return ` ${foldDiacritics(text.toLocaleLowerCase())

@@ -1,6 +1,6 @@
-export type SketchStep = { step: number; caption: string };
+type SketchStep = { step: number; caption: string };
 
-export type Sketch = {
+type Sketch = {
 	viewBox: string;
 	width: number;
 	height: number;
@@ -9,12 +9,12 @@ export type Sketch = {
 	steps: SketchStep[];
 };
 
-export const SKETCH_MAX_STEPS = 9;
+const SKETCH_MAX_STEPS = 9;
 const DRAW_STAGGER_SECONDS = 0.05;
 const DRAW_LAST_START_SECONDS = 1.6;
 
-export const SKETCH_MAX_SOURCE = 24_000;
-export const SKETCH_MAX_ELEMENTS = 400;
+const SKETCH_MAX_SOURCE = 24_000;
+const SKETCH_MAX_ELEMENTS = 400;
 
 const PAINT_TOKENS: Record<string, string> = {
 	ink: "ink",
@@ -27,8 +27,6 @@ const PAINT_TOKENS: Record<string, string> = {
 	wash: "wash",
 	paper: "paper",
 };
-
-export const SKETCH_TOKEN_NAMES = ["ink", "graphite", "faint", "rule", "mark", "wash", "paper"] as const;
 
 const SHAPES = new Set(["path", "circle", "ellipse", "line", "polyline", "polygon", "rect"]);
 const TEXTS = new Set(["text", "tspan"]);

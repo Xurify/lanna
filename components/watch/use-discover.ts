@@ -6,15 +6,15 @@ import type { DiscoverStateView } from "@/src/core";
 
 type State = DiscoverStateView;
 
-export const DISCOVER_SSE_DEBOUNCE_MS = 250;
-export const DISCOVER_ACTIVE_FALLBACK_MS = 10_000;
+const DISCOVER_SSE_DEBOUNCE_MS = 250;
+const DISCOVER_ACTIVE_FALLBACK_MS = 10_000;
 
-export interface DiscoverSyncHub {
+interface DiscoverSyncHub {
 	subscribe(type: "activity-changed", callback: () => void): () => void;
 	onResync(callback: () => void): () => void;
 }
 
-export interface DiscoverSyncClock {
+interface DiscoverSyncClock {
 	setTimeout(callback: () => void, ms: number): number | ReturnType<typeof setTimeout>;
 	clearTimeout(handle: number | ReturnType<typeof setTimeout>): void;
 }

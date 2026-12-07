@@ -410,14 +410,14 @@ const ESTONIAN_VOWELS = new Set([..."aeiouõäöü"]);
 const ESTONIAN_MARKED = new Set([..."õäöü"]);
 
 /** The rules a sentence is read by. */
-export type ListenLanguage = "sk" | "ru" | "et";
+type ListenLanguage = "sk" | "ru" | "et";
 
 const ESTONIAN_HINT = /(?<!\p{L})(?:ei|see|kas|mis|kus|olen|oled|lähen|tänan|aitäh|väga|hea)(?!\p{L})/iu;
 
 /** The course's language, or for a log that does not say, a guess from the
  *  sentence: Cyrillic is Russian, õ ö ü or a common Estonian word is
  *  Estonian, anything else is read by the Slovak rules. */
-export function listenLanguage(sentence: string, tag?: string): ListenLanguage {
+function listenLanguage(sentence: string, tag?: string): ListenLanguage {
 	const code = (tag ?? "").slice(0, 2).toLowerCase();
 	if (code === "ru" || code === "et") return code;
 	if (code) return "sk";
@@ -558,7 +558,7 @@ export function sentenceWordSpans(text: string): Array<{ text: string; word: str
 	}));
 }
 
-export interface HeardPiece {
+interface HeardPiece {
 	text: string;
 	newWord: boolean;
 	mark?: "missed" | "almost";

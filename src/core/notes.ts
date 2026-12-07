@@ -27,7 +27,7 @@ export const MAX_NOTE_TITLE = 200;
 export const MAX_NOTE_LINKS = 20;
 const MAX_LINK_CHARS = 2048;
 
-export interface NoteMoment {
+interface NoteMoment {
 	sec: number;
 	/** The rest of the line the stamp sits on. */
 	text: string;
@@ -114,9 +114,7 @@ export function pastedLink(text: string): string | null {
 	return /^https?:\/\/\S+$/i.test(s) && normalizeLink(s) ? s : null;
 }
 
-export type NoteLinksInput =
-	| { ok: true; links: Array<Pick<NoteLink, "url" | "videoId">> }
-	| { ok: false; message: string };
+type NoteLinksInput = { ok: true; links: Array<Pick<NoteLink, "url" | "videoId">> } | { ok: false; message: string };
 
 export function parseNoteLinks(raw: unknown): NoteLinksInput {
 	if (!Array.isArray(raw)) return { ok: false, message: "links must be a list" };
@@ -144,7 +142,7 @@ export function parseNoteBody(raw: unknown): { ok: true; body: string } | { ok: 
 	return { ok: true, body };
 }
 
-export interface PageMeta {
+interface PageMeta {
 	title?: string;
 	site?: string;
 	description?: string;

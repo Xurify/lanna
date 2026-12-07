@@ -173,7 +173,7 @@ function cleanToolCallIds(messages: readonly LannaMessage[]): Set<string> {
 	return ids;
 }
 
-export interface ActiveProblem {
+interface ActiveProblem {
 	toolCallId: string;
 	input: unknown;
 }
@@ -225,7 +225,7 @@ export function modelSolutionForConclude(
 	return typeof input?.modelSolution === "string" ? input.modelSolution : undefined;
 }
 
-export interface ProblemPoseInput {
+interface ProblemPoseInput {
 	statement?: unknown;
 	mode?: unknown;
 	target?: unknown;

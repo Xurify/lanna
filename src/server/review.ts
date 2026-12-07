@@ -163,7 +163,7 @@ interface ReviewPrompt {
 	sentenceSource?: string;
 }
 
-export interface AnsweredLine {
+interface AnsweredLine {
 	cardId: string;
 	reviewedAt: string;
 	pieces: string[];

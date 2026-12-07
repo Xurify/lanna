@@ -74,7 +74,7 @@ export function isPublicAddress(address: string): boolean {
 
 const INTERNAL_SUFFIXES = [".localhost", ".local", ".internal", ".lan", ".home.arpa", ".intranet"];
 
-export type Resolver = (host: string) => Promise<string[]>;
+type Resolver = (host: string) => Promise<string[]>;
 export interface TransportRequest {
 	url: URL;
 	method: string;
@@ -150,7 +150,7 @@ export const safeFetchSeams: {
 	allowedPorts: new Set(["", "80", "443"]),
 };
 
-export interface SafeFetchOptions {
+interface SafeFetchOptions {
 	method?: string;
 	headers?: Record<string, string>;
 	body?: Uint8Array | string;

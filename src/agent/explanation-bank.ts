@@ -38,7 +38,7 @@ export function referencePassagesFor(text: string, profile = "slovak"): string |
 	return passages ? `[Reference passages for this question]\n\n${passages}` : null;
 }
 
-export function referencePassagesForUsage(text: string, profile = "slovak"): string | null {
+function referencePassagesForUsage(text: string, profile = "slovak"): string | null {
 	if (profile !== "slovak" || !isReferenceLookupTurn(text)) return null;
 	const passages = referencePassagesIfFound(text);
 	return passages ? `[Reference passages for this question]\n\n${passages}` : null;

@@ -1,6 +1,6 @@
 import { foldDiacritics } from "./language.ts";
 
-export interface FormNoteEntry {
+interface FormNoteEntry {
 	lemma: string;
 	pos?: string;
 	gender?: string;

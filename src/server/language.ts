@@ -17,7 +17,7 @@ import type { LanguageInfo } from "../core/language.ts";
 import { activeLanguage, profileLanguage } from "./active-language.ts";
 import { languageRemovable } from "./language-add.ts";
 
-export { activeProfile, shownProfiles, withProfile };
+export { activeProfile, withProfile };
 
 interface ProfileStatus {
 	active: LanguageProfile;

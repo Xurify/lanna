@@ -1,6 +1,5 @@
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { Static, TSchema } from "typebox";
-import { CONCLUDE_ACK_TEXT } from "../core/contracts/chat.ts";
 
 /**
  * tool-execute — the execution machinery every server-side lanna tool shares,
@@ -201,27 +200,4 @@ export function serverExecute<P extends TSchema>(
 				signal,
 			),
 		);
-}
-
-export function problemResult(): AgentToolResult<null> {
-	return {
-		content: [
-			{
-				type: "text",
-				text: "Problem posed — the turn ends here; the learner's thinking traces and answer commits arrive as labeled messages.",
-			},
-		],
-		details: null,
-		terminate: true,
-	};
-}
-
-/** The conclude ack: NOT terminate — the turn continues so the same reply
- *  can reveal + pose the next problem. Text single-sourced in contracts
- *  (CONCLUDE_ACK_TEXT — shared with the dismissal-synthesized pair). */
-export function concludeResult(): AgentToolResult<null> {
-	return {
-		content: [{ type: "text", text: CONCLUDE_ACK_TEXT }],
-		details: null,
-	};
 }

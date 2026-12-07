@@ -12,7 +12,7 @@ import type { ScheduledNudge, NotificationSoundPreset } from "@/src/core";
 import { playReminderSound } from "./reminder-sound.ts";
 import { openNudge, recordNotification } from "./notification-store.ts";
 
-export type BannerAlertHandler = (nudge: ScheduledNudge) => void;
+type BannerAlertHandler = (nudge: ScheduledNudge) => void;
 
 const bannerHandlers = new Set<BannerAlertHandler>();
 
@@ -65,7 +65,7 @@ function bindDesktopClicks(desktop: DesktopNotifications): void {
 	});
 }
 
-export interface DispatchAlertOptions {
+interface DispatchAlertOptions {
 	nudge: ScheduledNudge;
 	soundPreset?: NotificationSoundPreset;
 	systemNotification?: boolean;

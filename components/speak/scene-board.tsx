@@ -185,7 +185,7 @@ export function SceneBoard({ state, lang, error, sceneId, typed, onPick, onResum
 	);
 }
 
-export function Postcard({
+function Postcard({
 	scene,
 	lang,
 	on,
@@ -255,7 +255,7 @@ export function Postcard({
 	);
 }
 
-export function Stage({
+function Stage({
 	ref,
 	scene,
 	lang,

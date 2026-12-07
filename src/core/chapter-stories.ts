@@ -1,4 +1,4 @@
-export interface ChapterStory {
+interface ChapterStory {
 	id: string;
 	language: string;
 	title: string;

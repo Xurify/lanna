@@ -5,7 +5,7 @@
  * docs/research/target-language-ui.md.
  */
 
-export interface Cheer {
+interface Cheer {
 	text: string;
 	gloss: string;
 }
@@ -45,9 +45,6 @@ const CHEERS: Record<string, Cheers> = {
 };
 
 const ENGLISH_PRAISE: readonly string[] = ["Right!", "Nice!", "Exactly!", "Well done!"];
-
-/** The language codes (ISO 639-1) that have their own exclamations. */
-export const CHEER_LANGUAGES: readonly string[] = Object.keys(CHEERS);
 
 export function cheersFor(code: string | undefined): Cheers | null {
 	return (code && CHEERS[code]) || null;

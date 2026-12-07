@@ -50,7 +50,7 @@ const WINDOWS_VOICE_LANGUAGES = new Set([
 /** Opens Settings → Time & language → Speech, where Windows adds voices. */
 const WINDOWS_SPEECH_SETTINGS = "ms-settings:speech";
 
-export type SystemVoiceStatus = { kind: "installed"; names: string[] } | { kind: "missing"; windowsHasOne: boolean };
+type SystemVoiceStatus = { kind: "installed"; names: string[] } | { kind: "missing"; windowsHasOne: boolean };
 
 export const languageCodeOf = (l: ProfileEntry) => l.tag.split("-")[0]!.toLowerCase();
 

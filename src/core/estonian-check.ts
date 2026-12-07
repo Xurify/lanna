@@ -19,7 +19,7 @@
  *   ootan sind                 a pronoun object of these verbs is partitive
  */
 
-export interface EstonianIssue {
+interface EstonianIssue {
 	rule:
 		| "mixed-script"
 		| "negation-verb-form"
@@ -39,7 +39,7 @@ export interface EstonianIssue {
 	why: string;
 }
 
-export interface EstonianCheck {
+interface EstonianCheck {
 	verified: boolean;
 	issues: EstonianIssue[];
 }

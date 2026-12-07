@@ -15,7 +15,7 @@
 import { DEFAULT_THINKING_ORDER } from "@/src/core";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 
-export const THINKING_LABEL: Record<string, string> = {
+const THINKING_LABEL: Record<string, string> = {
 	off: "Off",
 	minimal: "Minimal",
 	low: "Low",

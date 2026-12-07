@@ -15,7 +15,7 @@ import {
 	type VideoRecord,
 } from "@/src/core";
 
-export interface StudySectionsState {
+interface StudySectionsState {
 	record: SectionsRecord | null | undefined;
 	busy: boolean;
 	error: string | null;

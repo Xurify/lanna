@@ -250,15 +250,6 @@ export const SELF_TALK_BASE_XP = 15;
 /** Bonus XP for meeting or exceeding the target speaking duration. */
 export const SELF_TALK_BONUS_XP = 10;
 
-/** Filter prompts by CEFR level and/or category. */
-export function getSelfTalkPrompts(options?: { level?: Cefr; category?: SelfTalkCategory }): SelfTalkPrompt[] {
-	return SELF_TALK_PROMPTS.filter((p) => {
-		if (options?.level && p.level !== options.level) return false;
-		if (options?.category && p.category !== options.category) return false;
-		return true;
-	});
-}
-
 /** Retrieve a specific prompt by its unique ID. */
 export const OWN_TOPIC_MAX = 80;
 const OWN_PREFIX = "own:";
@@ -293,15 +284,6 @@ export function getSelfTalkPromptById(id: string): SelfTalkPrompt | undefined {
 		}
 	}
 	return SELF_TALK_PROMPTS.find((p) => p.id === id);
-}
-
-/** Select a random prompt, optionally scoped to a CEFR level. */
-export function getRandomSelfTalkPrompt(level?: Cefr, seed?: number): SelfTalkPrompt {
-	const pool = level ? getSelfTalkPrompts({ level }) : SELF_TALK_PROMPTS;
-	const candidates = pool.length > 0 ? pool : SELF_TALK_PROMPTS;
-	const index =
-		typeof seed === "number" ? Math.abs(seed) % candidates.length : Math.floor(Math.random() * candidates.length);
-	return (candidates[index] ?? SELF_TALK_PROMPTS[0]) as SelfTalkPrompt;
 }
 
 /** Calculate XP earned based on active speaking seconds vs prompt target. */

@@ -6,7 +6,7 @@ export const FRESH_FOR_MS = 2_000;
 // Next.js counts its 30 s from when the page arrived, this log from when it was asked for, so for a moment after 30 s the router may still hold the old page.
 export const NEXT_MAY_STILL_HOLD_MS = NEXT_REUSES_FOR_MS + 5_000;
 
-export type Arrival = "as-rendered" | "refresh";
+type Arrival = "as-rendered" | "refresh";
 
 export function createRenderAheadLog(now: () => number = Date.now) {
 	const renderedAt = new Map<string, number>();

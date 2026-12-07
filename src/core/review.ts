@@ -114,10 +114,10 @@ export interface ReviewLogEntry {
 	slip?: FormSlip;
 }
 
-export const MAX_BLANK_WORDS = 3;
+const MAX_BLANK_WORDS = 3;
 
 /** FSRS stability, in days, from which a word counts as proven: its memory holds for a week. */
-export const SOLID_STABILITY_DAYS = 7;
+const SOLID_STABILITY_DAYS = 7;
 /** From this stability a card hides a third word. */
 const STRONG_STABILITY_DAYS = 30;
 
@@ -363,10 +363,4 @@ export function dueCards(cards: ReviewCard[], now: Date): ReviewCard[] {
 	return cards
 		.filter((c) => !c.suspended && c.state !== "new" && Date.parse(c.due) <= t)
 		.sort((a, b) => (a.state === b.state ? Date.parse(a.due) - Date.parse(b.due) : a.state === "learning" ? -1 : 1));
-}
-
-/** Words the learner keeps missing — lapses weighted by how recent. For
- *  the tutor's context and the review page's "leeches" list. */
-export function leeches(cards: ReviewCard[], min = 3): ReviewCard[] {
-	return cards.filter((c) => c.lapses >= min).sort((a, b) => b.lapses - a.lapses);
 }

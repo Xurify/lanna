@@ -89,7 +89,7 @@ function normalized(value: string): string {
 }
 
 /** CSS that fetches something or runs script; `url(#id)` points inside the document and stays. */
-export function cssLoadsResource(css: string): boolean {
+function cssLoadsResource(css: string): boolean {
 	const flat = normalized(css).replace(/\/\*[\s\S]*?\*\//g, "");
 	if (/@import|expression\(|javascript:|vbscript:|-moz-binding|behavior:/.test(flat)) return true;
 	for (const match of flat.matchAll(/url\(([^)]*)\)?/g)) {

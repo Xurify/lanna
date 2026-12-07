@@ -54,7 +54,7 @@ export type ClientVoiceUsage = (
 	| { service: "deepgram"; feature: "dictation"; model: string; seconds: number; streaming: true }
 ) & { topic?: string };
 
-export const VOICE_TOPIC_MAX = 120;
+const VOICE_TOPIC_MAX = 120;
 
 export function voiceTopic(text: string | undefined | null): string | undefined {
 	const flat = (text ?? "").replace(/\s+/g, " ").trim();

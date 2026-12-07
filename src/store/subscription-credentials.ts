@@ -11,7 +11,7 @@ interface SubscriptionFile {
 	credentials: Record<string, Credential>;
 }
 
-export const SUBSCRIPTIONS_FILE = path.join(path.dirname(AUTH_FILE), "subscriptions.json");
+const SUBSCRIPTIONS_FILE = path.join(path.dirname(AUTH_FILE), "subscriptions.json");
 
 function isCredential(value: unknown): value is Credential {
 	if (!value || typeof value !== "object") return false;
@@ -42,7 +42,7 @@ function write(file: string, data: SubscriptionFile): void {
 	writeFileAtomic(file, `${JSON.stringify(data, null, "\t")}\n`, { mode: 0o600 });
 }
 
-export interface SubscriptionCredentialStore extends CredentialStore {
+interface SubscriptionCredentialStore extends CredentialStore {
 	deviceId(): string;
 }
 

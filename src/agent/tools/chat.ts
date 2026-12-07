@@ -103,7 +103,7 @@ const drawInput = Type.Object({
 	}),
 });
 
-export type ChatDrawing = { svg: string } | { failed: true };
+type ChatDrawing = { svg: string } | { failed: true };
 
 function drawTool(seam: ChatDrawingSeam): AgentTool<typeof drawInput, ChatDrawing> {
 	return {

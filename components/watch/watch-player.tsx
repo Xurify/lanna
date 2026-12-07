@@ -912,7 +912,7 @@ function TopBar({
 
 type RegenKind = "regenerate" | "translate";
 
-export function Preview({
+function Preview({
 	video,
 	mode,
 	watched,

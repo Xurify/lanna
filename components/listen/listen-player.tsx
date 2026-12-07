@@ -102,7 +102,7 @@ interface Outcome {
 	progress?: SheetProgress;
 }
 
-export interface ListenSheet {
+interface ListenSheet {
 	id: string;
 	title: string;
 	section?: string;

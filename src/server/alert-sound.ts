@@ -5,7 +5,7 @@ import { PATHS } from "../../config.ts";
 /** Next buffers at most this much of a request (next.config.ts proxyClientMaxBodySize). */
 export const ALERT_SOUND_MAX_BYTES = 10 * 1024 * 1024;
 
-export interface AlertSound {
+interface AlertSound {
 	name: string;
 	mimeType: string;
 	size: number;

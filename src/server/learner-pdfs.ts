@@ -7,7 +7,7 @@ import { pdfInfo, pdfProbe } from "../agent/subagents/pdf-ops.ts";
 /** Next buffers at most this much of a request (next.config.ts proxyClientMaxBodySize). */
 export const LEARNER_PDF_MAX_BYTES = 10 * 1024 * 1024;
 
-export interface SavedLearnerPdf {
+interface SavedLearnerPdf {
 	path: string;
 	name: string;
 	pages: number;

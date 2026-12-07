@@ -2240,8 +2240,3 @@ export function sourcesOf(feature: Feature): Source[] {
 export function sourceUrl(s: Source): string | undefined {
 	return s.doi ? `https://doi.org/${s.doi}` : undefined;
 }
-
-/** Features that cite a source, for the reference page. */
-export function featuresCiting(id: string): Feature[] {
-	return FEATURES.filter((f) => f.sources.includes(id));
-}

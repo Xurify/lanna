@@ -36,7 +36,7 @@ const FEATURE_LABEL: Record<VoiceFeature, string> = {
 
 const PER_CHARACTERS: ReadonlySet<VoiceService> = new Set(["elevenlabs-tts"]);
 
-export function durationLabel(seconds: number): string {
+function durationLabel(seconds: number): string {
 	const total = Math.round(seconds);
 	if (total < 60) return `${total} s`;
 	const hours = Math.floor(total / 3600);

@@ -1,49 +1,5 @@
 "use client";
 
-/**
- * The trail design's two signatures (2026-11-02, docs/research/trail-design.md).
- *
- * TrailMark — the značka: a colored stripe between two white ones, the blaze
- * painted on trees and rocks along every Slovak hiking trail. The four
- * trail colors are the four kinds of practice (components/strand-style.ts),
- * so a task shows its kind by shape as well as by color.
- *
- * RidgeProgress — the ridge line under the greeting on Today: the whole way
- * to the target level drawn as a mountain skyline, the stretch walked in
- * solid gold, the stretch ahead dotted like a trail on a hiking map, and a
- * marker where the learner stands.
- */
-
-import { cn } from "@/lib/utils";
-import { STRAND_STYLE } from "@/components/strand-style";
-import type { Strand } from "@/src/core";
-
-export function TrailMark({
-	strand,
-	size = "md",
-	className,
-}: {
-	strand: Strand;
-	size?: "sm" | "md" | "lg";
-	className?: string;
-}) {
-	const w = size === "lg" ? 24 : size === "sm" ? 14 : 18;
-	const h = size === "lg" ? 16 : size === "sm" ? 10 : 12;
-	return (
-		<svg
-			width={w}
-			height={h}
-			viewBox="0 0 18 12"
-			className={cn("shrink-0", className)}
-			aria-hidden="true"
-			data-testid={`trail-mark-${strand}`}
-		>
-			<rect x="0" y="0" width="18" height="12" rx="1.5" fill="var(--foreground)" />
-			<rect x="0" y="4" width="18" height="4" fill={STRAND_STYLE[strand].stripe} />
-		</svg>
-	);
-}
-
 /** A Tatra-like skyline: x in 0..1 across, y in 0..1 (0 = the top). The
  *  highest peak sits near the end, where the goal is. */
 const RIDGE: Array<[number, number]> = [

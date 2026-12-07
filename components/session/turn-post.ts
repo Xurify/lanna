@@ -1,7 +1,7 @@
 import type { ChatInput } from "../../src/core";
 import { chatPath, jsonPost, type Fetch } from "./http";
 
-export const TURN_PATH = "/api/chat";
+const TURN_PATH = "/api/chat";
 export const TURN_RETRY_POLL_MS = 500;
 export const TURN_RETRY_DEADLINE_MS = 30_000;
 

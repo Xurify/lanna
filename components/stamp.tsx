@@ -13,7 +13,6 @@
  */
 
 import type { ComponentType } from "react";
-import Link from "next/link";
 import {
 	BookAIcon,
 	BookOpenIcon,
@@ -31,8 +30,7 @@ import {
 	ZapIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { nextStamps, recentStamps, STRANDS, type StampKind, type StampState } from "@/src/core";
-import { fillStyle } from "@/components/ui/fill";
+import { STRANDS, type StampKind, type StampState } from "@/src/core";
 import { useActiveLanguage } from "@/components/speech";
 
 const ICON: Record<Exclude<StampKind, "balance">, ComponentType<{ className?: string; strokeWidth?: number }>> = {
@@ -209,75 +207,5 @@ export function StampBook({ stamps, className }: { stamps: StampState[]; classNa
 					</section>
 				))}
 		</div>
-	);
-}
-
-/** The Today card: the last stamp earned and the closest ones to come. */
-export function StampsCard({ stamps, className }: { stamps: StampState[] | null; className?: string }) {
-	const lang = useActiveLanguage();
-	const recent = stamps ? recentStamps(stamps, 1) : [];
-	const next = stamps ? nextStamps(stamps, 3) : [];
-	const earned = stamps ? stamps.filter((s) => s.earned).length : 0;
-	return (
-		<section className={cn("q-card p-5", className)} aria-labelledby="stamps-title" data-testid="stamps-card">
-			<div className="flex items-baseline justify-between gap-3">
-				<h2 id="stamps-title" className="text-lg font-semibold text-foreground">
-					Stamps
-				</h2>
-				{stamps && (
-					<Link
-						href="/progress#stamps"
-						className="font-ui text-sm font-semibold text-muted-foreground hover:text-foreground"
-						data-testid="stamps-all"
-					>
-						{earned} of {stamps.length} · all
-					</Link>
-				)}
-			</div>
-			{recent[0] && (
-				<div className="mt-3 flex items-center gap-3" data-testid="stamps-recent">
-					<StampDisc state={recent[0]} size="sm" />
-					<div className="min-w-0">
-						<p className="truncate font-ui text-sm font-semibold text-foreground" lang={lang?.code}>
-							{recent[0].name}
-						</p>
-						<p className="truncate font-ui text-xs text-muted-foreground">{recent[0].line} · earned</p>
-					</div>
-				</div>
-			)}
-			{next.length > 0 && (
-				<ol
-					className={cn("flex flex-col gap-3", recent[0] ? "mt-4 border-t border-border pt-4" : "mt-3")}
-					aria-label="Next stamps"
-					data-testid="stamps-next"
-				>
-					{next.map((s) => (
-						<li key={s.id} className="flex items-center gap-3">
-							<StampDisc state={s} size="sm" />
-							<div className="min-w-0 flex-1">
-								<p className="flex items-baseline justify-between gap-2">
-									<span className="truncate font-ui text-sm font-semibold text-foreground" lang={lang?.code}>
-										{s.name}
-									</span>
-									<span className="shrink-0 font-ui text-xs font-semibold tabular-nums text-muted-foreground">
-										{s.goal > 1 ? `${fmt(s.have)} of ${fmt(s.goal)}` : s.line}
-									</span>
-								</p>
-								<p className="truncate font-ui text-xs text-muted-foreground">
-									{s.goal > 1 ? s.line : "Next on the trail"}
-								</p>
-								<span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-well-2" aria-hidden="true">
-									<span
-										className="lanna-fill block rounded-full bg-teal"
-										style={fillStyle(Math.max(s.progress > 0 ? 0.03 : 0, s.progress))}
-									/>
-								</span>
-							</div>
-						</li>
-					))}
-				</ol>
-			)}
-			{!stamps && <p className="mt-3 font-ui text-sm text-muted-foreground">Loading…</p>}
-		</section>
 	);
 }

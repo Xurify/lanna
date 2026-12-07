@@ -111,7 +111,7 @@ export interface BackupAuth {
 	account: string | null;
 }
 
-export type BackupOutcome = "unchecked" | "unreachable" | "waiting" | "even";
+type BackupOutcome = "unchecked" | "unreachable" | "waiting" | "even";
 
 export function backupOutcome(check: BackupCheck | null): BackupOutcome {
 	if (!check) return "unchecked";

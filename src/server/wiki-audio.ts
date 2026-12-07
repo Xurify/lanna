@@ -21,7 +21,7 @@ interface WikiAudio {
 	folded: Map<string, WikiClipRef | null> | null;
 }
 
-export interface WikiClipResult {
+interface WikiClipResult {
 	file: string;
 	bytes: number;
 	key: string;

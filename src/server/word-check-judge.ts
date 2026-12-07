@@ -9,12 +9,12 @@ import { wordCheckStore } from "../store/word-check.ts";
 import { activeLanguage } from "./active-language.ts";
 import { storyEngine } from "./story-engine-sync.ts";
 
-export interface MeaningJudgement {
+interface MeaningJudgement {
 	accepted: boolean;
 	note: string;
 }
 
-export interface MeaningToJudge {
+interface MeaningToJudge {
 	slug: string;
 	word: string;
 	glosses: readonly string[];

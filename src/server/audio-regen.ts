@@ -139,7 +139,7 @@ function styleOf(voice: string): "narration" | "dialogue" {
 	return voice === "female" || voice === "male" || voice === NARRATOR_VOICE ? "narration" : "dialogue";
 }
 
-export interface RegenResult {
+interface RegenResult {
 	done: number;
 	chars: number;
 	failed: Array<{ text: string; error: string }>;

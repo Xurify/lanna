@@ -30,7 +30,7 @@ const TOKEN_PLACEHOLDER = "Paste the R2 token…";
 const SIGNING_IN = "Waiting for your browser…";
 const BUCKET_OFF = "Your own private bucket, off for now: nothing is read or written there.";
 
-export interface PlaceRowsProps {
+interface PlaceRowsProps {
 	/** The folder this computer copies to as well; null = it does not copy to a folder. */
 	folder: string | null;
 	suggestedFolder: string;

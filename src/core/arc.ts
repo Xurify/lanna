@@ -22,7 +22,7 @@ interface ArcStep {
 	strand: ArcStrand;
 }
 
-export const ARC_STEPS: ArcStep[] = [
+const ARC_STEPS: ArcStep[] = [
 	{ id: "story", slovak: "Príbeh", english: "Story", strand: "input" },
 	{ id: "words", slovak: "Slová", english: "Words", strand: "form" },
 	{ id: "forms", slovak: "Tvary", english: "Forms", strand: "form" },

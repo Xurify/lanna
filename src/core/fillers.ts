@@ -12,13 +12,6 @@ import { foldDiacritics } from "./language.ts";
 
 export type FillerJob = "time" | "rephrase" | "agree" | "react";
 
-export const FILLER_JOBS: ReadonlyArray<{ id: FillerJob; label: string; line: string }> = [
-	{ id: "time", label: "Buying time", line: "Hold the floor while you find the next word." },
-	{ id: "rephrase", label: "Rephrasing", line: "Start again or sum up when a sentence goes wrong." },
-	{ id: "agree", label: "Agreeing", line: "Answer without a full sentence." },
-	{ id: "react", label: "Reacting while listening", line: "Show you are following while the other person talks." },
-];
-
 export interface FillerEntry {
 	sk: string;
 	en: string;

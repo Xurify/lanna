@@ -69,24 +69,24 @@ const DAY_MS = 86_400_000;
 
 export const VAULT_MIN_CHUNKS = 20;
 export const REHEARSE_TARGET_SEC = 90;
-export const REHEARSE_MIN_CHUNKS_USED = 8;
+const REHEARSE_MIN_CHUNKS_USED = 8;
 export const REHEARSE_MAX_PAUSE_MS = 3_000;
-export const HOLDING_TALK_SEC = 180;
-export const FLUENT_TALK_SEC = 300;
+const HOLDING_TALK_SEC = 180;
+const FLUENT_TALK_SEC = 300;
 /** A learner who talks less than this share of a talk is being carried. */
 export const HOLDING_MIN_SHARE = 0.4;
 export const HOLDING_MAX_REPLY_MS = 2_500;
-export const ENGLISH_MAX_SHARE = 0.05;
+const ENGLISH_MAX_SHARE = 0.05;
 /** Fluent has to be passed on this many different days. */
-export const FLUENT_TALK_DAYS = 2;
+const FLUENT_TALK_DAYS = 2;
 export const FLUENT_FADE_DAYS = 30;
-export const FADE_WARNING_DAYS = 7;
+const FADE_WARNING_DAYS = 7;
 export const BRIDGE_MIN_SHARED = 3;
-export const REHEARSAL_BASE_XP = 15;
-export const REHEARSAL_BONUS_XP = 10;
+const REHEARSAL_BASE_XP = 15;
+const REHEARSAL_BONUS_XP = 10;
 export const LONGEST_REHEARSAL_MS = 300_000;
 
-export interface IslandTopic {
+interface IslandTopic {
 	id: string;
 	title: string;
 	prompt: string;
@@ -311,7 +311,7 @@ function topicWords(chunks: readonly VaultChunk[]): Set<string> {
 	return out;
 }
 
-export interface IslandBridge {
+interface IslandBridge {
 	a: string;
 	b: string;
 	shared: string[];
@@ -331,7 +331,7 @@ export function bridges(islands: readonly Island[]): IslandBridge[] {
 	return out;
 }
 
-export interface VaultStats {
+interface VaultStats {
 	chunks: number;
 	reviewed: number;
 	said: number;
@@ -339,7 +339,7 @@ export interface VaultStats {
 	phrases: number;
 }
 
-export function vaultStats(island: Island, reviewed?: ReadonlySet<string>): VaultStats {
+function vaultStats(island: Island, reviewed?: ReadonlySet<string>): VaultStats {
 	let reviewedCount = 0;
 	let said = 0;
 	let words = 0;
@@ -510,7 +510,7 @@ export function fadingIslands(islands: readonly Island[], now = new Date()): Isl
 	return out.sort((a, b) => a.daysLeft - b.daysLeft);
 }
 
-export interface IslandPrompt {
+interface IslandPrompt {
 	topic: string;
 	prompt: string;
 	targetSec: number;
@@ -683,7 +683,7 @@ export interface IslandSummary {
 	bridges: Array<{ id: string; topic?: string; shared: number }>;
 }
 
-export function islandSummary(
+function islandSummary(
 	island: Island,
 	opts: { reviewed?: ReadonlySet<string>; bridges?: readonly IslandBridge[]; now?: Date } = {},
 ): IslandSummary {

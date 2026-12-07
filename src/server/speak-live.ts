@@ -50,7 +50,7 @@ const OPENAI_MODEL = "gpt-realtime-2.1";
 const OPENAI_TRANSCRIBE = "gpt-4o-transcribe";
 const OPENAI_VOICE = "marin";
 
-export function hasPhonicKey(): boolean {
+function hasPhonicKey(): boolean {
 	return !!keyValue("PHONIC_API_KEY");
 }
 

@@ -22,7 +22,7 @@ import {
 	type VideoRecord,
 } from "@/src/core";
 
-export interface VideoPrepState {
+interface VideoPrepState {
 	record: PrepRecord | null | undefined;
 	busy: boolean;
 	error: string | null;

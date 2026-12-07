@@ -11,7 +11,7 @@ import {
 	writeJsonAtomicCached,
 } from "./file-cache.ts";
 
-export interface WordCheckAnswerRecord {
+interface WordCheckAnswerRecord {
 	at: string;
 	session: string;
 	slug: string;
@@ -24,7 +24,7 @@ export interface WordCheckAnswerRecord {
 	ms?: number;
 }
 
-export interface WordCheckSessionRecord {
+interface WordCheckSessionRecord {
 	id: string;
 	startedAt: string;
 	endedAt: string;
@@ -48,7 +48,7 @@ export interface OpenWordCheck {
 	usage: StoryUsage;
 }
 
-export interface EstimateDay extends EstimateRange {
+interface EstimateDay extends EstimateRange {
 	review: number;
 	marked: number;
 	checked: number;
@@ -56,7 +56,7 @@ export interface EstimateDay extends EstimateRange {
 	answers: number;
 }
 
-export interface MeaningJudgementRecord {
+interface MeaningJudgementRecord {
 	accepted: boolean;
 	note: string;
 	model: string;

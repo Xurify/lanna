@@ -18,7 +18,7 @@ import {
 
 export type AudioVoice = string;
 
-export interface AudioClipEntry {
+interface AudioClipEntry {
 	key: string;
 	lang: string;
 	voice: AudioVoice;

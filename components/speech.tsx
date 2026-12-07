@@ -140,7 +140,7 @@ subscribeSound(() => {
 let stopCurrent: (() => void) | null = null;
 let generation = 0;
 
-export type TtsTierName = "elevenlabs" | "edge" | "piper" | "wiki" | "browser";
+type TtsTierName = "elevenlabs" | "edge" | "piper" | "wiki" | "browser";
 
 const TTS_TIER_LABELS: Record<TtsTierName, string> = {
 	elevenlabs: "ElevenLabs",
@@ -204,7 +204,7 @@ export function clearSpeechNotice(): void {
 	setSpeechNotice(null);
 }
 
-export function useSpeechNotice(): string | null {
+function useSpeechNotice(): string | null {
 	return useSyncExternalStore(
 		(listener) => {
 			speechNoticeListeners.add(listener);
@@ -223,7 +223,7 @@ registerSpeechStopper(() => {
 	setVoicing(null);
 });
 
-export interface SpeakOptions {
+interface SpeakOptions {
 	voice?: string;
 	gender?: "female" | "male";
 	style?: "narration" | "dialogue";

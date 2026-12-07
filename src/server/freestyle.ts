@@ -30,13 +30,13 @@ import { sttEngine } from "./speak.ts";
 import { knownWords } from "./reading.ts";
 import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 
-export interface FreestylePlanOptions {
+interface FreestylePlanOptions {
 	stage?: FreestyleStageId;
 	rhymePairs?: boolean;
 	seed?: number;
 }
 
-export interface FreestyleCompleteInput {
+interface FreestyleCompleteInput {
 	stage: FreestyleStageId;
 	pass: 1 | 2;
 	bpm: number | null;
@@ -49,12 +49,12 @@ export interface FreestyleCompleteInput {
 	tz?: number;
 }
 
-export interface FreestyleCompleteOptions {
+interface FreestyleCompleteOptions {
 	now?: Date;
 	judge?: boolean;
 }
 
-export interface FreestyleCompleteOutcome {
+interface FreestyleCompleteOutcome {
 	xp: number;
 	wpm: number;
 	activeSec: number;
@@ -65,7 +65,7 @@ export interface FreestyleCompleteOutcome {
 	summary: ProgressSummary;
 }
 
-export interface ReviewPassageInput {
+interface ReviewPassageInput {
 	transcript: string;
 	targetWords?: readonly string[];
 	missedWords?: readonly string[];

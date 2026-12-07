@@ -1,7 +1,7 @@
 import type { PiEngine } from "../agent/models.ts";
 import { readSettings } from "../store/settings.ts";
 
-export interface StoryModelSpec {
+interface StoryModelSpec {
 	provider: string;
 	id: string;
 	thinkingLevel: "off";

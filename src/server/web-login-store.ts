@@ -22,7 +22,7 @@ import {
 
 type LoginFile = { version: 1; password: PasswordRecord | null; throttle: ThrottleState };
 
-export type SignInResult =
+type SignInResult =
 	| { ok: true; token: string; deviceName: string }
 	| { ok: false; reason: "wrong"; triesLeft: number }
 	| { ok: false; reason: "locked"; scope: "address" | "global"; retryAfterSec: number }
@@ -34,7 +34,7 @@ function emptyLogin(): LoginFile {
 	return { version: 1, password: null, throttle: emptyThrottle() };
 }
 
-export function readLogin(): LoginFile {
+function readLogin(): LoginFile {
 	try {
 		const parsed = JSON.parse(fs.readFileSync(FILE, "utf8")) as Partial<LoginFile>;
 		return {

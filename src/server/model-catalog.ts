@@ -113,7 +113,7 @@ export function rolePinsFor(models: Record<BackgroundModelRole, EffectiveModelSp
  *  override → tier slot → nothing — the same resolution the agent wiring
  *  uses (src/server/stores.ts effectiveSettings), so the caption can
  *  never drift from what actually runs. */
-export function catalogRolePins(): RolePins {
+function catalogRolePins(): RolePins {
 	return rolePinsFor(effectiveSettings().agent.models);
 }
 
@@ -121,7 +121,7 @@ export function catalogRolePins(): RolePins {
  *  verbatim: the same resolution the engine wiring uses, so the Models
  *  settings page's captions cannot drift from what actually runs. NULL
  *  per tier that holds no model. */
-export function catalogSlots(): SlotPins {
+function catalogSlots(): SlotPins {
 	const slots = effectiveSettings().models;
 	const pins = {} as SlotPins;
 	for (const name of ["strong", "cheap", "vision"] as const) {

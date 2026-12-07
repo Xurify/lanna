@@ -64,7 +64,7 @@ export interface SoundNote {
 	aliases?: string[];
 }
 
-export interface SoundNotesDataset {
+interface SoundNotesDataset {
 	language: string;
 	version: number;
 	sources: string[];

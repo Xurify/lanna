@@ -158,7 +158,7 @@ function allBlocks() {
 	return blocks;
 }
 
-export const NOT_IN_REFERENCE =
+const NOT_IN_REFERENCE =
 	"Explain from the passage whose heading names your point; a passage about another case or form does not answer it. If none does, search again with other words or read its chapter with `topic`. Still nothing: give examples and say you are not certain of the reason, but never claim there is no rule. A rule of Russian or Czech is not a Slovak rule until a passage says so.";
 
 export function referencePassagesIfFound(query: string): string | null {

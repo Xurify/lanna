@@ -11,7 +11,7 @@ import type { Island } from "./islands.ts";
 import type { RescueLine, RescueRecord, RescueSupport } from "./rescue.ts";
 import type { SpeakingReport } from "./speaking-trends.ts";
 
-export interface LiveLanguage {
+interface LiveLanguage {
 	code: string;
 	english: string;
 }
@@ -25,7 +25,7 @@ export function phonicCode(code: string): string | null {
 
 export type LiveProviderId = "phonic" | "openai";
 
-export interface LiveProviderInfo {
+interface LiveProviderInfo {
 	id: LiveProviderId;
 	label: string;
 	keyEnv: string;
@@ -150,7 +150,7 @@ export interface LiveCallInput {
 	rescue?: Pick<RescueRecord, "started" | "shown">;
 }
 
-export const PROMPT_REPAIR_TOOL = {
+const PROMPT_REPAIR_TOOL = {
 	type: "custom_websocket" as const,
 	tool_schema: {
 		type: "function" as const,
@@ -178,7 +178,7 @@ export const PROMPT_REPAIR_TOOL = {
 	tool_call_output_timeout_ms: 5000,
 };
 
-export const VAULT_WORD_TOOL = {
+const VAULT_WORD_TOOL = {
 	type: "custom_websocket" as const,
 	tool_schema: {
 		type: "function" as const,
@@ -197,7 +197,7 @@ export const VAULT_WORD_TOOL = {
 	execution_mode: "async" as const,
 };
 
-export const NEW_CHUNK_TOOL = {
+const NEW_CHUNK_TOOL = {
 	type: "custom_websocket" as const,
 	tool_schema: {
 		type: "function" as const,
@@ -220,7 +220,7 @@ export const NEW_CHUNK_TOOL = {
 	execution_mode: "async" as const,
 };
 
-export const FILLER_TOOL = {
+const FILLER_TOOL = {
 	type: "custom_websocket" as const,
 	tool_schema: {
 		type: "function" as const,
@@ -239,7 +239,7 @@ export const FILLER_TOOL = {
 	execution_mode: "async" as const,
 };
 
-export const END_TALK_TOOL = {
+const END_TALK_TOOL = {
 	type: "custom_websocket" as const,
 	tool_schema: {
 		type: "function" as const,
@@ -256,7 +256,7 @@ export const END_TALK_TOOL = {
 
 export const LIVE_TOOLS = [PROMPT_REPAIR_TOOL, VAULT_WORD_TOOL, NEW_CHUNK_TOOL, FILLER_TOOL, END_TALK_TOOL];
 
-export interface LiveToolSchema {
+interface LiveToolSchema {
 	name: string;
 	description: string;
 	parameters: Record<string, unknown>;

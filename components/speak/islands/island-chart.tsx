@@ -12,7 +12,7 @@ import {
 	type TopicSuggestion,
 } from "@/src/core";
 
-export interface IslandViewProps {
+interface IslandViewProps {
 	data: IslandPageData;
 	busy: boolean;
 	onOpen: (id: string) => void;

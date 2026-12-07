@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 /**
  * Maps a language identifier, profile id, or BCP-47 tag to an ISO 3166-1 alpha-2 country code.
  */
-export function langToCountryCode(lang?: string): string {
+function langToCountryCode(lang?: string): string {
 	if (!lang) return "UN";
 	const l = lang.toLowerCase().trim();
 	switch (l) {
@@ -312,7 +312,7 @@ const BUILTIN_FLAGS: Record<string, FlagComponent> = {
 let flags: Record<string, FlagComponent> | null = null;
 let loading: Promise<void> | null = null;
 
-export function loadFlags(): Promise<void> {
+function loadFlags(): Promise<void> {
 	loading ??= import("country-flag-icons/react/3x2").then((module) => {
 		flags = module as unknown as Record<string, FlagComponent>;
 	});

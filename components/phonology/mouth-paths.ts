@@ -362,7 +362,7 @@ const THROAT_PLACE: Place = { at: [141, 153], rx: 11, ry: 10 };
 
 const lowered = (points: readonly Point[], by: number): Point[] => points.map(([x, y]): Point => [x, y + by]);
 
-export interface MouthPaths {
+interface MouthPaths {
 	face: string;
 	chin: string;
 	upperLip: string;

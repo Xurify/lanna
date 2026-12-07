@@ -24,20 +24,20 @@ interface ReviewMeta {
 	introduced: Record<string, number>;
 }
 
-export interface ReviewCardsSnapshot {
+interface ReviewCardsSnapshot {
 	cards: Readonly<Record<string, ReviewCard>>;
 	list: readonly ReviewCard[];
 	bySlug: ReadonlyMap<string, readonly ReviewCard[]>;
 	generation: number;
 }
 
-export interface ReviewLogSnapshot {
+interface ReviewLogSnapshot {
 	entries: readonly ReviewLogEntry[];
 	knownRemovals: ReadonlyMap<string, { slug: string; lemma: string; at: string }>;
 	generation: number;
 }
 
-export interface ReviewLogSummarySnapshot {
+interface ReviewLogSummarySnapshot {
 	recentEntries: readonly ReviewLogEntry[];
 	knownRemovals: ReadonlyMap<string, { slug: string; lemma: string; at: string }>;
 	generation: number;

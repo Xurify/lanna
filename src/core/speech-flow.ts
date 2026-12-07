@@ -21,7 +21,7 @@ export interface FlowSummary {
 	segments: FlowSegment[];
 }
 
-export interface FlowAnalysisOptions {
+interface FlowAnalysisOptions {
 	minPauseMs?: number;
 	stallThresholdMs?: number;
 	longPauseMs?: number;

@@ -88,7 +88,7 @@ export interface TalkOutcome {
 	island: Island | null;
 }
 
-export interface TalkOptions {
+interface TalkOptions {
 	now?: Date;
 	tz?: number;
 	/** Test seam: skip the model even when one is configured. */
@@ -325,11 +325,6 @@ function liveSession(input: LiveCallInput, report: SpeakingReport, now: Date): S
 /** Every report of this language, newest last. */
 export function speakingReports(): SpeakingReport[] {
 	return speakingStore.list();
-}
-
-/** The island a report belongs to, for the end screen's next step. */
-export function islandOfReport(report: SpeakingReport): Island | null {
-	return report.kind === "island" ? islandStore.get(report.ref) : null;
 }
 
 /** What the ladder's next step needs, after this talk. */

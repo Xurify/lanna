@@ -15,9 +15,9 @@ import { timeAgo } from "@/components/sidebar";
 import { useActiveLanguage } from "@/components/speech";
 import { parseTakeoutHistory, parseTakeoutSubscriptions, takeoutKind } from "@/src/core";
 import { Avatar } from "@/components/watch/avatar";
-import { post, useDiscover, type Discover } from "@/components/watch/use-discover";
+import { post, type Discover } from "@/components/watch/use-discover";
 
-export { post, useDiscover, type Discover };
+export { type Discover };
 
 // ─── Your YouTube ───────────────────────────────────────────────────────────
 

@@ -1047,7 +1047,7 @@ export function candidatesFor(entries: readonly LexiconEntry[], unit: UnitId): C
 }
 
 // The source dictionary ranks each part of speech separately.
-export const COMMON_RANK = 500;
+const COMMON_RANK = 500;
 
 const rankOfForm = new WeakMap<readonly LexiconEntry[], Map<string, number>>();
 
@@ -1088,7 +1088,7 @@ export function rareWordsIn(entries: readonly LexiconEntry[]): (c: Candidate) =>
 	};
 }
 
-export function beginnerOrder(entries: readonly LexiconEntry[]): (c: Candidate) => number {
+function beginnerOrder(entries: readonly LexiconEntry[]): (c: Candidate) => number {
 	const rare = rareWordsIn(entries);
 	const taught = taughtWords();
 	return (c) => (taught.has(entryLemma(c.entry).toLowerCase()) ? 0 : 1) + rare(c);
@@ -1280,7 +1280,7 @@ const LESSON_PATTERN: ItemKind[] = [
  *  before the two vocabulary reps, same multiset as LESSON_PATTERN. A
  *  lesson that follows the case sketch should test the case. Vocabulary
  *  units stay on LESSON_PATTERN, where the meaning reps carry their work. */
-export const GRAMMAR_FIRST_PATTERN: ItemKind[] = [
+const GRAMMAR_FIRST_PATTERN: ItemKind[] = [
 	"choose",
 	"type",
 	"meaning",

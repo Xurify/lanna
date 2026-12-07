@@ -25,7 +25,7 @@ type LocalTurn = LiveTurn & { clip: Int16Array[] };
 
 export type LivePhase = "connecting" | "live" | "ending" | "ended";
 
-export interface LiveCallbacks {
+interface LiveCallbacks {
 	onPhase: (phase: LivePhase, note?: string) => void;
 	onTurns: (turns: LiveTurn[]) => void;
 	onTool: (event: LiveToolEvent) => void;

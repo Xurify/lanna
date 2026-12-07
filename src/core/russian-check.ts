@@ -26,7 +26,7 @@
  *   буду + imperfective      no perfective infinitive after буду or начал
  */
 
-export interface RussianIssue {
+interface RussianIssue {
 	rule:
 		| "hushing-spelling"
 		| "velar-spelling"
@@ -55,7 +55,7 @@ export interface RussianIssue {
 	why: string;
 }
 
-export interface RussianCheck {
+interface RussianCheck {
 	verified: boolean;
 	issues: RussianIssue[];
 }

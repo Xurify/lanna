@@ -51,7 +51,7 @@ export async function revoiceStories(): Promise<number> {
 	return changed;
 }
 
-export interface StoryAudioPlan extends RegenPlan {
+interface StoryAudioPlan extends RegenPlan {
 	stories: number;
 	/** Stories whose every sentence already has an ElevenLabs clip. */
 	storiesReady: number;
@@ -122,10 +122,6 @@ const statusCache = processWide("storyAudio.statusCache", () => ({
 	value: null as StoryAudioStatus | null,
 }));
 const STATUS_CACHE_TTL_MS = 2_000;
-
-export function storyAudioJob(): StoryAudioJob | null {
-	return job.current;
-}
 
 function invalidateStatusCache(): void {
 	statusCache.value = null;
