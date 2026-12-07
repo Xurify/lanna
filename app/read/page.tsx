@@ -1,5 +1,5 @@
 import { Reader } from "@/components/reading/reader";
-import { keepChapterStory, readingState } from "@/src/server";
+import { keepChapterStories, keepChapterStory, readingState } from "@/src/server";
 
 export const metadata = { title: "Read" };
 
@@ -14,6 +14,7 @@ export default async function ReadPage({ searchParams }: { searchParams: Promise
 	let state = null;
 	let story = null;
 	try {
+		await keepChapterStories();
 		if (id) story = await keepChapterStory(id);
 		state = readingState(new Date().getTimezoneOffset(), undefined, { topUpShelf: false });
 	} catch {

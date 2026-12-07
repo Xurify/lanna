@@ -29,6 +29,7 @@ import {
 	generating,
 	importLinks,
 	importReading,
+	keepChapterStories,
 	keepChapterStory,
 	nextStory,
 	ReadImportError,
@@ -57,6 +58,7 @@ export async function GET(req: Request) {
 		const story = await keepChapterStory(id);
 		return story ? Response.json(story) : Response.json({ message: "no such story" }, { status: 404 });
 	}
+	await keepChapterStories();
 	return Response.json(readingState(tzOf(url.searchParams.get("tz"))));
 }
 
