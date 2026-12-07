@@ -55,7 +55,8 @@ describe("multi-language grading, card minting, and missing-asset fallbacks", ()
 		assert.deepEqual(getPairsForLanguage("russian"), []);
 		assert.deepEqual(getPairsForLanguage("czech"), []);
 		assert.ok(getPairsForLanguage("slovak").length > 0);
-		assert.equal(scriptFor("cafe", "russian"), undefined);
+		assert.ok(scriptFor("cafe", "russian") !== undefined);
+		assert.ok(scriptFor("cafe", "estonian") !== undefined);
 		assert.equal(scriptFor("cafe", "czech"), undefined);
 		assert.equal(scriptFor("cafe", "romanian"), undefined);
 		assert.ok(scriptFor("cafe", "slovak") !== undefined);

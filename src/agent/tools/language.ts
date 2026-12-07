@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { Type } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { activeProfile } from "../../../config.ts";
-import { checkerNote, checkSlovak } from "../../core/slovak-check.ts";
+import { checkNote, checkText } from "../../core/language-check.ts";
 import { referenceBlocks, searchReference } from "../../core/reference-search.ts";
 import { serverExecute } from "../tool-execute.ts";
 import { referenceDir } from "../language-reference.ts";
@@ -16,6 +16,9 @@ import { formatEntry, loadLexicon, lookupWord, slovakLookup } from "../lexicon.t
  * - lookup_word: the bundled dictionary (agent/lexicon.ts) as ground truth
  *   for forms, gender and examples. Always present when the active profile
  *   has a lexicon.
+ * - check_russian / check_estonian (in those courses): the same certain-rule
+ *   checker for Russian (core/russian-check.ts) and Estonian
+ *   (core/estonian-check.ts).
  * - check_slovak / slovak_reference (Slovak only): the rules a program can
  *   check for certain (core/slovak-check.ts), and the slovak-language skill's
  *   chapters (docs/research/slovak-accuracy-eval.md says why).
@@ -61,29 +64,42 @@ const lookupWordTool: AgentTool<typeof lookupInput> = {
 	}),
 };
 
-const checkInput = Type.Object({
-	text: Type.String({
-		minLength: 1,
-		maxLength: 2000,
-		description: "Slovak text: the learner's sentence, or a correction you are about to give.",
-	}),
-});
+function checkInputFor(language: string) {
+	return Type.Object({
+		text: Type.String({
+			minLength: 1,
+			maxLength: 2000,
+			description: `${language} text: the learner's sentence, or a correction you are about to give.`,
+		}),
+	});
+}
 
-const checkSlovakTool: AgentTool<typeof checkInput> = {
-	name: "check_slovak",
-	label: "check_slovak",
-	description:
-		'Check Slovak against the rules a program can verify for certain: so/zo/ku/vo before the sounds that need them, bezo/odo/predo/so before mňa and mnou and ku/vo before mne, ma/ťa (not mi/ti) after baví, zaujíma, mrzí, dvoje/troje with plural-only nouns like dvere, "nie je", no Czech letters, budem with a perfective infinitive or "budem ísť", Czech "jedná sa o", a plural past form beside sme (čítali sme), dva/dve/dvaja against the noun\'s gender, hrdina-type masculine animates taking -om not -ou (kolegom), no caron on d/t/n/l before e/i/í (tretej), and clitic order. Also says when a sentence is a curated dictionary example, which is correct Slovak. Run it before you mark a learner\'s sentence wrong and before you give a correction. A clean result does not prove a sentence right.',
-	parameters: checkInput,
-	executionMode: "sequential",
-	execute: serverExecute("check_slovak", checkInput, async ({ text }) => {
-		const check = checkSlovak(text, slovakLookup() ?? undefined);
-		return (
-			checkerNote(check) ??
-			"[Checker: none of the certain rules is broken. That does not prove the text right; use lookup_word for forms.]"
-		);
-	}),
-};
+const CHECK_DESCRIPTIONS = {
+	slovak: `Check Slovak against the rules a program can verify for certain: so/zo/ku/vo before the sounds that need them, bezo/odo/predo/so before mňa and mnou and ku/vo before mne, ma/ťa (not mi/ti) after baví, zaujíma, mrzí, dvoje/troje with plural-only nouns like dvere, "nie je", no Czech letters, budem with a perfective infinitive or "budem ísť", Czech "jedná sa o", a plural past form beside sme (čítali sme), dva/dve/dvaja against the noun's gender, hrdina-type masculine animates taking -om not -ou (kolegom), no caron on d/t/n/l before e/i/í (tretej), and clitic order. Also says when a sentence is a curated dictionary example, which is correct Slovak. Run it before you mark a learner's sentence wrong and before you give a correction. A clean result does not prove a sentence right.`,
+	russian:
+		"Check Russian against the rules a program can verify for certain: жи/ши, ча/ща, чу/щу and и (not ы) after г, к, х; no Latin look-alike letter inside a Cyrillic word; -ся after a consonant and -сь after a vowel; -ться for the infinitive after хочу, могу, надо, буду and -тся after он, она, мне; со мной, ко мне, обо мне, во вторник, об этом; the case a preposition takes with a pronoun (у меня, с ним, к нему) and н- on him, her and them after a preposition; живу в Москве (prepositional, not accusative); на улице, на остановке; к маме (dative); у мамы, с мамой; вижу брата, вижу маму; мой брат, моя мама; не знаю written apart; потому что and чтобы; no perfective infinitive after буду or начал. Run it before you mark a learner's sentence wrong and before you give a correction. A clean result does not prove a sentence right.",
+	estonian:
+		"Check Estonian against the rules a program can verify for certain: no Cyrillic look-alike letter inside a word; the bare verb after ei (ei tule, ei ole) and ära; a partitive object under negation (ma ei osta raamatut, mul ei ole autot); the da-infinitive after tahtma, võima, oskama, saama, meeldima and the ma-infinitive after hakkama and pidama; mulle meeldib; the verb ending that matches ma, sa, me, te, nad; mina olen (not mina on); elan Tallinnas but lähen Tallinnasse and lähen koju; the genitive before a postposition (laua peal, minu juures); and mind, sind, neid as the object of ootama, aitama, armastama. Run it before you mark a learner's sentence wrong and before you give a correction. A clean result does not prove a sentence right.",
+} as const;
+
+function checkTool(language: keyof typeof CHECK_DESCRIPTIONS): AgentTool<ReturnType<typeof checkInputFor>> {
+	const name = `check_${language}`;
+	const input = checkInputFor(language[0]!.toUpperCase() + language.slice(1));
+	return {
+		name,
+		label: name,
+		description: CHECK_DESCRIPTIONS[language],
+		parameters: input,
+		executionMode: "sequential",
+		execute: serverExecute(name, input, async ({ text }) => {
+			const check = checkText(language, text, language === "slovak" ? (slovakLookup() ?? undefined) : undefined);
+			return (
+				(check && checkNote(check)) ??
+				"[Checker: none of the certain rules is broken. That does not prove the text right; use lookup_word for forms.]"
+			);
+		}),
+	};
+}
 
 /** The slovak-language skill's references (.claude/skills/slovak-language, from slovak.wiki). */
 const REFERENCE_DIR = referenceDir("slovak")!;
@@ -232,10 +248,12 @@ function reviewStatusTool(seam: ReviewSeam): AgentTool<typeof statusInput> {
 export function languageTools(review?: ReviewSeam): Record<string, AgentTool<any>> {
 	const tools: Record<string, AgentTool<any>> = {};
 	if (loadLexicon()) tools.lookup_word = lookupWordTool;
-	if (activeProfile() === "slovak") {
-		tools.check_slovak = checkSlovakTool;
+	const profile = activeProfile();
+	if (profile === "slovak") {
+		tools.check_slovak = checkTool("slovak");
 		tools.slovak_reference = slovakReferenceTool;
 	}
+	if (profile === "russian" || profile === "estonian") tools[`check_${profile}`] = checkTool(profile);
 	if (review) {
 		tools.add_to_review = addToReviewTool(review);
 		tools.review_status = reviewStatusTool(review);

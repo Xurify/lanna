@@ -205,14 +205,14 @@ export function pickClozeWord(words: readonly string[], taught: ReadonlySet<stri
 	return longestWord(words);
 }
 
-export function chatClozeSentences(messages: ReadonlyArray<ExportMessage>): ClozeSentence[] {
+export function chatClozeSentences(messages: ReadonlyArray<ExportMessage>, language = "slovak"): ClozeSentence[] {
 	const replies = messages
 		.filter((message) => message.role === "assistant")
 		.map(extractMessageText)
 		.filter(Boolean);
 	const taught = wordsSentToReview(messages);
 	const sentences: ClozeSentence[] = [];
-	for (const { phrase, meaning } of boardPhrases(replies)) {
+	for (const { phrase, meaning } of boardPhrases(replies, language)) {
 		const words = wordsOf(phrase);
 		if (words.length < 2) continue;
 		const cloze = pickClozeWord(words, taught);
@@ -227,9 +227,9 @@ export function chatClozeSentences(messages: ReadonlyArray<ExportMessage>): Cloz
 // (those are for typing a sentence in by hand), and users report that a line break after the last row fails the upload.
 // https://forum.clozemaster.com/t/how-to-load-new-custom-lists-easily/59104
 // https://forum.clozemaster.com/t/how-i-solved-my-problem-importing-sentences-in-csv-format/35169
-export function exportChatClozemasterTsv(messages: ReadonlyArray<ExportMessage>): string {
+export function exportChatClozemasterTsv(messages: ReadonlyArray<ExportMessage>, language = "slovak"): string {
 	const cell = (text: string) => text.replace(/\s+/g, " ").trim();
-	return chatClozeSentences(messages)
+	return chatClozeSentences(messages, language)
 		.map(({ sentence, translation, cloze }) => [sentence, translation, cloze].map(cell).join("\t"))
 		.join("\n");
 }

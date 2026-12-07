@@ -11,7 +11,7 @@ import type { Usage } from "@earendil-works/pi-ai";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
 import { loadLexicon } from "../agent/lexicon.ts";
 import { digest, guideFacts, guideReadiness, parseGuide } from "../core/mistakes.ts";
-import { addGuideProbes, mixupLexicon } from "../core/mixups.ts";
+import { addGuideProbes, mixupFamiliesFor, mixupLexicon } from "../core/mixups.ts";
 import { resolvePractice } from "../core/personal.ts";
 import { progressStore } from "../store/progress.ts";
 import { analysisStore, type GuideRecord } from "../store/analysis.ts";
@@ -107,7 +107,12 @@ export async function writeGuide(
 	// The pairs the guide named are tested before they are taught, like a family's.
 	if (practice?.pairs.length) {
 		const p = progressStore.read();
-		p.mixups = addGuideProbes(p.mixups ?? {}, practice.pairs, mixupLexicon(entries, aspectFrames()), at);
+		p.mixups = addGuideProbes(
+			p.mixups ?? {},
+			practice.pairs,
+			mixupLexicon(entries, aspectFrames(), mixupFamiliesFor(activeLanguage().id)),
+			at,
+		);
 		progressStore.write(p);
 	}
 	const guide: GuideRecord = {

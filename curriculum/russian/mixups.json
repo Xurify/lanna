@@ -1,0 +1,56 @@
+{
+	"language": "russian",
+	"version": 1,
+	"families": [
+		{
+			"id": "kuda-vs-gde",
+			"title": "Where to vs where",
+			"rule": "After a verb of motion the word says where to: Куда ты идёшь? Иду домой. With быть and other verbs of staying it says where: Где ты? Я дома.",
+			"bridge": "Slovak and Estonian split them the same way: kam / kde, domov / doma; kuhu / kus, siia / siin.",
+			"pairs": [
+				["куда", "где"],
+				["домои", "дома"],
+				["туда", "там"],
+				["сюда", "здесь"]
+			]
+		},
+		{
+			"id": "uzhe-vs-eshche",
+			"title": "уже vs ещё",
+			"rule": "уже is already, and with не it is no longer (уже не). ещё is still, and with не it is not yet (ещё не).",
+			"bridge": "Slovak: už is уже, ešte is ещё (ešte nie ≈ ещё нет); Estonian: juba / veel.",
+			"pairs": [["уже", "еще"]]
+		},
+		{
+			"id": "znat-umet-moch",
+			"title": "знать, уметь and мочь",
+			"rule": "знать is to know a fact or a person; уметь is to know how, a skill you learned (умею плавать); мочь is can, being able or allowed right now (могу прийти).",
+			"bridge": "English know how to is уметь; Slovak vedieť covers both знать and уметь (viem plávať), and môcť is мочь.",
+			"pairs": [
+				["знать", "уметь"],
+				["мочь", "уметь"]
+			]
+		},
+		{
+			"id": "sprashivat-vs-prosit",
+			"title": "спрашивать vs просить",
+			"rule": "спрашивать is to ask a question (спрашиваю, где вокзал); просить is to ask for something or ask someone to do it (прошу счёт).",
+			"bridge": "Slovak: pýtať sa is спрашивать, prosiť is просить; Estonian: küsima / paluma.",
+			"pairs": [["спрашивать", "просить"]]
+		},
+		{
+			"id": "uchitsya-vs-uchit",
+			"title": "учиться vs учить",
+			"rule": "учиться, with -ся, is to study or be a student (учусь в школе, учусь читать); учить with an object is to teach someone (учу детей) or to learn material by heart (учу слова).",
+			"bridge": "Slovak makes the same split with sa: učiť sa is учиться, učiť is учить.",
+			"pairs": [["учиться", "учить"]]
+		},
+		{
+			"id": "etot-vs-tot",
+			"title": "этот vs тот",
+			"rule": "этот is this, near you or just mentioned; тот is that, further away or the other one (не этот, а тот).",
+			"bridge": "Slovak: tento / tamten; Estonian: see / too.",
+			"pairs": [["этот", "тот"]]
+		}
+	]
+}

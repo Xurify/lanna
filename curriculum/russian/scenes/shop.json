@@ -1,0 +1,61 @@
+{
+	"scene": "shop",
+	"turns": [
+		{
+			"tutor": { "text": "Здравствуйте! Что вы хотите?", "en": "Hello! What would you like?" },
+			"options": [
+				{ "text": "Мне нужны овощи для супа.", "correct": true, "lemmas": ["нужный", "суп"] },
+				{ "text": "Мне нужен овощи для супа.", "why": "'Овощи' is plural, so 'нужны': 'мне нужны овощи'; 'нужен' is for one masculine noun." },
+				{ "text": "Я нужны овощи для супа.", "why": "Needing takes the dative of the person: 'мне нужны', not 'я'." }
+			]
+		},
+		{
+			"tutor": { "text": "Есть картошка, лук и морковь.", "en": "There are potatoes, onions and carrots." },
+			"options": [
+				{ "text": "Дайте, пожалуйста, картошку и лук.", "correct": true, "lemmas": ["дать", "пожалуйста"] },
+				{ "text": "Дайте, пожалуйста, картошка и лук.", "why": "The potatoes are the object, so the accusative: 'картошку', not the nominative 'картошка'." },
+				{ "text": "Дайте, пожалуйста, картошкой и лук.", "why": "'Картошкой' is the instrumental; the object takes the accusative 'картошку'." }
+			]
+		},
+		{
+			"tutor": { "text": "Сколько картошки?", "en": "How many potatoes?" },
+			"options": [
+				{ "text": "Два килограмма, пожалуйста.", "correct": true, "lemmas": ["два", "пожалуйста"] },
+				{ "text": "Два килограммов, пожалуйста.", "why": "After два, три and четыре the noun takes the genitive singular: 'два килограмма'; 'килограммов' follows пять and more." },
+				{ "text": "Два килограмм, пожалуйста.", "why": "After 'два' the genitive singular follows: 'два килограмма'." }
+			]
+		},
+		{
+			"tutor": { "text": "Что-нибудь ещё? Помидоры сегодня очень хорошие.", "en": "Anything else? The tomatoes are very good today." },
+			"options": [
+				{ "text": "Сколько стоят помидоры?", "correct": true, "lemmas": ["сколько", "стоить"] },
+				{ "text": "Сколько стоит помидоры?", "why": "'Помидоры' is plural, so the verb is plural too: 'стоят'." },
+				{ "text": "Сколько стоят помидоров?", "why": "The tomatoes are the subject here, nominative: 'помидоры'; 'помидоров' is the genitive." }
+			]
+		},
+		{
+			"tutor": { "text": "Сто рублей за килограмм.", "en": "A hundred roubles a kilo." },
+			"options": [
+				{ "text": "Хорошо, возьму один килограмм.", "correct": true, "lemmas": ["взять", "один"] },
+				{ "text": "Хорошо, возьму одна килограмм.", "why": "'Килограмм' is masculine: 'один килограмм'; 'одна' goes with feminine nouns." },
+				{ "text": "Хорошо, взять один килограмм.", "why": "You need the conjugated 'возьму' (I'll take), not the infinitive 'взять'." }
+			]
+		},
+		{
+			"tutor": { "text": "Вам нужен пакет?", "en": "Do you need a bag?" },
+			"options": [
+				{ "text": "Нет, спасибо, у меня есть сумка.", "correct": true, "lemmas": ["нет", "спасибо", "сумка"] },
+				{ "text": "Нет, спасибо, у я есть сумка.", "why": "'У' takes the genitive: 'у меня', not 'у я'." },
+				{ "text": "Нет, спасибо, у меня есть сумку.", "why": "With 'у меня есть' the thing you have is the subject: 'сумка', not the accusative 'сумку'." }
+			]
+		},
+		{
+			"tutor": { "text": "Всего триста пятьдесят рублей.", "en": "Three hundred and fifty roubles altogether." },
+			"options": [
+				{ "text": "Вот, пожалуйста. Спасибо, до свидания!", "correct": true, "lemmas": ["вот", "спасибо", "свидание"] },
+				{ "text": "Вот, пожалуйста. Спасибо, привет!", "why": "'Привет' is an informal hi; to a stallholder you leave with 'до свидания'." },
+				{ "text": "Вот, пожалуйста. Спасибо, доброе утро!", "why": "'Доброе утро' is good morning, a greeting; on leaving you say 'до свидания'." }
+			]
+		}
+	]
+}

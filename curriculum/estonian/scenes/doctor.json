@@ -1,0 +1,53 @@
+{
+	"scene": "doctor",
+	"turns": [
+		{
+			"tutor": { "text": "Tere. Mis teid vaevab?", "en": "Hello. What is bothering you?" },
+			"options": [
+				{ "text": "Mul valutab kurk.", "correct": true, "lemmas": ["valutama", "kurk"] },
+				{ "text": "Ma valutab kurk.", "why": "Estonian says whose throat hurts with the adessive: 'mul valutab kurk'." },
+				{ "text": "Mul valutan kurk.", "why": "The throat hurts, so the verb is in the third person: 'valutab'; 'valutan' is I hurt." }
+			]
+		},
+		{
+			"tutor": { "text": "Kui kaua juba?", "en": "For how long?" },
+			"options": [
+				{ "text": "Juba kaks päeva.", "correct": true, "lemmas": ["juba", "kaks", "päev"] },
+				{ "text": "Juba kaks päevad.", "why": "After a number the noun stays singular, in the partitive: 'kaks päeva'." },
+				{ "text": "Veel kaks päeva.", "why": "'Veel kaks päeva' means two more days; for how long it has been, say 'juba kaks päeva'." }
+			]
+		},
+		{
+			"tutor": { "text": "Kas teil on palavik?", "en": "Do you have a fever?" },
+			"options": [
+				{ "text": "Jah, eile oli palavik.", "correct": true, "lemmas": ["eile", "olema"] },
+				{ "text": "Jah, eile on palavik.", "why": "Yesterday is the past: 'oli'; 'on' is the present." },
+				{ "text": "Jah, homme oli palavik.", "why": "'Homme' is tomorrow; yesterday is 'eile'." }
+			]
+		},
+		{
+			"tutor": { "text": "Kas pea ka valutab?", "en": "Does your head hurt too?" },
+			"options": [
+				{ "text": "Jah, ka pea valutab.", "correct": true, "lemmas": ["pea", "valutama"] },
+				{ "text": "Jah, ka pea valutavad.", "why": "One head, so the singular 'valutab'; 'valutavad' is for a plural subject." },
+				{ "text": "Jah, ka pead valutab.", "why": "The head is the subject: the nominative 'pea', not the partitive 'pead'." }
+			]
+		},
+		{
+			"tutor": { "text": "Kas te võtate mingeid ravimeid?", "en": "Are you taking any medicine?" },
+			"options": [
+				{ "text": "Ei, ma ei võta midagi.", "correct": true, "lemmas": ["võtma", "miski"] },
+				{ "text": "Ei, ma ei võtan midagi.", "why": "After ei the verb has no personal ending: 'ei võta'." },
+				{ "text": "Ei, ma võtan midagi.", "why": "This says I take something; nothing needs ei: 'ma ei võta midagi'." }
+			]
+		},
+		{
+			"tutor": { "text": "Siin on retsept. Jooge palju teed ja puhake.", "en": "Here is a prescription. Drink a lot of tea and rest." },
+			"options": [
+				{ "text": "Aitäh, doktor. Head aega!", "correct": true, "lemmas": ["aitäh", "doktor", "aeg"] },
+				{ "text": "Aitäh, doktor. Tere!", "why": "On leaving you say 'head aega'; 'tere' is the hello." },
+				{ "text": "Aitäh, doktorile. Head aega!", "why": "You speak to the doctor in the nominative: 'doktor'; 'doktorile' means to the doctor." }
+			]
+		}
+	]
+}

@@ -80,7 +80,7 @@ import {
 	type StoryWord,
 } from "../core/reading.ts";
 import { dayKey, entryLemma, exampleText, type LexiconEntry } from "../core/review.ts";
-import { checkSlovak } from "../core/slovak-check.ts";
+import { checkText } from "../core/language-check.ts";
 import { slovakLookup } from "../agent/lexicon.ts";
 import { ensureReadmes } from "../store/corpus.ts";
 import { defaultGoal, progressStore } from "../store/progress.ts";
@@ -915,10 +915,10 @@ export function storyBrief(
 const RULE_ISSUES_NAMED = 12;
 
 export function ruleIssues(story: Pick<StoryRecord, "sentences">): string[] {
-	if (code() !== "sk") return [];
-	const lookup = slovakLookup() ?? undefined;
+	const profile = activeProfile();
+	const lookup = profile === "slovak" ? (slovakLookup(profile) ?? undefined) : undefined;
 	return story.sentences.flatMap((s) =>
-		checkSlovak(s.sk, lookup).issues.map(
+		(checkText(profile, s.sk, lookup)?.issues ?? []).map(
 			(issue) => `"${issue.found}"${issue.fix ? ` should be "${issue.fix}"` : ""}: ${issue.why}`,
 		),
 	);

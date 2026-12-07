@@ -1,4 +1,4 @@
-import { checkSlovak } from "./slovak-check.ts";
+import { checkText } from "./language-check.ts";
 
 export type BoardPhrase = { phrase: string; meaning: string };
 
@@ -10,7 +10,7 @@ const PAGE_CITATION = /\s*\(pp?\.\s*[\d,\s–-]+\)/g;
 const GRAMMAR_LABEL =
 	/^(masculine|feminine|neuter|singular|plural|nominative|genitive|dative|accusative|locative|instrumental|vocative|perfective|imperfective)(\s+(animate|inanimate|singular|plural))?$/i;
 
-export function boardPhrases(replies: readonly string[]): BoardPhrase[] {
+export function boardPhrases(replies: readonly string[], language = "slovak"): BoardPhrase[] {
 	const seen = new Set<string>();
 	const found: BoardPhrase[] = [];
 	for (const reply of replies) {
@@ -20,7 +20,7 @@ export function boardPhrases(replies: readonly string[]): BoardPhrase[] {
 			const meaning = (match[2] ?? match[3] ?? "").trim().replace(/[.,;:]+$/, "");
 			const key = phrase.toLowerCase();
 			if (!meaning || seen.has(key) || phrase.includes("___") || GRAMMAR_LABEL.test(meaning)) continue;
-			if (checkSlovak(phrase).issues.some((issue) => issue.fix)) continue;
+			if (checkText(language, phrase)?.issues.some((issue) => issue.fix)) continue;
 			seen.add(key);
 			found.push({ phrase, meaning });
 		}

@@ -251,7 +251,7 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 										{i + 1}
 									</span>
 									<span lang={lang?.code} className="text-foreground">
-										{o.sk}
+										{sceneOptionText(o)}
 									</span>
 									{failed && <XIcon className="ml-auto size-4 shrink-0 text-miss" />}
 								</button>

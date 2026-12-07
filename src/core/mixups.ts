@@ -22,6 +22,8 @@
  * Pure and browser-safe: the family file is bundled, no fs.
  */
 
+import estonianMixupsJson from "../../curriculum/estonian/mixups.json";
+import russianMixupsJson from "../../curriculum/russian/mixups.json";
 import mixupsJson from "../../curriculum/slovak/mixups.json";
 import { foldDiacritics, normalizeAnswer } from "./language.ts";
 import {
@@ -117,6 +119,25 @@ export const ASPECT_FAMILY_ID = "aspect";
 
 export const MIXUP_FAMILIES: MixupFamily[] = (mixupsJson as unknown as { families: MixupFamily[] }).families;
 
+const FAMILIES_BY_LANGUAGE: Record<string, MixupFamily[]> = {
+	slovak: MIXUP_FAMILIES,
+	russian: (russianMixupsJson as unknown as { families: MixupFamily[] }).families,
+	estonian: (estonianMixupsJson as unknown as { families: MixupFamily[] }).families,
+};
+
+const NO_FAMILIES: readonly MixupFamily[] = [];
+
+/** The mix-up families of a course language (curriculum/<language>/mixups.json); none when it has no file. */
+export function mixupFamiliesFor(language: string): readonly MixupFamily[] {
+	return FAMILIES_BY_LANGUAGE[language] ?? NO_FAMILIES;
+}
+
+const ALL_FAMILIES: readonly MixupFamily[] = Object.values(FAMILIES_BY_LANGUAGE).flat();
+
+function familyById(id: string): MixupFamily | undefined {
+	return ALL_FAMILIES.find((f) => f.id === id);
+}
+
 /** One miss kept as evidence: the sentence, what it wanted, what was given. */
 export interface MixupSeen {
 	at: string;
@@ -179,7 +200,7 @@ export function mixupStatus(m: Pick<Mixup, "misses" | "hits" | "won" | "family" 
 	// A probe family needs a right first try on both of its aspects, not
 	// three on one side: a learner who always picks the imperfective is not
 	// mended. A probe family with no `won` yet has none on either side.
-	const probing = !!m.family && !!MIXUP_FAMILIES.find((f) => f.id === m.family)?.probes;
+	const probing = !!m.family && !!familyById(m.family)?.probes;
 	const bothSides = !probing || new Set(m.won ?? []).size >= 2;
 	if (m.misses > 0)
 		return m.hits >= MIXUP_MEND_HITS && new Set(m.days ?? []).size >= MIXUP_MEND_DAYS && bothSides
@@ -599,7 +620,7 @@ export function mixupList(record: MixupRecord | undefined): MixupSummary[] {
 	for (const [key, m] of Object.entries(record)) {
 		const status = mixupStatus(m);
 		if (status === "cleared") continue;
-		const family = m.family ? MIXUP_FAMILIES.find((f) => f.id === m.family) : undefined;
+		const family = m.family ? familyById(m.family) : undefined;
 		const source = m.from ? record[m.from] : undefined;
 		const last = m.seen?.[m.seen.length - 1];
 		const line =
@@ -669,9 +690,7 @@ export function mixupRule(
 }
 
 export function aspectRoles(language: string): { imperfective: string; perfective: string } | undefined {
-	return (mixupsJson as { language?: string }).language === language
-		? MIXUP_FAMILIES.find((f) => f.id === ASPECT_FAMILY_ID)?.roles
-		: undefined;
+	return mixupFamiliesFor(language).find((f) => f.id === ASPECT_FAMILY_ID)?.roles;
 }
 
 export function pairContrastRule(
@@ -681,7 +700,8 @@ export function pairContrastRule(
 ): string | undefined {
 	const pair = getPairsForLanguage(language).find((p) => mixupKey(p.a, p.b) === mixupKey(a.lemma, b.lemma));
 	if (pair) return pair.rule;
-	return (mixupsJson as { language?: string }).language === language ? familyOf(a.slug, b.slug)?.rule : undefined;
+	const key = mixupKey(a.slug, b.slug);
+	return mixupFamiliesFor(language).find((f) => f.pairs.some(([x, y]) => mixupKey(x, y) === key))?.rule;
 }
 
 /** The rule for a regular lesson rep whose word is in an open mix-up, so

@@ -1,0 +1,61 @@
+{
+	"scene": "shop",
+	"turns": [
+		{
+			"tutor": { "text": "Tere! Mida teile?", "en": "Hello! What can I get you?" },
+			"options": [
+				{ "text": "Tere. Mul on vaja köögivilju supi jaoks.", "correct": true, "lemmas": ["vaja", "supp"] },
+				{ "text": "Tere. Mul on vaja köögivilju supp jaoks.", "why": "'Jaoks' takes the genitive: 'supi jaoks'." },
+				{ "text": "Tere. Ma on vaja köögivilju supi jaoks.", "why": "Needing is said with the adessive: 'mul on vaja'; 'ma on' mixes I with is." }
+			]
+		},
+		{
+			"tutor": { "text": "Meil on kartuleid, sibulat ja porgandit.", "en": "We have potatoes, onions and carrots." },
+			"options": [
+				{ "text": "Andke mulle kartuleid ja sibulat, palun.", "correct": true, "lemmas": ["andma", "kartul", "sibul"] },
+				{ "text": "Andke mina kartuleid ja sibulat, palun.", "why": "Give it to me is the allative: 'mulle'; 'mina' is only I." },
+				{ "text": "Andma mulle kartuleid ja sibulat, palun.", "why": "A request needs the command form 'andke'; 'andma' is the dictionary form." }
+			]
+		},
+		{
+			"tutor": { "text": "Kui palju kartuleid?", "en": "How many potatoes?" },
+			"options": [
+				{ "text": "Kaks kilo, palun.", "correct": true, "lemmas": ["kaks", "palun"] },
+				{ "text": "Kaks kilod, palun.", "why": "After a number the noun stays singular, in the partitive: 'kaks kilo'." },
+				{ "text": "Kahe kilo, palun.", "why": "'Kahe' is the genitive of kaks; the amount on its own is 'kaks kilo'." }
+			]
+		},
+		{
+			"tutor": { "text": "Midagi veel? Tomatid on täna väga head.", "en": "Anything else? The tomatoes are very good today." },
+			"options": [
+				{ "text": "Kui palju tomatid maksavad?", "correct": true, "lemmas": ["palju", "tomat", "maksma"] },
+				{ "text": "Kui palju tomatid maksab?", "why": "'Tomatid' is plural, so the verb is plural too: 'maksavad'." },
+				{ "text": "Kui palju tomateid maksavad?", "why": "The tomatoes are the subject: the nominative plural 'tomatid', not the partitive 'tomateid'." }
+			]
+		},
+		{
+			"tutor": { "text": "Kaks eurot kilo.", "en": "Two euros a kilo." },
+			"options": [
+				{ "text": "Hästi, ma võtan ühe kilo.", "correct": true, "lemmas": ["võtma", "üks"] },
+				{ "text": "Hästi, ma võtma ühe kilo.", "why": "With ma the verb ends in -n: 'võtan'." },
+				{ "text": "Hästi, ma võtan üks kilo.", "why": "The kilo you take is a whole object, so the genitive: 'ühe kilo', not the nominative 'üks kilo'." }
+			]
+		},
+		{
+			"tutor": { "text": "Kas teil on kott?", "en": "Do you have a bag?" },
+			"options": [
+				{ "text": "Jah, mul on kott.", "correct": true, "lemmas": ["jah", "kott"] },
+				{ "text": "Jah, mina on kott.", "why": "Having is said with the adessive: 'mul on'; 'mina on' mixes I with is." },
+				{ "text": "Jah, mul on kotti.", "why": "In an affirmative 'mul on' the thing you have stays nominative: 'kott'; the partitive 'kotti' comes with ei." }
+			]
+		},
+		{
+			"tutor": { "text": "Kokku neli eurot.", "en": "Four euros altogether." },
+			"options": [
+				{ "text": "Palun. Aitäh ja head aega!", "correct": true, "lemmas": ["palun", "aitäh", "aeg"] },
+				{ "text": "Palun. Aitäh ja tere hommikust!", "why": "'Tere hommikust' is good morning, a greeting; on leaving you say 'head aega'." },
+				{ "text": "Palun. Aitäh ja head aeg!", "why": "Goodbye is the partitive phrase 'head aega'." }
+			]
+		}
+	]
+}

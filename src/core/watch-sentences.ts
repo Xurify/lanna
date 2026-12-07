@@ -5,7 +5,7 @@
  * Pure: the server runs the model and keeps the verdicts.
  */
 
-import { checkSlovak } from "./slovak-check.ts";
+import { checkText } from "./language-check.ts";
 import type { VideoRecord } from "./watch.ts";
 
 /** Words per video, at most. */
@@ -80,12 +80,12 @@ export function usesLemma(words: readonly string[], lemma: string): boolean {
 /** The problems a program can see for certain in a sentence for `lemma`,
  *  before any model is asked. An empty list means none was found, not that
  *  the sentence is right. */
-export function sentenceProblems(sentence: string, lemma: string): string[] {
+export function sentenceProblems(sentence: string, lemma: string, language = "slovak"): string[] {
 	const text = sentence.normalize("NFC").trim();
 	const words = text.match(/[\p{L}]+/gu) ?? [];
 	if (words.length < 2) return ["Write a whole sentence, not only the word."];
 	if (!usesLemma(words, lemma)) return [`Use "${lemma}" in the sentence, in any form.`];
-	return checkSlovak(text).issues.map((i) => i.why);
+	return (checkText(language, text)?.issues ?? []).map((i) => i.why);
 }
 
 interface SentenceVerdict {
