@@ -1,7 +1,7 @@
 "use client";
 
 import type { AlarmToneId } from "@/src/core";
-import { CUSTOM_SOUND_URL, moveLocalSoundToDataFolder } from "@/components/notifications/reminder-sound";
+import { CUSTOM_SOUND_URL } from "@/components/notifications/reminder-sound";
 
 const RAMP_DURATION_MS = 30_000;
 
@@ -111,19 +111,14 @@ function intervalForTone(tone: AlarmToneId): number {
 export async function previewAlarmTone(tone: AlarmToneId): Promise<void> {
 	await unlockAlarmAudio();
 	if (tone === "custom") {
-		try {
-			await moveLocalSoundToDataFolder();
-			const audio = new Audio(CUSTOM_SOUND_URL);
-			audio.volume = 0.7;
-			await audio.play();
-			setTimeout(() => {
-				audio.pause();
-				audio.currentTime = 0;
-			}, 2200);
-			return;
-		} catch {
-			// Fall through to synthesized preview when custom audio fails.
-		}
+		const audio = new Audio(CUSTOM_SOUND_URL);
+		audio.volume = 0.7;
+		await audio.play();
+		setTimeout(() => {
+			audio.pause();
+			audio.currentTime = 0;
+		}, 2200);
+		return;
 	}
 	const context = ensureAudioContext();
 	if (!context) return;
@@ -164,7 +159,6 @@ export async function startAlarmSound(
 
 	if (tone === "custom") {
 		try {
-			await moveLocalSoundToDataFolder();
 			const audio = new Audio(CUSTOM_SOUND_URL);
 			audio.loop = true;
 			audio.volume = rampFactor(activeRamp);

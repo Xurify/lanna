@@ -9,10 +9,6 @@
 
 import type { NotificationSoundPreset } from "@/src/core";
 import { soundOn, volume as appVolume } from "@/components/lesson/sound";
-import { adoptFormerStorage } from "@/components/former-storage";
-
-const CUSTOM_SOUND_KEY = "lanna:custom-reminder-sound-data";
-const CUSTOM_SOUND_NAME_KEY = "lanna:custom-reminder-sound-name";
 
 let audioCtx: AudioContext | null = null;
 
@@ -48,33 +44,11 @@ async function uploadCustomSound(file: Blob, name: string): Promise<{ name: stri
 	return body.sound;
 }
 
-let localSoundMove: Promise<void> | null = null;
-
-/** Sounds uploaded before they lived in data/ sit in this browser's localStorage as a data URL. */
-export function moveLocalSoundToDataFolder(): Promise<void> {
-	if (typeof window === "undefined") return Promise.resolve();
-	localSoundMove ??= (async () => {
-		try {
-			adoptFormerStorage(localStorage);
-			const dataUrl = localStorage.getItem(CUSTOM_SOUND_KEY);
-			if (!dataUrl) return;
-			const name = localStorage.getItem(CUSTOM_SOUND_NAME_KEY) || "Custom sound";
-			await uploadCustomSound(await (await fetch(dataUrl)).blob(), name);
-			localStorage.removeItem(CUSTOM_SOUND_KEY);
-			localStorage.removeItem(CUSTOM_SOUND_NAME_KEY);
-		} catch {
-			localSoundMove = null;
-		}
-	})();
-	return localSoundMove;
-}
-
 export async function saveCustomSound(file: File): Promise<{ name: string; size: number }> {
 	return uploadCustomSound(file, file.name);
 }
 
 export async function getCustomSoundInfo(): Promise<CustomSoundInfo> {
-	await moveLocalSoundToDataFolder();
 	try {
 		const res = await fetch(`${CUSTOM_SOUND_URL}?info`);
 		const body = (await res.json()) as { sound: { name: string } | null };
@@ -125,20 +99,13 @@ export async function playReminderSound(preset: NotificationSoundPreset): Promis
 	const level = appVolume();
 	if (level <= 0.001) return;
 
-	// 1. Custom uploaded sound
 	if (preset === "custom") {
-		try {
-			await moveLocalSoundToDataFolder();
-			const audio = new Audio(CUSTOM_SOUND_URL);
-			audio.volume = level;
-			await audio.play();
-			return;
-		} catch {
-			// Fallback to chime if custom playback fails
-		}
+		const audio = new Audio(CUSTOM_SOUND_URL);
+		audio.volume = level;
+		await audio.play();
+		return;
 	}
 
-	// 2. Synthesized presets via Web Audio API
 	const ctx = getAudioContext();
 	if (!ctx) return;
 
@@ -182,14 +149,6 @@ export async function playReminderSound(preset: NotificationSoundPreset): Promis
 			// Quiet dual click blip
 			playSynthNote(ctx, 900, now, 0.08, masterGain * 0.5, "sine");
 			playSynthNote(ctx, 1200, now + 0.07, 0.1, masterGain * 0.5, "sine");
-			break;
-		}
-
-		default: {
-			// Default to chime
-			playSynthNote(ctx, 523.25, now, 0.45, masterGain * 0.7, "triangle");
-			playSynthNote(ctx, 659.25, now + 0.12, 0.45, masterGain * 0.8, "triangle");
-			playSynthNote(ctx, 783.99, now + 0.24, 0.75, masterGain * 0.9, "sine");
 			break;
 		}
 	}
