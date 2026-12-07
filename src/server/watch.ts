@@ -2127,7 +2127,7 @@ export async function checkSentence(
 	if (!isWord) throw new Error(`"${lemma}" is not a word of this video`);
 	if (!sentence || sentence.length > SENTENCE_MAX_CHARS)
 		throw new Error(`Write one sentence, up to ${SENTENCE_MAX_CHARS} characters.`);
-	const problems = sentenceProblems(sentence, lemma);
+	const problems = sentenceProblems(sentence, lemma, activeProfile());
 	if (problems.length) return { ok: false, corrected: sentence, why: problems[0]!, cached: false, xp: 0 };
 	const earlier = videoStore.sentences().filter((s) => s.videoId === video.id && s.lemma === lemma);
 	const same = earlier.find((s) => s.sentence === sentence);

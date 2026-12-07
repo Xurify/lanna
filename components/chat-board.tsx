@@ -7,7 +7,7 @@ import { startDraftSession } from "@/components/new-session";
 import { QUIET, SMALL } from "@/components/ui/learn-buttons";
 import { cn } from "@/lib/utils";
 import { SketchFigure } from "@/components/sketch-figure";
-import { SpokenPhrase } from "@/components/speech";
+import { SpokenPhrase, useActiveLanguage } from "@/components/speech";
 
 function replyTexts(messages: readonly LannaViewMessage[]): string[] {
 	return messages
@@ -56,7 +56,8 @@ export function ChatBoard({
 	const { score, drill, opening, label, error } = drillState;
 	const replies = useMemo(() => replyTexts(messages), [messages]);
 	const drawing = useMemo(() => latestDrawing(replies), [replies]);
-	const phrases = useMemo(() => boardPhrases(replies), [replies]);
+	const language = useActiveLanguage()?.id ?? "slovak";
+	const phrases = useMemo(() => boardPhrases(replies, language), [replies, language]);
 
 	return (
 		<aside

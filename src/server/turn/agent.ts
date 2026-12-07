@@ -9,7 +9,7 @@ import { slovakLookup } from "../../agent/lexicon.ts";
 import { activeProfile, PATHS, type ModelRole } from "../../../config.ts";
 import { asAgentMessages, type LannaMessage } from "../../core/chat-messages.ts";
 import type { ChatRecord } from "../../core/contracts/chat.ts";
-import { checkerNote, checkSlovak, ownReplyNote } from "../../core/slovak-check.ts";
+import { checkNote, checkText, ownReplyNoteFor } from "../../core/language-check.ts";
 import { resolveRoleSpec, type EffectiveSettings } from "../../core/settings-resolution.ts";
 import { appContentNow } from "../app-content.ts";
 import { recordChatAnswer } from "../chat-evidence.ts";
@@ -38,13 +38,20 @@ const reviewSeam = {
 	digest: () => reviewDigest(),
 };
 
-function slovakNoteFor(text: string): string | null {
-	return checkerNote(checkSlovak(text, slovakLookup() ?? undefined));
+function lookupFor(profile: string) {
+	return profile === "slovak" ? (slovakLookup(profile) ?? undefined) : undefined;
+}
+
+function checkerNoteFor(profile: string, text: string): string | null {
+	const check = checkText(profile, text, lookupFor(profile));
+	return check ? checkNote(check) : null;
 }
 
 function chatCheckerNote(text: string, plan?: TurnAgentPlan): string | null {
-	if (activeProfile() !== "slovak" || text.startsWith("[")) return null;
-	const slovak = slovakNoteFor(text);
+	const profile = activeProfile();
+	if (text.startsWith("[")) return null;
+	if (profile !== "slovak") return checkerNoteFor(profile, text);
+	const slovak = checkerNoteFor(profile, text);
 	const explanation =
 		plan?.explainDecision?.kind === "guided" && text === plan.explainQuestionText
 			? plan.explainDecision.note
@@ -53,8 +60,8 @@ function chatCheckerNote(text: string, plan?: TurnAgentPlan): string | null {
 }
 
 function replyCheckerNote(reply: string, learnerText: string): string | null {
-	if (activeProfile() !== "slovak") return null;
-	return ownReplyNote(reply, learnerText, slovakLookup() ?? undefined);
+	const profile = activeProfile();
+	return ownReplyNoteFor(profile, reply, learnerText, lookupFor(profile));
 }
 
 function chatAppContent(chatId: string): string | undefined {
@@ -82,11 +89,9 @@ function tutorUnitFragment(chatId: string): string | undefined {
 }
 
 export function withSlovakEvidence(message: LannaMessage): LannaMessage {
-	if (activeProfile() !== "slovak" || message.role !== "custom" || message.customType !== "practice-thinking") {
-		return message;
-	}
+	if (message.role !== "custom" || message.customType !== "practice-thinking") return message;
 	const text = (message.details as { text?: string } | undefined)?.text;
-	const note = text ? slovakNoteFor(text) : null;
+	const note = text ? checkerNoteFor(activeProfile(), text) : null;
 	return note ? { ...message, content: `${message.content}\n\n${note}` } : message;
 }
 
