@@ -8,6 +8,7 @@
 
 import type { Cefr } from "./curriculum.ts";
 import type { Island } from "./islands.ts";
+import type { RescueLine, RescueRecord, RescueSupport } from "./rescue.ts";
 import type { SpeakingReport } from "./speaking-trends.ts";
 
 export interface LiveLanguage {
@@ -145,6 +146,8 @@ export interface LiveCallInput {
 	endedAt: string;
 	tools: LiveToolEvent[];
 	conversationId?: string;
+	/** The moves whose start or whole line the learner opened during the talk. */
+	rescue?: Pick<RescueRecord, "started" | "shown">;
 }
 
 export const PROMPT_REPAIR_TOOL = {
@@ -320,7 +323,11 @@ export interface LiveStartCommon {
 	vault: Array<{ id: string; sk: string; en: string }>;
 	/** Fillers from the language's kit the learner might reach for. */
 	fillers: string[];
+	/** The moves for getting unstuck, each with as much of its line as the learner still needs. */
+	rescue: LiveRescueMove[];
 }
+
+export type LiveRescueMove = RescueLine & { support: RescueSupport };
 
 /** Phonic takes one config frame on its socket; OpenAI WebRTC takes the session on the client secret. */
 export type LiveStart =

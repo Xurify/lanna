@@ -167,6 +167,7 @@ export * from "./freestyle.ts";
 export * from "./islands.ts";
 export * from "./live.ts";
 export * from "./fillers.ts";
+export * from "./rescue.ts";
 export * from "./speech-metrics.ts";
 export * from "./speaking-trends.ts";
 export * from "./time-ago.ts";

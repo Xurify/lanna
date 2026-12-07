@@ -1,0 +1,12 @@
+{
+	"language": "slovak",
+	"source": ".agents/skills/slovak-language/references/practice-and-progression.md (Can I repair?), written out for Lanna",
+	"lines": [
+		{ "move": "hold", "text": "Moment, rozmýšľam.", "en": "One moment, I'm thinking.", "start": "Moment, …", "keys": ["moment", "rozmyslam", "pockajte", "pockaj"] },
+		{ "move": "ask-word", "text": "Ako sa povie …?", "en": "How do you say …?", "start": "Ako sa …?", "keys": ["ako sa povie", "ako sa to povie", "ako sa hovori"] },
+		{ "move": "describe", "text": "Je to niečo ako …", "en": "It's something like …", "start": "Je to …", "keys": ["nieco ako", "je to vec", "taka vec"] },
+		{ "move": "no-word", "text": "Neviem, ako sa to povie.", "en": "I don't know how to say it.", "start": "Neviem, …", "keys": ["neviem ako", "neviem to slovo"] },
+		{ "move": "again", "text": "Môžete to zopakovať?", "en": "Could you say that again?", "start": "Môžete to …?", "keys": ["zopakovat", "zopakujte", "zopakuj"] },
+		{ "move": "slower", "text": "Pomalšie, prosím.", "en": "Slower, please.", "start": "Po…, prosím.", "keys": ["pomalsie"] }
+	]
+}

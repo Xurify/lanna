@@ -6,6 +6,7 @@ import { LiveContacts } from "@/components/speak/live-contacts";
 import { LoaderCircleIcon, MicIcon } from "lucide-react";
 import { LiveCall, type LivePhase } from "@/components/speak/live-session";
 import { LivePlayer } from "@/components/speak/live-player";
+import type { RescueOpened } from "@/components/speak/rescue-panel";
 import { CapLabel } from "@/components/ui/cap-label";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { SessionReport } from "@/components/speak/session-report";
@@ -20,6 +21,8 @@ import {
 	type LiveToolEvent,
 	type LiveTurn,
 } from "@/src/core";
+
+const NONE_OPENED: RescueOpened = { started: [], shown: [] };
 
 type Target = { kind: "scene" | "island"; ref: string; title: string } | null;
 
@@ -53,6 +56,8 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 	const [turns, setTurns] = useState<LiveTurn[]>([]);
 	const [hint, setHint] = useState<LiveToolEvent | null>(null);
 	const [used, setUsed] = useState<string[]>([]);
+	const [opened, setOpened] = useState<RescueOpened>(NONE_OPENED);
+	const openedRef = useRef<RescueOpened>(NONE_OPENED);
 	const [level, setLevel] = useState(0);
 	const [elapsed, setElapsed] = useState(0);
 	const [result, setResult] = useState<LiveTalkResult | null>(null);
@@ -109,7 +114,7 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 			const response = await fetch("/api/speak/live/end", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ ...input, tz: new Date().getTimezoneOffset() }),
+				body: JSON.stringify({ ...input, rescue: openedRef.current, tz: new Date().getTimezoneOffset() }),
 			});
 			const data = (await response.json().catch(() => ({}))) as LiveTalkResult & { message?: string };
 			if (!response.ok || !data.report) {
@@ -143,6 +148,7 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 			setTurns([]);
 			setHint(null);
 			setUsed([]);
+			openRescue(NONE_OPENED);
 			setElapsed(0);
 			setCallPhase("connecting");
 			setPhase("call");
@@ -151,6 +157,11 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 		} finally {
 			setBusy(false);
 		}
+	}
+
+	function openRescue(next: RescueOpened) {
+		openedRef.current = next;
+		setOpened(next);
 	}
 
 	const endCall = () => void call.current?.finish("You ended the talk.");
@@ -171,6 +182,7 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 					setTurns([]);
 					setHint(null);
 					setUsed([]);
+					openRescue(NONE_OPENED);
 					setElapsed(0);
 					setStart(null);
 					if (againTarget) {
@@ -210,6 +222,10 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 				phase={callPhase === "ended" ? "ending" : callPhase}
 				notice={callPhase === "ending" && !notice ? "Reading the talk…" : notice}
 				lang={start.language}
+				rescue={start.rescue}
+				opened={opened}
+				onStart={(id) => openRescue({ ...openedRef.current, started: [...openedRef.current.started, id] })}
+				onShow={(id) => openRescue({ ...openedRef.current, shown: [...openedRef.current.shown, id] })}
 				onEnd={endCall}
 			/>
 		);
@@ -222,7 +238,7 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 				<SpeakHeader
 					title={title}
 					back={{ href: "/speak/live", label: "Live call" }}
-					lead="The tutor asks about the topic and answers what you actually said. Either of you can interrupt."
+					lead="The tutor asks about the topic and answers what you actually said. Either of you can interrupt. If a word will not come, Stuck? names a move to try before it gives you any words."
 				/>
 				{enabled.length > 1 ? (
 					<div className="mt-4 flex flex-wrap items-center gap-2" data-testid="live-engine-picker">
@@ -249,6 +265,7 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 								setTurns([]);
 								setHint(null);
 								setUsed([]);
+								openRescue(NONE_OPENED);
 								setElapsed(0);
 								setCallPhase("connecting");
 								setPhase("call");
