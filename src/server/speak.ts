@@ -15,6 +15,8 @@
  * nothing streamed.
  */
 
+import type { VoiceFeature } from "../core/voice-usage.ts";
+import { recordVoiceUsage, wavSeconds } from "./voice-usage.ts";
 import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import fs from "node:fs";
 import { learnerProfileSegment } from "../agent/learner-profile.ts";
@@ -263,7 +265,11 @@ const ISO3: Record<string, string> = {
 
 /** Transcribe one recording (16 kHz mono WAV) in the active language.
  *  Throws when the engine refuses; returns "" for silence. */
-export async function transcribe(audio: Uint8Array, lang = code()): Promise<{ text: string; engine: SttEngine }> {
+export async function transcribe(
+	audio: Uint8Array,
+	lang = code(),
+	feature: Extract<VoiceFeature, "speech" | "pronounce"> = "speech",
+): Promise<{ text: string; engine: SttEngine }> {
 	const engine = sttEngine();
 	if (!engine)
 		throw new Error(
@@ -287,6 +293,7 @@ export async function transcribe(audio: Uint8Array, lang = code()): Promise<{ te
 				`Groq Whisper speech-to-text failed (${res.status}): ${redactSecrets(await res.text()).slice(0, 200)}`,
 			);
 		const data = (await res.json()) as { text?: string };
+		recordVoiceUsage({ service: "groq-stt", feature, model: "whisper-large-v3-turbo", seconds: wavSeconds(audio) });
 		return { text: (data.text ?? "").trim(), engine };
 	}
 	if (engine === "elevenlabs") {
@@ -306,6 +313,7 @@ export async function transcribe(audio: Uint8Array, lang = code()): Promise<{ te
 				`ElevenLabs speech-to-text failed (${res.status}): ${redactSecrets(await res.text()).slice(0, 200)}`,
 			);
 		const data = (await res.json()) as { text?: string };
+		recordVoiceUsage({ service: "elevenlabs-stt", feature, model: "scribe_v3", seconds: wavSeconds(audio) });
 		return { text: (data.text ?? "").trim(), engine };
 	}
 	const url = `https://api.deepgram.com/v1/listen?model=nova-3&language=${encodeURIComponent(lang)}&smart_format=true&punctuate=true`;
@@ -316,8 +324,15 @@ export async function transcribe(audio: Uint8Array, lang = code()): Promise<{ te
 	});
 	if (!res.ok) throw new Error(`Deepgram failed (${res.status}): ${redactSecrets(await res.text()).slice(0, 200)}`);
 	const data = (await res.json()) as {
+		metadata?: { duration?: number };
 		results?: { channels?: Array<{ alternatives?: Array<{ transcript?: string }> }> };
 	};
+	recordVoiceUsage({
+		service: "deepgram",
+		feature,
+		model: "nova-3",
+		seconds: data.metadata?.duration ?? wavSeconds(audio),
+	});
 	return { text: (data.results?.channels?.[0]?.alternatives?.[0]?.transcript ?? "").trim(), engine };
 }
 

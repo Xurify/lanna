@@ -88,6 +88,7 @@ import { ensureReadmes } from "../store/corpus.ts";
 import { discoverStore } from "../store/discover.ts";
 import { progressStore } from "../store/progress.ts";
 import { settingsStore } from "../store/settings.ts";
+import { recordVoiceUsage } from "./voice-usage.ts";
 import { storyStore } from "../store/stories.ts";
 import { targetLadderStore } from "../store/target-ladders.ts";
 import { videoStore } from "../store/videos.ts";
@@ -672,6 +673,8 @@ async function transcribeFileViaElevenLabs(
 			: body.text?.trim()
 				? [{ start: 0, dur: 5, text: body.text.trim() }]
 				: [];
+	const lastWordEnd = words.reduce((end, word) => Math.max(end, word.end ?? 0), 0);
+	recordVoiceUsage({ service: "elevenlabs-stt", feature: "watch", model: "scribe_v3", seconds: lastWordEnd });
 	if (!cues.length) return null;
 	const last = cues[cues.length - 1]!;
 	return { language: lang, cues, durationSec: Math.ceil(last.start + last.dur) };
@@ -732,8 +735,16 @@ async function transcribeAudioFile(
 		);
 		if (!res.ok) throw new Error(`Deepgram answered ${res.status}: ${redactSecrets(await res.text()).slice(0, 200)}`);
 		const body = (await res.json()) as {
+			metadata?: { duration?: number };
 			results?: { utterances?: Array<{ start: number; end: number; transcript: string; speaker?: number }> };
 		};
+		const lastUtteranceEnd = (body.results?.utterances ?? []).reduce((end, u) => Math.max(end, u.end), 0);
+		recordVoiceUsage({
+			service: "deepgram",
+			feature: "watch",
+			model: "nova-3",
+			seconds: body.metadata?.duration ?? lastUtteranceEnd,
+		});
 		let previousSpeaker: number | undefined;
 		const cues: CaptionCue[] = [];
 		for (const utterance of body.results?.utterances ?? []) {

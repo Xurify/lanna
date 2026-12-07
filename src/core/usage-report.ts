@@ -4,6 +4,8 @@
  * the browser section (components/settings/usage-section.tsx).
  */
 
+import type { VoiceSpend } from "./voice-usage.ts";
+
 export type SessionMode = "learn" | "chat" | "talk" | "story" | "why" | "practice";
 
 export interface SessionSpend {
@@ -53,6 +55,9 @@ export interface UsageReport {
 	/** Courses and story bibles written while adding a language (src/server/language-add.ts), USD. */
 	languagesUsd?: number;
 	languages?: { count: number; unpriced: number };
+	/** Paid voice calls (Live talk, speech-to-text, spoken clips, dictation), priced from the dated rate table, USD. */
+	voiceUsd?: number;
+	voice?: VoiceSpend;
 	unpricedTurns: number;
 	/** YYYY-MM → USD (turns and jobs by their own dates). */
 	byMonth: Array<{ month: string; usd: number; turns: number }>;

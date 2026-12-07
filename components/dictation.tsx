@@ -7,6 +7,7 @@ import { CapLabel } from "@/components/ui/cap-label";
 import { Hint } from "@/components/ui/hint";
 import { setDictationActive } from "@/components/dictation-active";
 import { useActiveLanguage } from "@/components/speech";
+import { reportVoiceUsage } from "@/components/voice-usage-report";
 
 /**
  * Voice dictation — the cloud engine (STT wave 1, 2026-09-17).
@@ -98,6 +99,8 @@ const DG_URL =
 	"&smart_format=true" +
 	"&punctuate=true" +
 	"&endpointing=300";
+
+const DG_BYTES_PER_SECOND = 16_000 * 2;
 
 export function deepgramUrl(languageCode: string): string {
 	return `${DG_URL}&language=${encodeURIComponent(languageCode)}`;
@@ -305,6 +308,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 	 *  order on open; capped at 256 frames (≈32s) with the oldest dropped;
 	 *  cleared at teardown so a dead run's audio can't leak into the next. */
 	const pendingRef = useRef<ArrayBuffer[]>([]);
+	const sentBytesRef = useRef(0);
 	const genRef = useRef(0); // stale-handler guard (dictate pattern)
 	const safetyRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const reconnectsRef = useRef(0);
@@ -328,6 +332,16 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 	const cleanup = useCallback(() => {
 		genRef.current++;
 		levelRef.current = 0;
+		if (sentBytesRef.current > 0) {
+			reportVoiceUsage({
+				service: "deepgram",
+				feature: "dictation",
+				model: "nova-3",
+				seconds: sentBytesRef.current / DG_BYTES_PER_SECOND,
+				streaming: true,
+			});
+			sentBytesRef.current = 0;
+		}
 		setDictationActive(false);
 		flush();
 		if (safetyRef.current) {
@@ -366,7 +380,10 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 				// Mitigation A: everything captured during the handshake (or a
 				// reconnect gap) goes out now, in order — Deepgram accepts
 				// faster-than-realtime sends.
-				for (const frame of pendingRef.current) ws.send(frame);
+				for (const frame of pendingRef.current) {
+					ws.send(frame);
+					sentBytesRef.current += frame.byteLength;
+				}
 				pendingRef.current = [];
 				setPhase("recording");
 			});
@@ -461,7 +478,10 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 					levelRef.current = msg.rms ?? 0; // never reset to zero (dictate pattern)
 				} else if (msg.type === "audio") {
 					const ws = wsRef.current;
-					if (ws && ws.readyState === WebSocket.OPEN) ws.send(msg.buffer!);
+					if (ws && ws.readyState === WebSocket.OPEN) {
+						ws.send(msg.buffer!);
+						sentBytesRef.current += msg.buffer!.byteLength;
+					}
 					// Mitigation A: not OPEN yet (handshake or reconnect gap) —
 					// queue, capped; the open handler flushes in order.
 					else {

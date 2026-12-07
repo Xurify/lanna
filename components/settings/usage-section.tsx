@@ -1,7 +1,7 @@
 "use client";
 /**
  * Settings → Spending: the running total, this month, each kind of session,
- * every session's cost and the audio library. Reads GET /api/usage once per
+ * paid voice calls, every session's cost and the audio library. Reads GET /api/usage once per
  * open. Every figure is folded from the records on disk, the same numbers
  * `npm run corpus:export` writes to summary.json.
  */
@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { formatTokens, formatUsd } from "@/components/usage-format";
 import type { SessionMode, UsageReport } from "@/src/core";
 import { SettingsGroup } from "./controls.tsx";
+import { VoiceSpendGroups } from "./voice-spend.tsx";
 
 const MODE_LABEL: Record<SessionMode, string> = {
 	learn: "Learn a topic",
@@ -22,7 +23,7 @@ const MODE_LABEL: Record<SessionMode, string> = {
 
 function monthLabel(month: string): string {
 	const [y, m] = month.split("-").map(Number);
-	return new Date(Date.UTC(y!, (m ?? 1) - 1, 1)).toLocaleDateString("en-GB", {
+	return new Date(Date.UTC(y!, (m ?? 1) - 1, 1)).toLocaleDateString("en-US", {
 		month: "long",
 		year: "numeric",
 		timeZone: "UTC",
@@ -30,7 +31,7 @@ function monthLabel(month: string): string {
 }
 
 function dateLabel(iso: string): string {
-	return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+	return new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 
 function usd(n: number | null): string {
@@ -123,6 +124,7 @@ export function UsageSection() {
 							stories) {formatUsd(report.languagesUsd ?? 0)}
 						</>
 					)}
+					{(report.voice?.totalUsd ?? 0) > 0 && <> · voice {formatUsd(report.voiceUsd ?? 0)}</>}
 					{report.unpricedTurns > 0 && <> · {report.unpricedTurns} turns had no known price and are not counted</>}.
 					Lessons, Blitz, Review, Listen and Speed run on this computer and cost nothing.
 				</p>
@@ -149,6 +151,8 @@ export function UsageSection() {
 					</tbody>
 				</table>
 			</SettingsGroup>
+
+			{report.voice && <VoiceSpendGroups voice={report.voice} />}
 
 			{report.byMonth.length > 1 && (
 				<SettingsGroup label="By month">
@@ -223,7 +227,7 @@ export function UsageSection() {
 				<p className="text-xs text-muted-foreground">
 					{report.audio.elevenLabsCharacters > 0 && (
 						<>
-							{report.audio.elevenLabsCharacters.toLocaleString("en-GB")} ElevenLabs characters spoken so far, counted
+							{report.audio.elevenLabsCharacters.toLocaleString("en-US")} ElevenLabs characters spoken so far, counted
 							against your plan.{" "}
 						</>
 					)}

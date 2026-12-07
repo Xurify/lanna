@@ -567,7 +567,7 @@ function SettingsDialogBody({
 								{active === "usage" && (
 									<SettingsSection
 										title="Spending"
-										hint="What the AI has cost so far, from the usage each session records."
+										hint="What the AI and the voice services have cost so far, from the usage each session and call records."
 										testid="section-usage"
 									>
 										<UsageSection />

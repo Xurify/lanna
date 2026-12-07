@@ -25,6 +25,8 @@ import { wordCheckStore } from "../store/word-check.ts";
 import { readWriting } from "../store/writing.ts";
 import { videoStore } from "../store/videos.ts";
 import { jobCost, turnCost } from "./pricing.ts";
+import { voiceCost } from "./voice-prices.ts";
+import { readVoiceUsage, voiceSpend } from "./voice-usage.ts";
 
 function monthOf(iso: string): string {
 	return iso.slice(0, 7);
@@ -271,11 +273,23 @@ export function usageReport(now = new Date()): UsageReport {
 			tokens.cacheWrite += step.cacheWriteTokens ?? 0;
 		}
 	}
+	const voiceEntries = readVoiceUsage();
+	for (const entry of voiceEntries) addMonth(entry.at, voiceCost(entry));
+	const voice = voiceSpend(voiceEntries);
 	const round = (n: number) => Math.round(n * 10000) / 10000;
 	return {
 		generatedAt: now.toISOString(),
 		totalUsd: round(
-			turnsUsd + jobsUsd + storiesUsd + speakUsd + videosUsd + placementUsd + wordChecksUsd + languagesUsd + writingUsd,
+			turnsUsd +
+				jobsUsd +
+				storiesUsd +
+				speakUsd +
+				videosUsd +
+				placementUsd +
+				wordChecksUsd +
+				languagesUsd +
+				writingUsd +
+				voice.totalUsd,
 		),
 		turnsUsd: round(turnsUsd),
 		jobsUsd: round(jobsUsd),
@@ -293,6 +307,8 @@ export function usageReport(now = new Date()): UsageReport {
 		writing: { count: writing.length, unpriced: writingUnpriced },
 		languagesUsd: round(languagesUsd),
 		languages: { count: languagesCount, unpriced: languagesUnpriced },
+		voiceUsd: voice.totalUsd,
+		voice,
 		unpricedTurns,
 		byMonth: [...months.entries()]
 			.sort(([a], [b]) => b.localeCompare(a))
