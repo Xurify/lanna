@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { ExternalLinkIcon } from "lucide-react";
 import { AUTH_KEYS, isPlainAuthSetting, type AuthKeyStatus } from "@/src/core";
 import { SettingsGroup, Toggle } from "./controls.tsx";
 import { SubscriptionsSection } from "./subscriptions-section.tsx";
@@ -23,10 +24,11 @@ import { notifySettingsSaved } from "@/components/settings-signal";
 import { ProviderIcon } from "./provider-icons.tsx";
 
 /** Which settings group a service key sits in (adds Speech). */
-function TOOL_KEY_GROUP(id: string): "Speech" | "Dictation" | "Translation" | "Web search" {
+function TOOL_KEY_GROUP(id: string): "Speech" | "Dictation" | "Translation" | "Web search" | "Backup" {
 	if (id === "ELEVENLABS_API_KEY" || id === "PHONIC_API_KEY" || id.startsWith("AZURE_SPEECH_")) return "Speech";
 	if (id === "DEEPGRAM_API_KEY") return "Dictation";
 	if (id === "DEEPL_API_KEY") return "Translation";
+	if (id === "CLOUDFLARE_API_TOKEN") return "Backup";
 	return "Web search";
 }
 
@@ -260,58 +262,82 @@ function KeyTableRow({
 		);
 	}
 
+	const providerSlug = providerId ?? (status.id.replace(/_API_KEY|_API_TOKEN|_KEY/g, "").toLowerCase() || label);
+	const dimmed = envOwned || status.disabled;
+
 	return (
 		<div data-testid={testid}>
-			<div className="flex items-center gap-3 rounded-xl border border-border/50 bg-accent/15 pr-3.5 transition-colors hover:border-border/80">
-				<button
-					type="button"
-					aria-expanded={expanded}
-					data-testid={`${testid}-row`}
-					onClick={() => !envOwned && onToggle()}
-					title={
-						envOwned
-							? `Set by the ${status.id} environment variable, which wins over a saved key. Remove it from the environment and restart to edit it here.`
-							: undefined
-					}
-					className={`flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl py-2.5 pl-3.5 text-left ${
-						envOwned ? "cursor-default" : "cursor-pointer"
-					} ${envOwned || status.disabled ? "opacity-40" : ""}`}
+			<div
+				title={
+					envOwned
+						? `Set by the ${status.id} environment variable, which wins over a saved key. Remove it from the environment and restart to edit it here.`
+						: undefined
+				}
+				className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-accent/15 px-3.5 py-2.5 transition-colors hover:border-border/80"
+			>
+				<span
+					className={`flex min-w-0 items-center gap-2.5 font-ui text-xs font-semibold text-foreground ${
+						dimmed ? "opacity-40" : ""
+					}`}
 				>
-					<span className="flex shrink-0 items-center gap-2.5 font-ui text-xs font-semibold text-foreground">
-						<ProviderIcon
-							provider={providerId ?? (status.id.replace(/_API_KEY|_API_TOKEN|_KEY/g, "").toLowerCase() || label)}
-						/>
-						{label}
-					</span>
-					<span className="flex min-w-0 items-center gap-2">
-						{docsUrl && (
-							<a
-								href={docsUrl}
-								target="_blank"
-								rel="noreferrer"
-								onClick={(e) => e.stopPropagation()}
-								className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-							>
-								{status.present ? "Get another key ↗" : "Get a key ↗"}
-							</a>
-						)}
+					<ProviderIcon provider={providerSlug} />
+					<span className="truncate">{label}</span>
+				</span>
+				<div className="flex shrink-0 items-center gap-2.5">
+					{status.present ? (
 						<span
 							data-testid={`${testid}-status`}
-							className="min-w-0 overflow-x-clip font-mono text-[11px] text-ellipsis whitespace-nowrap text-muted-foreground"
+							className={`min-w-0 max-w-48 truncate font-mono text-[11px] text-muted-foreground ${
+								dimmed ? "opacity-40" : ""
+							}`}
 						>
 							{keyStatusLine(status)}
 						</span>
-					</span>
-				</button>
-				{status.present && (
-					<Toggle
-						checked={!status.disabled}
-						onChange={(on) => void onEnabledChange(on)}
-						label={`Use the ${label} key`}
-						title={status.disabled ? "Off: kept, but nothing uses it" : "On: in use"}
-						testid={`${testid}-enabled`}
-					/>
-				)}
+					) : (
+						<span data-testid={`${testid}-status`} className="sr-only">
+							not set
+						</span>
+					)}
+					{docsUrl && !envOwned && (
+						<Button
+							asChild
+							variant="ghost"
+							size="xs"
+							className="rounded-lg text-muted-foreground hover:text-foreground"
+						>
+							<a href={docsUrl} target="_blank" rel="noreferrer">
+								{status.present ? "Get another key" : "Get a key"}
+								<ExternalLinkIcon className="size-3 opacity-75" strokeWidth={1.75} aria-hidden="true" />
+							</a>
+						</Button>
+					)}
+					{!envOwned && (
+						<Button
+							type="button"
+							size="xs"
+							variant={status.present ? "ghost" : "outline"}
+							aria-expanded={expanded}
+							data-testid={`${testid}-row`}
+							onClick={onToggle}
+							className={
+								status.present
+									? "cursor-pointer text-muted-foreground hover:text-foreground"
+									: "cursor-pointer rounded-lg font-medium"
+							}
+						>
+							{status.present ? "Edit" : "Add key"}
+						</Button>
+					)}
+					{status.present && (
+						<Toggle
+							checked={!status.disabled}
+							onChange={(on) => void onEnabledChange(on)}
+							label={`Use the ${label} key`}
+							title={status.disabled ? "Off: kept, but nothing uses it" : "On: in use"}
+							testid={`${testid}-enabled`}
+						/>
+					)}
+				</div>
 			</div>
 			{displayedError && (
 				<p role="alert" data-testid={`${testid}-error`} className="pl-6 text-xs text-miss">
@@ -710,6 +736,7 @@ export function KeysSection({
 					{ id: "Dictation", label: "Dictation (STT)", testid: "group-dictation" },
 					{ id: "Translation", label: "Translation", testid: "group-translation" },
 					{ id: "Web search", label: "Web search", testid: "group-search" },
+					{ id: "Backup", label: "Backup", testid: "group-backup" },
 				] as const
 			).map(({ id, label, testid }) => (
 				<SettingsGroup key={id} label={label} testid={testid}>

@@ -125,6 +125,39 @@ let stopCurrent: (() => void) | null = null;
  *  the learner moves on or mutes never starts. */
 let generation = 0;
 
+export type TtsTierName = "elevenlabs" | "edge" | "piper" | "wiki" | "browser";
+
+const TTS_TIER_LABELS: Record<TtsTierName, string> = {
+	elevenlabs: "ElevenLabs",
+	edge: "Edge neural",
+	piper: "Piper",
+	wiki: "slovak.wiki",
+	browser: "Browser voice",
+};
+
+export function ttsTierLabel(tier: TtsTierName): string {
+	return TTS_TIER_LABELS[tier];
+}
+
+let ttsTier: TtsTierName | null = null;
+const ttsTierListeners = new Set<() => void>();
+function setTtsTier(tier: TtsTierName | null): void {
+	if (ttsTier === tier) return;
+	ttsTier = tier;
+	for (const listener of ttsTierListeners) listener();
+}
+
+export function useTtsTier(): TtsTierName | null {
+	return useSyncExternalStore(
+		(listener) => {
+			ttsTierListeners.add(listener);
+			return () => ttsTierListeners.delete(listener);
+		},
+		() => ttsTier,
+		() => null,
+	);
+}
+
 let voicing: string | null = null;
 const voicingListeners = new Set<() => void>();
 function setVoicing(text: string | null): void {
@@ -274,7 +307,12 @@ export async function speak(text: string, lang?: LanguageInfo, opts: SpeakOption
 		console.warn(
 			`[Speech] no server voice (${res ? `HTTP ${res.status}` : "no answer"}${res?.headers.get("x-tts-fallback") ? ", every voice service failed" : ""}); trying the system voice for ${language.tag}`,
 		);
+		setTtsTier("browser");
 		return speakWithBrowser(text, language, rate);
+	}
+	const tierHeader = res.headers.get("x-tts-tier");
+	if (tierHeader === "elevenlabs" || tierHeader === "edge" || tierHeader === "piper" || tierHeader === "wiki") {
+		setTtsTier(tierHeader);
 	}
 	const blob = await res.blob();
 	if (mine !== generation || !soundOn()) return;

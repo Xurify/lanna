@@ -55,7 +55,7 @@ import { Recorder, micSupported, scoreClip, transcribeClip } from "@/components/
 import { readOrigin } from "@/components/origin";
 import { PronChip, PronWorkOn } from "@/components/speak/pron";
 import { SceneBoard } from "@/components/speak/scene-board";
-import { InkThinking, VoiceArcs } from "@/components/speak/speak-motion";
+import { InkThinking, TutorPreparing, VoiceArcs } from "@/components/speak/speak-motion";
 import { SettingsLink } from "@/components/settings/settings-link";
 import {
 	PRON_CLEAR,
@@ -473,10 +473,7 @@ export function SpeakPlayer({
 		return (
 			<TaskFrame>
 				<Centered testId="speak-loading">
-					<p className="flex items-center justify-center gap-3 font-ui text-sm text-muted-foreground">
-						<LoaderCircleIcon className="size-5 animate-spin" />
-						The tutor is getting into character…
-					</p>
+					<TutorPreparing label="The tutor is getting into character…" />
 				</Centered>
 			</TaskFrame>
 		);

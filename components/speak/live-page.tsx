@@ -303,6 +303,15 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 				lead="Talk freely; either of you can interrupt. When you hang up, you see what to repair and the fillers to reach for next time."
 			/>
 
+			{error && (
+				<div
+					role="alert"
+					className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 font-prose text-[14px] text-destructive"
+				>
+					{error}
+				</div>
+			)}
+
 			<LiveContacts
 				page={page}
 				busy={busy}
@@ -310,12 +319,6 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 				engine={voice}
 				blocked={blocked}
 			/>
-
-			{error && (
-				<p role="alert" className="mt-5 max-w-prose font-prose text-[14px] text-destructive">
-					{error}
-				</p>
-			)}
 
 			<p className="mt-10 max-w-2xl font-ui text-[12px] text-ink-3">
 				Live talk runs on your own key, on {enabled.length > 1 ? "either engine" : "the engine you have a key for"}:{" "}
