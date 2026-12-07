@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { curateStandalone } from "./standalone-payload.mjs";
+import * as zlib from "node:zlib";
+import { compressStandaloneCurriculum, curateStandalone, pruneStandalonePayload } from "./standalone-payload.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -41,6 +42,14 @@ for (const extra of [path.join(".next", "cache"), "dist", path.join("node_module
 	}
 }
 
+const pruned = pruneStandalonePayload(STANDALONE);
+console.log(
+	`[build-server] pruned ${(pruned.totalFreed / (1024 * 1024)).toFixed(2)} MB non-runtime payload ` +
+		`(.next=${(pruned.nextBuildFreed / (1024 * 1024)).toFixed(2)} MB, ` +
+		`node_modules=${(pruned.nodeModulesFreed / (1024 * 1024)).toFixed(2)} MB, ` +
+		`repo=${((pruned.srcFreed + pruned.scriptsFreed + pruned.claudeFreed + pruned.skillsFreed) / (1024 * 1024)).toFixed(2)} MB)`,
+);
+
 const subscriptionSecrets = fs
 	.readdirSync(STANDALONE)
 	.filter((name) => /^(chatgpt|github-copilot|xai)-credentials\.json/.test(name));
@@ -62,7 +71,11 @@ for (const asset of [
 	path.join("curriculum", "estonian", "course.json"),
 	path.join("curriculum", "russian", "course.json"),
 ]) {
-	if (!exists(path.join(STANDALONE, asset))) {
+	const fullAssetPath = path.join(STANDALONE, asset);
+	if (
+		!exists(fullAssetPath) &&
+		!(asset.endsWith(".json") && (exists(`${fullAssetPath}.br`) || exists(`${fullAssetPath}.gz`)))
+	) {
 		console.error(`[build-server] prompt asset missing from the trace: ${asset}`);
 		process.exit(1);
 	}
@@ -98,6 +111,16 @@ function bestByRank(list) {
 	return best;
 }
 
+function readLexiconBuffer(profileDir) {
+	const plainPath = path.join(profileDir, "lexicon.json");
+	if (exists(plainPath)) return fs.readFileSync(plainPath);
+	const brotliPath = `${plainPath}.br`;
+	if (exists(brotliPath)) return zlib.brotliDecompressSync(fs.readFileSync(brotliPath));
+	const gzipPath = `${plainPath}.gz`;
+	if (exists(gzipPath)) return zlib.gunzipSync(fs.readFileSync(gzipPath));
+	return null;
+}
+
 function buildLexiconFrequencyIndexes(standaloneRoot) {
 	const curriculumDir = path.join(standaloneRoot, "curriculum");
 	if (!exists(curriculumDir)) return;
@@ -106,9 +129,9 @@ function buildLexiconFrequencyIndexes(standaloneRoot) {
 
 	for (const profileEntry of fs.readdirSync(curriculumDir, { withFileTypes: true })) {
 		if (!profileEntry.isDirectory()) continue;
-		const lexiconFile = path.join(curriculumDir, profileEntry.name, "lexicon.json");
-		if (!exists(lexiconFile)) continue;
-		const rawBuffer = fs.readFileSync(lexiconFile);
+		const profileDir = path.join(curriculumDir, profileEntry.name);
+		const rawBuffer = readLexiconBuffer(profileDir);
+		if (!rawBuffer) continue;
 		const parsed = JSON.parse(rawBuffer.toString("utf-8"));
 		const words = Array.isArray(parsed.words) ? parsed.words : [];
 		const byForm = new Map();
@@ -186,6 +209,13 @@ function buildLexiconFrequencyIndexes(standaloneRoot) {
 		);
 		console.log(`[build-server] pre-indexed ${profileEntry.name} lexicon frequency (${order.length} words)`);
 	}
+}
+
+const compressedCurriculum = compressStandaloneCurriculum(STANDALONE);
+if (compressedCurriculum.freedBytes > 0) {
+	console.log(
+		`[build-server] compressed standalone curriculum (-${(compressedCurriculum.freedBytes / (1024 * 1024)).toFixed(2)} MB)`,
+	);
 }
 
 buildLexiconFrequencyIndexes(STANDALONE);

@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import * as zlib from "node:zlib";
 import { PATHS } from "../../config.ts";
 import { foldDiacritics } from "../core/language.ts";
 import { processWide } from "../core/process-wide.ts";
@@ -34,15 +35,44 @@ export function resetWikiAudioCooldown(): void {
 	cooldown.until = 0;
 }
 
+interface RawWikiAudio {
+	base: string;
+	clips?: Record<string, WikiClipRef>;
+	e?: Record<string, string>;
+	l?: Record<string, string>;
+}
+
+function readWikiAudioJson(profile: string): RawWikiAudio {
+	const plainPath = path.join(PATHS.curriculum, profile, "wiki-audio.json");
+	if (fs.existsSync(plainPath)) {
+		return JSON.parse(fs.readFileSync(plainPath, "utf-8")) as RawWikiAudio;
+	}
+	const brotliPath = `${plainPath}.br`;
+	if (fs.existsSync(brotliPath)) {
+		return JSON.parse(zlib.brotliDecompressSync(fs.readFileSync(brotliPath)).toString("utf-8")) as RawWikiAudio;
+	}
+	const gzipPath = `${plainPath}.gz`;
+	return JSON.parse(zlib.gunzipSync(fs.readFileSync(gzipPath)).toString("utf-8")) as RawWikiAudio;
+}
+
+function expandWikiClips(raw: RawWikiAudio): Record<string, WikiClipRef> {
+	if (raw.clips) return raw.clips;
+	const clips: Record<string, WikiClipRef> = {};
+	for (const [text, hash] of Object.entries(raw.e ?? {})) {
+		clips[text] = { kind: "example", hash };
+	}
+	for (const [text, hash] of Object.entries(raw.l ?? {})) {
+		clips[text] = { kind: "lemma", hash };
+	}
+	return clips;
+}
+
 function load(profile: string): WikiAudio | null {
 	if (loaded.has(profile)) return loaded.get(profile)!;
 	let wiki: WikiAudio | null = null;
 	try {
-		const raw = JSON.parse(fs.readFileSync(path.join(PATHS.curriculum, profile, "wiki-audio.json"), "utf-8")) as {
-			base: string;
-			clips: Record<string, WikiClipRef>;
-		};
-		wiki = { base: raw.base, clips: raw.clips, folded: null };
+		const raw = readWikiAudioJson(profile);
+		wiki = { base: raw.base, clips: expandWikiClips(raw), folded: null };
 	} catch {
 		wiki = null;
 	}
