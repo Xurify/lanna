@@ -19,6 +19,7 @@ import {
 import { reviewStore } from "../store/review.ts";
 import { keyValue, redactSecrets } from "./keys.ts";
 import { sharedClip } from "./shared-audio.ts";
+import { recordVoiceUsage } from "./voice-usage.ts";
 import { resetWikiAudioCooldown, wikiClip } from "./wiki-audio.ts";
 
 export type TtsTier = "elevenlabs" | "edge" | "piper";
@@ -358,7 +359,17 @@ export async function elevenLabs(request: TtsRequest, lang: LanguageInfo): Promi
 			last = error instanceof Error ? error : new Error(String(error));
 			continue;
 		}
-		if (response.ok) return { data: Buffer.from(await response.arrayBuffer()), model };
+		if (response.ok) {
+			const data = Buffer.from(await response.arrayBuffer());
+			recordVoiceUsage({
+				service: "elevenlabs-tts",
+				feature: "voice",
+				model,
+				characters: request.text.length,
+				topic: request.text,
+			});
+			return { data, model };
+		}
 		const body = redactSecrets(await response.text());
 		last = new Error(`ElevenLabs ${model} ${response.status}: ${body.slice(0, 200)}`);
 		// ElevenLabs answers 404 "voice_not_found" for a voice the account lacks: every model would refuse it, and the model itself is fine.

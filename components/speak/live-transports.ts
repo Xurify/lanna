@@ -1,6 +1,7 @@
 "use client";
 
 import type { LiveStart } from "@/src/core";
+import { emptyRealtimeTokens, type RealtimeTokens } from "@/src/core";
 import { soundOn, subscribeSound, volume } from "@/components/lesson/sound";
 import { stopSpeaking } from "@/components/speech";
 
@@ -24,6 +25,8 @@ export interface Transport {
 	sendPcm(chunk: Int16Array): void;
 	stopPlayback(): void;
 	close(): void;
+	/** Tokens the provider reported, for a provider that bills by token; null for one billed by the minute. */
+	usage(): RealtimeTokens | null;
 }
 
 export function openTransport(start: LiveStart, mic: MediaStream, cb: TransportCallbacks): Transport {
@@ -68,6 +71,10 @@ class PhonicTransport implements Transport {
 	private unsubscribeSound: (() => void) | null = null;
 	private ready = false;
 	private queued: Int16Array[] = [];
+
+	usage(): null {
+		return null;
+	}
 
 	constructor(
 		private call: Extract<LiveStart, { provider: "phonic" }>,
@@ -237,7 +244,17 @@ interface OpenAIEvent {
 	message?: string;
 	error?: { message?: string };
 	session?: { id?: string };
-	response?: { output?: OpenAIItem[] };
+	response?: { output?: OpenAIItem[]; usage?: OpenAIResponseUsage };
+	usage?: { type?: string; input_tokens?: number; output_tokens?: number };
+}
+
+interface OpenAIResponseUsage {
+	input_token_details?: {
+		text_tokens?: number;
+		audio_tokens?: number;
+		cached_tokens_details?: { text_tokens?: number; audio_tokens?: number };
+	};
+	output_token_details?: { text_tokens?: number; audio_tokens?: number };
 }
 
 class OpenAITransport implements Transport {
@@ -248,6 +265,7 @@ class OpenAITransport implements Transport {
 	private unsubscribeSound: (() => void) | null = null;
 	private interrupted = false;
 	private muteTimer: number | undefined;
+	private tokens = emptyRealtimeTokens();
 
 	constructor(
 		private call: Extract<LiveStart, { provider: "openai" }>,
@@ -328,6 +346,10 @@ class OpenAITransport implements Transport {
 				this.cb.onLearnerEnd();
 				break;
 			case "conversation.item.input_audio_transcription.completed":
+				if (event.usage?.type === "tokens") {
+					this.tokens.transcribeIn += event.usage.input_tokens ?? 0;
+					this.tokens.transcribeOut += event.usage.output_tokens ?? 0;
+				}
 				if (event.transcript) this.cb.onLearnerText(event.transcript);
 				break;
 			case "response.created":
@@ -346,6 +368,7 @@ class OpenAITransport implements Transport {
 				this.callTool(event);
 				break;
 			case "response.done":
+				this.addResponseUsage(event.response?.usage);
 				this.cb.onTutorEnd();
 				this.resumeAfterToolOnly(event);
 				break;
@@ -355,6 +378,21 @@ class OpenAITransport implements Transport {
 			default:
 				break;
 		}
+	}
+
+	private addResponseUsage(usage: OpenAIResponseUsage | undefined): void {
+		const input = usage?.input_token_details;
+		const cached = input?.cached_tokens_details;
+		this.tokens.audioInCached += cached?.audio_tokens ?? 0;
+		this.tokens.textInCached += cached?.text_tokens ?? 0;
+		this.tokens.audioIn += Math.max(0, (input?.audio_tokens ?? 0) - (cached?.audio_tokens ?? 0));
+		this.tokens.textIn += Math.max(0, (input?.text_tokens ?? 0) - (cached?.text_tokens ?? 0));
+		this.tokens.audioOut += usage?.output_token_details?.audio_tokens ?? 0;
+		this.tokens.textOut += usage?.output_token_details?.text_tokens ?? 0;
+	}
+
+	usage(): RealtimeTokens {
+		return { ...this.tokens };
 	}
 
 	private callTool(event: OpenAIEvent): void {

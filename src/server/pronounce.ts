@@ -122,7 +122,7 @@ export async function assess(input: AssessInput): Promise<PronScore | null> {
 		// Nothing recognized: fall through to the transcript when there is one.
 		if (!input.heard) return null;
 	}
-	const heard = input.heard ?? (await transcribe(input.audio, lang)).text;
+	const heard = input.heard ?? (await transcribe(input.audio, lang, "pronounce")).text;
 	if (!heard.trim()) return null;
 	if (!input.reference.trim()) return null;
 	return matchScore(input.reference, heard);
