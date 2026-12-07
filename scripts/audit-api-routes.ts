@@ -332,7 +332,8 @@ export async function liveProbes(url: string): Promise<Probe[]> {
 	await check(
 		"Request through a proxy",
 		"refused (401 or 403)",
-		() => send(base, { method: "GET", path: "/api/settings", headers: { host, "x-forwarded-for": "203.0.113.7" } }),
+		() =>
+			send(base, { method: "GET", path: "/api/settings", headers: { host, forwarded: "for=203.0.113.7;proto=https" } }),
 		(r) => r.status === 401 || r.status === 403,
 	);
 	await check(
