@@ -361,7 +361,13 @@ export async function elevenLabs(request: TtsRequest, lang: LanguageInfo): Promi
 		}
 		if (response.ok) {
 			const data = Buffer.from(await response.arrayBuffer());
-			recordVoiceUsage({ service: "elevenlabs-tts", feature: "voice", model, characters: request.text.length });
+			recordVoiceUsage({
+				service: "elevenlabs-tts",
+				feature: "voice",
+				model,
+				characters: request.text.length,
+				topic: request.text,
+			});
 			return { data, model };
 		}
 		const body = redactSecrets(await response.text());

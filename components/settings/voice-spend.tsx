@@ -151,6 +151,7 @@ export function VoiceSpendGroups({ voice }: { voice: VoiceSpend }) {
 								<tr key={`${entry.at}-${i}`} className="border-t border-border/40 align-top first:border-t-0">
 									<td className="py-1.5 pr-3">
 										<p className="text-foreground">{FEATURE_LABEL[entry.feature]}</p>
+										{entry.topic && <p className="line-clamp-2 text-foreground">{entry.topic}</p>}
 										<p className="text-xs text-muted-foreground">
 											{whenLabel(entry.at)} · {SERVICE_LABEL[entry.service]} · {amountLabel(entry)}
 										</p>

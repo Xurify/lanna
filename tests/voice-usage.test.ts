@@ -134,3 +134,29 @@ test("the ledger starts from the audio library, then appends, and the report cou
 	assert.ok(report.totalUsd >= (report.voiceUsd ?? 0));
 	assert.ok(report.byMonth.some((m) => m.month === "2026-12" && m.usd > 0));
 });
+
+test("a call keeps its topic on one line, trimmed to the cap", () => {
+	const long = "Dobrý deň, ".repeat(30);
+	const parsed = parseClientVoiceUsage({
+		service: "phonic",
+		feature: "live",
+		model: "phonic",
+		seconds: 60,
+		topic: "At\n the  café",
+	});
+	assert.equal(parsed?.topic, "At the café");
+	assert.equal(
+		parseClientVoiceUsage({ service: "phonic", feature: "live", model: "phonic", seconds: 60, topic: " " })?.topic,
+		undefined,
+	);
+	recordVoiceUsage({
+		service: "elevenlabs-tts",
+		feature: "voice",
+		model: "eleven_v4",
+		characters: long.length,
+		topic: long,
+	});
+	const topic = readVoiceUsage().at(-1)?.topic ?? "";
+	assert.equal(topic.length, 120);
+	assert.ok(topic.endsWith("…"));
+});

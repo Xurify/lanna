@@ -18,6 +18,7 @@ import {
 	type VoiceUsageEntry,
 	VOICE_FEATURES,
 	VOICE_SERVICES,
+	voiceTopic,
 } from "../core/voice-usage.ts";
 import { listAudioClips } from "../store/corpus.ts";
 import { VOICE_RATE_SOURCES, VOICE_RATES_AS_OF, voiceCost } from "./voice-prices.ts";
@@ -40,6 +41,7 @@ function startLedger(file: string): void {
 				model: clip.model ?? "eleven_multilingual_v2",
 				characters: clip.text!.length,
 				fromLibrary: true,
+				topic: voiceTopic(clip.text),
 			} satisfies VoiceUsageEntry),
 		);
 	fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -50,7 +52,9 @@ export function recordVoiceUsage(entry: Omit<VoiceUsageEntry, "at"> & { at?: str
 	try {
 		const file = LEDGER();
 		startLedger(file);
-		const line: VoiceUsageEntry = { at: entry.at ?? new Date().toISOString(), ...entry };
+		const topic = voiceTopic(entry.topic);
+		const line: VoiceUsageEntry = { at: entry.at ?? new Date().toISOString(), ...entry, topic };
+		if (!topic) delete line.topic;
 		fs.appendFileSync(file, `${JSON.stringify(line)}\n`);
 	} catch (error) {
 		console.warn("voice usage not recorded:", error instanceof Error ? error.message : error);
@@ -149,12 +153,15 @@ export function parseClientVoiceUsage(body: unknown): ClientVoiceUsage | null {
 	const seconds = count(raw.seconds, MAX_CALL_SECONDS);
 	const model = typeof raw.model === "string" ? raw.model.slice(0, 80) : "";
 	if (seconds === null || !model || !VOICE_FEATURES.includes(raw.feature as never)) return null;
-	if (raw.service === "phonic" && raw.feature === "live") return { service: "phonic", feature: "live", model, seconds };
+	const topic = typeof raw.topic === "string" ? voiceTopic(raw.topic) : undefined;
+	const about = topic ? { topic } : {};
+	if (raw.service === "phonic" && raw.feature === "live")
+		return { service: "phonic", feature: "live", model, seconds, ...about };
 	if (raw.service === "openai-realtime" && raw.feature === "live") {
 		const tokens = tokensFrom(raw.tokens);
-		return tokens ? { service: "openai-realtime", feature: "live", model, seconds, tokens } : null;
+		return tokens ? { service: "openai-realtime", feature: "live", model, seconds, tokens, ...about } : null;
 	}
 	if (raw.service === "deepgram" && raw.feature === "dictation")
-		return { service: "deepgram", feature: "dictation", model, seconds, streaming: true };
+		return { service: "deepgram", feature: "dictation", model, seconds, streaming: true, ...about };
 	return null;
 }

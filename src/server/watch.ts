@@ -647,6 +647,7 @@ export function groupWordsIntoCues(words: readonly ElevenLabsWord[]): CaptionCue
 async function transcribeFileViaElevenLabs(
 	audioPath: string,
 	lang: string,
+	videoTitle: string | undefined,
 	signal?: AbortSignal,
 ): Promise<Transcript | null> {
 	const key = keyValue("ELEVENLABS_API_KEY");
@@ -674,7 +675,13 @@ async function transcribeFileViaElevenLabs(
 				? [{ start: 0, dur: 5, text: body.text.trim() }]
 				: [];
 	const lastWordEnd = words.reduce((end, word) => Math.max(end, word.end ?? 0), 0);
-	recordVoiceUsage({ service: "elevenlabs-stt", feature: "watch", model: "scribe_v3", seconds: lastWordEnd });
+	recordVoiceUsage({
+		service: "elevenlabs-stt",
+		feature: "watch",
+		model: "scribe_v3",
+		seconds: lastWordEnd,
+		topic: videoTitle,
+	});
 	if (!cues.length) return null;
 	const last = cues[cues.length - 1]!;
 	return { language: lang, cues, durationSec: Math.ceil(last.start + last.dur) };
@@ -683,6 +690,7 @@ async function transcribeFileViaElevenLabs(
 async function transcribeAudioFile(
 	audioPath: string,
 	accepted: readonly string[],
+	videoTitle: string | undefined,
 	signal?: AbortSignal,
 ): Promise<(Transcript & { via: "whisper" | "elevenlabs" | "deepgram" }) | null> {
 	const preferred: TranscriptionEngineId | undefined = settingsStore.readSettings()?.agent?.transcription?.engine;
@@ -690,7 +698,7 @@ async function transcribeAudioFile(
 	const cloudLang = accepted[0]!;
 
 	if (preferred === "elevenlabs") {
-		const got = await transcribeFileViaElevenLabs(audioPath, cloudLang, signal);
+		const got = await transcribeFileViaElevenLabs(audioPath, cloudLang, videoTitle, signal);
 		if (got) return { ...got, via: "elevenlabs" };
 		throw new Error(
 			keyValue("ELEVENLABS_API_KEY")
@@ -714,7 +722,7 @@ async function transcribeAudioFile(
 
 	if (keyValue("ELEVENLABS_API_KEY")) {
 		try {
-			const got = await transcribeFileViaElevenLabs(audioPath, cloudLang, signal);
+			const got = await transcribeFileViaElevenLabs(audioPath, cloudLang, videoTitle, signal);
 			if (got) return { ...got, via: "elevenlabs" };
 		} catch (err) {
 			errors.push(`elevenlabs: ${err instanceof Error ? err.message : String(err)}`);
@@ -744,6 +752,7 @@ async function transcribeAudioFile(
 			feature: "watch",
 			model: "nova-3",
 			seconds: body.metadata?.duration ?? lastUtteranceEnd,
+			topic: videoTitle,
 		});
 		let previousSpeaker: number | undefined;
 		const cues: CaptionCue[] = [];
@@ -798,7 +807,7 @@ async function captionsForSpotify(
 	const dlMeta = JSON.parse(metaLine) as { title?: string; channel?: string; durationSec?: number };
 
 	onStage?.("transcribing");
-	const transcribed = await transcribeAudioFile(mp3Path, accepted, signal);
+	const transcribed = await transcribeAudioFile(mp3Path, accepted, dlMeta.title?.trim(), signal);
 	if (!transcribed) throw new Error("Could not transcribe the Spotify track audio.");
 	const meta = {
 		id,
@@ -878,7 +887,7 @@ async function captionsForTikTok(
 		const mp3Path = path.join(dir, mp3);
 
 		onStage?.("transcribing");
-		const transcribed = await transcribeAudioFile(mp3Path, accepted, signal);
+		const transcribed = await transcribeAudioFile(mp3Path, accepted, info.title?.trim(), signal);
 		if (!transcribed) throw new Error("Could not transcribe the TikTok video's audio.");
 		const handle = resolveTikTokChannelHandle(info.uploader, info.channel, knownHandle);
 		const meta = {
@@ -945,7 +954,12 @@ async function captionsViaAudioTranscription(
 		};
 		const file = fs.readdirSync(dir).find((f) => f.endsWith(".mp3"));
 		if (!file) return null;
-		const transcribed = await transcribeAudioFile(path.join(dir, file), accepted, signal);
+		const transcribed = await transcribeAudioFile(
+			path.join(dir, file),
+			accepted,
+			meta?.title ?? info.title?.trim(),
+			signal,
+		);
 		if (!transcribed) return null;
 		if (!accepted.includes(transcribed.language)) throw notThisLanguage(transcribed.language, meta);
 		if (!transcribed.cues.length) return null;

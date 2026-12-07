@@ -259,7 +259,7 @@ export class LiveCall {
 		const seconds = (Date.now() - this.connectedAt) / 1000;
 		this.connectedAt = null;
 		if (this.start.provider === "phonic") {
-			reportVoiceUsage({ service: "phonic", feature: "live", model: "phonic", seconds });
+			reportVoiceUsage({ service: "phonic", feature: "live", model: "phonic", seconds, topic: this.start.title });
 			return;
 		}
 		reportVoiceUsage({
@@ -267,6 +267,7 @@ export class LiveCall {
 			feature: "live",
 			model: this.start.model,
 			seconds,
+			topic: this.start.title,
 			tokens: this.transport.usage() ?? emptyRealtimeTokens(),
 		});
 	}

@@ -339,6 +339,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 				model: "nova-3",
 				seconds: sentBytesRef.current / DG_BYTES_PER_SECOND,
 				streaming: true,
+				topic: bufferRef.current.join(" "),
 			});
 			sentBytesRef.current = 0;
 		}

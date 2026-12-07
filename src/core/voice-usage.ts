@@ -43,13 +43,24 @@ export interface VoiceUsageEntry {
 	streaming?: boolean;
 	/** Counted from the audio library's clips, made before this ledger existed. */
 	fromLibrary?: boolean;
+	/** What the call was about: the Live talk scene, the sentence spoken or heard, the video's title. */
+	topic?: string;
 }
 
 /** What the browser may report: only the calls it holds the socket for. */
-export type ClientVoiceUsage =
+export type ClientVoiceUsage = (
 	| { service: "phonic"; feature: "live"; model: string; seconds: number }
 	| { service: "openai-realtime"; feature: "live"; model: string; seconds: number; tokens: RealtimeTokens }
-	| { service: "deepgram"; feature: "dictation"; model: string; seconds: number; streaming: true };
+	| { service: "deepgram"; feature: "dictation"; model: string; seconds: number; streaming: true }
+) & { topic?: string };
+
+export const VOICE_TOPIC_MAX = 120;
+
+export function voiceTopic(text: string | undefined | null): string | undefined {
+	const flat = (text ?? "").replace(/\s+/g, " ").trim();
+	if (!flat) return undefined;
+	return flat.length > VOICE_TOPIC_MAX ? `${flat.slice(0, VOICE_TOPIC_MAX - 1).trimEnd()}…` : flat;
+}
 
 export interface VoiceSpendLine {
 	service: VoiceService;

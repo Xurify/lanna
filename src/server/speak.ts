@@ -293,8 +293,15 @@ export async function transcribe(
 				`Groq Whisper speech-to-text failed (${res.status}): ${redactSecrets(await res.text()).slice(0, 200)}`,
 			);
 		const data = (await res.json()) as { text?: string };
-		recordVoiceUsage({ service: "groq-stt", feature, model: "whisper-large-v3-turbo", seconds: wavSeconds(audio) });
-		return { text: (data.text ?? "").trim(), engine };
+		const text = (data.text ?? "").trim();
+		recordVoiceUsage({
+			service: "groq-stt",
+			feature,
+			model: "whisper-large-v3-turbo",
+			seconds: wavSeconds(audio),
+			topic: text,
+		});
+		return { text, engine };
 	}
 	if (engine === "elevenlabs") {
 		const form = new FormData();
@@ -313,8 +320,15 @@ export async function transcribe(
 				`ElevenLabs speech-to-text failed (${res.status}): ${redactSecrets(await res.text()).slice(0, 200)}`,
 			);
 		const data = (await res.json()) as { text?: string };
-		recordVoiceUsage({ service: "elevenlabs-stt", feature, model: "scribe_v3", seconds: wavSeconds(audio) });
-		return { text: (data.text ?? "").trim(), engine };
+		const text = (data.text ?? "").trim();
+		recordVoiceUsage({
+			service: "elevenlabs-stt",
+			feature,
+			model: "scribe_v3",
+			seconds: wavSeconds(audio),
+			topic: text,
+		});
+		return { text, engine };
 	}
 	const url = `https://api.deepgram.com/v1/listen?model=nova-3&language=${encodeURIComponent(lang)}&smart_format=true&punctuate=true`;
 	const res = await fetch(url, {
@@ -327,13 +341,15 @@ export async function transcribe(
 		metadata?: { duration?: number };
 		results?: { channels?: Array<{ alternatives?: Array<{ transcript?: string }> }> };
 	};
+	const text = (data.results?.channels?.[0]?.alternatives?.[0]?.transcript ?? "").trim();
 	recordVoiceUsage({
 		service: "deepgram",
 		feature,
 		model: "nova-3",
 		seconds: data.metadata?.duration ?? wavSeconds(audio),
+		topic: text,
 	});
-	return { text: (data.results?.channels?.[0]?.alternatives?.[0]?.transcript ?? "").trim(), engine };
+	return { text, engine };
 }
 
 // ─── The scenes ─────────────────────────────────────────────────────────────
