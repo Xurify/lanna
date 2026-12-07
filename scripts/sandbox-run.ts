@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assertSafeDataDir, explainFailure, freePort, planSandbox } from "./dev-sandbox.ts";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."));
 const LANGUAGE_FILES = ["language.json", "course.json", "lexicon.json"] as const;
 const SNAPSHOT_DIR_NAME = ".seed-snapshot";
 
@@ -175,7 +175,8 @@ async function waitForServerReady(
 	timeoutMs: number,
 	hasExited: () => { exited: boolean; output: string },
 ): Promise<void> {
-	const deadline = Date.now() + timeoutMs;
+	const startedAt = Date.now();
+	const deadline = startedAt + timeoutMs;
 	while (Date.now() < deadline) {
 		const status = hasExited();
 		if (status.exited) {
@@ -188,9 +189,22 @@ async function waitForServerReady(
 		} catch {
 			// Server still booting; retry until deadline.
 		}
-		await new Promise((resolve) => setTimeout(resolve, 400));
+		const pollMs = Date.now() - startedAt < 1000 ? 50 : 150;
+		await new Promise((resolve) => setTimeout(resolve, pollMs));
 	}
 	throw new Error(`Sandbox server at ${url} did not become ready within ${Math.round(timeoutMs / 1000)}s`);
+}
+
+function runSeedScript(scriptName: string, loaderArgs: readonly string[], env: NodeJS.ProcessEnv): Promise<number> {
+	return new Promise((resolve) => {
+		const child = spawn(process.execPath, [...loaderArgs, path.join(ROOT, "scripts", scriptName)], {
+			cwd: ROOT,
+			env,
+			stdio: "inherit",
+		});
+		child.on("close", (code) => resolve(code ?? 1));
+		child.on("error", () => resolve(1));
+	});
 }
 
 async function main(): Promise<void> {
@@ -227,14 +241,15 @@ async function main(): Promise<void> {
 
 		if (options.seed) {
 			const loaderArgs = process.versions.bun ? [] : ["--import", "tsx"];
-			for (const seedScript of ["demo-measured-minutes.ts", "seed-stories.ts", "seed-watch.ts"]) {
-				const result = spawnSync(process.execPath, [...loaderArgs, path.join(ROOT, "scripts", seedScript)], {
-					cwd: ROOT,
-					env: plan.env as NodeJS.ProcessEnv,
-					stdio: "inherit",
-				});
-				if (result.status !== 0) process.exit(result.status ?? 1);
-			}
+			const seedEnv = plan.env as NodeJS.ProcessEnv;
+			const demoStatus = await runSeedScript("demo-measured-minutes.ts", loaderArgs, seedEnv);
+			if (demoStatus !== 0) process.exit(demoStatus);
+			const parallelStatuses = await Promise.all([
+				runSeedScript("seed-stories.ts", loaderArgs, seedEnv),
+				runSeedScript("seed-watch.ts", loaderArgs, seedEnv),
+			]);
+			const failedStatus = parallelStatuses.find((status) => status !== 0);
+			if (failedStatus !== undefined) process.exit(failedStatus);
 			if (copiedLanguages.length > 0) {
 				seedAddedLanguageProfiles(plan.dir, copiedLanguages);
 			}

@@ -55,8 +55,6 @@ const importLaw = (appServerExcept, appMessage) => [
 ];
 
 export default defineConfig([
-	// electron/** — the desktop shell: plain Node, no framework, outside the
-	// import law (same rationale as scripts/).
 	globalIgnores([
 		".next/**",
 		"node_modules/**",
@@ -64,21 +62,43 @@ export default defineConfig([
 		"next-env.d.ts",
 		"scripts/**",
 		"electron/**",
+		"tests/**",
 		"dist/**",
 		"_backup-*/**",
 	]),
 	{
-		files: ["**/*.{js,mjs,ts,tsx}"],
+		files: [
+			"app/**/*.{js,mjs,ts,tsx}",
+			"components/**/*.{js,mjs,ts,tsx}",
+			"lib/**/*.{js,mjs,ts,tsx}",
+			"proxy.ts",
+			"instrumentation.ts",
+		],
 		languageOptions: {
 			parser: tsParser,
 			parserOptions: { ecmaVersion: "latest", sourceType: "module" },
 		},
-		plugins: { "@next/next": nextPlugin, import: importPlugin },
+		plugins: { "@next/next": nextPlugin },
+		rules: {
+			...nextPlugin.configs.recommended.rules,
+		},
+	},
+	{
+		files: [
+			"components/**/*.{js,mjs,ts,tsx}",
+			"app/**/*.{js,mjs,ts,tsx}",
+			"src/core/**/*.{js,mjs,ts,tsx}",
+			"src/agent/**/*.{js,mjs,ts,tsx}",
+		],
+		languageOptions: {
+			parser: tsParser,
+			parserOptions: { ecmaVersion: "latest", sourceType: "module" },
+		},
+		plugins: { import: importPlugin },
 		settings: {
 			"import/resolver": { typescript: { alwaysTryTypes: true } },
 		},
 		rules: {
-			...nextPlugin.configs.recommended.rules,
 			"import/no-restricted-paths": importLaw(
 				"./server/index.ts",
 				"app/ (transport + server components) imports ONLY the barrels: `@/src/core` and `@/src/server`.",

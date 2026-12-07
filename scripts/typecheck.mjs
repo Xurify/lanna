@@ -1,15 +1,18 @@
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const REPO_ROOT = fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."));
 const TSC_BIN = path.join(REPO_ROOT, "node_modules", "typescript", "bin", "tsc");
+const LOCAL_TSGO_BIN = path.join(REPO_ROOT, "node_modules", ".bin", process.platform === "win32" ? "tsgo.exe" : "tsgo");
 
 const extraArgs = process.argv.slice(2);
 const forceTsc = process.env.TYPECHECK_USE_TSC === "1";
 
 function runTsgo(args) {
-	return spawnSync("tsgo", ["--noEmit", ...args], {
+	const executable = fs.existsSync(LOCAL_TSGO_BIN) ? LOCAL_TSGO_BIN : "tsgo";
+	return spawnSync(executable, ["--noEmit", ...args], {
 		cwd: REPO_ROOT,
 		stdio: "inherit",
 		shell: false,

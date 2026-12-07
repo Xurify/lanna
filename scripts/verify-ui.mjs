@@ -22,7 +22,7 @@ export function parseVerifyArgs(args) {
 		ignoreMissingAudio: true,
 		resetBetweenShots: false,
 		asJson: false,
-		settleMs: 500,
+		settleMs: 100,
 	};
 	const positional = [];
 	for (let index = 0; index < args.length; index += 1) {
@@ -187,6 +187,33 @@ export function measurePageLayout(routePath) {
 	return issues;
 }
 
+async function waitForPageReady(page, settleMs) {
+	await page.evaluate(async () => {
+		if (document.fonts && "ready" in document.fonts) {
+			await document.fonts.ready;
+		}
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+	});
+	if (settleMs > 0) {
+		await new Promise((resolve) => setTimeout(resolve, settleMs));
+	}
+}
+
+async function applyThemeInPlace(page, themeValue) {
+	await page.evaluate(async (theme) => {
+		const style = document.createElement("style");
+		style.id = "__verify-ui-no-transition";
+		style.textContent = "*, *::before, *::after { transition: none !important; }";
+		document.head.appendChild(style);
+		const root = document.documentElement;
+		root.dataset.theme = theme;
+		root.classList.toggle("dark", theme === "night");
+		void root.offsetHeight;
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		style.remove();
+	}, themeValue);
+}
+
 async function main() {
 	const { baseUrl, outDir, shots, options } = parseVerifyArgs(process.argv.slice(2));
 	if (!baseUrl || !outDir || shots.length === 0) {
@@ -275,30 +302,39 @@ async function main() {
 						isMobile,
 						hasTouch: isMobile,
 					});
+					let loadedOnWidth = false;
+					let hasEmbeddedFrame = false;
 					for (const theme of options.themes) {
 						currentContext = `${language}:${shot.name}:${theme}:${width}`;
 						await page.setCookie(
 							{ name: "lanna-theme", value: theme, url: baseUrl },
 							{ name: "lanna-language", value: language, url: baseUrl },
 						);
-						await page.goto(new URL(shot.route, baseUrl).href, { waitUntil: "domcontentloaded", timeout: 60000 });
-						await page.evaluate((themeValue) => {
-							const root = document.documentElement;
-							root.dataset.theme = themeValue;
-							root.classList.toggle("dark", themeValue === "night");
-						}, theme);
-						if (options.waitFor) {
-							await page.waitForSelector(options.waitFor, { timeout: 15000 });
-						}
-						await new Promise((resolve) => setTimeout(resolve, options.settleMs));
-						if (options.expandChapters) {
-							await expandCollapsedChapters(page);
-							await new Promise((resolve) => setTimeout(resolve, 250));
-						}
-						if (options.click) {
-							await page.waitForSelector(options.click, { timeout: 10000 });
-							await page.click(options.click);
-							await new Promise((resolve) => setTimeout(resolve, options.settleMs));
+						const canReusePage = loadedOnWidth && !options.click && !options.resetBetweenShots && !hasEmbeddedFrame;
+						if (canReusePage) {
+							await applyThemeInPlace(page, theme);
+						} else {
+							await page.goto(new URL(shot.route, baseUrl).href, { waitUntil: "domcontentloaded", timeout: 60000 });
+							await page.evaluate((themeValue) => {
+								const root = document.documentElement;
+								root.dataset.theme = themeValue;
+								root.classList.toggle("dark", themeValue === "night");
+							}, theme);
+							if (options.waitFor) {
+								await page.waitForSelector(options.waitFor, { timeout: 15000 });
+							}
+							await waitForPageReady(page, options.settleMs);
+							if (options.expandChapters) {
+								await expandCollapsedChapters(page);
+								await waitForPageReady(page, 100);
+							}
+							if (options.click) {
+								await page.waitForSelector(options.click, { timeout: 10000 });
+								await page.click(options.click);
+								await waitForPageReady(page, options.settleMs);
+							}
+							hasEmbeddedFrame = await page.evaluate(() => document.querySelector("iframe") !== null);
+							loadedOnWidth = true;
 						}
 						if (options.checkIcons) {
 							const rows = await page.evaluate(measureIconRows);
