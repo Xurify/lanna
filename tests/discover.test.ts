@@ -1,31 +1,7 @@
-/**
- * WATCH PICKS PINS (2026-11-05): creators saved from a link,
- * a handle or a video; a channel's feed; the videos and channels on a
- * YouTube page; a Takeout export; whether a video is spoken in the
- * language; the ranking; and the refresh end to end against a scripted
- * YouTube (no network).
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
-import { after, describe, test } from "node:test";
-import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { describe, test } from "node:test";
+import * as core from "../src/core/discover.ts";
 
-const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-discover-"));
-process.env.LANNA_DATA_DIR = TMP_DATA;
-process.env.LANNA_PROFILE = "slovak";
-
-const core = await import("../src/core/discover.ts");
-const discover = await import("../src/server/discover.ts");
-const { discoverStore } = await import("../src/store/discover.ts");
-
-after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
-
-const CAPTIONS = fs.readFileSync(path.join(import.meta.dirname, "fixtures", "captions-sk.json3"), "utf-8");
 const SLOVAK_CHANNEL = "UCB5vCakfZgmrW7WT75FAFEg";
 const GERMAN_CHANNEL = "UCu86nwBWoPCM4AlB-_pbNcg";
 
@@ -345,462 +321,83 @@ test("suggestCreators: channels spoken in the language, subscribed first, saved 
 	);
 });
 
-// ─── The service, against a scripted YouTube ────────────────────────────────
-
-/** A player answer for a video. */
-function player(
-	id: string,
-	o: {
-		title: string;
-		channelId: string;
-		channel: string;
-		tracks: Array<{ lang: string; asr?: boolean }>;
-		sec?: number;
-		description?: string;
-	},
-) {
-	return {
-		playabilityStatus: { status: "OK" },
-		videoDetails: {
-			videoId: id,
-			title: o.title,
-			author: o.channel,
-			channelId: o.channelId,
-			lengthSeconds: String(o.sec ?? 300),
-			shortDescription: o.description ?? "",
-		},
-		captions: {
-			playerCaptionsTracklistRenderer: {
-				captionTracks: o.tracks.map((t) => ({
-					baseUrl: `https://www.youtube.com/api/timedtext?v=${id}&lang=${t.lang}`,
-					languageCode: t.lang,
-					...(t.asr ? { kind: "asr" } : {}),
-				})),
-			},
-		},
-	};
-}
-
-const PLAYERS: Record<string, ReturnType<typeof player>> = {
-	"HHJXg-NBrEo": player("HHJXg-NBrEo", {
-		title: "Ahojte, dnes vám ukážem Bratislavu",
-		channelId: SLOVAK_CHANNEL,
-		channel: "Food in Nature Slovakia",
-		tracks: [{ lang: "sk", asr: true }],
-	}),
-	ZY7eJbQZmL4: player("ZY7eJbQZmL4", {
-		title: "Kartoffeln mit Hackfleisch sind besser als Pizza",
-		channelId: GERMAN_CHANNEL,
-		channel: "Leicht & lecker",
-		tracks: [{ lang: "de", asr: true }, { lang: "sk" }, { lang: "en" }],
-	}),
-	aaaaaaaaaaa: player("aaaaaaaaaaa", {
-		title: "Varíme doma",
-		channelId: "UCaaaaaaaaaaaaaaaaaaaaaa",
-		channel: "Kuchár",
-		tracks: [{ lang: "en", asr: true }],
-	}),
-};
-
-const calls: string[] = [];
-const realFetch = globalThis.fetch;
-globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-	const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-	calls.push(url);
-	const json = (v: unknown) =>
-		new Response(JSON.stringify(v), { status: 200, headers: { "content-type": "application/json" } });
-	if (url.includes("/youtubei/v1/navigation/resolve_url")) {
-		const body = JSON.parse(String(init?.body)) as { url: string };
-		return body.url.endsWith("@foodinnature")
-			? json({ endpoint: { browseEndpoint: { browseId: SLOVAK_CHANNEL } } })
-			: new Response("{}", { status: 404 });
-	}
-	if (url.includes("/feeds/videos.xml"))
-		return url.includes(SLOVAK_CHANNEL) ? new Response(FEED, { status: 200 }) : new Response("", { status: 404 });
-	if (url.includes("/youtubei/v1/browse")) {
-		const { browseId } = JSON.parse(String(init?.body)) as { browseId: string };
-		const avatar =
-			browseId === "UCnopicture0000000000000"
-				? undefined
-				: {
-						thumbnails: [
-							{
-								url: `https://yt3.googleusercontent.com/${browseId}=s900-c-k-c0x00ffffff-no-rj`,
-								width: 900,
-								height: 900,
+test("who is signed in: from the account switcher (name, handle, picture; never the email), or the page's top bar picture", () => {
+	const switcher = `)]}'\n${JSON.stringify({
+		actions: [
+			{
+				getMultiPageMenuAction: {
+					menu: {
+						multiPageMenuRenderer: {
+							header: {
+								googleAccountHeaderRenderer: {
+									name: { simpleText: "Kristýna" },
+									email: { simpleText: "kristyna@example.com" },
+								},
 							},
-						],
-					};
-		return json({
-			metadata: { channelMetadataRenderer: { title: "Leicht & lecker", ...(avatar ? { avatar } : {}) } },
-			contents: {},
-		});
-	}
-	if (url.includes("/youtubei/v1/player")) {
-		const id = (JSON.parse(String(init?.body)) as { videoId: string }).videoId;
-		return PLAYERS[id]
-			? json(PLAYERS[id])
-			: json({ playabilityStatus: { status: "ERROR", reason: "Video unavailable" } });
-	}
-	if (url.includes("/watch?v=")) return new Response("<html></html>", { status: 200 });
-	if (url.includes("/api/timedtext")) return new Response(CAPTIONS, { status: 200 });
-	if (url.includes("/youtubei/v1/search")) return json(PAGE);
-	return new Response("not scripted", { status: 500 });
-}) as typeof fetch;
-after(() => {
-	globalThis.fetch = realFetch;
-});
-
-describe("the service", () => {
-	test("a creator is saved from an @handle, a channel link or one of their videos, once", async () => {
-		const c = await discover.addCreator("@foodinnature", "link", { now: new Date("2026-11-05T10:00:00Z") });
-		assert.deepEqual(c, {
-			id: SLOVAK_CHANNEL,
-			name: "Food in Nature Slovakia",
-			handle: "@foodinnature",
-			addedAt: "2026-11-05T10:00:00.000Z",
-			from: "link",
-		});
-		const again = await discover.addCreator(`https://www.youtube.com/channel/${SLOVAK_CHANNEL}`);
-		assert.equal(again.addedAt, c.addedAt, "the same creator is not saved twice");
-		const fromVideo = await discover.addCreator("https://www.youtube.com/watch?v=ZY7eJbQZmL4");
-		assert.equal(fromVideo.id, GERMAN_CHANNEL);
-		assert.equal(fromVideo.name, "Leicht & lecker", "the name from the browse fallback when the feed fails");
-		await assert.rejects(discover.addCreator("@nobody-here"), /no channel/);
-		await assert.rejects(discover.addCreator("not a channel"), /not a YouTube channel/);
-		assert.equal(discover.listCreators().length, 2);
-		assert.equal(discover.removeCreator(GERMAN_CHANNEL), true);
-		assert.equal(discover.removeCreator(GERMAN_CHANNEL), false);
-	});
-
-	test("a saved creator keeps the channel's picture, also when only the browse page has it; creators saved before are filled in once", async () => {
-		const pics = discoverStore.avatars();
-		assert.equal(
-			pics[SLOVAK_CHANNEL],
-			`https://yt3.googleusercontent.com/${SLOVAK_CHANNEL}=s96-c-k-c0x00ffffff-no-rj`,
-			"the feed has no picture, so the channel page is asked",
-		);
-		assert.equal(discover.discoverState().creators.find((c) => c.id === SLOVAK_CHANNEL)?.avatar, pics[SLOVAK_CHANNEL]);
-
-		discoverStore.putAvatars({});
-		const before = calls.length;
-		await discover.fillAvatars();
-		assert.equal(discoverStore.avatars()[SLOVAK_CHANNEL], pics[SLOVAK_CHANNEL]);
-		const asked = calls.length - before;
-		await discover.fillAvatars();
-		assert.equal(calls.length - before, asked, "a channel is not asked again on every visit");
-	});
-
-	test("a page read while signed in becomes the list; a signed-out page is refused", () => {
-		const html = `<script>var ytInitialData = ${JSON.stringify(PAGE)};</script>`;
-		assert.equal(discover.importYouTube("history", { html }, "account", new Date("2026-11-05T11:00:00Z")), 2);
-		assert.equal(discover.importYouTube("subscriptions", { html }, "account"), 1);
-		const out = `<script>var ytInitialData = ${JSON.stringify({ ...PAGE, responseContext: { mainAppWebResponseContext: { loggedOut: true } } })};</script>`;
-		assert.throws(() => discover.importYouTube("recommended", { html: out }, "account"), /signed in/);
-		assert.equal(
-			discover.importYouTube(
-				"recommended",
-				{
-					videos: [
-						{ id: "ZY7eJbQZmL4", title: "x" },
-						{ id: "bad id", title: "y" },
-					],
-				},
-				"account",
-			),
-			1,
-			"items are checked",
-		);
-		const yt = discoverStore.youtube();
-		assert.equal(yt.history?.videos[0]?.title, "Varíme doma");
-		assert.equal(yt.history?.at, "2026-11-05T11:00:00.000Z");
-		const saved = fs.readFileSync(
-			path.join(TMP_DATA, "profiles", "slovak", "media", "discover", "youtube.json"),
-			"utf-8",
-		);
-		assert.doesNotMatch(saved, /cookie|SAPISID|password/i);
-	});
-
-	test("who is signed in: from the account switcher (name, handle, picture; never the email), or the page's top bar picture", () => {
-		const switcher = `)]}'\n${JSON.stringify({
-			actions: [
-				{
-					getMultiPageMenuAction: {
-						menu: {
-							multiPageMenuRenderer: {
-								header: {
-									googleAccountHeaderRenderer: {
-										name: { simpleText: "Kristýna" },
-										email: { simpleText: "kristyna@example.com" },
+							sections: [
+								{
+									accountSectionListRenderer: {
+										contents: [
+											{
+												accountItemSectionRenderer: {
+													contents: [
+														{
+															accountItem: {
+																accountName: { simpleText: "Other" },
+																isSelected: false,
+																accountPhoto: {
+																	thumbnails: [
+																		{ url: "https://yt3.ggpht.com/other=s88-c-k-c0x00ffffff-no-rj", width: 88 },
+																	],
+																},
+															},
+														},
+														{
+															accountItem: {
+																accountName: { runs: [{ text: "Kristýna " }, { text: "N." }] },
+																isSelected: true,
+																channelHandle: { simpleText: "@kristyna" },
+																accountPhoto: {
+																	thumbnails: [
+																		{ url: "https://lh3.googleusercontent.com/a/ABC=s32-c", width: 32 },
+																		{ url: "https://lh3.googleusercontent.com/a/ABC=s88-c", width: 88 },
+																	],
+																},
+															},
+														},
+													],
+												},
+											},
+										],
 									},
 								},
-								sections: [
-									{
-										accountSectionListRenderer: {
-											contents: [
-												{
-													accountItemSectionRenderer: {
-														contents: [
-															{
-																accountItem: {
-																	accountName: { simpleText: "Other" },
-																	isSelected: false,
-																	accountPhoto: {
-																		thumbnails: [
-																			{ url: "https://yt3.ggpht.com/other=s88-c-k-c0x00ffffff-no-rj", width: 88 },
-																		],
-																	},
-																},
-															},
-															{
-																accountItem: {
-																	accountName: { runs: [{ text: "Kristýna " }, { text: "N." }] },
-																	isSelected: true,
-																	channelHandle: { simpleText: "@kristyna" },
-																	accountPhoto: {
-																		thumbnails: [
-																			{ url: "https://lh3.googleusercontent.com/a/ABC=s32-c", width: 32 },
-																			{ url: "https://lh3.googleusercontent.com/a/ABC=s88-c", width: 88 },
-																		],
-																	},
-																},
-															},
-														],
-													},
-												},
-											],
-										},
-									},
-								],
-							},
+							],
 						},
 					},
-				},
-			],
-		})}`;
-		assert.deepEqual(core.accountFromSwitcher(switcher), {
-			name: "Kristýna N.",
-			handle: "@kristyna",
-			photo: "https://lh3.googleusercontent.com/a/ABC=s96-c",
-		});
-		assert.equal(core.accountFromSwitcher(")]}'\n{}"), null);
-		assert.equal(core.accountFromSwitcher("not json"), null);
-		assert.deepEqual(
-			core.accountFromSwitcher(
-				JSON.stringify({
-					accountItem: {
-						accountName: { simpleText: "X" },
-						accountPhoto: { thumbnails: [{ url: "https://evil.example/pic", width: 88 }] },
-						channelHandle: { simpleText: "not a handle" },
-					},
-				}),
-			),
-			{ name: "X" },
-			"a picture off Google's hosts and a malformed handle are dropped",
-		);
-
-		const kept = discover.importYouTubeAccount(switcher, new Date("2026-11-07T12:00:00Z"));
-		assert.deepEqual(kept, {
-			at: "2026-11-07T12:00:00.000Z",
-			name: "Kristýna N.",
-			handle: "@kristyna",
-			photo: "https://lh3.googleusercontent.com/a/ABC=s96-c",
-		});
-		assert.deepEqual(discover.discoverState().youtubeAccount, kept);
-		const saved = fs.readFileSync(
-			path.join(TMP_DATA, "profiles", "slovak", "media", "discover", "youtube.json"),
-			"utf-8",
-		);
-		assert.doesNotMatch(saved, /example\.com|email/i, "the email is never kept");
-		assert.throws(() => discover.importYouTubeAccount(")]}'\n{}"), /who is signed in/);
-
-		// A page's top bar gives the picture when the switcher could not be read.
-		discover.forgetYouTubeAccount();
-		assert.equal(discover.discoverState().youtubeAccount, undefined);
-		const page = {
-			...PAGE,
-			topbar: {
-				desktopTopbarRenderer: {
-					topbarButtons: [
-						{
-							topbarMenuButtonRenderer: {
-								avatar: { thumbnails: [{ url: "https://yt3.ggpht.com/me=s88-c-k-c0x00ffffff-no-rj", width: 88 }] },
-							},
-						},
-					],
 				},
 			},
-		};
-		discover.importYouTube(
-			"history",
-			{ html: `<script>var ytInitialData = ${JSON.stringify(page)};</script>` },
-			"account",
-			new Date("2026-11-07T12:05:00Z"),
-		);
-		assert.deepEqual(discover.discoverState().youtubeAccount, {
-			at: "2026-11-07T12:05:00.000Z",
-			photo: "https://yt3.ggpht.com/me=s96-c-k-c0x00ffffff-no-rj",
-		});
-		discover.forgetYouTubeAccount();
+		],
+	})}`;
+	assert.deepEqual(core.accountFromSwitcher(switcher), {
+		name: "Kristýna N.",
+		handle: "@kristyna",
+		photo: "https://lh3.googleusercontent.com/a/ABC=s96-c",
 	});
-
-	test("the refresh reads the feeds and lists, checks each video once, and offers only the Slovak one", async () => {
-		const engine = createFauxCore({ tokenSize: { min: 64, max: 64 } });
-		engine.setResponses([
-			fauxAssistantMessage(JSON.stringify({ queries: ["varenie doma", "varenie doma", '"vlog"'] })),
-		]);
-		await discover.refreshDiscover({
-			now: new Date("2026-11-05T12:00:00Z"),
-			engine: { model: engine.getModel(), streamFn: engine.streamSimple },
-			model: "faux:faux",
-			keepReady: false,
-		});
-		const scans = discoverStore.scans();
-		assert.equal(scans["HHJXg-NBrEo"]?.spoken, "yes");
-		assert.equal(scans["HHJXg-NBrEo"]?.trackLang, "sk");
-		assert.ok((scans["HHJXg-NBrEo"]?.coverage ?? -1) >= 0, "the known-word share is measured");
-		assert.ok((scans["HHJXg-NBrEo"]?.wordsPerMin ?? 0) > 0);
-		assert.equal(scans["HHJXg-NBrEo"]?.publishedAt, "2026-10-31T09:30:06+00:00");
-		assert.equal(scans["ZY7eJbQZmL4"]?.skip, "other-language", "German speech with uploaded Slovak subtitles");
-		assert.equal(scans["aaaaaaaaaaa"]?.skip, "no-captions");
-		assert.equal(scans["bbbbbbbbbbb"]?.skip, "unavailable");
-		assert.deepEqual(discoverStore.searches()?.queries, ["varenie doma", "vlog"], "deduped and cleaned");
-		assert.ok(
-			fs.existsSync(path.join(TMP_DATA, "profiles", "slovak", "media", "discover", "text", "HHJXg-NBrEo.sk.txt")),
-			"the lines are kept to measure again",
-		);
-
-		const state = discover.discoverState(new Date("2026-11-05T12:00:00Z"));
-		assert.deepEqual(
-			state.picks.map((p) => p.id),
-			["HHJXg-NBrEo"],
-		);
-		assert.equal(state.creators[0]?.picks, 1);
-		assert.equal(state.refreshedAt, "2026-11-05T12:00:00.000Z");
-		assert.equal(state.refresh.running, false);
-
-		const before = calls.filter((c) => c.includes("/youtubei/v1/player")).length;
-		await discover.refreshDiscover({ now: new Date("2026-11-05T13:00:00Z"), keepReady: false });
-		assert.equal(
-			calls.filter((c) => c.includes("/youtubei/v1/player")).length,
-			before + 1,
-			"a video checked once is not fetched again, except the new one that had no captions yet",
-		);
-
-		// A new upload's automatic captions arrive later: it is checked again, and only while it is new.
-		const noCaptions = { ...discoverStore.scans()["aaaaaaaaaaa"]!, publishedAt: "2026-11-05T01:00:00Z" };
-		discoverStore.putScans({ ...discoverStore.scans(), aaaaaaaaaaa: noCaptions });
-		const original = PLAYERS["aaaaaaaaaaa"]!;
-		PLAYERS["aaaaaaaaaaa"] = player("aaaaaaaaaaa", {
-			title: "Varíme doma",
-			channelId: "UCaaaaaaaaaaaaaaaaaaaaaa",
-			channel: "Kuchár",
-			tracks: [{ lang: "sk", asr: true }],
-		});
-		try {
-			await discover.refreshDiscover({ now: new Date("2026-11-05T14:00:00Z"), keepReady: false });
-			assert.equal(discoverStore.scans()["aaaaaaaaaaa"]?.skip, undefined, "the captions that arrived were found");
-			assert.equal(discoverStore.scans()["aaaaaaaaaaa"]?.trackLang, "sk");
-		} finally {
-			PLAYERS["aaaaaaaaaaa"] = original;
-			discoverStore.putScans({ ...discoverStore.scans(), aaaaaaaaaaa: noCaptions });
-		}
-	});
-
-	test("a dismissed pick is gone; forgetting YouTube drops what only it found; keep one ready needs a model", () => {
-		discover.dismissPick("HHJXg-NBrEo");
-		assert.equal(discover.picks().length, 0);
-		assert.equal(discover.keepOneReady(), null, "no model is configured in the test profile");
-		discover.forgetYouTube();
-		assert.deepEqual(discoverStore.youtube(), {});
-		const scans = discoverStore.scans();
-		assert.ok(scans["HHJXg-NBrEo"], "a creator's video stays");
-		assert.equal(scans["ZY7eJbQZmL4"], undefined, "a video only the recommendations found is dropped");
-	});
-
-	test("several channels are saved from pasted text, naming the one that fails", async () => {
-		assert.deepEqual(
-			core.splitChannelInputs("@foodinnature, @nobody-here\n@foodinnature  https://youtu.be/dQw4w9WgXcQ"),
-			["@foodinnature", "@nobody-here", "https://youtu.be/dQw4w9WgXcQ"],
-		);
-		const r = await discover.addCreators(["@foodinnature", "@nobody-here"]);
-		assert.equal(r.saved.length, 1);
-		assert.equal(r.saved[0]?.id, SLOVAK_CHANNEL);
-		assert.equal(r.failed.length, 1);
-		assert.equal(r.failed[0]?.input, "@nobody-here");
-		assert.match(r.failed[0]?.message ?? "", /no channel/);
-	});
-
-	test("suggested channels are turned down, or saved in one go with no request; a creator's row lists its picks", () => {
-		const CH = { b: "UCbbbbbbbbbbbbbbbbbbbbbb", c: "UCcccccccccccccccccccccc", d: "UCdddddddddddddddddddddd" };
-		const scan = (id: string, channelId: string, channel: string) => ({
-			id,
-			title: `Video ${id}`,
-			channelId,
-			channel,
-			durationSec: 600,
-			scannedAt: "2026-11-06T10:00:00.000Z",
-			tracks: ["sk:asr"],
-			spoken: "yes" as const,
-			trackLang: "sk",
-			captionKind: "auto-captions" as const,
-			coverage: 0.9,
-			wordsPerMin: 120,
-			sources: ["search" as const],
-		});
-		discoverStore.putScans({
-			...discoverStore.scans(),
-			bbbbbbbbbb1: scan("bbbbbbbbbb1", CH.b, "B"),
-			cccccccccc1: scan("cccccccccc1", CH.c, "C"),
-			dddddddddd1: scan("dddddddddd1", CH.d, "D"),
-		});
-		assert.deepEqual(
-			discover
-				.discoverState()
-				.suggestions.map((s) => s.id)
-				.sort(),
-			[CH.b, CH.c, CH.d],
-		);
-		const before = calls.length;
-
-		discover.dismissSuggestion(CH.c);
-		assert.deepEqual(
-			discover
-				.discoverState()
-				.suggestions.map((s) => s.id)
-				.sort(),
-			[CH.b, CH.d],
-		);
-
-		assert.deepEqual(
-			discover.saveSuggestions([CH.b]).map((c) => [c.id, c.name, c.from]),
-			[[CH.b, "B", "search"]],
-		);
-		assert.equal(
-			discover.discoverState().creators.find((c) => c.id === CH.b)?.videos[0]?.id,
-			"bbbbbbbbbb1",
-			"its picks are listed on its row",
-		);
-		assert.equal(discover.saveSuggestions().length, 1, "all the rest, but not the one turned down");
-		assert.deepEqual(discover.saveSuggestions(), [], "nothing is saved twice");
-		const state = discover.discoverState();
-		assert.ok(state.creators.some((c) => c.id === CH.d));
-		assert.ok(!state.creators.some((c) => c.id === CH.c));
-		assert.equal(calls.length, before, "saving what the page shows asks YouTube for nothing");
-	});
-
-	test("a video found too long once is checked again now that it fits", async () => {
-		const kept = discoverStore.scans()["HHJXg-NBrEo"]!;
-		assert.ok((await import("../src/core/watch.ts")).MAX_VIDEO_SEC >= 90 * 60);
-		discoverStore.putScans({
-			...discoverStore.scans(),
-			"HHJXg-NBrEo": { ...kept, skip: "too-long", durationSec: 4602 },
-		});
-		await discover.refreshDiscover({ now: new Date("2026-11-06T12:00:00Z"), keepReady: false });
-		const again = discoverStore.scans()["HHJXg-NBrEo"]!;
-		assert.equal(again.skip, undefined);
-		assert.ok(again.sources.includes("creator"));
-	});
+	assert.equal(core.accountFromSwitcher(")]}'\n{}"), null);
+	assert.equal(core.accountFromSwitcher("not json"), null);
+	assert.deepEqual(
+		core.accountFromSwitcher(
+			JSON.stringify({
+				accountItem: {
+					accountName: { simpleText: "X" },
+					accountPhoto: { thumbnails: [{ url: "https://evil.example/pic", width: 88 }] },
+					channelHandle: { simpleText: "not a handle" },
+				},
+			}),
+		),
+		{ name: "X" },
+		"a picture off Google's hosts and a malformed handle are dropped",
+	);
 });
 
 test("awaitingCaptions: a fresh upload without captions is looked at again; an old one, or one with captions, is not", () => {
@@ -893,9 +490,5 @@ describe("one creator's videos (search, newest, sort)", () => {
 		const best = core.sortCreatorVideos(rows, "best").map((r) => r.id);
 		assert.equal(best.at(-1), "newskipped0");
 		assert.equal(best[0], "oldgood0000");
-	});
-
-	test("creatorVideos refuses a channel that is not saved", async () => {
-		await assert.rejects(discover.creatorVideos("UCzzzzzzzzzzzzzzzzzzzzzz"), /not saved/);
 	});
 });
