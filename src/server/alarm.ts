@@ -1,8 +1,12 @@
 import { activeProfile, shownProfiles, withProfile, type LanguageProfile } from "../../config.ts";
+import { loadLexicon } from "../agent/lexicon.ts";
 import {
+	compareAlarmCandidates,
 	compareAnswer,
 	dueCards,
 	isUnitId,
+	sentenceWordCount,
+	type AlarmCandidateMeta,
 	type AnswerVerdict,
 	type LanguageInfo,
 	type Span,
@@ -10,6 +14,7 @@ import {
 } from "../core/index.ts";
 import { reviewStore } from "../store/review.ts";
 import { activeLanguage } from "./active-language.ts";
+import { activeHardWords } from "./hard-words.ts";
 import { blitzFor, recordLesson, recordReviewXp, type RepResult } from "./lesson.ts";
 import { answerReview, blankOf, reviewStatus, spansOf } from "./review.ts";
 
@@ -109,13 +114,30 @@ function collectItemsForProfile(
 		const seenSentences = new Set<string>();
 
 		reviewStatus(now, tz, { mint: true });
+		const lexicon = loadLexicon();
+		const hardWordSlugs = new Set(activeHardWords({ tz }).map((entry) => entry.slug));
 		const cardMap = reviewStore.readCards();
 		const allCards = Object.values(cardMap);
 		const due = dueCards(allCards, now);
 		const pendingNew = allCards.filter((card) => !card.suspended && card.state === "new");
-		const reviewCandidates = [...due, ...pendingNew];
+		const reviewCandidates = [...due, ...pendingNew]
+			.map((card, dueIndex) => {
+				const entry = lexicon?.bySlug.get(card.slug);
+				const exampleIndex = Number(card.id.split("#")[1]);
+				const exampleSource = Number.isInteger(exampleIndex) ? entry?.examples[exampleIndex]?.src : undefined;
+				const meta: AlarmCandidateMeta = {
+					rank: entry?.rank,
+					curated: exampleSource === "curated" || entry?.origin === "curated",
+					wordCount: sentenceWordCount(card.sentence),
+					lapses: card.lapses,
+					hardWord: hardWordSlugs.has(card.slug),
+					dueIndex,
+				};
+				return { card, meta };
+			})
+			.sort((left, right) => compareAlarmCandidates(left.meta, right.meta));
 
-		for (const card of reviewCandidates) {
+		for (const { card } of reviewCandidates) {
 			if (reviewItems.length >= poolSize) break;
 			if (!card.sentence || !card.answer || seenSentences.has(card.sentence)) continue;
 			const blank = blankOf(card, undefined, cardMap);
@@ -137,30 +159,54 @@ function collectItemsForProfile(
 			});
 		}
 
-		for (let attempt = 0; attempt < 2 && reviewItems.length + blitzItems.length < poolSize; attempt++) {
+		const rawBlitzCandidates: Array<{
+			item: ReturnType<typeof blitzFor>["items"][number];
+			attempt: number;
+			meta: AlarmCandidateMeta;
+		}> = [];
+		let blitzOrder = 0;
+		for (let attempt = 0; attempt < 2 && reviewItems.length + rawBlitzCandidates.length < poolSize * 2; attempt++) {
 			const plan = blitzFor(now.getTime() + attempt * 997);
 			for (const blitzItem of plan.items) {
-				if (reviewItems.length + blitzItems.length >= poolSize) break;
 				if (!blitzItem.sentence || !blitzItem.answer || seenSentences.has(blitzItem.sentence)) continue;
 				if (typeof blitzItem.before !== "string" || typeof blitzItem.after !== "string") continue;
-				seenSentences.add(blitzItem.sentence);
-				blitzItems.push({
-					id: `blitz:${profile}:${blitzItem.id}:${attempt}`,
-					source: "blitz",
-					languageId: profile,
-					unit: blitzItem.unit,
-					slug: blitzItem.slug,
-					lemma: blitzItem.lemma,
-					gloss: blitzItem.gloss,
-					sentence: blitzItem.sentence,
-					translation: blitzItem.translation,
-					pieces: [blitzItem.before, blitzItem.after],
-					gaps: [blitzItem.answer],
-					answer: blitzItem.answer,
-					...(blitzItem.alternatives?.length ? { alternatives: blitzItem.alternatives } : {}),
-					...(blitzItem.form ? { form: blitzItem.form } : {}),
+				const entry = lexicon?.bySlug.get(blitzItem.slug);
+				rawBlitzCandidates.push({
+					item: blitzItem,
+					attempt,
+					meta: {
+						rank: blitzItem.rank ?? entry?.rank,
+						curated: entry?.origin === "curated",
+						wordCount: sentenceWordCount(blitzItem.sentence),
+						lapses: 0,
+						hardWord: hardWordSlugs.has(blitzItem.slug),
+						dueIndex: blitzOrder++,
+					},
 				});
 			}
+		}
+		rawBlitzCandidates.sort((left, right) => compareAlarmCandidates(left.meta, right.meta));
+
+		for (const { item: blitzItem, attempt } of rawBlitzCandidates) {
+			if (reviewItems.length + blitzItems.length >= poolSize) break;
+			if (seenSentences.has(blitzItem.sentence)) continue;
+			seenSentences.add(blitzItem.sentence);
+			blitzItems.push({
+				id: `blitz:${profile}:${blitzItem.id}:${attempt}`,
+				source: "blitz",
+				languageId: profile,
+				unit: blitzItem.unit,
+				slug: blitzItem.slug,
+				lemma: blitzItem.lemma,
+				gloss: blitzItem.gloss,
+				sentence: blitzItem.sentence,
+				translation: blitzItem.translation,
+				pieces: [blitzItem.before, blitzItem.after],
+				gaps: [blitzItem.answer],
+				answer: blitzItem.answer,
+				...(blitzItem.alternatives?.length ? { alternatives: blitzItem.alternatives } : {}),
+				...(blitzItem.form ? { form: blitzItem.form } : {}),
+			});
 		}
 
 		return { language, reviewItems, blitzItems };
