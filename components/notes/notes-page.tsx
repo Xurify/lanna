@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, ClockIcon, GlobeIcon, LinkIcon, PlayIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { NoteEditor, type NoteEditorHandle } from "@/components/notes/note-editor";
@@ -181,6 +181,8 @@ export function NoteList({
 
 const ROW = "flex h-12 items-center";
 
+type SwitchTarget = { kind: "select"; id: string } | { kind: "new" };
+
 export function NotesPage({
 	initial,
 	initialId,
@@ -196,6 +198,10 @@ export function NotesPage({
 	);
 	const [chosen, setChosen] = useState(fresh || !!initialId);
 	const [sheetKey, setSheetKey] = useState(0);
+	const activeSheetKeyRef = useRef(0);
+	const sheetRef = useRef<NoteSheetHandle>(null);
+	const switchingRef = useRef(false);
+	const [switchBlocked, setSwitchBlocked] = useState<SwitchTarget | null>(null);
 
 	const showUrl = (url: string) => {
 		try {
@@ -203,24 +209,66 @@ export function NotesPage({
 		} catch {}
 	};
 
+	const bumpSheetKey = useCallback(() => {
+		setSheetKey((previous) => {
+			const next = previous + 1;
+			activeSheetKeyRef.current = next;
+			return next;
+		});
+	}, []);
+
+	const applySwitch = useCallback(
+		(target: SwitchTarget) => {
+			sheetRef.current?.discard();
+			setSwitchBlocked(null);
+			bumpSheetKey();
+			setChosen(true);
+			if (target.kind === "select") {
+				setSelectedId(target.id);
+				showUrl(`/notes?id=${encodeURIComponent(target.id)}`);
+			} else {
+				setSelectedId(null);
+				showUrl("/notes?new=1");
+			}
+		},
+		[bumpSheetKey],
+	);
+
+	const switchSheet = useCallback(
+		async (target: SwitchTarget) => {
+			if (target.kind === "select" && target.id === selectedId && chosen) return;
+			if (switchingRef.current) return;
+			setSwitchBlocked(null);
+			switchingRef.current = true;
+			try {
+				const flushed = (await sheetRef.current?.flush()) ?? true;
+				if (!flushed) {
+					setSwitchBlocked(target);
+					setChosen(true);
+					return;
+				}
+				applySwitch(target);
+			} finally {
+				switchingRef.current = false;
+			}
+		},
+		[selectedId, chosen, applySwitch],
+	);
+
 	const select = (id: string) => {
-		setSelectedId(id);
-		setSheetKey((k) => k + 1);
-		setChosen(true);
-		showUrl(`/notes?id=${encodeURIComponent(id)}`);
+		void switchSheet({ kind: "select", id });
 	};
 
 	const startNew = () => {
-		setSelectedId(null);
-		setSheetKey((k) => k + 1);
-		setChosen(true);
-		showUrl("/notes?new=1");
+		void switchSheet({ kind: "new" });
 	};
 
-	const saved = useCallback((note: Note) => {
-		setNotes((all) => [note, ...all.filter((n) => n.id !== note.id)]);
-		setSelectedId((cur) => {
-			if (cur === null) showUrl(`/notes?id=${encodeURIComponent(note.id)}`);
+	const saved = useCallback((note: Note, token: number) => {
+		setNotes((all) => [note, ...all.filter((item) => item.id !== note.id)]);
+		if (token !== activeSheetKeyRef.current) return;
+		setSwitchBlocked(null);
+		setSelectedId((current) => {
+			if (current === null) showUrl(`/notes?id=${encodeURIComponent(note.id)}`);
 			return note.id;
 		});
 	}, []);
@@ -229,7 +277,8 @@ export function NotesPage({
 		const rest = notes.filter((n) => n.id !== id);
 		setNotes(rest);
 		setSelectedId(rest[0]?.id ?? null);
-		setSheetKey((k) => k + 1);
+		setSwitchBlocked(null);
+		bumpSheetKey();
 		setChosen(false);
 		showUrl("/notes");
 	};
@@ -288,8 +337,36 @@ export function NotesPage({
 						)}
 						aria-label="Note"
 					>
+						{switchBlocked && (
+							<div
+								role="alert"
+								data-testid="notes-switch-blocked"
+								className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-miss-soft px-4 py-2.5 font-ui text-[13px] text-foreground"
+							>
+								<span>Could not save your changes before switching. Try saving again, or discard them.</span>
+								<div className="flex items-center gap-2">
+									<button
+										type="button"
+										onClick={() => setSwitchBlocked(null)}
+										className="q-btn ghost h-8 rounded-lg px-2.5 text-[13px]"
+									>
+										Stay
+									</button>
+									<button
+										type="button"
+										onClick={() => applySwitch(switchBlocked)}
+										className="q-btn ghost h-8 rounded-lg px-2.5 text-[13px] text-miss"
+										data-testid="notes-discard-switch"
+									>
+										Discard and switch
+									</button>
+								</div>
+							</div>
+						)}
 						<NoteSheet
+							ref={sheetRef}
 							key={sheetKey}
+							instanceToken={sheetKey}
 							note={selected}
 							onSaved={saved}
 							onDeleted={deleted}
@@ -309,72 +386,97 @@ export function NotesPage({
 
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
-function NoteSheet({
-	note,
-	onSaved,
-	onDeleted,
-	onBack,
-}: {
-	note: Note | null;
-	onSaved: (n: Note) => void;
-	onDeleted: (id: string) => void;
-	onBack: () => void;
-}) {
+interface NoteSheetHandle {
+	flush: () => Promise<boolean>;
+	discard: () => void;
+}
+
+const NoteSheet = forwardRef<
+	NoteSheetHandle,
+	{
+		instanceToken: number;
+		note: Note | null;
+		onSaved: (note: Note, token: number) => void;
+		onDeleted: (id: string) => void;
+		onBack: () => void;
+	}
+>(function NoteSheet({ instanceToken, note, onSaved, onDeleted, onBack }, ref) {
 	const [title, setTitle] = useState(note?.title ?? "");
 	const [body, setBody] = useState(note?.body ?? "");
 	const [links, setLinks] = useState<NoteLink[]>(note?.links ?? []);
 	const [save, setSave] = useState<SaveState>("idle");
+	const [deleteFailed, setDeleteFailed] = useState(false);
+	const [deleting, setDeleting] = useState(false);
 	const [adding, setAdding] = useState(false);
 	const [confirming, setConfirming] = useState(false);
 	const editor = useRef<NoteEditorHandle>(null);
 	const player = useRef<YTPlayer | null>(null);
 	const id = useRef<string | null>(note?.id ?? null);
 	const pending = useRef<Change>({});
-	const inFlight = useRef<Promise<void> | null>(null);
+	const inFlight = useRef<Promise<boolean> | null>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const discarded = useRef(false);
 
-	const flush = useCallback(async (): Promise<void> => {
+	const flush = useCallback(async (): Promise<boolean> => {
 		if (timer.current) clearTimeout(timer.current);
 		timer.current = null;
 		if (inFlight.current) {
-			await inFlight.current;
+			const previousOk = await inFlight.current;
+			if (!previousOk) return false;
 			return flush();
 		}
 		const change = pending.current;
-		if (Object.keys(change).length === 0) return;
+		if (Object.keys(change).length === 0) return true;
 		if (!id.current && !change.title?.trim() && !change.body?.trim() && !change.links?.length) {
 			pending.current = {};
-			return;
+			return true;
 		}
 		pending.current = {};
 		setSave("saving");
-		const run = (async () => {
+		const run = (async (): Promise<boolean> => {
 			try {
 				const saved = await send(id.current, change);
 				id.current = saved.id;
-				onSaved(saved);
+				onSaved(saved, instanceToken);
 				if (change.links && pending.current.links === undefined) setLinks(saved.links ?? []);
 				setSave(Object.keys(pending.current).length ? "saving" : "saved");
-			} catch (err) {
+				return true;
+			} catch {
 				pending.current = { ...change, ...pending.current };
 				setSave("failed");
-				throw err;
+				return false;
 			} finally {
 				inFlight.current = null;
 			}
 		})();
-		inFlight.current = run.catch(() => {});
-		await run;
-	}, [onSaved]);
+		inFlight.current = run;
+		return run;
+	}, [onSaved, instanceToken]);
+
+	useImperativeHandle(
+		ref,
+		() => ({
+			flush,
+			discard: () => {
+				discarded.current = true;
+				if (timer.current) clearTimeout(timer.current);
+				timer.current = null;
+				pending.current = {};
+			},
+		}),
+		[flush],
+	);
 
 	useEffect(
 		() => () => {
-			void flush().catch(() => {});
+			if (discarded.current) return;
+			void flush();
 		},
 		[flush],
 	);
 
 	const queue = (change: Change, now = false) => {
+		setDeleteFailed(false);
 		pending.current = {
 			...pending.current,
 			...(id.current ? {} : { title, body }),
@@ -382,8 +484,8 @@ function NoteSheet({
 		};
 		setSave("saving");
 		if (timer.current) clearTimeout(timer.current);
-		if (now) void flush().catch(() => {});
-		else timer.current = setTimeout(() => void flush().catch(() => {}), SAVE_AFTER_MS);
+		if (now) void flush();
+		else timer.current = setTimeout(() => void flush(), SAVE_AFTER_MS);
 	};
 
 	const changeBody = (text: string) => {
@@ -423,16 +525,25 @@ function NoteSheet({
 	};
 
 	const remove = async () => {
+		if (deleting) return;
 		if (timer.current) clearTimeout(timer.current);
 		pending.current = {};
-		if (inFlight.current) await inFlight.current;
-		if (!id.current) {
-			onDeleted("");
-			return;
+		setDeleteFailed(false);
+		setDeleting(true);
+		try {
+			if (inFlight.current) await inFlight.current;
+			if (!id.current) {
+				onDeleted("");
+				return;
+			}
+			const response = await fetch(`/api/notes?id=${encodeURIComponent(id.current)}`, { method: "DELETE" });
+			if (!response.ok) throw new Error();
+			onDeleted(id.current);
+		} catch {
+			setDeleteFailed(true);
+		} finally {
+			setDeleting(false);
 		}
-		const res = await fetch(`/api/notes?id=${encodeURIComponent(id.current)}`, { method: "DELETE" }).catch(() => null);
-		if (res?.ok) onDeleted(id.current);
-		else setSave("failed");
 	};
 
 	const seek = (sec: number) => {
@@ -465,7 +576,12 @@ function NoteSheet({
 					<span className="tabular-nums">
 						{words} {words === 1 ? "word" : "words"}
 					</span>
-					<SaveLine state={save} onRetry={() => void flush().catch(() => {})} />
+					<SaveLine
+						state={save}
+						deleteFailed={deleteFailed}
+						onRetrySave={() => void flush()}
+						onRetryDelete={() => void remove()}
+					/>
 				</p>
 				{video && (
 					<button
@@ -604,14 +720,34 @@ function NoteSheet({
 			/>
 		</div>
 	);
-}
+});
 
-function SaveLine({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
+function SaveLine({
+	state,
+	deleteFailed,
+	onRetrySave,
+	onRetryDelete,
+}: {
+	state: SaveState;
+	deleteFailed: boolean;
+	onRetrySave: () => void;
+	onRetryDelete: () => void;
+}) {
+	if (deleteFailed) {
+		return (
+			<>
+				{" · "}
+				<button type="button" onClick={onRetryDelete} className="text-miss underline underline-offset-2" role="alert">
+					Not deleted. Try again
+				</button>
+			</>
+		);
+	}
 	if (state === "failed") {
 		return (
 			<>
 				{" · "}
-				<button type="button" onClick={onRetry} className="text-miss underline underline-offset-2" role="alert">
+				<button type="button" onClick={onRetrySave} className="text-miss underline underline-offset-2" role="alert">
 					Not saved. Try again
 				</button>
 			</>

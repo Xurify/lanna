@@ -154,12 +154,6 @@ function Cell({
 }) {
 	const base = "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-2 transition-colors";
 	const testId = `cell-${cell.case}-${cell.number}`;
-	const select = {
-		onMouseEnter: () => onSelect(cell),
-		onFocus: () => onSelect(cell),
-		onTouchStart: () => onSelect(cell),
-		onClick: () => onSelect(cell),
-	};
 	if (!cell.unit) {
 		return (
 			<td className="p-0 align-middle">
@@ -171,7 +165,10 @@ function Cell({
 					)}
 					tabIndex={0}
 					data-testid={testId}
-					{...select}
+					onMouseEnter={() => onSelect(cell)}
+					onFocus={() => onSelect(cell)}
+					onTouchStart={() => onSelect(cell)}
+					onClick={() => onSelect(cell)}
 				>
 					<span className="text-sm text-ink-3">{cell.noDrill?.short}</span>
 				</div>
@@ -188,7 +185,16 @@ function Cell({
 				)}
 				data-testid={testId}
 				title={cell.reps > 0 ? `${cell.right} of ${cell.reps} right on the first try` : "No first tries yet"}
-				{...select}
+				onMouseEnter={() => onSelect(cell)}
+				onFocus={() => onSelect(cell)}
+				onClick={(event) => {
+					if (!selected && typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) {
+						event.preventDefault();
+						onSelect(cell);
+						return;
+					}
+					onSelect(cell);
+				}}
 			>
 				{cell.accuracy === null ? (
 					<span className="text-sm text-ink-3">not tried</span>

@@ -105,10 +105,18 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 	const [state, setState] = useState<ReadingState | null>(initial);
 	const [story, setStory] = useState<StoryRecord | null>(initialStory ?? initial?.current ?? null);
 	const [stage, setStage] = useState<Stage>(initialStory ? "reading" : "shelf");
-	const [adding, setAdding] = useState<{ draft: ReadingDraft; error: string | null } | null>(null);
+	const [adding, setAdding] = useState<{
+		draft: ReadingDraft;
+		error: string | null;
+	} | null>(null);
 	const [waitingForOwnText, setWaitingForOwnText] = useState(false);
 	const [linksBeingRead, setLinksBeingRead] = useState(0);
+	const [askingTopic, setAskingTopic] = useState(false);
+	const [removeError, setRemoveError] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const stageRef = useRef(stage);
+	stageRef.current = stage;
+	const openedFromShelfRef = useRef(false);
 	const [tapped, setTapped] = useState<string[]>([]);
 	const [answers, setAnswers] = useState<number[]>([]);
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -121,7 +129,9 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 	// Reading is mostly not clicking: the day's minutes count the time this
 	// tab is visible and focused while an episode is being read or its
 	// questions answered (`ms` stays the wall-clock).
-	const activeTime = useActiveTime("read", "passive", { active: stage === "reading" || stage === "questions" });
+	const activeTime = useActiveTime("read", "passive", {
+		active: stage === "reading" || stage === "questions",
+	});
 
 	const load = useCallback(async () => {
 		try {
@@ -132,24 +142,39 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 		}
 	}, []);
 
+	const goToShelf = useCallback(() => {
+		openedFromShelfRef.current = false;
+		setStage("shelf");
+	}, []);
+
 	const lastRequest = useRef<
-		{ action: "next" | "write"; topic?: string } | { action: "part"; sourceId: string; part: number }
+		| { action: "next" | "write"; topic?: string }
+		| { action: "part"; sourceId: string; part: number }
+		| { action: "open"; storyId: string }
 	>({ action: "next" });
 
 	const requestStory = useCallback(
 		async (action: "next" | "write", topic?: string) => {
+			if (stageRef.current === "shelf") openedFromShelfRef.current = true;
 			lastRequest.current = { action, topic };
+			setAskingTopic(false);
 			setWaitingForOwnText(false);
 			setStage("writing");
 			setError(null);
 			try {
-				const res = await fetch("/api/read", {
+				const response = await fetch("/api/read", {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify({ action, ...(topic ? { topic } : {}) }),
 				});
-				const body = (await res.json()) as StoryRecord | { message: string };
-				if (!res.ok || !("sentences" in body)) throw new Error("message" in body ? body.message : `HTTP ${res.status}`);
+				const body = (await response.json().catch(() => ({}))) as StoryRecord | { message?: string };
+				if (!response.ok || !("sentences" in body)) {
+					throw new Error(
+						"message" in body && typeof body.message === "string" && body.message
+							? body.message
+							: "Could not load this story. Try again.",
+					);
+				}
 				setStory(body);
 				setTapped([]);
 				setAnswers([]);
@@ -158,8 +183,12 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 				activeTime.restart();
 				setStage("reading");
 				void load();
-			} catch (err) {
-				setError(err instanceof Error ? err.message : String(err));
+			} catch (caughtError) {
+				setError(
+					caughtError instanceof Error && caughtError.message
+						? caughtError.message
+						: "Could not load this story. Try again.",
+				);
 				setStage("error");
 			}
 		},
@@ -181,10 +210,22 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 	}, [firstPartsBeingWritten, load]);
 
 	const open = (id: string) => {
+		if (stageRef.current === "shelf") openedFromShelfRef.current = true;
+		lastRequest.current = { action: "open", storyId: id };
+		setWaitingForOwnText(false);
+		setError(null);
 		void fetch(`/api/read?id=${encodeURIComponent(id)}`)
-			.then((r) => (r.ok ? (r.json() as Promise<StoryRecord>) : Promise.reject(new Error(`HTTP ${r.status}`))))
-			.then((s) => {
-				setStory(s);
+			.then(async (response) => {
+				const body = (await response.json().catch(() => ({}))) as StoryRecord & { message?: string };
+				if (!response.ok || !("sentences" in body)) {
+					throw new Error(
+						typeof body?.message === "string" && body.message ? body.message : "Could not open this story. Try again.",
+					);
+				}
+				return body;
+			})
+			.then((loadedStory) => {
+				setStory(loadedStory);
 				setTapped([]);
 				setAnswers([]);
 				setOutcome(null);
@@ -192,8 +233,12 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 				activeTime.restart();
 				setStage("reading");
 			})
-			.catch((err: Error) => {
-				setError(err.message);
+			.catch((caughtError: unknown) => {
+				setError(
+					caughtError instanceof Error && caughtError.message
+						? caughtError.message
+						: "Could not open this story. Try again.",
+				);
 				setStage("error");
 			});
 	};
@@ -210,33 +255,49 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 	};
 
 	const postRead = async <T,>(body: Record<string, unknown>): Promise<T> => {
-		const res = await fetch("/api/read", {
+		const response = await fetch("/api/read", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify(body),
 		});
-		const answer = (await res.json().catch(() => ({}))) as T & { message?: string };
-		if (!res.ok) throw new Error(answer.message ?? `HTTP ${res.status}`);
+		const answer = (await response.json().catch(() => ({}))) as T & {
+			message?: string;
+		};
+		if (!response.ok) {
+			throw new Error(
+				typeof answer.message === "string" && answer.message
+					? answer.message
+					: "Could not reach the library. Try again.",
+			);
+		}
 		return answer;
 	};
 
 	const openPart = (sourceId: string, part: number, storyId?: string) => {
 		if (storyId) return open(storyId);
+		if (stageRef.current === "shelf") openedFromShelfRef.current = true;
 		lastRequest.current = { action: "part", sourceId, part };
 		setWaitingForOwnText(true);
 		setStage("writing");
 		setError(null);
 		postRead<StoryRecord>({ action: "part", sourceId, part })
 			.then(show)
-			.catch((err: Error) => {
-				setError(err.message);
+			.catch((caughtError: unknown) => {
+				setError(
+					caughtError instanceof Error && caughtError.message
+						? caughtError.message
+						: "Could not load this part. Try again.",
+				);
 				setStage("error");
 			});
 	};
 
 	const importLinks = (links: string[], draft: ReadingDraft) => {
 		setLinksBeingRead(links.length);
-		postRead<{ added: number; failed: Array<{ url: string; message: string }> }>({
+		postRead<{
+			added: number;
+			failed: Array<{ url: string; message: string }>;
+		}>({
 			action: "import",
 			urls: links,
 			difficulty: draft.difficulty,
@@ -264,6 +325,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 		setAdding(null);
 		const links = linksIn(draft.value);
 		if (links.length > 1) return importLinks(links, draft);
+		if (stageRef.current === "shelf") openedFromShelfRef.current = true;
 		setWaitingForOwnText(true);
 		setStage("writing");
 		const value = draft.value.trim();
@@ -274,20 +336,28 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 		})
 			.then((imported) => show(imported.story))
 			.catch((err: Error) => {
-				setStage("shelf");
+				goToShelf();
 				setAdding({ draft, error: err.message });
 			});
 	};
 
 	const removeText = (sourceId: string) => {
+		setRemoveError(null);
 		void postRead({ action: "remove-source", sourceId })
-			.catch(() => undefined)
-			.then(load);
+			.then(() => load())
+			.catch((caughtError: unknown) => {
+				setRemoveError(
+					caughtError instanceof Error && caughtError.message
+						? caughtError.message
+						: "Could not remove this text. Try again.",
+				);
+			});
 	};
 
 	const tryAgain = () => {
 		const last = lastRequest.current;
 		if (last.action === "part") openPart(last.sourceId, last.part);
+		else if (last.action === "open") open(last.storyId);
 		else void requestStory(last.action, last.topic);
 	};
 
@@ -317,7 +387,12 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 				setSaveFailed(true);
 				setSaveRefused(err instanceof RefusedError);
 				const g = gradeAnswers(story.questions, all);
-				setOutcome({ xp: readXp(story.sentences.length, g.correct, false), ...g, queued: [], reread: false });
+				setOutcome({
+					xp: readXp(story.sentences.length, g.correct, false),
+					...g,
+					queued: [],
+					reread: false,
+				});
 			} finally {
 				setSaving(false);
 			}
@@ -351,15 +426,34 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 		});
 	}, [saveFailed, saveRefused, load]);
 
-	// Escape leaves, like a lesson — unless a word popover is open, which
-	// it closes first.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape" && !document.querySelector("[data-word-popover]")) router.push("/");
+		const onKey = (event: KeyboardEvent) => {
+			if (
+				event.defaultPrevented ||
+				event.key !== "Escape" ||
+				document.querySelector("[data-word-popover]") ||
+				document.querySelector("[role=dialog]")
+			)
+				return;
+			if (stageRef.current === "shelf") {
+				if (askingTopic) {
+					event.preventDefault();
+					setAskingTopic(false);
+					return;
+				}
+				router.push("/");
+				return;
+			}
+			if (openedFromShelfRef.current) {
+				event.preventDefault();
+				goToShelf();
+				return;
+			}
+			router.push("/");
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [router]);
+	}, [router, askingTopic, goToShelf]);
 
 	const onTap = (slugOrText: string) => setTapped((t) => (t.includes(slugOrText) ? t : [...t, slugOrText]));
 
@@ -371,14 +465,20 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 				<div className={cn(COLUMN, "pt-[8vh]")}>
 					<EmptyState
 						testid="read-error"
-						title={waitingForOwnText ? "This part could not be written" : "The episode could not be written"}
+						title={
+							lastRequest.current.action === "open"
+								? "This story could not be opened"
+								: waitingForOwnText
+									? "This part could not be written"
+									: "The episode could not be written"
+						}
 						action={
 							<button type="button" onClick={tryAgain} className="q-btn primary">
 								Try again
 							</button>
 						}
 						secondary={
-							<button type="button" onClick={() => setStage("shelf")} className="q-btn ghost">
+							<button type="button" onClick={goToShelf} className="q-btn ghost">
 								Back to the library
 							</button>
 						}
@@ -401,6 +501,9 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 				<Shelf
 					state={state}
 					linksBeingRead={linksBeingRead}
+					askingTopic={askingTopic}
+					onAskingTopic={setAskingTopic}
+					removeError={removeError}
 					onOpen={open}
 					onWrite={(topic) => void write(topic)}
 					onAdd={() => setAdding({ draft: EMPTY_READING_DRAFT, error: null })}
@@ -457,7 +560,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 					onNext={() => void next()}
 					onOpenPart={openPart}
 					nextPartStoryId={nextPartStoryId(state, story)}
-					onShelf={() => setStage("shelf")}
+					onShelf={goToShelf}
 					canWrite={state?.canWrite ?? true}
 					unreadLeft={(state?.library ?? []).some((s) => s.reads === 0 && s.id !== story.id)}
 				/>
@@ -474,7 +577,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 				onDone={() => (story.questions.length ? setStage("questions") : void finish([]))}
 				onLibrary={() => {
 					if (new URLSearchParams(window.location.search).has("id")) router.push("/read");
-					else setStage("shelf");
+					else goToShelf();
 				}}
 			/>
 		</Frame>
@@ -494,7 +597,9 @@ function Writing({ initial, ownText }: { initial: WritingProgress | null; ownTex
 			try {
 				const res = await fetch("/api/read?progress");
 				if (res.ok && live) {
-					const body = (await res.json()) as { generating: WritingProgress | null };
+					const body = (await res.json()) as {
+						generating: WritingProgress | null;
+					};
 					if (body.generating) setProgress(body.generating);
 				}
 			} catch {
@@ -661,7 +766,10 @@ function Text({
 	const [all, setAll] = useState(false);
 	const [showTranslation, setShowTranslation] = useState(false);
 	const [large, setLarge] = useState(false);
-	const [popover, setPopover] = useState<{ sentence: number; token: number } | null>(null);
+	const [popover, setPopover] = useState<{
+		sentence: number;
+		token: number;
+	} | null>(null);
 	const stop = useRef(false);
 	const sentenceRefs = useRef<(HTMLElement | null)[]>([]);
 
@@ -679,7 +787,10 @@ function Text({
 		for (let i = 0; i < story.sentences.length; i++) {
 			if (stop.current) break;
 			setPlaying(i);
-			sentenceRefs.current[i]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+			sentenceRefs.current[i]?.scrollIntoView({
+				behavior: "smooth",
+				block: "nearest",
+			});
 			await speak(story.sentences[i]!.sk, storyLang, storySpeech(story, story.sentences[i]!)).catch(() => {});
 		}
 		setAll(false);
@@ -1251,7 +1362,13 @@ function nextPartStoryId(state: ReadingState | null, story: StoryRecord): string
 	return entry && entry.nextPart === story.source!.part + 1 ? entry.nextStoryId : undefined;
 }
 
-const LEVEL_RANK: Record<string, number> = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5 };
+const LEVEL_RANK: Record<string, number> = {
+	A1: 1,
+	A2: 2,
+	B1: 3,
+	B2: 4,
+	C1: 5,
+};
 const LEVEL_NAME: Record<string, string> = {
 	A1: "Beginner",
 	A2: "Elementary",
@@ -1271,6 +1388,9 @@ export function storyBookMeta(s: Pick<LibraryEntry, "wordCount" | "coverage" | "
 function Shelf({
 	state,
 	linksBeingRead,
+	askingTopic,
+	onAskingTopic,
+	removeError,
 	onOpen,
 	onWrite,
 	onAdd,
@@ -1279,6 +1399,9 @@ function Shelf({
 }: {
 	state: ReadingState | null;
 	linksBeingRead: number;
+	askingTopic: boolean;
+	onAskingTopic: (asking: boolean | ((previous: boolean) => boolean)) => void;
+	removeError: string | null;
 	onOpen: (id: string) => void;
 	onWrite: (topic?: string) => void;
 	onAdd: () => void;
@@ -1292,7 +1415,6 @@ function Shelf({
 	const [level, setLevel] = useState<string>("all");
 	const [status, setStatus] = useState<"all" | "unread" | "read">("all");
 	const [query, setQuery] = useState("");
-	const [askingTopic, setAskingTopic] = useState(false);
 	const [topic, setTopic] = useState("");
 	const canWrite = state?.canWrite !== false;
 
@@ -1340,7 +1462,11 @@ function Shelf({
 			.map(storyBook);
 		const shownLevels = levels.filter((l) => shown.some((b) => b.level === l));
 		if (shownLevels.length < 2 && levels.length < 2) return shown.length ? [{ label: "", books: shown }] : [];
-		return shownLevels.map((l) => ({ label: l, name: LEVEL_NAME[l], books: shown.filter((b) => b.level === l) }));
+		return shownLevels.map((l) => ({
+			label: l,
+			name: LEVEL_NAME[l],
+			books: shown.filter((b) => b.level === l),
+		}));
 	}, [stories, levels, level, status, query, storyBook]);
 
 	const sourceBooks = sources.map((entry): ListBook => ({
@@ -1376,7 +1502,7 @@ function Shelf({
 				label: unread ? "Write another episode" : "Write a new episode",
 				hint: "About a topic you pick",
 				icon: <SparklesIcon />,
-				onClick: () => setAskingTopic((asking) => !asking),
+				onClick: () => onAskingTopic((asking) => !asking),
 				expanded: askingTopic,
 				testId: "read-write-next",
 			}
@@ -1402,6 +1528,11 @@ function Shelf({
 				>
 					<LoaderCircleIcon className="size-4 animate-spin motion-reduce:animate-none" />
 					Reading {linksBeingRead} links. They come onto the shelf as they are read.
+				</p>
+			)}
+			{removeError && (
+				<p className="mb-3 font-prose text-sm text-miss" role="alert" data-testid="read-source-remove-error">
+					{removeError}
 				</p>
 			)}
 			{(sources.length > 0 || addSlot) && (
@@ -1503,7 +1634,7 @@ function Shelf({
 						</label>
 						<button
 							type="button"
-							onClick={() => setAskingTopic(false)}
+							onClick={() => onAskingTopic(false)}
 							className="-mr-1.5 rounded-md p-2.5 text-ink-3 hover:bg-well hover:text-foreground"
 							aria-label="Close"
 						>

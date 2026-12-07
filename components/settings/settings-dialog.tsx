@@ -61,6 +61,7 @@ import { ResetSection } from "./reset-section.tsx";
 import { StorageSection } from "./storage-section.tsx";
 import { BackupSection } from "./backup-section.tsx";
 import { sharedJson } from "@/lib/shared-fetch";
+import { SECONDARY, SMALL } from "@/components/ui/learn-buttons";
 
 /** The nav label is the section's heading. Ids are internal: deep links and tests use them.
  *  Listed in the order a learner reaches for them: lesson settings first, the app's own settings last. */
@@ -212,12 +213,16 @@ function SettingsDialogBody({
 		setPhoneShowsSection(initialSection !== null);
 	}, [initialSection]);
 
-	// Fetch once per mount. 200 with {settings: null} is first boot, not an error.
-	useEffect(() => {
+	const loadSettings = useCallback(() => {
+		setRecord(undefined);
 		sharedJson<{ settings: UserSettings | null }>("/api/settings")
 			.then((body) => setRecord(body.settings ?? { version: CURRENT_SETTINGS_VERSION }))
 			.catch(() => setRecord(null));
 	}, []);
+
+	useEffect(() => {
+		loadSettings();
+	}, [loadSettings]);
 
 	// Escape closes the dialog, the outer layer. Inner editors handle Esc first.
 	useEffect(() => {
@@ -233,27 +238,31 @@ function SettingsDialogBody({
 		return () => document.removeEventListener("keydown", onKey);
 	}, [onClose]);
 
-	/** The one writer: PUT the section, sync the record, show route errors inline. */
 	const write = useCallback(
 		async (section: "general" | "agent" | "models" | "appearance" | "compaction" | "notifications", body: object) => {
 			setError(null);
-			const res = await fetch(`/api/settings/${section}`, {
-				method: "PUT",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify(body),
-			});
-			if (!res.ok) {
-				const detail = (await res.json().catch(() => ({}))) as {
-					error?: string;
-				};
-				setError(`Couldn't save this setting: ${detail.error ?? `error ${res.status}`}`);
-				return;
+			try {
+				const response = await fetch(`/api/settings/${section}`, {
+					method: "PUT",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(body),
+				});
+				if (!response.ok) {
+					const detail = (await response.json().catch(() => ({}))) as {
+						error?: string;
+					};
+					setError(`Couldn't save this setting: ${detail.error ?? `error ${response.status}`}`);
+					return;
+				}
+				const stored = ((await response.json().catch(() => null)) as { settings?: UserSettings } | null)?.settings;
+				setRecord((prev) => stored ?? ({ ...(prev ?? {}), [section]: body } as UserSettings));
+				notifySettingsSaved(section);
+				if (section === "appearance") onAppearanceChange(body as AppearanceSettings);
+			} catch (error) {
+				setError(
+					`Couldn't save this setting: ${error instanceof Error ? error.message : "check that Lanna is running"}`,
+				);
 			}
-			// Store the server's answer, not the request body: the models section clamps thinking levels on write.
-			const stored = ((await res.json().catch(() => null)) as { settings?: UserSettings } | null)?.settings;
-			setRecord((prev) => stored ?? ({ ...(prev ?? {}), [section]: body } as UserSettings));
-			notifySettingsSaved(section);
-			if (section === "appearance") onAppearanceChange(body as AppearanceSettings);
 		},
 		[onAppearanceChange],
 	);
@@ -392,175 +401,180 @@ function SettingsDialogBody({
 					})}
 				</nav>
 
-				{/* Content column: one section at a time. Scroll locks while a MenuShell is open. */}
-				<div
-					ref={contentRef}
-					className={cn("min-w-0 flex-1 overflow-y-auto", !phoneShowsSection && "max-md:hidden")}
-					data-testid="settings-content"
-				>
+				<div className={cn("flex min-w-0 flex-1 flex-col", !phoneShowsSection && "max-md:hidden")}>
 					{error && (
 						<p
 							role="alert"
-							className="m-4 rounded-sm border border-red-500/40 px-3 py-2 text-xs text-red-500"
+							className="mx-4 mt-4 shrink-0 rounded-md border border-miss/40 bg-miss-soft px-3 py-2 text-xs text-miss"
 							data-testid="settings-error"
 						>
 							{error}
 						</p>
 					)}
-					{record === undefined ? (
-						<p className="px-6 py-5 text-xs text-muted-foreground">Loading settingsâ¦</p>
-					) : record === null ? (
-						<p className="px-6 py-5 text-xs text-muted-foreground">
-							Settings could not be loaded â refresh to retry.
-						</p>
-					) : (
-						<div>
-							{active === "general" && (
-								<SettingsSection title="General" hint="App updates and word lookup." testid="section-general">
-									<SettingsGroup label="Updates" testid="group-updates">
-										<UpdateSettings
-											autoUpdate={record.general?.autoUpdate ?? true}
-											onAutoUpdateChange={(on) => void write("general", { ...record.general, autoUpdate: on })}
+					<div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto" data-testid="settings-content">
+						{record === undefined ? (
+							<p className="px-6 py-5 text-xs text-muted-foreground">Loading settings…</p>
+						) : record === null ? (
+							<div className="flex flex-wrap items-center gap-3 px-6 py-5">
+								<p className="text-xs text-muted-foreground">Settings could not be loaded — refresh to retry.</p>
+								<button
+									type="button"
+									onClick={loadSettings}
+									className={cn(SECONDARY, SMALL)}
+									data-testid="settings-retry"
+								>
+									Try again
+								</button>
+							</div>
+						) : (
+							<div>
+								{active === "general" && (
+									<SettingsSection title="General" hint="App updates and word lookup." testid="section-general">
+										<SettingsGroup label="Updates" testid="group-updates">
+											<UpdateSettings
+												autoUpdate={record.general?.autoUpdate ?? true}
+												onAutoUpdateChange={(on) => void write("general", { ...record.general, autoUpdate: on })}
+											/>
+										</SettingsGroup>
+										<SettingsGroup label="Dictionary & word lookup" testid="group-word-lookup">
+											<WordLookupModeRow />
+										</SettingsGroup>
+									</SettingsSection>
+								)}
+								{active === "notifications" && (
+									<NotificationsSection
+										settings={record.notifications}
+										onSave={(next) => void write("notifications", next)}
+									/>
+								)}
+								{active === "sound" && (
+									<SettingsSection
+										title="Sound"
+										hint="Volume, speech speed, system voices and lesson sounds. Saved on this device."
+										testid="section-sound"
+									>
+										<SettingsGroup label="Voice" testid="group-voice">
+											<VolumeRow />
+											<PlaybackSpeedRow />
+											<SystemVoicesRow />
+										</SettingsGroup>
+										<SettingsGroup label="Lessons" testid="group-sound">
+											<LessonSoundsRow />
+										</SettingsGroup>
+									</SettingsSection>
+								)}
+								{active === "keys" && (
+									<SettingsSection
+										title="API keys"
+										hint="The keys and subscriptions that let Lanna use AI models and AI voices."
+										testid="section-keys"
+									>
+										<KeysSection initialRow={initialRow ?? undefined} />
+									</SettingsSection>
+								)}
+								{active === "ai" && (
+									<SettingsSection
+										title="AI models"
+										hint="Which AI models Lanna uses, what they may look up, and their instructions. Needs an API key."
+										testid="section-ai"
+									>
+										<AiSection
+											agent={record.agent}
+											models={record.models}
+											compaction={record.compaction}
+											onModelsChange={(next: ModelsSettings) => void write("models", next)}
+											onSectionChange={(next: AgentSettings) => void write("agent", next)}
+											onCompactionChange={(next: CompactionSettings) => void write("compaction", next)}
+											onOpenKeys={() => {
+												setActive("keys");
+												setPhoneShowsSection(true);
+											}}
 										/>
-									</SettingsGroup>
-									<SettingsGroup label="Dictionary & word lookup" testid="group-word-lookup">
-										<WordLookupModeRow />
-									</SettingsGroup>
-								</SettingsSection>
-							)}
-							{active === "notifications" && (
-								<NotificationsSection
-									settings={record.notifications}
-									onSave={(next) => void write("notifications", next)}
-								/>
-							)}
-							{active === "sound" && (
-								<SettingsSection
-									title="Sound"
-									hint="Volume, speech speed, system voices and lesson sounds. Saved on this device."
-									testid="section-sound"
-								>
-									<SettingsGroup label="Voice" testid="group-voice">
-										<VolumeRow />
-										<PlaybackSpeedRow />
-										<SystemVoicesRow />
-									</SettingsGroup>
-									<SettingsGroup label="Lessons" testid="group-sound">
-										<LessonSoundsRow />
-									</SettingsGroup>
-								</SettingsSection>
-							)}
-							{active === "keys" && (
-								<SettingsSection
-									title="API keys"
-									hint="The keys and subscriptions that let Lanna use AI models and AI voices."
-									testid="section-keys"
-								>
-									<KeysSection initialRow={initialRow ?? undefined} />
-								</SettingsSection>
-							)}
-							{active === "ai" && (
-								<SettingsSection
-									title="AI models"
-									hint="Which AI models Lanna uses, what they may look up, and their instructions. Needs an API key."
-									testid="section-ai"
-								>
-									<AiSection
-										agent={record.agent}
-										models={record.models}
-										compaction={record.compaction}
-										onModelsChange={(next: ModelsSettings) => void write("models", next)}
-										onSectionChange={(next: AgentSettings) => void write("agent", next)}
-										onCompactionChange={(next: CompactionSettings) => void write("compaction", next)}
-										onOpenKeys={() => {
-											setActive("keys");
-											setPhoneShowsSection(true);
-										}}
-									/>
-								</SettingsSection>
-							)}
-							{active === "appearance" && (
-								<SettingsSection
-									title="Appearance"
-									hint="Day or night, the reading font and text colors."
-									testid="section-appearance"
-								>
-									<AppearanceSection
-										appearance={record.appearance}
-										onSectionChange={(next: AppearanceSettings) => void write("appearance", next)}
-									/>
-								</SettingsSection>
-							)}
-							{active === "keyboard" && (
-								<SettingsSection
-									title="Keyboard"
-									hint="Click Rebind, then press the new keys."
-									testid="section-keyboard"
-								>
-									<KeyboardSection />
-								</SettingsSection>
-							)}
-							{active === "devices" && (
-								<SettingsSection
-									title="Devices"
-									hint="Use Lanna on a phone or iPad over your own Tailscale network. Off by default: until you turn it on, only this computer can open the app."
-									testid="section-devices"
-								>
-									<DevicesSection />
-								</SettingsSection>
-							)}
-							{active === "learner" && (
-								<SettingsSection
-									title="Learning"
-									hint="Your languages, your goals, and how the tutor explains and checks."
-									testid="section-learner"
-								>
-									<LearnerSection onClose={onClose} />
-								</SettingsSection>
-							)}
-							{active === "data" && (
-								<SettingsSection
-									title="Data"
-									hint="What the app keeps on this computer. The cache can be cleared; voice clips, progress and backups stay."
-									testid="section-storage"
-								>
-									<StorageSection />
-								</SettingsSection>
-							)}
-							{active === "data" && (
-								<SettingsSection title="Reset" hint="Start over from scratch" testid="section-reset">
-									<ResetSection />
-								</SettingsSection>
-							)}
-							{active === "backup" && (
-								<SettingsSection
-									title="Backup"
-									hint="Copies of everything the app keeps, in a folder on this computer, in your own Cloudflare R2 bucket, or in both. This computer stays the one Lanna reads and writes."
-									testid="section-backup"
-								>
-									<BackupSection />
-								</SettingsSection>
-							)}
-							{active === "sources" && (
-								<SettingsSection
-									title="Sources"
-									hint="Where the app's words, sentences, voices, scores and art come from, with the license where one is known."
-									testid="section-sources"
-								>
-									<SourcesSection onNavigate={onClose} />
-								</SettingsSection>
-							)}
-							{active === "usage" && (
-								<SettingsSection
-									title="Spending"
-									hint="What the AI has cost so far, from the usage each session records."
-									testid="section-usage"
-								>
-									<UsageSection />
-								</SettingsSection>
-							)}
-						</div>
-					)}
+									</SettingsSection>
+								)}
+								{active === "appearance" && (
+									<SettingsSection
+										title="Appearance"
+										hint="Day or night, the reading font and text colors."
+										testid="section-appearance"
+									>
+										<AppearanceSection
+											appearance={record.appearance}
+											onSectionChange={(next: AppearanceSettings) => void write("appearance", next)}
+										/>
+									</SettingsSection>
+								)}
+								{active === "keyboard" && (
+									<SettingsSection
+										title="Keyboard"
+										hint="Click Rebind, then press the new keys."
+										testid="section-keyboard"
+									>
+										<KeyboardSection />
+									</SettingsSection>
+								)}
+								{active === "devices" && (
+									<SettingsSection
+										title="Devices"
+										hint="Use Lanna on a phone or iPad over your own Tailscale network. Off by default: until you turn it on, only this computer can open the app."
+										testid="section-devices"
+									>
+										<DevicesSection />
+									</SettingsSection>
+								)}
+								{active === "learner" && (
+									<SettingsSection
+										title="Learning"
+										hint="Your languages, your goals, and how the tutor explains and checks."
+										testid="section-learner"
+									>
+										<LearnerSection onClose={onClose} />
+									</SettingsSection>
+								)}
+								{active === "data" && (
+									<SettingsSection
+										title="Data"
+										hint="What the app keeps on this computer. The cache can be cleared; voice clips, progress and backups stay."
+										testid="section-storage"
+									>
+										<StorageSection />
+									</SettingsSection>
+								)}
+								{active === "data" && (
+									<SettingsSection title="Reset" hint="Start over from scratch" testid="section-reset">
+										<ResetSection />
+									</SettingsSection>
+								)}
+								{active === "backup" && (
+									<SettingsSection
+										title="Backup"
+										hint="Copies of everything the app keeps, in a folder on this computer, in your own Cloudflare R2 bucket, or in both. This computer stays the one Lanna reads and writes."
+										testid="section-backup"
+									>
+										<BackupSection />
+									</SettingsSection>
+								)}
+								{active === "sources" && (
+									<SettingsSection
+										title="Sources"
+										hint="Where the app's words, sentences, voices, scores and art come from, with the license where one is known."
+										testid="section-sources"
+									>
+										<SourcesSection onNavigate={onClose} />
+									</SettingsSection>
+								)}
+								{active === "usage" && (
+									<SettingsSection
+										title="Spending"
+										hint="What the AI has cost so far, from the usage each session records."
+										testid="section-usage"
+									>
+										<UsageSection />
+									</SettingsSection>
+								)}
+							</div>
+						)}
+					</div>
 				</div>
 			</div>
 		</div>

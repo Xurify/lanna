@@ -63,26 +63,39 @@ export function Word({
 	const [addingToBank, setAddingToBank] = useState(false);
 	const [lookupData, setLookupData] = useState<LookupFallback | null>(null);
 	const [loadingLookup, setLoadingLookup] = useState(false);
+	const [actionError, setActionError] = useState<string | null>(null);
 	const [translationMode] = useWordTranslationMode();
 	const activeLang = useActiveLanguage();
 
 	useEffect(() => {
 		if (!open) return;
-		const s = token.text || token.slug || token.lemma;
-		if (s) {
-			setLoadingLookup(true);
-			const wantGt = translationMode !== "dictionary";
-			void fetch(`/api/words?lookup=${encodeURIComponent(s)}${wantGt ? "&gt=1" : ""}`)
-				.then((r) => r.json())
-				.then((d: LookupFallback) => {
-					setLookupData(d);
-					if (typeof d?.favorite === "boolean") setIsFav(d.favorite);
-					if (typeof d?.inDeck === "boolean") setInDeck(d.inDeck);
-					if (typeof d?.known === "boolean") setKnown(d.known);
-				})
-				.catch(() => {})
-				.finally(() => setLoadingLookup(false));
-		}
+		setActionError(null);
+		const queryWord = token.text || token.slug || token.lemma;
+		if (!queryWord) return;
+		let cancelled = false;
+		setLoadingLookup(true);
+		const wantGt = translationMode !== "dictionary";
+		void fetch(`/api/words?lookup=${encodeURIComponent(queryWord)}${wantGt ? "&gt=1" : ""}`)
+			.then(async (response) => {
+				if (!response.ok) throw new Error("Could not look up this word.");
+				return (await response.json()) as LookupFallback;
+			})
+			.then((data) => {
+				if (cancelled) return;
+				setLookupData(data);
+				if (typeof data?.favorite === "boolean") setIsFav(data.favorite);
+				if (typeof data?.inDeck === "boolean") setInDeck(data.inDeck);
+				if (typeof data?.known === "boolean") setKnown(data.known);
+			})
+			.catch(() => {
+				if (!cancelled) setActionError("Could not look up this word right now.");
+			})
+			.finally(() => {
+				if (!cancelled) setLoadingLookup(false);
+			});
+		return () => {
+			cancelled = true;
+		};
 	}, [open, token, translationMode]);
 
 	const langCode = lookupData?.langCode ?? activeLang?.code ?? "sk";
@@ -112,38 +125,57 @@ export function Word({
 
 	const toggleFav = async () => {
 		if (!resolvedSlug) return;
-		setIsFav((prev) => !prev);
-		await fetch("/api/words/favorite", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ slug: resolvedSlug }),
-		}).catch(() => {});
+		const previousFav = isFav;
+		setActionError(null);
+		setIsFav(!previousFav);
+		try {
+			const response = await fetch("/api/words/favorite", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ slug: resolvedSlug }),
+			});
+			if (!response.ok) {
+				setIsFav(previousFav);
+				setActionError("Could not update favorites. Try again.");
+			}
+		} catch {
+			setIsFav(previousFav);
+			setActionError("Could not update favorites. Try again.");
+		}
 	};
 
 	/** "I know this" (E71): the word counts as known from now on, everywhere the app measures what you know. Press again to undo. */
 	const toggleKnown = async () => {
 		if (!resolvedSlug) return;
 		const next = !known;
+		setActionError(null);
 		setKnown(next);
 		try {
-			const res = await fetch("/api/words/known", {
+			const response = await fetch("/api/words/known", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ slug: resolvedSlug, known: next }),
 			});
-			if (!res.ok) setKnown(!next);
+			if (!response.ok) {
+				setKnown(!next);
+				setActionError("Could not update word status. Try again.");
+			}
 		} catch {
 			setKnown(!next);
+			setActionError("Could not update word status. Try again.");
 		}
 	};
 
 	const handleAddToBank = async () => {
 		if (!resolvedSlug || addingToBank) return;
+		const previousInDeck = inDeck;
+		const previousFav = isFav;
+		setActionError(null);
 		setAddingToBank(true);
 		setInDeck(true);
 		setIsFav(true);
 		try {
-			await fetch("/api/words", {
+			const response = await fetch("/api/words", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
@@ -153,8 +185,15 @@ export function Word({
 					favorite: true,
 				}),
 			});
+			if (!response.ok) {
+				setInDeck(previousInDeck);
+				setIsFav(previousFav);
+				setActionError("Could not add to Review. Try again.");
+			}
 		} catch {
-			// ignore
+			setInDeck(previousInDeck);
+			setIsFav(previousFav);
+			setActionError("Could not add to Review. Try again.");
 		} finally {
 			setAddingToBank(false);
 		}
@@ -388,6 +427,11 @@ export function Word({
 							Forvo <ExternalLinkIcon className="size-3" />
 						</a>
 					</span>
+					{actionError && (
+						<span role="alert" className="mt-2.5 block font-ui text-xs text-miss">
+							{actionError}
+						</span>
+					)}
 					<span className="mt-3 flex gap-1.5 border-t border-border pt-3">
 						<button
 							type="button"
@@ -452,7 +496,10 @@ export function splitFormNote(formNote: string | undefined, lemma: string): { be
 	const marker = ` of ${lemma}`;
 	const at = formNote?.indexOf(marker) ?? -1;
 	if (formNote && at >= 0) {
-		return { before: formNote.slice(0, at + 4), after: formNote.slice(at + marker.length) };
+		return {
+			before: formNote.slice(0, at + 4),
+			after: formNote.slice(at + marker.length),
+		};
 	}
 	return { before: "from ", after: formNote ? ` · ${formNote}` : "" };
 }

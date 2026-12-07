@@ -202,6 +202,7 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 					void start();
 				} else if (e.key === "Escape") router.push("/speak");
 			} else if (phase === "talking") {
+				if (onFocusedControl(e)) return;
 				if (e.key === " " || e.key === "Enter") {
 					e.preventDefault();
 					void finish();
