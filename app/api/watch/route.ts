@@ -2,6 +2,7 @@ import { apiRoute, readJsonBody, publicErrorMessage, tzOf, tzOffset } from "@/sr
 import { videoStore } from "@/src/server/route-stores";
 import { recordOnce, sessionClientId } from "@/src/server/session-acks";
 import { briefError } from "@/src/server/tasks";
+import { modelErrorStatus } from "@/src/server/model-error";
 import {
 	checkSentence,
 	currentVideo,
@@ -84,11 +85,9 @@ export const POST = apiRoute(async function POST(req: Request) {
 			return Response.json(
 				{ message: briefError(message) },
 				{
-					status: /No model is configured/.test(message)
-						? 503
-						: /not a YouTube|minutes long|A fragment is between|no speech in that stretch/.test(message)
-							? 400
-							: 502,
+					status: modelErrorStatus(message, {
+						badRequest: /not a YouTube|minutes long|A fragment is between|no speech in that stretch/,
+					}),
 				},
 			);
 		}
@@ -103,10 +102,7 @@ export const POST = apiRoute(async function POST(req: Request) {
 			return Response.json({ background: true, id: body.videoId }, { status: 202 });
 		} catch (err) {
 			const message = publicErrorMessage(err);
-			return Response.json(
-				{ message: briefError(message) },
-				{ status: /No model is configured/.test(message) ? 503 : 502 },
-			);
+			return Response.json({ message: briefError(message) }, { status: modelErrorStatus(message) });
 		}
 	}
 	if (body.action === "delete") {
@@ -193,11 +189,9 @@ export const POST = apiRoute(async function POST(req: Request) {
 			return Response.json(
 				{ message: briefError(message) },
 				{
-					status: /No model is configured/.test(message)
-						? 503
-						: /is not a word|Write one sentence|not in the language|unknown video/.test(message)
-							? 400
-							: 502,
+					status: modelErrorStatus(message, {
+						badRequest: /is not a word|Write one sentence|not in the language|unknown video/,
+					}),
 				},
 			);
 		}

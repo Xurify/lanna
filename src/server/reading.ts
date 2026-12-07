@@ -32,7 +32,6 @@ import { fastLower, lexiconMetadata, loadLexicon, type Lexicon } from "../agent/
 import { emit } from "../core/events.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { PiEngine } from "../agent/models.ts";
-import type { Usage } from "@earendil-works/pi-ai";
 import { addMinutes, sessionMs } from "../core/active-time.ts";
 import { curriculumState, curriculumUnit, allChapters, STAGES, type Cefr } from "../core/curriculum.ts";
 import { COVER_MOTIFS } from "../core/cover.ts";
@@ -95,6 +94,7 @@ import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { enqueueWords, warmLexicon } from "./review.ts";
 import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 import { loadWorld, type World } from "./world.ts";
+import { usageStep } from "./usage-step.ts";
 
 const STORY_SERIES = "robo";
 export const UNKNOWN_TEXT = "unknown text";
@@ -966,17 +966,6 @@ export interface GenerateOptions {
 	topic?: string;
 }
 
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
 /** The Slovak sentences in the model's text so far (a screen shows them
  *  while the rest is still being written). */
 export function sentencesSoFar(partial: string): string[] {
@@ -1006,7 +995,7 @@ async function draft(
 		systemPrompt,
 		prompt,
 		maxTurns: 1,
-		onUsage: (u) => usage.steps.push(stepOf(u)),
+		onUsage: (u) => usage.steps.push(usageStep(u)),
 		onPartialText: onPartial,
 		chatId,
 	});

@@ -1,12 +1,3 @@
-/**
- * The deep read of the learner's listening (src/core/listen-guide.ts), behind
- * /api/mistakes {action: "listen-guide"}. One model call (the Strong slot, else
- * Cheap) over the figures the local analysis already holds, written to disk and
- * reused until those figures change, so the same evidence is paid for once. The
- * model explains and connects; it adds no figure.
- */
-
-import type { Usage } from "@earendil-works/pi-ai";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
 import { listenGuideFacts, parseListenGuide, type ListenGuideRecord } from "../core/listen-guide.ts";
 import { digest } from "../core/mistakes.ts";
@@ -17,6 +8,7 @@ import { aiMissing, aiSlot, aiStatus, friendlyAiError } from "./ai-status.ts";
 import { analyzeNow, mistakesReportOf, type MistakesReport } from "./mistakes-snapshot.ts";
 import { activeLanguage } from "./active-language.ts";
 import type { LanguageInfo } from "../core/language.ts";
+import { usageStep } from "./usage-step.ts";
 
 function listenGuideSystem(lang: Pick<LanguageInfo, "english" | "promptExamples"> = activeLanguage()): string {
 	const name = lang.english;
@@ -53,17 +45,6 @@ function readEngine(): { engine: PiEngine; model: string } | null {
 	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
 }
 
-function stepOf(u: Usage) {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
 /** Write the deep read from the saved analysis. The same facts reuse the saved read at no cost; `force` writes again. `say` stands in for the model in tests. */
 export async function writeListenGuide(
 	opts: { force?: boolean; now?: Date; say?: (system: string, prompt: string) => Promise<string> } = {},
@@ -81,7 +62,7 @@ export async function writeListenGuide(
 	if (saved.listenGuide?.digest === key && !opts.force)
 		return mistakesReportOf(analysis, saved.guide, saved.listenGuide);
 	const at = (opts.now ?? new Date()).toISOString();
-	const steps: ReturnType<typeof stepOf>[] = [];
+	const steps: ReturnType<typeof usageStep>[] = [];
 	let text: string;
 	let model = "faux:faux";
 	if (opts.say) {
@@ -99,7 +80,7 @@ export async function writeListenGuide(
 				systemPrompt: listenGuideSystem(),
 				prompt: `Facts:\n${facts}`,
 				maxTurns: 1,
-				onUsage: (u) => steps.push(stepOf(u)),
+				onUsage: (u) => steps.push(usageStep(u)),
 			}));
 		} catch (err) {
 			throw new Error(friendlyAiError(err));

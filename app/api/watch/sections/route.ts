@@ -9,11 +9,10 @@
  */
 import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
 import { findSections, keptSections, recordSection } from "@/src/server/watch-sections";
-import { isVideoId, type GapResult } from "@/src/core";
+import { gapResultsFrom, isVideoId } from "@/src/core";
+import { modelErrorStatus } from "@/src/server/model-error";
 
 export const dynamic = "force-dynamic";
-
-const VERDICTS = new Set(["exact", "accents", "wrong"]);
 
 export const GET = apiRoute(async function GET(req: Request) {
 	const id = new URL(req.url).searchParams.get("id");
@@ -40,30 +39,12 @@ export const POST = apiRoute(async function POST(req: Request) {
 			const message = publicErrorMessage(err);
 			return Response.json(
 				{ message },
-				{
-					status: /No model is configured/.test(message)
-						? 503
-						: /unknown video/.test(message)
-							? 404
-							: /not in the language/.test(message)
-								? 400
-								: 502,
-				},
+				{ status: modelErrorStatus(message, { notFound: /unknown video/, badRequest: /not in the language/ }) },
 			);
 		}
 	}
 	if (body.action === "finish") {
-		const results: GapResult[] = Array.isArray(body.results)
-			? body.results
-					.slice(0, 50)
-					.filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
-					.filter((r) => typeof r.id === "string" && VERDICTS.has(String(r.verdict)))
-					.map((r) => ({
-						id: r.id as string,
-						verdict: r.verdict as GapResult["verdict"],
-						assisted: r.assisted === true,
-					}))
-			: [];
+		const results = gapResultsFrom(body.results);
 		const tz = Number(body.tz);
 		try {
 			return Response.json(

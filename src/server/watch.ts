@@ -23,7 +23,6 @@ import { promisify } from "node:util";
 import { activeProfile, curriculumFile, PATHS, shownProfiles } from "../../config.ts";
 import { fastLower, loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
-import type { Usage } from "@earendil-works/pi-ai";
 import { processWide } from "../core/process-wide.ts";
 import { captionLanguageName, foldDiacritics, type LanguageInfo } from "../core/language.ts";
 import {
@@ -104,6 +103,7 @@ import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 import { enqueueWords } from "./review.ts";
 import { describeModelError, rethrowModelError } from "./model-error.ts";
 import { failTask, finishTask, startTask, updateTask } from "./tasks.ts";
+import { usageStep } from "./usage-step.ts";
 
 const run = promisify(execFile);
 const code = () => activeLanguage().code;
@@ -1198,17 +1198,6 @@ interface PrepareOptions {
 	signal?: AbortSignal;
 }
 
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
 const TIKTOK_HANDLE_TOKEN = /^@?([\w.-]+)$/;
 
 export function resolveTikTokChannelHandle(
@@ -1236,7 +1225,7 @@ async function ask(engine: PiEngine, system: string, prompt: string, usage: Stor
 		systemPrompt: system,
 		prompt,
 		maxTurns: 1,
-		onUsage: (u) => usage.steps.push(stepOf(u)),
+		onUsage: (u) => usage.steps.push(usageStep(u)),
 	});
 	return text;
 }

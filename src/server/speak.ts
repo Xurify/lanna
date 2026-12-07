@@ -23,7 +23,6 @@ import { learnerProfileSegment } from "../agent/learner-profile.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
-import type { Usage } from "@earendil-works/pi-ai";
 import { allChapters, curriculumState } from "../core/curriculum.ts";
 import type { LanguageInfo } from "../core/language.ts";
 import { activeLanguage } from "./active-language.ts";
@@ -66,6 +65,7 @@ import { resolveWord } from "./reading.ts";
 import { storyEngine } from "./story-engine-sync.ts";
 import { enqueueWords } from "./review.ts";
 import { loadWorld } from "./world.ts";
+import { usageStep } from "./usage-step.ts";
 
 const code = () => activeLanguage().code;
 const tag = () => activeLanguage().tag;
@@ -185,17 +185,6 @@ function resolveEngine(opts: SpeakOptions): { engine: PiEngine; model: string } 
 	return real;
 }
 
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
 async function ask(engine: PiEngine, systemPrompt: string, prompt: string, usage: StoryUsage): Promise<string> {
 	const { text } = await runSubagent([], {
 		role: "researcher",
@@ -203,7 +192,7 @@ async function ask(engine: PiEngine, systemPrompt: string, prompt: string, usage
 		systemPrompt,
 		prompt,
 		maxTurns: 1,
-		onUsage: (u) => usage.steps.push(stepOf(u)),
+		onUsage: (u) => usage.steps.push(usageStep(u)),
 	});
 	return text;
 }

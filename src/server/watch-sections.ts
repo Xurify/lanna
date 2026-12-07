@@ -1,11 +1,10 @@
-import type { Usage } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../agent/models.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
 import { addMinutes } from "../core/active-time.ts";
 import { repXp } from "../core/lesson.ts";
 import type { StoryUsage } from "../core/reading.ts";
 import { dayKey } from "../core/review.ts";
-import { foreignCaptions } from "../core/watch.ts";
+import { foreignCaptions, type VideoRecord } from "../core/watch.ts";
 import { missedWatchReps } from "../core/watch-reps.ts";
 import {
 	parseSections,
@@ -14,6 +13,7 @@ import {
 	sectionsSystem,
 	SECTION_PROMPT_LINES,
 	type GapResult,
+	type SectionRep,
 	type SectionsRecord,
 } from "../core/watch-sections.ts";
 import { progressStore } from "../store/progress.ts";
@@ -28,17 +28,7 @@ import { enqueueWords } from "./review.ts";
 import { completeLadderRung } from "./target-ladder.ts";
 import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
 import { coverageKind } from "../core/watch.ts";
-
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
+import { usageStep } from "./usage-step.ts";
 
 function videoFor(id: string) {
 	const video = videoStore.get(id);
@@ -73,7 +63,7 @@ export async function findSections(
 		systemPrompt: sectionsSystem(activeLanguage().english),
 		prompt,
 		maxTurns: 1,
-		onUsage: (u) => usage.steps.push(stepOf(u)),
+		onUsage: (u) => usage.steps.push(usageStep(u)),
 	}).catch(rethrowModelError(resolved.model));
 	const sections = parseSections(text, video);
 	if (!sections.length)
@@ -91,7 +81,7 @@ export async function findSections(
 	return rec;
 }
 
-interface SectionOutcome {
+export interface GapOutcome {
 	xp: number;
 	right: number;
 	total: number;
@@ -102,20 +92,24 @@ interface SectionOutcome {
 	summary: ProgressSummary;
 }
 
-/** A finished section: XP per gap (a typed rep; half when accents only or
- *  helped), the day's reps and minutes, missed words to Review, missed lines
- *  to the Watch lines in Listen. Only gaps of that section count. */
-export function recordSection(
-	input: { videoId: string; section: number; results: readonly GapResult[]; activeMs?: number; tz?: number },
-	now = new Date(),
-): SectionOutcome {
-	const video = videoFor(input.videoId);
-	const kept = videoStore.sections(input.videoId);
-	const section = kept?.sections[input.section];
-	if (!section) throw new Error("No such section. Find the sections again.");
-	const reps = new Map(sectionReps(video, section).map((r) => [r.id, r]));
+/** Typed gaps of one video settled: XP per gap (a typed rep; half when
+ *  accents only or helped), the day's reps and minutes, missed words to
+ *  Review, missed lines to the Watch lines in Listen when `toListen`, and
+ *  the target ladder's rung. Only results for `reps` count, once each. */
+export function settleGapReps(
+	video: VideoRecord,
+	reps: readonly SectionRep[],
+	input: { results: readonly GapResult[]; activeMs?: number; tz?: number },
+	how: {
+		toListen: boolean;
+		rungDay: (existing: ReturnType<typeof targetLadderStore.get>) => number;
+		rungNote: (right: number, total: number) => string;
+	},
+	now: Date,
+): GapOutcome {
+	const byId = new Map(reps.map((r) => [r.id, r]));
 	const seen = new Set<string>();
-	const results = input.results.filter((r) => reps.has(r.id) && !seen.has(r.id) && seen.add(r.id));
+	const results = input.results.filter((r) => byId.has(r.id) && !seen.has(r.id) && seen.add(r.id));
 	let combo = 0;
 	let xp = 0;
 	for (const r of results) {
@@ -123,21 +117,19 @@ export function recordSection(
 		combo = clean ? combo + 1 : 0;
 		xp += repXp("type", r.verdict, combo, r.assisted);
 	}
-	const missed = results.filter((r) => r.verdict === "wrong" || r.assisted).map((r) => reps.get(r.id)!);
+	const missed = results.filter((r) => r.verdict === "wrong" || r.assisted).map((r) => byId.get(r.id)!);
 	const slugs = [...new Set(missed.map((r) => r.slug).filter((s): s is string => !!s))];
 	const queued = slugs.length ? enqueueWords(slugs, now) : [];
 	const day = dayKey(now, input.tz);
-	// As for a watching (recordWatch): automatic captions can misspell what was said, so their lines do not come back in Listen.
-	const lines =
-		video.source.kind === "auto-captions"
-			? 0
-			: watchRepStore.addNew(
-					missedWatchReps(
-						video,
-						[...new Set(missed.map((r) => r.at))].map((i) => ({ i, got: "no" as const })),
-						day,
-					),
-				).length;
+	const lines = how.toListen
+		? watchRepStore.addNew(
+				missedWatchReps(
+					video,
+					[...new Set(missed.map((r) => r.at))].map((i) => ({ i, got: "no" as const })),
+					day,
+				),
+			).length
+		: 0;
 	const p = progressStore.read();
 	const d = (p.days[day] ??= { xp: 0, lessons: 0, reps: 0, reviews: 0 });
 	d.xp += xp;
@@ -146,7 +138,7 @@ export function recordSection(
 	p.xp += xp;
 	progressStore.write(p);
 	const right = results.filter((r) => r.verdict !== "wrong" && !r.assisted).length;
-	const existingLadder = targetLadderStore.get("watch", input.videoId);
+	const existingLadder = targetLadderStore.get("watch", video.id);
 	const kind = coverageKind({
 		lang: video.lang,
 		trackLang: video.source.trackLang,
@@ -156,21 +148,37 @@ export function recordSection(
 		completeLadderRung(
 			{
 				kind: "watch",
-				targetId: input.videoId,
-				day: 3,
-				note: `${right}/${results.length} section reps right`,
+				targetId: video.id,
+				day: how.rungDay(existingLadder),
+				note: how.rungNote(right, results.length),
 				missedWords: missed.map((rep) => rep.lemma).filter((lemma): lemma is string => Boolean(lemma)),
 				tz: input.tz,
 			},
 			now,
 		);
 	}
-	return {
-		xp,
-		right,
-		total: results.length,
-		queued,
-		lines,
-		summary: progressSummary(input.tz, now),
-	};
+	return { xp, right, total: results.length, queued, lines, summary: progressSummary(input.tz, now) };
+}
+
+/** A finished section. Only gaps of that section count. */
+export function recordSection(
+	input: { videoId: string; section: number; results: readonly GapResult[]; activeMs?: number; tz?: number },
+	now = new Date(),
+): GapOutcome {
+	const video = videoFor(input.videoId);
+	const kept = videoStore.sections(input.videoId);
+	const section = kept?.sections[input.section];
+	if (!section) throw new Error("No such section. Find the sections again.");
+	// As for a watching (recordWatch): automatic captions can misspell what was said, so their lines do not come back in Listen.
+	return settleGapReps(
+		video,
+		sectionReps(video, section),
+		input,
+		{
+			toListen: video.source.kind !== "auto-captions",
+			rungDay: () => 3,
+			rungNote: (right, total) => `${right}/${total} section reps right`,
+		},
+		now,
+	);
 }

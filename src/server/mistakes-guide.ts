@@ -1,13 +1,3 @@
-/**
- * My mistakes service (src/core/mistakes.ts) — behind /mistakes and
- * /api/mistakes. The analysis (mistakes-snapshot.ts) is local and saved with
- * its time. The guide is optional:
- * one model call (the Strong slot, else Cheap) from the analysis's facts (including the latest wrong
- * answers, which the local figures do not show), written to disk and reused
- * until the facts change.
- */
-
-import type { Usage } from "@earendil-works/pi-ai";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
 import { loadLexicon } from "../agent/lexicon.ts";
 import { digest, guideFacts, guideReadiness, parseGuide } from "../core/mistakes.ts";
@@ -20,6 +10,7 @@ import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
 import { aiMissing, aiSlot, aiStatus, friendlyAiError } from "./ai-status.ts";
 import { analyzeNow, mistakesReportOf, type MistakesReport } from "./mistakes-snapshot.ts";
 import { activeLanguage } from "./active-language.ts";
+import { usageStep } from "./usage-step.ts";
 
 function mistakesGuideSystem(name: string = activeLanguage().english): string {
 	return `You are a ${name} teacher reading a learner's own answers. The facts below are their unit scores, trends, word mix-ups and the latest wrong first tries, each with the sentence, the form wanted and what they wrote. Find the patterns behind the mistakes and say what to do about them.
@@ -53,17 +44,6 @@ function guideEngine(): { engine: PiEngine; model: string } | null {
 	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
 }
 
-function stepOf(u: Usage) {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
 /** Write the guide from the saved analysis. The same facts reuse the saved
  *  guide at no cost; `force` writes again. */
 export async function writeGuide(
@@ -86,7 +66,7 @@ export async function writeGuide(
 	}
 	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "faux:faux" } : guideEngine();
 	if (!resolved) throw new Error(aiMissing({ ready: false, reason: "no-model" }));
-	const steps: ReturnType<typeof stepOf>[] = [];
+	const steps: ReturnType<typeof usageStep>[] = [];
 	let text: string;
 	try {
 		({ text } = await runSubagent([], {
@@ -95,7 +75,7 @@ export async function writeGuide(
 			systemPrompt: mistakesGuideSystem(),
 			prompt: `Facts:\n${facts}`,
 			maxTurns: 1,
-			onUsage: (u) => steps.push(stepOf(u)),
+			onUsage: (u) => steps.push(usageStep(u)),
 		}));
 	} catch (err) {
 		throw new Error(friendlyAiError(err));

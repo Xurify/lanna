@@ -112,3 +112,12 @@ export function rethrowModelError(model: string | null | undefined): (err: unkno
 		throw new Error(describeModelError(err, model));
 	};
 }
+
+/** The HTTP status for a failed model-backed request: 503 when no model is
+ *  set, 404 or 400 when the message matches, else 502 (the provider failed). */
+export function modelErrorStatus(message: string, problems: { notFound?: RegExp; badRequest?: RegExp } = {}): number {
+	if (/No model is configured/.test(message)) return 503;
+	if (problems.notFound?.test(message)) return 404;
+	if (problems.badRequest?.test(message)) return 400;
+	return 502;
+}

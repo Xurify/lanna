@@ -1,4 +1,4 @@
-import { createFauxCore, fauxAssistantMessage, type Usage } from "@earendil-works/pi-ai";
+import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import fs from "node:fs";
 import type { PiEngine } from "../agent/models.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
@@ -8,6 +8,7 @@ import { plainMeaning } from "../core/word-estimate.ts";
 import { wordCheckStore } from "../store/word-check.ts";
 import { activeLanguage } from "./active-language.ts";
 import { storyEngine } from "./story-engine-sync.ts";
+import { usageStep } from "./usage-step.ts";
 
 interface MeaningJudgement {
 	accepted: boolean;
@@ -134,17 +135,6 @@ export function wordCheckModel(engine?: PiEngine): string {
 	return marker(engine)?.model ?? "none";
 }
 
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
 export async function judgeMeaning(
 	m: MeaningToJudge,
 	usage: StoryUsage,
@@ -162,7 +152,7 @@ export async function judgeMeaning(
 			systemPrompt: meaningJudgeSystem(),
 			prompt: meaningJudgePrompt(m),
 			maxTurns: 1,
-			onUsage: (u) => usage.steps.push(stepOf(u)),
+			onUsage: (u) => usage.steps.push(usageStep(u)),
 		});
 		const judged = parseMeaningJudgement(text);
 		if (judged)
