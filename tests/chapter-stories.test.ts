@@ -4,7 +4,6 @@ import fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { after, describe, it } from "node:test";
-import type { StoryDraft } from "../src/core/reading.ts";
 
 const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-chapter-stories-"));
 process.env.LANNA_DATA_DIR = TMP_DATA;
