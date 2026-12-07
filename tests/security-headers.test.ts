@@ -78,7 +78,12 @@ describe("response headers", () => {
 		assert.deepEqual(policy.get("base-uri"), ["'self'"]);
 		assert.deepEqual(policy.get("form-action"), ["'self'"]);
 		assert.deepEqual(policy.get("frame-ancestors"), ["'none'"]);
-		assert.deepEqual(policy.get("connect-src"), ["'self'", "wss://api.deepgram.com"]);
+		assert.deepEqual(policy.get("connect-src"), [
+			"'self'",
+			"wss://api.deepgram.com",
+			"wss://api.phonic.ai",
+			"https://api.openai.com",
+		]);
 		assert.deepEqual(policy.get("frame-src"), [
 			"'self'",
 			"https://www.youtube-nocookie.com",
@@ -97,6 +102,13 @@ describe("response headers", () => {
 					/^https:\/\/[a-z0-9.]+$/.test(origin),
 				origin,
 			);
+	});
+
+	it("a production build lets the browser reach both live-call engines", async () => {
+		const { PHONIC_SOCKET, OPENAI_CALLS_URL } = await import("../src/server/speak-live.ts");
+		const headers = headersOf(await rulesFor("production"), "/:path*");
+		const connect = directives(headers.get("Content-Security-Policy")!).get("connect-src")!;
+		for (const url of [PHONIC_SOCKET, OPENAI_CALLS_URL]) assert.ok(connect.includes(new URL(url).origin), url);
 	});
 
 	it("the widget host's own policy is framed by this app alone and holds eval inside the sandbox", async () => {
