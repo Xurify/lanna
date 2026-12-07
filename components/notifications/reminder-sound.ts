@@ -3,7 +3,7 @@
  *
  * Provides:
  * 1. WebAudio synthesized presets (chime, bell, harp, gentle, subtle).
- * 2. Local custom sound loading, caching, and playback (supporting mp3, wav, ogg, etc.).
+ * 2. A custom sound the learner uploads, kept in data/sounds/ by /api/alert-sound.
  * 3. Shares the lesson sound switch and master volume (lanna-sound, lanna-volume).
  */
 
@@ -30,57 +30,62 @@ function getAudioContext(): AudioContext | null {
 	return audioCtx;
 }
 
-/**
- * Saves a user-uploaded audio file to local storage as base64.
- * Enforces file size limits (<= 2.5 MB) to avoid quota issues.
- */
-export async function saveCustomSound(file: File): Promise<{ name: string; size: number }> {
-	if (!file.type.startsWith("audio/") && !/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file.name)) {
-		throw new Error("File must be an audio format (MP3, WAV, OGG, M4A, etc.)");
-	}
+export const CUSTOM_SOUND_URL = "/api/alert-sound";
+const CUSTOM_SOUND_MAX_BYTES = 10 * 1024 * 1024;
 
-	const MAX_BYTES = 2.5 * 1024 * 1024; // 2.5 MB
-	if (file.size > MAX_BYTES) {
-		throw new Error("Custom audio file must be under 2.5 MB");
-	}
+export type CustomSoundInfo = { name: string | null; hasData: boolean };
 
-	return new Promise((resolve, reject) => {
-		const reader = new FileReader();
-		reader.onload = () => {
-			try {
-				const result = reader.result as string;
-				localStorage.setItem(CUSTOM_SOUND_KEY, result);
-				localStorage.setItem(CUSTOM_SOUND_NAME_KEY, file.name);
-				resolve({ name: file.name, size: file.size });
-			} catch {
-				reject(new Error("Could not store audio file in browser storage: quota exceeded"));
-			}
-		};
-		reader.onerror = () => reject(new Error("Failed to read audio file"));
-		reader.readAsDataURL(file);
-	});
+async function uploadCustomSound(file: Blob, name: string): Promise<{ name: string; size: number }> {
+	if (file.size > CUSTOM_SOUND_MAX_BYTES) throw new Error("The audio file is larger than 10 MB.");
+	const form = new FormData();
+	form.append("file", file, name);
+	const res = await fetch(CUSTOM_SOUND_URL, { method: "POST", body: form });
+	const body = (await res.json().catch(() => null)) as {
+		sound?: { name: string; size: number };
+		message?: string;
+	} | null;
+	if (!res.ok || !body?.sound) throw new Error(body?.message ?? "Could not save the audio file.");
+	return body.sound;
 }
 
-export function getCustomSoundInfo(): { name: string | null; hasData: boolean } {
-	if (typeof window === "undefined") return { name: null, hasData: false };
+let localSoundMove: Promise<void> | null = null;
+
+/** Sounds uploaded before they lived in data/ sit in this browser's localStorage as a data URL. */
+export function moveLocalSoundToDataFolder(): Promise<void> {
+	if (typeof window === "undefined") return Promise.resolve();
+	localSoundMove ??= (async () => {
+		try {
+			adoptFormerStorage(localStorage);
+			const dataUrl = localStorage.getItem(CUSTOM_SOUND_KEY);
+			if (!dataUrl) return;
+			const name = localStorage.getItem(CUSTOM_SOUND_NAME_KEY) || "Custom sound";
+			await uploadCustomSound(await (await fetch(dataUrl)).blob(), name);
+			localStorage.removeItem(CUSTOM_SOUND_KEY);
+			localStorage.removeItem(CUSTOM_SOUND_NAME_KEY);
+		} catch {
+			localSoundMove = null;
+		}
+	})();
+	return localSoundMove;
+}
+
+export async function saveCustomSound(file: File): Promise<{ name: string; size: number }> {
+	return uploadCustomSound(file, file.name);
+}
+
+export async function getCustomSoundInfo(): Promise<CustomSoundInfo> {
+	await moveLocalSoundToDataFolder();
 	try {
-		adoptFormerStorage(localStorage);
-		const name = localStorage.getItem(CUSTOM_SOUND_NAME_KEY);
-		const data = localStorage.getItem(CUSTOM_SOUND_KEY);
-		return { name, hasData: Boolean(data) };
+		const res = await fetch(`${CUSTOM_SOUND_URL}?info`);
+		const body = (await res.json()) as { sound: { name: string } | null };
+		return { name: body.sound?.name ?? null, hasData: Boolean(body.sound) };
 	} catch {
 		return { name: null, hasData: false };
 	}
 }
 
-export function deleteCustomSound(): void {
-	if (typeof window === "undefined") return;
-	try {
-		localStorage.removeItem(CUSTOM_SOUND_KEY);
-		localStorage.removeItem(CUSTOM_SOUND_NAME_KEY);
-	} catch {
-		// Ignore
-	}
+export async function deleteCustomSound(): Promise<void> {
+	await fetch(CUSTOM_SOUND_URL, { method: "DELETE" });
 }
 
 /**
@@ -123,14 +128,11 @@ export async function playReminderSound(preset: NotificationSoundPreset): Promis
 	// 1. Custom uploaded sound
 	if (preset === "custom") {
 		try {
-			adoptFormerStorage(localStorage);
-			const dataUrl = localStorage.getItem(CUSTOM_SOUND_KEY);
-			if (dataUrl) {
-				const audio = new Audio(dataUrl);
-				audio.volume = level;
-				await audio.play();
-				return;
-			}
+			await moveLocalSoundToDataFolder();
+			const audio = new Audio(CUSTOM_SOUND_URL);
+			audio.volume = level;
+			await audio.play();
+			return;
 		} catch {
 			// Fallback to chime if custom playback fails
 		}

@@ -17,6 +17,7 @@ import {
 	saveCustomSound,
 	getCustomSoundInfo,
 	deleteCustomSound,
+	type CustomSoundInfo,
 } from "../notifications/reminder-sound.ts";
 import {
 	requestDesktopNotificationPermission,
@@ -64,10 +65,7 @@ export function NotificationsSection({
 	const [newTime, setNewTime] = useState("12:00");
 	const [timeError, setTimeError] = useState<string | null>(null);
 	const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
-	const [customSound, setCustomSound] = useState<{ name: string | null; hasData: boolean }>({
-		name: null,
-		hasData: false,
-	});
+	const [customSound, setCustomSound] = useState<CustomSoundInfo | null>(null);
 	const [uploadError, setUploadError] = useState<string | null>(null);
 	const [insights, setInsights] = useState<StudyTrendInsights | null>(null);
 	const [testSent, setTestSent] = useState(false);
@@ -76,7 +74,7 @@ export function NotificationsSection({
 	// Load desktop permission & custom sound state
 	useEffect(() => {
 		setPermission(getDesktopNotificationPermission());
-		setCustomSound(getCustomSoundInfo());
+		void getCustomSoundInfo().then(setCustomSound);
 
 		// Fetch trend insights
 		const tz = new Date().getTimezoneOffset();
@@ -144,8 +142,8 @@ export function NotificationsSection({
 		}
 	};
 
-	const handleClearCustomSound = () => {
-		deleteCustomSound();
+	const handleClearCustomSound = async () => {
+		await deleteCustomSound();
 		setCustomSound({ name: null, hasData: false });
 		update({ soundPreset: "chime", customSoundName: "" });
 	};
@@ -431,9 +429,11 @@ export function NotificationsSection({
 							<div className="min-w-0 flex-1">
 								<span className="block font-ui text-xs font-medium text-foreground">Custom Sound File</span>
 								<span className="block truncate text-xs text-muted-foreground">
-									{customSound.hasData
-										? `Current: ${customSound.name || "Custom sound active"}`
-										: "No custom sound file uploaded yet"}
+									{!customSound
+										? "Checking for a saved sound"
+										: customSound.hasData
+											? `Current: ${customSound.name || "Custom sound active"}`
+											: "No custom sound file uploaded yet"}
 								</span>
 							</div>
 
@@ -441,7 +441,7 @@ export function NotificationsSection({
 								<input
 									ref={fileInputRef}
 									type="file"
-									accept="audio/*,.mp3,.wav,.ogg,.m4a"
+									accept="audio/*,.mp3,.wav,.ogg,.oga,.opus,.m4a,.aac,.flac,.webm"
 									onChange={handleFileUpload}
 									className="hidden"
 								/>
@@ -453,7 +453,7 @@ export function NotificationsSection({
 									<UploadIcon className="h-3 w-3" />
 									<span>Choose File...</span>
 								</button>
-								{customSound.hasData && (
+								{customSound?.hasData && (
 									<button
 										type="button"
 										onClick={handleClearCustomSound}
