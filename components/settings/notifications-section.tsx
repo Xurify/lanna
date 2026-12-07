@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { CapLabel } from "@/components/ui/cap-label";
+import { ClipTrimmer } from "./clip-trimmer.tsx";
 
 const SOUND_PRESET_LABELS: Record<NotificationSoundPreset, string> = {
 	chime: "Melodic Chime",
@@ -66,7 +67,7 @@ export function NotificationsSection({
 	const [timeError, setTimeError] = useState<string | null>(null);
 	const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
 	const [customSound, setCustomSound] = useState<CustomSoundInfo | null>(null);
-	const [uploadError, setUploadError] = useState<string | null>(null);
+	const [pendingFile, setPendingFile] = useState<File | null>(null);
 	const [insights, setInsights] = useState<StudyTrendInsights | null>(null);
 	const [testSent, setTestSent] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
@@ -125,21 +126,18 @@ export function NotificationsSection({
 		update({ times: current.times.filter((t) => t !== timeToRemove) });
 	};
 
-	const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		setUploadError(null);
+	const handleFileChosen = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];
-		if (!file) return;
+		e.target.value = "";
+		if (file) setPendingFile(file);
+	};
 
-		try {
-			const saved = await saveCustomSound(file);
-			setCustomSound({ name: saved.name, hasData: true });
-			update({ soundPreset: "custom", customSoundName: saved.name });
-			await playReminderSound("custom");
-		} catch (err) {
-			setUploadError(err instanceof Error ? err.message : "Failed to load audio file");
-		} finally {
-			if (fileInputRef.current) fileInputRef.current.value = "";
-		}
+	const handleSaveClip = async (clip: File) => {
+		const saved = await saveCustomSound(clip);
+		setCustomSound({ name: saved.name, hasData: true });
+		setPendingFile(null);
+		update({ soundPreset: "custom", customSoundName: saved.name });
+		await playReminderSound("custom");
 	};
 
 	const handleClearCustomSound = async () => {
@@ -425,46 +423,49 @@ export function NotificationsSection({
 
 				{current.soundPreset === "custom" && (
 					<div className="flex flex-col gap-2 rounded-lg bg-well p-4">
-						<div className="flex items-center justify-between gap-3">
-							<div className="min-w-0 flex-1">
-								<span className="block font-ui text-xs font-medium text-foreground">Custom Sound File</span>
-								<span className="block truncate text-xs text-muted-foreground">
-									{!customSound
-										? "Checking for a saved sound"
-										: customSound.hasData
-											? `Current: ${customSound.name || "Custom sound active"}`
-											: "No custom sound file uploaded yet"}
-								</span>
-							</div>
+						{pendingFile ? (
+							<ClipTrimmer file={pendingFile} onSave={handleSaveClip} onCancel={() => setPendingFile(null)} />
+						) : (
+							<div className="flex items-center justify-between gap-3">
+								<div className="min-w-0 flex-1">
+									<span className="block font-ui text-xs font-medium text-foreground">Custom Sound File</span>
+									<span className="block truncate text-xs text-muted-foreground">
+										{!customSound
+											? "Checking for a saved sound"
+											: customSound.hasData
+												? `Current: ${customSound.name || "Custom sound active"}`
+												: "No custom sound file uploaded yet"}
+									</span>
+								</div>
 
-							<div className="flex items-center gap-2">
-								<input
-									ref={fileInputRef}
-									type="file"
-									accept="audio/*,.mp3,.wav,.ogg,.oga,.opus,.m4a,.aac,.flac,.webm"
-									onChange={handleFileUpload}
-									className="hidden"
-								/>
-								<button
-									type="button"
-									onClick={() => fileInputRef.current?.click()}
-									className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-well transition-colors"
-								>
-									<UploadIcon className="h-3 w-3" />
-									<span>Choose File...</span>
-								</button>
-								{customSound?.hasData && (
+								<div className="flex items-center gap-2">
+									<input
+										ref={fileInputRef}
+										type="file"
+										accept="audio/*,.mp3,.wav,.ogg,.oga,.opus,.m4a,.aac,.flac,.webm"
+										onChange={handleFileChosen}
+										className="hidden"
+									/>
 									<button
 										type="button"
-										onClick={handleClearCustomSound}
-										className="rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors"
+										onClick={() => fileInputRef.current?.click()}
+										className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-well transition-colors"
 									>
-										Clear
+										<UploadIcon className="h-3 w-3" />
+										<span>Choose File...</span>
 									</button>
-								)}
+									{customSound?.hasData && (
+										<button
+											type="button"
+											onClick={handleClearCustomSound}
+											className="rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors"
+										>
+											Clear
+										</button>
+									)}
+								</div>
 							</div>
-						</div>
-						{uploadError && <p className="text-xs text-destructive">{uploadError}</p>}
+						)}
 					</div>
 				)}
 			</SettingsGroup>
