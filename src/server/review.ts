@@ -193,6 +193,7 @@ interface ReviewStatus {
 	};
 	settings: ReviewSettings;
 	next: ReviewPrompt | null;
+	upcomingSentences?: string[];
 	answered: AnsweredLine[];
 	knownRemovals: Array<{ slug: string; lemma: string; at: string }>;
 	leeches: Array<{ id: string; slug: string; lemma: string; gloss: string; lapses: number; wrongs: number }>;
@@ -515,6 +516,25 @@ export function reviewStatus(
 		if (dueAt > nowMs && dueAt < endOfDay) dueLater += 1;
 	}
 
+	const upcomingSentences: string[] = [];
+	if (next) {
+		const seenUpcoming = new Set<string>([next.id]);
+		for (const candidate of orderedDue) {
+			if (upcomingSentences.length >= 3) break;
+			if (seenUpcoming.has(candidate.id)) continue;
+			seenUpcoming.add(candidate.id);
+			upcomingSentences.push(candidate.sentence);
+		}
+		if (upcomingSentences.length < 3) {
+			for (const candidate of list) {
+				if (upcomingSentences.length >= 3) break;
+				if (candidate.suspended || candidate.state !== "new" || seenUpcoming.has(candidate.id)) continue;
+				seenUpcoming.add(candidate.id);
+				upcomingSentences.push(candidate.sentence);
+			}
+		}
+	}
+
 	const status: ReviewStatus = {
 		profile,
 		available: orderedLexicon().length > 0,
@@ -532,6 +552,7 @@ export function reviewStatus(
 		},
 		settings: finalMeta.settings,
 		next: next ? prompt(next, now, finalMeta.settings, finalCards, finalCardsGeneration) : null,
+		...(upcomingSentences.length > 0 ? { upcomingSentences } : {}),
 		answered: answeredToday.lines,
 		knownRemovals,
 		leeches: activeHardWords({ tz: tzOffset })
