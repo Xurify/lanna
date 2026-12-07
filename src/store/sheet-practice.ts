@@ -1,6 +1,6 @@
-import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
+import { appendJsonlText, readJsonFile, readJsonlFile, writeFileAtomic } from "./atomic-file.ts";
 import { isCheatsheetId } from "../core/cheatsheets.ts";
 import type { SheetPractice } from "../core/sheet-listen.ts";
 import type { ListenVerdict } from "../core/listen.ts";
@@ -34,35 +34,23 @@ const logFile = () => path.join(dir(), "log.jsonl");
 export const sheetPracticeStore = {
 	read(sheetId: string): SheetPractice {
 		if (!isCheatsheetId(sheetId)) return {};
-		try {
-			return JSON.parse(fs.readFileSync(fileFor(sheetId), "utf-8")) as SheetPractice;
-		} catch {
-			return {};
-		}
+		return readJsonFile<SheetPractice>(
+			fileFor(sheetId),
+			(value) => value as SheetPractice,
+			() => ({}),
+		);
 	},
 
 	write(sheetId: string, practice: SheetPractice): void {
 		if (!isCheatsheetId(sheetId)) return;
-		fs.mkdirSync(dir(), { recursive: true });
-		const tmp = `${fileFor(sheetId)}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(practice, null, "\t"), "utf-8");
-		fs.renameSync(tmp, fileFor(sheetId));
+		writeFileAtomic(fileFor(sheetId), JSON.stringify(practice, null, "\t"));
 	},
 
 	appendLog(line: SheetListenLogLine): void {
-		fs.mkdirSync(dir(), { recursive: true });
-		fs.appendFileSync(logFile(), `${JSON.stringify(line)}\n`, "utf-8");
+		appendJsonlText(logFile(), `${JSON.stringify(line)}\n`);
 	},
 
 	readLog(): SheetListenLogLine[] {
-		try {
-			return fs
-				.readFileSync(logFile(), "utf-8")
-				.split("\n")
-				.filter(Boolean)
-				.map((l) => JSON.parse(l) as SheetListenLogLine);
-		} catch {
-			return [];
-		}
+		return readJsonlFile<SheetListenLogLine>(logFile());
 	},
 };

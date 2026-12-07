@@ -18,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { AUTH_FILE } from "../../config.ts";
 import type { AuthStore } from "../core/ports.ts";
+import { writeFileAtomic } from "./atomic-file.ts";
 
 /** The flat string→string map, or {} for absent/corrupt/non-object. */
 function readMap(): Record<string, string> {
@@ -31,16 +32,9 @@ function readMap(): Record<string, string> {
 }
 
 /** Write the map atomically at mode 0600: a partial write must never
- *  leave a 0644 file (secrets) or a truncated JSON (looks like "no keys").
- *  tmp-in-same-dir + rename keeps the swap atomic; chmod BEFORE the
- *  rename so the mode never exists relaxed on the final path. */
+ *  leave a 0644 file (secrets) or a truncated JSON (looks like "no keys"). */
 function writeJson(file: string, map: Record<string, string>): void {
-	const dir = path.dirname(file);
-	fs.mkdirSync(dir, { recursive: true });
-	const tmp = path.join(dir, `.${path.basename(file)}.tmp-${process.pid}`);
-	fs.writeFileSync(tmp, `${JSON.stringify(map, null, "\t")}\n`, { mode: 0o600 });
-	fs.chmodSync(tmp, 0o600); // umask may have relaxed the create mode
-	fs.renameSync(tmp, file);
+	writeFileAtomic(file, `${JSON.stringify(map, null, "\t")}\n`, { mode: 0o600 });
 }
 
 function writeMap(map: Record<string, string>): void {
@@ -122,7 +116,6 @@ export const authKeyDisabled = {
 		if (names.has(name) === disabled) return;
 		if (disabled) names.add(name);
 		else names.delete(name);
-		fs.mkdirSync(path.dirname(DISABLED_FILE), { recursive: true });
-		fs.writeFileSync(DISABLED_FILE, `${JSON.stringify([...names].sort(), null, "\t")}\n`);
+		writeFileAtomic(DISABLED_FILE, `${JSON.stringify([...names].sort(), null, "\t")}\n`);
 	},
 };

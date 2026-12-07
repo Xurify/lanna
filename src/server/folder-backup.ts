@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import { isWithinDir } from "../core/path-safety.ts";
+import { writeFileAtomic } from "../store/atomic-file.ts";
 import { localFiles, type Bucket } from "./cloud-backup.ts";
 
 const NO_FOLDER = "No folder chosen yet. Choose one above first.";
@@ -70,11 +71,7 @@ export function folderBucket(folder: string | null): Bucket {
 			return localFiles(folder);
 		},
 		async put(file, data) {
-			const target = path.join(folder, file);
-			fs.mkdirSync(path.dirname(target), { recursive: true });
-			const tmp = `${target}.part`;
-			fs.writeFileSync(tmp, data);
-			fs.renameSync(tmp, target);
+			writeFileAtomic(path.join(folder, file), data);
 		},
 		async get(file) {
 			return fs.readFileSync(path.join(folder, file));

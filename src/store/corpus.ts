@@ -5,6 +5,7 @@ import { PATHS } from "../../config.ts";
 import type { FirstAnswer } from "../core/first-try.ts";
 import type { FormSlip } from "../core/form-slip.ts";
 import { processWide } from "../core/process-wide.ts";
+import { writeFileAtomic } from "./atomic-file.ts";
 import { DATA_READMES } from "./corpus-readme.ts";
 import {
 	appendJsonlCached,
@@ -149,10 +150,7 @@ export function storeAudioClip(input: {
 		createdAt: (input.now ?? new Date()).toISOString(),
 	};
 	const absolute = path.join(PATHS.audio, entry.file);
-	fs.mkdirSync(path.dirname(absolute), { recursive: true });
-	const tempPath = `${absolute}.${process.pid}.tmp`;
-	fs.writeFileSync(tempPath, input.data);
-	fs.renameSync(tempPath, absolute);
+	writeFileAtomic(absolute, input.data);
 	const indexFile = AUDIO_INDEX();
 	const generation = appendJsonlCached(indexFile, entry);
 	const cached = corpusCache.audioMap.get(indexFile);
@@ -465,7 +463,7 @@ export function ensureReadmes(force = false): void {
 			} catch {
 				// Absent README will be written below.
 			}
-			if (current !== text) fs.writeFileSync(file, text, "utf-8");
+			if (current !== text) writeFileAtomic(file, text);
 			corpusCache.readmesWritten.add(file);
 		} catch {
 			// Best-effort helper documentation.

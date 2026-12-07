@@ -6,6 +6,7 @@ import { isVideoId, type VideoIndexEntry, type VideoRecord, type WatchLogEntry }
 import type { PrepRecord } from "../core/watch-prep.ts";
 import type { SectionsRecord } from "../core/watch-sections.ts";
 import type { SentenceCheckEntry } from "../core/watch-sentences.ts";
+import { writeFileAtomic } from "./atomic-file.ts";
 import {
 	appendJsonlCached,
 	invalidateFileCache,
@@ -99,9 +100,7 @@ export const videoStore = {
 		}
 		if (filled) {
 			try {
-				const tempPath = `${indexFile}.${process.pid}.tmp`;
-				fs.writeFileSync(tempPath, `${[...seen.values()].map((entry) => JSON.stringify(entry)).join("\n")}\n`, "utf-8");
-				fs.renameSync(tempPath, indexFile);
+				writeFileAtomic(indexFile, `${[...seen.values()].map((entry) => JSON.stringify(entry)).join("\n")}\n`);
 				invalidateFileCache(indexFile);
 			} catch {
 				// Read-only data folder: return the resolved list for this call.
@@ -147,9 +146,7 @@ export const videoStore = {
 						return true;
 					}
 				});
-			const tempPath = `${indexFile}.${process.pid}.tmp`;
-			fs.writeFileSync(tempPath, kept.length ? `${kept.join("\n")}\n` : "", "utf-8");
-			fs.renameSync(tempPath, indexFile);
+			writeFileAtomic(indexFile, kept.length ? `${kept.join("\n")}\n` : "");
 			invalidateFileCache(indexFile);
 			listCache.delete(indexFile);
 		} catch {
@@ -168,8 +165,7 @@ export const videoStore = {
 	putCaptions(id: string, lang: string, ext: "json" | "xml" | "vtt", text: string): string {
 		if (!isVideoId(id)) throw new Error(`bad video id ${id}`);
 		const file = path.join(PATHS.media, "captions", `${id}.${lang.replace(/[^a-zA-Z-]/g, "")}.${ext}`);
-		fs.mkdirSync(path.dirname(file), { recursive: true });
-		fs.writeFileSync(file, text, "utf-8");
+		writeFileAtomic(file, text);
 		return file;
 	},
 	captions(id: string, lang: string): { ext: "json" | "xml" | "vtt"; text: string } | null {

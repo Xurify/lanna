@@ -7,6 +7,7 @@ import type { ChatRecord, ChatSettings, ChatSummary, TurnUsage } from "../core/c
 import { emit } from "../core/events.ts";
 import type { ChatStore } from "../core/ports.ts";
 import { processWide } from "../core/process-wide.ts";
+import { preserveCorrupt, readTextIfPresent, writeFileAtomic } from "./atomic-file.ts";
 import { sameStat, statFile, type FileStatSignature } from "./file-cache.ts";
 
 interface CachedChatSummary {
@@ -63,9 +64,9 @@ function createChat(title: string, kind?: "practice" | "chat"): ChatRecord {
 function writeChat(record: ChatRecord): void {
 	const file = chatFile(record.id);
 	const stamped: ChatRecord = { ...record, version: CURRENT_CHAT_VERSION };
-	fs.writeFileSync(file, JSON.stringify(stamped, null, "\t"), "utf-8");
+	const written = writeFileAtomic(file, JSON.stringify(stamped, null, "\t"));
 	const nextStat = statFile(file);
-	if (nextStat) {
+	if (nextStat && nextStat.ino === written.ino) {
 		summaryCache.set(file, { stat: nextStat, summary: projectSummary(stamped) });
 	} else {
 		summaryCache.delete(file);
@@ -74,10 +75,19 @@ function writeChat(record: ChatRecord): void {
 }
 
 function getChat(id: string): ChatRecord | null {
+	let file: string;
+	try {
+		file = chatFile(id);
+	} catch {
+		return null;
+	}
+	const text = readTextIfPresent(file);
+	if (text === null) return null;
 	let parsed: unknown;
 	try {
-		parsed = JSON.parse(fs.readFileSync(chatFile(id), "utf-8"));
+		parsed = JSON.parse(text);
 	} catch {
+		preserveCorrupt(file);
 		return null;
 	}
 	const version = (parsed as { version?: unknown }).version;

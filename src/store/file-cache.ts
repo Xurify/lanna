@@ -1,8 +1,16 @@
 import fs from "node:fs";
-import path from "node:path";
 import { processWide } from "../core/process-wide.ts";
+import {
+	appendJsonlText,
+	isMissingFileError,
+	preserveCorrupt,
+	readTextIfPresent,
+	retryWhileBusy,
+	writeFileAtomic,
+} from "./atomic-file.ts";
 
 export interface FileStatSignature {
+	ino: bigint;
 	mtimeNs: bigint;
 	ctimeNs: bigint;
 	size: bigint;
@@ -23,6 +31,7 @@ interface JsonlCacheEntry {
 }
 
 const PROBE_BYTES = 64;
+const NEWLINE = 0x0a;
 
 const state = processWide("store.fileCache", () => ({
 	nextGeneration: 1,
@@ -43,14 +52,26 @@ export function bumpGeneration(): number {
 export function statFile(filePath: string): FileStatSignature | null {
 	try {
 		const stats = fs.statSync(filePath, { bigint: true });
-		return { mtimeNs: stats.mtimeNs, ctimeNs: stats.ctimeNs, size: stats.size };
+		return signatureOf(stats);
 	} catch {
 		return null;
 	}
 }
 
+function signatureOf(stats: fs.BigIntStats): FileStatSignature {
+	return { ino: stats.ino, mtimeNs: stats.mtimeNs, ctimeNs: stats.ctimeNs, size: stats.size };
+}
+
+// Timestamps tick in coarse steps (about 16 ms on NTFS, one jiffy on Linux), so two same-size writes in
+// one tick share mtime, ctime and size. Every write here replaces the file by rename, which gives it a
+// new inode, so the inode tells those versions apart.
 export function sameStat(left: FileStatSignature, right: FileStatSignature): boolean {
-	return left.mtimeNs === right.mtimeNs && left.ctimeNs === right.ctimeNs && left.size === right.size;
+	return (
+		left.ino === right.ino &&
+		left.mtimeNs === right.mtimeNs &&
+		left.ctimeNs === right.ctimeNs &&
+		left.size === right.size
+	);
 }
 
 function readEdgeBytes(fileDescriptor: number, fileSize: number): { prefix: Buffer; tail: Buffer } {
@@ -77,7 +98,7 @@ function readEdgeBytesFromBuffer(content: Buffer): { prefix: Buffer; tail: Buffe
 }
 
 function parseJsonlChunk<T>(text: string, target: T[], parseLine?: (line: string) => T | undefined): void {
-	let start = 0;
+	let start = text.charCodeAt(0) === 0xfeff ? 1 : 0;
 	const length = text.length;
 	while (start < length) {
 		let end = text.indexOf("\n", start);
@@ -108,26 +129,26 @@ export function readJsonCached<T>(
 	if (cached && sameStat(cached.stat, currentStat)) {
 		return { value: cached.value as T, generation: cached.generation, exists: true };
 	}
+	state.json.delete(filePath);
+	const raw = readTextIfPresent(filePath);
+	if (raw === null) return { value: fallback(), generation: 0, exists: false };
+	let parsed: T;
 	try {
-		const raw = fs.readFileSync(filePath, "utf-8");
-		const parsed = parse(raw);
-		const generation = bumpGeneration();
-		state.json.set(filePath, { stat: currentStat, generation, value: parsed });
-		return { value: parsed, generation, exists: true };
+		parsed = parse(raw);
 	} catch {
-		state.json.delete(filePath);
+		preserveCorrupt(filePath);
 		return { value: fallback(), generation: 0, exists: false };
 	}
+	const generation = bumpGeneration();
+	state.json.set(filePath, { stat: currentStat, generation, value: parsed });
+	return { value: parsed, generation, exists: true };
 }
 
 export function writeJsonAtomicCached<T>(filePath: string, serialized: string, cachedValue?: T): number {
-	fs.mkdirSync(path.dirname(filePath), { recursive: true });
-	const tempPath = `${filePath}.${process.pid}.tmp`;
-	fs.writeFileSync(tempPath, serialized, "utf-8");
-	fs.renameSync(tempPath, filePath);
+	const written = writeFileAtomic(filePath, serialized);
 	const nextStat = statFile(filePath);
 	const generation = bumpGeneration();
-	if (nextStat && cachedValue !== undefined) {
+	if (nextStat && cachedValue !== undefined && nextStat.ino === written.ino) {
 		state.json.set(filePath, { stat: nextStat, generation, value: cachedValue });
 	} else {
 		state.json.delete(filePath);
@@ -150,7 +171,13 @@ export function readJsonlCached<T>(
 	}
 
 	const currentSize = Number(currentStat.size);
-	if (cached && currentStat.size > cached.stat.size && cached.stat.size > 0n) {
+	if (
+		cached &&
+		cached.stat.ino === currentStat.ino &&
+		currentStat.size > cached.stat.size &&
+		cached.stat.size > 0n &&
+		cached.tail[cached.tail.length - 1] === NEWLINE
+	) {
 		const previousSize = Number(cached.stat.size);
 		const fileDescriptor = fs.openSync(filePath, "r");
 		try {
@@ -180,48 +207,57 @@ export function readJsonlCached<T>(
 		}
 	}
 
+	let rawBuffer: Buffer;
 	try {
-		const rawBuffer = fs.readFileSync(filePath);
-		const entries: T[] = [];
-		parseJsonlChunk(rawBuffer.toString("utf-8"), entries, parseLine);
-		const edges = readEdgeBytesFromBuffer(rawBuffer);
-		const generation = bumpGeneration();
-		state.jsonl.set(filePath, {
-			stat: currentStat,
-			generation,
-			prefix: edges.prefix,
-			tail: edges.tail,
-			entries,
-		});
-		return { entries, generation, exists: true };
-	} catch {
+		rawBuffer = retryWhileBusy(() => fs.readFileSync(filePath));
+	} catch (error) {
 		state.jsonl.delete(filePath);
-		return { entries: [], generation: 0, exists: false };
+		if (isMissingFileError(error)) return { entries: [], generation: 0, exists: false };
+		throw error;
 	}
+	const entries: T[] = [];
+	parseJsonlChunk(rawBuffer.toString("utf-8"), entries, parseLine);
+	const edges = readEdgeBytesFromBuffer(rawBuffer);
+	const generation = bumpGeneration();
+	state.jsonl.set(filePath, {
+		stat: currentStat,
+		generation,
+		prefix: edges.prefix,
+		tail: edges.tail,
+		entries,
+	});
+	return { entries, generation, exists: true };
 }
 
 export function appendJsonlCached<T>(
 	filePath: string,
 	entry: T,
-	serializedLine = `${JSON.stringify(entry)}\n`,
+	serializedLine = `${JSON.stringify(entry)}
+`,
 ): number {
-	fs.mkdirSync(path.dirname(filePath), { recursive: true });
 	const beforeStat = statFile(filePath);
 	const cached = state.jsonl.get(filePath);
-	const lineBuffer = Buffer.from(serializedLine, "utf-8");
-	fs.appendFileSync(filePath, lineBuffer);
+	const { before, written } = appendJsonlText(filePath, serializedLine);
 	const afterStat = statFile(filePath);
 	const generation = bumpGeneration();
 
-	if (afterStat && cached && beforeStat && sameStat(cached.stat, beforeStat)) {
+	const onlyThisAppend =
+		afterStat &&
+		cached &&
+		beforeStat &&
+		sameStat(cached.stat, beforeStat) &&
+		BigInt(before) === beforeStat.size &&
+		afterStat.ino === beforeStat.ino &&
+		afterStat.size === beforeStat.size + BigInt(written.length);
+	if (onlyThisAppend) {
 		cached.entries.push(entry);
 		cached.stat = afterStat;
 		cached.generation = generation;
 		if (cached.prefix.length < PROBE_BYTES) {
-			const combinedPrefix = Buffer.concat([cached.prefix, lineBuffer]);
+			const combinedPrefix = Buffer.concat([cached.prefix, written]);
 			cached.prefix = combinedPrefix.subarray(0, Math.min(PROBE_BYTES, combinedPrefix.length));
 		}
-		const combinedTail = Buffer.concat([cached.tail, lineBuffer]);
+		const combinedTail = Buffer.concat([cached.tail, written]);
 		cached.tail = combinedTail.subarray(Math.max(0, combinedTail.length - PROBE_BYTES));
 		return generation;
 	}
