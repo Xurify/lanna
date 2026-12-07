@@ -64,7 +64,7 @@ export function RescueDrill({ moves, lang }: { moves: LiveRescueMove[]; lang?: s
 				</h2>
 				{!open && (
 					<button type="button" className={cn(SECONDARY, SMALL)} onClick={restart} data-testid="rescue-drill-start">
-						Practise {moves.length} phrases
+						Practice {moves.length} phrases
 					</button>
 				)}
 			</div>
