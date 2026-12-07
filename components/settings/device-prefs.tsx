@@ -15,7 +15,6 @@ import { SettingsRow, SettingsSegmented, Toggle } from "./controls.tsx";
 import { ProviderIcon } from "./provider-icons.tsx";
 
 import { useWordTranslationMode, type WordTranslationMode } from "./word-translation-mode.ts";
-export { useWordTranslationMode, type WordTranslationMode };
 
 /** Whether lookups go to DeepL: its key is stored and switched on. Re-read whenever a key is saved, deleted or switched. */
 function useDeeplActive(): boolean {

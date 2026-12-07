@@ -17,7 +17,7 @@ export interface PlanStep {
 	done: boolean;
 }
 
-export interface PlanGroup {
+interface PlanGroup {
 	lang: DayLanguage;
 	steps: PlanStep[];
 }

@@ -39,13 +39,13 @@ const SINGLE_LINK = /^https?:\/\/\S+$/i;
 // Zero-width space, non-joiner, joiner, byte order mark and soft hyphen: mail clients and web pages put them inside words.
 const INVISIBLE_CHARACTERS = /[​-‍﻿­]/g;
 
-export interface FetchedPage {
+interface FetchedPage {
 	html: string;
 	contentType: string;
 	finalUrl: string;
 }
 
-export type FetchPage = (url: string) => Promise<FetchedPage>;
+type FetchPage = (url: string) => Promise<FetchedPage>;
 
 const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
 
@@ -177,14 +177,14 @@ function restored(source: ReadingSource): ReadingSource {
 	return readingSourceStore.get(source.id)!;
 }
 
-export interface AddSourceInput {
+interface AddSourceInput {
 	url?: string;
 	text?: string;
 	title?: string;
 	difficulty?: ReadingDifficulty;
 }
 
-export async function addSource(
+async function addSource(
 	input: AddSourceInput,
 	opts: { now?: Date; fetchPage?: FetchPage } = {},
 ): Promise<ReadingSource> {
@@ -252,7 +252,7 @@ export async function importReading(
 
 const LINKS_READ_AT_ONCE = 3;
 
-export interface LinksImport {
+interface LinksImport {
 	added: string[];
 	failed: Array<{ url: string; message: string }>;
 	firstParts: Promise<void>;

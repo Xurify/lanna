@@ -7,7 +7,7 @@ function parseSettings(raw: string): UserSettings | null {
 	return sanitizeUserSettings(JSON.parse(raw));
 }
 
-export function readSettingsSnapshot(): { settings: Readonly<UserSettings> | null; generation: number } {
+function readSettingsSnapshot(): { settings: Readonly<UserSettings> | null; generation: number } {
 	const result = readJsonCached<UserSettings | null>(SETTINGS_FILE, parseSettings, () => null);
 	return { settings: result.value, generation: result.generation };
 }

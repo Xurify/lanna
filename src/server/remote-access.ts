@@ -68,7 +68,7 @@ const PROXY_HEADERS = [
 ];
 
 export const PROXY_SECRET_HEADER = "x-lanna-proxy-secret";
-export const PROXY_SECRET_MIN_LENGTH = 32;
+const PROXY_SECRET_MIN_LENGTH = 32;
 
 export type PublicMode = { host: string; secretConfigured: boolean; secretOk: boolean };
 

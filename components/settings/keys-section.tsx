@@ -33,7 +33,7 @@ function TOOL_KEY_GROUP(id: string): "Speech" | "Dictation" | "Translation" | "W
 }
 
 import { classifyKeys, type ProviderKeyInfo } from "./classify-keys.ts";
-export { classifyKeys, type ProviderKeyInfo };
+export { type ProviderKeyInfo };
 
 interface KeysResponse {
 	keys: AuthKeyStatus[];

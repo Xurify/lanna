@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { Type, type Static } from "typebox";
+import { Type } from "typebox";
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { PdfResult, ResearchResult } from "../../core/contracts/jobs.ts";
@@ -39,9 +39,6 @@ export const pdfInputSchema = Type.Object({
 			"What you need from the document: the content, explanation or answer to extract. The reader sees nothing else of the conversation.",
 	}),
 });
-
-export type ResearchInput = Static<typeof researchInputSchema>;
-export type PdfInput = Static<typeof pdfInputSchema>;
 
 const RESEARCH_DESCRIPTION =
 	"Look something up on the web: a fact you are not certain about, current data, or a niche detail. A researcher searches, reads " +

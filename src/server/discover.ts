@@ -24,7 +24,6 @@ import { createHash } from "node:crypto";
 import { activeProfile } from "../../config.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
-import type { Usage } from "@earendil-works/pi-ai";
 import {
 	agoToIso,
 	channelImage,
@@ -65,16 +64,10 @@ import { videoStore } from "../store/videos.ts";
 import { activeLanguage } from "./active-language.ts";
 import { knownWords, type KnownWords } from "./reading.ts";
 import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
-import {
-	extractJsonAfter,
-	fetchTrack,
-	fetchVideoMeta,
-	measurePlainLines,
-	pickTrack,
-	prepareStage,
-	prepareVideo,
-	watchState,
-} from "./watch.ts";
+import { prepareStage, prepareVideo, watchState } from "./watch.ts";
+import { extractJsonAfter, fetchTrack, fetchVideoMeta, pickTrack } from "./watch-captions.ts";
+import { measurePlainLines } from "./watch-gloss.ts";
+import { usageStep } from "./usage-step.ts";
 
 const UA =
 	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
@@ -433,7 +426,7 @@ async function fillAvatarsNow(signal?: AbortSignal): Promise<void> {
 	}
 }
 
-export function listCreators(): Creator[] {
+function listCreators(): Creator[] {
 	return discoverStore.creators().creators;
 }
 
@@ -621,17 +614,6 @@ function hashOf(parts: readonly string[]): string {
 	return createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 16);
 }
 
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
 /** The interests the searches are written from: the history and
  *  recommendations (titles and channels), the subscriptions, the creators. */
 function interestLines(yt: YouTubeSignals, creators: readonly Creator[]): string[] {
@@ -669,7 +651,7 @@ async function interestSearches(
 		systemPrompt: searchSystem(),
 		prompt,
 		maxTurns: 1,
-		onUsage: (u) => usage.steps.push(stepOf(u)),
+		onUsage: (u) => usage.steps.push(usageStep(u)),
 	});
 	let queries: string[] = [];
 	try {
@@ -1021,7 +1003,7 @@ function excluded(dismissed: ReadonlySet<string> = discoverStore.dismissed()): S
 	return out;
 }
 
-export function picks(now = new Date()): PickedVideo[] {
+function picks(now = new Date()): PickedVideo[] {
 	return rankPicks(Object.values(discoverStore.scansSnapshot()), { exclude: excluded(), now });
 }
 

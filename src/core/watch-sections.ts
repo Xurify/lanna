@@ -220,3 +220,19 @@ export interface GapResult {
 	/** Right only after the cue, or "I don't know". */
 	assisted: boolean;
 }
+
+const GAP_VERDICTS = new Set(["exact", "accents", "wrong"]);
+
+/** The finished gaps a client posted, at most 50, malformed ones dropped. */
+export function gapResultsFrom(raw: unknown): GapResult[] {
+	if (!Array.isArray(raw)) return [];
+	return raw
+		.slice(0, 50)
+		.filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
+		.filter((r) => typeof r.id === "string" && GAP_VERDICTS.has(String(r.verdict)))
+		.map((r) => ({
+			id: r.id as string,
+			verdict: r.verdict as GapResult["verdict"],
+			assisted: r.assisted === true,
+		}));
+}

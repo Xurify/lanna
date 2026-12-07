@@ -41,7 +41,7 @@ export function ttsVoice(value: string | null | undefined): string {
 	return value && VOICE_ID.test(value) ? value : "female";
 }
 
-export interface TtsClip {
+interface TtsClip {
 	file: string;
 	contentType: string;
 	tier: TtsTier | "cache" | "wiki";

@@ -5,7 +5,7 @@ import { emptyRealtimeTokens, type RealtimeTokens } from "@/src/core";
 import { soundOn, subscribeSound, volume } from "@/components/lesson/sound";
 import { stopSpeaking } from "@/components/speech";
 
-export interface TransportCallbacks {
+interface TransportCallbacks {
 	onLearnerStart(): void;
 	onLearnerEnd(): void;
 	onLearnerText(text: string): void;

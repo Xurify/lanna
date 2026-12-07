@@ -35,7 +35,7 @@ function writeOwn(topics: string[]): void {
 	}
 }
 
-export interface SelfTalkDeckProps {
+interface SelfTalkDeckProps {
 	selected: string;
 	onSelect: (id: string) => void;
 	onStart: () => void;

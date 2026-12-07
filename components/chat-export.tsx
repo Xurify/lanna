@@ -27,7 +27,7 @@ function ClozemasterIcon({ className }: { className?: string }) {
 	);
 }
 
-export interface ChatExportMenuProps {
+interface ChatExportMenuProps {
 	chatId: string;
 	title: string;
 	messages: readonly LannaViewMessage[];

@@ -1,10 +1,9 @@
 import { foldDiacritics } from "./language.ts";
 import { rng, shuffle } from "./lesson.ts";
-import type { FlowSummary } from "./speech-flow.ts";
 
 export type FreestyleStageId = "build" | "steady" | "flow" | "improv";
 
-export interface FreestyleStageConfig {
+interface FreestyleStageConfig {
 	id: FreestyleStageId;
 	order: number;
 	label: string;
@@ -166,27 +165,16 @@ export interface FreestylePlan {
 	recentRuns: number;
 }
 
-export interface FreestyleTargetMatch {
+interface FreestyleTargetMatch {
 	hit: FreestyleBarTarget[];
 	missed: FreestyleBarTarget[];
-}
-
-export interface FreestyleRunSummary {
-	xp: number;
-	wpm: number;
-	activeSec: number;
-	flow: FlowSummary;
-	hitSlugs: string[];
-	missedSlugs: string[];
-	debrief: SpeechDebrief;
-	recommendedStage: FreestyleStageId;
 }
 
 export function stageConfig(stage: string | undefined): FreestyleStageConfig {
 	return FREESTYLE_STAGES.find((entry) => entry.id === stage) ?? FREESTYLE_STAGES[1]!;
 }
 
-export function nextStageId(stage: FreestyleStageId): FreestyleStageId | null {
+function nextStageId(stage: FreestyleStageId): FreestyleStageId | null {
 	const current = stageConfig(stage);
 	return FREESTYLE_STAGES.find((entry) => entry.order === current.order + 1)?.id ?? null;
 }
@@ -232,7 +220,7 @@ function sameRoot(first: string, second: string): boolean {
 	return sharedPrefix >= 3 && left.slice(0, sharedPrefix) === right.slice(0, sharedPrefix);
 }
 
-export interface BuildDeckOptions {
+interface BuildDeckOptions {
 	bars: number;
 	rhymePairs: boolean;
 	tag?: string;

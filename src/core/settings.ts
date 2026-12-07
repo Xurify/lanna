@@ -133,7 +133,7 @@ export function isModelsRefusal(error: string | undefined): boolean {
  * `error` line. `provider` names whose key is gone; `slots` names the
  * slot tier(s) the refused action resolves to that provider. */
 export const PROVIDER_KEY_MISSING_CODE = "provider_key_missing" as const;
-export interface ProviderKeyMissing {
+interface ProviderKeyMissing {
 	/** Human-readable — safe to render as-is. */
 	error: string;
 	/** The machine discriminator the client switches on. */

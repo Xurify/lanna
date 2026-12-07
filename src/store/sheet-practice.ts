@@ -17,7 +17,7 @@ export interface SheetListenLogRep {
 	heardMs?: number;
 }
 
-export interface SheetListenLogLine {
+interface SheetListenLogLine {
 	at: string;
 	day: string;
 	sheet: string;

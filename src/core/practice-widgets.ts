@@ -5,19 +5,19 @@ export function isPracticeWidget(language: string): language is PracticeWidget {
 	return (PRACTICE_WIDGETS as readonly string[]).includes(language);
 }
 
-export interface QuizRow {
+interface QuizRow {
 	sentence: string;
 	options: string[];
 	answer: number;
 	full: string;
 }
 
-export interface OrderRow {
+interface OrderRow {
 	words: string[];
 	meaning: string;
 }
 
-export interface MatchRow {
+interface MatchRow {
 	left: string;
 	right: string;
 }
@@ -54,14 +54,14 @@ export function parseQuizRows(source: string): QuizRow[] | null {
 	});
 }
 
-export function parseOrderRows(source: string): OrderRow[] | null {
+function parseOrderRows(source: string): OrderRow[] | null {
 	return allOrNothing(rowsOf(source), (r) => {
 		const { words, meaning } = r;
 		return isTextList(words) && isText(meaning) ? { words, meaning } : null;
 	});
 }
 
-export function parseMatchRows(source: string): MatchRow[] | null {
+function parseMatchRows(source: string): MatchRow[] | null {
 	return allOrNothing(rowsOf(source), (r) => {
 		const { left, right } = r;
 		return isText(left) && isText(right) ? { left, right } : null;
@@ -75,7 +75,7 @@ function listed(items: readonly string[]): string {
 const isIndex = (v: unknown, size: number): v is number =>
 	Number.isInteger(v) && (v as number) >= 0 && (v as number) < size;
 
-export function quizReport(rows: readonly QuizRow[], picks: unknown): string | null {
+function quizReport(rows: readonly QuizRow[], picks: unknown): string | null {
 	if (!Array.isArray(picks) || picks.length !== rows.length) return null;
 	if (!picks.every((p, i) => isIndex(p, rows[i]!.options.length))) return null;
 	const misses = rows.flatMap((row, i) =>
@@ -85,7 +85,7 @@ export function quizReport(rows: readonly QuizRow[], picks: unknown): string | n
 	return `I did the drill: ${rows.length - misses.length} of ${rows.length} right. I picked ${listed(misses)}. Why?`;
 }
 
-export function orderReport(rows: readonly OrderRow[], answers: unknown): string | null {
+function orderReport(rows: readonly OrderRow[], answers: unknown): string | null {
 	if (!Array.isArray(answers) || answers.length !== rows.length || !answers.every((a) => typeof a === "string"))
 		return null;
 	const misses = rows.flatMap((row, i) => {
@@ -96,7 +96,7 @@ export function orderReport(rows: readonly OrderRow[], answers: unknown): string
 	return `I did the word-order drill: ${rows.length - misses.length} of ${rows.length} right. I wrote ${listed(misses)}. Why?`;
 }
 
-export function matchReport(rows: readonly MatchRow[], slips: unknown): string | null {
+function matchReport(rows: readonly MatchRow[], slips: unknown): string | null {
 	if (!Array.isArray(slips)) return null;
 	const pairs: [number, number][] = [];
 	for (const slip of slips) {
@@ -114,7 +114,7 @@ export function matchReport(rows: readonly MatchRow[], slips: unknown): string |
 	return `I matched the pairs: ${rows.length - slipped.length} of ${rows.length} first try. I paired ${listed(misses)}. Why?`;
 }
 
-export type DrillChecker = (sentence: string) => string | null;
+type DrillChecker = (sentence: string) => string | null;
 
 export interface VettedDrill {
 	source: string;

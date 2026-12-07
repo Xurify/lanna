@@ -6,7 +6,7 @@ import { YouTubeSection, type Discover } from "../components/watch/discover.tsx"
 import { resolveShelfTab, tabFromSearch } from "../components/watch/shelf-tab.ts";
 import { wireDiscoverSync } from "../components/watch/use-discover.ts";
 import { createNotifyHub } from "../components/server-events.tsx";
-import { TranslationBanner } from "../components/watch/watch-player.tsx";
+import { TranslationBanner } from "../components/watch/watch-preview.tsx";
 import type { DiscoverStateView, VideoRecord } from "../src/core";
 
 function makeDiscover(overrides: Partial<DiscoverStateView> = {}): Discover {

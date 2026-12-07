@@ -679,6 +679,7 @@ export async function runWatchPipelineEval(): Promise<WatchEvalReport> {
 		const watchCore = await import("../src/core/watch.ts");
 		const discoverCore = await import("../src/core/discover.ts");
 		const watchServer = await import("../src/server/watch.ts");
+		const watchGloss = await import("../src/server/watch-gloss.ts");
 		const discoverServer = await import("../src/server/discover.ts");
 		const { loadLexicon } = await import("../src/agent/lexicon.ts");
 		const { knownWords } = await import("../src/server/reading.ts");
@@ -717,7 +718,7 @@ export async function runWatchPipelineEval(): Promise<WatchEvalReport> {
 
 		// Warmup
 		watchCore.segmentCues(longCues);
-		watchServer.glossSegments(segmentedLines, translations, lexicon, known);
+		watchGloss.glossSegments(segmentedLines, translations, lexicon, known);
 
 		const segmentSamples: number[] = [];
 		for (let runIndex = 0; runIndex < 25; runIndex += 1) {
@@ -729,7 +730,7 @@ export async function runWatchPipelineEval(): Promise<WatchEvalReport> {
 		const glossCoverageSamples: number[] = [];
 		for (let runIndex = 0; runIndex < 25; runIndex += 1) {
 			const started = performance.now();
-			const segments = watchServer.glossSegments(segmentedLines, translations, lexicon, known);
+			const segments = watchGloss.glossSegments(segmentedLines, translations, lexicon, known);
 			watchCore.videoCoverage(segments);
 			watchCore.videoExpected(segments);
 			watchCore.pickPreTeach(segments);

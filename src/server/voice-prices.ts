@@ -3,7 +3,7 @@ import type { VoiceUsageEntry } from "../core/voice-usage.ts";
 /** The day every rate below was read off its provider's page. */
 export const VOICE_RATES_AS_OF = "2026-12-07";
 
-export const VOICE_RATES = {
+const VOICE_RATES = {
 	// https://phonic.ai/pricing: Starter plan, no monthly minimum (Pro is $0.065 with a $200 monthly minimum).
 	phonicPerMinute: 0.07,
 	// https://developers.openai.com/api/docs/models/gpt-realtime-2.1: USD per 1M tokens.

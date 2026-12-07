@@ -1,11 +1,7 @@
-import type { Usage } from "@earendil-works/pi-ai";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
-import { addMinutes } from "../core/active-time.ts";
-import { repXp } from "../core/lesson.ts";
 import { knownCoverage, type StoryUsage } from "../core/reading.ts";
-import { dayKey } from "../core/review.ts";
 import { captionLanguageName } from "../core/language.ts";
 import { foreignCaptions, videoCoverage, type VideoRecord } from "../core/watch.ts";
 import {
@@ -25,33 +21,16 @@ import {
 	type PrepRecord,
 	type PrepSentence,
 } from "../core/watch-prep.ts";
-import { missedWatchReps } from "../core/watch-reps.ts";
 import type { GapResult } from "../core/watch-sections.ts";
-import { progressStore } from "../store/progress.ts";
-import { targetLadderStore } from "../store/target-ladders.ts";
+import { settleGapReps, type GapOutcome } from "./watch-sections.ts";
 import { videoStore } from "../store/videos.ts";
-import { watchRepStore } from "../store/watch-reps.ts";
 import { activeLanguage } from "./active-language.ts";
-import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { glossSentence, knownWords, storyNames, type KnownWords } from "./reading.ts";
 import { storyEngine } from "./story-engine-sync.ts";
 import { rethrowModelError } from "./model-error.ts";
-import { enqueueWords } from "./review.ts";
-import { completeLadderRung } from "./target-ladder.ts";
-import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
-import { coverageKind } from "../core/watch.ts";
-import { glossSegments, renderInLanguage } from "./watch.ts";
-
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
+import { glossSegments } from "./watch-gloss.ts";
+import { renderInLanguage } from "./watch-translate.ts";
+import { usageStep } from "./usage-step.ts";
 
 function videoFor(id: string) {
 	const video = videoStore.get(id);
@@ -150,7 +129,7 @@ export async function makePrep(id: string, opts: PrepOptions = {}): Promise<Prep
 			systemPrompt: system,
 			prompt,
 			maxTurns: 1,
-			onUsage: (u) => usage.steps.push(stepOf(u)),
+			onUsage: (u) => usage.steps.push(usageStep(u)),
 		}).catch(rethrowModelError(resolved.model));
 		return text;
 	};
@@ -232,17 +211,6 @@ function firstObject(text: string): string {
 	return text.slice(start, end + 1);
 }
 
-interface PrepOutcome {
-	xp: number;
-	right: number;
-	total: number;
-	/** Words put into the Review deck. */
-	queued: string[];
-	/** Lines that will come back in Listen. */
-	lines: number;
-	summary: ProgressSummary;
-}
-
 /** The keys typed into their lines: XP per gap (a typed rep; half when
  *  accents only or helped), the day's reps and minutes, missed words to
  *  Review, missed lines to the Watch lines in Listen (as for a watching: not
@@ -251,62 +219,24 @@ interface PrepOutcome {
 export function recordPrep(
 	input: { videoId: string; results: readonly GapResult[]; activeMs?: number; tz?: number },
 	now = new Date(),
-): PrepOutcome {
+): GapOutcome {
 	const video = videoFor(input.videoId);
 	const kept = videoStore.prep(input.videoId);
 	if (!kept) throw new Error("No briefing for this video. Get ready first.");
-	const reps = new Map(prepReps(video, kept.keys, kept.lines ?? video.segments).map((r) => [r.id, r]));
-	const seen = new Set<string>();
-	const results = input.results.filter((r) => reps.has(r.id) && !seen.has(r.id) && seen.add(r.id));
-	let combo = 0;
-	let xp = 0;
-	for (const r of results) {
-		const clean = r.verdict === "exact" && !r.assisted;
-		combo = clean ? combo + 1 : 0;
-		xp += repXp("type", r.verdict, combo, r.assisted);
-	}
-	const missed = results.filter((r) => r.verdict === "wrong" || r.assisted).map((r) => reps.get(r.id)!);
-	const slugs = [...new Set(missed.map((r) => r.slug).filter((s): s is string => !!s))];
-	const queued = slugs.length ? enqueueWords(slugs, now) : [];
-	const day = dayKey(now, input.tz);
-	const toListen = !isForeign(video) && video.source.kind !== "auto-captions";
-	const lines = toListen
-		? watchRepStore.addNew(
-				missedWatchReps(
-					video,
-					[...new Set(missed.map((r) => r.at))].map((i) => ({ i, got: "no" as const })),
-					day,
-				),
-			).length
-		: 0;
-	const p = progressStore.read();
-	const d = (p.days[day] ??= { xp: 0, lessons: 0, reps: 0, reviews: 0 });
-	d.xp += xp;
-	d.reps += results.length;
-	if (input.activeMs !== undefined) addMinutes(d, "watch", Math.max(0, input.activeMs));
-	p.xp += xp;
-	progressStore.write(p);
-	const right = results.filter((r) => r.verdict !== "wrong" && !r.assisted).length;
-	videoStore.putPrep({ ...kept, done: { at: now.toISOString(), right, total: results.length, xp } });
-	const existingLadder = targetLadderStore.get("watch", input.videoId);
-	const kind = coverageKind({
-		lang: video.lang,
-		trackLang: video.source.trackLang,
-		estimated: video.coverageEstimated,
+	const outcome = settleGapReps(
+		video,
+		prepReps(video, kept.keys, kept.lines ?? video.segments),
+		input,
+		{
+			toListen: !isForeign(video) && video.source.kind !== "auto-captions",
+			rungDay: (existing) => (existing?.completedDays[1] ? 2 : 1),
+			rungNote: (right, total) => `${right}/${total} Get ready keys right`,
+		},
+		now,
+	);
+	videoStore.putPrep({
+		...kept,
+		done: { at: now.toISOString(), right: outcome.right, total: outcome.total, xp: outcome.xp },
 	});
-	if (existingLadder || (kind !== "none" && video.coverage < LADDER_COVERAGE_FLOOR)) {
-		const rungDay = existingLadder?.completedDays[1] ? 2 : 1;
-		completeLadderRung(
-			{
-				kind: "watch",
-				targetId: input.videoId,
-				day: rungDay,
-				note: `${right}/${results.length} Get ready keys right`,
-				missedWords: missed.map((rep) => rep.lemma).filter((lemma): lemma is string => Boolean(lemma)),
-				tz: input.tz,
-			},
-			now,
-		);
-	}
-	return { xp, right, total: results.length, queued, lines, summary: progressSummary(input.tz, now) };
+	return outcome;
 }

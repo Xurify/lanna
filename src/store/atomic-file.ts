@@ -43,7 +43,7 @@ export function retryWhileBusy<T>(operation: () => T): T {
 }
 
 /** Unique per write, also across worker threads, which share one process.pid. */
-export function tempPathFor(file: string): string {
+function tempPathFor(file: string): string {
 	state.tempCounter += 1;
 	return `${file}.${process.pid}.${state.tempCounter}.${randomBytes(4).toString("hex")}.tmp`;
 }
@@ -52,7 +52,7 @@ export function isTempFileName(name: string): boolean {
 	return /\.\d+\.\d+\.[0-9a-f]{8}\.tmp$/.test(name) || /\.\d+\.tmp$/.test(name) || /\.tmp-\d+$/.test(name);
 }
 
-export interface AtomicWriteOptions {
+interface AtomicWriteOptions {
 	mode?: number;
 }
 
@@ -134,7 +134,7 @@ export function appendJsonlText(file: string, lines: string): { before: number; 
 	}
 }
 
-export function stripBom(text: string): string {
+function stripBom(text: string): string {
 	return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 }
 

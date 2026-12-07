@@ -6,7 +6,7 @@ import { PATHS } from "../../config.ts";
 /** Next buffers at most this much of a request (next.config.ts proxyClientMaxBodySize). */
 export const LEARNER_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
-export interface SavedLearnerImage {
+interface SavedLearnerImage {
 	path: string;
 	name: string;
 	mimeType: string;

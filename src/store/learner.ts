@@ -22,11 +22,6 @@ export function readLearnerFieldsSnapshot(): { fields: Readonly<LearnerFields> |
 	return { fields: result.value, generation: result.generation };
 }
 
-export function readLearnerFields(): LearnerFields | null {
-	const cached = readLearnerFieldsSnapshot().fields;
-	return cached ? structuredClone(cached) : null;
-}
-
 export function writeLearnerFields(fields: LearnerFields): void {
 	const serialized = JSON.stringify(fields);
 	const kept = readLearnerFieldsSnapshot().fields;

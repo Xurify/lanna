@@ -73,7 +73,7 @@ export interface JobUsage {
 /** The per-model-call usage shape we fold into JobUsage — the SDK's
  * LanguageModelUsage narrowed structurally (no runtime "ai" import: any
  * object with these fields folds, including the real thing and test fakes). */
-export interface UsageStepLike {
+interface UsageStepLike {
 	inputTokens?: number | undefined;
 	inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number; cacheWrite1hTokens?: number } | undefined;
 	outputTokens?: number | undefined;
@@ -134,63 +134,6 @@ export function accumulateJobUsage(total: JobUsage | undefined, model: string, s
 		...(!total || total.calls ? { calls: [...(total?.calls ?? []), call] } : {}),
 		lastStep: call,
 	};
-}
-
-/**
- * THE ASYNC PROTOCOL — "ack now, steer later" (the pi sub-agents model,
- * vision §2.5):
- *
- *  1. Job tools (research / visual / pdf) are SERVER-EXECUTED. The model
- *     calls one MID-TURN; execute creates the job record, fires the
- *     background runner, and resolves IMMEDIATELY with an acknowledgement
- *     ("dispatched — continue your turn"). The teacher's turn does NOT end
- *     at the call: it keeps teaching, may dispatch other independent jobs
- *     (full parallelism), and ends whenever it ends. The tool part's output
- *     is the ack, forever.
- *
- *  2. The background runner (src/agent/subagents/runner.ts) runs the kind's
- *     sub-agent loop — isolated context, modelFor(role), the
- *     verify-never-one-shot doctrine (looked-at SVGs,
- *     sourced briefs) — tracking a live activity line in the job record.
- *     ONE central client poll of GET /api/jobs?chatId=… (in Chat) drives every
- *     job surface: the transcript dispatch cards (live activity by
- *     toolCallId, quiet one-liner after worker completion), the sub-agents sidebar
- *     panel, and the single re-sync when a job settles.
- *
- *  3. Dispatch saves input on the job before spawn. On completion the
- *     runner saves result + terminal worker status + pending delivery in
- *     one job update, then queues buildSubagentSteer WITHOUT waiting for
- *     delivery. The native custom marker's content is model-facing text;
- *     details carry the full artifact payload for the UI. Worker resources
- *     are released even if a question keeps the result pending indefinitely.
- *     Only computing workers appear in Background agents or accept abort.
- *
- *  4. Session delivery owns one registry entry per deterministic steer ID,
- *     including while a wake is in flight or a 409/403 returns its cargo.
- *     A live agent takes it via pi steering; registration restores saved
- *     pending jobs before the answer run's first poll. Otherwise the idle
- *     wake uses the normal turn composition and respects pending questions,
- *     dismissal, and background consent. A saved transcript marker completes
- *     delivery; HTTP 200 or streamed visibility alone does not.
- *
- *     Failed starts remain quietly pending until a learner run or restart
- *     recovery, without new timers, visible delivery errors, or worker-status
- *     changes. Existing 409 backoff and consent deferral remain. Accepted
- *     turns are never automatically replayed. Legacy running records with a
- *     result become finished/pending; legacy terminal records with no
- *     delivery metadata remain untouched. Session deletion discards pending
- *     deliveries rather than treating them as running work.
- *
- *  5. No pending job parts ever exist, so the composer never gates on jobs
- *     (the learner can interject mid-job; the steer queues behind their
- *     turn) and job tool outputs never trigger the client-side
- *     sendAutomatically continuation — that mechanism stays quiz/ask-only.
- */
-
-export interface ResearchToolInput {
-	question: string;
-	/** What the teacher needs it for — focuses the research brief. */
-	context?: string;
 }
 
 export interface ResearchResult {

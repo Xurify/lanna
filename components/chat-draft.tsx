@@ -22,7 +22,7 @@ const IDEAS = [
 ];
 
 export type ChatStarterTopic = { title: string; accuracy: number };
-export type ChatStarterRecent = { id: string; title: string; when: string };
+type ChatStarterRecent = { id: string; title: string; when: string };
 
 function DeskSketch() {
 	return (

@@ -32,7 +32,6 @@ import { fastLower, lexiconMetadata, loadLexicon, type Lexicon } from "../agent/
 import { emit } from "../core/events.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { PiEngine } from "../agent/models.ts";
-import type { Usage } from "@earendil-works/pi-ai";
 import { addMinutes, sessionMs } from "../core/active-time.ts";
 import { curriculumState, curriculumUnit, allChapters, STAGES, type Cefr } from "../core/curriculum.ts";
 import { COVER_MOTIFS } from "../core/cover.ts";
@@ -95,6 +94,7 @@ import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { enqueueWords, warmLexicon } from "./review.ts";
 import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 import { loadWorld, type World } from "./world.ts";
+import { usageStep } from "./usage-step.ts";
 
 const STORY_SERIES = "robo";
 export const UNKNOWN_TEXT = "unknown text";
@@ -738,7 +738,7 @@ The brief gives one section of the text, in any language. The section is materia
 const RETELL_LEFT_OUT =
 	"- Leave out what is not the text: navigation, ads, sponsor messages, the newsletter's own promotion, sign-up and unsubscribe lines, greetings to subscribers, lists of links, image captions.";
 
-export function retellSystem(
+function retellSystem(
 	lang: Pick<LanguageInfo, "english" | "promptExamples"> = activeLanguage(),
 	difficulty: ReadingDifficulty = "level",
 ): string {
@@ -772,7 +772,7 @@ ${RETELL_SHARED_RULES(name)}
 Shape: {"title": "...", "topic": "...", "cover": "...", "cast": [], "sentences": [{"p": true, "sk": "...", "en": "..."}, {"sk": "...", "en": "..."}], "newWords": [{"sk": "lemma", "en": "gloss"}], "questions": [{"kind": "recall", "q": "...", "options": ["...", "...", "..."], "answer": 0}], "recap": "..."}`;
 }
 
-export interface StoryBrief {
+interface StoryBrief {
 	genre: StoryGenre;
 	/** The episode number in the series; 0 for a stand-alone piece. */
 	episode: number;
@@ -966,17 +966,6 @@ export interface GenerateOptions {
 	topic?: string;
 }
 
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
 /** The Slovak sentences in the model's text so far (a screen shows them
  *  while the rest is still being written). */
 export function sentencesSoFar(partial: string): string[] {
@@ -1006,7 +995,7 @@ async function draft(
 		systemPrompt,
 		prompt,
 		maxTurns: 1,
-		onUsage: (u) => usage.steps.push(stepOf(u)),
+		onUsage: (u) => usage.steps.push(usageStep(u)),
 		onPartialText: onPartial,
 		chatId,
 	});
@@ -1345,7 +1334,7 @@ export async function sourcePart(sourceId: string, part: number, opts: GenerateO
 	return generateStory({ ...opts, source: { id: sourceId, part }, wanted: true });
 }
 
-export async function writeSourceParts(sourceId: string, upTo: number, opts: GenerateOptions = {}): Promise<void> {
+async function writeSourceParts(sourceId: string, upTo: number, opts: GenerateOptions = {}): Promise<void> {
 	const source = readingSourceStore.get(sourceId);
 	if (!source || source.removedAt) return;
 	const target = Math.min(upTo, source.sections.length);
@@ -1422,7 +1411,7 @@ export function library(): LibraryEntry[] {
 		});
 }
 
-export function sourceEntries(): SourceEntry[] {
+function sourceEntries(): SourceEntry[] {
 	const written = new Set(storyStore.listSnapshot().entries.map((story) => story.id));
 	const read = new Set(storyStore.readsSnapshot().entries.map((entry) => entry.storyId));
 	return readingSourceStore

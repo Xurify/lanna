@@ -265,7 +265,7 @@ export function startWordCheck(now = new Date(), seed = now.getTime() % 1_000_00
 	return { id: check.id, item, progress: { asked: 0, total: CHECK_LENGTH }, judges: canJudgeMeanings(engine) };
 }
 
-export interface WordCheckAnswerInput {
+interface WordCheckAnswerInput {
 	id: string;
 	slug: string;
 	typed: string | null;

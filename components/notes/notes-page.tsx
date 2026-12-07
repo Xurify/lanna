@@ -20,8 +20,6 @@ import {
 	type NoteLink,
 } from "@/src/core";
 
-export { NoteList };
-
 const NoteEditor = dynamic(() => import("@/components/notes/note-editor").then((module) => module.NoteEditor), {
 	ssr: false,
 	loading: () => <div className="min-h-[40vh] w-full" aria-busy="true" />,

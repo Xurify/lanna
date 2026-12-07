@@ -8,7 +8,7 @@ import { PRIMARY, QUIET, SMALL } from "@/components/ui/learn-buttons";
 import { speak, useActiveLanguage } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
 import { Word } from "@/components/reading/word";
-import { groupTokens } from "@/components/reading/reader";
+import { groupTokens } from "@/components/reading/reader-text";
 import { GapDrill, type GapOutcome } from "@/components/watch/gap-drill";
 import {
 	captionLanguageName,
@@ -22,7 +22,7 @@ import {
 	type VideoRecord,
 } from "@/src/core";
 
-export interface VideoPrepState {
+interface VideoPrepState {
 	record: PrepRecord | null | undefined;
 	busy: boolean;
 	error: string | null;

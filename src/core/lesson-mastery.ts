@@ -15,7 +15,7 @@ export interface MasteryRepInput {
 	assisted?: boolean;
 }
 
-export interface RepairedForm {
+interface RepairedForm {
 	id: string;
 	sentence: string;
 	before: string;
@@ -25,14 +25,14 @@ export interface RepairedForm {
 	repairedOn: "second-try" | "comeback";
 }
 
-export interface LessonMasteryProof {
+interface LessonMasteryProof {
 	total: number;
 	firstTryRight: number;
 	endRight: number;
 	repaired: RepairedForm[];
 }
 
-export type FlowNudge =
+type FlowNudge =
 	| {
 			kind: "steep";
 			accuracyPct: number;

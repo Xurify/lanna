@@ -18,14 +18,14 @@ import { progressStore } from "../store/progress.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { appendLessonLog } from "../store/corpus.ts";
 
-export interface SelfTalkCompleteInput {
+interface SelfTalkCompleteInput {
 	promptId: string;
 	activeSec: number;
 	transcript?: string;
 	tz?: number;
 }
 
-export interface SelfTalkOutcome {
+interface SelfTalkOutcome {
 	promptId: string;
 	xp: number;
 	metTarget: boolean;

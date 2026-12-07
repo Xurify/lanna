@@ -1,6 +1,6 @@
 import path from "node:path";
 
-export type PathContract = Pick<typeof path, "resolve" | "relative" | "isAbsolute" | "sep">;
+type PathContract = Pick<typeof path, "resolve" | "relative" | "isAbsolute" | "sep">;
 
 export function isWithinDir(parent: string, child: string, pathApi: PathContract = path): boolean {
 	const resolvedParent = pathApi.resolve(parent);

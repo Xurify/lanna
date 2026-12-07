@@ -10,7 +10,7 @@ export type LearnerLine = { kind: "title" | "ask" | "request" } | { kind: "answe
 
 export type AnswerTone = "right" | "near" | "miss" | "shown";
 
-export interface AnswerMark {
+interface AnswerMark {
 	tone: AnswerTone;
 	label: string;
 }

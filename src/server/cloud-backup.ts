@@ -42,13 +42,13 @@ function unfinishedWrite(relative: string): boolean {
 	return isTempFileName(name) || name.endsWith(".part");
 }
 
-export function backedUp(relative: string): boolean {
+function backedUp(relative: string): boolean {
 	if (!relative.endsWith("/") && unfinishedWrite(relative)) return false;
 	return !LEFT_OUT.some((rule) => (rule.path.endsWith("/") ? relative.startsWith(rule.path) : relative === rule.path));
 }
 
 /** A key from the bucket that names a file inside the data folder: forward slashes, no empty, "." or ".." part, no drive or root. */
-export function restorable(relative: string): boolean {
+function restorable(relative: string): boolean {
 	if (!relative || /[\u0000\\:]/.test(relative) || relative.startsWith("/")) return false;
 	return relative.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
@@ -101,7 +101,7 @@ export async function localFiles(root: string): Promise<BackupFile[]> {
 	return files.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-export interface PushPlan {
+interface PushPlan {
 	upload: BackupFile[];
 	same: number;
 	onlyInCloud: string[];
@@ -118,7 +118,7 @@ export function pushPlan(local: BackupFile[], remote: BackupFile[]): PushPlan {
 	};
 }
 
-export interface PullPlan {
+interface PullPlan {
 	download: BackupFile[];
 	same: number;
 	different: string[];
@@ -262,7 +262,7 @@ export async function cloudflareSignOut(run: ShellRun = shellRun): Promise<void>
 }
 
 /** Cloudflare's own answer, so a caller can tell a missing bucket from a real refusal. */
-export class CloudflareHttpError extends Error {
+class CloudflareHttpError extends Error {
 	constructor(
 		readonly status: number,
 		readonly url: string,

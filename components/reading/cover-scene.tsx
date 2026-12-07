@@ -1680,4 +1680,4 @@ export function CoverScene({ motif, seed, className }: { motif: CoverMotif; seed
 	);
 }
 
-export { B, C, Cloud, DETAIL, Dots, fine, Ground, Highlight, L, MAIN, O, Person };
+export { B, C, Cloud, fine, Ground, Highlight, L, O, Person };

@@ -21,7 +21,7 @@
  * to Settings → Spending like a Speak scene.
  */
 
-import { createFauxCore, fauxAssistantMessage, type Usage } from "@earendil-works/pi-ai";
+import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import fs from "node:fs";
 import { learnerProfileSegment } from "../agent/learner-profile.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
@@ -73,6 +73,7 @@ import { frequencyOrder } from "./reading.ts";
 import { storyEngine } from "./story-engine-sync.ts";
 import { activeLanguage } from "./active-language.ts";
 import type { LanguageInfo } from "../core/language.ts";
+import { usageStep } from "./usage-step.ts";
 
 // ─── Engines ────────────────────────────────────────────────────────────────
 
@@ -152,17 +153,6 @@ function scriptedEngines(): { judge: PiEngine; probe: PiEngine } | null {
 	}
 }
 
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
 async function ask(engine: PiEngine, systemPrompt: string, prompt: string, usage: StoryUsage): Promise<string> {
 	const { text } = await runSubagent([], {
 		role: "researcher",
@@ -170,7 +160,7 @@ async function ask(engine: PiEngine, systemPrompt: string, prompt: string, usage
 		systemPrompt,
 		prompt,
 		maxTurns: 1,
-		onUsage: (u) => usage.steps.push(stepOf(u)),
+		onUsage: (u) => usage.steps.push(usageStep(u)),
 	});
 	return text;
 }

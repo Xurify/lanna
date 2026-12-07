@@ -7,7 +7,7 @@ export const DECLENSION_CASES = ["nominative", "genitive", "dative", "accusative
 export type CaseName = (typeof DECLENSION_CASES)[number];
 export type GrammarNumber = "singular" | "plural";
 
-export interface FormCell {
+interface FormCell {
 	grammarCase: CaseName;
 	number: GrammarNumber;
 }
@@ -90,7 +90,7 @@ export function numberByEnding(word: string, grammarCase: CaseName, tag = "sk-SK
 	return numbers.length === 1 ? numbers[0] : undefined;
 }
 
-export interface FormContrastInput {
+interface FormContrastInput {
 	given: string;
 	answer: string;
 	lemma: string;
@@ -100,7 +100,7 @@ export interface FormContrastInput {
 	forms?: readonly string[];
 }
 
-export interface FormContrast {
+interface FormContrast {
 	givenForm?: string;
 	mismatch?: FormMismatch;
 }

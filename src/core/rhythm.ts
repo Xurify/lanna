@@ -11,7 +11,7 @@
  * - Kráľ (1988), Pauliny (1979), Rubach (1993): Slovak phonotactics and the Rhythmic Law.
  */
 
-export type SyllableQuantity = "short" | "long";
+type SyllableQuantity = "short" | "long";
 
 export interface Syllable {
 	index: number;
@@ -20,14 +20,14 @@ export interface Syllable {
 	quantity: SyllableQuantity;
 }
 
-export interface NucleusSpan {
+interface NucleusSpan {
 	nucleus: string;
 	quantity: SyllableQuantity;
 	start: number;
 	end: number;
 }
 
-export interface RhythmicLawResult {
+interface RhythmicLawResult {
 	form: string;
 	shortened: boolean;
 	stem: string;

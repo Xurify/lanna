@@ -41,7 +41,7 @@ const ENGLISH = new Set([
 	"okay",
 ]);
 
-export const PAUSE_FLOOR_MS = 1_000;
+const PAUSE_FLOOR_MS = 1_000;
 export const REPLY_BAR_MS = 2_500;
 /** Syllables a minute a learner turn needs to count as a fluent turn. */
 export const SPEECH_RATE_BAR = 90;
@@ -85,7 +85,7 @@ function syllablesOf(text: string): number {
 	return groups ? groups.length : 0;
 }
 
-export function median(values: readonly number[]): number | null {
+function median(values: readonly number[]): number | null {
 	if (!values.length) return null;
 	const sorted = [...values].sort((a, b) => a - b);
 	const mid = Math.floor(sorted.length / 2);

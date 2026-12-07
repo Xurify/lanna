@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 const HOLD_ACCENTS_KEY = "lanna-hold-accents";
 const HOLD_ACCENTS_EVENT = "lanna:hold-accents-change";
 
-export function readHoldAccents(): boolean {
+function readHoldAccents(): boolean {
 	if (typeof window === "undefined") return true;
 	try {
 		return localStorage.getItem(HOLD_ACCENTS_KEY) !== "0";
@@ -14,7 +14,7 @@ export function readHoldAccents(): boolean {
 	}
 }
 
-export function writeHoldAccents(next: boolean): void {
+function writeHoldAccents(next: boolean): void {
 	if (typeof window === "undefined") return;
 	try {
 		localStorage.setItem(HOLD_ACCENTS_KEY, next ? "1" : "0");

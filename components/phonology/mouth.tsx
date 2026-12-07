@@ -57,7 +57,7 @@ export function Mouth({
 	);
 }
 
-export const LENGTH_UNIT_SECONDS = 0.45;
+const LENGTH_UNIT_SECONDS = 0.45;
 
 export function LengthWave({
 	units,

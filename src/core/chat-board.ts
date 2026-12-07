@@ -1,6 +1,6 @@
 import { checkText } from "./language-check.ts";
 
-export type BoardPhrase = { phrase: string; meaning: string };
+type BoardPhrase = { phrase: string; meaning: string };
 
 const GLOSSED =
 	/`say:\s*([^`]+?)\s*`\s*(?:=\s*|\(\s*)(?:["“]([^"”\n]+)["”]|([^"”)\n]+?)\s*(?:\)|[.,;:]|$|\s(?=[A-Z])))/gm;

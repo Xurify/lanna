@@ -36,7 +36,7 @@ export function PdfJobCard({ part }: ArtifactPartProps) {
  * The PDF reading brief (sources v0) — markdown body + the consulted-pages
  * line.
  */
-export function PdfBriefCard({ output }: { output: unknown }) {
+function PdfBriefCard({ output }: { output: unknown }) {
 	const result = output as PdfResult | undefined;
 	if (!result || typeof result.brief !== "string") {
 		return (
@@ -73,7 +73,7 @@ export function PdfBriefCard({ output }: { output: unknown }) {
 }
 
 /** The research brief — markdown body + a small source link list. */
-export function ResearchBriefCard({ output }: { output: unknown }) {
+function ResearchBriefCard({ output }: { output: unknown }) {
 	const result = output as ResearchResult | undefined;
 	if (!result || typeof result.brief !== "string") {
 		return (

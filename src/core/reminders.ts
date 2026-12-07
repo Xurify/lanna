@@ -79,7 +79,7 @@ export interface ScheduledNudge {
 	urgent?: boolean;
 }
 
-export interface DayLanguageItem {
+interface DayLanguageItem {
 	id: string;
 	english: string;
 	endonym: string;

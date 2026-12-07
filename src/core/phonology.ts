@@ -21,12 +21,12 @@ import { getSoundNote } from "./sound-notes.ts";
 
 export type PhonologyFamily = string;
 
-export interface PhonologyFamilyDecl {
+interface PhonologyFamilyDecl {
 	id: string;
 	label: string;
 }
 
-export interface PhonologyDataset {
+interface PhonologyDataset {
 	language: string;
 	version: number;
 	families: PhonologyFamilyDecl[];
@@ -51,7 +51,7 @@ export interface PhonologyPair {
 	exampleB: string;
 }
 
-export interface PamPriority {
+interface PamPriority {
 	category: "SC" | "TC" | "CG" | "UC";
 	priority: "high" | "medium" | "low";
 	rationale: string;
@@ -222,7 +222,7 @@ export function getPamContrastPriority(family: PhonologyFamily, knownLanguages: 
 
 // ─── Slovak Voicing Assimilation (*Spodobovanie*) & Orthography ────────
 
-export interface AssimilationRule {
+interface AssimilationRule {
 	target: string;
 	phonetic: string;
 	rule: string;
@@ -353,15 +353,15 @@ export function createEarGymExercise(pair: PhonologyPair, seed: number = 0): Ear
 
 export const EAR_GYM_ROUND = 10;
 
-export const EAR_GYM_XP_PER_RIGHT = 2;
-export const EAR_GYM_XP_PERFECT = 5;
+const EAR_GYM_XP_PER_RIGHT = 2;
+const EAR_GYM_XP_PERFECT = 5;
 
 export function earGymXp(correct: number, total: number): number {
 	if (total <= 0) return 0;
 	return correct * EAR_GYM_XP_PER_RIGHT + (correct === total ? EAR_GYM_XP_PERFECT : 0);
 }
 
-export function pickRoundPairs(pool: readonly PhonologyPair[], size: number, rand: () => number): PhonologyPair[] {
+function pickRoundPairs(pool: readonly PhonologyPair[], size: number, rand: () => number): PhonologyPair[] {
 	if (pool.length === 0) return [];
 	if (pool.length === 1) return Array.from({ length: size }, () => pool[0]!);
 	const result: PhonologyPair[] = [];
@@ -388,7 +388,7 @@ export function earGymRound(
 	return pickRoundPairs(pool, size, rand).map((pair) => createEarGymExercise(pair, Math.floor(rand() * 4)));
 }
 
-export interface ContrastSpans {
+interface ContrastSpans {
 	a: [start: number, end: number];
 	b: [start: number, end: number];
 }

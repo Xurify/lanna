@@ -5,7 +5,6 @@ import {
 	getSupportedThinkingLevels,
 	type Api,
 	type AssistantMessage,
-	type CredentialStore,
 	type Model,
 	type Models,
 	type StreamFunction,
@@ -20,7 +19,6 @@ import {
 	getSubscriptionCredentials,
 	onSubscriptionCredentialsChange,
 	setModelNameLookup,
-	setSubscriptionCredentials,
 } from "./subscription-credentials-registry.ts";
 
 /** App identity is immutable and shared by Models and every native Agent.
@@ -60,11 +58,6 @@ onSubscriptionCredentialsChange(() => {
 });
 
 setModelNameLookup((provider, id) => piModels().getModel(provider, id)?.name);
-
-export function useSubscriptionCredentials(store: CredentialStore): void {
-	setSubscriptionCredentials(store);
-	collection = undefined;
-}
 
 export function piModels() {
 	if (!collection) {

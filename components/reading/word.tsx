@@ -478,7 +478,7 @@ export function Word({
 	);
 }
 
-export function Tag({ children, className }: { children: React.ReactNode; className?: string }) {
+function Tag({ children, className }: { children: React.ReactNode; className?: string }) {
 	return (
 		<span className={cn("rounded-md bg-well-2 px-1.5 py-0.5 font-ui text-xs font-[550] text-ink-2", className)}>
 			{children}

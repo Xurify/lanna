@@ -268,7 +268,7 @@ export async function unitLesson(
 }
 
 /** A lesson plan with its meaning reps' options made close. */
-export async function lessonWithBetterOptions(plan: LessonPlan, opts?: BetterOptionsOptions): Promise<LessonPlan> {
+async function lessonWithBetterOptions(plan: LessonPlan, opts?: BetterOptionsOptions): Promise<LessonPlan> {
 	await betterOptions(
 		plan.items.filter((i) => i.kind === "meaning"),
 		opts,

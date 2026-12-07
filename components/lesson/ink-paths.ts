@@ -95,7 +95,7 @@ export function curveD(points: readonly Point[], seed: number, jitter = 0.7): st
 	return smoothD(points.map(([x, y]): Point => [x + spread(random, jitter), y + spread(random, jitter)]));
 }
 
-export interface InkArrow {
+interface InkArrow {
 	shaft: string;
 	head: string;
 }

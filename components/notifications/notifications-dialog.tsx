@@ -59,7 +59,7 @@ export function NotificationsDialog({ onClose, onOpenSettings }: { onClose: () =
 	);
 }
 
-export function NotificationsBody({
+function NotificationsBody({
 	log,
 	upcoming,
 	onClose,

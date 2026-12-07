@@ -54,7 +54,7 @@ interface SheetListenInput {
 	tz?: number;
 }
 
-export interface SheetListenOutcome {
+interface SheetListenOutcome {
 	xp: 0;
 	correct: number;
 	almost: number;

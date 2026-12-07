@@ -39,7 +39,7 @@ function hostOf(url: string): string {
 const previews = new Map<string, Promise<NoteLink | null>>();
 
 /** A link's card, asked once per page load; the server keeps it in link-previews.json. */
-export function previewOf(url: string): Promise<NoteLink | null> {
+function previewOf(url: string): Promise<NoteLink | null> {
 	let p = previews.get(url);
 	if (!p) {
 		p = fetch(`/api/notes/preview?url=${encodeURIComponent(url)}`)

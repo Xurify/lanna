@@ -7,7 +7,7 @@
  */
 import { apiRoute, publicErrorMessage } from "@/src/server/api-route";
 import { analyzeFragments } from "@/src/server/fragments";
-import { NoCaptionsError } from "@/src/server/watch";
+import { NoCaptionsError } from "@/src/server/watch-tracks";
 import { isVideoId } from "@/src/core";
 
 export const dynamic = "force-dynamic";

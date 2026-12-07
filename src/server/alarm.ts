@@ -18,7 +18,7 @@ import { activeHardWords } from "./hard-words.ts";
 import { blitzFor, recordLesson, recordReviewXp, type RepResult } from "./lesson.ts";
 import { answerReview, blankOf, reviewStatus, spansOf } from "./review.ts";
 
-export interface AlarmDrillItem {
+interface AlarmDrillItem {
 	id: string;
 	source: "review" | "blitz";
 	languageId: string;
@@ -37,7 +37,7 @@ export interface AlarmDrillItem {
 	form?: string;
 }
 
-export interface AlarmDrillPayload {
+interface AlarmDrillPayload {
 	languageId: string;
 	languageName: string;
 	languageEndonym: string;
@@ -50,7 +50,7 @@ export interface AlarmDrillPayload {
 	blitzCount: number;
 }
 
-export interface AlarmAnswerInput {
+interface AlarmAnswerInput {
 	source: "review" | "blitz";
 	cardId?: string;
 	expected?: string;
@@ -64,14 +64,14 @@ export interface AlarmAnswerInput {
 	now?: Date;
 }
 
-export interface AlarmAnswerOutcome {
+interface AlarmAnswerOutcome {
 	verdict: AnswerVerdict;
 	expected: string;
 	accepted: boolean;
 	recordedToReview: boolean;
 }
 
-export interface AlarmCompleteInput {
+interface AlarmCompleteInput {
 	languageId?: string;
 	blitzReps: readonly {
 		itemId: string;

@@ -22,7 +22,7 @@ import { callUsageOf, type TurnUsageLedger } from "./usage.ts";
 
 export type AgentFactory = (opts: AgentBuildOptions & { kind?: ChatRecord["kind"] }) => TeachingAgent;
 
-export interface TurnAgentPlan {
+interface TurnAgentPlan {
 	chatId: string;
 	kind: ChatRecord["kind"];
 	engine: PiEngine;

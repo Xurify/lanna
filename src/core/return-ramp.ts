@@ -1,8 +1,8 @@
 import { isoAddDays, isoDaysBetween } from "./dated-scene.ts";
 
-export const RAMP_DAYS = 5;
+const RAMP_DAYS = 5;
 export const RAMP_GAP_THRESHOLD_DAYS = 2;
-export const RAMP_MIN_GOAL_MINUTES = 15;
+const RAMP_MIN_GOAL_MINUTES = 15;
 
 const LINEAR_FRACTIONS = [0, 0.22, 0.49, 0.76, 1] as const;
 

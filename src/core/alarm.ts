@@ -5,8 +5,6 @@ export const ALARM_TONES = ["bright", "bell", "pulse", "custom"] as const;
 export type AlarmToneId = (typeof ALARM_TONES)[number];
 
 export type AlarmDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-
-export const ALARM_DAY_NUMBERS: readonly AlarmDay[] = [0, 1, 2, 3, 4, 5, 6];
 export const ALARM_DISPLAY_DAYS: readonly AlarmDay[] = [1, 2, 3, 4, 5, 6, 0];
 
 const SHORT_DAY_NAMES: Record<AlarmDay, string> = {
@@ -53,7 +51,7 @@ export const DEFAULT_ALARM_SETTINGS: AlarmSettings = {
 	idleReRingSeconds: DEFAULT_IDLE_RERING_SECONDS,
 };
 
-export interface AlarmOccurrence {
+interface AlarmOccurrence {
 	alarm: WakeAlarm;
 	at: Date;
 	minutesUntil: number;
@@ -79,7 +77,7 @@ export function normalizeAlarmDays(rawDays: readonly unknown[]): AlarmDay[] {
 	return [...unique].sort((left, right) => left - right);
 }
 
-export function sanitizeWakeAlarm(raw: unknown, fallbackIndex: number): WakeAlarm | null {
+function sanitizeWakeAlarm(raw: unknown, fallbackIndex: number): WakeAlarm | null {
 	if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
 	const record = raw as Record<string, unknown>;
 	if (typeof record.time !== "string" || !isValidTimeString(record.time)) return null;
@@ -153,7 +151,7 @@ export function findDueAlarm(alarms: readonly WakeAlarm[], firedSlots: readonly 
 	return null;
 }
 
-export function nextOccurrenceForAlarm(alarm: WakeAlarm, now: Date): AlarmOccurrence | null {
+function nextOccurrenceForAlarm(alarm: WakeAlarm, now: Date): AlarmOccurrence | null {
 	if (!alarm.enabled || !isValidTimeString(alarm.time)) return null;
 	const [hoursPart, minutesPart] = alarm.time.split(":").map(Number);
 	const hours = hoursPart ?? 0;
@@ -205,7 +203,7 @@ export function shortDayLabel(day: AlarmDay): string {
 	return SHORT_DAY_NAMES[day];
 }
 
-export const HIGH_FREQUENCY_RANK_CUTOFF = 1000;
+const HIGH_FREQUENCY_RANK_CUTOFF = 1000;
 const IDEAL_MIN_WORDS = 4;
 const IDEAL_MAX_WORDS = 10;
 
@@ -230,7 +228,7 @@ function lengthDistance(wordCount: number): number {
 	return wordCount - IDEAL_MAX_WORDS;
 }
 
-export function alarmCandidateTier(meta: AlarmCandidateMeta): 0 | 1 | 2 {
+function alarmCandidateTier(meta: AlarmCandidateMeta): 0 | 1 | 2 {
 	const isHighFrequency = meta.curated === true || (meta.rank !== undefined && meta.rank <= HIGH_FREQUENCY_RANK_CUTOFF);
 	if (isHighFrequency) return 0;
 	if (meta.hardWord === true || meta.lapses > 0) return 1;

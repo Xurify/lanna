@@ -22,7 +22,7 @@ const UPDATE_ERROR = "Couldn’t check for updates. Try again later.";
 /** Subscribe before requesting the snapshot. IPC replies and pushes can
  * cross; a revision prevents an older reply from hiding a newer event.
  * The banner shares this read-only observer so late loads recover too. */
-export function useUpdateState() {
+function useUpdateState() {
 	const [state, setState] = useState<UpdateState | null>(null);
 	const [failed, setFailed] = useState(false);
 	useEffect(() => {

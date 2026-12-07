@@ -46,8 +46,7 @@ export * from "./view.ts";
 export * from "./prices.ts";
 export * from "./context-usage.ts";
 export * from "./usage-report.ts";
-export { SUBSCRIPTIONS } from "./contracts/subscriptions.ts";
-export type { SubscriptionId, SubscriptionLogin, SubscriptionStatus } from "./contracts/subscriptions.ts";
+export type { SubscriptionId, SubscriptionStatus } from "./contracts/subscriptions.ts";
 export * from "./fuzzy.ts";
 // settings.ts + settings-resolution.ts (settings-storage wave, 2026-09-19):
 // the user-settings record's shape/sanitizer (pure) and its fully-resolved

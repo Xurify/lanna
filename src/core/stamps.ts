@@ -235,7 +235,7 @@ const DEED_NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 	},
 };
 
-export function deedsIn(language: string | undefined): StampDef[] {
+function deedsIn(language: string | undefined): StampDef[] {
 	const names = language ? DEED_NAMES[language] : undefined;
 	return names ? DEEDS.map((d) => ({ ...d, name: names[d.id] ?? d.name })) : DEEDS;
 }

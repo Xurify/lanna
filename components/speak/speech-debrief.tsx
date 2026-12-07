@@ -16,7 +16,7 @@ export interface TargetWordChip {
 	hit: boolean;
 }
 
-export interface SpeechDebriefProps {
+interface SpeechDebriefProps {
 	eyebrow: string;
 	wpm: number;
 	activeSec: number;

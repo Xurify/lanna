@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { groupTokens, kindOf, sourceMeta, storyBookMeta, storyMeta } from "@/components/reading/reader";
+import { groupTokens } from "@/components/reading/reader-text";
+import { kindOf, sourceMeta, storyMeta } from "@/components/reading/reader-shared";
+import { storyBookMeta } from "@/components/reading/reader-shelf";
 import { linksIn } from "@/components/reading/add-reading-dialog";
 import { coverMotif } from "@/src/core";
 

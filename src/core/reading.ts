@@ -556,7 +556,7 @@ function fitScore(story: StoryRecord, input: PickInput): PickReason {
 	return { score, coverage, line };
 }
 
-export const SOURCE_WORDS_PER_PART: Record<Cefr, number> = { A1: 250, A2: 300, B1: 375, B2: 450, C1: 550 };
+const SOURCE_WORDS_PER_PART: Record<Cefr, number> = { A1: 250, A2: 300, B1: 375, B2: 450, C1: 550 };
 export const MAX_SOURCE_PARTS = 8;
 export const MIN_SOURCE_WORDS = 40;
 export const MAX_SOURCE_WORDS = 6000;
@@ -574,7 +574,7 @@ export function harderLevel(level: Cefr): Cefr {
 	return LEVEL_ORDER[Math.min(levelIndex(level) + 1, LEVEL_ORDER.length - 1)]!;
 }
 
-export function sourceWordsPerPart(level: Cefr, difficulty: ReadingDifficulty = "level"): number {
+function sourceWordsPerPart(level: Cefr, difficulty: ReadingDifficulty = "level"): number {
 	if (difficulty === "full") return UNSIMPLIFIED_WORDS_PER_PART;
 	return SOURCE_WORDS_PER_PART[difficulty === "harder" ? harderLevel(level) : level];
 }
@@ -766,7 +766,7 @@ export function tokenize(sentence: string): Array<{ text: string; word: boolean 
 	return out;
 }
 
-export function wordTokens(sentences: readonly { tokens: readonly StoryToken[] }[]): StoryToken[] {
+function wordTokens(sentences: readonly { tokens: readonly StoryToken[] }[]): StoryToken[] {
 	return sentences.flatMap((s) => s.tokens.filter((t) => t.word));
 }
 

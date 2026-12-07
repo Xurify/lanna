@@ -11,13 +11,13 @@ import { boardPhrases } from "./chat-board.ts";
 type ExportMessage = LannaViewMessage | LannaMessage;
 type Speaker = "Learner" | "Tutor";
 
-export interface ClozeSentence {
+interface ClozeSentence {
 	sentence: string;
 	translation: string;
 	cloze: string;
 }
 
-export interface ChatExportOptions {
+interface ChatExportOptions {
 	title?: string;
 	chatId?: string;
 	exportedAt?: string;

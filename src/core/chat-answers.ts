@@ -12,7 +12,7 @@ export interface ChatAnswer {
 	unit?: string;
 }
 
-export interface ChatScore {
+interface ChatScore {
 	asked: number;
 	firstTryRight: number;
 	misses: string[];
@@ -21,7 +21,6 @@ export interface ChatScore {
 type ToolPart = { type: string; input?: unknown };
 
 export const CHAT_RECORD_TOOLS: ReadonlySet<string> = new Set(["pose", "grade", "add_to_review", "draw"]);
-const CHAT_ONLY_TOOLS: ReadonlySet<string> = new Set(["pose", "grade", "draw"]);
 
 type ReplyBlock = { type: string; name?: string; text?: string };
 
@@ -52,13 +51,6 @@ export function turnHasReplyText(messages: ReadonlyArray<{ role: string; content
 
 export const REPLY_FIRST =
 	"Held until you write your reply first: answer the learner's question in full, then add any practice question at the end, and call this tool after that text in the same message. Never mention saving, committing, or this message to the learner.";
-
-export function chatTurnEnded(content: readonly ReplyBlock[]): boolean {
-	return (
-		closesChatReply(content) &&
-		content.some((b) => b.type === "toolCall" && b.name !== undefined && CHAT_ONLY_TOOLS.has(b.name))
-	);
-}
 
 export function chatScore(messages: ReadonlyArray<{ role: string; parts: readonly ToolPart[] }>): ChatScore {
 	let open = false;

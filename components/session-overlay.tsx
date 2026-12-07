@@ -8,9 +8,9 @@ import { renderMermaid } from "@/components/mermaid-render";
 import { MermaidError } from "@/components/mermaid-error";
 import { Hint } from "@/components/ui/hint";
 import { SvgImage } from "@/components/artifacts/svg-image";
-import { chartSize, SessionMermaidContext, useSessionMermaid } from "@/components/session-mermaid-context";
+import { chartSize } from "@/components/session-mermaid-context";
 
-export { chartSize, SessionMermaidContext, useSessionMermaid };
+export { chartSize };
 
 /**
  * SESSION-SCOPED OVERLAYS (owner wave, 2026-09-19): the "fullscreen"

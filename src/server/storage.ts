@@ -11,7 +11,7 @@ import { STORAGE_AREAS, type StorageArea, type StorageReport } from "../core/sto
 import { BACKUPS_DIR } from "./reset.ts";
 
 /** Size and file count of everything under `dir`. A missing folder is empty. */
-export async function measureTree(dir: string): Promise<{ bytes: number; files: number }> {
+async function measureTree(dir: string): Promise<{ bytes: number; files: number }> {
 	let bytes = 0;
 	let files = 0;
 	const walk = async (folder: string): Promise<void> => {

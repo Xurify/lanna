@@ -38,7 +38,7 @@ export class ApiError extends Error {
 
 type Handler = (...args: any[]) => Response | Promise<Response>;
 type RouteHandler<H extends Handler> = (...args: Parameters<H>) => Promise<Response>;
-export type ApiRouteOptions = {
+type ApiRouteOptions = {
 	/** The most the body may hold; BODY_LIMITS.json when left out. */
 	maxBytes?: number;
 	/** The Cache-Control an answer gets when the handler set none; no-store when left out. */

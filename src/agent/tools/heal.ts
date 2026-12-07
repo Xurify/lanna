@@ -24,13 +24,11 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { healEncodedArguments } from "../../core/argument-heal.ts";
 
-export { healEncodedArguments };
-
 /** Wrap ONE tool with the standard heal: the tool's own prepareArguments
  *  (options-unwrap, target normalization, …) runs first, then the heal
  *  against the tool's declared schema. Spread-safe (these are plain
  *  object literals) and idempotent. */
-export function withArgumentHeal(tool: AgentTool<any>): AgentTool<any> {
+function withArgumentHeal(tool: AgentTool<any>): AgentTool<any> {
 	const inner = tool.prepareArguments;
 	return {
 		...tool,

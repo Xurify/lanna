@@ -1,5 +1,4 @@
 import { outsideSummaryNow } from "./outside.ts";
-import type { Usage } from "@earendil-works/pi-ai";
 import { activeProfile } from "../../config.ts";
 import { fastLower, loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import { processWide } from "../core/process-wide.ts";
@@ -44,6 +43,7 @@ import { aiMissing, aiStatus, friendlyAiError } from "./ai-status.ts";
 import { frequencyOrder } from "./reading.ts";
 import { loadStoryEngine } from "./story-engine.ts";
 import { activeLanguage } from "./active-language.ts";
+import { usageStep } from "./usage-step.ts";
 
 // ─── What the learner knows ─────────────────────────────────────────────────
 
@@ -431,17 +431,6 @@ export interface CustomOptions {
 	now?: Date;
 }
 
-function stepOf(u: Usage) {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
 /** A milestone in the learner's words: mapped once by the cheap model,
  *  kept on disk; the same words again (or a removed one) cost nothing. */
 export async function addCustomMilestone(
@@ -463,7 +452,7 @@ export async function addCustomMilestone(
 		if (!status.ready) throw new Error(aiMissing(status));
 	}
 	if (!resolved) throw new Error(aiMissing({ ready: false, reason: "no-model" }));
-	const usage = { model: resolved.model, steps: [] as ReturnType<typeof stepOf>[] };
+	const usage = { model: resolved.model, steps: [] as ReturnType<typeof usageStep>[] };
 	let answer: string;
 	try {
 		const { runSubagent } = await import("../agent/subagents/pi-run.ts");
@@ -473,7 +462,7 @@ export async function addCustomMilestone(
 			systemPrompt: customMilestoneSystem(),
 			prompt: `The learner wrote: "${text}"`,
 			maxTurns: 1,
-			onUsage: (u) => usage.steps.push(stepOf(u)),
+			onUsage: (u) => usage.steps.push(usageStep(u)),
 		}));
 	} catch (err) {
 		throw new Error(friendlyAiError(err));

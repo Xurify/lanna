@@ -10,15 +10,12 @@ import {
 	type ChunkCandidate,
 	type Island,
 	type IslandPageData,
-	type IslandSummary,
 	type LexiconMatch,
-	type VaultChunk,
 } from "../core/index.ts";
 import {
 	confirmedChunks,
 	chunkId,
 	islandPageData,
-	islandSummary,
 	parseVaultChunks,
 	rehearsalXp,
 	REHEARSE_MAX_PAUSE_MS,
@@ -92,7 +89,7 @@ function newIslandId(topic: string): string {
 	return `${chunkId(topic).slice(0, 40) || "island"}-${randomUUID().slice(0, 6)}`;
 }
 
-export interface CreateIslandInput {
+interface CreateIslandInput {
 	topicId?: string;
 	topic?: string;
 	engine?: PiEngine;
@@ -142,7 +139,7 @@ function queueWords(island: Island, now: Date): void {
 	}
 }
 
-export type VaultAction =
+type VaultAction =
 	| { action: "review"; chunkId: string }
 	| { action: "remove"; chunkId: string }
 	| { action: "add"; sk: string; en: string };
@@ -189,7 +186,7 @@ export function removeIsland(id: string): boolean {
 	return islandStore.remove(id);
 }
 
-export interface RehearsalInput {
+interface RehearsalInput {
 	id: string;
 	activeSec: number;
 	transcript?: string;
@@ -197,7 +194,7 @@ export interface RehearsalInput {
 	tz?: number;
 }
 
-export interface RehearsalOutcome {
+interface RehearsalOutcome {
 	island: Island;
 	used: string[];
 	xp: number;
@@ -248,10 +245,6 @@ export function recordRehearsal(input: RehearsalInput, now = new Date()): Rehear
 	return { island, used, xp, metTarget };
 }
 
-export function listIslandSummaries(now = new Date()): IslandSummary[] {
-	return islandPageData(islandStore.list(), { reviewed: reviewedSlugs(), now }).islands;
-}
-
 export function islandPage(now = new Date()): IslandPageData {
 	const goal = progressStore.read().goal;
 	return islandPageData(islandStore.list(), {
@@ -259,16 +252,4 @@ export function islandPage(now = new Date()): IslandPageData {
 		reviewed: reviewedSlugs(),
 		now,
 	});
-}
-
-export function getIslandSummary(id: string, now = new Date()): IslandSummary | null {
-	const islands = islandStore.list();
-	const island = islands.find((i) => i.id === id);
-	if (!island) return null;
-	const page = islandPageData(islands, { reviewed: reviewedSlugs(), now });
-	return page.islands.find((s) => s.island.id === id) ?? islandSummary(island, { reviewed: reviewedSlugs(), now });
-}
-
-export function chunkOf(island: Island, id: string): VaultChunk | undefined {
-	return island.chunks.find((chunk) => chunk.id === id);
 }

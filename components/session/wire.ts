@@ -7,7 +7,7 @@ import { type RunningTurn, type SessionData } from "./state";
 
 export type WireEvent = AgentEvent | { type: "error"; errorText?: unknown };
 
-export interface WireStep {
+interface WireStep {
 	data: SessionData;
 	acted: boolean;
 }

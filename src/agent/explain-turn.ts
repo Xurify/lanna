@@ -18,7 +18,7 @@ export type ExplainTurnDecision =
 	  }
 	| { kind: "normal" };
 
-export const UNMATCHED_EXPLAIN_THINKING: ThinkingLevel = "xhigh";
+const UNMATCHED_EXPLAIN_THINKING: ThinkingLevel = "xhigh";
 
 export async function resolveExplainTurn(options: {
 	profile: string;

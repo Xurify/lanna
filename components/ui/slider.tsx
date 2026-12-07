@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-export type SliderStop = number | { value: number; label: string };
+type SliderStop = number | { value: number; label: string };
 
 /**
  * The app's one slider, drawn by hand like every other control (no native range input).

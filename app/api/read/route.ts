@@ -34,6 +34,7 @@ import {
 	writeNewStory,
 } from "@/src/server/reading";
 import { recordOnce, sessionClientId } from "@/src/server/session-acks";
+import { modelErrorStatus } from "@/src/server/model-error";
 import { isReadingDifficulty, MAX_LINKS_PER_ADD, MAX_SOURCE_PARTS } from "@/src/core";
 
 export const dynamic = "force-dynamic";
@@ -75,7 +76,7 @@ export const POST = apiRoute(async function POST(req: Request) {
 			return Response.json(await nextStory());
 		} catch (err) {
 			const message = publicErrorMessage(err);
-			return Response.json({ message }, { status: /No model is configured/.test(message) ? 503 : 502 });
+			return Response.json({ message }, { status: modelErrorStatus(message) });
 		}
 	}
 	if (body.action === "write") {
@@ -168,6 +169,6 @@ function validSourceId(id: unknown): id is string {
 
 function modelFailure(err: unknown): Response {
 	const message = publicErrorMessage(err);
-	const status = message.startsWith(UNKNOWN_TEXT) ? 404 : /No model is configured/.test(message) ? 503 : 502;
+	const status = message.startsWith(UNKNOWN_TEXT) ? 404 : modelErrorStatus(message);
 	return Response.json({ message }, { status });
 }

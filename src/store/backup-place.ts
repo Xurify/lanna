@@ -18,7 +18,7 @@ import { writeFileAtomic } from "./atomic-file.ts";
 
 export const BACKUP_PLACE_FILE = path.join(PATHS.base, "backup-place.json");
 
-export interface BackupPlace {
+interface BackupPlace {
 	/** The folder this computer copies to as well; null = it does not copy to a folder. */
 	folder: string | null;
 	/** Whether this computer copies to the private bucket as well. */

@@ -15,7 +15,7 @@ export type ThrottleState = {
 	globalLockedUntil: number;
 };
 
-export type Reservation =
+type Reservation =
 	| { allowed: true; state: ThrottleState; triesLeft: number }
 	| { allowed: false; state: ThrottleState; scope: "address" | "global"; retryAfterMs: number };
 

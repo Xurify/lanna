@@ -33,7 +33,7 @@ import { PATHS } from "../../config.ts";
 const CAP_BYTES = 20 * 1024 * 1024;
 
 /** Test seam (the toolTimeoutMs idiom): shrink the cap to exercise it. */
-export const providerEventsCap = { current: CAP_BYTES };
+const providerEventsCap = { current: CAP_BYTES };
 
 /** Test seam (the toolTimeoutMs idiom): redirect the output directory. */
 export const providerEventsDir = { current: path.join(PATHS.debug, "provider-events") };
@@ -93,7 +93,7 @@ function encodeEvent(data: unknown): unknown {
 
 /** True when recording is on (read per call — toggling needs no restart
  *  beyond the next turn's agent construction). */
-export function providerEventsEnabled(): boolean {
+function providerEventsEnabled(): boolean {
 	return !!process.env.LANNA_PROVIDER_EVENTS;
 }
 

@@ -9,7 +9,7 @@ import { CallStage } from "@/components/speak/speak-motion";
 
 type Contact = { kind: "scene" | "island"; id: string; title: string; line: string };
 
-export interface LivePickProps {
+interface LivePickProps {
 	page: LivePageData;
 	busy: boolean;
 	onCall: (kind: "scene" | "island", id: string, title: string) => void;

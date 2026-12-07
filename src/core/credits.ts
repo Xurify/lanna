@@ -1,6 +1,6 @@
-export type CreditGroup = "words" | "voices" | "speech" | "lookup" | "video" | "search" | "art";
+type CreditGroup = "words" | "voices" | "speech" | "lookup" | "video" | "search" | "art";
 
-export interface Credit {
+interface Credit {
 	id: string;
 	name: string;
 	url: string;
@@ -21,7 +21,7 @@ export const CREDIT_GROUPS: Array<{ id: CreditGroup; label: string }> = [
 	{ id: "art", label: "Fonts, flags and icons" },
 ];
 
-export const CREDITS: Credit[] = [
+const CREDITS: Credit[] = [
 	{
 		id: "slovak-wiki",
 		name: "slovak.wiki",
@@ -300,19 +300,6 @@ export const CREDITS: Credit[] = [
 		fetchedHosts: ["svgl.app"],
 	},
 ];
-
-export const HOSTS_THAT_ARE_NOT_SOURCES = new Set([
-	"api.openai.com",
-	"chatgpt.com",
-	"auth.openai.com",
-	"api.x.ai",
-	"api.individual.githubcopilot.com",
-	"api.cloudflare.com",
-	"dash.cloudflare.com",
-	"doi.org",
-	"www.w3.org",
-	"forum.clozemaster.com",
-]);
 
 export function creditsFor(codes: readonly string[]): Credit[] {
 	return CREDITS.filter((c) => !c.onlyForLanguage || codes.includes(c.onlyForLanguage));
