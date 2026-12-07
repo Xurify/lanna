@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/bun-cache
           key: ${{ runner.os }}-${{ runner.arch }}-bun-${{ hashFiles('bun.lock') }}
@@ -130,19 +130,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/bun-cache
           key: ${{ matrix.platform }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: |
             ${{ matrix.platform }}-bun-
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/electron-cache
           key: ${{ matrix.platform }}-electron-${{ hashFiles('bun.lock') }}
           restore-keys: |
             ${{ matrix.platform }}-electron-
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: .next/cache
           key: ${{ matrix.platform }}-nextjs-${{ hashFiles('bun.lock', 'next.config.ts') }}-${{ github.sha }}
@@ -273,7 +273,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/bun-cache
           key: ${{ runner.os }}-${{ runner.arch }}-bun-${{ hashFiles('bun.lock') }}

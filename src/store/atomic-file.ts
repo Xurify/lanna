@@ -8,7 +8,8 @@ import { processWide } from "../core/process-wide.ts";
 // goes away within milliseconds, so graceful-fs and write-file-atomic retry with backoff; this does the same.
 const BUSY_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
 const BUSY_RETRY_DELAYS_MS = [5, 10, 20, 40, 80, 160, 320];
-const MISSING_CODES = new Set(["ENOENT", "ENOTDIR"]);
+// POSIX returns ENAMETOOLONG for filenames exceeding NAME_MAX (255 bytes), whereas Windows returns ENOENT.
+const MISSING_CODES = new Set(["ENOENT", "ENOTDIR", "ENAMETOOLONG"]);
 
 const state = processWide("store.atomicFile", () => ({
 	tempCounter: 0,
