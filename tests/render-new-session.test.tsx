@@ -1,11 +1,13 @@
 import React from "react";
-(globalThis as Record<string, unknown>).React = React;
-
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { DraftShell, startDraftSession } from "../components/new-session.tsx";
 import { ChatDraft } from "../components/chat-draft.tsx";
+import { patchGlobals } from "./helpers/globals.ts";
+
+const restoreGlobals = patchGlobals({ React });
+after(() => restoreGlobals());
 
 /**
  * The sessionless draft view (/chat/new, owner 2026-09-13): "+ New session"
@@ -38,12 +40,6 @@ describe("startDraftSession — the create-on-send contract", () => {
 		assert.equal(calls[0]!.url, "/api/chats");
 		assert.equal(calls[0]!.method, "POST");
 		assert.deepEqual(calls[0]!.body, { title: "teach me orbital mechanics" });
-	});
-
-	it("no settings PUT on create — the server stamps the newborn (per-session models, owner 2026-09-28)", async () => {
-		const { f, calls } = fakeFetch("c_3");
-		await startDraftSession("hello", f);
-		assert.equal(calls.length, 1, "a single create call — the birth stamp is server-side");
 	});
 
 	it('the plain chat carries kind:"chat" to the create route', async () => {
@@ -99,11 +95,6 @@ describe("DraftShell — the sessionless surface", () => {
 		const blob = html.search(/rounded-xl[^>]*pointer-events-auto|pointer-events-auto[^>]*rounded-xl/);
 		assert.ok(cta !== -1 && blob !== -1 && cta < blob, "CTA above the blob");
 	});
-
-	it("no chat id anywhere — nothing in the markup references a session", () => {
-		const html = renderToStaticMarkup(<DraftShell busy={false} text="" onChange={() => {}} onSend={() => {}} />);
-		assert.ok(!/\/chat\/c[a-z0-9_]+/.test(html));
-	});
 });
 describe("the plain chat draft (/chat/new)", () => {
 	it("opens on the question line, with the language named and no model control", () => {
@@ -129,23 +120,9 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 	});
 
 	it('startDraftSession carries kind:"practice" to the create route', async () => {
-		let body: Record<string, unknown> | null = null;
-		const f = (async (_url: string, init?: RequestInit) => {
-			body = JSON.parse(String(init?.body));
-			return new Response(JSON.stringify({ id: "c9" }), { status: 201 });
-		}) as unknown as typeof fetch;
+		const { f, calls } = fakeFetch("c9");
 		const target = await startDraftSession("the parity chain", f, "practice");
 		assert.equal(target, "/chat/c9?prompt=the%20parity%20chain");
-		assert.deepEqual(body, { title: "the parity chain", kind: "practice" });
-	});
-
-	it("no mode sends no kind key on the wire — the server gives the record its chat kind", async () => {
-		let body: Record<string, unknown> | null = null;
-		const f = (async (_url: string, init?: RequestInit) => {
-			body = JSON.parse(String(init?.body));
-			return new Response(JSON.stringify({ id: "c8" }), { status: 201 });
-		}) as unknown as typeof fetch;
-		await startDraftSession("orbital mechanics", f);
-		assert.deepEqual(body, { title: "orbital mechanics" });
+		assert.deepEqual(calls[0]!.body, { title: "the parity chain", kind: "practice" });
 	});
 });

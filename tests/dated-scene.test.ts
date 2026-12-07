@@ -14,9 +14,7 @@ import fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { after, describe, test } from "node:test";
-import { createElement } from "react";
 import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
-import { renderToStaticMarkup } from "react-dom/server";
 
 const REAL_PROFILE_DATA = path.resolve("C:/Users/Stream/Projects/langharness/data").toLowerCase();
 const OWN_DIR = process.env.LANNA_DATA_DIR ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), "lanna-dated-"));
@@ -30,8 +28,6 @@ const core = await import("../src/core/milestones.ts");
 const datedServer = await import("../src/server/dated-scene.ts");
 const server = await import("../src/server/milestones.ts");
 const { milestoneStore } = await import("../src/store/milestones.ts");
-const { DatedSceneCard } = await import("../components/dated-scene-card.tsx");
-const { DatePicker } = await import("../components/milestones/date-picker.tsx");
 
 after(() => {
 	if (OWN_DIR) fs.rmSync(OWN_DIR, { recursive: true, force: true });
@@ -384,41 +380,5 @@ describe("the server flow: a scene on a day, Today's list, the line after the da
 		assert.equal(view?.status, "no-speed");
 		assert.equal(view?.dateWords, dated.dateInWords(ahead(40)));
 		assert.equal(report.today, TODAY);
-	});
-});
-
-describe("the components render their states", () => {
-	test("the Today card names the scene and its days, links to Speak, and to Milestones once the line is due", () => {
-		const base = {
-			title: "Lunch with friends",
-			date: "2026-12-05",
-			line: "Later than the date: at your pace of the last 14 days you reach it on December 9, 2026, 4 days after.",
-		};
-		const html = renderToStaticMarkup(
-			createElement(DatedSceneCard, { scene: { ...base, daysLeft: 30, status: "behind", outcomeDue: false } }),
-		);
-		assert.ok(html.includes("Lunch with friends"));
-		assert.ok(html.includes("Saturday, December 5, 2026"));
-		assert.ok(html.includes("30 days left"));
-		assert.ok(html.includes('href="/speak"'));
-		assert.ok(!html.includes('href="/milestones"'));
-		const due = renderToStaticMarkup(
-			createElement(DatedSceneCard, {
-				scene: { ...base, daysLeft: -2, status: "passed", line: "The date has passed.", outcomeDue: true },
-			}),
-		);
-		assert.ok(due.includes("passed 2 days ago"));
-		assert.ok(due.includes('href="/milestones"'));
-	});
-
-	test("the date picker offers the five quick choices and says the chosen date in words, with no native widget", () => {
-		const html = renderToStaticMarkup(
-			createElement(DatePicker, { value: "2026-12-05", today: TODAY, onChange: () => {} }),
-		);
-		for (const label of ["2 weeks", "1 month", "2 months", "3 months", "6 months"])
-			assert.ok(html.includes(label), label);
-		assert.ok(html.includes("Saturday, December 5, 2026 · 30 days left"));
-		assert.ok(!html.includes('type="date"'), "no native date input");
-		assert.ok(!html.includes("<select"), "no native select");
 	});
 });

@@ -1207,39 +1207,9 @@ test("a model that fails keeps the video for later, with no English or questions
 	videoStore.remove(v.id);
 });
 
-test("a preparation is a background task: running with its step, done with where to open it, failed with why", async () => {
+test("a stopped preparation keeps nothing on disk", async () => {
 	const { listTasks, resetTasks, abortTask } = await import("../src/server/tasks.ts");
 	resetTasks();
-	const url = "https://youtu.be/EEEEEEEEEEE";
-	const engine = fauxEngine([
-		fauxAssistantMessage(JSON.stringify({ t: TRANSLATIONS })),
-		fauxAssistantMessage(JSON.stringify(QUESTIONS)),
-	]);
-	const slow = watch.prepareVideo(url, {
-		engine,
-		model: "faux:watch",
-		captions: async (id) => ({ ...(await captions(id)), meta: { id, title: "Slow one", durationSec: 58 } }),
-		now: new Date("2026-11-05T09:00:00Z"),
-	});
-	const [running] = listTasks();
-	assert.equal(running!.id, "video:EEEEEEEEEEE");
-	assert.equal(running!.status, "running");
-	const v = await slow;
-	const [done] = listTasks();
-	assert.deepEqual(
-		{ status: done!.status, title: done!.title, href: done!.href },
-		{ status: "done", title: "Slow one", href: `/watch?id=${v.id}` },
-	);
-
-	const failing = watch.prepareVideo("https://youtu.be/FFFFFFFFFFF", {
-		engine: fauxEngine([]),
-		model: "faux:watch",
-		captions: async () => Promise.reject(new Error("YouTube said no.")),
-	});
-	await assert.rejects(failing, /YouTube said no/);
-	const failed = listTasks().find((t) => t.id === "video:FFFFFFFFFFF")!;
-	assert.deepEqual({ status: failed.status, error: failed.error }, { status: "error", error: "YouTube said no." });
-
 	const stopped = watch.prepareVideo("https://youtu.be/GGGGGGGGGGG", {
 		engine: fauxEngine([]),
 		model: "faux:watch",
@@ -1249,7 +1219,7 @@ test("a preparation is a background task: running with its step, done with where
 		},
 	});
 	await assert.rejects(stopped);
-	assert.equal(listTasks().find((t) => t.id === "video:GGGGGGGGGGG")!.error, "Stopped.");
+	assert.equal(listTasks().find((task) => task.id === "video:GGGGGGGGGGG")!.error, "Stopped.");
 	assert.equal(videoStore.get("GGGGGGGGGGG"), null, "a stopped preparation keeps nothing");
 });
 

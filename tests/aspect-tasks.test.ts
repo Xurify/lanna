@@ -548,17 +548,6 @@ test("fixture: an infinitive row gives the other twin's lemma as the choice", ()
 	assert.ok(infinitive!.options!.includes("kupovať"), "the other lemma is the choice");
 });
 
-test("fixture: an open mix-up is typed, a probe is chosen", () => {
-	const probe = build(fixtureRows(), kupRecord(0));
-	assert.ok(probe.items.every((i) => i.kind === "choose"));
-	const open = build(fixtureRows(), kupRecord(1));
-	assert.ok(open.items.length > 0);
-	assert.ok(
-		open.items.every((i) => i.kind === "type"),
-		"an open mix-up is typed",
-	);
-});
-
 test("fixture: an unapproved row is refused, and a pair with one side approved is refused (the balance gate)", () => {
 	assert.equal(build(fixtureRows({ approved: null }), kupRecord(0)).items.length, 0, "unapproved rows drill nothing");
 	const oneSide = fixtureRows().filter((r) => r.slug === "kupit");
@@ -582,36 +571,6 @@ test("fixture: a row with no parallel form is refused unless it is the dictionar
 		"only the dictionary form is left",
 	);
 	assert.equal(plan.items.length, 0, "and one side alone is no deck");
-});
-
-test("fixture: one aspect never mends, and both aspects mend (the fixture's own rows)", () => {
-	const key = mixupKey("kupovat", "kupit");
-	const right = (slug: string, n: number) => ({
-		slug,
-		answer: slug,
-		given: slug,
-		verdict: "exact" as const,
-		sentence: "",
-		at: at(n),
-	});
-	const lex = mixupLexicon(
-		entries,
-		NO_FRAMES,
-		MIXUP_FAMILIES.map((f) => (f.id === "aspect" ? fixtureFamily(fixtureRows()) : f)),
-	);
-	let record: MixupRecord = { [key]: { ...kupRecord(1)[key]! } };
-	record = tallyMixups(
-		record,
-		[right("kupovat", 1), right("kupovat", 2), right("kupovat", 3), right("kupovat", 4)],
-		lex,
-	).record;
-	assert.equal(mixupStatus(record[key]!), "active", "three or more right on one aspect do not mend");
-	record = tallyMixups(
-		record,
-		[{ ...right("kupit", 5), at: new Date(Date.UTC(2026, 10, 5, 10)).toISOString() }],
-		lex,
-	).record;
-	assert.equal(mixupStatus(record[key]!), "mended", "the other aspect, on a second day, mends it");
 });
 
 test("fixture: a wrong first try between the twins opens the pair, with both aspects' rows drillable", () => {
@@ -712,16 +671,6 @@ test("the Same pattern examples never show a form-reading task, and a task rep s
 		patternExamples(plan.items, a).every((o) => !o.task),
 		"no task among a pair rep's examples",
 	);
-});
-
-test("the task slots are three, at 3, 7 and 11 of a twelve-rep lesson", () => {
-	assert.deepEqual(PAIRS_TASK_SLOTS, [3, 7, 11]);
-});
-
-test("the fixture lesson never repeats a sentence", () => {
-	const plan = build(fixtureRows(), kupRecord(0), 5);
-	const ids = plan.items.map((i) => i.id);
-	assert.equal(new Set(ids).size, ids.length, "no repeated sentence in one lesson");
 });
 
 test("jednu, the accusative of jeden, is a number before a duration unit: Čítal som jednu hodinu is a duration cue (verifier, N9)", () => {

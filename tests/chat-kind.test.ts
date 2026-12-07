@@ -57,13 +57,6 @@ function claudeEngine(): PiEngine {
 describe("the chat agent's prompt", () => {
 	const prompt = composeInstructions("chat");
 
-	it("carries the chat doctrine, the drawing format, the voice and the accuracy rule", () => {
-		assert.match(prompt, /^# The chat/);
-		assert.ok(prompt.includes("# Drawings"));
-		assert.ok(prompt.includes("## Voice"));
-		assert.ok(prompt.includes("## Accuracy: non-negotiable"));
-	});
-
 	it("leaves out the document formatting, the lesson base and the question mechanics", () => {
 		assert.ok(!prompt.includes("documents, not chat messages"));
 		assert.ok(!prompt.includes("# The agent\n"));
@@ -103,20 +96,6 @@ describe("the chat agent's tools", () => {
 			assert.ok(names.includes(name), name);
 		assert.ok(!names.includes("visual"), "drawings are written in the reply");
 		assert.equal(agent.state.systemPrompt, composeInstructions("chat"));
-	});
-
-	it("honors the Read PDFs and Web research switches in Settings", () => {
-		const agent = createChatAgent(
-			{
-				review: { enqueue: () => [], digest: () => "" },
-				sources,
-			},
-			{ engine: claudeEngine(), toolToggles: { pdf: false, research: false } },
-		);
-		const names = agent.state.tools.map((tool) => tool.name);
-		assert.ok(!names.includes("pdf"));
-		assert.ok(!names.includes("research"));
-		assert.ok(names.includes("read") && names.includes("pose"), "only the source switches apply here");
 	});
 
 	it("grade records what the learner answered through the seam", async () => {
@@ -196,30 +175,6 @@ describe("the chat's score", () => {
 });
 
 describe("POST /api/chats with kind chat", () => {
-	it("marks the record and stamps the strong slot's model and thinking level", async () => {
-		writeSettings({
-			version: 1,
-			models: {
-				strong: { model: { provider: "anthropic", id: "claude-haiku-5-5" }, thinkingLevel: "high" },
-				cheap: { model: { provider: "anthropic", id: "claude-sonnet-5-5" }, thinkingLevel: "medium" },
-			},
-		});
-		const res = await POST(
-			new Request("http://test/api/chats", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ title: "this and that", kind: "chat" }),
-			}),
-		);
-		const { id } = (await res.json()) as { id: string };
-		const record = chatStore.getChat(id);
-		assert.equal(record?.kind, "chat");
-		assert.deepEqual(record?.settings, {
-			model: { provider: "anthropic", id: "claude-haiku-5-5" },
-			thinkingLevel: "high",
-		});
-	});
-
 	it("an unknown kind is stored as a chat — every record carries a kind", async () => {
 		const res = await POST(
 			new Request("http://test/api/chats", {

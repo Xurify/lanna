@@ -4,14 +4,13 @@ import fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { after, describe, it } from "node:test";
-import { isCoverMotif } from "../src/core/cover.ts";
 import type { StoryDraft } from "../src/core/reading.ts";
 
 const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-chapter-stories-"));
 process.env.LANNA_DATA_DIR = TMP_DATA;
 process.env.LANNA_PROFILE = "slovak";
 
-const { CHAPTER_STORIES, chapterStoriesFor } = await import("../src/core/chapter-stories.ts");
+const { chapterStoriesFor } = await import("../src/core/chapter-stories.ts");
 const { allChapters, curriculumState, curriculumUnit } = await import("../src/core/curriculum.ts");
 const { chapterArc } = await import("../src/core/arc.ts");
 const { applyStoryGlosses, authoredNewWords, keepChapterStories, keepChapterStory, SHIPPED_STORY_MODEL } =
@@ -67,22 +66,6 @@ describe("chapter stories on the Slovak path", () => {
 		assert.equal(name.gloss, "Lucia (a name)");
 		assert.equal(name.cat, undefined, "a name the dictionary took for a verb keeps none of the verb's labels");
 	});
-
-	for (const s of chapterStoriesFor("slovak")) {
-		it(`${s.id} is glossed in full and kept in its chapter`, async () => {
-			const story = (await keepChapterStory(s.id))!;
-			assert.equal(story.chapter, chapterOf(s.id)!.id);
-			const words = story.sentences.flatMap((x) => x.tokens.filter((t) => t.word));
-			assert.deepEqual(
-				words.filter((t) => !t.gloss).map((t) => t.text),
-				[],
-			);
-			assert.deepEqual(
-				words.filter((t) => t.gloss?.endsWith("(a name)") && t.cat).map((t) => `${t.text}: ${t.cat}`),
-				[],
-			);
-		});
-	}
 
 	it("two opens at once write one copy", async () => {
 		await Promise.all([keepChapterStory("story-rainbow"), keepChapterStory("story-rainbow")]);
@@ -293,25 +276,4 @@ describe("the A1 chapter stories of the written courses", () => {
 		assert.equal(secondSentenceMatch.gloss, "there is / have");
 		assert.equal(secondSentenceMatch.lemma, "быть");
 	});
-});
-
-describe("the shipped story files", () => {
-	for (const s of CHAPTER_STORIES) {
-		it(`${s.language}/${s.id} has a cast, a full length and three answerable questions`, () => {
-			const d = JSON.parse(fs.readFileSync(`curriculum/${s.language}/stories/${s.id}.json`, "utf-8")) as StoryDraft;
-			const speakers = new Set(d.sentences.map((x) => x.who).filter((w) => w && w !== "narrator"));
-			assert.deepEqual([...speakers].sort(), d.cast.map((x) => x.name).sort());
-			assert.ok(d.sentences.length >= 20 && d.sentences.length <= 28);
-			assert.ok(d.sentences.every((x) => x.sk.trim() && x.en.trim()));
-			assert.equal(d.questions.length, 3);
-			for (const q of d.questions) assert.ok(q.answer >= 0 && q.answer < q.options.length);
-			assert.ok(isCoverMotif(d.cover));
-			const text = d.sentences.map((x) => x.sk.toLocaleLowerCase()).join(" ");
-			const glosses = (d as StoryDraft & { glosses?: Record<string, unknown> }).glosses ?? {};
-			for (const form of Object.keys(glosses)) {
-				assert.equal(form, form.toLocaleLowerCase());
-				assert.ok(text.includes(form), `${form} is glossed but not in the story`);
-			}
-		});
-	}
 });

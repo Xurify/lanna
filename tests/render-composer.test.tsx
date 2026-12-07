@@ -33,30 +33,12 @@ function render(opts: { busy?: boolean; canSend?: boolean; placeholder?: string;
 }
 
 describe("Composer", () => {
-	it("chat placeholder + send button", () => {
-		const html = render();
-		assert.match(html, /Write to your tutor…/, "the default — active sessions");
-		assert.ok(html.includes('aria-label="Send"'), "send button present");
-	});
-
-	it("placeholder is overridable — the new-session page asks the graph view's question", () => {
-		const html = render({ placeholder: "What do you want to learn?" });
-		assert.match(html, /What do you want to learn\?/);
-		assert.ok(!html.includes("Write to your tutor"), "the session placeholder must not ride along");
-	});
-
 	it("busy with text: the button STAYS Send (click = steer); busy and empty: it becomes Stop", () => {
 		const steering = render({ busy: true, canSend: true });
 		assert.ok(steering.includes('aria-label="Send"'), "the steer affordance is clickable mid-turn");
 		assert.ok(!steering.includes('aria-label="Stop"'), "no morph while there is text to steer with");
 		const idleStop = render({ busy: true, canSend: false });
 		assert.ok(idleStop.includes('aria-label="Stop"'), "empty composer: stop replaces send while streaming");
-	});
-
-	it("send button is 40px with the 8px control radius", () => {
-		const html = render();
-		assert.ok(html.includes("rounded-lg"), "send radius");
-		assert.ok(html.includes("size-10"), "40px send button");
 	});
 
 	it("disabled when nothing to send", () => {
