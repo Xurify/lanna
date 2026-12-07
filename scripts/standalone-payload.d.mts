@@ -7,7 +7,10 @@ export function compressStandaloneCurriculum(standalone: string): {
 	lexiconUnpackedBytes: Map<string, number>;
 };
 
+export function removeDanglingLinks(directory: string): string[];
+
 export function pruneStandalonePayload(standalone: string): {
+	danglingLinks: string[];
 	nextBuildFreed: number;
 	nodeModulesFreed: number;
 	srcFreed: number;

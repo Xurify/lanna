@@ -43,6 +43,11 @@ for (const extra of [path.join(".next", "cache"), "dist", path.join("node_module
 }
 
 const pruned = pruneStandalonePayload(STANDALONE);
+if (pruned.danglingLinks.length) {
+	console.log(
+		`[build-server] removed links to pruned packages: ${pruned.danglingLinks.map((link) => path.relative(STANDALONE, link)).join(", ")}`,
+	);
+}
 console.log(
 	`[build-server] pruned ${(pruned.totalFreed / (1024 * 1024)).toFixed(2)} MB non-runtime payload ` +
 		`(.next=${(pruned.nextBuildFreed / (1024 * 1024)).toFixed(2)} MB, ` +

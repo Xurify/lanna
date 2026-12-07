@@ -392,6 +392,26 @@ export function compressStandaloneCurriculum(standalone) {
 	return { freedBytes, lexiconUnpackedBytes };
 }
 
+// Turbopack links each external package into .next/node_modules as
+// `<name>-<hash>` -> ../../node_modules/<name>, even for packages the trace
+// excludes (shiki). A link to nothing makes electron-builder's 7za exit 1.
+export function removeDanglingLinks(directory) {
+	const removed = [];
+	if (!fs.existsSync(directory)) return removed;
+	for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+		const fullPath = path.join(directory, entry.name);
+		if (entry.isSymbolicLink()) {
+			if (!fs.existsSync(fullPath)) {
+				fs.rmSync(fullPath, { force: true });
+				removed.push(fullPath);
+			}
+		} else if (entry.isDirectory()) {
+			removed.push(...removeDanglingLinks(fullPath));
+		}
+	}
+	return removed;
+}
+
 export function pruneStandalonePayload(standalone) {
 	const nextBuildFreed = pruneNextBuildArtifacts(standalone);
 	const nodeModulesFreed = pruneNodeModules(standalone);
@@ -401,8 +421,10 @@ export function pruneStandalonePayload(standalone) {
 		path.join("skills", "slovak-language", "references"),
 	]);
 	const skillsFreed = removeIfExists(path.join(standalone, "skills"));
+	const danglingLinks = removeDanglingLinks(standalone);
 
 	return {
+		danglingLinks,
 		nextBuildFreed,
 		nodeModulesFreed,
 		srcFreed,

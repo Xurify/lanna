@@ -137,6 +137,28 @@ describe("the standalone server payload", () => {
 		}
 	});
 
+	it("drops links Turbopack left to packages the payload no longer has", () => {
+		const dir = payload(["node_modules/pdfjs-dist/package.json", ".next/server/app/page.js"]);
+		const links = path.join(dir, ".next", "node_modules");
+		fs.mkdirSync(links, { recursive: true });
+		fs.mkdirSync(path.join(dir, "node_modules", "shiki"));
+		fs.symlinkSync(
+			path.join("..", "..", "node_modules", "pdfjs-dist"),
+			path.join(links, "pdfjs-dist-29912611"),
+			"junction",
+		);
+		fs.symlinkSync(path.join("..", "..", "node_modules", "shiki"), path.join(links, "shiki-43d062b6"), "junction");
+
+		try {
+			const stats = pruneStandalonePayload(dir);
+			assert.deepEqual(stats.danglingLinks, [path.join(links, "shiki-43d062b6")]);
+			assert.deepEqual(fs.readdirSync(links), ["pdfjs-dist-29912611"]);
+			assert.equal(fs.existsSync(path.join(links, "pdfjs-dist-29912611", "package.json")), true);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	it("compresses standalone curriculum assets cleanly and preserves runtime fields", () => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-curriculum-"));
 		const slovakDir = path.join(dir, "curriculum", "slovak");
