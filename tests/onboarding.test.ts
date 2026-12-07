@@ -296,7 +296,8 @@ test("the server round trip: the wizard's PUT and the drill's POST land in progr
 	// The check's record: the outcome lands in progress.json; a re-check
 	// from tier 2 replaces only the evidence of the tiers it asked again.
 	const first = placementOutcome([...tierReps("a1a", 8), ...tierReps("a1b", 6)]);
-	const r = recordPlacement({ outcome: first, reps: [], ms: 90_000, tz: 0 }, new Date("2026-10-28T10:05:00Z"));
+	const placementNow = new Date("2026-10-28T10:05:00Z");
+	const r = recordPlacement({ outcome: first, reps: [], ms: 90_000, tz: 0 }, placementNow);
 	assert.equal(r.level, "A2");
 	assert.equal(r.startChapter, "health");
 	assert.equal(r.summary.goal.placedLevel, "A2");
@@ -306,7 +307,9 @@ test("the server round trip: the wizard's PUT and the drill's POST land in progr
 	assert.ok(rec.units["present"]?.placed);
 	assert.equal(rec.units["present"]?.lessons, 0);
 	assert.equal(rec.xp, progressStore.read().xp, "no XP for a measurement");
-	assert.ok(r.summary.plan.tasks.some((t) => t.id === "speak"));
+	const { dismissReturnRamp } = await import("../src/server/lesson.ts");
+	const unRamped = dismissReturnRamp(0, placementNow);
+	assert.ok(unRamped.plan.tasks.some((t) => t.id === "speak"));
 	const again = recordPlacement(
 		{
 			outcome: placementOutcome(tierReps("a2", 8), { from: 2 }),

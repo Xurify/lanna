@@ -1,34 +1,12 @@
-/**
- * Saved Phrases and Word Favorites Persistence — the active profile's
- * data/profiles/<language>/saved/:
- *
- *   phrases.json    saved / bookmarked phrases and sentences with translations
- *   favorites.json  list of favorited lexicon word slugs
- */
-
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import { PATHS } from "../../config.ts";
 import type { SavedPhrase } from "../core/saved-phrases.ts";
+import { readJsonCached, writeJsonAtomicCached } from "./file-cache.ts";
 
 const PHRASES_FILE = () => path.join(PATHS.saved, "phrases.json");
 const FAVORITES_FILE = () => path.join(PATHS.saved, "favorites.json");
-
-function readJson<T>(file: string, fallback: T): T {
-	try {
-		return JSON.parse(fs.readFileSync(file, "utf-8")) as T;
-	} catch {
-		return fallback;
-	}
-}
-
-function writeJsonAtomic(file: string, value: unknown): void {
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	const tmp = `${file}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(value, null, "\t"), "utf-8");
-	fs.renameSync(tmp, file);
-}
 
 const DEFAULT_SEEDS: Omit<SavedPhrase, "id" | "savedAt">[] = [
 	{
@@ -68,21 +46,34 @@ const DEFAULT_SEEDS: Omit<SavedPhrase, "id" | "savedAt">[] = [
 	},
 ];
 
+function writeJson<T>(filePath: string, value: T): void {
+	writeJsonAtomicCached(filePath, JSON.stringify(value, null, "\t"), structuredClone(value));
+}
+
 export const savedPhraseStore = {
-	readPhrases(): SavedPhrase[] {
+	readPhrasesSnapshot(): { phrases: readonly SavedPhrase[]; generation: number } {
 		const file = PHRASES_FILE();
+		const cached = readJsonCached<SavedPhrase[]>(
+			file,
+			(raw) => JSON.parse(raw) as SavedPhrase[],
+			() => [],
+		);
+		if (cached.exists) return { phrases: cached.value, generation: cached.generation };
 		if (!fs.existsSync(file)) {
-			// Seed starter phrases on first access
 			const now = new Date().toISOString();
-			const seeded: SavedPhrase[] = DEFAULT_SEEDS.map((s, idx) => ({
-				id: `sp_${Date.now() - (DEFAULT_SEEDS.length - idx) * 3600000}_${idx}`,
-				...s,
+			const seeded: SavedPhrase[] = DEFAULT_SEEDS.map((seed, index) => ({
+				id: `sp_${Date.now() - (DEFAULT_SEEDS.length - index) * 3600000}_${index}`,
+				...seed,
 				savedAt: now,
 			}));
-			writeJsonAtomic(file, seeded);
-			return seeded;
+			const generation = writeJsonAtomicCached(file, JSON.stringify(seeded, null, "\t"), seeded);
+			return { phrases: seeded, generation };
 		}
-		return readJson<SavedPhrase[]>(file, []);
+		return { phrases: cached.value, generation: cached.generation };
+	},
+
+	readPhrases(): SavedPhrase[] {
+		return structuredClone(this.readPhrasesSnapshot().phrases) as SavedPhrase[];
 	},
 
 	savePhrase(input: {
@@ -94,16 +85,14 @@ export const savedPhraseStore = {
 		notes?: string;
 	}): SavedPhrase {
 		const phrases = this.readPhrases();
-		const norm = input.text.trim();
-		const existing = phrases.find((p) => p.text.trim().toLowerCase() === norm.toLowerCase());
-		if (existing) {
-			return existing;
-		}
+		const normalized = input.text.trim();
+		const existing = phrases.find((phrase) => phrase.text.trim().toLowerCase() === normalized.toLowerCase());
+		if (existing) return existing;
 
 		const id = `sp_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 		const entry: SavedPhrase = {
 			id,
-			text: norm,
+			text: normalized,
 			translation: input.translation.trim(),
 			source: input.source,
 			context: input.context?.trim(),
@@ -113,72 +102,79 @@ export const savedPhraseStore = {
 		};
 
 		phrases.unshift(entry);
-		writeJsonAtomic(PHRASES_FILE(), phrases);
+		writeJson(PHRASES_FILE(), phrases);
 		return entry;
 	},
 
 	removePhrase(id: string): boolean {
 		const phrases = this.readPhrases();
-		const next = phrases.filter((p) => p.id !== id);
+		const next = phrases.filter((phrase) => phrase.id !== id);
 		if (next.length === phrases.length) return false;
-		writeJsonAtomic(PHRASES_FILE(), next);
+		writeJson(PHRASES_FILE(), next);
 		return true;
 	},
 
 	removeByText(text: string): boolean {
 		const phrases = this.readPhrases();
-		const norm = text.trim().toLowerCase();
-		const next = phrases.filter((p) => p.text.trim().toLowerCase() !== norm);
+		const normalized = text.trim().toLowerCase();
+		const next = phrases.filter((phrase) => phrase.text.trim().toLowerCase() !== normalized);
 		if (next.length === phrases.length) return false;
-		writeJsonAtomic(PHRASES_FILE(), next);
+		writeJson(PHRASES_FILE(), next);
 		return true;
 	},
 
 	isSaved(text: string): boolean {
-		const phrases = this.readPhrases();
-		const norm = text.trim().toLowerCase();
-		return phrases.some((p) => p.text.trim().toLowerCase() === norm);
+		const normalized = text.trim().toLowerCase();
+		return this.readPhrasesSnapshot().phrases.some((phrase) => phrase.text.trim().toLowerCase() === normalized);
 	},
 
-	// ─── Word Favorites ──────────────────────────────────────────────────────────
+	readFavoritesSnapshot(): { favorites: readonly string[]; set: ReadonlySet<string>; generation: number } {
+		const result = readJsonCached<{ list: string[]; set: Set<string> }>(
+			FAVORITES_FILE(),
+			(raw) => {
+				const list = JSON.parse(raw) as string[];
+				return { list, set: new Set(list) };
+			},
+			() => ({ list: [], set: new Set<string>() }),
+		);
+		return { favorites: result.value.list, set: result.value.set, generation: result.generation };
+	},
 
 	readFavorites(): string[] {
-		return readJson<string[]>(FAVORITES_FILE(), []);
+		return [...this.readFavoritesSnapshot().favorites];
 	},
 
 	isFavorite(slug: string): boolean {
-		const favs = this.readFavorites();
-		return favs.includes(slug.trim());
+		return this.readFavoritesSnapshot().set.has(slug.trim());
 	},
 
 	toggleFavorite(slug: string): boolean {
-		const s = slug.trim();
-		const favs = this.readFavorites();
-		const idx = favs.indexOf(s);
+		const trimmed = slug.trim();
+		const favorites = this.readFavorites();
+		const index = favorites.indexOf(trimmed);
 		let next: string[];
-		let isFav: boolean;
-		if (idx >= 0) {
-			next = favs.filter((item) => item !== s);
-			isFav = false;
+		let isFavorite: boolean;
+		if (index >= 0) {
+			next = favorites.filter((item) => item !== trimmed);
+			isFavorite = false;
 		} else {
-			next = [s, ...favs];
-			isFav = true;
+			next = [trimmed, ...favorites];
+			isFavorite = true;
 		}
-		writeJsonAtomic(FAVORITES_FILE(), next);
-		return isFav;
+		writeJsonAtomicCached(FAVORITES_FILE(), JSON.stringify(next, null, "\t"), { list: next, set: new Set(next) });
+		return isFavorite;
 	},
 
 	setFavorite(slug: string, favorite: boolean): void {
-		const s = slug.trim();
-		const favs = this.readFavorites();
-		const exists = favs.includes(s);
+		const trimmed = slug.trim();
+		const favorites = this.readFavorites();
+		const exists = favorites.includes(trimmed);
 		if (favorite && !exists) {
-			writeJsonAtomic(FAVORITES_FILE(), [s, ...favs]);
+			const next = [trimmed, ...favorites];
+			writeJsonAtomicCached(FAVORITES_FILE(), JSON.stringify(next, null, "\t"), { list: next, set: new Set(next) });
 		} else if (!favorite && exists) {
-			writeJsonAtomic(
-				FAVORITES_FILE(),
-				favs.filter((item) => item !== s),
-			);
+			const next = favorites.filter((item) => item !== trimmed);
+			writeJsonAtomicCached(FAVORITES_FILE(), JSON.stringify(next, null, "\t"), { list: next, set: new Set(next) });
 		}
 	},
 };

@@ -69,7 +69,8 @@ import { placementStore, type Judgement, type PlacementItemRecord, type Placemen
 import { defaultGoal, progressStore } from "../store/progress.ts";
 import { readSettings } from "../store/settings.ts";
 import { recordPlacement, type PlacementResult, type RepResult } from "./lesson.ts";
-import { frequencyOrder, storyEngine } from "./reading.ts";
+import { frequencyOrder } from "./reading.ts";
+import { storyEngine } from "./story-engine-sync.ts";
 import { activeLanguage } from "./active-language.ts";
 import type { LanguageInfo } from "../core/language.ts";
 

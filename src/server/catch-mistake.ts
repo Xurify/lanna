@@ -31,7 +31,7 @@ import { catchStore } from "../store/catch-mistake.ts";
 import { progressStore } from "../store/progress.ts";
 import { activeLanguage } from "./active-language.ts";
 import { noteMixups } from "./mixups.ts";
-import { storyEngine } from "./reading.ts";
+import { storyEngine } from "./story-engine-sync.ts";
 
 interface CatchOptions {
 	/** Test seam: a scripted engine replaces the cheap slot's. */

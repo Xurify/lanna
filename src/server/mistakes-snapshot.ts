@@ -43,9 +43,8 @@ export function mistakesReportOf(
 	};
 }
 
-/** The saved snapshot; the first visit takes one. */
 export function mistakesReport(now = new Date()): MistakesReport {
-	const saved = analysisStore.read();
+	const saved = analysisStore.readSnapshot().file;
 	if (saved.analysis) return mistakesReportOf(saved.analysis, saved.guide, saved.listenGuide ?? null);
 	return analyzeNow(now);
 }
@@ -82,9 +81,9 @@ export function refreshSnapshotIfStale(now = new Date()): void {
 }
 
 export function slippingUnits(): UnitId[] {
-	const units = analysisStore.read().analysis?.units ?? [];
+	const units = analysisStore.readSnapshot().file.analysis?.units ?? [];
 	return units
-		.filter((u) => u.trend === "worse")
-		.sort((a, b) => (a.recent ?? 1) - (b.recent ?? 1))
-		.map((u) => u.unit as UnitId);
+		.filter((unit) => unit.trend === "worse")
+		.sort((left, right) => (left.recent ?? 1) - (right.recent ?? 1))
+		.map((unit) => unit.unit as UnitId);
 }

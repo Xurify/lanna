@@ -1,9 +1,8 @@
 "use client";
 
 import type { AlarmToneId } from "@/src/core";
-import { adoptFormerStorage } from "@/components/former-storage";
+import { CUSTOM_SOUND_URL } from "@/components/notifications/reminder-sound";
 
-const CUSTOM_SOUND_KEY = "lanna:custom-reminder-sound-data";
 const RAMP_DURATION_MS = 30_000;
 
 let sharedAudioContext: AudioContext | null = null;
@@ -109,34 +108,17 @@ function intervalForTone(tone: AlarmToneId): number {
 	return 2100;
 }
 
-function readCustomSoundUrl(): string | null {
-	if (typeof window === "undefined") return null;
-	try {
-		adoptFormerStorage(localStorage);
-		return localStorage.getItem(CUSTOM_SOUND_KEY);
-	} catch {
-		return null;
-	}
-}
-
 export async function previewAlarmTone(tone: AlarmToneId): Promise<void> {
 	await unlockAlarmAudio();
 	if (tone === "custom") {
-		const dataUrl = readCustomSoundUrl();
-		if (dataUrl) {
-			try {
-				const audio = new Audio(dataUrl);
-				audio.volume = 0.7;
-				await audio.play();
-				setTimeout(() => {
-					audio.pause();
-					audio.currentTime = 0;
-				}, 2200);
-				return;
-			} catch {
-				// Fall through to synthesized preview when custom audio fails.
-			}
-		}
+		const audio = new Audio(CUSTOM_SOUND_URL);
+		audio.volume = 0.7;
+		await audio.play();
+		setTimeout(() => {
+			audio.pause();
+			audio.currentTime = 0;
+		}, 2200);
+		return;
 	}
 	const context = ensureAudioContext();
 	if (!context) return;
@@ -176,24 +158,21 @@ export async function startAlarmSound(
 	activePlaying = true;
 
 	if (tone === "custom") {
-		const dataUrl = readCustomSoundUrl();
-		if (dataUrl) {
-			try {
-				const audio = new Audio(dataUrl);
-				audio.loop = true;
-				audio.volume = rampFactor(activeRamp);
-				customAudioElement = audio;
-				await audio.play();
-				if (activeRamp) {
-					loopTimer = setInterval(() => {
-						if (!activePlaying || !customAudioElement) return;
-						customAudioElement.volume = rampFactor(true);
-					}, 1000);
-				}
-				return { playing: true };
-			} catch {
-				customAudioElement = null;
+		try {
+			const audio = new Audio(CUSTOM_SOUND_URL);
+			audio.loop = true;
+			audio.volume = rampFactor(activeRamp);
+			customAudioElement = audio;
+			await audio.play();
+			if (activeRamp) {
+				loopTimer = setInterval(() => {
+					if (!activePlaying || !customAudioElement) return;
+					customAudioElement.volume = rampFactor(true);
+				}, 1000);
 			}
+			return { playing: true };
+		} catch {
+			customAudioElement = null;
 		}
 	}
 

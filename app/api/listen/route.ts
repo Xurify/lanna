@@ -11,8 +11,11 @@ import { recordOnce, sessionClientId } from "@/src/server/session-acks";
 
 export const dynamic = "force-dynamic";
 
-export const GET = apiRoute(async function GET() {
-	return Response.json(listenFor());
+export const GET = apiRoute(async function GET(req: Request) {
+	const rawCount = new URL(req.url).searchParams.get("count");
+	const parsed = rawCount ? Number(rawCount) : NaN;
+	const count = Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+	return Response.json(listenFor(undefined, new Date(), undefined, count !== undefined ? { count } : undefined));
 });
 
 export const POST = apiRoute(async function POST(req: Request) {

@@ -63,7 +63,7 @@ fs.writeFileSync(
 
 const config = await import("../config.ts");
 const { languageDay, setLanguageMinutes } = await import("../src/server/day-plan.ts");
-const { setGoal } = await import("../src/server/lesson.ts");
+const { dismissReturnRamp, setGoal } = await import("../src/server/lesson.ts");
 const { minutesFromShares, sharesFromMinutes } = await import("../src/core/day-plan.ts");
 
 describe("splitting the day", () => {
@@ -117,7 +117,10 @@ describe("the day across languages", () => {
 			],
 		);
 		assert.equal(day.minutes, 90);
-		const cz = day.languages.find((l) => l.id === "czech")!;
+		const czOnDayOne = day.languages.find((l) => l.id === "czech")!;
+		assert.equal(czOnDayOne.ramp?.reason, "start");
+		config.withProfile("czech", () => dismissReturnRamp());
+		const cz = languageDay().languages.find((l) => l.id === "czech")!;
 		assert.ok(cz.setUp && cz.tasks.some((t) => t.id === "lesson"), "the Czech plan has a lesson");
 		assert.equal(config.activeProfile(), "slovak", "nothing switched");
 		assert.equal((globalThis as Record<string, unknown>).__lhCourse, undefined, "the Slovak course is running again");

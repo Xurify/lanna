@@ -31,7 +31,7 @@ import { speakStore } from "../store/speak.ts";
 import { speakingStore } from "../store/speaking.ts";
 import { activeLanguage } from "./active-language.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
-import { storyEngine } from "./reading.ts";
+import { storyEngine } from "./story-engine-sync.ts";
 import { enqueueWords } from "./review.ts";
 
 const TAG = () => activeLanguage().tag;

@@ -1,5 +1,4 @@
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
 import {
 	addMinutes,
 	bridgeOpenersFor,
@@ -28,7 +27,8 @@ import { activeLanguage } from "./active-language.ts";
 import { fillerKit } from "./fillers.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { sttEngine } from "./speak.ts";
-import { knownWords, storyEngine } from "./reading.ts";
+import { knownWords } from "./reading.ts";
+import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 
 export interface FreestylePlanOptions {
 	stage?: FreestyleStageId;
@@ -161,7 +161,7 @@ export function freestylePlan(options: FreestylePlanOptions = {}): FreestylePlan
 		openers,
 		knownCount,
 		stt: sttEngine() !== null,
-		hasModel: storyEngine() !== null,
+		hasModel: hasStoryModel(),
 		recentRuns: history.length,
 	};
 }
@@ -198,7 +198,7 @@ export async function reviewSpokenPassage(input: ReviewPassageInput): Promise<Sp
 	if (input.judge === false || words.length < 4) {
 		return { judged: false, repairs: [], rescue: null };
 	}
-	const engine = storyEngine();
+	const engine = await loadStoryEngine();
 	if (!engine) {
 		return { judged: false, repairs: [], rescue: null };
 	}
@@ -219,6 +219,7 @@ export async function reviewSpokenPassage(input: ReviewPassageInput): Promise<Sp
 	];
 
 	try {
+		const { runSubagent } = await import("../agent/subagents/pi-run.ts");
 		const { text } = await runSubagent([], {
 			role: "researcher",
 			engine: engine.engine,

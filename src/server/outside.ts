@@ -25,18 +25,18 @@ interface OutsideState {
 }
 
 export function outsideState(now = new Date(), tz?: number): OutsideState {
-	const entries = outsideStore.read().entries;
+	const entries = outsideStore.readSnapshot().file.entries;
 	const days = paceWindow(now, tz).slice(-BACKDATE_DAYS).reverse();
 	const shown = new Set(days);
 	return {
-		recent: entries.filter((e) => shown.has(e.day)).sort((a, b) => b.at.localeCompare(a.at)),
+		recent: entries.filter((entry) => shown.has(entry.day)).sort((left, right) => right.at.localeCompare(left.at)),
 		summary: outsideSummary(entries, paceWindow(now, tz)),
 		days,
 	};
 }
 
 export function outsideSummaryNow(now = new Date(), tz?: number): OutsideSummary {
-	return outsideSummary(outsideStore.read().entries, paceWindow(now, tz));
+	return outsideSummary(outsideStore.readSnapshot().file.entries, paceWindow(now, tz));
 }
 
 type LogResult =

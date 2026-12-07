@@ -1,17 +1,21 @@
-import { piModels, useSubscriptionCredentials } from "../agent/models.ts";
-import { isSubscriptionProvider, subscriptionLogins } from "../agent/subscriptions.ts";
+import { piModels } from "../agent/models.ts";
+import { isSubscriptionProvider, subscriptionLogins, type SubscriptionLogins } from "../agent/subscriptions.ts";
 import { emit } from "../core/events.ts";
-import { fileSubscriptionCredentials } from "../store/subscription-credentials.ts";
+import { subscriptionCredentials } from "./subscription-credentials-init.ts";
 
-const credentials = fileSubscriptionCredentials();
-useSubscriptionCredentials(credentials);
+let loginsInstance: SubscriptionLogins | null = null;
 
-const logins = subscriptionLogins(
-	piModels(),
-	credentials,
-	() => credentials.deviceId(),
-	() => emit("subscriptions-changed", {}),
-);
+function getLogins(): SubscriptionLogins {
+	if (!loginsInstance) {
+		loginsInstance = subscriptionLogins(
+			piModels(),
+			subscriptionCredentials,
+			() => subscriptionCredentials.deviceId(),
+			() => emit("subscriptions-changed", {}),
+		);
+	}
+	return loginsInstance;
+}
 
 const HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 
@@ -45,6 +49,7 @@ export async function subscriptionsResponse(request: Request): Promise<Response>
 			403,
 		);
 	if (!fromLannasPage(request)) return error("Subscription sign-ins only work from Lanna's own page.", 403);
+	const logins = getLogins();
 	if (request.method === "GET") return Response.json(await logins.status(), { headers: HEADERS });
 	if (request.method !== "POST") return error("Unsupported method.", 405);
 

@@ -4,6 +4,9 @@
  * later day or today finishes it. Pure, so the rules are tested directly.
  */
 
+import { isoDaysBetween } from "./dated-scene.ts";
+import { RAMP_GAP_THRESHOLD_DAYS } from "./return-ramp.ts";
+
 /** How many days back unfinished tasks are carried, and the window the
  *  "logged vs goal" pace is averaged over. */
 export const RECENT_DAYS = 7;
@@ -64,19 +67,31 @@ interface CarriedTask {
 	from: string;
 }
 
+export function missedDaysBefore(days: readonly DayPlanSnapshot[], today: string): number {
+	const past = days.filter((day) => day.day < today).sort((left, right) => left.day.localeCompare(right.day));
+	const latestDay = past.at(-1)?.day;
+	if (!latestDay) return 0;
+	return Math.max(0, isoDaysBetween(latestDay, today) - 1);
+}
+
 /** Unfinished tasks from the days before `today`, newest appearance per task.
  *  A task finished on a later day, or done today, is not carried. */
 export function carriedTasks(
 	days: readonly DayPlanSnapshot[],
 	today: string,
 	doneToday: ReadonlySet<string>,
+	opts?: { maxMissedDays?: number },
 ): CarriedTask[] {
+	const maxMissedDays = opts?.maxMissedDays ?? RAMP_GAP_THRESHOLD_DAYS;
+	if (Number.isFinite(maxMissedDays) && missedDaysBefore(days, today) >= maxMissedDays) {
+		return [];
+	}
 	const latest = new Map<string, CarriedTask>();
-	const past = days.filter((d) => d.day < today).sort((a, b) => a.day.localeCompare(b.day));
-	for (const d of past) {
-		for (const t of d.tasks) {
-			if (t.done) latest.delete(t.id);
-			else latest.set(t.id, { id: t.id, title: t.title, from: d.day });
+	const past = days.filter((day) => day.day < today).sort((left, right) => left.day.localeCompare(right.day));
+	for (const day of past) {
+		for (const task of day.tasks) {
+			if (task.done) latest.delete(task.id);
+			else latest.set(task.id, { id: task.id, title: task.title, from: day.day });
 		}
 	}
 	for (const id of doneToday) latest.delete(id);

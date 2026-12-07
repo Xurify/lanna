@@ -95,16 +95,16 @@ function history(records: readonly LineRecord[], day: string): LineDay[] {
 }
 
 function practicedToday(day: string): boolean {
-	const d = progressStore.read().days[day];
-	return !!d && ((d.xp ?? 0) > 0 || (d.reps ?? 0) > 0 || (d.reviews ?? 0) > 0);
+	const dayRecord = progressStore.readSnapshot().record.days[day];
+	return !!dayRecord && ((dayRecord.xp ?? 0) > 0 || (dayRecord.reps ?? 0) > 0 || (dayRecord.reviews ?? 0) > 0);
 }
 
 export function lineState(now = new Date(), tz = now.getTimezoneOffset()): LineState {
 	const day = dayKey(now, tz);
-	const records = lineStore.read();
-	const todays = records.filter((r) => r.day === day);
-	const morning = todays.find((r) => r.phase === "morning") ?? null;
-	const evening = todays.find((r) => r.phase === "evening") ?? null;
+	const records = lineStore.readSnapshot().entries;
+	const todays = records.filter((record) => record.day === day);
+	const morning = todays.find((record) => record.phase === "morning") ?? null;
+	const evening = todays.find((record) => record.phase === "evening") ?? null;
 	const item = morning ? fromRecord(morning) : pickToday(day, records);
 	return {
 		day,

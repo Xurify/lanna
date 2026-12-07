@@ -59,6 +59,11 @@ export function DatedSceneCard({ scene }: DatedSceneCardProps) {
 					<Link href="/speak" className="q-btn sec pointer-coarse:h-11">
 						Open Speak
 					</Link>
+					{!past && (
+						<Link href="/speak#target-ladder" className="q-btn ghost pointer-coarse:h-11">
+							5-day ladder
+						</Link>
+					)}
 					{scene.outcomeDue && (
 						<Link href="/milestones" className="q-btn sec t pointer-coarse:h-11">
 							How did it go?

@@ -5,7 +5,8 @@
  * lesson reps of its words.
  */
 
-import { loadLexicon } from "../agent/lexicon.ts";
+import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import { processWide } from "../core/process-wide.ts";
 import type { LessonPlan, RepVerdict } from "../core/lesson.ts";
 import {
 	buildMixupLesson,
@@ -20,6 +21,26 @@ import {
 import type { ReviewCard } from "../core/review.ts";
 import { progressStore, type ProgressRecord } from "../store/progress.ts";
 import { aspectFrames } from "./aspect-frames.ts";
+
+const mixupLexiconCache = processWide("server.mixups.lexicon", () => ({
+	lexicon: null as Lexicon | null,
+	frames: null as ReturnType<typeof aspectFrames> | null,
+	value: null as ReturnType<typeof mixupLexicon> | null,
+}));
+
+function getMixupLexicon(): ReturnType<typeof mixupLexicon> | null {
+	const lexicon = loadLexicon();
+	if (!lexicon || lexicon.entries.length === 0) return null;
+	const frames = aspectFrames();
+	if (mixupLexiconCache.lexicon === lexicon && mixupLexiconCache.frames === frames && mixupLexiconCache.value) {
+		return mixupLexiconCache.value;
+	}
+	const value = mixupLexicon(lexicon.entries, frames);
+	mixupLexiconCache.lexicon = lexicon;
+	mixupLexiconCache.frames = frames;
+	mixupLexiconCache.value = value;
+	return value;
+}
 
 function entries() {
 	return loadLexicon()?.entries ?? [];
@@ -54,15 +75,13 @@ export function lessonMixupEvent(
 /** Count events into a progress record in place (the caller writes it). */
 export function noteMixups(p: ProgressRecord, events: readonly MixupEvent[]): string[] {
 	if (events.length === 0) return [];
-	const list = entries();
-	if (list.length === 0) return [];
-	const { record, found } = tallyMixups(p.mixups ?? {}, events, mixupLexicon(list, aspectFrames()));
+	const lexicon = getMixupLexicon();
+	if (!lexicon) return [];
+	const { record, found } = tallyMixups(p.mixups ?? {}, events, lexicon);
 	p.mixups = record;
 	return found;
 }
 
-/** A review answer, unless a hint came first or the card is being relearned
- *  after a miss (the first-try rule): its answer was just shown. */
 export function noteReviewMixup(
 	card: ReviewCard,
 	given: string,
@@ -72,35 +91,46 @@ export function noteReviewMixup(
 ): void {
 	if (hints || isReviewRetry(card)) return;
 	try {
-		const p = progressStore.read();
-		const before = JSON.stringify(p.mixups ?? {});
-		noteMixups(p, [
-			{ slug: card.slug, answer: card.answer, given, verdict, sentence: card.sentence, at: now.toISOString() },
-		]);
-		if (JSON.stringify(p.mixups ?? {}) !== before) progressStore.write(p);
-	} catch (err) {
-		console.warn("[mixups] could not record the review answer:", err instanceof Error ? err.message : err);
+		const lexicon = getMixupLexicon();
+		if (!lexicon) return;
+		const snapshot = progressStore.readSnapshot().record;
+		const existingMixups = snapshot.mixups ?? {};
+		const before = JSON.stringify(existingMixups);
+		const { record } = tallyMixups(
+			structuredClone(existingMixups),
+			[{ slug: card.slug, answer: card.answer, given, verdict, sentence: card.sentence, at: now.toISOString() }],
+			lexicon,
+		);
+		if (JSON.stringify(record) !== before) {
+			const progress = progressStore.read();
+			progress.mixups = record;
+			progressStore.write(progress);
+		}
+	} catch (error) {
+		console.warn("[mixups] could not record the review answer:", error instanceof Error ? error.message : error);
 	}
 }
 
-/** The Mix-ups lesson: the open mix-ups and the probes on record. */
 export function mixupLessonFor(seed = Date.now()): LessonPlan {
-	const p = progressStore.read();
-	return buildMixupLesson(entries(), p.mixups, { seed, recent: new Set(p.recent), frames: aspectFrames() });
+	const progress = progressStore.readSnapshot().record;
+	return buildMixupLesson(entries(), progress.mixups, {
+		seed,
+		recent: new Set(progress.recent),
+		frames: aspectFrames(),
+	});
 }
 
-/** An open mix-up's rule on each regular rep of its words that has none, so
- *  the contrast shows after a miss, where the confusion happens. A rep that
- *  names its form (item.form) keeps the unit's rule: the pair is about
- *  words, not endings. */
 export function withOpenMixups<T extends LessonPlan>(plan: T): T {
-	const record = progressStore.read().mixups;
+	const record = progressStore.readSnapshot().record.mixups;
 	if (!record || plan.focus === "mixups") return plan;
-	const lex = mixupLexicon(entries(), aspectFrames());
+	let lexicon: ReturnType<typeof mixupLexicon> | null = null;
 	for (const item of plan.items) {
 		if (item.pair || item.form) continue;
 		const open = openMixupFor(record, item.slug);
-		if (open) item.pair = { id: open.key, ...mixupRule(open, lex) };
+		if (open) {
+			lexicon ??= getMixupLexicon();
+			if (lexicon) item.pair = { id: open.key, ...mixupRule(open, lexicon) };
+		}
 	}
 	return plan;
 }

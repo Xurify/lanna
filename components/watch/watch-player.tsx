@@ -27,6 +27,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -86,6 +87,7 @@ import {
 	LINE_DECISION_CAP_MS,
 	listeningSpeed,
 	LISTEN_FLOOR,
+	type TargetLadderView,
 	parseVideoUrl,
 	PREPARE_STAGE_LINE,
 	watchClockOn,
@@ -108,6 +110,7 @@ import { Shelf, type ShelfTab } from "@/components/watch/shelf";
 import { forgetWatchCaches } from "@/components/watch/caches";
 import { StudySections, useStudySections } from "@/components/watch/sections";
 import { GetReady, useVideoPrep } from "@/components/watch/get-ready";
+import { TargetLadder } from "@/components/target-ladder";
 import { useDiscover } from "@/components/watch/discover";
 import {
 	loadYouTubeApi,
@@ -155,12 +158,14 @@ export function WatchPlayer({
 	initialVideo,
 	initialUrl,
 	initialDiscover,
+	initialLadder,
 	initialTab,
 }: {
 	initial: WatchState | null;
 	initialVideo?: VideoRecord | null;
 	initialUrl?: string | null;
 	initialDiscover?: DiscoverStateView | null;
+	initialLadder?: TargetLadderView | null;
 	initialTab?: ShelfTab;
 }) {
 	const lang = useActiveLanguage();
@@ -700,6 +705,7 @@ export function WatchPlayer({
 					mode={mode}
 					watched={(libraryEntry?.watches ?? 0) > 0}
 					canFind={state?.canPrepare !== false}
+					initialLadder={video.id === initialVideo?.id ? initialLadder : undefined}
 					translateInto={state?.translateInto ?? "en"}
 					onShelf={leave}
 					onStart={start}
@@ -872,6 +878,7 @@ function Preview({
 	mode,
 	watched,
 	canFind,
+	initialLadder,
 	onShelf,
 	onStart,
 	onRegenerate,
@@ -885,6 +892,7 @@ function Preview({
 	mode: WatchMode;
 	watched: boolean;
 	canFind: boolean;
+	initialLadder?: TargetLadderView | null;
 	translateInto: Lang;
 	onShelf: () => void;
 	onStart: (mode: WatchMode) => void;
@@ -1166,7 +1174,30 @@ function Preview({
 						</p>
 					)}
 
-					<GetReady video={video} canFind={canFind} prep={prep} />
+					{kind !== "none" && video.coverage < LISTEN_FLOOR && (
+						<TargetLadder
+							key={`${video.id}:${video.coverage}`}
+							initial={initialLadder}
+							kind="watch"
+							targetId={video.id}
+							onAction={(actionKind) => {
+								if (actionKind === "watch-prep") {
+									document.getElementById("watch-prep")?.scrollIntoView({ behavior: "smooth", block: "start" });
+								} else if (actionKind === "watch-sections") {
+									flushSync(openSectionsFromMenu);
+									document.getElementById("watch-sections")?.scrollIntoView({ behavior: "smooth", block: "start" });
+								} else if (actionKind === "watch-step") {
+									onStart("step");
+								} else if (actionKind === "watch-flow") {
+									onStart("flow");
+								}
+							}}
+						/>
+					)}
+
+					<div id="watch-prep">
+						<GetReady video={video} canFind={canFind} prep={prep} />
+					</div>
 
 					{video.preTeach.length > 0 && (
 						<section className="mt-7" data-testid="watch-preteach">
@@ -1240,7 +1271,11 @@ function Preview({
 						</section>
 					)}
 
-					{canShowSections && sectionsVisible && <StudySections video={video} canFind={canFind} state={sections} />}
+					{canShowSections && sectionsVisible && (
+						<div id="watch-sections">
+							<StudySections video={video} canFind={canFind} state={sections} />
+						</div>
+					)}
 				</div>
 			</div>
 		</>

@@ -1,86 +1,139 @@
-/**
- * The lexicon — the read-only dictionary bundled under
- * curriculum/<profile>/lexicon.json, exported from slovak.wiki by
- * scripts/export-slovakwiki-lexicon.mjs. It is the GROUND TRUTH the tutor
- * checks word forms against (the lookup_word tool) and the sentence source
- * of the cloze review deck.
- *
- * Lives in the agent layer because the agent's tool reads it; the server
- * re-exports the loader for the review routes (server → agent is lawful).
- */
-
 import * as fs from "node:fs";
 import { activeProfile, curriculumFile } from "../../config.ts";
 import { foldDiacritics } from "../core/language.ts";
-import { profileLanguage } from "./profile-language.ts";
+import { processWide } from "../core/process-wide.ts";
 import { entryLemma, exampleText, type LexiconEntry } from "../core/review.ts";
 import type { SlovakLookup } from "../core/slovak-check.ts";
-import { processWide } from "../core/process-wide.ts";
+import { profileLanguage } from "./profile-language.ts";
 
 export interface Lexicon {
 	entries: LexiconEntry[];
 	bySlug: Map<string, LexiconEntry>;
-	/** lowercased lemma or form → entries carrying it. */
 	byForm: Map<string, LexiconEntry[]>;
-	/** diacritic-folded lemma or form → entries (typo-tolerant fallback). */
 	byFolded: Map<string, LexiconEntry[]>;
 	source?: string;
 	license?: string;
 }
 
+interface LexiconMeta {
+	profile: string;
+	filePath: string;
+	bytes: number;
+	tag: string;
+}
+
 const cache = processWide("lexicon", () => new Map<string, Lexicon | null>());
+const metaByLexicon = processWide("lexicon.meta", () => new WeakMap<Lexicon, LexiconMeta>());
 
 function lexiconPath(profile: string = activeProfile()): string {
 	return curriculumFile(profile, "lexicon.json");
 }
 
-/** The profile's BCP-47 tag, for lowercasing words the way the language does. */
 function tagOf(profile: string): string {
 	return profileLanguage(profile)?.tag ?? "sk-SK";
 }
 
-function push(map: Map<string, LexiconEntry[]>, key: string, entry: LexiconEntry) {
+// Unicode SpecialCasing defines locale-sensitive lowercasing only for Turkic (tr, az) and Lithuanian (lt).
+export function fastLower(text: string, tag: string): string {
+	const prefix = tag.slice(0, 2).toLowerCase();
+	if (prefix === "tr" || prefix === "az" || prefix === "lt") {
+		return text.toLocaleLowerCase(tag);
+	}
+	return text.toLowerCase();
+}
+
+export function lexiconMetadata(lexicon: Lexicon): LexiconMeta | undefined {
+	return metaByLexicon.get(lexicon);
+}
+
+function pushUnique(map: Map<string, LexiconEntry[]>, key: string, entry: LexiconEntry): void {
 	if (!key) return;
 	const list = map.get(key);
 	if (!list) map.set(key, [entry]);
-	else if (!list.includes(entry)) list.push(entry);
+	else if (list[list.length - 1] !== entry && !list.includes(entry)) list.push(entry);
 }
 
-/** The active profile's lexicon, or null when the language has none yet. */
+function buildByForm(entries: readonly LexiconEntry[], tag: string): Map<string, LexiconEntry[]> {
+	const byForm = new Map<string, LexiconEntry[]>();
+	for (const entry of entries) {
+		const lemma = entry.lemma ?? "";
+		if (lemma) pushUnique(byForm, fastLower(lemma, tag), entry);
+		if (entry.forms) {
+			for (const form of entry.forms) {
+				if (form) pushUnique(byForm, fastLower(form, tag), entry);
+			}
+		}
+		if (entry.declension) {
+			for (const form of entry.declension.singular) {
+				if (form) pushUnique(byForm, fastLower(form, tag), entry);
+			}
+			for (const form of entry.declension.plural) {
+				if (form) pushUnique(byForm, fastLower(form, tag), entry);
+			}
+		}
+	}
+	return byForm;
+}
+
+function buildByFolded(byForm: Map<string, LexiconEntry[]>): Map<string, LexiconEntry[]> {
+	const byFolded = new Map<string, LexiconEntry[]>();
+	for (const [lower, entries] of byForm) {
+		const folded = foldDiacritics(lower);
+		const existing = byFolded.get(folded);
+		if (!existing) {
+			byFolded.set(folded, entries.length === 1 ? [entries[0]!] : [...entries]);
+		} else {
+			for (const entry of entries) {
+				if (existing[existing.length - 1] !== entry && !existing.includes(entry)) existing.push(entry);
+			}
+		}
+	}
+	return byFolded;
+}
+
 export function loadLexicon(profile: string = activeProfile()): Lexicon | null {
 	if (cache.has(profile)) return cache.get(profile)!;
 	let lexicon: Lexicon | null = null;
 	try {
-		const raw = JSON.parse(fs.readFileSync(lexiconPath(profile), "utf-8")) as {
+		const filePath = lexiconPath(profile);
+		const rawBuffer = fs.readFileSync(filePath);
+		const raw = JSON.parse(rawBuffer.toString("utf-8")) as {
 			words: LexiconEntry[];
 			source?: string;
 			license?: string;
 		};
 		const tag = tagOf(profile);
 		const bySlug = new Map<string, LexiconEntry>();
-		const byForm = new Map<string, LexiconEntry[]>();
-		const byFolded = new Map<string, LexiconEntry[]>();
 		for (const entry of raw.words) {
 			entry.lemma = entry.lemma ?? entry.sk ?? "";
 			entry.sk = entry.sk ?? entry.lemma;
-			for (const ex of entry.examples ?? []) {
-				ex.text = ex.text ?? ex.sk ?? "";
-				ex.sk = ex.sk ?? ex.text;
+			for (const example of entry.examples ?? []) {
+				example.text = example.text ?? example.sk ?? "";
+				example.sk = example.sk ?? example.text;
 			}
 			bySlug.set(entry.slug, entry);
-			const keys = new Set<string>([
-				entry.lemma,
-				...(entry.forms ?? []),
-				...(entry.declension?.singular ?? []),
-				...(entry.declension?.plural ?? []),
-			]);
-			for (const k of keys) {
-				const lower = k.toLocaleLowerCase(tag);
-				push(byForm, lower, entry);
-				push(byFolded, foldDiacritics(lower), entry);
-			}
 		}
-		lexicon = { entries: raw.words, bySlug, byForm, byFolded, source: raw.source, license: raw.license };
+		let lazyByForm: Map<string, LexiconEntry[]> | null = null;
+		let lazyByFolded: Map<string, LexiconEntry[]> | null = null;
+		const built = {
+			entries: raw.words,
+			bySlug,
+			source: raw.source,
+			license: raw.license,
+			get byForm(): Map<string, LexiconEntry[]> {
+				if (!lazyByForm) lazyByForm = buildByForm(raw.words, tag);
+				return lazyByForm;
+			},
+			get byFolded(): Map<string, LexiconEntry[]> {
+				if (!lazyByFolded) {
+					if (!lazyByForm) lazyByForm = buildByForm(raw.words, tag);
+					lazyByFolded = buildByFolded(lazyByForm);
+				}
+				return lazyByFolded;
+			},
+		} as Lexicon;
+		metaByLexicon.set(built, { profile, filePath, bytes: rawBuffer.byteLength, tag });
+		lexicon = built;
 	} catch {
 		lexicon = null;
 	}
@@ -94,35 +147,32 @@ interface LookupResult {
 	entries: LexiconEntry[];
 }
 
-/** Find entries for a word: an exact lemma/form first, then the same
- *  letters without diacritics, then an English gloss word. */
 export function lookupWord(query: string, profile: string = activeProfile(), limit = 5): LookupResult {
 	const lexicon = loadLexicon(profile);
 	const tag = tagOf(profile);
-	const q = query.trim().toLocaleLowerCase(tag);
-	if (!lexicon || !q) return { query, match: "none", entries: [] };
-	const exact = lexicon.byForm.get(q);
+	const lowered = fastLower(query.trim(), tag);
+	if (!lexicon || !lowered) return { query, match: "none", entries: [] };
+	const exact = lexicon.byForm.get(lowered);
 	if (exact?.length) return { query, match: "exact", entries: exact.slice(0, limit) };
-	const folded = lexicon.byFolded.get(foldDiacritics(q));
+	const folded = lexicon.byFolded.get(foldDiacritics(lowered));
 	if (folded?.length) return { query, match: "folded", entries: folded.slice(0, limit) };
-	const re = new RegExp(`(^|[^a-z])${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`, "i");
-	const english = lexicon.entries.filter((e) => re.test(e.en)).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9));
+	const pattern = new RegExp(`(^|[^a-z])${lowered.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`, "i");
+	const english = lexicon.entries
+		.filter((entry) => pattern.test(entry.en))
+		.sort((left, right) => (left.rank ?? 1e9) - (right.rank ?? 1e9));
 	if (english.length) return { query, match: "english", entries: english.slice(0, limit) };
 	return { query, match: "none", entries: [] };
 }
 
 const lookups = processWide("lexicon.lookups", () => new Map<string, SlovakLookup | null>());
-const sentenceKey = (s: string) =>
-	s
+const sentenceKey = (sentence: string) =>
+	sentence
 		.normalize("NFC")
-		.toLocaleLowerCase("sk")
+		.toLowerCase()
 		.replace(/[.!?…"„“]/g, "")
 		.replace(/\s+/g, " ")
 		.trim();
 
-/** The dictionary as the Slovak checker reads it (src/core/slovak-check.ts):
- *  each noun form's genders, and the curated example sentences, which a
- *  person checked. Null without a lexicon. */
 export function slovakLookup(profile: string = activeProfile()): SlovakLookup | null {
 	if (lookups.has(profile)) return lookups.get(profile)!;
 	const lexicon = loadLexicon(profile);
@@ -131,8 +181,8 @@ export function slovakLookup(profile: string = activeProfile()): SlovakLookup | 
 		const curated = new Set<string>();
 		const allValidForms = new Set<string>();
 		for (const entry of lexicon.entries) {
-			allValidForms.add(entryLemma(entry).toLocaleLowerCase("sk"));
-			for (const form of entry.forms ?? []) allValidForms.add(form.toLocaleLowerCase("sk"));
+			allValidForms.add(entryLemma(entry).toLowerCase());
+			for (const form of entry.forms ?? []) allValidForms.add(form.toLowerCase());
 			for (const example of entry.examples) {
 				if (example.src === "curated" && !example.rejected) curated.add(sentenceKey(exampleText(example)));
 			}
@@ -140,12 +190,12 @@ export function slovakLookup(profile: string = activeProfile()): SlovakLookup | 
 		const hrdinaFixes = new Map<string, string>();
 		for (const entry of lexicon.entries) {
 			if (entry.pos !== "noun" || entry.gender !== "masculine-animate") continue;
-			const lemma = entryLemma(entry).toLocaleLowerCase("sk");
+			const lemma = entryLemma(entry).toLowerCase();
 			if (!lemma.endsWith("a")) continue;
 			const stem = lemma.slice(0, -1);
 			const rightForm = `${stem}om`;
 			const wrongForm = `${stem}ou`;
-			const hasRightForm = (entry.forms ?? []).some((form) => form.toLocaleLowerCase("sk") === rightForm);
+			const hasRightForm = (entry.forms ?? []).some((form) => form.toLowerCase() === rightForm);
 			if (hasRightForm && !allValidForms.has(wrongForm)) {
 				hrdinaFixes.set(wrongForm, rightForm);
 			}
@@ -153,13 +203,13 @@ export function slovakLookup(profile: string = activeProfile()): SlovakLookup | 
 		lookup = {
 			genders: (form) => [
 				...new Set(
-					(lexicon.byForm.get(form.toLocaleLowerCase("sk")) ?? [])
-						.filter((e) => e.pos === "noun" && e.gender)
-						.map((e) => e.gender!),
+					(lexicon.byForm.get(form.toLowerCase()) ?? [])
+						.filter((entry) => entry.pos === "noun" && entry.gender)
+						.map((entry) => entry.gender!),
 				),
 			],
 			isVerifiedExample: (text) => curated.has(sentenceKey(text)),
-			hrdinaInstrumentalFix: (form) => hrdinaFixes.get(form.toLocaleLowerCase("sk")) ?? null,
+			hrdinaInstrumentalFix: (form) => hrdinaFixes.get(form.toLowerCase()) ?? null,
 		};
 	}
 	lookups.set(profile, lookup);
@@ -168,24 +218,24 @@ export function slovakLookup(profile: string = activeProfile()): SlovakLookup | 
 
 const CASES = ["nominative", "genitive", "dative", "accusative", "locative", "instrumental"];
 
-/** The tool's text rendering of one entry. */
-export function formatEntry(e: LexiconEntry, examples = 3): string {
-	const lemma = entryLemma(e);
+export function formatEntry(entry: LexiconEntry, examples = 3): string {
+	const lemma = entryLemma(entry);
 	const lines = [
-		`${lemma} — ${e.en} (${e.cat.toLowerCase()}${e.gender ? `, ${e.gender}` : ""}${e.register ? `, ${e.register}` : ""}${e.rank ? `, frequency rank ${e.rank}` : ""})`,
+		`${lemma} — ${entry.en} (${entry.cat.toLowerCase()}${entry.gender ? `, ${entry.gender}` : ""}${entry.register ? `, ${entry.register}` : ""}${entry.rank ? `, frequency rank ${entry.rank}` : ""})`,
 	];
-	if (e.declension) {
+	if (entry.declension) {
 		lines.push(
-			`  declension (checked against JÚĽŠ) singular: ${e.declension.singular.map((f, i) => `${CASES[i]} ${f}`).join(", ")}`,
+			`  declension (checked against JÚĽŠ) singular: ${entry.declension.singular.map((form, index) => `${CASES[index]} ${form}`).join(", ")}`,
 		);
-		lines.push(`  plural: ${e.declension.plural.map((f, i) => `${CASES[i]} ${f}`).join(", ")}`);
-	} else if (e.forms?.length) {
-		lines.push(`  verified forms (unordered): ${e.forms.join(", ")}`);
+		lines.push(`  plural: ${entry.declension.plural.map((form, index) => `${CASES[index]} ${form}`).join(", ")}`);
+	} else if (entry.forms?.length) {
+		lines.push(`  verified forms (unordered): ${entry.forms.join(", ")}`);
 	} else {
 		lines.push("  forms: not in the dictionary — do not present a form as certain without saying so");
 	}
-	for (const ex of e.examples.filter((x) => !x.rejected).slice(0, examples))
-		lines.push(`  e.g. ${exampleText(ex)} — ${ex.en}`);
-	if (e.related.length) lines.push(`  related: ${e.related.slice(0, 6).join(", ")}`);
+	for (const example of entry.examples.filter((item) => !item.rejected).slice(0, examples)) {
+		lines.push(`  e.g. ${exampleText(example)} — ${example.en}`);
+	}
+	if (entry.related.length) lines.push(`  related: ${entry.related.slice(0, 6).join(", ")}`);
 	return lines.join("\n");
 }
