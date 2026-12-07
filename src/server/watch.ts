@@ -88,11 +88,15 @@ import { discoverStore } from "../store/discover.ts";
 import { progressStore } from "../store/progress.ts";
 import { settingsStore } from "../store/settings.ts";
 import { storyStore } from "../store/stories.ts";
+import { targetLadderStore } from "../store/target-ladders.ts";
 import { videoStore } from "../store/videos.ts";
 import { knownWordStore } from "../store/known-words.ts";
 import { watchRepStore } from "../store/watch-reps.ts";
 import { keyValue, redactSecrets } from "./keys.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
+import { completeLadderRung } from "./target-ladder.ts";
+import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
+import { coverageKind } from "../core/watch.ts";
 import { commonness, glossSentence, knownWords, questionLine, storyNames, type KnownWords } from "./reading.ts";
 import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 import { enqueueWords } from "./review.ts";
@@ -2005,6 +2009,31 @@ export function recordWatch(input: WatchResultInput, now = new Date()): WatchOut
 			watchRepStore.addNew(missedWatchReps(video, stats, day));
 	} catch (err) {
 		console.warn("[watch] could not queue the missed lines:", err instanceof Error ? err.message : err);
+	}
+	const existingLadder = targetLadderStore.get("watch", video.id);
+	const kind = coverageKind({
+		lang: video.lang,
+		trackLang: video.source.trackLang,
+		estimated: video.coverageEstimated,
+	});
+	if (existingLadder || (kind !== "none" && video.coverage < LADDER_COVERAGE_FLOOR)) {
+		const rungDay = input.mode === "flow" ? 5 : 4;
+		const compTotal = video.segments.length > 0 ? video.segments.length : total;
+		const compRight = video.segments.length > 0 ? gotFirst : correct;
+		completeLadderRung(
+			{
+				kind: "watch",
+				targetId: video.id,
+				day: rungDay,
+				note:
+					input.mode === "flow"
+						? `${correct}/${total} questions right straight through`
+						: `${gotFirst}/${video.segments.length} lines got first time`,
+				comprehension: { right: compRight, total: compTotal },
+				tz: input.tz,
+			},
+			now,
+		);
 	}
 	return { xp, correct, total, gotFirst, gotAfter, missed, queued, rewatch, summary: progressSummary(input.tz, now) };
 }

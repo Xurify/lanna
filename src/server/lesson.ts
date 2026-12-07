@@ -28,6 +28,7 @@ import {
 	type LessonPlan,
 	type RepVerdict,
 	type UnitId,
+	type UnitStage,
 } from "../core/lesson.ts";
 import { addMinutes, sessionMs, type TimedActivity } from "../core/active-time.ts";
 import { pairsLessonFor } from "../core/aspect-tasks.ts";
@@ -78,6 +79,13 @@ import {
 import { strandBalance, type StrandBalance } from "../core/strands.ts";
 import type { TrajectoryDay, TrajectoryInput } from "../core/trajectory.ts";
 import { carriedTasks, doneInLedger, RECENT_DAYS, type DayPlanSnapshot } from "../core/carry-over.ts";
+import { isoDaysBetween } from "../core/dated-scene.ts";
+import {
+	RAMP_GAP_THRESHOLD_DAYS,
+	resolveReturnRamp,
+	type ReturnRampRecord,
+	type ReturnRampView,
+} from "../core/return-ramp.ts";
 import { appendLessonLog, type LessonLogRep } from "../store/corpus.ts";
 import {
 	clearWeak,
@@ -122,13 +130,23 @@ export function lessonSeed(unit: UnitId, gender?: AtlasGender, now = new Date())
 	return hash >>> 0;
 }
 
-export function lessonFor(unit: UnitId, seed = Date.now(), opts?: { gender?: AtlasGender }): LessonPlan {
+export function lessonFor(
+	unit: UnitId,
+	seed = Date.now(),
+	opts?: { gender?: AtlasGender; stage?: UnitStage; warmup?: boolean },
+): LessonPlan {
 	const info = allUnits().find((u) => u.id === unit)!;
 	const progress = progressStore.readSnapshot().record;
 	if (info.kind === "pairs")
-		return withKnown(pairsLessonFor(entries(), unit, { seed, recent: new Set(progress.recent) }));
+		return withKnown(
+			pairsLessonFor(entries(), unit, {
+				seed,
+				recent: new Set(progress.recent),
+				...(opts?.warmup ? { length: 6 } : {}),
+			}),
+		);
 	const rec = progress.units[unit];
-	const stage = unitStage(rec?.lessons ?? 0, rec && rec.reps > 0 ? rec.correct / rec.reps : null);
+	const stage = opts?.stage ?? unitStage(rec?.lessons ?? 0, rec && rec.reps > 0 ? rec.correct / rec.reps : null);
 	const grammar = allUnits()
 		.filter((u) => u.kind !== "words" && u.kind !== "pairs" && !u.union && !u.pattern)
 		.map((u) => u.id);
@@ -136,7 +154,9 @@ export function lessonFor(unit: UnitId, seed = Date.now(), opts?: { gender?: Atl
 	const contrast = (CONTRAST[unit] ?? []).filter(reached);
 	const others = grammar.filter((u) => u !== unit && !contrast.includes(u) && (progress.units[u]?.lessons ?? 0) > 0);
 	const mix =
-		info.kind === "words" || info.union || info.pattern || opts?.gender ? [] : [...contrast, ...others].slice(0, 3);
+		opts?.warmup || info.kind === "words" || info.union || info.pattern || opts?.gender
+			? []
+			: [...contrast, ...others].slice(0, 3);
 	const weakGender = opts?.gender ? undefined : (weakestGender(rec?.byGender) ?? undefined);
 	return withOpenMixups(
 		withKnown({
@@ -147,6 +167,7 @@ export function lessonFor(unit: UnitId, seed = Date.now(), opts?: { gender?: Atl
 				mix,
 				gender: opts?.gender,
 				weakGender,
+				warmup: opts?.warmup,
 			}),
 			bridges: parallelsOn(progress.goal) ? bridgeLanguages(progress.goal) : [],
 		}),
@@ -549,6 +570,7 @@ export interface ProgressSummary {
 	curriculum: CurriculumState;
 	/** Today's tasks on that map. */
 	plan: DailyPlan;
+	returnRamp?: ReturnRampView | null;
 	/** What Today offers once the plan is done (src/core/after-plan.ts). */
 	afterPlan: AfterPlan;
 	goal: GoalRecord;
@@ -768,7 +790,28 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 			});
 		}
 	}
-	const carried = carriedTasks(earlier, key, new Set());
+	const rawCarried = carriedTasks(earlier, key, new Set(), { maxMissedDays: Infinity });
+	const snapshotCarried = carriedTasks(earlier, key, new Set());
+	const priorActiveDays = [...active].filter((day) => day < key).sort();
+	const lastActiveDay = priorActiveDays.at(-1) ?? null;
+	const missedDays = lastActiveDay ? Math.max(0, isoDaysBetween(lastActiveDay, key) - 1) : 0;
+	const todayLoggedMinutes = Math.round(todayEntry?.minutes ?? 0);
+	const rampEligible = Boolean(goal.onboardedAt) || priorActiveDays.length > 0;
+	const initialRamp = rampEligible
+		? resolveReturnRamp({
+				stored: record.returnRamp,
+				activeDays: active,
+				today: key,
+				goalMinutes: goal.minutesPerDay,
+				todayMinutes: todayLoggedMinutes,
+				todayPlanDone: false,
+				clearedCarryOver: 0,
+			})
+		: { nextRecord: record.returnRamp, view: null };
+	const clearAllCarryOver =
+		missedDays >= RAMP_GAP_THRESHOLD_DAYS || (initialRamp.view?.reason === "return" && initialRamp.view.day === 1);
+	const carried = clearAllCarryOver ? [] : snapshotCarried;
+	const clearedCarryOver = Math.max(0, rawCarried.length - carried.length);
 	const plan = dailyPlan({
 		state: curriculum,
 		evidence: record.units,
@@ -804,7 +847,25 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		watch: pendingWatch(key),
 		story: planStoryTitle(key),
 		carried: carried.map((item) => ({ id: item.id, from: item.from })),
+		...(initialRamp.view ? { ramp: { day: initialRamp.view.day, minutes: initialRamp.view.todayMinutes } } : {}),
 	});
+	const todayPlanDone = plan.total > 0 && plan.done >= plan.total;
+	const resolvedRamp = rampEligible
+		? resolveReturnRamp({
+				stored: record.returnRamp,
+				activeDays: active,
+				today: key,
+				goalMinutes: goal.minutesPerDay,
+				todayMinutes: todayLoggedMinutes,
+				todayPlanDone,
+				clearedCarryOver,
+			})
+		: { nextRecord: record.returnRamp, view: null };
+	if (JSON.stringify(record.returnRamp) !== JSON.stringify(resolvedRamp.nextRecord)) {
+		const mutable = ensureMutable();
+		if (resolvedRamp.nextRecord === undefined) delete mutable.returnRamp;
+		else mutable.returnRamp = resolvedRamp.nextRecord;
+	}
 	const snapshot = plan.tasks.map((task) => ({ id: task.id, title: task.title, done: task.done }));
 	if (JSON.stringify(todayEntry?.planned) !== JSON.stringify(snapshot)) {
 		const mutable = ensureMutable();
@@ -895,6 +956,7 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		review,
 		curriculum,
 		plan,
+		returnRamp: resolvedRamp.view,
 		afterPlan: afterPlan({
 			video: unwatchedVideo(),
 			listensToday: todayEntry?.listens ?? 0,
@@ -945,6 +1007,20 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		progressSummaryCache.set(cacheKey, { stamp, validUntilMs: nextDueBoundaryMs, summary });
 	}
 	return summary;
+}
+
+export function dismissReturnRamp(tz?: number, now = new Date()): ProgressSummary {
+	const p = progressStore.read();
+	const key = dayKey(now, tz);
+	const base: ReturnRampRecord = p.returnRamp ?? {
+		reason: "start",
+		startedDay: key,
+		gapDays: 0,
+		completedDays: [],
+	};
+	p.returnRamp = { ...base, dismissedDay: key };
+	progressStore.write(p);
+	return progressSummary(tz, now);
 }
 
 /**

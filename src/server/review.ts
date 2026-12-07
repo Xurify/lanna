@@ -408,7 +408,11 @@ function reviewedOn(
 	return { answers, cards, lines };
 }
 
-export function reviewStatus(now = new Date(), tzOffset?: number, opts: { mint?: boolean } = {}): ReviewStatus {
+export function reviewStatus(
+	now = new Date(),
+	tzOffset?: number,
+	opts: { mint?: boolean; baseline?: boolean } = {},
+): ReviewStatus {
 	const profile = activeProfile();
 	const today = dayKey(now, tzOffset);
 	const cardsSnapshot = reviewStore.readCardsSnapshot();
@@ -417,7 +421,7 @@ export function reviewStatus(now = new Date(), tzOffset?: number, opts: { mint?:
 	const knownSnapshot = knownWordStore.readSnapshot();
 	const nowMs = now.getTime();
 	const tzKey = tzOffset === undefined ? "local" : String(tzOffset);
-	const cacheKey = `${profile}|${today}|${tzKey}|${opts.mint !== false ? "mint" : "peek"}`;
+	const cacheKey = `${profile}|${today}|${tzKey}|${opts.mint !== false ? "mint" : "peek"}|${opts.baseline ? "baseline" : ""}`;
 	const cached = reviewStatusCache.get(cacheKey);
 	if (
 		cached &&
@@ -465,7 +469,13 @@ export function reviewStatus(now = new Date(), tzOffset?: number, opts: { mint?:
 		if (!marked.has(slug)) knownRemovals.push(removal);
 	}
 
-	let next: ReviewCard | undefined = due[0] ?? firstPendingNew;
+	const orderedDue = opts.baseline
+		? [...due].sort(
+				(left, right) =>
+					(right.memory?.stability ?? 0) - (left.memory?.stability ?? 0) || dueMsOf(left) - dueMsOf(right),
+			)
+		: due;
+	let next: ReviewCard | undefined = orderedDue[0] ?? firstPendingNew;
 	let finalCards: Readonly<Record<string, ReviewCard>> = cards;
 	let finalCardsGeneration = cardsSnapshot.generation;
 	let finalMeta = meta;

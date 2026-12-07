@@ -48,7 +48,8 @@ import { shownDay, useHiddenLanguages } from "@/components/hidden-languages";
 import { WhereYouAre } from "@/components/where-you-are";
 import { OutsideListening } from "@/components/outside-listening";
 import { useActiveLanguage } from "@/components/speech";
-import { choosable, DayPath, type PlanStep as Step } from "@/components/day-path";
+import { DayPath, choosable, type PlanStep as Step } from "@/components/day-path";
+import { ReturnRampCard } from "@/components/return-ramp-card";
 import { ChooseVideo } from "@/components/watch/choose-video";
 
 /** Minutes a language's setup takes (four screens and the level check). */
@@ -92,6 +93,7 @@ export function Today({
 	const [setupOpen, setSetupOpen] = useState(false);
 	const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
 	const [busy, setBusy] = useState(false);
+	const [rampBusy, setRampBusy] = useState(false);
 	const [tutorError, setTutorError] = useState<string | null>(null);
 	const [choosingVideo, setChoosingVideo] = useState(false);
 	const zeroKeys = useZeroKeys();
@@ -241,12 +243,31 @@ export function Today({
 	const done = steps.filter((x) => x.done).length;
 	const total = steps.length;
 	const left = steps.filter((x) => !x.done).reduce((n, x) => n + x.minutes, 0);
+	const dismissRamp = useCallback(() => {
+		setRampBusy(true);
+		void fetch(`/api/progress?tz=${new Date().getTimezoneOffset()}`, {
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ returnRamp: "dismiss" }),
+		})
+			.then((response) => (response.ok ? (response.json() as Promise<Summary>) : null))
+			.then((next) => {
+				if (next) {
+					setS(next);
+					load();
+				}
+			})
+			.finally(() => setRampBusy(false));
+	}, [load]);
+
 	const renderNext = (x: Step) => {
 		const elsewhere = x.lang && !x.lang.running ? x.lang : null;
+		const isBaselineReview = Boolean(s?.returnRamp?.day === 1 && x.task?.id === "review" && !elsewhere);
 		return x.task ? (
 			<UpNext
 				task={x.task}
 				busy={busy}
+				baselineReview={isBaselineReview}
 				enterable={enterable}
 				onOpen={() => start(x)}
 				onChooseVideo={choosable(x) ? () => setChoosingVideo(true) : undefined}
@@ -395,6 +416,7 @@ export function Today({
 									</p>
 								)}
 								{!s && <PlanSkeleton />}
+								{s?.returnRamp && <ReturnRampCard ramp={s.returnRamp} busy={rampBusy} onDismiss={dismissRamp} />}
 								{s && total === 0 && (
 									<AllDone
 										minutes={s.plan.minutes}
@@ -606,7 +628,7 @@ function SetupNext({ lang, busy, onOpen }: { lang: DayLanguage; busy: boolean; o
 					onClick={onOpen}
 					disabled={busy}
 				>
-					Start<span className="@xl:hidden"> setup</span>
+					Start · {SETUP_MINUTES} min
 					<kbd className="q-kbd pointer-coarse:hidden">
 						<QIcon name="enter" />
 					</kbd>
@@ -631,6 +653,7 @@ function PlanSkeleton() {
 function UpNext({
 	task,
 	busy,
+	baselineReview = false,
 	enterable,
 	onOpen,
 	onChooseVideo,
@@ -638,6 +661,7 @@ function UpNext({
 }: {
 	task: PlanTask;
 	busy: boolean;
+	baselineReview?: boolean;
 	enterable: boolean;
 	onOpen: () => void;
 	onChooseVideo?: () => void;
@@ -648,7 +672,7 @@ function UpNext({
 		<article className="q-card" data-testid={`plan-next-${task.id}`}>
 			<div className="q-card-head">
 				<QIcon name={taskIcon(task)} />
-				{taskLabel(task)}
+				{baselineReview ? "Review · baseline" : taskLabel(task)}
 				<span className="mins q-num">{task.minutes} min</span>
 			</div>
 			<div className="q-rv-body @max-xl:block">
@@ -682,7 +706,7 @@ function UpNext({
 					onClick={onOpen}
 					disabled={busy}
 				>
-					Start<span className="@xl:hidden"> {taskLabel(task)}</span>
+					Start · {task.minutes} min
 					{enterable && (
 						<kbd className="q-kbd pointer-coarse:hidden">
 							<QIcon name="enter" />
@@ -696,6 +720,9 @@ function UpNext({
 
 /** What the Review card says under its title: the mockup's line, with the deck's own numbers. */
 function reviewMeta(s: Summary): React.ReactNode {
+	if (s.returnRamp?.day === 1 && s.review.due > 8) {
+		return <>Type it, don&apos;t pick it. 8 of {s.review.due} due now; the rest waits for Day 2.</>;
+	}
 	const known = s.wordsKnown ?? 0;
 	return (
 		<>
@@ -752,7 +779,7 @@ function AllDone({
 						className="q-btn primary @max-xl:mt-3.5 @max-xl:h-11 @max-xl:w-full @max-xl:text-[15px]"
 						data-testid="after-plan-start"
 					>
-						Start<span className="@xl:hidden"> {step.kind === "watch" ? "Media" : "Listen"}</span>
+						Start · {step.minutes} min
 						<kbd className="q-kbd pointer-coarse:hidden">
 							<QIcon name="enter" />
 						</kbd>

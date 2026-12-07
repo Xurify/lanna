@@ -11,7 +11,7 @@
  */
 
 import { apiRoute, readJsonBody, tzOf } from "@/src/server/api-route";
-import { progressSummary, recordActivity, setGoal } from "@/src/server/lesson";
+import { dismissReturnRamp, progressSummary, recordActivity, setGoal } from "@/src/server/lesson";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,10 @@ export const GET = apiRoute(async function GET(req: Request) {
 });
 
 export const PUT = apiRoute(async function PUT(req: Request) {
-	const body = (await readJsonBody(req)) as { goal?: Record<string, unknown> } | null;
+	const body = (await readJsonBody(req)) as { goal?: Record<string, unknown>; returnRamp?: unknown } | null;
+	if (body?.returnRamp === "dismiss") {
+		return Response.json(dismissReturnRamp(tzOf(req)));
+	}
 	if (body?.goal && typeof body.goal === "object") {
 		const g = body.goal;
 		const level = typeof g.level === "string" ? (g.level as "A1" | "A2" | "B1" | "B2" | "C1") : undefined;

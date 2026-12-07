@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { SpeakHome } from "@/components/speak/speak-home";
-import { liveAvailabilityNow } from "@/src/server";
+import { liveAvailabilityNow, upcomingSpeakTargetLadder } from "@/src/server";
 
 export const metadata = { title: "Speak" };
 
@@ -19,5 +19,7 @@ export default async function SpeakPage({
 		if (mode) forward.set("mode", mode);
 		redirect(`/speak/tutor?${forward.toString()}`);
 	}
-	return <SpeakHome live={liveAvailabilityNow()} />;
+	return (
+		<SpeakHome live={liveAvailabilityNow()} initialLadder={upcomingSpeakTargetLadder(new Date().getTimezoneOffset())} />
+	);
 }

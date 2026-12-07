@@ -3,6 +3,7 @@ import { PATHS } from "../../config.ts";
 import type { TimedActivity } from "../core/active-time.ts";
 import type { FirstTryStats } from "../core/first-try.ts";
 import type { MixupRecord } from "../core/mixups.ts";
+import type { ReturnRampRecord } from "../core/return-ramp.ts";
 import {
 	LEARNER_FIELDS,
 	learnerFieldsOf,
@@ -73,6 +74,7 @@ export interface ProgressRecord {
 	goal?: GoalRecord;
 	weak?: WeakRecord;
 	mixups?: MixupRecord;
+	returnRamp?: ReturnRampRecord;
 	stamps?: Record<string, string>;
 	lessonAcks?: Array<{
 		id: string;

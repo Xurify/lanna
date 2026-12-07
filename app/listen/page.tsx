@@ -12,9 +12,12 @@ export const dynamic = "force-dynamic";
 export default async function ListenPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ sheet?: string; section?: string }>;
+	searchParams: Promise<{ sheet?: string; section?: string; count?: string }>;
 }) {
-	const { sheet: sheetId, section } = await searchParams;
+	const { sheet: sheetId, section, count: rawCount } = await searchParams;
+	const parsedCount = rawCount ? Number(rawCount) : NaN;
+	const count =
+		Number.isFinite(parsedCount) && parsedCount > 0 ? Math.max(3, Math.min(20, Math.round(parsedCount))) : undefined;
 	if (sheetId) {
 		const sheet = cheatsheetStore.get(sheetId);
 		const plan = sheet ? sheetListenFor(sheet, { section }) : null;
@@ -28,10 +31,10 @@ export default async function ListenPage({
 	}
 	let plan: ListenPlan | null = null;
 	try {
-		plan = listenFor();
+		plan = listenFor(undefined, new Date(), undefined, count !== undefined ? { count } : undefined);
 		if (plan.items.length === 0) plan = null;
 	} catch {
 		plan = null;
 	}
-	return <ListenPlayer initialPlan={plan} />;
+	return <ListenPlayer key={count ? `count-${count}` : "default"} initialPlan={plan} count={count} />;
 }

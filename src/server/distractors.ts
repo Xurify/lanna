@@ -19,9 +19,8 @@ import { processWide } from "../core/process-wide.ts";
 import { progressStore } from "../store/progress.ts";
 import type { PiEngine } from "../agent/models.ts";
 import { buildNeighborIndex, chooseOptions, neighbors, type NeighborIndex } from "../core/distractors.ts";
-import { allUnits, rng } from "../core/lesson.ts";
+import { allUnits, rng, type LessonPlan, type UnitId, type UnitStage } from "../core/lesson.ts";
 import { bridgeLanguages, parallelsOn } from "../core/onboarding.ts";
-import type { LessonPlan, UnitId } from "../core/lesson.ts";
 import { distractorStore, type NearMiss } from "../store/distractors.ts";
 import { loadStoryEngine } from "./story-engine.ts";
 import { activeLanguage } from "./active-language.ts";
@@ -213,10 +212,13 @@ function lessonProgressStamp(unit: UnitId, gender?: AtlasGender): string {
 	return `${unitPart}|${recentPart}|${bridgesPart}|${grammarPart}`;
 }
 
-export async function unitLesson(unit: UnitId, opts: { gender?: AtlasGender } = {}): Promise<LessonPlan> {
+export async function unitLesson(
+	unit: UnitId,
+	opts: { gender?: AtlasGender; stage?: UnitStage; warmup?: boolean } = {},
+): Promise<LessonPlan> {
 	const seed = lessonSeed(unit, opts.gender);
 	const profile = activeProfile();
-	const cacheKey = `${profile}|${unit}|${opts.gender ?? ""}`;
+	const cacheKey = `${profile}|${unit}|${opts.gender ?? ""}|${opts.stage ?? ""}|${opts.warmup ? "warmup" : ""}`;
 	const stamp = `${seed}:${lessonProgressStamp(unit, opts.gender)}`;
 	const cached = unitLessonCache.get(cacheKey);
 	if (cached && cached.stamp === stamp) {

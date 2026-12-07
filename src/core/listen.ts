@@ -246,7 +246,8 @@ interface PickOptions {
  */
 export function pickListen(entries: readonly LexiconEntry[], lookup: ListenLookup, opts: PickOptions): ListenItem[] {
 	const rand = rng(opts.seed);
-	const count = opts.count ?? LISTEN_COUNT;
+	const rawCount = opts.count ?? LISTEN_COUNT;
+	const count = Math.max(3, Math.min(20, Math.round(rawCount)));
 	const scan = opts.scan ?? 6000;
 	const wantStretch = Math.round(count * STRETCH_SHARE);
 	type Found = { entry: LexiconEntry; index: number; judged: Judged };
