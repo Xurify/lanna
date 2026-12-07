@@ -48,7 +48,7 @@ Severity assumes the app is reachable from the internet behind a sign-in.
 
 ## Red-team pass, 2026-12-07
 
-`tests/security-redteam.test.ts` attacks four areas with 208 cases: SSRF against `safeFetch` (70), XSS and SVG injection into the four `dangerouslySetInnerHTML` sinks and the Declare widget host (84), path traversal on uploads, media and backup restore (28), and the gate's auth, CSRF, header spoofing and brute-force limits in local, Tailscale and public modes (26). Run against `main` at `c7a0f2dc`, 19 cases fail; each is one of findings 18 to 23. With the fixes, all 208 pass. The suite stays in the repo so a regression fails the tests.
+`tests/security-redteam.test.ts` attacks four areas with 208 cases: SSRF against `safeFetch` (70), XSS and SVG injection into the four `dangerouslySetInnerHTML` sinks and the Declare widget host (84), path traversal on uploads, media and backup restore (28), and the gate's auth, CSRF, header spoofing and brute-force limits in local, Tailscale and public modes (26). Run against `main` at `c7a0f2dc`, 177 cases run (the 31 for the new sanitizer need its module) and 19 fail: 3 SSRF, 10 XSS, 5 path traversal and 1 auth, each one of findings 18 to 23. With the fixes, all 208 pass. The suite stays in the repo so a regression fails the tests.
 
 Two things the suite showed are by design and are not findings: `X-Forwarded-For` is not treated as a sign of a proxy, because Next fills it in for every request, and the `Headers` API trims a trailing space, so a secret with one appended still matches.
 
