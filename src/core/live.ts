@@ -291,6 +291,9 @@ export interface LivePageData {
 	minTalkSec: number;
 	kit: boolean;
 	recent: SpeakingReport[];
+	rescue: LiveRescueMove[];
+	/** The BCP 47 tag of the language being practised. */
+	lang: string;
 }
 
 export interface LiveTalkResult {

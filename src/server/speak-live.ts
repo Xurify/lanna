@@ -81,6 +81,8 @@ export function livePage(now = new Date()): LivePageData {
 		minTalkSec: LIVE_MIN_TALK_SEC,
 		kit: !!fillerKit(),
 		recent: speakingStore.list().slice(-6).reverse(),
+		rescue: rescueMovesNow(),
+		lang: activeLanguage().tag,
 	};
 }
 

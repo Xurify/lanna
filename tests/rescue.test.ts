@@ -11,6 +11,7 @@ import fs from "node:fs";
 import { describe, it } from "node:test";
 import {
 	ownMoves,
+	rescueAnswerSays,
 	RESCUE_MOVE_IDS,
 	rescueCost,
 	rescueRecordOf,
@@ -118,4 +119,20 @@ describe("the kits", () => {
 			}
 		});
 	}
+});
+
+describe("the drill before the call", () => {
+	const line = (move: string) => SK.find((l) => l.move === move)!;
+	it("accepts the line typed without diacritics or punctuation", () => {
+		assert.ok(rescueAnswerSays("mozete to zopakovat", line("again")));
+		assert.ok(rescueAnswerSays("Ako sa povie", line("ask-word")));
+	});
+	it("refuses another move's line", () => {
+		assert.ok(!rescueAnswerSays("Pomalšie, prosím.", line("again")));
+		assert.ok(!rescueAnswerSays("ako", line("ask-word")));
+	});
+	it("accepts every kit's own line for its move", () => {
+		for (const lang of ["slovak", "russian", "estonian"])
+			for (const l of kit(lang).lines) assert.ok(rescueAnswerSays(l.text, l), `${lang} ${l.move}`);
+	});
 });

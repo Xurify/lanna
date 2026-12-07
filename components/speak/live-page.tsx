@@ -11,6 +11,7 @@ import { CapLabel } from "@/components/ui/cap-label";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { SessionReport } from "@/components/speak/session-report";
 import { SourcesNote } from "@/components/sources/sources-note";
+import { RescueDrill } from "@/components/speak/rescue-drill";
 import { PRIMARY } from "@/components/ui/learn-buttons";
 import {
 	liveProviderLabel,
@@ -337,6 +338,8 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 				engine={voice}
 				blocked={blocked}
 			/>
+
+			<RescueDrill moves={page.rescue} lang={page.lang} />
 
 			<p className="mt-10 max-w-2xl font-ui text-[12px] text-ink-3">
 				Live talk runs on your own key, on {enabled.length > 1 ? "either engine" : "the engine you have a key for"}:{" "}

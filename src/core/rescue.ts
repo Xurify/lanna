@@ -1,8 +1,8 @@
 /**
  * Getting unstuck in a live talk: six communication strategies (Dörnyei
  * 1995; Nakatani 2005) the learner can reach for when a word or a sentence
- * will not come. The help names the move first and asks the learner to find
- * the words; the start of the line and then the whole line cost XP, and both
+ * will not come. The help shows the English to aim for and asks the learner
+ * to find the words; the start of the line and then the whole line cost XP, and both
  * fade as the learner says the move on their own in later talks
  * (docs/research/getting-unstuck.md). The lines are per language in
  * curriculum/<language>/rescue.json. Pure and browser-safe.
@@ -12,13 +12,13 @@ import { foldDiacritics } from "./language.ts";
 
 export type RescueMoveId = "hold" | "ask-word" | "describe" | "no-word" | "again" | "slower";
 
-export const RESCUE_MOVES: ReadonlyArray<{ id: RescueMoveId; name: string; when: string }> = [
-	{ id: "hold", name: "Hold the floor", when: "Buy a second while you look for the next word." },
-	{ id: "ask-word", name: "Ask for the word", when: "You know it in English, not yet here." },
-	{ id: "describe", name: "Describe it", when: "Say what it is like or what it is for." },
-	{ id: "no-word", name: "Say the word is missing", when: "Then go round it another way." },
-	{ id: "again", name: "Ask to hear it again", when: "You did not catch what they said." },
-	{ id: "slower", name: "Ask them to slow down", when: "It went by too fast to follow." },
+export const RESCUE_MOVES: ReadonlyArray<{ id: RescueMoveId; name: string }> = [
+	{ id: "hold", name: "Hold the floor" },
+	{ id: "ask-word", name: "Ask for the word" },
+	{ id: "describe", name: "Describe it" },
+	{ id: "no-word", name: "Say the word is missing" },
+	{ id: "again", name: "Ask to hear it again" },
+	{ id: "slower", name: "Ask them to slow down" },
 ];
 
 export const RESCUE_MOVE_IDS: readonly RescueMoveId[] = RESCUE_MOVES.map((m) => m.id);
@@ -74,6 +74,11 @@ export function rescuesSaid(learnerTurns: readonly string[], lines: readonly Res
 		if (turns.some((turn) => keys.some((key) => turn.includes(key)))) said.add(line.move);
 	}
 	return RESCUE_MOVE_IDS.filter((id) => said.has(id));
+}
+
+/** Whether a typed answer says the line's move, by the same keys the talk is read with. */
+export function rescueAnswerSays(answer: string, line: RescueLine): boolean {
+	return rescuesSaid([answer], [line]).length > 0 || fold(answer) === fold(line.text);
 }
 
 /** The moves said in a talk with no part of their line shown. */
