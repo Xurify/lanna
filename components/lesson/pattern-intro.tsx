@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { COLUMN, PracticeCard } from "@/components/task-frame";
 import { speak, useActiveLanguage } from "@/components/speech";
 import { IntroDock } from "@/components/lesson/lesson-intro";
-import { unitInfo, type LessonPlan, type PatternForm, type VerbPattern } from "@/src/core";
+import { belongsToLayoutAccent, unitInfo, type LessonPlan, type PatternForm, type VerbPattern } from "@/src/core";
 
 export function PatternIntro({
 	plan,
@@ -18,9 +18,9 @@ export function PatternIntro({
 }) {
 	const info = unitInfo(plan.unit);
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Enter" || e.target instanceof HTMLButtonElement) return;
-			e.preventDefault();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Enter" || event.target instanceof HTMLButtonElement) return;
+			event.preventDefault();
 			onStart();
 		};
 		window.addEventListener("keydown", onKey);

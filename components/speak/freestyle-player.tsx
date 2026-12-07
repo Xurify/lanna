@@ -1137,7 +1137,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 								<span
 									className={cn(
 										"relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors",
-										rhymePairs ? "bg-teal" : "bg-line-2",
+										rhymePairs ? "bg-teal" : "bg-[var(--q-box)]",
 									)}
 									aria-hidden="true"
 								>
@@ -1155,12 +1155,11 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 									</span>
 								</span>
 							</button>
-							<div
-								className={cn("flex flex-col gap-1.5", !config.bpm && "opacity-55")}
-								data-testid="freestyle-beat-toggle"
-							>
+							<div className="flex flex-col gap-1.5" data-testid="freestyle-beat-toggle">
 								<div className="flex flex-wrap items-center justify-between gap-2">
-									<span className="font-ui text-[13.5px] font-[550] text-foreground">
+									<span
+										className={cn("font-ui text-[13.5px] font-[550]", config.bpm ? "text-foreground" : "text-ink-2")}
+									>
 										Beat audio {config.bpm ? `(${config.bpm} BPM)` : "(timed stages only)"}
 									</span>
 									<div className="q-segc" role="radiogroup" aria-label="Beat audio mode">

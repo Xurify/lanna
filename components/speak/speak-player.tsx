@@ -58,6 +58,7 @@ import { SceneBoard } from "@/components/speak/scene-board";
 import { InkThinking, TutorPreparing, VoiceArcs } from "@/components/speak/speak-motion";
 import { SettingsLink } from "@/components/settings/settings-link";
 import {
+	belongsToLayoutAccent,
 	PRON_CLEAR,
 	PRON_GOOD,
 	praiseFor,
@@ -596,6 +597,7 @@ export function SpeakPlayer({
 								value={draft}
 								onChange={(event) => setDraft(event.target.value)}
 								onKeyDown={(event) => {
+									if (belongsToLayoutAccent(event.nativeEvent)) return;
 									if (event.key === "Enter" && !event.shiftKey) {
 										event.preventDefault();
 										void send(draft, "typed");

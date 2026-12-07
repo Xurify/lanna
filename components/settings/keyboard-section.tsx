@@ -11,6 +11,7 @@
 
 import { useEffect, useState } from "react";
 import {
+	belongsToLayoutAccent,
 	KEYBOARD_ACTIONS,
 	eventBinding,
 	formatBinding,
@@ -54,21 +55,21 @@ export function KeyboardSection() {
 	// Capture listener, armed only while a rebind is pending.
 	useEffect(() => {
 		if (!rebinding) return;
-		const onKey = (e: KeyboardEvent) => {
-			e.preventDefault();
-			e.stopPropagation();
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			if (event.key === "Escape") {
 				setRebinding(null);
 				return;
 			}
-			// Modifier keydowns are not bindings on their own; keep listening.
-			if (e.key === "Control" || e.key === "Meta" || e.key === "Alt" || e.key === "Shift") return;
-			const binding = eventBinding(e);
+			if (event.key === "Control" || event.key === "Meta" || event.key === "Alt" || event.key === "Shift") return;
+			const binding = eventBinding(event);
 			if (!binding) return;
 			const next = nextOverrides(loadOverrides(), rebinding, binding);
 			saveOverrides(next);
 			setRebinding(null);
-			setNonce((n) => n + 1);
+			setNonce((count) => count + 1);
 		};
 		window.addEventListener("keydown", onKey, true);
 		return () => window.removeEventListener("keydown", onKey, true);

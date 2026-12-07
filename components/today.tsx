@@ -503,7 +503,7 @@ export function Today({
 										<Link
 											href="/log"
 											data-testid="open-log"
-											className="lanna-press order-3 -my-1 inline-flex h-7 items-center gap-1.5 rounded-md bg-well px-2.5 text-[12.5px] font-[550] text-ink-2 hover:bg-well-2 hover:text-foreground"
+											className="lanna-press order-3 -my-1 inline-flex h-7 items-center gap-1.5 rounded-md bg-well px-2.5 text-[12.5px] font-[550] text-ink-2 hover:bg-well-2 hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:h-11"
 										>
 											<HistoryIcon className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
 											<CapLabel>Open the log</CapLabel>

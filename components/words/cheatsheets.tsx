@@ -22,6 +22,7 @@ import { SheetProgressBar } from "@/components/words/sheet-progress";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { cn } from "@/lib/utils";
 import {
+	belongsToLayoutAccent,
 	CheatsheetParseError,
 	cheatsheetRowCount,
 	countOverlap,
@@ -353,10 +354,10 @@ const RowFields = memo(function RowFields({
 			value={row[field]}
 			lang={lang}
 			onChange={(e) => onChange(sectionKey, row.key, field, e.target.value)}
-			onKeyDown={(e) => {
-				if (e.key !== "Enter" || e.nativeEvent.isComposing || e.metaKey || e.ctrlKey) return;
-				e.preventDefault();
-				onEnter(sectionKey, e.currentTarget);
+			onKeyDown={(event) => {
+				if (belongsToLayoutAccent(event.nativeEvent) || event.key !== "Enter" || event.metaKey || event.ctrlKey) return;
+				event.preventDefault();
+				onEnter(sectionKey, event.currentTarget);
 			}}
 			className={className}
 		/>
@@ -422,9 +423,10 @@ const SectionEditor = memo(function SectionEditor({
 					aria-label="Section name"
 					value={section.title}
 					onChange={(e) => onRename(section.key, e.target.value)}
-					onKeyDown={(e) => {
-						if (e.key !== "Enter" || e.metaKey || e.ctrlKey) return;
-						e.preventDefault();
+					onKeyDown={(event) => {
+						if (belongsToLayoutAccent(event.nativeEvent) || event.key !== "Enter" || event.metaKey || event.ctrlKey)
+							return;
+						event.preventDefault();
 						onFirstPhrase(section.key);
 					}}
 					placeholder={first ? "Section name (optional)" : "Section name"}
@@ -747,9 +749,15 @@ function SheetDialog({
 								type="text"
 								value={title}
 								onChange={(e) => setTitle(e.target.value)}
-								onKeyDown={(e) => {
-									if (e.key !== "Enter" || e.metaKey || e.ctrlKey) return;
-									e.preventDefault();
+								onKeyDown={(event) => {
+									if (
+										belongsToLayoutAccent(event.nativeEvent) ||
+										event.key !== "Enter" ||
+										event.metaKey ||
+										event.ctrlKey
+									)
+										return;
+									event.preventDefault();
 									if (view === "table") focusFirstPhrase();
 								}}
 								placeholder="Sample sheet"

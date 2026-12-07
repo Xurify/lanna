@@ -17,6 +17,7 @@ import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { addLanguage } from "@/components/switch-language";
 import { thinkingLabel } from "@/components/thinking-default";
 import { useHiddenLanguages } from "@/components/hidden-languages";
+import { belongsToLayoutAccent } from "@/src/core";
 
 interface CatalogRow {
 	id: string;
@@ -93,10 +94,10 @@ export function AddLanguageDialog({
 
 	useEffect(() => {
 		// Capture phase: opened from Settings, one Escape must close this dialog and leave Settings open.
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopImmediatePropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
 			onClose();
 		};
 		document.addEventListener("keydown", onKey, true);

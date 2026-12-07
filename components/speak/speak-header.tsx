@@ -19,7 +19,7 @@ export function SpeakHeader({
 		<header>
 			<Link
 				href={back.href}
-				className="lanna-wco-gutter inline-flex items-center gap-1.5 font-ui text-xs text-muted-foreground hover:text-foreground"
+				className="lanna-wco-gutter inline-flex items-center gap-1.5 font-ui text-xs text-muted-foreground hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
 				data-testid="speak-back"
 			>
 				<ArrowLeftIcon className="size-3.5" />

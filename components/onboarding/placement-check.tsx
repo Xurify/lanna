@@ -35,6 +35,7 @@ import {
 	type VocabEstimate,
 	type VocabItem,
 	lessonLanguage,
+	belongsToLayoutAccent,
 } from "@/src/core";
 import { fillStyle } from "@/components/ui/fill";
 
@@ -187,6 +188,7 @@ export function LadderStage({
 	useEffect(() => {
 		if (!manualAdvance) return;
 		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
 			if (event.key === "Enter") {
 				event.preventDefault();
 				advance();

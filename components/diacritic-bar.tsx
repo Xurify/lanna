@@ -122,7 +122,7 @@ function KeyGrid({
 										: `Type ${letter} (Shift for ${letter.toLocaleUpperCase(tag)})`
 								}
 								className={cn(
-									"lanna-press flex h-10 min-w-9 items-center justify-center px-1.5 text-[17px] font-medium first:rounded-l-[10px] last:rounded-r-[10px] pointer-coarse:h-11 pointer-coarse:min-w-[42px]",
+									"lanna-press flex h-10 min-w-9 items-center justify-center px-1.5 text-[17px] font-medium first:rounded-l-[10px] last:rounded-r-[10px] pointer-coarse:h-11 pointer-coarse:min-w-11",
 									i > 0 && "shadow-[inset_1px_0_0_var(--q-line-2)]",
 									on ? "text-teal-2 hover:bg-[var(--q-teal-line)]" : "text-foreground hover:bg-well-2",
 								)}

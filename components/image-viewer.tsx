@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { XIcon } from "lucide-react";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
-import type { AttachedImage } from "@/src/core";
+import { belongsToLayoutAccent, type AttachedImage } from "@/src/core";
 
 export function learnerImageSrc(img: AttachedImage): string {
 	const fileName = img.path.split(/[/\\]/).pop() ?? img.name;
@@ -17,12 +17,10 @@ export function ImageViewer({ src, name, onClose }: { src: string | null; name: 
 		if (!src) return;
 		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		closeRef.current?.focus();
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			// A window-level stopPropagation cannot stop the earlier-registered
-			// global window listener, so claim Esc at the document level.
-			e.preventDefault();
-			e.stopPropagation();
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopPropagation();
 			onClose();
 		};
 		document.addEventListener("keydown", onKeyDown, true);

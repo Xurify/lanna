@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { nudgeTarget, type LoggedNotification, type ScheduledNudge } from "@/src/core";
+import { belongsToLayoutAccent, nudgeTarget, type LoggedNotification, type ScheduledNudge } from "@/src/core";
 import { Dialog, DialogContent, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CountryFlag } from "@/components/ui/country-flag";
@@ -38,10 +38,10 @@ export function NotificationsDialog({ onClose, onOpenSettings }: { onClose: () =
 	}, [newestFiredAt]);
 
 	useEffect(() => {
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopPropagation();
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopPropagation();
 			onClose();
 		};
 		document.addEventListener("keydown", onKeyDown);

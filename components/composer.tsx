@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRightIcon, CornerDownLeftIcon, SquareIcon } from "lucide-react";
+import { belongsToLayoutAccent } from "@/src/core";
 import { cn } from "@/lib/utils";
 
 /**
@@ -99,22 +100,16 @@ export function Composer({
 				value={value}
 				onChange={(e) => onChange(e.target.value)}
 				onPaste={onPaste}
-				onKeyDown={(e) => {
-					// Esc ends dictation before anything else Esc might someday mean
-					// here (the dictate decisions: click-again or Esc to stop).
-					// stopPropagation claims the Esc (keyboard wave A): the
-					// window-level chain must not also abort a turn under us.
-					if (e.key === "Escape" && onEscape) {
-						e.preventDefault();
-						e.stopPropagation();
+				onKeyDown={(event) => {
+					if (belongsToLayoutAccent(event.nativeEvent)) return;
+					if (event.key === "Escape" && onEscape) {
+						event.preventDefault();
+						event.stopPropagation();
 						onEscape();
 						return;
 					}
-					// Chat convention: Enter sends, Shift+Enter is a newline.
-					// ⌘/Ctrl+Enter also sends — the universal submit shortcut
-					// across every input in the app (thinking field, answers).
-					if (e.key === "Enter" && (e.metaKey || e.ctrlKey || !e.shiftKey)) {
-						e.preventDefault();
+					if (event.key === "Enter" && (event.metaKey || event.ctrlKey || !event.shiftKey)) {
+						event.preventDefault();
 						act();
 					}
 				}}

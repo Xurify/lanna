@@ -40,7 +40,7 @@ export function ReturnRampCard({
 					disabled={busy}
 					onClick={onDismiss}
 					data-testid="return-ramp-dismiss"
-					className="lanna-press text-[12.5px] font-[550] text-ink-3 underline decoration-[var(--q-dash)] underline-offset-2 hover:text-foreground disabled:opacity-50"
+					className="lanna-press inline-flex items-center text-[12.5px] font-[550] text-ink-3 underline decoration-[var(--q-dash)] underline-offset-2 hover:text-foreground disabled:opacity-50 pointer-coarse:-my-2.5 pointer-coarse:min-h-11"
 				>
 					Use full {ramp.goalMinutes} min plan
 				</button>

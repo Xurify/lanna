@@ -897,7 +897,7 @@ export function ReviewSession({
 									aria-controls="review-settings"
 									title="Review settings: answer by typing or choosing"
 									className={cn(
-										"grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-well hover:text-ink-2 pointer-coarse:size-10",
+										"grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-well hover:text-ink-2 pointer-coarse:size-11",
 										settingsOpen && "bg-well text-ink-2",
 									)}
 									data-testid="review-settings-toggle"
@@ -917,7 +917,7 @@ export function ReviewSession({
 								)}
 							</div>
 							<SoundControl
-								className="-mr-1.5 flex shrink-0 items-center justify-center transition-colors pointer-coarse:size-10"
+								className="-mr-1.5 flex shrink-0 items-center justify-center transition-colors pointer-coarse:size-11"
 								iconClass="size-4"
 								testid="review-sound"
 							/>
@@ -1103,7 +1103,7 @@ export function ReviewSession({
 										<button
 											type="button"
 											onClick={() => void suspend()}
-											className="q-btn ghost -mr-2.5 ml-auto !h-8 !text-[13px] !font-[450]"
+											className="q-btn ghost -mr-2.5 ml-auto !h-8 !text-[13px] !font-[450] pointer-coarse:!h-11"
 											title="Never show this word again"
 											data-testid="review-suspend"
 										>

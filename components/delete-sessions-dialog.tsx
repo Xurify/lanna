@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Trash2 } from "lucide-react";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { Button } from "@/components/ui/button";
-import type { ChatListItem } from "@/src/core";
+import { belongsToLayoutAccent, type ChatListItem } from "@/src/core";
 
 type Target = Pick<ChatListItem, "id" | "title">;
 
@@ -43,10 +43,11 @@ export function DeleteSessionsDialog({
 
 	useEffect(() => {
 		if (!open) return;
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape" && !busy) {
-				e.preventDefault();
-				e.stopPropagation();
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key === "Escape" && !busy) {
+				event.preventDefault();
+				event.stopPropagation();
 				onClose();
 			}
 		};

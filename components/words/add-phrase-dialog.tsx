@@ -6,6 +6,7 @@ import { XIcon } from "lucide-react";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { useActiveLanguage } from "@/components/speech";
 import { Button } from "@/components/ui/button";
+import { belongsToLayoutAccent } from "@/src/core";
 
 export type PhraseDraft = { text: string; translation: string; context: string };
 
@@ -26,10 +27,10 @@ export function AddPhraseDialog({
 	});
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopImmediatePropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
 			onClose();
 		};
 		document.addEventListener("keydown", onKey, true);

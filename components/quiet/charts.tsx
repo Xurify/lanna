@@ -50,7 +50,10 @@ export function WeekXpChart({ data, className }: { data: ChartData; className?: 
 								className="flex min-w-0 flex-1 flex-col items-center justify-end"
 								title={`${WEEKDAY_EN[dow(d.day)]}: ${d.xp} XP`}
 							>
-								<span className={cn("q-num mb-1 text-[11px]", d.xp > 0 ? "text-ink-2" : "text-transparent")}>
+								<span
+									aria-hidden={d.xp <= 0 || undefined}
+									className={cn("q-num mb-1 text-[11px]", d.xp > 0 ? "text-ink-2" : "text-transparent")}
+								>
 									{d.xp}
 								</span>
 								<span

@@ -38,7 +38,7 @@ import {
 } from "@/components/task-frame";
 import { KBD, PRIMARY, QUIET, SECONDARY } from "@/components/ui/learn-buttons";
 import { QIcon } from "@/components/quiet/icon";
-import { EXAM_PASS_MARK, scoreExam, type ExamDraw, type ExamScore } from "@/src/core";
+import { belongsToLayoutAccent, EXAM_PASS_MARK, scoreExam, type ExamDraw, type ExamScore } from "@/src/core";
 import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { useActiveTime } from "@/components/use-active-time";
 
@@ -150,6 +150,7 @@ export function ExamPlayer({
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
 			if (event.key === "Escape") {
 				event.preventDefault();
 				askLeave();

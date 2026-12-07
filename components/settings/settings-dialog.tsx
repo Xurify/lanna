@@ -16,6 +16,7 @@ import {
 	type AppearanceSettings,
 	type CompactionSettings,
 	type UserSettings,
+	belongsToLayoutAccent,
 } from "@/src/core";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -226,11 +227,11 @@ function SettingsDialogBody({
 
 	// Escape closes the dialog, the outer layer. Inner editors handle Esc first.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				// One Esc, one action: claim it at document level so the window chain does not also act.
-				e.preventDefault();
-				e.stopPropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key === "Escape") {
+				event.preventDefault();
+				event.stopPropagation();
 				onClose();
 			}
 		};

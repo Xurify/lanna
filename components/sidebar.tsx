@@ -49,7 +49,7 @@ import { Button } from "@/components/ui/button";
 import { CapLabel } from "@/components/ui/cap-label";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { fuzzyScore, nextAlarmOccurrence, timeAgo } from "@/src/core";
+import { belongsToLayoutAccent, fuzzyScore, nextAlarmOccurrence, timeAgo } from "@/src/core";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import type { ChatListItem } from "@/src/core";
 import { kbdEventForAction } from "@/src/core";
@@ -1138,28 +1138,35 @@ function SessionsSidebar() {
 											// or the FIRST match when nothing is walked (the
 											// quick-open pattern) — then blurs. Esc closes search and
 											// claims the key so the window Esc chain doesn't fire.
-											onKeyDown={(e) => {
-												if (e.key === "Escape") {
-													e.stopPropagation();
+											onKeyDown={(event) => {
+												if (belongsToLayoutAccent(event.nativeEvent)) return;
+												if (event.key === "Escape") {
+													event.stopPropagation();
 													closeSearch();
 													return;
 												}
-												if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-												const n = shown?.length ?? 0;
-												if (n === 0) return;
-												if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-													e.preventDefault();
-													const dir = e.key === "ArrowDown" ? 1 : -1;
-													setKbdIndex((i) => (i === null || i >= n ? (dir === 1 ? 0 : n - 1) : (i + dir + n) % n));
+												if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+												const count = shown?.length ?? 0;
+												if (count === 0) return;
+												if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+													event.preventDefault();
+													const direction = event.key === "ArrowDown" ? 1 : -1;
+													setKbdIndex((index) =>
+														index === null || index >= count
+															? direction === 1
+																? 0
+																: count - 1
+															: (index + direction + count) % count,
+													);
 													return;
 												}
-												if (e.key === "Enter") {
-													const target = shown![kbdIndex !== null && kbdIndex < n ? kbdIndex : 0];
+												if (event.key === "Enter") {
+													const target = shown![kbdIndex !== null && kbdIndex < count ? kbdIndex : 0];
 													if (!target) return;
-													e.preventDefault();
+													event.preventDefault();
 													router.push(`/chat/${target.id}`);
 													setKbdIndex(null);
-													e.currentTarget.blur();
+													event.currentTarget.blur();
 												}
 											}}
 											placeholder="Search chats"

@@ -418,30 +418,29 @@ export function ListenPlayer({
 	// the answer field has focus, only Escape and Enter reach the page: the
 	// field needs Space for a space.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			// The Enter that sends a typed answer is already handled by the field. This listener is re-registered on every render, so it is new by the time that same keypress reaches the window with the answer in place, and it would "continue" at once: the sentence and the verdict never showed. A held key must not skip a sentence either.
-			if (e.defaultPrevented || e.repeat) return;
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.defaultPrevented || event.repeat) return;
+			if (event.key === "Escape") {
 				router.push(sheet ? sheetHref(sheet) : readOrigin());
 				return;
 			}
 			if (outcome) {
-				if (e.key === "Enter" && !endEnterBlocked(e)) {
-					e.preventDefault();
+				if (event.key === "Enter" && !endEnterBlocked(event)) {
+					event.preventDefault();
 					router.push(sheet ? sheetHref(sheet) : "/");
 				}
 				return;
 			}
 			if (!item) return;
-			const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-			if (inField && !(e.key === "Enter" && current)) return;
-			if (current && e.key === "Enter") {
-				e.preventDefault();
+			const inField = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+			if (inField && !(event.key === "Enter" && current)) return;
+			if (current && event.key === "Enter") {
+				event.preventDefault();
 				advance();
 				return;
 			}
-			if (!current && e.key === " ") {
-				e.preventDefault();
+			if (!current && event.key === " ") {
+				event.preventDefault();
 				replay();
 			}
 		};

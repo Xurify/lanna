@@ -29,7 +29,7 @@ import {
 	TaskTop,
 } from "@/components/task-frame";
 import { QIcon } from "@/components/quiet/icon";
-import { scriptFor, grade, sceneOptionText, tutorLineText, type SceneOption } from "@/src/core";
+import { belongsToLayoutAccent, scriptFor, grade, sceneOptionText, tutorLineText, type SceneOption } from "@/src/core";
 
 export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: string }) {
 	const router = useRouter();
@@ -104,6 +104,7 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
 			if (event.key === "Escape") {
 				event.preventDefault();
 				router.push(readOrigin());
