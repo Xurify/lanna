@@ -23,8 +23,6 @@ jobs:
     name: Release gates
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,6 +38,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-bun-
       - run: bun install --frozen-lockfile
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
       - name: Tag must match package.json
         if: github.event_name == 'push'
         run: |
@@ -124,9 +124,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
-      electron_config_cache: ${{ runner.temp }}/electron-cache
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -162,16 +159,21 @@ jobs:
         with:
           xcode-version: latest-stable
       - run: bun install --frozen-lockfile
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
       - name: Native renderer tests on this OS
         run: node ./node_modules/electron/cli.js --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts
         env:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
+          electron_config_cache: ${{ runner.temp }}/electron-cache
       - run: bun run build
       # Check the fresh trace before any static copying/curation.
       - run: node scripts/smoke-provider-runtime.mjs
       - run: node scripts/build-server.mjs
       - run: node scripts/smoke-server.mjs --electron
+        env:
+          electron_config_cache: ${{ runner.temp }}/electron-cache
       - name: Validate macOS release secrets
         if: github.event_name == 'push' && runner.os == 'macOS'
         env:
@@ -261,8 +263,6 @@ jobs:
     # remain GET-only; expose this token only to the two API-reading steps.
     permissions:
       contents: write
-    env:
-      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
     steps:
       # The tagged revision — verify exactly what was packaged, not a moving default.
       - uses: actions/checkout@v7
@@ -280,6 +280,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-bun-
       - run: bun install --frozen-lockfile
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
       - name: List every release, drafts included
         env:
           GH_TOKEN: ${{ github.token }}

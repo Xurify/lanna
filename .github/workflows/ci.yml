@@ -21,8 +21,6 @@ jobs:
     name: Typecheck, tests, lint
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -45,6 +43,8 @@ jobs:
             ${{ runner.os }}-quality-${{ hashFiles('bun.lock', 'tsconfig.json', 'eslint.config.mjs', '.oxlintrc.json') }}-
             ${{ runner.os }}-quality-
       - run: bun install --frozen-lockfile
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
       - name: Static checks (typecheck, lint, format, audits)
         run: bun run verify:all
       - name: Test suite
@@ -71,9 +71,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
-      electron_config_cache: ${{ runner.temp }}/electron-cache
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -100,13 +97,18 @@ jobs:
             ${{ matrix.platform }}-nextjs-${{ hashFiles('bun.lock', 'next.config.ts') }}-
             ${{ matrix.platform }}-nextjs-
       - run: bun install --frozen-lockfile
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
       - name: Native renderer tests on this OS
         run: node ./node_modules/electron/cli.js --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts
         env:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
+          electron_config_cache: ${{ runner.temp }}/electron-cache
       - run: bun run build
       # Check the fresh trace before any static copying/curation.
       - run: node scripts/smoke-provider-runtime.mjs
       - run: node scripts/build-server.mjs
       - run: node scripts/smoke-server.mjs --electron
+        env:
+          electron_config_cache: ${{ runner.temp }}/electron-cache
