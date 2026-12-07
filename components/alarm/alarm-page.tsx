@@ -14,7 +14,6 @@ import {
 import {
 	ALARM_DISPLAY_DAYS,
 	ALARM_TONES,
-	ALL_ALARM_LANGUAGES,
 	DEFAULT_ALARM_REQUIRED_CORRECT,
 	DEFAULT_ALARM_SETTINGS,
 	formatAlarmCountdown,
@@ -45,7 +44,6 @@ import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { Input } from "@/components/ui/input";
 import { Toggle } from "@/components/settings/controls";
 import { notifySettingsSaved } from "@/components/settings-signal";
-import { CountryFlag } from "@/components/ui/country-flag";
 import { previewAlarmTone, unlockAlarmAudio } from "./alarm-audio.ts";
 import { publishAlarmSettings, syncDesktopKeepAwake, triggerWakeAlarm } from "./alarm-bus.ts";
 import { BedsideClock } from "./bedside-clock.tsx";
@@ -57,12 +55,6 @@ const TONE_LABELS: Record<AlarmToneId, string> = {
 	custom: "Custom audio file",
 };
 
-interface ProfileOption {
-	id: string;
-	english: string;
-	endonym: string;
-}
-
 interface AlarmDraft {
 	id: string | null;
 	time: string;
@@ -71,7 +63,6 @@ interface AlarmDraft {
 	requiredCorrect: number;
 	tone: AlarmToneId;
 	gradualRamp: boolean;
-	languageId: string;
 }
 
 function emptyDraft(): AlarmDraft {
@@ -83,7 +74,6 @@ function emptyDraft(): AlarmDraft {
 		requiredCorrect: DEFAULT_ALARM_REQUIRED_CORRECT,
 		tone: "bright",
 		gradualRamp: true,
-		languageId: "",
 	};
 }
 
@@ -96,13 +86,11 @@ function draftFromAlarm(alarm: WakeAlarm): AlarmDraft {
 		requiredCorrect: alarm.requiredCorrect,
 		tone: alarm.tone,
 		gradualRamp: alarm.gradualRamp,
-		languageId: alarm.languageId ?? "",
 	};
 }
 
 export function AlarmPage() {
 	const [settings, setSettings] = useState<AlarmSettings>(DEFAULT_ALARM_SETTINGS);
-	const [profiles, setProfiles] = useState<ProfileOption[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -119,19 +107,14 @@ export function AlarmPage() {
 
 	useEffect(() => {
 		let cancelled = false;
-		Promise.all([
-			fetch("/api/settings", { cache: "no-store" }).then((response) => (response.ok ? response.json() : null)),
-			fetch("/api/profile", { cache: "no-store" }).then((response) => (response.ok ? response.json() : null)),
-		])
-			.then(([settingsPayload, profilePayload]) => {
+		fetch("/api/settings", { cache: "no-store" })
+			.then((response) => (response.ok ? response.json() : null))
+			.then((settingsPayload) => {
 				if (cancelled) return;
 				const parsed = sanitizeAlarmSettings(settingsPayload?.settings?.alarm);
 				setSettings(parsed);
 				publishAlarmSettings(parsed);
 				syncDesktopKeepAwake();
-				if (Array.isArray(profilePayload?.profiles)) {
-					setProfiles(profilePayload.profiles as ProfileOption[]);
-				}
 			})
 			.catch(() => {
 				if (!cancelled) setError("Could not load alarm settings.");
@@ -169,7 +152,6 @@ export function AlarmPage() {
 	}, []);
 
 	const nextAlarm = useMemo(() => nextAlarmOccurrence(settings.alarms, now), [settings.alarms, now]);
-	const profileById = useMemo(() => new Map(profiles.map((profile) => [profile.id, profile])), [profiles]);
 
 	const handleToggleAlarm = (alarmId: string, enabled: boolean) => {
 		const nextAlarms = settings.alarms.map((alarm) => (alarm.id === alarmId ? { ...alarm, enabled } : alarm));
@@ -200,7 +182,6 @@ export function AlarmPage() {
 			requiredCorrect: editing.requiredCorrect,
 			tone: editing.tone,
 			gradualRamp: editing.gradualRamp,
-			...(editing.languageId ? { languageId: editing.languageId } : {}),
 		};
 		const nextAlarms = existing
 			? settings.alarms.map((alarm) => (alarm.id === existing.id ? nextAlarmItem : alarm))
@@ -219,15 +200,6 @@ export function AlarmPage() {
 		void unlockAlarmAudio();
 		setBedsideOpen(true);
 	};
-
-	const languageOptions = useMemo(
-		() => [
-			{ value: "", label: "Active language" },
-			{ value: ALL_ALARM_LANGUAGES, label: "All languages" },
-			...profiles.map((profile) => ({ value: profile.id, label: `${profile.endonym} (${profile.english})` })),
-		],
-		[profiles],
-	);
 
 	return (
 		<div className="relative min-h-dvh bg-background" data-testid="alarm-page">
@@ -315,7 +287,7 @@ export function AlarmPage() {
 									type="text"
 									value={editing.label}
 									onChange={(event) => setEditing({ ...editing, label: event.target.value })}
-									placeholder="Morning Slovak"
+									placeholder="Weekday morning"
 									maxLength={60}
 									data-testid="alarm-label-input"
 									className="min-h-11"
@@ -397,20 +369,6 @@ export function AlarmPage() {
 							</div>
 
 							<div className="flex flex-col gap-1.5">
-								<span className="text-xs font-medium text-ink-2">Language</span>
-								<ChoiceMenu
-									ariaLabel="Alarm language"
-									value={editing.languageId}
-									options={languageOptions}
-									onChange={(languageId) => setEditing({ ...editing, languageId })}
-									compact
-									className="w-full"
-								/>
-							</div>
-						</div>
-
-						<div className="grid gap-4 sm:grid-cols-2">
-							<div className="flex flex-col gap-1.5">
 								<span className="text-xs font-medium text-ink-2">Alarm tone</span>
 								<div className="flex items-center gap-2">
 									<ChoiceMenu
@@ -432,18 +390,18 @@ export function AlarmPage() {
 									</button>
 								</div>
 							</div>
+						</div>
 
-							<div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-well px-3.5 py-2.5">
-								<div>
-									<span className="block text-xs font-medium text-foreground">Gradual volume ramp</span>
-									<span className="block text-xs text-ink-3">Fade in over 30 seconds</span>
-								</div>
-								<Toggle
-									label="Gradual volume ramp"
-									checked={editing.gradualRamp}
-									onChange={(gradualRamp) => setEditing({ ...editing, gradualRamp })}
-								/>
+						<div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-well px-3.5 py-2.5">
+							<div>
+								<span className="block text-xs font-medium text-foreground">Gradual volume ramp</span>
+								<span className="block text-xs text-ink-3">Fade in over 30 seconds</span>
 							</div>
+							<Toggle
+								label="Gradual volume ramp"
+								checked={editing.gradualRamp}
+								onChange={(gradualRamp) => setEditing({ ...editing, gradualRamp })}
+							/>
 						</div>
 
 						{draftError && <p className="text-xs text-miss">{draftError}</p>}
@@ -478,7 +436,7 @@ export function AlarmPage() {
 							</div>
 							<p className="max-w-[54ch] text-sm leading-relaxed text-ink-2">
 								Set a morning time and Lanna will ring until you type {DEFAULT_ALARM_REQUIRED_CORRECT} retrieval reps
-								from your Review and Blitz deck. Every rep counts toward your daily goal.
+								drawn across the languages you are learning. Every rep counts toward your daily goal.
 							</p>
 							{!editing && (
 								<button
@@ -497,90 +455,73 @@ export function AlarmPage() {
 						</div>
 					) : (
 						<div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-							{settings.alarms.map((alarm) => {
-								const profile = alarm.languageId ? profileById.get(alarm.languageId) : null;
-								return (
-									<div
-										key={alarm.id}
-										data-testid={`alarm-row-${alarm.id}`}
-										className={cn(
-											"flex flex-col gap-3 px-5 py-4 transition-opacity sm:flex-row sm:items-center sm:justify-between sm:gap-4",
-											!alarm.enabled && "opacity-65",
-										)}
-									>
-										<div className="min-w-0 flex-1">
-											<div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-												<span className="text-[28px] leading-none font-semibold tracking-tight tabular-nums text-foreground">
-													{alarm.time}
-												</span>
-												{alarm.label && (
-													<span className="min-w-0 break-words text-sm font-medium text-ink-2">{alarm.label}</span>
-												)}
-											</div>
-											<div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
-												<span>{formatAlarmDays(alarm.days)}</span>
-												<span aria-hidden="true">·</span>
-												<span className="tabular-nums">{alarm.requiredCorrect} right reps</span>
-												<span aria-hidden="true">·</span>
-												<span>{TONE_LABELS[alarm.tone]}</span>
-												{alarm.languageId === ALL_ALARM_LANGUAGES ? (
-													<>
-														<span aria-hidden="true">·</span>
-														<span>All languages</span>
-													</>
-												) : profile ? (
-													<>
-														<span aria-hidden="true">·</span>
-														<span className="inline-flex items-center gap-1">
-															<CountryFlag lang={profile.id} className="h-3 w-[18px] rounded-[2px]" />
-															<CapLabel>{profile.english}</CapLabel>
-														</span>
-													</>
-												) : null}
-											</div>
+							{settings.alarms.map((alarm) => (
+								<div
+									key={alarm.id}
+									data-testid={`alarm-row-${alarm.id}`}
+									className={cn(
+										"flex flex-col gap-3 px-5 py-4 transition-opacity sm:flex-row sm:items-center sm:justify-between sm:gap-4",
+										!alarm.enabled && "opacity-65",
+									)}
+								>
+									<div className="min-w-0 flex-1">
+										<div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+											<span className="text-[28px] leading-none font-semibold tracking-tight tabular-nums text-foreground">
+												{alarm.time}
+											</span>
+											{alarm.label && (
+												<span className="min-w-0 break-words text-sm font-medium text-ink-2">{alarm.label}</span>
+											)}
 										</div>
-
-										<div className="flex items-center justify-between gap-2 sm:justify-end">
-											<div className="flex items-center gap-1.5">
-												<button
-													type="button"
-													onClick={() => handleTestAlarm(alarm)}
-													data-testid={`alarm-test-${alarm.id}`}
-													className="q-btn sec !h-9 !px-3 !text-xs"
-												>
-													<PlayIcon className="size-3.5" aria-hidden="true" />
-													<CapLabel>Test now</CapLabel>
-												</button>
-												<button
-													type="button"
-													onClick={() => {
-														setDraftError(null);
-														setEditing(draftFromAlarm(alarm));
-													}}
-													aria-label={`Edit alarm ${alarm.time}`}
-													className="q-btn ghost !h-9 !w-9 !p-0"
-												>
-													<PencilIcon className="size-4" aria-hidden="true" />
-												</button>
-												<button
-													type="button"
-													onClick={() => handleDeleteAlarm(alarm.id)}
-													aria-label={`Delete alarm ${alarm.time}`}
-													className="q-btn ghost !h-9 !w-9 !p-0 hover:!text-miss"
-												>
-													<Trash2Icon className="size-4" aria-hidden="true" />
-												</button>
-											</div>
-											<Toggle
-												label={`Enable alarm ${alarm.time}`}
-												checked={alarm.enabled}
-												onChange={(enabled) => handleToggleAlarm(alarm.id, enabled)}
-												testid={`alarm-toggle-${alarm.id}`}
-											/>
+										<div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+											<span>{formatAlarmDays(alarm.days)}</span>
+											<span aria-hidden="true">·</span>
+											<span className="tabular-nums">{alarm.requiredCorrect} right reps</span>
+											<span aria-hidden="true">·</span>
+											<span>{TONE_LABELS[alarm.tone]}</span>
 										</div>
 									</div>
-								);
-							})}
+
+									<div className="flex items-center justify-between gap-2 sm:justify-end">
+										<div className="flex items-center gap-1.5">
+											<button
+												type="button"
+												onClick={() => handleTestAlarm(alarm)}
+												data-testid={`alarm-test-${alarm.id}`}
+												className="q-btn sec !h-9 !px-3 !text-xs"
+											>
+												<PlayIcon className="size-3.5" aria-hidden="true" />
+												<CapLabel>Test now</CapLabel>
+											</button>
+											<button
+												type="button"
+												onClick={() => {
+													setDraftError(null);
+													setEditing(draftFromAlarm(alarm));
+												}}
+												aria-label={`Edit alarm ${alarm.time}`}
+												className="q-btn ghost !h-9 !w-9 !p-0"
+											>
+												<PencilIcon className="size-4" aria-hidden="true" />
+											</button>
+											<button
+												type="button"
+												onClick={() => handleDeleteAlarm(alarm.id)}
+												aria-label={`Delete alarm ${alarm.time}`}
+												className="q-btn ghost !h-9 !w-9 !p-0 hover:!text-miss"
+											>
+												<Trash2Icon className="size-4" aria-hidden="true" />
+											</button>
+										</div>
+										<Toggle
+											label={`Enable alarm ${alarm.time}`}
+											checked={alarm.enabled}
+											onChange={(enabled) => handleToggleAlarm(alarm.id, enabled)}
+											testid={`alarm-toggle-${alarm.id}`}
+										/>
+									</div>
+								</div>
+							))}
 						</div>
 					)}
 				</section>

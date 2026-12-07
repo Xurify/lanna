@@ -174,10 +174,7 @@ describe("wake-up alarm server drill and grading", () => {
 			assert.equal(payload.languageId, "slovak");
 			assert.equal(payload.items[0]!.languageId, "slovak");
 			assert.ok(payload.languages.slovak);
-
-			const allPayload = alarmDrillFor({ count: 5, tz: 0, languageId: "all" });
-			assert.ok(allPayload.items.length >= 5);
-			assert.ok(allPayload.items.every((item) => Boolean(allPayload.languages[item.languageId])));
+			assert.ok(payload.items.every((item) => Boolean(payload.languages[item.languageId])));
 
 			const first = payload.items[0]!;
 			const wrongOutcome = answerAlarmDrillItem({

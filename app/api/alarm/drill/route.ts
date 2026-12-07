@@ -15,12 +15,9 @@ function parseCount(request: Request): number {
 }
 
 export async function GET(request: Request) {
-	const url = new URL(request.url);
-	const languageId = url.searchParams.get("language")?.trim() || undefined;
 	const payload = alarmDrillFor({
 		count: parseCount(request),
 		tz: parseTimezoneOffset(request),
-		languageId,
 	});
 	return Response.json(payload);
 }

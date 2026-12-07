@@ -149,12 +149,11 @@ export function AlarmOverlay({
 				count: String(targetCorrect),
 				tz: String(timezoneOffset),
 			});
-			if (alarm.languageId) query.set("language", alarm.languageId);
 			const response = await fetch(`/api/alarm/drill?${query.toString()}`, { cache: "no-store" });
 			if (!response.ok) throw new Error("Could not load wake-up drill items");
 			const data = (await response.json()) as DrillResponse;
 			if (!data.items || data.items.length === 0) {
-				throw new Error("No drill sentences available for this language yet");
+				throw new Error("No drill sentences available yet");
 			}
 			setDrill(data);
 		} catch (error) {
@@ -162,7 +161,7 @@ export function AlarmOverlay({
 		} finally {
 			setLoadingDrill(false);
 		}
-	}, [alarm.languageId, targetCorrect]);
+	}, [targetCorrect]);
 
 	useEffect(() => {
 		void loadDrill();
@@ -258,7 +257,6 @@ export function AlarmOverlay({
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
-						languageId: drill?.languageId ?? alarm.languageId,
 						blitzReps: blitzRepsRef.current,
 						ms: totalMs,
 						activeMs: Math.min(totalMs, Math.max(activeMsRef.current, 1000)),
@@ -274,7 +272,7 @@ export function AlarmOverlay({
 			}
 			setPhase("done");
 		},
-		[alarm.languageId, drill?.languageId, testMode],
+		[testMode],
 	);
 
 	const advanceToNextItem = useCallback(() => {
@@ -322,7 +320,7 @@ export function AlarmOverlay({
 					ms: latencyMs,
 					activeMs: latencyMs,
 					tz: timezoneOffset,
-					languageId: currentItem.languageId || drill?.languageId || alarm.languageId,
+					languageId: currentItem.languageId,
 				}),
 			});
 			if (!response.ok) throw new Error("Could not check answer");

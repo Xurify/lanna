@@ -20,7 +20,6 @@ const SHORT_DAY_NAMES: Record<AlarmDay, string> = {
 };
 
 export const MAX_ALARMS = 8;
-export const ALL_ALARM_LANGUAGES = "all";
 export const MIN_ALARM_REQUIRED_CORRECT = 3;
 export const MAX_ALARM_REQUIRED_CORRECT = 15;
 export const DEFAULT_ALARM_REQUIRED_CORRECT = 5;
@@ -40,7 +39,6 @@ export interface WakeAlarm {
 	requiredCorrect: number;
 	tone: AlarmToneId;
 	gradualRamp: boolean;
-	languageId?: string;
 }
 
 export interface AlarmSettings {
@@ -93,10 +91,6 @@ export function sanitizeWakeAlarm(raw: unknown, fallbackIndex: number): WakeAlar
 			: DEFAULT_ALARM_REQUIRED_CORRECT;
 	const days = Array.isArray(record.days) ? normalizeAlarmDays(record.days) : [];
 	const label = typeof record.label === "string" && record.label.trim() ? record.label.trim().slice(0, 60) : undefined;
-	const languageId =
-		typeof record.languageId === "string" && /^[a-z][a-z0-9-]{1,31}$/.test(record.languageId.trim())
-			? record.languageId.trim()
-			: undefined;
 	return {
 		id,
 		time: normalizeTimeString(record.time),
@@ -106,7 +100,6 @@ export function sanitizeWakeAlarm(raw: unknown, fallbackIndex: number): WakeAlar
 		requiredCorrect,
 		tone: isAlarmToneId(record.tone) ? record.tone : "bright",
 		gradualRamp: typeof record.gradualRamp === "boolean" ? record.gradualRamp : true,
-		...(languageId ? { languageId } : {}),
 	};
 }
 

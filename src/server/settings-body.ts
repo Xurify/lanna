@@ -483,13 +483,6 @@ export function parseAlarmSettingsBody(body: unknown): SettingsBodyResult<AlarmS
 			const trimmed = entry.label.trim().slice(0, 60);
 			if (trimmed) label = trimmed;
 		}
-		let languageId: string | undefined;
-		if (entry.languageId !== undefined && entry.languageId !== null && entry.languageId !== "") {
-			if (typeof entry.languageId !== "string" || !/^[a-z][a-z0-9-]{1,31}$/.test(entry.languageId.trim())) {
-				return { ok: false, error: `alarms[${index}].languageId must be a language id` };
-			}
-			languageId = entry.languageId.trim();
-		}
 		alarms.push({
 			id,
 			time: normalizeTimeString(entry.time),
@@ -499,7 +492,6 @@ export function parseAlarmSettingsBody(body: unknown): SettingsBodyResult<AlarmS
 			requiredCorrect: entry.requiredCorrect,
 			tone: entry.tone,
 			gradualRamp: entry.gradualRamp,
-			...(languageId ? { languageId } : {}),
 		});
 	}
 
