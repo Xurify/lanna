@@ -16,7 +16,6 @@ import { sendCopy, unsend } from "./fixtures/sent-files.ts";
 const SENT = "sent-files";
 const OUTSIDE = "Only the PDFs and images the learner sends with the composer's buttons can be read.";
 const PDF_FIXTURE = path.join(import.meta.dirname, "fixtures", "sample-3page.pdf");
-const TEXT_FIXTURE = path.join(import.meta.dirname, "fixtures", "cheatsheet-a.txt");
 
 after(() => unsend(SENT));
 
@@ -52,8 +51,16 @@ describe("resolveSentFile: which paths the tutor may read", () => {
 	});
 
 	it("refuses a relative path that climbs out of the sent-files folder", async () => {
-		const climbing = path.relative(PATHS.sentFiles, TEXT_FIXTURE);
-		await assert.rejects(() => resolveSentFile(climbing), { message: OUTSIDE });
+		const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-sent-climb-"));
+		try {
+			const outsideFile = path.join(outsideDir, "outside.txt");
+			fs.writeFileSync(outsideFile, "outside");
+			const climbing = path.relative(PATHS.sentFiles, outsideFile);
+			assert.equal(path.isAbsolute(climbing), false);
+			await assert.rejects(() => resolveSentFile(climbing), { message: OUTSIDE });
+		} finally {
+			fs.rmSync(outsideDir, { recursive: true, force: true });
+		}
 	});
 
 	it("refuses a symbolic link inside the sent-files folder that points outside it", async (t) => {
