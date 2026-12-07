@@ -11,8 +11,9 @@
 	"type": "module",
 	"sideEffects": [
 		"*.css",
-		"./src/server/**",
-		"./src/agent/**",
+		"./src/server/keys.ts",
+		"./src/server/request-language.ts",
+		"./src/server/subscription-credentials-init.ts",
 		"./instrumentation.ts",
 		"./proxy.ts",
 		"./electron/**",

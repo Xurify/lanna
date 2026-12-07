@@ -60,7 +60,8 @@ import { speakStore } from "../store/speak.ts";
 import { keyValue, redactSecrets } from "./keys.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { pronounceEngine, pronunciationReport, type PronReport } from "./pronounce.ts";
-import { resolveWord, storyEngine } from "./reading.ts";
+import { resolveWord } from "./reading.ts";
+import { storyEngine } from "./story-engine-sync.ts";
 import { enqueueWords } from "./review.ts";
 import { loadWorld } from "./world.ts";
 

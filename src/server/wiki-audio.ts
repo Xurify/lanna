@@ -1,25 +1,21 @@
-/**
- * slovak.wiki's own clips (curriculum/<profile>/wiki-audio.json, exported by
- * scripts/export-slovakwiki-audio.mjs). A dictionary word or example
- * sentence is fetched from audio.slovak.wiki once, kept under
- * <data>/audio/sk/slovak-wiki/ like any other clip, and never paid for.
- * Text with no wiki clip falls through to the synthesis cascade (tts.ts).
- */
-
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PATHS } from "../../config.ts";
-import { processWide } from "../core/process-wide.ts";
 import { foldDiacritics } from "../core/language.ts";
+import { processWide } from "../core/process-wide.ts";
 import { audioKey, findAudioClip, storeAudioClip } from "../store/corpus.ts";
 
 const WIKI_VOICE = "slovak-wiki";
 
+interface WikiClipRef {
+	kind: string;
+	hash: string;
+}
+
 interface WikiAudio {
 	base: string;
-	clips: Map<string, { kind: string; hash: string }>;
-	/** diacritic-folded text → clip, only where the fold is unambiguous. */
-	folded: Map<string, { kind: string; hash: string } | null>;
+	clips: Record<string, WikiClipRef>;
+	folded: Map<string, WikiClipRef | null> | null;
 }
 
 const loaded = processWide("wikiAudio", () => new Map<string, WikiAudio | null>());
@@ -30,15 +26,9 @@ function load(profile: string): WikiAudio | null {
 	try {
 		const raw = JSON.parse(fs.readFileSync(path.join(PATHS.curriculum, profile, "wiki-audio.json"), "utf-8")) as {
 			base: string;
-			clips: Record<string, { kind: string; hash: string }>;
+			clips: Record<string, WikiClipRef>;
 		};
-		const clips = new Map(Object.entries(raw.clips));
-		const folded = new Map<string, { kind: string; hash: string } | null>();
-		for (const [text, clip] of clips) {
-			const key = foldDiacritics(text).toLowerCase();
-			folded.set(key, folded.has(key) ? null : clip);
-		}
-		wiki = { base: raw.base, clips, folded };
+		wiki = { base: raw.base, clips: raw.clips, folded: null };
 	} catch {
 		wiki = null;
 	}
@@ -46,22 +36,29 @@ function load(profile: string): WikiAudio | null {
 	return wiki;
 }
 
-/** The wiki clip for a text: exact first, then ignoring accents (a sentence
- *  that lost its diacritics on the way still finds its recording). One word
- *  is never matched without its accents: sud (barrel) is not súd (court). */
-function find(wiki: WikiAudio, text: string) {
-	const t = text.normalize("NFC").trim();
-	const exact = wiki.clips.get(t);
-	if (exact || !/\s/.test(t)) return exact ?? null;
-	return wiki.folded.get(foldDiacritics(t).toLowerCase()) ?? null;
+function foldedIndex(wiki: WikiAudio): Map<string, WikiClipRef | null> {
+	if (!wiki.folded) {
+		const folded = new Map<string, WikiClipRef | null>();
+		for (const [text, clip] of Object.entries(wiki.clips)) {
+			const key = foldDiacritics(text).toLowerCase();
+			folded.set(key, folded.has(key) ? null : clip);
+		}
+		wiki.folded = folded;
+	}
+	return wiki.folded;
+}
+
+function find(wiki: WikiAudio, text: string): WikiClipRef | null {
+	const normalized = text.normalize("NFC").trim();
+	const exact = Object.hasOwn(wiki.clips, normalized) ? wiki.clips[normalized] : undefined;
+	if (exact || !/\s/.test(normalized)) return exact ?? null;
+	return foldedIndex(wiki).get(foldDiacritics(normalized).toLowerCase()) ?? null;
 }
 
 function wikiAudioKey(lang: string, text: string): string {
 	return audioKey(lang, WIKI_VOICE, text);
 }
 
-/** A kept wiki clip, downloading it on first use; null when the wiki has no
- *  clip for this text or the download fails. */
 export async function wikiClip(profile: string, lang: string, text: string): Promise<{ file: string } | null> {
 	const wiki = load(profile);
 	if (!wiki) return null;
@@ -71,14 +68,14 @@ export async function wikiClip(profile: string, lang: string, text: string): Pro
 	const clip = find(wiki, text);
 	if (!clip) return null;
 	try {
-		const res = await fetch(`${wiki.base}/${clip.kind}/${clip.hash}.mp3`, { signal: AbortSignal.timeout(15_000) });
-		if (!res.ok) return null;
-		const data = Buffer.from(await res.arrayBuffer());
+		const response = await fetch(`${wiki.base}/${clip.kind}/${clip.hash}.mp3`, { signal: AbortSignal.timeout(15_000) });
+		if (!response.ok) return null;
+		const data = Buffer.from(await response.arrayBuffer());
 		if (data.length === 0) return null;
 		const stored = storeAudioClip({ key, lang, voice: WIKI_VOICE, tier: "slovak-wiki", text, ext: "mp3", data });
 		return { file: stored.absolute };
-	} catch (err) {
-		console.warn("[tts] wiki clip failed, falling through:", err instanceof Error ? err.message : err);
+	} catch (error) {
+		console.warn("[tts] wiki clip failed, falling through:", error instanceof Error ? error.message : error);
 		return null;
 	}
 }
