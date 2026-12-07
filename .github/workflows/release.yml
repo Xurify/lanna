@@ -23,6 +23,8 @@ jobs:
     name: Release gates
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,8 +33,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-          cache: npm
-      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/bun-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-bun-
+      - run: bun install --frozen-lockfile
       - name: Tag must match package.json
         if: github.event_name == 'push'
         run: |
@@ -48,10 +55,12 @@ jobs:
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: npm run release:check
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run lint
+        run: bun run release:check
+      - run: bun run verify:all
+      - run: bun run test
+        env:
+          NODE_ENV: test
+          LANNA_DATA_DIR: ${{ runner.temp }}/lanna-test-data
 
   draft:
     name: Prepare one draft
@@ -115,12 +124,34 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
+      electron_config_cache: ${{ runner.temp }}/electron-cache
     steps:
       - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/bun-cache
+          key: ${{ matrix.platform }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ matrix.platform }}-bun-
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/electron-cache
+          key: ${{ matrix.platform }}-electron-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ matrix.platform }}-electron-
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ matrix.platform }}-nextjs-${{ hashFiles('bun.lock', 'next.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ matrix.platform }}-nextjs-${{ hashFiles('bun.lock', 'next.config.ts') }}-
+            ${{ matrix.platform }}-nextjs-
       # The mac icon is the Icon Composer document (build/icon.icon);
       # compiling it needs both macOS 26+ and actool ≥ 26 (Xcode 26+).
       # Xcode 26's asset compiler crashes on macOS 15's older frameworks.
@@ -130,13 +161,13 @@ jobs:
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
-      - run: npm ci
+      - run: bun install --frozen-lockfile
       - name: Native renderer tests on this OS
-        run: npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts
+        run: node ./node_modules/electron/cli.js --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts
         env:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
-      - run: npm run build
+      - run: bun run build
       # Check the fresh trace before any static copying/curation.
       - run: node scripts/smoke-provider-runtime.mjs
       - run: node scripts/build-server.mjs
@@ -230,17 +261,25 @@ jobs:
     # remain GET-only; expose this token only to the two API-reading steps.
     permissions:
       contents: write
+    env:
+      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
     steps:
       # The tagged revision — verify exactly what was packaged, not a moving default.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-          cache: npm
-      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/bun-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-bun-
+      - run: bun install --frozen-lockfile
       - name: List every release, drafts included
         env:
           GH_TOKEN: ${{ github.token }}

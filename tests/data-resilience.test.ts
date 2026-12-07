@@ -26,6 +26,7 @@ const { PATHS, withProfile } = await import("../config.ts");
 const { clearAllFileCaches } = await import("../src/store/file-cache.ts");
 const { isTempFileName } = await import("../src/store/atomic-file.ts");
 const { startBackup } = await import("../src/server/backup.ts");
+const { writeBackupPlace } = await import("../src/store/backup-place.ts");
 const { localFiles, pull, pullPlan } = await import("../src/server/cloud-backup.ts");
 const { folderBucket } = await import("../src/server/folder-backup.ts");
 const { migrateMediaLibraries } = await import("../src/store/media-directory.ts");
@@ -206,6 +207,8 @@ describe("backup, wipe, restore", () => {
 		"gives back every file and every record of all three languages, and no unfinished write",
 		{ timeout: 120_000 },
 		async () => {
+			for (const entry of fs.readdirSync(DATA)) fs.rmSync(path.join(DATA, entry), { recursive: true, force: true });
+			clearAllFileCaches();
 			const folder = path.join(ELSEWHERE, "backup");
 			fs.mkdirSync(folder, { recursive: true });
 			assert.equal(PATHS.base, DATA);
@@ -224,6 +227,7 @@ describe("backup, wipe, restore", () => {
 			);
 
 			const bucket = folderBucket(folder);
+			writeBackupPlace({ folder, bucket: false });
 			const upload = await startBackup("upload", "folder", { buckets: { folder: bucket } });
 			assert.equal(upload.error, undefined);
 			assert.equal(upload.failed, 0);
@@ -234,6 +238,7 @@ describe("backup, wipe, restore", () => {
 			clearAllFileCaches();
 			assert.deepEqual(await localFiles(PATHS.base), []);
 
+			writeBackupPlace({ folder, bucket: false });
 			const restore = await startBackup("restore", "folder", { buckets: { folder: bucket } });
 			assert.equal(restore.error, undefined);
 			assert.equal(restore.failed, 0);

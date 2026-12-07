@@ -20,20 +20,38 @@ jobs:
   quality:
     name: Typecheck, tests, lint
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
+    env:
+      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run lint
-      - name: Format
-        run: npm run fmt:check
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/bun-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-bun-
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .next/cache/eslintcache
+            tsconfig.tsbuildinfo
+          key: ${{ runner.os }}-quality-${{ hashFiles('bun.lock', 'tsconfig.json', 'eslint.config.mjs', '.oxlintrc.json') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-quality-${{ hashFiles('bun.lock', 'tsconfig.json', 'eslint.config.mjs', '.oxlintrc.json') }}-
+            ${{ runner.os }}-quality-
+      - run: bun install --frozen-lockfile
+      - name: Static checks (typecheck, lint, format, audits)
+        run: bun run verify:all
+      - name: Test suite
+        run: bun run test
+        env:
+          NODE_ENV: test
+          LANNA_DATA_DIR: ${{ runner.temp }}/lanna-test-data
 
   standalone:
     name: Standalone (${{ matrix.platform }})
@@ -49,23 +67,45 @@ jobs:
           - os: ubuntu-24.04
             platform: linux-x64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
+    env:
+      BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
+      electron_config_cache: ${{ runner.temp }}/electron-cache
     steps:
       - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-          cache: npm
-      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/bun-cache
+          key: ${{ matrix.platform }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ matrix.platform }}-bun-
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/electron-cache
+          key: ${{ matrix.platform }}-electron-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ matrix.platform }}-electron-
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: ${{ matrix.platform }}-nextjs-${{ hashFiles('bun.lock', 'next.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ matrix.platform }}-nextjs-${{ hashFiles('bun.lock', 'next.config.ts') }}-
+            ${{ matrix.platform }}-nextjs-
+      - run: bun install --frozen-lockfile
       - name: Native renderer tests on this OS
-        run: npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts
+        run: node ./node_modules/electron/cli.js --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts
         env:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
-      - run: npm run build
+      - run: bun run build
       # Check the fresh trace before any static copying/curation.
       - run: node scripts/smoke-provider-runtime.mjs
       - run: node scripts/build-server.mjs

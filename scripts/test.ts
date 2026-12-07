@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."));
 const TESTS_DIR = path.join(ROOT, "tests");
 
 const ISOLATION_PATTERNS: readonly RegExp[] = [
@@ -17,7 +17,14 @@ const ISOLATION_PATTERNS: readonly RegExp[] = [
 ];
 
 const HEAVY_FILE_PATTERN = /lexicon\.json|auditAllContent|app\/api\//;
-const SOLO_HEAVY_PATTERN = /lesson\.test|workflow-tooling|exam\.test|placement|secrets-leak|word-estimate/;
+const SOLO_HEAVY_PATTERN =
+	/data-resilience|grading-eval|lesson\.test|workflow-tooling|self-verifying-tooling|exam\.test|placement|secrets-leak|word-estimate/;
+const HEAVY_WEIGHT_TIERS: readonly [RegExp, number][] = [
+	[/data-resilience|grading-eval/, 2_000_000],
+	[/secrets-leak/, 1_500_000],
+	[/placement|workflow-tooling|self-verifying-tooling|exam\.test|lesson\.test/, 1_000_000],
+	[/word-estimate|curriculum\.test|watch\.test|path-ids|word-bank|provider-runtime-payload/, 600_000],
+];
 const TARGET_BATCH_SIZE = 18;
 const LEXICON_BATCH_SIZE = 5;
 
@@ -28,8 +35,11 @@ export function needsProcessIsolation(source: string): boolean {
 function estimateWeight(relPath: string, source: string): number {
 	let weight = source.length;
 	if (HEAVY_FILE_PATTERN.test(source)) weight += 200_000;
-	if (/secrets-leak|placement|lesson\.test|curriculum\.test|exam\.test|word-estimate/.test(relPath)) {
-		weight += 500_000;
+	for (const [pattern, bonus] of HEAVY_WEIGHT_TIERS) {
+		if (pattern.test(relPath)) {
+			weight += bonus;
+			break;
+		}
 	}
 	return weight;
 }

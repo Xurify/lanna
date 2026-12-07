@@ -4,6 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 import { auditAllContent, auditStoryDraft, hasUnbalancedParens } from "../scripts/audit-content.ts";
+import { formatBenchTable, median, parseBenchArgs } from "../scripts/bench-checks.ts";
+import { parseLintArgs, resolveEslintTargets } from "../scripts/lint.mjs";
+import { buildStaticGates } from "../scripts/verify-all.ts";
 import {
 	findLocalImages,
 	findUnresolvedLocalImages,
@@ -330,5 +333,67 @@ describe("pr-attach and worktree helpers", () => {
 		assert.equal(parsed.branch, "feat/audio-fix");
 		assert.equal(parsed.install, false);
 		assert.equal(parsed.base, "main");
+	});
+});
+
+describe("lint, bench-checks, and verify-all helpers", () => {
+	it("resolves scoped ESLint targets and preserves import-law enforcement on components and core", async () => {
+		const targets = resolveEslintTargets();
+		assert.ok(targets.includes("app"));
+		assert.ok(targets.includes("components"));
+		assert.ok(targets.includes("src/core"));
+		assert.ok(targets.includes("src/agent"));
+		assert.deepEqual(parseLintArgs(["--no-cache", "app/page.tsx"]), {
+			useCache: false,
+			targets: ["app/page.tsx"],
+		});
+
+		const { ESLint } = await import("eslint");
+		const eslint = new ESLint({ cwd: fs.realpathSync(process.cwd()) });
+		const results = await eslint.lintText(
+			'import { chatStore } from "@/src/store/chats";\nexport const x = chatStore;\n',
+			{
+				filePath: path.join(fs.realpathSync(process.cwd()), "components", "__import_law_probe__.ts"),
+			},
+		);
+		const messages = results.flatMap((entry) => entry.messages);
+		assert.ok(
+			messages.some((message) => message.ruleId === "import/no-restricted-paths"),
+			"ESLint must still enforce import/no-restricted-paths on components/",
+		);
+	});
+
+	it("computes medians, parses bench flags, and registers all static verification gates", () => {
+		assert.equal(median([300, 100, 200]), 200);
+		assert.equal(median([400, 100, 300, 200]), 250);
+		const parsed = parseBenchArgs(["--runs", "2", "--only", "lint,test", "--json"]);
+		assert.equal(parsed.warmRuns, 2);
+		assert.equal(parsed.asJson, true);
+		assert.deepEqual([...(parsed.only ?? [])], ["lint", "test"]);
+		const table = formatBenchTable([
+			{
+				name: "lint",
+				coldMs: 6000,
+				warmRunsMs: [800, 820, 810],
+				warmMedianMs: 810,
+				allRunsMs: [6000, 800, 820, 810],
+				medianMs: 815,
+				ok: true,
+			},
+		]);
+		assert.match(table, /\| `lint` \| 6\.00s \|/);
+
+		const gateNames = buildStaticGates().map((gate) => gate.name);
+		for (const expected of [
+			"typecheck",
+			"lint",
+			"fmt:check",
+			"check:paths",
+			"audit:api",
+			"audit:content",
+			"verify:desktop",
+		]) {
+			assert.ok(gateNames.includes(expected), `missing static gate ${expected}`);
+		}
 	});
 });
