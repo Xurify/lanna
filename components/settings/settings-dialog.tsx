@@ -85,7 +85,7 @@ export type SectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 const SECTION_KEYWORDS: Record<SectionId, string> = {
 	learner: "languages goals level explain parallels purpose minutes days",
 	sound: "volume speed voice voices playback lesson sounds audio",
-	notifications: "reminders alerts notify",
+	notifications: "reminders alerts notify alarm wake bedside",
 	appearance: "theme day night dark light font colors text",
 	keyboard: "shortcuts keys rebind hotkeys",
 	ai: "models strong cheap vision tools web research pdf prompts instructions long chats",
@@ -432,6 +432,7 @@ function SettingsDialogBody({
 								<NotificationsSection
 									settings={record.notifications}
 									onSave={(next) => void write("notifications", next)}
+									onCloseDialog={onClose}
 								/>
 							)}
 							{active === "sound" && (

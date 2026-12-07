@@ -39,6 +39,7 @@ import {
 	type NotificationSettings,
 	type NotificationSoundPreset,
 } from "./reminders.ts";
+import { DEFAULT_ALARM_SETTINGS, sanitizeAlarmSettings, type AlarmSettings } from "./alarm.ts";
 
 /** The schema version this code understands. Bump ONLY for breaking shape
  *  changes (a field renamed/meaning changed); pure additions never bump. */
@@ -301,6 +302,7 @@ export interface UserSettings {
 	appearance?: AppearanceSettings;
 	compaction?: CompactionSettings;
 	notifications?: NotificationSettings;
+	alarm?: AlarmSettings;
 	devices?: DevicesSettings;
 	[key: string]: unknown;
 }
@@ -327,6 +329,7 @@ export interface FactorySettings {
 	};
 	compaction: Required<CompactionSettings>;
 	notifications: Required<NotificationSettings>;
+	alarm: AlarmSettings;
 }
 
 export const FACTORY_SETTINGS: FactorySettings = {
@@ -342,6 +345,7 @@ export const FACTORY_SETTINGS: FactorySettings = {
 	},
 	compaction: { thresholdTokens: 150_000 },
 	notifications: DEFAULT_NOTIFICATION_SETTINGS,
+	alarm: DEFAULT_ALARM_SETTINGS,
 };
 
 // ─── Sanitizer ─────────────────────────────────────────────────────────────
@@ -568,6 +572,9 @@ export function sanitizeUserSettings(raw: unknown): UserSettings | null {
 		!Array.isArray(r.notifications)
 	) {
 		out.notifications = sanitizeNotifications(r.notifications as Record<string, unknown>);
+	}
+	if (r.alarm !== undefined && r.alarm !== null && typeof r.alarm === "object" && !Array.isArray(r.alarm)) {
+		out.alarm = sanitizeAlarmSettings(r.alarm);
 	}
 	if (r.devices !== undefined && r.devices !== null && typeof r.devices === "object" && !Array.isArray(r.devices)) {
 		out.devices = sanitizeDevices(r.devices as Record<string, unknown>);

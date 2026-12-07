@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import {
 	DEFAULT_NOTIFICATION_SETTINGS,
@@ -23,6 +24,7 @@ import {
 	dispatchReminderAlert,
 } from "../notifications/notification-dispatcher.ts";
 import {
+	AlarmClockIcon,
 	SparklesIcon,
 	Volume2Icon,
 	PlusIcon,
@@ -33,6 +35,7 @@ import {
 	AlertCircleIcon,
 } from "lucide-react";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
+import { CapLabel } from "@/components/ui/cap-label";
 
 const SOUND_PRESET_LABELS: Record<NotificationSoundPreset, string> = {
 	chime: "Melodic Chime",
@@ -47,9 +50,11 @@ const SOUND_PRESET_LABELS: Record<NotificationSoundPreset, string> = {
 export function NotificationsSection({
 	settings: userSettings,
 	onSave,
+	onCloseDialog,
 }: {
 	settings?: NotificationSettings;
 	onSave: (next: NotificationSettings) => void;
+	onCloseDialog?: () => void;
 }) {
 	const current: NotificationSettings = {
 		...DEFAULT_NOTIFICATION_SETTINGS,
@@ -170,6 +175,24 @@ export function NotificationsSection({
 			hint="Nudge your daily practice, analyze focus patterns, and stay on track with your goals."
 			testid="notifications-section"
 		>
+			<SettingsGroup label="Wake-up alarm">
+				<SettingsRow
+					label="Retrieval wake-up alarm"
+					stack={false}
+					hint="Rings until you finish a short Review and Blitz drill, with a Bedside mode for phone and tablet."
+				>
+					<Link
+						href="/alarm"
+						onClick={onCloseDialog}
+						data-testid="settings-open-alarm"
+						className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-well"
+					>
+						<AlarmClockIcon className="size-3.5 text-teal" aria-hidden="true" />
+						<CapLabel>Open wake-up alarm</CapLabel>
+					</Link>
+				</SettingsRow>
+			</SettingsGroup>
+
 			<SettingsGroup label="General">
 				<SettingsRow
 					label="Daily goal reminders"

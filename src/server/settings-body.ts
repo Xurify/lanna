@@ -13,13 +13,28 @@
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import {
+	ALARM_TONES,
+	DEFAULT_EMERGENCY_HOLD_SECONDS,
+	DEFAULT_IDLE_RERING_SECONDS,
+	isAlarmDay,
+	isAlarmToneId,
 	isHexColor,
 	isValidTimeString,
+	MAX_ALARM_REQUIRED_CORRECT,
+	MAX_ALARMS,
+	MAX_EMERGENCY_HOLD_SECONDS,
+	MAX_IDLE_RERING_SECONDS,
+	MIN_ALARM_REQUIRED_CORRECT,
+	MIN_EMERGENCY_HOLD_SECONDS,
+	MIN_IDLE_RERING_SECONDS,
+	normalizeAlarmDays,
 	normalizeTimeString,
 	NOTIFICATION_SOUND_PRESETS,
+	type AlarmSettings,
 	type ChatSettings,
 	type NotificationSettings,
 	type NotificationSoundPreset,
+	type WakeAlarm,
 } from "../core";
 import type {
 	AgentSettings,
@@ -414,6 +429,115 @@ export function parseDevicesSettingsBody(body: unknown): SettingsBodyResult<Devi
 	return { ok: true, settings };
 }
 
+export function parseAlarmSettingsBody(body: unknown): SettingsBodyResult<AlarmSettings> {
+	const raw = asRecord(body);
+	if (!raw) return { ok: false, error: "Invalid JSON body" };
+	if (!Array.isArray(raw.alarms)) {
+		return { ok: false, error: "alarms must be an array" };
+	}
+	if (raw.alarms.length > MAX_ALARMS) {
+		return { ok: false, error: `At most ${MAX_ALARMS} wake-up alarms are allowed` };
+	}
+	const alarms: WakeAlarm[] = [];
+	const seenIds = new Set<string>();
+	for (let index = 0; index < raw.alarms.length; index++) {
+		const entry = asRecord(raw.alarms[index]);
+		if (!entry) return { ok: false, error: `alarms[${index}] must be an object` };
+		if (typeof entry.id !== "string" || !entry.id.trim()) {
+			return { ok: false, error: `alarms[${index}].id must be a non-empty string` };
+		}
+		const id = entry.id.trim().slice(0, 64);
+		if (seenIds.has(id)) return { ok: false, error: `Duplicate alarm id "${id}"` };
+		seenIds.add(id);
+		if (typeof entry.time !== "string" || !isValidTimeString(entry.time)) {
+			return { ok: false, error: `Invalid alarm time "${String(entry.time)}" (expected HH:MM)` };
+		}
+		if (typeof entry.enabled !== "boolean") {
+			return { ok: false, error: `alarms[${index}].enabled must be a boolean` };
+		}
+		if (!Array.isArray(entry.days) || !entry.days.every((day) => isAlarmDay(day))) {
+			return { ok: false, error: `alarms[${index}].days must be an array of weekday numbers 0-6` };
+		}
+		if (
+			typeof entry.requiredCorrect !== "number" ||
+			!Number.isInteger(entry.requiredCorrect) ||
+			entry.requiredCorrect < MIN_ALARM_REQUIRED_CORRECT ||
+			entry.requiredCorrect > MAX_ALARM_REQUIRED_CORRECT
+		) {
+			return {
+				ok: false,
+				error: `alarms[${index}].requiredCorrect must be an integer between ${MIN_ALARM_REQUIRED_CORRECT} and ${MAX_ALARM_REQUIRED_CORRECT}`,
+			};
+		}
+		if (!isAlarmToneId(entry.tone)) {
+			return { ok: false, error: `alarms[${index}].tone must be one of: ${ALARM_TONES.join(", ")}` };
+		}
+		if (typeof entry.gradualRamp !== "boolean") {
+			return { ok: false, error: `alarms[${index}].gradualRamp must be a boolean` };
+		}
+		let label: string | undefined;
+		if (entry.label !== undefined && entry.label !== null) {
+			if (typeof entry.label !== "string") {
+				return { ok: false, error: `alarms[${index}].label must be a string` };
+			}
+			const trimmed = entry.label.trim().slice(0, 60);
+			if (trimmed) label = trimmed;
+		}
+		let languageId: string | undefined;
+		if (entry.languageId !== undefined && entry.languageId !== null && entry.languageId !== "") {
+			if (typeof entry.languageId !== "string" || !/^[a-z][a-z0-9-]{1,31}$/.test(entry.languageId.trim())) {
+				return { ok: false, error: `alarms[${index}].languageId must be a language id` };
+			}
+			languageId = entry.languageId.trim();
+		}
+		alarms.push({
+			id,
+			time: normalizeTimeString(entry.time),
+			enabled: entry.enabled,
+			days: normalizeAlarmDays(entry.days),
+			...(label ? { label } : {}),
+			requiredCorrect: entry.requiredCorrect,
+			tone: entry.tone,
+			gradualRamp: entry.gradualRamp,
+			...(languageId ? { languageId } : {}),
+		});
+	}
+
+	let emergencyHoldSeconds = DEFAULT_EMERGENCY_HOLD_SECONDS;
+	if (raw.emergencyHoldSeconds !== undefined) {
+		if (
+			typeof raw.emergencyHoldSeconds !== "number" ||
+			!Number.isInteger(raw.emergencyHoldSeconds) ||
+			raw.emergencyHoldSeconds < MIN_EMERGENCY_HOLD_SECONDS ||
+			raw.emergencyHoldSeconds > MAX_EMERGENCY_HOLD_SECONDS
+		) {
+			return {
+				ok: false,
+				error: `emergencyHoldSeconds must be an integer between ${MIN_EMERGENCY_HOLD_SECONDS} and ${MAX_EMERGENCY_HOLD_SECONDS}`,
+			};
+		}
+		emergencyHoldSeconds = raw.emergencyHoldSeconds;
+	}
+
+	let idleReRingSeconds = DEFAULT_IDLE_RERING_SECONDS;
+	if (raw.idleReRingSeconds !== undefined) {
+		if (
+			typeof raw.idleReRingSeconds !== "number" ||
+			!Number.isInteger(raw.idleReRingSeconds) ||
+			raw.idleReRingSeconds < MIN_IDLE_RERING_SECONDS ||
+			raw.idleReRingSeconds > MAX_IDLE_RERING_SECONDS
+		) {
+			return {
+				ok: false,
+				error: `idleReRingSeconds must be an integer between ${MIN_IDLE_RERING_SECONDS} and ${MAX_IDLE_RERING_SECONDS}`,
+			};
+		}
+		idleReRingSeconds = raw.idleReRingSeconds;
+	}
+
+	return { ok: true, settings: { alarms, emergencyHoldSeconds, idleReRingSeconds } };
+}
+
 /** The section→parser map for PUT /api/settings/[section] (the route also
  *  carries the special prompts sub-resource). */
 export const SETTINGS_SECTIONS = {
@@ -424,5 +548,6 @@ export const SETTINGS_SECTIONS = {
 	compaction: parseCompactionSettingsBody,
 	models: parseModelsSettingsBody,
 	notifications: parseNotificationSettingsBody,
+	alarm: parseAlarmSettingsBody,
 	devices: parseDevicesSettingsBody,
 } as const;
