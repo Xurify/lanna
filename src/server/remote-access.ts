@@ -203,6 +203,10 @@ export function clientAddress(headers: Headers): string {
 /**
  * The one decision for every page and API request.
  *
+ * With public mode on, a request that carries the public proxy's secret came
+ * in from the internet and takes the public rules whatever Host it names: the
+ * client sets Host, so a tailnet name in it does not make it a tailnet request.
+ *
  * This computer's own request (no proxy marked it, and every name it was
  * addressed by is loopback) gets the same answer with the switch on or off:
  * pages pass, and the API passes when the desktop check does. Nothing asks
@@ -217,7 +221,9 @@ export function clientAddress(headers: Headers): string {
 export function decideAccess(input: AccessInput): AccessDecision {
 	const api = input.pathname === "/api" || input.pathname.startsWith("/api/");
 	const names = addressedBy(input);
-	if (input.publicMode && !names.some((name) => tailnetHost(name))) return decidePublic(input, input.publicMode);
+	const publicMode = input.publicMode;
+	if (publicMode && (publicMode.secretOk || !names.some((name) => tailnetHost(name))))
+		return decidePublic(input, publicMode);
 	const viaProxy = proxied(input.headers);
 	if (fromThisComputer(input.headers, input.host)) {
 		if (api && !input.desktopApiOk) return { action: "refuse", message: DESKTOP_ONLY_API };

@@ -11,6 +11,8 @@
 
 import { render } from "pele";
 
+import { sanitizeSvgMarkup } from "@/src/core";
+
 export const MERMAID_FONT_SIZE = 16;
 
 /**
@@ -22,5 +24,5 @@ export async function renderMermaid(chart: string): Promise<string> {
 		fontFamily: "ui-sans-serif, system-ui, sans-serif",
 		fontSize: MERMAID_FONT_SIZE,
 	});
-	return svg;
+	return sanitizeSvgMarkup(svg);
 }
