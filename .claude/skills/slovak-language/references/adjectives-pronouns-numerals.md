@@ -2,16 +2,18 @@
 
 Use this for agreement tables, comparison, pronoun choice (short vs. long forms), and every number-related form: cardinals, ordinals, clock time, money, age, fractions, and decimals.
 
+_Masculine personal_ means male persons only. Animals are masculine animate in the singular (`pekného psa`) but take the plural forms of things: `pekné psy`, `tie psy`, `dva psy`.
+
 ## 1. Adjectives
 
 ### Hard type: `pekný`
 
-| Case | m. sg. | f. sg. | n. sg. | pl. |
+| Case | masculine singular | feminine singular | neuter singular | plural |
 | --- | --- | --- | --- | --- |
-| N | pekný | pekná | pekné | pekní (m. anim.) / pekné (others) |
+| N | pekný | pekná | pekné | pekní (masculine personal) / pekné (others) |
 | G | pekného | peknej | pekného | pekných |
 | D | peknému | peknej | peknému | pekným |
-| A | pekného (anim.) / pekný | peknú | pekné | pekných (m. anim.) / pekné (others) |
+| A | pekného (animate) / pekný | peknú | pekné | pekných (masculine personal) / pekné (others) |
 | L | peknom | peknej | peknom | pekných |
 | I | pekným | peknou | pekným | peknými |
 
@@ -19,12 +21,12 @@ Rhythmic law: after a long syllable the ending shortens. `krásny, krásna, krá
 
 ### Soft type: `cudzí`
 
-| Case | m. sg. | f. sg. | n. sg. | pl. |
+| Case | masculine singular | feminine singular | neuter singular | plural |
 | --- | --- | --- | --- | --- |
-| N | cudzí | cudzia | cudzie | cudzí (m. anim.) / cudzie (others) |
+| N | cudzí | cudzia | cudzie | cudzí (masculine personal) / cudzie (others) |
 | G | cudzieho | cudzej | cudzieho | cudzích |
 | D | cudziemu | cudzej | cudziemu | cudzím |
-| A | cudzieho (anim.) / cudzí | cudziu | cudzie | cudzích (m. anim.) / cudzie (others) |
+| A | cudzieho (animate) / cudzí | cudziu | cudzie | cudzích (masculine personal) / cudzie (others) |
 | L | cudzom | cudzej | cudzom | cudzích |
 | I | cudzím | cudzou | cudzím | cudzími |
 
@@ -34,12 +36,12 @@ Decide by the nominative ending: `-ý/-y` follows `pekný` (`posledný`, `ranný
 
 Formed from one animate owner: masculine `-ov` (`Peter → Petrov`, `brat → bratov`), feminine `-in` (`mama → mamin`, `Jana → Janin`, `sestra → sestrin`).
 
-| Case | m. sg. | f. sg. | n. sg. | pl. |
+| Case | masculine singular | feminine singular | neuter singular | plural |
 | --- | --- | --- | --- | --- |
-| N | otcov | otcova | otcovo | otcovi (m. anim.) / otcove (others) |
+| N | otcov | otcova | otcovo | otcovi (masculine personal) / otcove (others) |
 | G | otcovho | otcovej | otcovho | otcových |
 | D | otcovmu | otcovej | otcovmu | otcovým |
-| A | otcovho (anim.) / otcov | otcovu | otcovo | otcových (m. anim.) / otcove (others) |
+| A | otcovho (animate) / otcov | otcovu | otcovo | otcových (masculine personal) / otcove (others) |
 | L | otcovom | otcovej | otcovom | otcových |
 | I | otcovým | otcovou | otcovým | otcovými |
 
@@ -93,24 +95,25 @@ How to choose the form:
 
 - **Short forms** (`ma, ťa, mi, ti, ho, mu, sa, si`) are unstressed clitics in second position: `Páči sa mi to.` `Včera som ho videl.`
 - **Long forms** (`mňa, teba, mne, tebe, jeho, jemu, seba, sebe`) carry stress or contrast and can start a sentence: `Mne sa to páči, jemu nie.` `Teba hľadám, nie jeho.`
-- **After a preposition**, use the long form; third person takes `n-`: `pre mňa`, `ku mne`, `so mnou`, `o tebe`, `k nemu`, `s ním`, `o ňom`, `bez nej`, `na ňu`, `s ňou`, `pre nich`, `s nimi`.
+- **After a preposition**, use the long form; third person takes `n-`: `pre mňa`, `ku mne`, `so mnou`, `odo mňa`, `predo mnou`, `o tebe`, `k nemu`, `s ním`, `o ňom`, `bez nej`, `na ňu`, `s ňou`, `pre nich`, `s nimi`.
 - **Third-person plural accusative after a preposition** splits by gender: `Čakám na nich.` (men or mixed group) vs. `Čakám na ne.` (women, children, things).
-- **Contracted forms** `preňho, naňho, doňho, oňho, zaňho` are standard alternatives to `pre neho`, `na neho`…
+- **Contracted forms** `preňho, naňho, doňho, oňho, zaňho` are standard alternatives to `pre neho`, `na neho`… and point to an animate masculine noun, a male person or a male animal: `Pes? Čakám naňho.` For an inanimate masculine or a neuter noun, the accusative after a preposition is `-ň`: `naň, preň, doň, oň, zaň, cezeň, predeň`. `Kde je kľúč? Zabudol som naň.` `Syn? Prišla poňho.` `Dieťa? Prišla poň.` `na neho` is heard for both in speech.
+- **The vowel `-o-` before `mňa`, `mnou`**: `odo mňa, bezo mňa, cezo mňa, nado mnou, podo mnou, predo mnou`, like `zo mňa, so mnou, vo mne`. Full table: [orthography-and-punctuation.md](orthography-and-punctuation.md) §3.
 
 `seba/sa`, `sebe/si`, `sebou` refer back to the subject in any person: `Vezmi si to so sebou.` `Myslí len na seba.`
 
 ## 3. Possessive pronouns
 
-| Case | m. sg. | f. sg. | n. sg. | pl. |
+| Case | masculine singular | feminine singular | neuter singular | plural |
 | --- | --- | --- | --- | --- |
-| N | môj | moja | moje | moji (m. anim.) / moje (others) |
+| N | môj | moja | moje | moji (masculine personal) / moje (others) |
 | G | môjho | mojej | môjho | mojich |
 | D | môjmu | mojej | môjmu | mojim |
-| A | môjho (anim.) / môj | moju | moje | mojich (m. anim.) / moje (others) |
+| A | môjho (animate) / môj | moju | moje | mojich (masculine personal) / moje (others) |
 | L | mojom | mojej | mojom | mojich |
 | I | mojím | mojou | mojím | mojimi |
 
-`tvoj` and `svoj` follow `môj` (`tvojho`, `svojím`). `náš`/`váš`: `náš, nášho, nášmu, nášho/náš, našom, naším`; f. `naša, našej, našej, našu, našej, našou`; n. `naše`; pl. `naši/naše, našich, našim, našich/naše, našich, našimi`. Mind the length contrast: instrumental singular `mojím`, `naším` vs. dative plural `mojim`, `našim`.
+`tvoj` and `svoj` follow `môj` (`tvojho`, `svojím`). `svoj` points back to the subject, so it never stands in the subject itself: `Môj brat a jeho žena prišli.`, never `*Svoj brat`. `náš`/`váš`: `náš, nášho, nášmu, nášho/náš, našom, naším`; feminine `naša, našej, našej, našu, našej, našou`; neuter `naše`; pl. `naši/naše, našich, našim, našich/naše, našich, našimi`. Mind the length contrast: instrumental singular `mojím`, `naším` vs. dative plural `mojim`, `našim`.
 
 `jeho`, `jej`, `ich` never change: `s jeho bratom`, `o jej práci`.
 
@@ -122,12 +125,12 @@ Drop possessives where Slovak finds them obvious: `Umyl som si ruky.` (not `*moj
 
 `ten`:
 
-| Case | m. sg. | f. sg. | n. sg. | pl. |
+| Case | masculine singular | feminine singular | neuter singular | plural |
 | --- | --- | --- | --- | --- |
-| N | ten | tá | to | tí (m. anim.) / tie (others) |
+| N | ten | tá | to | tí (masculine personal) / tie (others) |
 | G | toho | tej | toho | tých |
 | D | tomu | tej | tomu | tým |
-| A | toho (anim.) / ten | tú | to | tých (m. anim.) / tie |
+| A | toho (animate) / ten | tú | to | tých (masculine personal) / tie |
 | L | tom | tej | tom | tých |
 | I | tým | tou | tým | tými |
 
@@ -159,13 +162,15 @@ To je muž, ktorého auto stojí vonku.     (whose = genitive of ktorý)
 | `aký` | `nejaký` | `nijaký`, `žiadny` | `hocijaký`, `akýkoľvek` |
 | `ktorý` | `niektorý` | `žiadny` | `hociktorý`, `ktorýkoľvek` |
 
+All these decline like their base word, with the prefix or `-koľvek` unchanged: `niekoho, niekomu, s niekým`; `nikoho, nikomu, s nikým`; `kohokoľvek, komukoľvek, o komkoľvek, s kýmkoľvek`; `čohokoľvek, čomukoľvek, s čímkoľvek`; `akéhokoľvek, akejkoľvek`. `Opýtaj sa kohokoľvek.` `Pomôžem s čímkoľvek.` A preposition goes before the whole word, never inside it as in Russian: `s nikým`, `o ničom`, `na nič`.
+
 Negative words require a negated verb, and several can stack: `Nikto nič nevedel.` `Nikdy nikam nechodím.` `Dakto`, `dačo`, `dakde` are standard synonyms of `niekto`, `niečo`, `niekde` (KSSJ lists them without a label); the `nie-` forms are more common.
 
 ### `všetok`, `sám`, `každý`
 
-`všetok`: m. `všetok, všetkého, všetkému, všetok, všetkom, všetkým`; f. `všetka, všetkej, všetkej, všetku, všetkej, všetkou`; n. `všetko`; pl. `všetci/všetky, všetkých, všetkým, všetkých/všetky, všetkých, všetkými`. Usage: [advanced-forms-and-usage.md](advanced-forms-and-usage.md) §1.
+`všetok`: masculine `všetok, všetkého, všetkému, všetok, všetkom, všetkým`; feminine `všetka, všetkej, všetkej, všetku, všetkej, všetkou`; neuter `všetko`; pl. `všetci/všetky, všetkých, všetkým, všetkých/všetky, všetkých, všetkými`. Usage: [advanced-forms-and-usage.md](advanced-forms-and-usage.md) §1.
 
-`sám, sama, samo`; pl. `sami` (m. anim.) / `samy`: alone, by oneself. `Som tu sám/sama.` `Urobili to sami.`
+`sám, sama, samo`; pl. `sami` (masculine personal) / `samy`: alone, by oneself. `Som tu sám/sama.` `Urobili to sami.` It declines in the other cases: masculine and neuter `samého, samému, samom, samým`; feminine `samej, samu, samou`; plural `samých, samým, samými`. `Nenechaj ho samého.` `Hovorila sama so sebou.`
 
 `každý`, `iný`, `celý`, `istý` decline like `pekný`.
 
@@ -190,18 +195,18 @@ In the basic form, compound cardinals are written as one word: `dvadsaťjeden`, 
 
 ### Gender and case of 1–4
 
-| Case | 1 (m. / f. / n.) | 2 | 3 | 4 |
+| Case | 1 (masculine / feminine / neuter) | 2 | 3 | 4 |
 | --- | --- | --- | --- | --- |
-| N | jeden / jedna / jedno | dva (m., incl. animals), dve (f., n.), dvaja (male persons) | tri, traja (male persons) | štyri, štyria (male persons) |
+| N | jeden / jedna / jedno | dva (masculine, animals included), dve (feminine, neuter), dvaja (masculine personal) | tri, traja (masculine personal) | štyri, štyria (masculine personal) |
 | G | jedného / jednej / jedného | dvoch | troch | štyroch |
 | D | jednému / jednej / jednému | dvom | trom | štyrom |
-| A | jedného, jeden / jednu / jedno | dva, dve; dvoch (m. anim.) | tri; troch (m. anim.) | štyri; štyroch (m. anim.) |
+| A | jedného, jeden / jednu / jedno | dva, dve; dvoch (masculine personal) | tri; troch (masculine personal) | štyri; štyroch (masculine personal) |
 | L | jednom / jednej / jednom | dvoch | troch | štyroch |
 | I | jedným / jednou / jedným | dvoma | troma, tromi | štyrmi |
 
-`päť` and up: `päť, piatich, piatim, päť (m. anim. piatich), piatich, piatimi`; likewise `šiestich`, `siedmich`, `ôsmich`, `deviatich`, `desiatich`. `sto` and `tisíc` usually stay unchanged: `pred sto rokmi`.
+`päť` and up: `päť, piatich, piatim, päť (masculine personal: piatich), piatich, piatimi`; likewise `šiestich`, `siedmich`, `ôsmich`, `deviatich`, `desiatich`. `sto` and `tisíc` usually stay unchanged: `pred sto rokmi`.
 
-`jedny` counts plural-only nouns (`jedny dvere`); `jedni` means "some (people)": `Jedni súhlasia, iní nie.`
+Plural-only nouns (`dvere, nohavice, okuliare, hodinky, nožnice`) take the collective numerals (`jedny` for one set, then `dvoje, troje`), never `*dva`, `*dve`: `jedny dvere`, `dvoje dvere`, `troje nohavice`, `Mám dvoje okuliare.` (never `*dve dvere` or `*dva nohavice`). From four, `štvoro, päťoro` take the genitive plural: `štvoro dverí` (or `dvier`); plain `päť nožníc` is also common. `jedni` means "some (people)": `Jedni súhlasia, iní nie.`
 
 ### Which noun form follows
 
@@ -242,6 +247,8 @@ ranges                 od piatej do šiestej; medzi treťou a štvrtou; okolo pi
 
 ```text
 jedno euro, dve eurá, päť eur            jeden cent, dva centy, päť centov
+jeden dolár, dva doláre, päť dolárov     jedna koruna, dve koruny, päť korún
+jedna libra, dve libry, päť libier       jeden frank, päť frankov; jeden rubeľ, päť rubľov
 Stojí to dve eurá päťdesiat (centov).    written 2,50 €
 Mám dvadsať rokov. Má jeden rok. Má dva roky. Koľko máš rokov?
 jedno percento, dve percentá, päť percent        written 5 %

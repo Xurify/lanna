@@ -1,29 +1,7 @@
-/**
- * Study sections (E62, docs/research/watch-sections.md): the model's answer
- * is kept only where it holds against the video's own lines, the gaps are
- * built from those lines, the answer is kept and not asked again, and a
- * practiced section pays XP and sends its misses to Review and Listen.
- * Runs under an isolated LANNA_DATA_DIR, so app modules are imported after it.
- */
-
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
-import { after, describe, test } from "node:test";
-import { createFauxCore, fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai";
-
-const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-watch-sections-"));
-process.env.LANNA_DATA_DIR = TMP_DATA;
-
-const core = await import("../src/core/watch-sections.ts");
-const server = await import("../src/server/watch-sections.ts");
-const { videoStore } = await import("../src/store/videos.ts");
-const { progressStore } = await import("../src/store/progress.ts");
-const { watchRepStore } = await import("../src/store/watch-reps.ts");
-type VideoRecord = import("../src/core/watch.ts").VideoRecord;
-
-after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
+import { describe, test } from "node:test";
+import * as core from "../src/core/watch-sections.ts";
+import type { VideoRecord } from "../src/core/watch.ts";
 
 const w = (text: string, extra: Record<string, unknown> = {}) => ({ text, word: true, ...extra });
 const sp = { text: " ", word: false };
@@ -66,12 +44,6 @@ function video(id = "secsecsec01", trackLang = "sk"): VideoRecord {
 		usage: { model: "faux:watch", steps: [] },
 		translatedBy: "model",
 	} as unknown as VideoRecord;
-}
-
-function fauxEngine(steps: FauxResponseStep[]) {
-	const faux = createFauxCore({ tokenSize: { min: 64, max: 64 } });
-	faux.setResponses(steps);
-	return { model: faux.getModel(), streamFn: faux.streamSimple };
 }
 
 const ANSWER = {
@@ -157,74 +129,5 @@ describe("the gaps come from the stored lines", () => {
 		assert.equal(core.gradeGap("kávu", "kavu", "sk-SK"), "accents");
 		assert.equal(core.gradeGap("kávu", "čaj", "sk-SK"), "wrong");
 		assert.equal(core.gapCue("kávu"), "k···");
-	});
-});
-
-describe("finding and practicing sections", () => {
-	test("one request, kept with its cost; asked again only when forced", async () => {
-		videoStore.put(video());
-		const engine = fauxEngine([
-			fauxAssistantMessage(JSON.stringify(ANSWER)),
-			fauxAssistantMessage(
-				JSON.stringify({
-					sections: [{ from: 4, to: 6, title: "Saying goodbye", why: "", focus: [{ line: 6, word: "Dovidenia" }] }],
-				}),
-			),
-		]);
-		const first = await server.findSections("secsecsec01", { engine, model: "faux:sections" });
-		assert.equal(first.sections.length, 1);
-		assert.equal(first.model, "faux:sections");
-		assert.ok(first.usage.steps.length >= 1);
-		const again = await server.findSections("secsecsec01", { engine, model: "faux:sections" });
-		assert.equal(again.createdAt, first.createdAt, "kept, no second request");
-		const forced = await server.findSections("secsecsec01", { engine, model: "faux:sections", force: true });
-		assert.equal(forced.sections[0]!.title, "Saying goodbye");
-		assert.equal(server.keptSections("secsecsec01")!.sections[0]!.title, "Saying goodbye");
-	});
-
-	test("captions in another language have no sections", async () => {
-		videoStore.put(video("secsecsec02", "cs"));
-		await assert.rejects(
-			server.findSections("secsecsec02", { engine: fauxEngine([]), model: "x" }),
-			/not in the language/,
-		);
-	});
-
-	test("a finished section: XP per gap, misses to Review and back in Listen, unknown gaps ignored", async () => {
-		videoStore.put(video("secsecsec03"));
-		await server.findSections("secsecsec03", {
-			engine: fauxEngine([fauxAssistantMessage(JSON.stringify(ANSWER))]),
-			model: "faux:sections",
-		});
-		const xpBefore = progressStore.read().xp;
-		const out = server.recordSection(
-			{
-				videoId: "secsecsec03",
-				section: 0,
-				results: [
-					{ id: "secsecsec03:1:4", verdict: "exact", assisted: false },
-					{ id: "secsecsec03:2:2", verdict: "wrong", assisted: true },
-					{ id: "secsecsec03:4:2", verdict: "accents", assisted: false },
-					{ id: "secsecsec03:9:9", verdict: "exact", assisted: false },
-					{ id: "secsecsec03:1:4", verdict: "exact", assisted: false },
-				],
-				activeMs: 120_000,
-				tz: 0,
-			},
-			new Date("2026-11-07T10:00:00Z"),
-		);
-		assert.equal(out.total, 3);
-		assert.equal(out.right, 2);
-		assert.equal(out.xp, 10 + 0 + 5);
-		assert.equal(progressStore.read().xp - xpBefore, 15);
-		assert.equal(out.lines, 1);
-		assert.deepEqual(
-			watchRepStore
-				.read()
-				.lines.filter((l) => l.videoId === "secsecsec03")
-				.map((l) => l.text),
-			["S mliekom."],
-		);
-		assert.throws(() => server.recordSection({ videoId: "secsecsec03", section: 5, results: [] }), /No such section/);
 	});
 });

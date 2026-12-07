@@ -3,11 +3,13 @@ import path from "node:path";
 import { createChatAgent, type AgentBuildOptions, type TeachingAgent } from "../../agent/teacher-agent.ts";
 import { piEngineForSpec, type PiEngine } from "../../agent/models.ts";
 import type { SourceToolContext } from "../../agent/tools/sources.ts";
+import { engineForExplainDecision, type ExplainTurnDecision } from "../../agent/explain-turn.ts";
+import { explanationContextFor } from "../../agent/explanation-bank.ts";
 import { slovakLookup } from "../../agent/lexicon.ts";
 import { activeProfile, PATHS, type ModelRole } from "../../../config.ts";
 import { asAgentMessages, type LannaMessage } from "../../core/chat-messages.ts";
 import type { ChatRecord } from "../../core/contracts/chat.ts";
-import { checkerNote, checkSlovak } from "../../core/slovak-check.ts";
+import { checkerNote, checkSlovak, ownReplyNote } from "../../core/slovak-check.ts";
 import { resolveRoleSpec, type EffectiveSettings } from "../../core/settings-resolution.ts";
 import { appContentNow } from "../app-content.ts";
 import { recordChatAnswer } from "../chat-evidence.ts";
@@ -27,6 +29,8 @@ export interface TurnAgentPlan {
 	messages: LannaMessage[];
 	usage: TurnUsageLedger;
 	settings: EffectiveSettings;
+	explainDecision?: ExplainTurnDecision;
+	explainQuestionText?: string;
 }
 
 const reviewSeam = {
@@ -38,9 +42,19 @@ function slovakNoteFor(text: string): string | null {
 	return checkerNote(checkSlovak(text, slovakLookup() ?? undefined));
 }
 
-function chatCheckerNote(text: string): string | null {
+function chatCheckerNote(text: string, plan?: TurnAgentPlan): string | null {
 	if (activeProfile() !== "slovak" || text.startsWith("[")) return null;
-	return slovakNoteFor(text);
+	const slovak = slovakNoteFor(text);
+	const explanation =
+		plan?.explainDecision?.kind === "guided" && text === plan.explainQuestionText
+			? plan.explainDecision.note
+			: explanationContextFor(text);
+	return [slovak, explanation].filter(Boolean).join("\n\n") || null;
+}
+
+function replyCheckerNote(reply: string, learnerText: string): string | null {
+	if (activeProfile() !== "slovak") return null;
+	return ownReplyNote(reply, learnerText, slovakLookup() ?? undefined);
 }
 
 function chatAppContent(chatId: string): string | undefined {
@@ -100,8 +114,9 @@ function sourcesFor(chatId: string, usage: TurnUsageLedger): SourceToolContext {
 }
 
 function agentOptionsOf(plan: TurnAgentPlan): AgentBuildOptions {
+	const engine = plan.explainDecision ? engineForExplainDecision(plan.engine, plan.explainDecision) : plan.engine;
 	return {
-		engine: plan.engine,
+		engine,
 		messages: asAgentMessages(plan.messages),
 		onUsage: plan.usage.collect,
 		toolToggles: plan.settings.agent.tools,
@@ -132,7 +147,8 @@ function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingA
 		},
 		{
 			...options,
-			noteLearnerText: chatCheckerNote,
+			noteLearnerText: (text) => chatCheckerNote(text, plan),
+			checkReply: plan.explainDecision?.kind === "verbatim" ? undefined : replyCheckerNote,
 			appContent: [chatAppContent(plan.chatId), tutorUnitFragment(plan.chatId)].filter(Boolean).join("\n\n---\n\n"),
 		},
 	);

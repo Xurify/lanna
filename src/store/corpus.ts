@@ -337,8 +337,10 @@ export interface LessonLogEntry {
 	 *  scene (unit = the scene id), one rep per correction; fluency: a
 	 *  "say it faster" round, one rep per sentence (unit "fast"); mixups:
 	 *  a Mix-ups lesson (unit "mixups", src/core/mixups.ts); personal: the
-	 *  lesson built from the guide's targets (unit "personal", src/core/personal.ts). */
-	mode: "lesson" | "blitz" | "mixups" | "personal" | "placement" | "listen" | "speak" | "fluency";
+	 *  lesson built from the guide's targets (unit "personal", src/core/personal.ts);
+	 *  ear-gym: a finished Ear Gym round, one rep per pair (unit "ear-gym",
+	 *  src/server/ear-gym.ts). */
+	mode: "lesson" | "blitz" | "mixups" | "personal" | "placement" | "listen" | "speak" | "fluency" | "ear-gym";
 	ms?: number;
 	xp: number;
 	correct: number;

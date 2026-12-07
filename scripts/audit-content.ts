@@ -31,7 +31,7 @@ const EMPTY_KNOWN_WORDS: KnownWords = {
 };
 
 export interface AuditIssue {
-	scope: "story" | "picture" | "lesson";
+	scope: "story" | "picture" | "lesson" | "script" | "course";
 	language: string;
 	target: string;
 	message: string;
@@ -40,6 +40,7 @@ export interface AuditIssue {
 export interface LanguageAuditStats {
 	language: string;
 	lexiconLoaded: boolean;
+	lexiconSource: "real" | "fixture" | "none";
 	storiesChecked: number;
 	mappedPictureWords: number;
 	picturedSentenceChecks: number;
@@ -72,9 +73,7 @@ function lexiconPathsFor(language: string, root: string, dataDir?: string): stri
 	return candidates;
 }
 
-export function loadAuditLexicon(language: string, root: string = ROOT, dataDir?: string): Lexicon | null {
-	const file = lexiconPathsFor(language, root, dataDir).find((candidate) => fs.existsSync(candidate));
-	if (!file) return null;
+function parseLexiconFile(file: string): Lexicon {
 	const raw = JSON.parse(fs.readFileSync(file, "utf-8")) as {
 		words: LexiconEntry[];
 		source?: string;
@@ -110,6 +109,88 @@ export function loadAuditLexicon(language: string, root: string = ROOT, dataDir?
 		}
 	}
 	return { entries: raw.words, bySlug, byForm, byFolded, source: raw.source, license: raw.license };
+}
+
+export function loadAuditLexiconWithSource(
+	language: string,
+	root: string = ROOT,
+	dataDir?: string,
+): { lexicon: Lexicon | null; source: "real" | "fixture" | "none" } {
+	const realFile = lexiconPathsFor(language, root, dataDir).find((candidate) => fs.existsSync(candidate));
+	if (realFile) return { lexicon: parseLexiconFile(realFile), source: "real" };
+	const fixtureFile = path.join(root, "scripts", "fixtures", "languages", language, "lexicon.json");
+	if (fs.existsSync(fixtureFile)) return { lexicon: parseLexiconFile(fixtureFile), source: "fixture" };
+	return { lexicon: null, source: "none" };
+}
+
+export function loadAuditLexicon(language: string, root: string = ROOT, dataDir?: string): Lexicon | null {
+	return loadAuditLexiconWithSource(language, root, dataDir).lexicon;
+}
+
+const MIXED_LATIN_CYRILLIC =
+	/[\p{Script=Cyrillic}\p{Script=Latin}]*(?:[\p{Script=Cyrillic}][\p{Script=Latin}]|[\p{Script=Latin}][\p{Script=Cyrillic}])[\p{Script=Cyrillic}\p{Script=Latin}]*/gu;
+
+export function findMixedScriptTokens(text: string): string[] {
+	return [...new Set(text.match(MIXED_LATIN_CYRILLIC) ?? [])];
+}
+
+export function auditLanguageHygiene(language: string, root: string = ROOT): AuditIssue[] {
+	const issues: AuditIssue[] = [];
+	const langDir = path.join(root, "curriculum", language);
+	if (!fs.existsSync(langDir)) return issues;
+
+	if (language === "russian") {
+		const storyDir = path.join(langDir, "stories");
+		const storyFiles = fs.existsSync(storyDir)
+			? fs
+					.readdirSync(storyDir)
+					.filter((name) => name.endsWith(".json"))
+					.map((name) => path.join("stories", name))
+			: [];
+		const filesToCheck = ["course.json", "world.json", "fillers.json", "phonology-pairs.json", ...storyFiles];
+		for (const relativeFile of filesToCheck) {
+			const fullPath = path.join(langDir, relativeFile);
+			if (!fs.existsSync(fullPath)) continue;
+			const mixed = findMixedScriptTokens(fs.readFileSync(fullPath, "utf-8"));
+			if (mixed.length > 0) {
+				issues.push({
+					scope: "script",
+					language,
+					target: relativeFile,
+					message: `mixed Latin and Cyrillic letters in token(s): ${mixed.slice(0, 8).join(", ")}`,
+				});
+			}
+		}
+	}
+
+	const coursePath = path.join(langDir, "course.json");
+	if (fs.existsSync(coursePath)) {
+		const course = JSON.parse(fs.readFileSync(coursePath, "utf-8")) as {
+			units?: Array<{ id: string }>;
+			tutors?: Array<{ id: string }>;
+			goals?: Array<{ id: string }>;
+			chapters?: Array<{ id: string; units?: string[] }>;
+		};
+		const validUnitIds = new Set([
+			...(course.units ?? []).map((unit) => unit.id),
+			...(course.tutors ?? []).map((tutor) => tutor.id),
+			...(course.goals ?? []).map((goal) => goal.id),
+		]);
+		for (const chapter of course.chapters ?? []) {
+			for (const unitId of chapter.units ?? []) {
+				if (!validUnitIds.has(unitId)) {
+					issues.push({
+						scope: "course",
+						language,
+						target: `${chapter.id}/${unitId}`,
+						message: `chapter "${chapter.id}" references unknown unit "${unitId}"`,
+					});
+				}
+			}
+		}
+	}
+
+	return issues;
 }
 
 function unitLemmasFor(language: string, root: string): Array<{ unit: string; lemmas: readonly string[] }> {
@@ -432,7 +513,8 @@ export function auditAllContent(
 	}
 
 	for (const language of languages) {
-		const lexicon = loadAuditLexicon(language, root, options.dataDir);
+		const { lexicon, source: lexiconSource } = loadAuditLexiconWithSource(language, root, options.dataDir);
+		const realLexicon = lexiconSource === "real" ? lexicon : null;
 		const stories = CHAPTER_STORIES.filter((story) => story.language === language);
 		for (const story of stories) {
 			const filePath = path.join(root, "curriculum", language, "stories", `${story.id}.json`);
@@ -441,8 +523,10 @@ export function auditAllContent(
 				continue;
 			}
 			const draft = JSON.parse(fs.readFileSync(filePath, "utf-8")) as ShippedStory;
-			issues.push(...auditStoryDraft(language, story.id, draft, lexicon));
+			issues.push(...auditStoryDraft(language, story.id, draft, realLexicon));
 		}
+
+		issues.push(...auditLanguageHygiene(language, root));
 
 		const pictureAudit = auditWordPictures(language, allUnitsByLanguage.get(language) ?? [], lexicon);
 		issues.push(...pictureAudit.issues);
@@ -453,6 +537,7 @@ export function auditAllContent(
 		stats.push({
 			language,
 			lexiconLoaded: lexicon !== null,
+			lexiconSource,
 			storiesChecked: stories.length,
 			mappedPictureWords: pictureAudit.mappedPictureWords,
 			picturedSentenceChecks: pictureAudit.picturedSentenceChecks,
@@ -476,7 +561,12 @@ function main(): void {
 		console.log(JSON.stringify(report, null, 2));
 	} else {
 		for (const stat of report.languages) {
-			const lexiconNote = stat.lexiconLoaded ? "lexicon ok" : "no lexicon on disk";
+			const lexiconNote =
+				stat.lexiconSource === "real"
+					? "lexicon ok"
+					: stat.lexiconSource === "fixture"
+						? "fixture lexicon"
+						: "no lexicon on disk";
 			console.log(
 				`${stat.language.padEnd(10)} stories=${stat.storiesChecked}  pictured_words=${stat.mappedPictureWords}  sentences_checked=${stat.picturedSentenceChecks}  lessons=${stat.lessonsChecked}  (${lexiconNote})`,
 			);

@@ -1,8 +1,10 @@
 import {
 	clampThinkingLevel,
+	createAssistantMessageEventStream,
 	createModels,
 	getSupportedThinkingLevels,
 	type Api,
+	type AssistantMessage,
 	type CredentialStore,
 	type Model,
 	type Models,
@@ -109,6 +111,70 @@ export function piEngineForSpec(spec: ResolvedModelSpec): PiEngine {
 		streamFn: (requestModel, context, options) =>
 			models.streamSimple(requestModel, context, { ...options, reasoning: level === "off" ? undefined : level }),
 	};
+}
+
+export function withThinkingLevel(engine: PiEngine, targetLevel: ThinkingLevel): PiEngine {
+	const models: Models = piModels();
+	const catalogModel = models.getModel(engine.model.provider, engine.model.id);
+	if (!catalogModel) return engine;
+	const level = targetLevel === "off" ? "off" : clampThinkingLevel(catalogModel, targetLevel);
+	if (level === engine.level) return engine;
+	return {
+		model: catalogModel,
+		level,
+		streamFn: (requestModel, context, options) =>
+			models.streamSimple(requestModel, context, { ...options, reasoning: level === "off" ? undefined : level }),
+	};
+}
+
+const THINKING_RANK: readonly ThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+export function upgradeThinkingLevel(engine: PiEngine, minimumLevel: ThinkingLevel): PiEngine {
+	const currentRank = THINKING_RANK.indexOf(engine.level ?? "off");
+	const minimumRank = THINKING_RANK.indexOf(minimumLevel);
+	if (currentRank >= minimumRank) return engine;
+	return withThinkingLevel(engine, minimumLevel);
+}
+
+const ZERO_USAGE: AssistantMessage["usage"] = {
+	input: 0,
+	output: 0,
+	cacheRead: 0,
+	cacheWrite: 0,
+	totalTokens: 0,
+	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+};
+
+export function verbatimEngine(text: string, baseModel: Model<Api>): PiEngine {
+	const streamFn: StreamFunction = () => {
+		const stream = createAssistantMessageEventStream();
+		const timestamp = Date.now();
+		const partial: AssistantMessage = {
+			role: "assistant",
+			content: [{ type: "text", text: "" }],
+			api: baseModel.api,
+			provider: baseModel.provider,
+			model: baseModel.id,
+			usage: ZERO_USAGE,
+			stopReason: "stop",
+			timestamp,
+		};
+		const finalMessage: AssistantMessage = {
+			...partial,
+			content: [{ type: "text", text }],
+		};
+		// pi-agent-core starts streaming before registerTurn attaches; defer delivery one microtask so subscribers and turn registration never miss completion.
+		queueMicrotask(() => {
+			stream.push({ type: "start", partial });
+			stream.push({ type: "text_start", contentIndex: 0, partial });
+			stream.push({ type: "text_delta", contentIndex: 0, delta: text, partial: finalMessage });
+			stream.push({ type: "text_end", contentIndex: 0, content: text, partial: finalMessage });
+			stream.push({ type: "done", reason: "stop", message: finalMessage });
+			stream.end(finalMessage);
+		});
+		return stream;
+	};
+	return { model: baseModel, level: "off", streamFn };
 }
 
 /** The LEGACY role entry point — BYOK made it an honest THROWER (owner,

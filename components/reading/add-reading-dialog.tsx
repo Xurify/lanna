@@ -74,16 +74,13 @@ export function AddReadingDialog({
 	}, [onClose]);
 
 	return createPortal(
-		<div
-			className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
-			{...dismiss}
-		>
+		<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 lanna-fade" {...dismiss}>
 			<form
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="add-reading-title"
 				data-testid="add-reading-dialog"
-				className="flex max-h-[min(44rem,calc(100dvh-2rem))] w-full max-w-lg flex-col overflow-y-auto rounded-xl bg-card p-5 shadow-raise-hi animate-in zoom-in-95 duration-150"
+				className="flex max-h-[min(44rem,calc(100dvh-2rem))] w-full max-w-lg flex-col overflow-y-auto rounded-xl bg-card p-5 shadow-raise-hi lanna-dialog-in"
 				onSubmit={(e) => {
 					e.preventDefault();
 					if (!empty && !tooManyLinks) onSubmit(draft);

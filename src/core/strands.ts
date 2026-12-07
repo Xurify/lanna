@@ -116,7 +116,8 @@ export function strandParts(day: StrandDay): { minutes: Record<Strand, number>; 
 			form:
 				timed("lesson", day.lessons, STRAND_MINUTES.lesson) +
 				timed("review", day.reviews, STRAND_MINUTES.review) +
-				untimed(day.tutors, STRAND_MINUTES.tutor),
+				untimed(day.tutors, STRAND_MINUTES.tutor) +
+				timed("ear-gym", undefined, 0),
 			fluency:
 				timed("blitz", day.blitz, STRAND_MINUTES.blitz) +
 				timed("reread", day.rereads, STRAND_MINUTES.reread) +

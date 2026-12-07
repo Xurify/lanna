@@ -49,7 +49,7 @@ export function WhereYouAre({ stage, scene }: { stage: StageView | null; scene: 
 	return (
 		<section
 			className="mt-6 q-rise @max-6xl:mt-5"
-			style={{ animationDelay: ".06s" }}
+			style={{ animationDelay: "30ms" }}
 			data-testid="where-you-are"
 			aria-label="Where you are"
 		>

@@ -125,7 +125,7 @@ describe("a chat reply that ends on its record", () => {
 			(m) => m.role === "toolResult" && (m as { toolCallId?: string }).toolCallId === "p1",
 		) as { isError?: boolean; content: Array<{ text?: string }> };
 		assert.equal(refused.isError, true);
-		assert.match(refused.content[0]!.text!, /no reply from you yet/);
+		assert.match(refused.content[0]!.text!, /write your reply first/i);
 	});
 
 	it("still takes a second call after a check, whose answer the reply needs", async () => {
@@ -389,6 +389,13 @@ describe("a drawing asked for after the reply", () => {
 });
 
 describe("the board's glossed forms", () => {
+	it("leaves out a form the Slovak checker is certain is wrong, so it never reaches the list or the export", async () => {
+		const { boardPhrases } = await import("../src/core/index.ts");
+		assert.deepEqual(boardPhrases(['`say: bezo mňa` = "without me". `say: bezo mnou` = "without me".']), [
+			{ phrase: "bezo mňa", meaning: "without me" },
+		]);
+	});
+
 	it("keeps a quoted meaning whole, parentheses included", async () => {
 		const { boardPhrases } = await import("../src/core/index.ts");
 		assert.deepEqual(boardPhrases(['`say: kde` = "where (at)", and `say: v meste` (in town).']), [

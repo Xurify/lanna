@@ -132,7 +132,7 @@ export function LivePlayer({
 								key={chunk.id}
 								title={chunk.en}
 								className={cn(
-									"rounded-full px-3 py-1 font-prose text-[13px] transition-colors duration-300",
+									"rounded-full px-3 py-1 font-prose text-[13px] transition-colors duration-150",
 									lit(chunk) ? "speak-lit bg-teal-wash text-teal-2" : "bg-well text-ink-2",
 								)}
 								lang={lang}

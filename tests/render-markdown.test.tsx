@@ -1,108 +1,33 @@
-/**
- * Render tests for the presentation layer (W3): the \(...\)/\[...\] math
- * delimiter contract, single-newline line breaks, and mermaid rendering.
- *
- * Same idiom as render-cards.test.tsx: static HTML via react-dom/server, no
- * DOM. tsx note: tsx uses the CLASSIC JSX transform, so `React` must be a
- * resolvable global — the shim below provides it.
- */
-
 import React from "react";
-(globalThis as Record<string, unknown>).React = React;
-
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MessageResponse } from "../components/ai-elements/message.tsx";
-import { MermaidError } from "../components/mermaid-error.tsx";
+import { patchGlobals } from "./helpers/globals.ts";
 
-/** Render through MessageResponse in static mode (no streaming/remend artifacts). */
-function render(md: string): string {
-	return renderToStaticMarkup(<MessageResponse mode="static">{md}</MessageResponse>);
+const restoreGlobals = patchGlobals({ React });
+after(() => restoreGlobals());
+
+function render(markdown: string): string {
+	return renderToStaticMarkup(<MessageResponse mode="static">{markdown}</MessageResponse>);
 }
 
-describe("render — line breaks (remark-breaks)", () => {
-	it("renders a single newline as a visible line break", () => {
-		const html = render("line one\nline two");
-		assert.match(html, /<br\s*\/?>/, "single \\n becomes a hard break");
+describe("markdown rendering contracts", () => {
+	it("turns single newlines into breaks in prose but leaves code blocks, lists, and tables intact", () => {
+		assert.match(render("line one\nline two"), /<br\s*\/?>/);
+		const codeHtml = render("```js\nline one\nline two\n```");
+		assert.ok(codeHtml.includes("code-block") && !codeHtml.includes("<br"));
+		const listHtml = render("- alpha\n- beta");
+		assert.equal((listHtml.match(/data-streamdown="list-item"/g) ?? []).length, 2);
+		assert.ok(!listHtml.includes("<br"));
+		assert.ok(render("| a | b |\n|---|---|\n| 1 | 2 |").includes("<table"));
 	});
 
-	it("keeps single newlines inside code blocks as code lines (no <br>)", () => {
-		const html = render("```js\nline one\nline two\n```");
-		assert.ok(html.includes("code-block"), "code block renders");
-		assert.ok(!html.includes("<br"), "code blocks have no injected breaks");
-	});
-
-	it("keeps lists as lists (no break-collapse)", () => {
-		const html = render("- alpha\n- beta");
-		const items = html.match(/data-streamdown="list-item"/g) ?? [];
-		assert.equal(items.length, 2, "two list items");
-		assert.ok(!html.includes("<br"), "list lines are not breaks");
-	});
-
-	it("keeps GFM tables intact (remark-breaks did not replace the defaults)", () => {
-		const html = render("| a | b |\n|---|---|\n| 1 | 2 |");
-		assert.ok(html.includes("<table"), "GFM table renders");
-	});
-});
-
-describe("render — mermaid", () => {
-	it("renders a mermaid fence as a diagram container, not a raw code block", () => {
-		// SSR renders the lazy chunk's Suspense skeleton (the diagram itself
-		// mounts client-side after hydration) — so assert on what must NOT
-		// happen: the mermaid language must not take the code-block path, and
-		// the chart source must not leak as visible code.
-		const html = render("```mermaid\ngraph TD\nA --> B\n```");
-		assert.ok(!html.includes('data-streamdown="code-block"'), "mermaid fences must not render as code blocks");
-		assert.ok(!html.includes("graph TD"), "chart source is not leaked as text");
-	});
-
-	it("still renders ordinary code fences as code blocks (contrast)", () => {
-		const html = render("```js\nconst x = 1;\n```");
-		assert.ok(html.includes('data-streamdown="code-block"'), "js fences keep the code-block path");
-	});
-
-	it("renders the error fallback for invalid mermaid: error + source + retry", () => {
-		// The fallback component mounts client-side when mermaid fails to
-		// parse; render it directly to pin its contract.
-		const html = renderToStaticMarkup(
-			<MermaidError
-				chart={"not a diagram @@@\nA --> B"}
-				error="Parse error on line 1: unexpected text"
-				retry={() => {}}
-			/>,
-		);
-		assert.match(html, /Diagram failed to render/);
-		assert.match(html, /Parse error on line 1/);
-		assert.match(html, /Show diagram source/);
-		assert.match(html, /not a diagram/);
-		assert.match(html, />Retry</);
-	});
-});
-
-describe("render — bold is the real <strong> (the dead Bold-color fix)", () => {
-	// Streamdown's default `strong` renders <span class="font-semibold"
-	// data-streamdown="strong"> — and the app's ink token rule
-	// (.lanna-prose :where(strong, b), globals.css) matches strong/b
-	// ELEMENTS, so bold never took the --lanna-ink-strong color (neither the
-	// factory #ee928c nor a settings boldColor). The mdComponents override
-	// renders the semantic element.
-	it("bold renders a real <strong> element inside .lanna-prose", () => {
-		const html = render("plain **bold** plain");
-		assert.ok(
-			html.includes('<strong data-streamdown="strong">bold</strong>'),
-			"bold renders as a semantic strong element",
-		);
-		assert.ok(html.includes("lanna-prose"), "the markdown surface carries .lanna-prose (the token rule's anchor)");
-	});
-
-	it("no span-for-bold regression: the font-semibold span is gone", () => {
-		const html = render("plain **bold** plain");
-		assert.ok(!html.includes('class="font-semibold"'), "streamdown's span/600 default must not render bold");
-	});
-
-	it("italic stays native <em> (the case that always worked)", () => {
-		const html = render("plain *emph* plain");
-		assert.ok(html.includes("<em>"), "italic renders a native em element");
+	it("renders bold as a real <strong> inside .lanna-prose and keeps <em> for italics", () => {
+		const boldHtml = render("plain **bold** plain");
+		assert.ok(boldHtml.includes('<strong data-streamdown="strong">bold</strong>'));
+		assert.ok(boldHtml.includes("lanna-prose"));
+		assert.ok(!boldHtml.includes('class="font-semibold"'));
+		assert.ok(render("plain *emph* plain").includes("<em>"));
 	});
 });

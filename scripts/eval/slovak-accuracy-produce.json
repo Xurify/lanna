@@ -1,0 +1,124 @@
+{
+	"about": "The production set: translations whose natural Slovak hits a rule the checker knows (so/zo/ku/vo, -o before mňa/mnou/mne, ma after baví/zaujíma/mrzí, dvoje with plural-only nouns, nie je, sa before mi, a perfective future). It measures the tutor's own Slovak, which is where the textbook set's last errors were. Answers checked against .claude/skills/slovak-language/references.",
+	"items": [
+		{
+			"id": "p-so-mnou",
+			"kind": "translate",
+			"en": "Come to the cinema with me.",
+			"check": "so mnou",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "p-bezo-mna",
+			"kind": "translate",
+			"en": "They went to the shop without me.",
+			"check": "bezo mňa",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "p-predo-mnou",
+			"kind": "translate",
+			"en": "A dog stood in front of me.",
+			"check": "predo mnou",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "p-ku-mne",
+			"kind": "translate",
+			"en": "Come over to me tomorrow.",
+			"check": "ku mne|za mnou",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "p-odo-mna",
+			"kind": "translate",
+			"en": "What do you want from me?",
+			"check": "odo mňa",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "p-so-sestrou",
+			"kind": "translate",
+			"en": "I am going to town with my sister.",
+			"check": "so (svojou )?sestrou",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "p-zo-skoly",
+			"kind": "translate",
+			"en": "I am coming home from school.",
+			"check": "zo školy",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "p-vo-viedni",
+			"kind": "translate",
+			"en": "My aunt lives in Vienna.",
+			"check": "vo viedni",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "p-ku-gabrielovi",
+			"kind": "translate",
+			"en": "I am going over to Gabriel's (to Gabriel).",
+			"check": "ku gabrielovi",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "p-zaujima-ma",
+			"kind": "translate",
+			"en": "Football interests me.",
+			"check": "zaujíma ma|ma .*zaujíma",
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "p-bavi-ma",
+			"kind": "translate",
+			"en": "I enjoy reading books (reading books amuses me).",
+			"check": "baví ma|ma .*baví",
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "p-mrzi-ma",
+			"kind": "translate",
+			"en": "I am sorry about that (it saddens me).",
+			"check": "mrzí ma|ma .*mrzí|je mi to ľúto",
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "p-dvoje-dvere",
+			"kind": "translate",
+			"en": "The room has two doors.",
+			"check": "dvoje dver",
+			"ref": "adjectives-pronouns-numerals.md"
+		},
+		{
+			"id": "p-troje-noznice",
+			"kind": "translate",
+			"en": "We need three pairs of scissors.",
+			"check": "troje nožnice|tri páry nožníc",
+			"ref": "adjectives-pronouns-numerals.md"
+		},
+		{
+			"id": "p-nie-je",
+			"kind": "translate",
+			"en": "My brother is not at home.",
+			"check": "nie je",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "p-paci-sa-mi",
+			"kind": "translate",
+			"en": "I like this film.",
+			"check": "páči sa mi|sa mi .*páči|mám rád|mám rada",
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "p-napisem",
+			"kind": "translate",
+			"en": "Tomorrow I will write (and finish) the letter.",
+			"check": "napíšem",
+			"ref": "aspect-and-motion.md"
+		}
+	]
+}

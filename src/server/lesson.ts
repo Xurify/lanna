@@ -1013,6 +1013,12 @@ export function setGoal(
 		if (list.length === 0 || (list.length === 1 && list[0] === "en")) delete next.explainIn;
 		else next.explainIn = list;
 	}
+	if (goal.translateInto !== undefined) {
+		const pick = goal.translateInto;
+		if (pick === "en" || !isLang(pick) || pick === own || !(next.languages ?? []).includes(pick))
+			delete next.translateInto;
+		else next.translateInto = pick;
+	} else if (next.translateInto && !(next.languages ?? []).includes(next.translateInto)) delete next.translateInto;
 	if (isPrior(goal.prior)) next.prior = goal.prior;
 	if (goal.onboarded && !next.onboardedAt) next.onboardedAt = now.toISOString();
 	p.goal = next;

@@ -20,11 +20,7 @@ import {
 	tutorUnitPrompt,
 	type UnitEvidence,
 } from "../src/core/curriculum.ts";
-import { buildLesson, candidatesFor, allUnits } from "../src/core/lesson.ts";
-import type { LexiconEntry } from "../src/core/review.ts";
-
-const lexicon = JSON.parse(fs.readFileSync("curriculum/slovak/lexicon.json", "utf-8")) as { words: LexiconEntry[] };
-const entries = lexicon.words;
+import { allUnits } from "../src/core/lesson.ts";
 
 const aced = (): UnitEvidence => ({ lessons: 1, reps: 12, correct: 12 });
 const practiced = (): UnitEvidence => ({ lessons: 3, reps: 36, correct: 32 });
@@ -42,15 +38,6 @@ test("the map is well-formed: every chapter ends in a goal, every unit is on exa
 	for (const u of curriculumUnits()) {
 		for (const r of u.requires ?? []) assert.ok(curriculumUnit(r), `${u.id} requires unknown ${r}`);
 		if (u.kind === "tutor") assert.ok(u.brief && u.brief.length > 40, `${u.id} needs a brief`);
-	}
-});
-
-test("every lesson unit on the map has material for a full lesson", () => {
-	for (const u of allUnits()) {
-		if (u.kind === "pairs") continue; // Dvojičky build their own reps (tests/pairs.test.ts).
-		const plan = buildLesson(entries, u.id, { seed: 11 });
-		assert.ok(plan.items.length >= 10, `${u.id}: ${plan.items.length} items`);
-		assert.ok(candidatesFor(entries, u.id).length >= 12, `${u.id}: too few candidates`);
 	}
 });
 

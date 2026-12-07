@@ -94,6 +94,7 @@ export function Today({
 	const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
 	const [busy, setBusy] = useState(false);
 	const [rampBusy, setRampBusy] = useState(false);
+	const [tutorError, setTutorError] = useState<string | null>(null);
 	const [choosingVideo, setChoosingVideo] = useState(false);
 	const zeroKeys = useZeroKeys();
 	const strongKeyless = useStrongKeyless();
@@ -178,15 +179,22 @@ export function Today({
 		return () => window.removeEventListener("keydown", onKey);
 	});
 
-	/** Tutor chats need a model; without one, the setup dialog comes first. */
+	const runTutor = (run: () => Promise<void>) => {
+		setTutorError(null);
+		setBusy(true);
+		void run().catch((error: unknown) => {
+			setTutorError(error instanceof Error ? error.message : "Couldn't open the tutor. Try again.");
+			setBusy(false);
+		});
+	};
+
 	const withTutor = (run: () => Promise<void>) => {
 		if (keyless) {
 			setPending(() => run);
 			setSetupOpen(true);
 			return;
 		}
-		setBusy(true);
-		void run().catch(() => setBusy(false));
+		runTutor(run);
 	};
 
 	/** A tutor unit on the path: a practice session with the unit's brief. */
@@ -260,6 +268,7 @@ export function Today({
 				task={x.task}
 				busy={busy}
 				baselineReview={isBaselineReview}
+				enterable={enterable}
 				onOpen={() => start(x)}
 				onChooseVideo={choosable(x) ? () => setChoosingVideo(true) : undefined}
 				meta={elsewhere ? `Opens in ${elsewhere.english}.` : x.task.id === "review" && s ? reviewMeta(s) : null}
@@ -351,14 +360,14 @@ export function Today({
 							)}
 
 							{line && (
-								<div className="mt-5 q-rise" style={{ animationDelay: ".04s" }} data-testid="today-line">
+								<div className="mt-5 q-rise" style={{ animationDelay: "15ms" }} data-testid="today-line">
 									<TodayLineRow line={line} />
 								</div>
 							)}
 
 							<section
 								className="mt-6 q-rise @max-6xl:mt-5"
-								style={{ animationDelay: ".05s" }}
+								style={{ animationDelay: "20ms" }}
 								data-testid="daily-plan"
 								aria-label="Today's plan"
 							>
@@ -395,6 +404,15 @@ export function Today({
 										data-testid="switch-note"
 									>
 										{switchNote}
+									</p>
+								)}
+								{tutorError && (
+									<p
+										className="mb-3 rounded-lg bg-miss-soft px-4 py-3 text-[14px] text-foreground"
+										role="alert"
+										data-testid="tutor-error"
+									>
+										{tutorError}
 									</p>
 								)}
 								{!s && <PlanSkeleton />}
@@ -453,7 +471,7 @@ export function Today({
 							{s && (
 								<section
 									className="mt-6 q-rise @max-6xl:mt-5"
-									style={{ animationDelay: ".08s" }}
+									style={{ animationDelay: "40ms" }}
 									data-testid="today-so-far"
 									aria-label="Today so far"
 								>
@@ -488,7 +506,7 @@ export function Today({
 							{weakGroups.length > 0 && (
 								<section
 									className="mt-6 q-rise @max-6xl:mt-5"
-									style={{ animationDelay: ".1s" }}
+									style={{ animationDelay: "55ms" }}
 									data-testid="weak-spots"
 								>
 									<h2 className="q-sh">
@@ -559,7 +577,7 @@ export function Today({
 
 							{/* On a phone the rail is not there, so its charts follow the plan. */}
 							{s && (
-								<section className="mt-6 q-rise @6xl:hidden" style={{ animationDelay: ".15s" }} data-testid="week-card">
+								<section className="mt-6 q-rise @6xl:hidden" style={{ animationDelay: "60ms" }} data-testid="week-card">
 									<h2 className="q-sh">
 										<QPie frac={s.level.span > 0 ? s.level.into / s.level.span : 0} size={14} />
 										Your progress
@@ -582,10 +600,7 @@ export function Today({
 					setSetupOpen(false);
 					const run = pending;
 					setPending(null);
-					if (run) {
-						setBusy(true);
-						void run().catch(() => setBusy(false));
-					}
+					if (run) runTutor(run);
 				}}
 			/>
 		</div>
@@ -639,6 +654,7 @@ function UpNext({
 	task,
 	busy,
 	baselineReview = false,
+	enterable,
 	onOpen,
 	onChooseVideo,
 	meta,
@@ -646,6 +662,7 @@ function UpNext({
 	task: PlanTask;
 	busy: boolean;
 	baselineReview?: boolean;
+	enterable: boolean;
 	onOpen: () => void;
 	onChooseVideo?: () => void;
 	meta: React.ReactNode;
@@ -690,9 +707,11 @@ function UpNext({
 					disabled={busy}
 				>
 					Start · {task.minutes} min
-					<kbd className="q-kbd pointer-coarse:hidden">
-						<QIcon name="enter" />
-					</kbd>
+					{enterable && (
+						<kbd className="q-kbd pointer-coarse:hidden">
+							<QIcon name="enter" />
+						</kbd>
+					)}
 				</button>
 			</div>
 		</article>

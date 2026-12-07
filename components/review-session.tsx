@@ -27,7 +27,7 @@ import { QIcon, QPie } from "@/components/quiet/icon";
 import { SidebarToggle } from "@/components/sidebar";
 import { DayRail, useDaySummary } from "@/components/quiet/day-rail";
 import { DiacriticBar } from "@/components/diacritic-bar";
-import { OptionTile } from "@/components/task-frame";
+import { onFocusedControl, OptionTile } from "@/components/task-frame";
 import { useActiveTime } from "@/components/use-active-time";
 import { PlayButton, prefetchSpeech, speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { sfx, warmSound } from "@/components/lesson/sound";
@@ -386,6 +386,7 @@ function AnsweredHistory({
 					>
 						<ChevronDownIcon
 							className={cn("size-3.5 transition-transform", earlierOpen && "rotate-180")}
+							strokeWidth={1.6}
 							aria-hidden="true"
 						/>
 						Earlier today · {earlierAnswers}
@@ -422,8 +423,12 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 	// Read on first render, so the card never paints the default and then flips.
 	const [mode, setMode] = useState<Mode>(() => (readPref(MODE_KEY, "type") === "choice" ? "choice" : "type"));
 	const [saving, setSaving] = useState(false);
+	const [rateError, setRateError] = useState<string | null>(null);
 	const [asking, setAsking] = useState(false);
 	const [askError, setAskError] = useState(false);
+	const [actionError, setActionError] = useState<string | null>(null);
+	const [savePhraseError, setSavePhraseError] = useState<string | null>(null);
+	const [settingsError, setSettingsError] = useState<string | null>(null);
 	const router = useRouter();
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const bandRef = useRef<HTMLDivElement>(null);
@@ -464,6 +469,8 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 				setVerdict(null);
 				setReason(null);
 				setHint(0);
+				setRateError(null);
+				setSavePhraseError(null);
 				shownAt.current = Date.now();
 				// A card is on screen: time it. The caught-up screen is not practice.
 				if (next.next) activeTime.restart();
@@ -476,13 +483,13 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 	const load = useCallback(
 		async (keepCard = false) => {
 			try {
-				const res = await fetch(
+				const response = await fetch(
 					`/api/review?tz=${new Date().getTimezoneOffset()}${baselineActive ? "&mode=baseline" : ""}`,
 				);
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-				show((await res.json()) as Status, keepCard);
-			} catch (err) {
-				setLoadError(err instanceof Error ? err.message : String(err));
+				if (!response.ok) throw new Error();
+				show((await response.json()) as Status, keepCard);
+			} catch {
+				setLoadError("Check your connection and try again.");
 			}
 		},
 		[show, baselineActive],
@@ -566,16 +573,19 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 	const rate = async (rating: Rating) => {
 		if (!rawPrompt || !verdict || saving) return;
 		setSaving(true);
+		setRateError(null);
 		setHidden(null);
+		setActionError(null);
+		const activeMs = activeTime.finish();
 		try {
-			const res = await fetch("/api/review", {
+			const response = await fetch("/api/review", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({
 					cardId: rawPrompt.card.id,
 					given,
 					ms: Date.now() - shownAt.current,
-					activeMs: activeTime.finish(),
+					activeMs,
 					rating: Math.min(rating, cap),
 					hints: hint,
 					picked: picks,
@@ -584,13 +594,17 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 					baseline: baselineActive,
 				}),
 			});
+			if (!response.ok) throw new Error();
 			// The answer's response carries the deck as it stands now: one round trip, not two.
-			const after = res.ok ? ((await res.json().catch(() => null)) as { status?: Status } | null)?.status : undefined;
+			const body = (await response.json().catch(() => null)) as { status?: Status } | null;
 			setSessionRated((count) => count + 1);
-			if (after) show(after);
+			if (body?.status) show(body.status);
 			else await load();
 			// The sidebar's due badge counts the same deck.
 			window.dispatchEvent(new Event("lanna:review-changed"));
+		} catch {
+			activeTime.restart();
+			setRateError("Could not save that rating. Check your connection and try again.");
 		} finally {
 			setSaving(false);
 		}
@@ -621,67 +635,90 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 	const saveSentence = async () => {
 		if (!rawPrompt || savedIds.has(rawPrompt.card.id)) return;
 		const id = rawPrompt.card.id;
-		const res = await fetch("/api/phrases", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				text: rawPrompt.card.sentence,
-				translation: rawPrompt.card.translation,
-				source: "review",
-				context: rawPrompt.card.lemma,
-			}),
-		}).catch(() => null);
-		if (res?.ok) setSavedIds((s) => new Set(s).add(id));
+		setSavePhraseError(null);
+		setSavedIds((previous) => new Set(previous).add(id));
+		try {
+			const response = await fetch("/api/phrases", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					text: rawPrompt.card.sentence,
+					translation: rawPrompt.card.translation,
+					source: "review",
+					context: rawPrompt.card.lemma,
+				}),
+			});
+			if (!response.ok) throw new Error();
+		} catch {
+			setSavedIds((previous) => {
+				const next = new Set(previous);
+				next.delete(id);
+				return next;
+			});
+			setSavePhraseError("Could not save that sentence. Try again.");
+		}
 	};
 
 	const suspend = async () => {
 		if (!rawPrompt) return;
 		const card = { id: rawPrompt.card.id, lemma: rawPrompt.card.lemma };
-		await fetch("/api/review/suspend", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ cardId: card.id }),
-		});
-		await load();
-		setHidden(card);
+		setActionError(null);
+		try {
+			const response = await fetch("/api/review/suspend", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ cardId: card.id }),
+			});
+			if (!response.ok) throw new Error();
+			await load();
+			setHidden(card);
+		} catch {
+			setActionError(`Could not hide ${card.lemma}. Try again.`);
+		}
 	};
 	const unhide = async () => {
 		if (!hidden) return;
-		await fetch("/api/review/suspend", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ cardId: hidden.id, suspended: false }),
-		});
-		setHidden(null);
-		await load();
+		setActionError(null);
+		try {
+			const response = await fetch("/api/review/suspend", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ cardId: hidden.id, suspended: false }),
+			});
+			if (!response.ok) throw new Error();
+			setHidden(null);
+			await load();
+		} catch {
+			setActionError(`Could not restore ${hidden.lemma}. Try again.`);
+		}
 	};
 
 	// Keyboard: Enter checks / accepts the suggested rating; 1–4 rate, or
 	// pick an option before the answer when choosing.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (!rawPrompt || baselineDone || belongsToLayoutAccent(e) || e.repeat) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (!rawPrompt || baselineDone || belongsToLayoutAccent(event) || event.repeat) return;
 			if (!verdict) {
-				const opt = picks ? rawPrompt?.options[Number(e.key) - 1] : undefined;
-				if (opt && !e.metaKey && !e.ctrlKey && !e.altKey) {
-					e.preventDefault();
+				const opt = picks ? rawPrompt?.options[Number(event.key) - 1] : undefined;
+				if (opt && !event.metaKey && !event.ctrlKey && !event.altKey) {
+					event.preventDefault();
 					check([opt]);
 				}
 				return;
 			}
-			if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey) {
-				if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-				e.preventDefault();
-				void rate(suggested);
+			if (event.key === "Enter" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+				if (onFocusedControl(event)) return;
+				event.preventDefault();
+				void rate(shownSuggested);
 			} else if (
-				["1", "2", "3", "4"].includes(e.key) &&
-				!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) &&
-				!e.metaKey &&
-				!e.ctrlKey &&
-				!e.altKey &&
-				Number(e.key) <= cap
+				["1", "2", "3", "4"].includes(event.key) &&
+				!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) &&
+				!event.metaKey &&
+				!event.ctrlKey &&
+				!event.altKey &&
+				Number(event.key) <= cap
 			) {
-				setSuggested(Number(e.key) as Rating);
+				setSuggested(Number(event.key) as Rating);
 			}
 		};
 		window.addEventListener("keydown", onKey);
@@ -709,13 +746,20 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 		if (advanceTo !== null) focusGap(advanceTo, "start");
 	};
 
-	const saveNewPerDay = async (n: number) => {
-		const res = await fetch("/api/review/settings", {
-			method: "PUT",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ newPerDay: n }),
-		});
-		if (res.ok) await load();
+	const saveNewPerDay = async (count: number, previous: number | null) => {
+		setSettingsError(null);
+		try {
+			const response = await fetch("/api/review/settings", {
+				method: "PUT",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ newPerDay: count }),
+			});
+			if (!response.ok) throw new Error();
+			await load();
+		} catch {
+			setNewPerDay(previous);
+			setSettingsError("Could not update new words per day. Try again.");
+		}
 	};
 	// The stepper shows the new value at once; the save lands behind it.
 	const [newPerDay, setNewPerDay] = useState<number | null>(null);
@@ -727,8 +771,9 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 		const from = newPerDay ?? status?.settings.newPerDay ?? 0;
 		const next = Math.max(0, Math.min(100, from + delta));
 		if (next === from) return;
+		const previous = newPerDay;
 		setNewPerDay(next);
-		void saveNewPerDay(next);
+		void saveNewPerDay(next, previous);
 	};
 
 	const counts = status?.counts;
@@ -810,37 +855,39 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 									</>
 								) : null}
 							</span>
-							<button
-								type="button"
-								onClick={() => setSettingsOpen((o) => !o)}
-								aria-expanded={settingsOpen}
-								aria-controls="review-settings"
-								title="Review settings: answer by typing or choosing, and how many words a blank hides"
-								className={cn(
-									"grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-well hover:text-ink-2 pointer-coarse:size-10",
-									settingsOpen && "bg-well text-ink-2",
+							<div className="relative">
+								<button
+									type="button"
+									onClick={() => setSettingsOpen((o) => !o)}
+									aria-expanded={settingsOpen}
+									aria-controls="review-settings"
+									title="Review settings: answer by typing or choosing"
+									className={cn(
+										"grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-well hover:text-ink-2 pointer-coarse:size-10",
+										settingsOpen && "bg-well text-ink-2",
+									)}
+									data-testid="review-settings-toggle"
+								>
+									<SlidersHorizontalIcon className="size-4" strokeWidth={1.6} aria-hidden="true" />
+									<span className="sr-only">Review settings</span>
+								</button>
+								{settingsOpen && (
+									<div
+										id="review-settings"
+										role="group"
+										aria-label="Review settings"
+										className="lanna-menu-in absolute right-0 top-full mt-2 w-max origin-top-right rounded-xl bg-card p-4 shadow-[var(--q-raise-hi)]"
+									>
+										<DeckSettings mode={mode} onMode={chooseMode} />
+									</div>
 								)}
-								data-testid="review-settings-toggle"
-							>
-								<SlidersHorizontalIcon className="size-4" aria-hidden="true" />
-								<span className="sr-only">Review settings</span>
-							</button>
+							</div>
 							<SoundControl
 								className="-mr-1.5 flex shrink-0 items-center justify-center transition-colors pointer-coarse:size-10"
 								iconClass="size-4"
 								testid="review-sound"
 							/>
 						</div>
-						{settingsOpen && (
-							<div
-								id="review-settings"
-								role="group"
-								aria-label="Review settings"
-								className="lanna-menu-in absolute right-4 top-full mt-1 origin-top-right rounded-xl bg-card p-4 shadow-[var(--q-raise-hi)] @xl:right-8"
-							>
-								<DeckSettings mode={mode} onMode={chooseMode} />
-							</div>
-						)}
 					</div>
 
 					<div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
@@ -874,10 +921,10 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 									aria-label="Loading your review deck"
 									data-testid="review-loading"
 								>
-									<div className="h-3 w-24 animate-pulse rounded bg-well-2" />
-									<div className="mt-5 h-10 w-full animate-pulse rounded-lg bg-well-2 @xl:h-12" />
-									<div className="mt-4 h-10 w-2/3 animate-pulse rounded-lg bg-well-2 @xl:h-12" />
-									<div className="mt-5 h-4 w-1/2 animate-pulse rounded bg-well-2" />
+									<div className="h-3 w-24 animate-pulse rounded bg-well-2 motion-reduce:animate-none" />
+									<div className="mt-5 h-10 w-full animate-pulse rounded-lg bg-well-2 motion-reduce:animate-none @xl:h-12" />
+									<div className="mt-4 h-10 w-2/3 animate-pulse rounded-lg bg-well-2 motion-reduce:animate-none @xl:h-12" />
+									<div className="mt-5 h-4 w-1/2 animate-pulse rounded bg-well-2 motion-reduce:animate-none" />
 								</div>
 							)}
 
@@ -885,6 +932,31 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 								<p className="pt-8 text-[17px] leading-relaxed text-ink-2 @xl:pt-12" data-testid="review-unavailable">
 									This language has no words yet, so there is nothing to review. Add its words from the language menu at
 									the top of the sidebar (Add a language…).
+								</p>
+							)}
+
+							{hidden && (
+								<div
+									className="mt-4 flex items-center justify-between gap-3 rounded-lg bg-well px-3.5 py-2 text-[13px] text-ink-2"
+									role="status"
+									data-testid="review-hidden"
+								>
+									<span>
+										Hidden: <span lang={lang?.code}>{hidden.lemma}</span>
+									</span>
+									<button
+										type="button"
+										onClick={() => void unhide()}
+										className="q-btn ghost -mr-1.5 !h-8 !px-2 !text-[13px] !text-teal-2"
+										data-testid="review-unhide"
+									>
+										Undo
+									</button>
+								</div>
+							)}
+							{actionError && (
+								<p role="alert" className="mt-3 text-[13px] text-miss" data-testid="review-action-error">
+									{actionError}
 								</p>
 							)}
 
@@ -938,7 +1010,7 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 												aria-label="Five fewer new words per day"
 												className="disabled:opacity-40"
 											>
-												<MinusIcon className="size-3.5" />
+												<MinusIcon className="size-3.5" strokeWidth={1.6} />
 											</button>
 											<span className="q-num grid w-10 place-items-center text-[13px] font-semibold" aria-live="polite">
 												{newPerDay ?? status.settings.newPerDay}
@@ -950,10 +1022,15 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 												aria-label="Five more new words per day"
 												className="disabled:opacity-40"
 											>
-												<PlusIcon className="size-3.5" />
+												<PlusIcon className="size-3.5" strokeWidth={1.6} />
 											</button>
 										</div>
 									</div>
+									{settingsError && (
+										<p role="alert" className="mt-2 text-[13px] text-miss" data-testid="review-settings-error">
+											{settingsError}
+										</p>
+									)}
 									<SourcesNote feature="review" className="mt-6" />
 								</section>
 							)}
@@ -989,34 +1066,16 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 												· sentence from {SENTENCE_SOURCES[prompt.sentenceSource] ?? prompt.sentenceSource}
 											</span>
 										)}
-										{hidden ? (
-											<span
-												className="ml-auto flex items-center gap-1 whitespace-nowrap"
-												role="status"
-												data-testid="review-hidden"
-											>
-												Hidden: <span lang={lang?.code}>{hidden.lemma}</span>
-												<button
-													type="button"
-													onClick={() => void unhide()}
-													className="q-btn ghost -mr-2.5 !h-8 !px-2 !text-[13px] !text-teal-2"
-													data-testid="review-unhide"
-												>
-													Undo
-												</button>
-											</span>
-										) : (
-											<button
-												type="button"
-												onClick={() => void suspend()}
-												className="q-btn ghost -mr-2.5 ml-auto !h-8 !text-[13px] !font-[450]"
-												title="Never show this word again"
-												data-testid="review-suspend"
-											>
-												<EyeOffIcon className="size-3.5" aria-hidden="true" />
-												Hide this word
-											</button>
-										)}
+										<button
+											type="button"
+											onClick={() => void suspend()}
+											className="q-btn ghost -mr-2.5 ml-auto !h-8 !text-[13px] !font-[450]"
+											title="Never show this word again"
+											data-testid="review-suspend"
+										>
+											<EyeOffIcon className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+											Hide this word
+										</button>
 									</div>
 
 									<form
@@ -1163,12 +1222,18 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 											>
 												<BookmarkIcon
 													className="size-4"
+													strokeWidth={1.6}
 													fill={savedIds.has(prompt.card.id) ? "currentColor" : "none"}
 													aria-hidden="true"
 												/>
 											</button>
 										</span>
 									</div>
+									{savePhraseError && (
+										<p role="alert" className="mt-1.5 text-[13px] text-miss" data-testid="review-save-phrase-error">
+											{savePhraseError}
+										</p>
+									)}
 
 									<div className="mt-6 grid grid-cols-[minmax(0,1fr)] @2xl:min-h-[112px]">
 										<div className={cn("col-start-1 row-start-1", verdict && "invisible")}>
@@ -1217,7 +1282,7 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 													data-testid="review-verdict"
 												>
 													{verdict === "wrong" ? (
-														<XIcon className="size-4" strokeWidth={2} aria-hidden="true" />
+														<XIcon className="size-4" strokeWidth={1.6} aria-hidden="true" />
 													) : (
 														<QIcon name="check" />
 													)}
@@ -1269,9 +1334,13 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 														data-testid="review-ask"
 													>
 														{asking ? (
-															<LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
+															<LoaderCircleIcon
+																className="size-3.5 animate-spin"
+																strokeWidth={1.6}
+																aria-hidden="true"
+															/>
 														) : (
-															<MessageCircleQuestionIcon className="size-3.5" aria-hidden="true" />
+															<MessageCircleQuestionIcon className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
 														)}
 														Ask about this sentence
 													</button>
@@ -1316,7 +1385,7 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 									</ul>
 									<Link
 										href="/write"
-										className="q-btn sec t mt-4 pointer-coarse:min-h-11"
+										className="q-btn sec t mt-4 !pl-4 !pr-3 pointer-coarse:min-h-11"
 										data-testid="review-practice-hardwords"
 									>
 										Write with these words
@@ -1340,6 +1409,11 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 							data-testid="review-dock"
 						>
 							<div className={cn(COLUMN, "py-4")}>
+								{rateError && (
+									<p role="alert" className="mb-2 text-[13px] text-miss" data-testid="review-rate-error">
+										{rateError}
+									</p>
+								)}
 								<div className={cn("@2xl:min-h-14", picks ? "min-h-14" : "min-h-[120px]")}>
 									{!verdict ? (
 										<div key="ask" className="grid grid-cols-2 gap-2 @2xl:flex @2xl:h-14 @2xl:items-center">
@@ -1356,6 +1430,7 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 												<span className="flex items-center gap-2">
 													<LightbulbIcon
 														className="hidden size-3.5 shrink-0 text-ink-3 @2xl:block"
+														strokeWidth={1.6}
 														aria-hidden="true"
 													/>
 													{hint === 0 ? "Show meaning" : hint === 1 ? "Show base form" : "Both hints shown"}
@@ -1449,7 +1524,9 @@ export function ReviewSession({ limit, baseline = false }: { limit?: number; bas
 												data-testid="review-continue"
 												className="q-btn primary !h-12 @2xl:ml-auto @2xl:min-w-44"
 											>
-												{saving && <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />}
+												{saving && (
+													<LoaderCircleIcon className="size-4 animate-spin" strokeWidth={1.6} aria-hidden="true" />
+												)}
 												{cap === 1 ? "Continue" : `Continue · ${RATING_LABELS[shownSuggested]}`}
 												<span className="q-kbd pointer-coarse:hidden">
 													<QIcon name="enter" />

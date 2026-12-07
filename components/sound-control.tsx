@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Volume1Icon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { Slider } from "@/components/ui/slider";
 import { setSoundOn, setVolume, sfx, soundOn, subscribeSound, volume } from "@/components/lesson/sound";
 import { stopSpeaking } from "@/components/speech";
@@ -94,7 +95,7 @@ export function SoundControl({
 		if (!soundOn()) setSoundOn(true);
 	};
 
-	const Icon = !on || level === 0 ? VolumeXIcon : level < 0.5 ? Volume1Icon : Volume2Icon;
+	const soundKey = !on || level === 0 ? "mute" : level < 0.5 ? "low" : "high";
 
 	return (
 		<div
@@ -147,7 +148,14 @@ export function SoundControl({
 				data-testid={testid}
 				className={cn("rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground", className)}
 			>
-				<Icon className={iconClass} />
+				<IconSwap
+					activeKey={soundKey}
+					icons={[
+						{ key: "mute", icon: <VolumeXIcon className={iconClass} strokeWidth={1.6} /> },
+						{ key: "low", icon: <Volume1Icon className={iconClass} strokeWidth={1.6} /> },
+						{ key: "high", icon: <Volume2Icon className={iconClass} strokeWidth={1.6} /> },
+					]}
+				/>
 			</button>
 			{/* Absolute, so opening it never moves the header. The padding keeps the hover alive across the gap. */}
 			{open && (
@@ -157,7 +165,7 @@ export function SoundControl({
 					data-testid="volume-popover"
 					className="absolute right-0 top-full z-30 pt-2"
 				>
-					<div className="flex w-48 items-center gap-3 rounded-xl border border-border/70 bg-card px-3.5 py-2.5 shadow-raise">
+					<div className="lanna-menu-in flex w-48 origin-top-right items-center gap-3 rounded-xl border border-border/70 bg-card px-3.5 py-2.5 shadow-raise">
 						<Slider
 							value={on ? level : 0}
 							onChange={move}

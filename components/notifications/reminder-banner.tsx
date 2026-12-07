@@ -39,15 +39,11 @@ export function ReminderBanner() {
 		<aside
 			role="status"
 			aria-live="polite"
-			className="fixed top-4 right-4 z-50 flex max-w-sm items-start gap-3 rounded-xl border border-border bg-card p-4 shadow-raise-hi animate-in slide-in-from-top-3 duration-200"
+			className="lanna-toast-top-in fixed top-4 right-4 z-50 flex max-w-sm items-start gap-3 rounded-xl border border-border bg-card p-4 shadow-raise-hi"
 		>
 			<div
 				className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-					isUrgent
-						? "bg-amber-500/10 text-amber-500"
-						: isSmart
-							? "bg-violet-500/10 text-violet-500"
-							: "bg-primary/10 text-primary"
+					isUrgent ? "bg-teal-wash text-teal-2" : isSmart ? "bg-well text-ink-2" : "bg-primary/10 text-primary"
 				}`}
 			>
 				{isSmart ? <SparklesIcon className="h-4 w-4" /> : <BellIcon className="h-4 w-4" />}
@@ -76,7 +72,7 @@ export function ReminderBanner() {
 						<button
 							type="button"
 							onClick={handleAction}
-							className="inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/20 transition-colors"
+							className="lanna-press inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/20 transition-colors"
 						>
 							<span>Start {activeNudge.taskTitle}</span>
 							<ArrowRightIcon className="h-3 w-3" />

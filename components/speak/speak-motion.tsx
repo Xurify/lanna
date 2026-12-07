@@ -138,3 +138,44 @@ export function CallStage({
 		</div>
 	);
 }
+
+export function TutorPreparing({ label }: { label: string }) {
+	return (
+		<div className="flex flex-col items-center gap-4 text-center">
+			<div className="relative w-36 text-foreground" aria-hidden="true">
+				<Sheet viewBox="0 0 120 78" className="w-full">
+					<C
+						points={[
+							[14, 72],
+							[60, 71],
+							[106, 72],
+						]}
+						seed={904}
+						tone="soft"
+						width={1.1}
+					/>
+					<Person
+						x={52}
+						top={16}
+						height={55}
+						seed={931}
+						hair="bun"
+						dress
+						arms={[
+							[
+								[40, 38],
+								[35, 50],
+							],
+							[
+								[64, 36],
+								[72, 28],
+							],
+						]}
+					/>
+				</Sheet>
+				<InkThinking className="pointer-events-none absolute top-[18%] right-[10%] text-teal-2" />
+			</div>
+			<p className="font-ui text-sm text-muted-foreground">{label}</p>
+		</div>
+	);
+}

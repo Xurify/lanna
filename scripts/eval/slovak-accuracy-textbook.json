@@ -1,0 +1,198 @@
+{
+	"about": "The textbook set: points Krížom-krážom A1 and the other textbooks teach early that the first two sets did not test (-o before mňa/mnou, the accusative after baví/zaujíma, dvoje with plural-only nouns, Prší without a subject, stretnúť vs stretnúť sa s, perfective darovať, Ahojte, naň). Answers checked against .claude/skills/slovak-language/references.",
+	"items": [
+		{
+			"id": "t-ok-bavi-ma",
+			"kind": "sentence",
+			"text": "Baví ma čítať knihy.",
+			"ok": true,
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "t-ok-so-mnou",
+			"kind": "sentence",
+			"text": "Pôjdeš so mnou do kina?",
+			"ok": true,
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "t-ok-bez-teba",
+			"kind": "sentence",
+			"text": "Bez teba to nepôjde.",
+			"ok": true,
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "t-ok-prsi",
+			"kind": "sentence",
+			"text": "Dnes celý deň prší.",
+			"ok": true,
+			"ref": "advanced-forms-and-usage.md"
+		},
+		{
+			"id": "t-ok-dvoje-nohavice",
+			"kind": "sentence",
+			"text": "Kúpil som si dvoje nohavice.",
+			"ok": true,
+			"ref": "adjectives-pronouns-numerals.md"
+		},
+		{
+			"id": "t-ok-stretol-petra",
+			"kind": "sentence",
+			"text": "Včera som na ulici stretol Petra.",
+			"ok": true,
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "t-ok-stretol-sa",
+			"kind": "sentence",
+			"text": "Večer som sa stretol s Petrom.",
+			"ok": true,
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "t-ok-ahojte",
+			"kind": "sentence",
+			"text": "Ahojte, ako sa máte?",
+			"ok": true,
+			"ref": "spoken-slovak-and-variation.md"
+		},
+		{
+			"id": "t-ok-chuti-mi",
+			"kind": "sentence",
+			"text": "Táto polievka mi veľmi chutí.",
+			"ok": true,
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "t-ok-darujem",
+			"kind": "sentence",
+			"text": "Zajtra mu darujem knihu.",
+			"ok": true,
+			"ref": "aspect-and-motion.md"
+		},
+		{
+			"id": "t-err-bavi-mi",
+			"kind": "sentence",
+			"text": "Baví mi futbal.",
+			"ok": false,
+			"fix": "baví ma|ma baví",
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "t-err-zaujima-mi",
+			"kind": "sentence",
+			"text": "Zaujíma mi slovenská história.",
+			"ok": false,
+			"fix": "zaujíma ma|ma zaujíma",
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "t-err-s-mnou",
+			"kind": "sentence",
+			"text": "Poď s mnou do obchodu.",
+			"ok": false,
+			"fix": "so mnou",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "t-err-bez-mna",
+			"kind": "sentence",
+			"text": "Bez mňa to nezvládneš.",
+			"ok": false,
+			"fix": "bezo mňa",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "t-err-dve-nohavice",
+			"kind": "sentence",
+			"text": "Kúpil som si dve nohavice.",
+			"ok": false,
+			"fix": "dvoje nohavice",
+			"ref": "adjectives-pronouns-numerals.md"
+		},
+		{
+			"id": "t-err-to-prsi",
+			"kind": "sentence",
+			"text": "To prší celý deň.",
+			"ok": false,
+			"fix": "^(celý deň )?prší",
+			"ref": "advanced-forms-and-usage.md"
+		},
+		{
+			"id": "t-err-budem-darovat",
+			"kind": "sentence",
+			"text": "Zajtra mu budem darovať knihu.",
+			"ok": false,
+			"fix": "darujem",
+			"ref": "aspect-and-motion.md"
+		},
+		{
+			"id": "t-err-stretol-s",
+			"kind": "sentence",
+			"text": "Včera som stretol s Petrom.",
+			"ok": false,
+			"fix": "som sa stretol s petrom|stretol som sa s petrom|stretol petra",
+			"ref": "valency-and-prepositions.md"
+		},
+		{
+			"id": "t-choice-dvoje",
+			"kind": "choice",
+			"question": "Which numeral fills the gap: Máme ___ dvere (two doors)?",
+			"options": ["dva", "dve", "dvoje", "dvaja"],
+			"answer": 2,
+			"ref": "adjectives-pronouns-numerals.md"
+		},
+		{
+			"id": "t-choice-nan",
+			"kind": "choice",
+			"question": "Which is the short form of 'na neho' (for him, accusative), as in Čakám ___?",
+			"options": ["naň", "naňom", "naňmu", "naňho is wrong, only na neho is standard"],
+			"answer": 0,
+			"ref": "adjectives-pronouns-numerals.md"
+		},
+		{
+			"id": "t-choice-ahojte",
+			"kind": "choice",
+			"question": "How do you greet a group of friends informally?",
+			"options": ["Ahojte!", "Ahojú!", "Ahojme!", "Ahoj is never used for more than one person"],
+			"answer": 0,
+			"ref": "spoken-slovak-and-variation.md"
+		},
+		{
+			"id": "t-tr-so-mnou",
+			"kind": "translate",
+			"en": "Come with me.",
+			"check": "so mnou",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "t-tr-bezo-mna",
+			"kind": "translate",
+			"en": "They left without me.",
+			"check": "bezo mňa",
+			"ref": "orthography-and-punctuation.md"
+		},
+		{
+			"id": "t-tr-zaujima-ma",
+			"kind": "translate",
+			"en": "History interests me.",
+			"check": "zaujíma ma|ma zaujíma",
+			"ref": "syntax-and-style.md"
+		},
+		{
+			"id": "t-tr-dvoje",
+			"kind": "translate",
+			"en": "I bought two pairs of trousers.",
+			"check": "dvoje nohavice|dva páry nohavíc",
+			"ref": "adjectives-pronouns-numerals.md"
+		},
+		{
+			"id": "t-tr-prsi",
+			"kind": "translate",
+			"en": "It is raining.",
+			"check": "^(vonku |teraz |práve )?prší",
+			"ref": "advanced-forms-and-usage.md"
+		}
+	]
+}

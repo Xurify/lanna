@@ -5,32 +5,19 @@
  * after its date. Both PUT answers return the report, so the page redraws in one step.
  */
 
-import {
-	addDatedScene,
-	BODY_LIMITS,
-	bodyTooLarge,
-	DatedSceneError,
-	milestonesReport,
-	recordSceneOutcome,
-	scheduleScene,
-} from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOf } from "@/src/server/api-route";
+import { addDatedScene, DatedSceneError, recordSceneOutcome, scheduleScene } from "@/src/server/dated-scene";
+import { milestonesReport } from "@/src/server/milestones";
 
 export const dynamic = "force-dynamic";
 
-const tzOf = (req: Request) => {
-	const tz = Number(new URL(req.url).searchParams.get("tz"));
-	return Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined;
-};
-
 function failed(err: unknown) {
 	if (err instanceof DatedSceneError) return Response.json({ message: err.message }, { status: err.status });
-	return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 422 });
+	return Response.json({ message: publicErrorMessage(err) }, { status: 422 });
 }
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { text?: unknown; date?: unknown } | null;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as { text?: unknown; date?: unknown } | null;
 	if (!body || typeof body.text !== "string" || typeof body.date !== "string")
 		return Response.json({ message: "text and date must be strings" }, { status: 400 });
 	const tz = tzOf(req);
@@ -40,12 +27,10 @@ export async function POST(req: Request) {
 	} catch (err) {
 		return failed(err);
 	}
-}
+});
 
-export async function PUT(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { id?: unknown; date?: unknown; outcome?: unknown } | null;
+export const PUT = apiRoute(async function PUT(req: Request) {
+	const body = (await readJsonBody(req)) as { id?: unknown; date?: unknown; outcome?: unknown } | null;
 	if (!body || typeof body.id !== "string") return Response.json({ message: "id must be a string" }, { status: 400 });
 	const tz = tzOf(req);
 	try {
@@ -56,4 +41,4 @@ export async function PUT(req: Request) {
 	} catch (err) {
 		return failed(err);
 	}
-}
+});

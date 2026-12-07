@@ -43,7 +43,9 @@ describe("planSandbox: data, keys and port of its own", () => {
 		});
 		made.push(plan.dir);
 		assert.ok(plan.dir.startsWith(tmp), "under the temp folder");
-		assert.ok(path.relative(ROOT, plan.dir).startsWith(".."), "outside the repo");
+		const rel = path.relative(ROOT, plan.dir);
+		// path.relative returns an absolute path when the two sit on different Windows drives.
+		assert.ok(rel.startsWith("..") || path.isAbsolute(rel), "outside the repo");
 		assert.equal(plan.env.LANNA_DATA_DIR, plan.dir, "the caller's data folder is replaced, not kept");
 		assert.equal(plan.env.LANNA_AUTH_FILE, path.join(plan.dir, "auth.json"), "keys file is inside the sandbox");
 		assert.equal(plan.env.LANNA_IGNORE_ENV_KEYS, "1", "every key in the environment is hidden from the app");
@@ -129,7 +131,7 @@ describe("the demo seed only fills an empty folder", () => {
 		});
 	const progressFile = (dir: string) => path.join(dir, "profiles", "slovak", "progress.json");
 
-	it("seeds an empty folder with a week that has measured and unmeasured days", () => {
+	it("seeds an empty folder once and refuses a folder that already has profile data", () => {
 		const dir = scratch("lanna-sbx-seed-");
 		const res = run(dir);
 		assert.equal(res.status, 0, res.stderr);
@@ -137,33 +139,13 @@ describe("the demo seed only fills an empty folder", () => {
 			(JSON.parse(fs.readFileSync(progressFile(dir), "utf8")) as { days: Record<string, { minutesBy?: object }> }).days,
 		);
 		assert.equal(days.length, 6);
-		assert.equal(days.filter((d) => d.minutesBy).length, 3, "three days measured, three before measuring");
-	});
+		assert.equal(days.filter((day) => day.minutesBy).length, 3);
 
-	it("refuses a folder it already seeded, and leaves it byte for byte as it was", () => {
-		const dir = scratch("lanna-sbx-seed-");
-		assert.equal(run(dir).status, 0);
 		const before = fs.readFileSync(progressFile(dir));
-		const res = run(dir);
-		assert.equal(res.status, 1);
-		assert.match(res.stderr, /already has profile data/);
-		assert.ok(before.equals(fs.readFileSync(progressFile(dir))), "the days were not replaced");
-	});
-
-	it("refuses a folder with a learner's own progress in it", () => {
-		const dir = scratch("lanna-sbx-seed-");
-		fs.mkdirSync(path.dirname(progressFile(dir)), { recursive: true });
-		const mine = JSON.stringify({
-			xp: 1234,
-			dailyGoal: 50,
-			days: { "2026-10-27": { xp: 1234, lessons: 9, reps: 90, reviews: 40, minutes: 51 } },
-			units: {},
-			recent: [],
-		});
-		fs.writeFileSync(progressFile(dir), mine);
-		const res = run(dir);
-		assert.equal(res.status, 1);
-		assert.equal(fs.readFileSync(progressFile(dir), "utf8"), mine, "untouched");
+		const second = run(dir);
+		assert.equal(second.status, 1);
+		assert.match(second.stderr, /already has profile data/);
+		assert.ok(before.equals(fs.readFileSync(progressFile(dir))));
 	});
 
 	it("refuses to run with no data folder named", () => {

@@ -33,6 +33,7 @@ import {
 	FRAGMENT_SOURCE_MAX_SEC,
 	type FragmentRange,
 } from "../core/fragments.ts";
+import { languageName, translationLanguage, type Lang } from "../core/onboarding.ts";
 import { activeLanguage, profileLanguage } from "./active-language.ts";
 import {
 	QUESTION_PLAN,
@@ -47,6 +48,7 @@ import type { TranscriptionEngineId } from "../core/settings.ts";
 import {
 	foreignCaptions,
 	isSpotifyId,
+	isTikTokId,
 	isYouTubeCaptionUrl,
 	MAX_SEGMENTS,
 	MAX_VIDEO_SEC,
@@ -55,8 +57,10 @@ import {
 	parseTranslations,
 	parseVideoUrl,
 	PREPARE_STAGE_LINE,
+	tikTokHandleIn,
 	pickPreTeach,
 	segmentCues,
+	cuesToJson3,
 	videoCoverage,
 	videoExpected,
 	videoUrl,
@@ -104,7 +108,8 @@ import {
 	type KnownWords,
 } from "./reading.ts";
 import { enqueueWords } from "./review.ts";
-import { briefError, failTask, finishTask, startTask, updateTask } from "./tasks.ts";
+import { describeModelError, rethrowModelError } from "./model-error.ts";
+import { failTask, finishTask, startTask, updateTask } from "./tasks.ts";
 
 const run = promisify(execFile);
 const code = () => activeLanguage().code;
@@ -589,17 +594,21 @@ function groupWordsIntoCues(words: readonly ElevenLabsWord[]): CaptionCue[] {
 	let curStart = 0;
 	let curEnd = 0;
 	let curChars = 0;
+	let curAt: number[] = [];
 
 	const flush = () => {
 		const text = curWords.join("").trim();
 		if (text) {
+			const at = curAt.length === text.split(/s+/).length ? curAt : undefined;
 			cues.push({
 				start: Math.round(curStart * 100) / 100,
 				dur: Math.round(Math.max(0.25, curEnd - curStart) * 100) / 100,
 				text,
+				...(at ? { at } : {}),
 			});
 		}
 		curWords = [];
+		curAt = [];
 		curChars = 0;
 	};
 
@@ -616,6 +625,7 @@ function groupWordsIntoCues(words: readonly ElevenLabsWord[]): CaptionCue[] {
 			curStart = s;
 		}
 		curWords.push(token);
+		if (w.type !== "spacing" && token.trim()) curAt.push(Math.round(s * 100) / 100);
 		curEnd = Math.max(curEnd, e);
 		curChars += token.length;
 		const endsSentence = /[.!?…]["»”)]*$/.test(token.trim());
@@ -776,15 +786,99 @@ async function captionsForSpotify(
 		source: { kind: "transcription", trackLang: transcribed.language, via: transcribed.via },
 		raw: {
 			ext: "json",
-			text: JSON.stringify({
-				events: cues.map((c) => ({
-					tStartMs: Math.round(c.start * 1000),
-					dDurationMs: Math.round(c.dur * 1000),
-					segs: [{ utf8: c.text }],
-				})),
-			}),
+			text: cuesToJson3(cues),
 		},
 	};
+}
+
+/** A TikTok clip, downloaded by yt-dlp into `media/audio/` (the MP4 for
+ *  playback, its cover) and transcribed from its audio: TikTok offers no
+ *  caption track yt-dlp can read for most videos. */
+async function captionsForTikTok(
+	id: string,
+	accepted: readonly string[],
+	signal?: AbortSignal,
+	onStage?: (s: PrepareStage) => void,
+	knownHandle?: string,
+): Promise<FetchedCaptions> {
+	const bin = ytDlpPath();
+	if (!bin) throw new Error("yt-dlp is required to download TikTok videos. Install it and put it on the PATH.");
+	const audioDir = path.join(PATHS.media, "audio");
+	fs.mkdirSync(audioDir, { recursive: true });
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-tiktok-"));
+	try {
+		const { stdout } = await run(
+			bin,
+			[
+				"-f",
+				"b[ext=mp4][vcodec^=avc]/b[ext=mp4]/b",
+				"-x",
+				"-k",
+				"--audio-format",
+				"mp3",
+				"--audio-quality",
+				"6",
+				"--write-thumbnail",
+				"--convert-thumbnails",
+				"jpg",
+				"--no-warnings",
+				"--no-playlist",
+				"--print-json",
+				"-o",
+				path.join(dir, "clip.%(ext)s"),
+				videoUrl(id, knownHandle),
+			],
+			{ timeout: 300_000, maxBuffer: 64 * 1024 * 1024, signal, windowsHide: true, env: subprocessEnv() },
+		);
+		const info = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
+			title?: string;
+			uploader?: string;
+			channel?: string;
+			duration?: number;
+		};
+		const files = fs.readdirSync(dir);
+		const clip = files.find((f) => f.startsWith("clip.") && f.endsWith(".mp4"));
+		if (!clip) throw new Error("yt-dlp downloaded no MP4 for this TikTok video.");
+		const mp4Path = path.join(audioDir, `${id}.mp4`);
+		fs.copyFileSync(path.join(dir, clip), mp4Path);
+		const cover = files.find((f) => f.endsWith(".jpg"));
+		if (cover) fs.copyFileSync(path.join(dir, cover), path.join(audioDir, `${id}.jpg`));
+
+		const mp3 = files.find((f) => f.startsWith("clip.") && f.endsWith(".mp3"));
+		if (!mp3) throw new Error("yt-dlp could not extract the audio of this TikTok video (it needs ffmpeg).");
+		const mp3Path = path.join(dir, mp3);
+
+		onStage?.("transcribing");
+		const transcribed = await transcribeAudioFile(mp3Path, accepted, signal);
+		if (!transcribed) throw new Error("Could not transcribe the TikTok video's audio.");
+		const handle = (info.uploader ?? info.channel)?.trim();
+		const meta = {
+			id,
+			title: info.title?.trim() || `TikTok ${id.slice(3)}`,
+			...(handle ? { channel: `@${handle.replace(/^@/, "")}` } : {}),
+			durationSec: Math.round(Number(info.duration) || transcribed.durationSec || 0),
+		};
+		if (!accepted.includes(transcribed.language)) throw notThisLanguage(transcribed.language, meta);
+		if (!transcribed.cues.length) throw new Error("Could not transcribe the TikTok video's audio.");
+		const cues = transcribed.cues;
+		return {
+			meta,
+			cues,
+			source: { kind: "transcription", trackLang: transcribed.language, via: transcribed.via },
+			raw: {
+				ext: "json",
+				text: JSON.stringify({
+					events: cues.map((c) => ({
+						tStartMs: Math.round(c.start * 1000),
+						dDurationMs: Math.round(c.dur * 1000),
+						segs: [{ utf8: c.text }],
+					})),
+				}),
+			},
+		};
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
 }
 
 async function captionsViaAudioTranscription(
@@ -841,13 +935,7 @@ async function captionsViaAudioTranscription(
 			source: { kind: "transcription", trackLang: transcribed.language, via },
 			raw: {
 				ext: "json",
-				text: JSON.stringify({
-					events: cues.map((c) => ({
-						tStartMs: Math.round(c.start * 1000),
-						dDurationMs: Math.round(c.dur * 1000),
-						segs: [{ utf8: c.text }],
-					})),
-				}),
+				text: cuesToJson3(cues),
 			},
 		};
 	} finally {
@@ -920,11 +1008,21 @@ export function notThisLanguage(
  *  transcription of the audio, which must be spoken in one of them. A kept track is reused. */
 export async function fetchCaptions(
 	id: string,
-	opts: { transcribe?: boolean; lang?: string; signal?: AbortSignal; onStage?: (s: PrepareStage) => void } = {},
+	opts: {
+		transcribe?: boolean;
+		lang?: string;
+		signal?: AbortSignal;
+		onStage?: (s: PrepareStage) => void;
+		/** A TikTok uploader's `@handle`, for the link yt-dlp opens. */
+		handle?: string;
+	} = {},
 ): Promise<FetchedCaptions> {
 	const langs = opts.lang ? [opts.lang] : captionLangs();
 	if (isSpotifyId(id)) {
 		return captionsForSpotify(id, langs, opts.signal, opts.onStage);
+	}
+	if (isTikTokId(id)) {
+		return captionsForTikTok(id, langs, opts.signal, opts.onStage, opts.handle);
 	}
 	let meta: VideoMeta | null = null;
 	const errors: string[] = [];
@@ -1003,14 +1101,14 @@ export async function fetchCaptions(
 
 type PromptLang = Pick<LanguageInfo, "english" | "promptExamples">;
 
-function translateSystem(lang: PromptLang = activeLanguage()): string {
+function translateSystem(lang: PromptLang = activeLanguage(), into: string = "English"): string {
 	const name = lang.english;
 	const x = lang.promptExamples ?? {};
-	return `You translate the lines of a ${name} video's subtitles into natural English for a learner who watches with both languages on screen. You answer with ONE JSON object and nothing else: {"t": ["...", "..."]} — exactly one English string per ${name} line, in the same order, the same count.
+	return `You translate the lines of a ${name} video's subtitles into natural ${into} for a learner who watches with both languages on screen. You answer with ONE JSON object and nothing else: {"t": ["...", "..."]} — exactly one ${into} string per ${name} line, in the same order, the same count.
 
 Rules:
-- One English string per line, covering only that line's own words: never pull in words from the next line or repeat the previous one.
-- Lines are cut by length, so a sentence often runs across lines. Read the lines around each one to see what it means, then write the line as natural English for its own words. A line that stops mid-sentence ends with "…", and the line that carries on starts with "…".
+- One ${into} string per line, covering only that line's own words: never pull in words from the next line or repeat the previous one.
+- Lines are cut by length, so a sentence often runs across lines. Read the lines around each one to see what it means, then write the line as natural ${into} for its own words. A line that stops mid-sentence ends with "…", and the line that carries on starts with "…".
 - Automatic captions have no punctuation, wrong words, false starts and repeats${x.captionNoise ? ` (${x.captionNoise})` : ""}: translate what the speaker most likely meant, and say a repeat or false start once.
 - Keep names as they are. Keep it plain; no notes, no brackets, no alternatives.`;
 }
@@ -1083,8 +1181,8 @@ const TRANSLATE_CHUNK = 40;
 /** Most words one watching sends to the review deck: the app's own cap, so a long video does not flood it. */
 const WATCH_WORDS_MAX = 12;
 
-/** What a chunked ask wants of the model: the English translation of the
- *  lines, or (foreign captions) their Slovak rendering. */
+/** What a chunked ask wants of the model: the translation of the lines, or
+ *  (foreign captions) their Slovak rendering. */
 interface ChunkJob {
 	system: () => string;
 	/** The line before the lines to do, e.g. "Translate these 40 lines, one English string each". */
@@ -1092,11 +1190,11 @@ interface ChunkJob {
 	/** What the context lines are not asked for. */
 	skip: string;
 }
-const TRANSLATE_JOB: ChunkJob = {
-	system: () => translateSystem(),
-	ask: (n) => `Translate these ${n} lines, one English string each, same order`,
+const translateJob = (into: string): ChunkJob => ({
+	system: () => translateSystem(activeLanguage(), into),
+	ask: (n) => `Translate these ${n} lines into ${into}, one string each, same order`,
 	skip: "translate",
-};
+});
 const RENDER_JOB: ChunkJob = {
 	system: () => renderSystem(),
 	ask: (n) => `Rewrite these ${n} lines in ${activeLanguage().english}, one string each, same order`,
@@ -1109,12 +1207,13 @@ export async function translateLines(
 	usage: StoryUsage,
 	title: string,
 	trackLang: string = code(),
+	into: Lang = "en",
 ): Promise<string[]> {
 	const foreign =
 		trackLang !== code()
 			? `These subtitles are in ${captionLanguageName(trackLang)}, not ${activeLanguage().english}: translate what is said.`
 			: "";
-	return askInChunks(engine, lines, usage, title, foreign, TRANSLATE_JOB);
+	return askInChunks(engine, lines, usage, title, foreign, translateJob(languageName(into)));
 }
 
 /** Foreign captions only: each line said in Slovak, so the known-word share can
@@ -1343,7 +1442,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 	if (!id)
 		return Promise.reject(
 			new Error(
-				"That is not a YouTube or Spotify link. Paste a youtube.com/watch, youtu.be, shorts, or open.spotify.com/track link.",
+				"That is not a YouTube, TikTok or Spotify link. Paste a youtube.com/watch, youtu.be, shorts, tiktok.com/@…/video or open.spotify.com/track link.",
 			),
 		);
 	const range = opts.range;
@@ -1375,7 +1474,9 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		const task = startTask({
 			id: taskIdOf(id),
 			kind: "video",
-			title: videoStore.get(id)?.title ?? (isSpotifyId(id) ? `Spotify ${id.slice(3)}` : `Video ${id}`),
+			title:
+				videoStore.get(id)?.title ??
+				(isSpotifyId(id) ? `Spotify ${id.slice(3)}` : isTikTokId(id) ? `TikTok ${id.slice(3)}` : `Video ${id}`),
 			step: PREPARE_STAGE_LINE.captions,
 		});
 		const signal = opts.signal ? AbortSignal.any([opts.signal, task.signal]) : task.signal;
@@ -1384,7 +1485,12 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		const k = knownWords(lexicon);
 		const fetched = await (opts.captions
 			? opts.captions(id)
-			: fetchCaptions(id, { transcribe: opts.transcribe, signal, onStage: (s) => setStage(id, s) }));
+			: fetchCaptions(id, {
+					transcribe: opts.transcribe,
+					signal,
+					onStage: (s) => setStage(id, s),
+					handle: tikTokHandleIn(url) ?? videoStore.get(id)?.channel,
+				}));
 		if (range ? fetched.meta.durationSec > FRAGMENT_SOURCE_MAX_SEC : fetched.meta.durationSec > MAX_VIDEO_SEC)
 			throw new Error(
 				`This video is ${Math.round(fetched.meta.durationSec / 60)} minutes long. Pick one under ${MAX_VIDEO_SEC / 60} minutes; a session is one video.`,
@@ -1413,10 +1519,11 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		}
 		const usage: StoryUsage = { model: model ?? "faux:faux", steps: [] };
 		setStage(id, "translating");
+		const into = translationLanguage(progressStore.read().goal, code());
 		let modelFailure: string | null = null;
 		const keepWithoutModel = (err: unknown): null => {
 			if (signal.aborted || (err instanceof Error && err.name === "AbortError")) throw err;
-			modelFailure ??= err instanceof Error ? err.message : String(err);
+			modelFailure ??= describeModelError(err, model);
 			return null;
 		};
 		const en =
@@ -1426,6 +1533,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 				usage,
 				fetched.meta.title,
 				fetched.source.trackLang,
+				into,
 			).catch(keepWithoutModel)) ?? lines.map(() => "");
 		signal.throwIfAborted();
 		const untranslated = en.filter((t) => t === "").length;
@@ -1470,7 +1578,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		const record: VideoRecord = {
 			id,
 			lang: code(),
-			url: videoUrl(id),
+			url: videoUrl(id, fetched.meta.channel),
 			title: fetched.meta.title,
 			...(fetched.meta.channel ? { channel: fetched.meta.channel } : {}),
 			...(fetched.meta.channelId ? { channelId: fetched.meta.channelId } : {}),
@@ -1505,10 +1613,16 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 			usage,
 			translatedBy: untranslated === lines.length ? "none" : "model",
 			...(untranslated ? { untranslated } : {}),
+			...(into !== "en" && untranslated < lines.length ? { translatedInto: into } : {}),
+			...(modelFailure && untranslated === lines.length ? { translationError: modelFailure } : {}),
 			...(estimated ? { coverageEstimated: true } : {}),
 		};
 		signal.throwIfAborted();
-		if (modelFailure && videoStore.get(id)) throw new Error(modelFailure);
+		const before = videoStore.get(id);
+		if (modelFailure && before) {
+			if (before.translatedBy === "none") videoStore.put({ ...before, translationError: modelFailure });
+			throw new Error(modelFailure);
+		}
 		videoStore.put(record);
 		ensureReadmes();
 		setStage(id, "done");
@@ -1517,7 +1631,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 			href: `/watch?id=${id}`,
 			...(modelFailure
 				? {
-						note: `Kept for later, ${record.translatedBy === "none" ? "without English or questions" : "without questions"}: ${briefError(modelFailure)} Open it and choose Regenerate when the model works.`,
+						note: `Kept for later, ${record.translatedBy === "none" ? "without a translation or questions" : "without questions"}. ${modelFailure} Then open it and choose ${record.translatedBy === "none" ? "Translate" : "Regenerate"}.`,
 					}
 				: {}),
 		});
@@ -1573,6 +1687,99 @@ export async function prepareVideoInBackground(
 	} finally {
 		clearInterval(timer);
 	}
+}
+
+/** Translate a kept video's lines again, nothing else: no download, no new
+ *  captions, the lines as they are. One request, plus one for questions when
+ *  the video has none (the model failed on them too). Runs as the video's
+ *  task; a failure is kept on the video, so its page says why. Throws at once,
+ *  before any task, for an unknown video or no model. */
+export function translateVideo(
+	id: string,
+	opts: Pick<PrepareOptions, "engine" | "model" | "questions"> = {},
+): Promise<VideoRecord> {
+	const kept = videoStore.get(id);
+	if (!kept) throw new Error(`unknown video ${id}`);
+	const existing = inFlight.get(id);
+	if (existing) return existing;
+	let engine = opts.engine;
+	let model = opts.model;
+	if (!engine) {
+		const resolved = storyEngine();
+		if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
+		engine = resolved.engine;
+		model ??= resolved.model;
+	}
+	const job = (async () => {
+		const task = startTask({
+			id: taskIdOf(id),
+			kind: "video",
+			title: kept.title,
+			step: PREPARE_STAGE_LINE.translating,
+		});
+		setStage(id, "translating");
+		const usage: StoryUsage = { model: model ?? "faux:faux", steps: [] };
+		const into = translationLanguage(progressStore.read().goal, code());
+		let en: string[];
+		try {
+			en = await translateLines(
+				engine,
+				kept.segments.map((s) => s.sk),
+				usage,
+				kept.title,
+				kept.source.trackLang,
+				into,
+			);
+		} catch (err) {
+			if (task.signal.aborted || (err instanceof Error && err.name === "AbortError")) throw err;
+			const why = describeModelError(err, model);
+			const now = videoStore.get(id);
+			if (now) videoStore.put({ ...now, translationError: why });
+			throw new Error(why);
+		}
+		task.signal.throwIfAborted();
+		const untranslated = en.filter((t) => t === "").length;
+		const lexicon = loadLexicon();
+		const k = knownWords(lexicon);
+		const segments = glossSegments(kept.segments, en, lexicon, k).map((s, i) =>
+			kept.segments[i]!.rendered ? { ...s, rendered: kept.segments[i]!.rendered } : s,
+		);
+		let questions = kept.questions;
+		if (!questions.length && opts.questions !== false) {
+			setStage(id, "questions");
+			questions = await questionsFor(engine, segments, k, kept.title, usage).catch(() => []);
+		}
+		task.signal.throwIfAborted();
+		setStage(id, "saving");
+		const { translationError: _old, untranslated: _was, translatedInto: _into, ...rest } = videoStore.get(id) ?? kept;
+		const record: VideoRecord = {
+			...rest,
+			segments,
+			questions,
+			usage: { model: usage.model, steps: [...(kept.usage?.steps ?? []), ...usage.steps] },
+			translatedBy: untranslated === segments.length ? "none" : "model",
+			...(untranslated ? { untranslated } : {}),
+			...(into !== "en" && untranslated < segments.length ? { translatedInto: into } : {}),
+		};
+		videoStore.put(record);
+		setStage(id, "done");
+		finishTask(taskIdOf(id), { title: record.title, href: `/watch?id=${id}` });
+		return record;
+	})();
+	inFlight.set(id, job);
+	return job
+		.catch((err) => {
+			const message =
+				err instanceof Error && err.name === "AbortError"
+					? "Stopped."
+					: err instanceof Error
+						? err.message
+						: String(err);
+			setStage(id, "error", message);
+			failTask(taskIdOf(id), message);
+			throw err;
+		})
+		.finally(() => inFlight.delete(id));
 }
 
 // ─── The library ────────────────────────────────────────────────────────────
@@ -1681,6 +1888,7 @@ export function watchState(tz?: number, now = new Date()): WatchState {
 	return {
 		library: videoLibrary(),
 		canPrepare: storyEngine() !== null,
+		translateInto: translationLanguage(progressStore.read().goal, code()),
 		canTranscribe: canTranscribeAudioNow(),
 		preparing: [...stages.entries()]
 			.filter(([, s]) => s.stage !== "done" && s.stage !== "error")
@@ -1844,7 +2052,7 @@ export function importVideoToRead(videoId: string, now = new Date()): StoryRecor
 	const story: StoryRecord = {
 		id: storyId,
 		lang: video.lang,
-		series: video.channel ?? (isSpotifyId(video.id) ? "Spotify" : "Watch"),
+		series: video.channel ?? (isSpotifyId(video.id) ? "Spotify" : isTikTokId(video.id) ? "TikTok" : "Watch"),
 		episode: 1,
 		genre: "folk",
 		title: video.title,
@@ -1926,7 +2134,7 @@ export async function checkSentence(
 		sentenceSystem(),
 		`The word: "${lemma}" (dictionary form; meaning: ${gloss || "not given"}).\nThe sentence: ${JSON.stringify(sentence)}`,
 		usage,
-	);
+	).catch(rethrowModelError(resolved.model));
 	const verdict = parseVerdict(text, sentence);
 	if (!verdict) throw new Error("The check did not answer in the form it should. Try again.");
 	const now = opts.now ?? new Date();

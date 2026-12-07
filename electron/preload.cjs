@@ -90,6 +90,11 @@ contextBridge.exposeInMainWorld("lanna", {
 			return () => ipcRenderer.removeListener("lanna:notification-open", listener);
 		},
 	},
+	alarm: {
+		ring: (payload) => ipcRenderer.invoke("lanna:alarm:ring", payload),
+		stop: () => ipcRenderer.invoke("lanna:alarm:stop"),
+		keepAwake: (mode) => ipcRenderer.invoke("lanna:alarm:keep-awake", mode),
+	},
 	/** Watch → picks: sign in to YouTube in a window of its own, read one list's
 	 *  page (history, recommended, subscriptions) and who is signed in through
 	 *  that session, sign out. */

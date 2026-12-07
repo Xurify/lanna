@@ -42,14 +42,18 @@ import { NotesPanel } from "@/components/watch/notes-panel";
 import { atLevel, PicksPanel } from "@/components/watch/picks-panel";
 import { PreparingContext, usePreparing } from "@/components/watch/preparing";
 import { StretchDialog } from "@/components/watch/stretch-dialog";
+import { selectOnRightClick } from "@/components/ui/select-on-right-click";
 import { Poster } from "@/components/watch/thumb";
+import { isShelfTab, type ShelfTab } from "@/components/watch/shelf-tab";
 import { CardGrid, CardIconButton, Known, VideoCard } from "@/components/watch/video-card";
 import {
 	captionLanguageName,
 	coverageBand,
 	coverageKind,
 	formatClock,
+	isDownloadedMediaId,
 	isSpotifyId,
+	mediaHostName,
 	parseVideoUrl,
 	videoUrl,
 	type FragmentRange,
@@ -58,11 +62,17 @@ import {
 	type WatchState,
 } from "@/src/core";
 
-export type ShelfTab = "picks" | "videos" | "creators" | "youtube" | "notes";
+export type { ShelfTab };
 type TabId = ShelfTab;
 
-// Survives the shelf unmounting for a video, so "back to the shelf" lands on the tab that was open.
+// Survives the shelf unmounting for a video; the address bar keeps it across a reload.
 let lastTab: TabId | null = null;
+
+function tabInAddress(): TabId | null {
+	if (typeof window === "undefined") return null;
+	const tab = new URLSearchParams(window.location.search).get("tab");
+	return isShelfTab(tab) ? tab : null;
+}
 
 /** The video a stretch is being picked for. */
 interface Cutting {
@@ -99,8 +109,9 @@ export function Shelf({
 	const upNextPick = upNextVideo ? null : (picks.find(atLevel) ?? null);
 	const shownPicks = picks.length - (upNextPick ? 1 : 0);
 
-	const [tab, setTabState] = useState<TabId>(
+	const [tab, setTab] = useState<TabId>(
 		() =>
+			tabInAddress() ??
 			initialTab ??
 			lastTab ??
 			(shownPicks > 0
@@ -111,10 +122,13 @@ export function Shelf({
 						? "creators"
 						: "picks"),
 	);
-	const setTab = (t: TabId) => {
-		lastTab = t;
-		setTabState(t);
-	};
+	useEffect(() => {
+		lastTab = tab;
+		const params = new URLSearchParams(window.location.search);
+		if (params.get("tab") === tab) return;
+		params.set("tab", tab);
+		window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
+	}, [tab]);
 	const [cutting, setCutting] = useState<Cutting | null>(null);
 	// A background task's id is "video:<id>". The shelf's own "Adding" row is
 	// only for the moment before the server's task exists; then the task's row says it.
@@ -291,13 +305,14 @@ function LinkField({
 	const field = useRef<HTMLInputElement>(null);
 	const id = parseVideoUrl(url);
 	const spotify = !!id && isSpotifyId(id);
+	const downloaded = !!id && isDownloadedMediaId(id);
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
 			const t = e.target as HTMLElement | null;
 			if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
 			e.preventDefault();
-			field.current?.focus();
+			field.current?.focus({ preventScroll: true });
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
@@ -313,7 +328,7 @@ function LinkField({
 				data-testid="watch-form"
 			>
 				<label className="sr-only" htmlFor="watch-url">
-					YouTube or Spotify link
+					YouTube, TikTok or Spotify link
 				</label>
 				<div className="relative min-w-0 flex-1">
 					<LinkIcon
@@ -325,8 +340,7 @@ function LinkField({
 						id="watch-url"
 						value={url}
 						onChange={(e) => setUrl(e.target.value)}
-						placeholder={`Paste a YouTube or Spotify link in ${name}`}
-						autoFocus
+						placeholder={`Paste a YouTube, TikTok or Spotify link in ${name}`}
 						autoComplete="off"
 						spellCheck={false}
 						className="q-field h-12 w-full rounded-xl pl-11 pr-12 font-ui text-[15px]"
@@ -350,8 +364,8 @@ function LinkField({
 					</button>
 					<button
 						type="button"
-						disabled={!id || spotify}
-						onClick={() => id && !spotify && onCut(id)}
+						disabled={!id || downloaded}
+						onClick={() => id && !downloaded && onCut(id)}
 						className="q-btn sec h-12 flex-1 rounded-xl px-4 @2xl:flex-none"
 						title="Watch only a stretch of it"
 						data-testid="watch-fragments-open"
@@ -372,8 +386,8 @@ function LinkField({
 				<p className="mt-2.5 max-w-3xl font-prose text-[13px] leading-relaxed text-ink-3">
 					Uses YouTube's captions, written by people or automatic
 					{fallbacks.length > 0 ? `, or ${fallbacks.join(" or ")} ones when there are none in ${name}` : ""}, or
-					transcribes Spotify tracks and uncaptioned videos from audio. Adding a video or track costs one or two short
-					AI requests, once.{canTranscribe ? " Audio transcription is ready." : ""}
+					transcribes Spotify tracks, TikTok videos and uncaptioned videos from audio. Adding a video or track costs one
+					or two short AI requests, once.{canTranscribe ? " Audio transcription is ready." : ""}
 				</p>
 			)}
 		</div>
@@ -417,7 +431,7 @@ function UpNext(props: UpNextProps) {
 					</button>
 				) : (
 					<a
-						href={videoUrl(id)}
+						href={videoUrl(id, channel)}
 						target="_blank"
 						rel="noreferrer"
 						tabIndex={-1}
@@ -427,7 +441,7 @@ function UpNext(props: UpNextProps) {
 						<Poster id={id} className="absolute inset-0 aspect-auto h-full" />
 					</a>
 				)}
-				<span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 font-ui text-[11.5px] font-[600] tabular-nums leading-none text-white">
+				<span className="absolute bottom-2 right-2 rounded-sm bg-black/75 px-1.5 py-0.5 font-ui text-[11.5px] font-[600] tabular-nums leading-none text-white">
 					{formatClock(sec)}
 				</span>
 			</div>
@@ -441,11 +455,12 @@ function UpNext(props: UpNextProps) {
 				>
 					{p ? (
 						<a
-							href={videoUrl(id)}
+							href={videoUrl(id, channel)}
 							target="_blank"
 							rel="noreferrer"
-							title={`${title} (opens on YouTube)`}
+							title={`${title} (opens on ${mediaHostName(id)})`}
 							className="hover:underline"
+							onContextMenu={selectOnRightClick}
 						>
 							{title}
 						</a>
@@ -455,7 +470,11 @@ function UpNext(props: UpNextProps) {
 				</h2>
 				<p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-prose text-[14px] text-ink-3">
 					{channel && <ChannelLink id={(v ?? p)!.channelId} name={channel} avatar={p?.avatar} withAvatar={!!p} />}
-					{v && <span>· {v.segments} lines</span>}
+					{v && (
+						<span>
+							· {v.segments} {v.segments === 1 ? "line" : "lines"}
+						</span>
+					)}
 					{coverage !== undefined ? (
 						<span>
 							· <Known coverage={coverage} about={about} />
@@ -473,8 +492,8 @@ function UpNext(props: UpNextProps) {
 							className={cn(PRIMARY, "h-11 rounded-xl px-6")}
 							data-testid="watch-up-next-start"
 						>
-							<PlayIcon className="size-4 fill-current" />
-							{isSpotifyId(v.id) ? "Start playing" : "Start watching"}
+							<PlayIcon className="size-4 translate-x-[0.5px] fill-current" />
+							<CapLabel>{isSpotifyId(v.id) ? "Start playing" : "Start watching"}</CapLabel>
 						</button>
 					) : (
 						<>
@@ -617,8 +636,8 @@ function LibraryPanel({
 			<div className="max-w-lg" data-testid="watch-library-empty">
 				<p className="font-ui text-[17px] font-[600] text-foreground">Nothing prepared yet</p>
 				<p className="q-sub">
-					Paste a YouTube or Spotify link above, or add one of the videos picked for you. It is translated once and kept
-					here.
+					Paste a YouTube, TikTok or Spotify link above, or add one of the videos picked for you. It is translated once
+					and kept here.
 				</p>
 				<button type="button" onClick={onFind} className="q-btn sec t mt-4">
 					See what is picked for you
@@ -661,7 +680,7 @@ function LibraryPanel({
 								onOpen={() => onOpen(v.id)}
 								badge={
 									v.watches === 0 ? (
-										<span className="rounded-md bg-sun px-1.5 py-0.5 font-ui text-[11.5px] font-[600] leading-none text-sun-ink">
+										<span className="rounded-sm bg-sun px-1.5 py-0.5 font-ui text-[11.5px] font-[600] leading-none text-sun-ink">
 											New
 										</span>
 									) : undefined
@@ -677,7 +696,7 @@ function LibraryPanel({
 											)}
 										</span>
 										<span className="block truncate text-[12.5px]">
-											{v.segments} lines
+											{v.segments} {v.segments === 1 ? "line" : "lines"}
 											{v.fragment
 												? ` · from ${formatClock(v.fragment.startSec)} of ${formatClock(v.fragment.ofSec)}`
 												: ""}
@@ -718,14 +737,14 @@ function LibraryPanel({
 											className="q-btn sec t h-8 min-w-0 flex-1 px-3 pointer-coarse:h-11"
 											data-testid="watch-shelf-open"
 										>
-											<PlayIcon className="size-3.5 fill-current" />
+											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />
 											{isSpotifyId(v.id) ? "Play" : "Watch"}
 											{v.watches > 0 ? " again" : ""}
 										</button>
 										<CardIconButton label="Add to Read" onClick={() => readIn.add(v.id)} testid="watch-shelf-read">
 											<BookOpenIcon className="size-4" strokeWidth={1.6} />
 										</CardIconButton>
-										{!isSpotifyId(v.id) && (
+										{!isDownloadedMediaId(v.id) && (
 											<CardIconButton
 												label="Pick another stretch of this video"
 												onClick={() => onCut(v)}

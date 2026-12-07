@@ -1,31 +1,26 @@
 import type { TargetLadderKind } from "@/src/core";
+import { apiRoute, readJsonBody, tzOffset } from "@/src/server/api-route";
 import {
-	BODY_LIMITS,
-	bodyTooLarge,
 	completeLadderRung,
 	dismissTargetLadder,
 	resetTargetLadder,
 	speakTargetLadder,
 	upcomingSpeakTargetLadder,
 	watchTargetLadder,
-} from "@/src/server";
+} from "@/src/server/target-ladder";
 
 export const dynamic = "force-dynamic";
-
-function tzOf(value: unknown): number | undefined {
-	const parsed = Number(value);
-	return Number.isFinite(parsed) && Math.abs(parsed) <= 840 ? parsed : undefined;
-}
 
 function isKind(value: unknown): value is TargetLadderKind {
 	return value === "watch" || value === "speak";
 }
 
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
 	const kind = url.searchParams.get("kind");
 	const id = url.searchParams.get("id");
-	const tz = tzOf(url.searchParams.get("tz"));
+	const tzParam = url.searchParams.get("tz");
+	const tz = tzParam === null ? undefined : tzOffset(Number(tzParam));
 	if (!isKind(kind)) {
 		return Response.json({ message: "kind must be watch or speak" }, { status: 400 });
 	}
@@ -34,12 +29,10 @@ export async function GET(req: Request) {
 		return Response.json({ ladder: watchTargetLadder(id, tz) });
 	}
 	return Response.json({ ladder: id ? speakTargetLadder(id, tz) : upcomingSpeakTargetLadder(tz) });
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		action?: unknown;
 		kind?: unknown;
 		targetId?: unknown;
@@ -51,7 +44,7 @@ export async function POST(req: Request) {
 	if (!body || !isKind(body.kind) || typeof body.targetId !== "string" || !body.targetId.trim()) {
 		return Response.json({ message: "kind and targetId are required" }, { status: 400 });
 	}
-	const tz = tzOf(body.tz);
+	const tz = tzOffset(body.tz);
 	if (body.action === "dismiss") {
 		dismissTargetLadder(body.kind, body.targetId);
 		return Response.json({ ladder: null });
@@ -81,4 +74,4 @@ export async function POST(req: Request) {
 		return Response.json({ ladder });
 	}
 	return Response.json({ message: "unknown action" }, { status: 400 });
-}
+});

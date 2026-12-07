@@ -1,4 +1,5 @@
 import { WatchPlayer } from "@/components/watch/watch-player";
+import { isShelfTab } from "@/components/watch/shelf-tab";
 import { currentVideo, discoverState, watchState, watchTargetLadder } from "@/src/server";
 
 export const metadata = { title: "Media" };
@@ -43,7 +44,7 @@ export default async function WatchPage({
 			initialUrl={url ?? null}
 			initialDiscover={discover}
 			initialLadder={ladder}
-			initialTab={tab === "notes" ? "notes" : undefined}
+			initialTab={isShelfTab(tab) ? tab : undefined}
 		/>
 	);
 }

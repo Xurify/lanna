@@ -283,13 +283,24 @@ class OpenAITransport implements Transport {
 		};
 		const offer = await pc.createOffer();
 		await pc.setLocalDescription(offer);
-		const res = await fetch(this.call.callUrl, {
+		const response = await fetch(this.call.callUrl, {
 			method: "POST",
 			headers: { authorization: `Bearer ${this.call.token}`, "content-type": "application/sdp" },
 			body: offer.sdp ?? "",
 		});
-		const answer = await res.text();
-		if (!res.ok) throw new Error(`OpenAI refused the call (${res.status}): ${answer.slice(0, 200)}`);
+		const answer = await response.text();
+		if (!response.ok) {
+			if (response.status === 401 || response.status === 403) {
+				throw new Error("OpenAI refused the call — check your OpenAI API key in Settings.");
+			}
+			if (response.status === 429) {
+				throw new Error("OpenAI is busy or rate-limited right now. Try again in a moment.");
+			}
+			if (response.status >= 500) {
+				throw new Error("OpenAI's live voice service had a problem. Try again in a moment.");
+			}
+			throw new Error("Could not connect to OpenAI's live voice service. Check your connection and try again.");
+		}
 		await pc.setRemoteDescription({ type: "answer", sdp: answer });
 	}
 

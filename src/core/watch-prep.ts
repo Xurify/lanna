@@ -111,7 +111,7 @@ export interface PrepRecord {
 }
 
 export function prepSystem(name: string, level: string): string {
-	return `You help a beginner get ready to watch a ${name} video they cannot yet follow. You are given its caption lines, numbered, each with an English translation; words the learner has not studied are marked [like this]. Write the briefing they study before watching.
+	return `You help a beginner get ready to watch a ${name} video they cannot yet follow. You are given its caption lines, numbered, each with a translation; words the learner has not studied are marked [like this]. Write the briefing they study before watching.
 
 Answer with ONE JSON object and nothing else:
 {"about": "...", "parts": [{"from": 0, "to": 30, "what": "..."}], "keys": [{"line": 14, "words": "...", "why": "..."}], "summary": [{"sk": "...", "en": "..."}]}

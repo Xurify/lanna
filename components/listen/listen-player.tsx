@@ -118,6 +118,7 @@ function sheetHref(sheet: ListenSheet): string {
 }
 
 const SHEET_GONE = "It was removed, or it belongs to another language.";
+const SHEET_EMPTY = "This cheatsheet has no phrase to play. A phrase with … in it is skipped.";
 
 const TOUCH_TALL = "pointer-coarse:h-11";
 const ENTER_KEY = "q-kbd hidden pointer-fine:inline-flex";
@@ -196,22 +197,36 @@ export function ListenPlayer({
 		setSaveRefused(false);
 		finishing.current = false;
 		try {
-			const res = await fetch(sheet ? sheetListenUrl(sheet) : count ? `/api/listen?count=${count}` : "/api/listen");
-			if (sheet && res.status === 404) throw new Error(SHEET_GONE);
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const next = (await res.json()) as ListenPlan;
+			const response = await fetch(
+				sheet ? sheetListenUrl(sheet) : count ? `/api/listen?count=${count}` : "/api/listen",
+			);
+			if (sheet && response.status === 404) throw new Error(SHEET_GONE);
+			if (!response.ok) {
+				const body = (await response.json().catch(() => ({}))) as {
+					message?: string;
+				};
+				throw new Error(
+					typeof body?.message === "string" && body.message
+						? body.message
+						: sheet
+							? "Could not load this cheatsheet right now. Try again."
+							: "Could not load sentences right now. Try again.",
+				);
+			}
+			const next = (await response.json()) as ListenPlan;
 			if (seq !== loadSeq.current) return;
 			if (next.items.length === 0)
-				throw new Error(
-					sheet
-						? "This cheatsheet has no phrase to play. A phrase with … in it is skipped."
-						: "No sentences to listen to yet. Finish a lesson or two first.",
-				);
+				throw new Error(sheet ? SHEET_EMPTY : "No sentences to listen to yet. Finish a lesson or two first.");
 			setPlan(next);
 			startedAt.current = Date.now();
 			activeTime.restart();
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch (caughtError) {
+			if (seq !== loadSeq.current) return;
+			setError(
+				caughtError instanceof Error && caughtError.message
+					? caughtError.message
+					: "Could not load sentences right now. Try again.",
+			);
 		}
 	}, [activeTime, sheet, count]);
 
@@ -275,7 +290,11 @@ export function ListenPlayer({
 			const activeMs = activeTime.finish();
 			setPracticeMs(activeMs);
 			try {
-				const timed = { ms: Date.now() - startedAt.current, activeMs, tz: new Date().getTimezoneOffset() };
+				const timed = {
+					ms: Date.now() - startedAt.current,
+					activeMs,
+					tz: new Date().getTimezoneOffset(),
+				};
 				lastSave.current = sheet
 					? keepSession(lang?.code ?? "sk", sheetListenUrl(sheet), {
 							reps: all.map((r) => ({
@@ -354,7 +373,15 @@ export function ListenPlayer({
 		else if (verdict === "accents") sfx.almost();
 		else sfx.wrong();
 		const t = timing.current;
-		setCurrent({ item, given, verdict, peeked, ms: Date.now() - t.shownAt, heardMs: t.heardMs, replays: t.replays });
+		setCurrent({
+			item,
+			given,
+			verdict,
+			peeked,
+			ms: Date.now() - t.shownAt,
+			heardMs: t.heardMs,
+			replays: t.replays,
+		});
 	};
 
 	/** A typed sentence: the same grading the server repeats (judgeTyped). */
@@ -417,16 +444,37 @@ export function ListenPlayer({
 	});
 
 	if (error && sheet) {
+		const isGone = error === SHEET_GONE;
+		const isEmpty = error === SHEET_EMPTY;
 		return (
 			<Frame>
 				<div className="mx-auto w-full max-w-3xl px-6 pt-[8vh]">
 					<EmptyState
 						testid="listen-error"
-						title={error === SHEET_GONE ? "This cheatsheet is not here" : "Nothing to listen to in this cheatsheet"}
+						title={
+							isGone
+								? "This cheatsheet is not here"
+								: isEmpty
+									? "Nothing to listen to in this cheatsheet"
+									: "Listen could not start"
+						}
 						action={
-							<Link href={error === SHEET_GONE ? "/words?tab=cheatsheets" : sheetHref(sheet)} className="q-btn primary">
-								{error === SHEET_GONE ? "All cheatsheets" : "Back to the cheatsheet"}
-							</Link>
+							isGone || isEmpty ? (
+								<Link href={isGone ? "/words?tab=cheatsheets" : sheetHref(sheet)} className="q-btn primary">
+									{isGone ? "All cheatsheets" : "Back to the cheatsheet"}
+								</Link>
+							) : (
+								<button type="button" onClick={() => void load()} className="q-btn primary">
+									Try again
+								</button>
+							)
+						}
+						secondary={
+							isGone || isEmpty ? undefined : (
+								<Link href={sheetHref(sheet)} className="q-btn ghost">
+									Back to the cheatsheet
+								</Link>
+							)
 						}
 					>
 						<p>{error}</p>

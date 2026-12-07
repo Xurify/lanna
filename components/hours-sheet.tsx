@@ -187,14 +187,14 @@ export function HoursSheet({
 
 	return (
 		<div
-			className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 animate-in fade-in duration-100 sm:items-center"
+			className="lanna-fade fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
 			onMouseDown={(e) => e.target === e.currentTarget && onClose()}
 			role="dialog"
 			aria-modal="true"
 			aria-label="How long does it take?"
 			data-testid="hours-sheet"
 		>
-			<div className="lanna-rise max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-xl bg-card p-6 shadow-raise-hi animate-in zoom-in-95 duration-150">
+			<div className="lanna-rise max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-xl bg-card p-6 shadow-raise-hi">
 				<div className="flex items-start justify-between gap-4">
 					<div>
 						<h2 className="text-2xl font-semibold tracking-[-0.022em] text-foreground">How long does it take?</h2>

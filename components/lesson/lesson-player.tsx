@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CapLabel } from "@/components/ui/cap-label";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { KBD, PRIMARY, QUIET, SECONDARY } from "@/components/ui/learn-buttons";
 import { useActiveTime } from "@/components/use-active-time";
@@ -47,6 +48,7 @@ import {
 	endEnterBlocked,
 	EnterHint,
 	NotSaved,
+	onFocusedControl,
 	OptionTile,
 	PracticeCard,
 	PracticeTime,
@@ -58,6 +60,7 @@ import {
 	VerdictDisc,
 } from "@/components/task-frame";
 import { startTutorChat, whyPrompt } from "@/components/lesson/tutor";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { GrammarExplain } from "@/components/lesson/grammar-explain";
 import { TaskGrid } from "@/components/lesson/task-grid";
 import { Bridges, BridgesContext } from "@/components/lesson/bridges";
@@ -215,6 +218,8 @@ export function LessonPlayer({
 	// question never swaps for another one after load.
 	const [plan, setPlan] = useState<LessonPlan | null>(initialPlan);
 	const [error, setError] = useState<string | null>(null);
+	const [askingTutor, setAskingTutor] = useState(false);
+	const [tutorError, setTutorError] = useState<string | null>(null);
 	const [index, setIndex] = useState(0);
 	const [reps, setReps] = useState<Rep[]>([]);
 	const [current, setCurrent] = useState<Rep | null>(null);
@@ -365,6 +370,8 @@ export function LessonPlayer({
 		const seq = ++loadSeq.current;
 		setPlan(null);
 		setError(null);
+		setAskingTutor(false);
+		setTutorError(null);
 		setIndex(0);
 		setReps([]);
 		setCurrent(null);
@@ -383,30 +390,36 @@ export function LessonPlayer({
 		setFirstTry(null);
 		setHelp([]);
 		finishing.current = false;
+		const loadFailureMessage = "Could not load this lesson right now. Check your connection and try again.";
 		try {
-			const res = await fetch(
+			const response = await fetch(
 				mode === "blitz"
 					? "/api/lesson?mode=blitz"
 					: focus
 						? `/api/lesson?mode=${focus}`
 						: `/api/lesson?unit=${unit}${gender ? `&gender=${gender}` : ""}${stageOverride ? `&stage=${stageOverride}` : ""}${warmup ? "&mode=warmup" : ""}`,
 			);
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const next = (await res.json()) as LessonPlan;
+			if (!response.ok) {
+				if (seq === loadSeq.current) setError(loadFailureMessage);
+				return;
+			}
+			const next = (await response.json()) as LessonPlan;
 			if (seq !== loadSeq.current) return;
-			if (next.items.length === 0)
-				throw new Error(
+			if (next.items.length === 0) {
+				setError(
 					focus === "mixups"
 						? "No mix-ups on record yet. When you give one word for another, the pair shows up here."
 						: focus === "personal"
 							? "No plan practice yet. Write your guide on Mistakes, and its practice shows up here."
 							: "There are no sentences for this unit yet.",
 				);
+				return;
+			}
 			setPlan(next);
 			startedAt.current = Date.now();
 			activeTime.restart();
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch {
+			if (seq === loadSeq.current) setError(loadFailureMessage);
 		}
 	}, [mode, unit, gender, focus, stageOverride, warmup, activeTime]);
 
@@ -596,6 +609,8 @@ export function LessonPlayer({
 		setMiss(null);
 		setFirstTry(null);
 		setHelp([]);
+		setAskingTutor(false);
+		setTutorError(null);
 		// A miss comes back once at the end, typed (successive relearning:
 		// a retrieval that succeeds after a failure is what fixes the form).
 		let nextTotal = total;
@@ -634,7 +649,9 @@ export function LessonPlayer({
 	};
 
 	const why = async () => {
-		if (!current) return;
+		if (!current || askingTutor) return;
+		setAskingTutor(true);
+		setTutorError(null);
 		try {
 			// The same sentence asked before reopens that chat (data/profiles/
 			// <language>/lessons/why-index.json) instead of paying for a new one.
@@ -654,7 +671,8 @@ export function LessonPlayer({
 				},
 			});
 		} catch {
-			setError("Couldn't open the tutor. Check Settings → AI models.");
+			setTutorError("Could not open the tutor.");
+			setAskingTutor(false);
 		}
 	};
 
@@ -666,13 +684,13 @@ export function LessonPlayer({
 
 	// Enter continues from the feedback sheet; Escape leaves.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
 				askLeave();
 				return;
 			}
-			if (mode === "lesson" && current && e.key === "Enter") {
-				e.preventDefault();
+			if (mode === "lesson" && current && event.key === "Enter" && !onFocusedControl(event)) {
+				event.preventDefault();
 				advance();
 			}
 		};
@@ -843,7 +861,7 @@ export function LessonPlayer({
 							>
 								<div
 									className={cn("lanna-fill rounded-full", left <= 10 ? "bg-miss" : "bg-teal")}
-									style={fillStyle(Math.max(0.03, progress))}
+									style={{ ...fillStyle(Math.max(0.03, progress)), transitionDuration: "160ms" }}
 								/>
 							</div>
 						) : (
@@ -868,11 +886,7 @@ export function LessonPlayer({
 							data-testid="combo"
 							title="Right in a row"
 						>
-							<ZapIcon
-								className={cn("size-4", combo >= 3 && "fill-teal lanna-flicker")}
-								strokeWidth={1.6}
-								aria-hidden="true"
-							/>
+							<ZapIcon className={cn("size-4", combo >= 3 && "fill-teal")} strokeWidth={1.6} aria-hidden="true" />
 							{combo}
 							<span className="sr-only"> right in a row</span>
 							{floater && (
@@ -931,6 +945,8 @@ export function LessonPlayer({
 						tag={tag}
 						onContinue={advance}
 						onAskTutor={() => void why()}
+						askingTutor={askingTutor}
+						tutorError={tutorError}
 						last={index + 1 >= total}
 						comesBack={comesBack}
 						examples={examples}
@@ -983,7 +999,7 @@ function LessonTrail({
 					const rep = i < index ? reps[i] : i === index && answered ? reps[i] : undefined;
 					const current = i === index && !answered;
 					const tone = !rep ? (current ? "bg-teal-line" : "bg-well-2") : repTone(rep);
-					return <li key={i} className={cn("h-1 flex-1 rounded-full transition-colors duration-300", tone)} />;
+					return <li key={i} className={cn("h-1 flex-1 rounded-full transition-colors duration-150", tone)} />;
 				})}
 			</ol>
 		</div>
@@ -1580,7 +1596,7 @@ function ClozeRep({
 			autoCapitalize="off"
 			spellCheck={false}
 			className={cn(
-				"rounded-[10px] caret-teal outline-none transition-shadow selection:bg-teal/25 placeholder:font-normal placeholder:text-ink-4",
+				"rounded-[10px] caret-teal outline-none transition-colors selection:bg-teal/25 placeholder:font-normal placeholder:text-ink-4",
 				className,
 			)}
 		/>
@@ -1859,7 +1875,7 @@ function BuildRep({
 	});
 
 	const tile =
-		"rounded-[10px] bg-card px-3.5 py-2 font-prose text-xl font-medium tracking-[-0.01em] text-foreground shadow-raise";
+		"rounded-md bg-card px-3.5 py-2 font-prose text-xl font-medium tracking-[-0.01em] text-foreground shadow-raise";
 	return (
 		<form id={REP_FORM} onSubmit={(e) => (e.preventDefault(), check())}>
 			<p
@@ -1889,7 +1905,7 @@ function BuildRep({
 				</div>
 			)}
 			<div
-				className="mt-6 flex min-h-[4.5rem] flex-wrap items-center gap-2 rounded-[10px] bg-well p-3"
+				className="mt-6 flex min-h-[4.5rem] flex-wrap items-center gap-2 rounded-2xl bg-well p-2"
 				data-testid="build-answer"
 			>
 				{picked.map((bi, k) => (
@@ -1940,6 +1956,8 @@ function FeedbackSheet({
 	tag,
 	onContinue,
 	onAskTutor,
+	askingTutor,
+	tutorError,
 	last,
 	comesBack,
 	examples,
@@ -1948,6 +1966,8 @@ function FeedbackSheet({
 	tag: string;
 	onContinue: () => void;
 	onAskTutor: () => void;
+	askingTutor: boolean;
+	tutorError: string | null;
 	last: boolean;
 	comesBack: boolean;
 	examples: LessonItem[];
@@ -2049,11 +2069,13 @@ function FeedbackSheet({
 								data-testid="lesson-tricky"
 								title={inDeck ? "This word is in your review deck" : "Add this word to your review deck"}
 							>
-								{inDeck ? (
-									<BookmarkCheckIcon className="size-4" strokeWidth={1.6} />
-								) : (
-									<BookmarkIcon className="size-4" strokeWidth={1.6} />
-								)}
+								<IconSwap
+									activeKey={inDeck ? "saved" : "unsaved"}
+									icons={[
+										{ key: "unsaved", icon: <BookmarkIcon className="size-4" strokeWidth={1.6} /> },
+										{ key: "saved", icon: <BookmarkCheckIcon className="size-4" strokeWidth={1.6} /> },
+									]}
+								/>
 								{inDeck ? "In your deck" : "Add to deck"}
 							</button>
 						)}
@@ -2149,7 +2171,7 @@ function FeedbackSheet({
 							<span className={cn(WHY_LABEL, "mr-2")}>{info.kind === "words" ? "Tip" : "Rule"}</span>
 							{item.trigger && (
 								<>
-									<span className="rounded-[5px] bg-card px-1.5 font-semibold text-teal-2" lang={lessonLanguage()}>
+									<span className="rounded-[5px] bg-well px-1.5 font-semibold text-teal-2" lang={lessonLanguage()}>
 										{item.trigger}
 									</span>{" "}
 									decides the form here.{" "}
@@ -2212,14 +2234,28 @@ function FeedbackSheet({
 										</>
 									)}
 									<dt className={WHY_LABEL} />
-									<dd>
+									<dd className="flex flex-col items-start gap-1.5">
 										<button
 											type="button"
 											onClick={onAskTutor}
-											className="font-ui text-[13px] font-[550] text-ink-3 underline decoration-[var(--q-line-2)] underline-offset-[3px] hover:text-ink-2"
+											disabled={askingTutor}
+											data-testid="lesson-ask-tutor"
+											className="inline-flex items-center gap-1.5 font-ui text-[13px] font-[550] text-ink-3 underline decoration-[var(--q-line-2)] underline-offset-[3px] hover:text-ink-2 disabled:opacity-60"
 										>
-											Still unsure? Ask the tutor (opens a chat)
+											{askingTutor && <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />}
+											<CapLabel>
+												{askingTutor ? "Opening the tutor…" : "Still unsure? Ask the tutor (opens a chat)"}
+											</CapLabel>
 										</button>
+										{tutorError && (
+											<p className="font-prose text-[13px] text-miss" role="alert" data-testid="lesson-tutor-error">
+												{tutorError}{" "}
+												<SettingsLink className="underline underline-offset-2 hover:text-foreground">
+													Check Settings → AI models
+												</SettingsLink>
+												.
+											</p>
+										)}
 									</dd>
 								</dl>
 							</div>
@@ -2461,7 +2497,11 @@ function EndScreen({
 											key={i}
 											className={cn(
 												"h-1 w-8 rounded-full",
-												!here ? "animate-pulse bg-well-2" : i < here.lessons ? "bg-teal" : "bg-well-2",
+												!here
+													? "animate-pulse motion-reduce:animate-none bg-well-2"
+													: i < here.lessons
+														? "bg-teal"
+														: "bg-well-2",
 											)}
 										/>
 									))}

@@ -1,0 +1,130 @@
+{
+	"items": [
+		{
+			"id": "do-versus-na-shop-post",
+			"question": "why do i say idem do obchodu for going to the shop but som na pošte for being at the post office? why not the same word for both",
+			"rubric": "Going into an interior or place takes do + genitive (do obchodu). Being at an institution such as a post office takes na + locative (na pošte). Do not pick do vs na from English 'to' or 'at'.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "reading-two-hours-vs-finished",
+			"question": "why is it čítal som dve hodiny but prečítal som to za dve hodiny? both are about two hours, so why does the verb change",
+			"rubric": "Čítal som dve hodiny is imperfective: a duration, the activity itself. Prečítal som to za dve hodiny is perfective: one bounded result, finished within two hours (za + time). Aspect follows the event, not the English tense.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "nie-som-two-words",
+			"question": "why do i write nie som with a space but nebol and nebude without one? i thought ne- always sticks to the verb",
+			"rubric": "The present of byť is the exception: nie som, nie si, nie je, nie sme, nie ste, nie sú are written as two words. Past and future join again: nebol, nebude.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "accusative-brat-versus-dom",
+			"question": "why is it vidím brata for I see my brother but vidím dom for I see the house? the brat ends differently and I can't tell why",
+			"rubric": "A masculine animate noun has accusative singular equal to genitive (brata). A masculine inanimate noun has accusative equal to nominative (dom). Tempting wrong rule: making every accusative end in -a.",
+			"ref": "nouns"
+		},
+		{
+			"id": "locative-countries-sko",
+			"question": "why do people say v Rakúsku and na Slovensku, and never v Rakúske? which ending goes with the country?",
+			"rubric": "Countries in -sko take -u in the locative (v Rakúsku, v Nemecku, v Česku), never *v Rakúske. Na Slovensku is a fixed geographic frame that is learned as a whole. Note: the locative of -sko countries is -u.",
+			"ref": "nouns"
+		},
+		{
+			"id": "dvoje-okuliare-collective",
+			"question": "why do I say mám dvoje okuliare for two pairs of glasses and not mám dva okuliare? the word means two",
+			"rubric": "Plural-only nouns such as okuliare and dvere take the collective numerals jedny, dvoje, troje, never dva or dve. Mám dvoje okuliare is correct; *dva okuliare is wrong.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "formal-vy-past-boli",
+			"question": "if i am talking to one person with vy, why do i ask Kde ste boli? why boli and not bol, when it's one person",
+			"rubric": "Formal vy addressing one person takes a plural participle (boli), but a singular adjective (spokojný/spokojná as the person's gender). Kde ste boli? is the correct form. The tempting wrong rule is switching to singular bol because only one person is addressed.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "future-pojdem-not-budem-ist",
+			"question": "for I will go to school tomorrow, why is it pôjdem and not budem ísť? I thought budem plus the infinitive always works",
+			"rubric": "Ísť is a determinate motion verb whose future is formed with po-: pôjdem. Budem ísť is not standard. Budem + infinitive is the future of imperfective verbs; for ísť use pôjdem.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "imperative-warn-vs-prohibit",
+			"question": "why is it nezabudni si kľúče (don't forget your keys) but nezatváraj okno (don't close the window)? both start with ne, so why are the verbs different",
+			"rubric": "A warning against an accident uses the perfective (nezabudni, do not forget). A general prohibition uses the imperfective (nezatváraj, do not close). A negative perfective used as a prohibition, such as *nezavri okno, is the common error.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "keby-sme-vedeli-no-by",
+			"question": "in keby sme vedeli (if we knew) why is there no by after keby? the conditional always has by, right",
+			"rubric": "In aby and keby the by is already part of the conjunction, so it is keby sme vedeli, not keby by sme vedeli. The conditional by appears separately in other constructions such as chcel by som.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "reflexive-sa-versus-si",
+			"question": "why is it učím sa for I am learning but kúpim si kávu for I buy myself a coffee? sa and si look like the same word",
+			"rubric": "Sa and si are not interchangeable: učím sa is a reflexive verb with sa; kúpim si kávu has the dative reflexive si meaning 'for myself'. Learn each with its verb.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "verit-dative-versus-v",
+			"question": "why do I say verím ti for I trust you and verím v Boha for I believe in God? why does ti change the case",
+			"rubric": "Veriť with the dative means trust a person (verím ti). Veriť v with the accusative means believe in something (verím v Boha). Do not use v with the accusative for trusting a person.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "spelling-ticho-versus-ten",
+			"question": "why do I write ticho (quiet) with an i after the t but ten (that) with an e? both have t before the vowel",
+			"rubric": "After d, t, n, e, i, í usually signal softness (ticho, deti, nikdy). Native words that stay hard before e include ten, tento, teraz, teda, vtedy, jeden. Tempting wrong rule: writing *tiche.",
+			"ref": "phonology-and-orthography"
+		},
+		{
+			"id": "idem-now-versus-chodim-habit",
+			"question": "why do I say idem do práce for I'm going to work now but chodím do práce pešo for I walk to work every day? both are going to work",
+			"rubric": "Ísť is the determinate verb for one trip in one direction, happening now (idem). Chodiť is the indeterminate verb for habit or regular round trips (chodím do práce pešo). Both are imperfective.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "clitic-second-position-mi",
+			"question": "why is it peter mi to dal and not mi peter to dal? why does mi have to be second in the sentence",
+			"rubric": "Short clitics (mi, ti, sa, som, by) go in second position of their clause, after the first stressed constituent. Peter mi to dal is correct. Tempting wrong rule: placing clitics mechanically at the start of the sentence.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "svoj-versus-jeho-house",
+			"question": "why does Slovak say peter predal svoj dom with svoj, when I'd just say jeho for his house? what's the difference",
+			"rubric": "Svoj points back to the subject of its clause (Peter's own house). Jeho means someone else's house: Peter predal jeho dom. Use svoj when the owner is the subject.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "naňho-dog-versus-naň-key",
+			"question": "when I talk about my dog I say čakám naňho, but for a key I say zabudol som naň. why is the ending different",
+			"rubric": "After a preposition, the contracted form naňho points to an animate masculine noun (a dog); for an inanimate masculine or a neuter noun the accusative after a preposition is naň, preň, doň. Tempting wrong rule: using -ho for every masculine.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "genitive-plural-kniha-versus-okno",
+			"question": "why do I say päť kníh for five books but päť okien for five windows? the stems change in different ways",
+			"rubric": "Kniha is a feminine -a noun that lengthens the vowel: genitive plural kníh. Okno is a neuter that inserts a vowel: genitive plural okien. Numerals from 5 take the genitive plural. Tempting wrong rule: leaving the stem unchanged (*kniha) or adding -ov.",
+			"ref": "nouns"
+		},
+		{
+			"id": "lepsi-not-dobrejsi",
+			"question": "why is the comparative of dobrý (good) lepší and not dobrejší? I'd expect the -ejší pattern",
+			"rubric": "Dobrý → lepší is suppletive, a different stem, not the -ejší pattern. Other suppletive comparatives: zlý → horší, veľký → väčší, malý → menší, pekný → krajší. Comparatives decline like cudzí.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "ktoreho-relative-case",
+			"question": "in the man whom I know, why is it muž, ktorého poznám, but the man who lives here is muž, ktorý tu býva? same man, different word",
+			"rubric": "Ktorý agrees with its antecedent in gender and number, but takes its case from its own clause. Ktorého is accusative because poznám takes accusative; ktorý is nominative because it is the subject of býva.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "pre-chorobu-versus-kvoli",
+			"question": "why do textbooks say zostal doma pre chorobu for stayed home because of being sick and not kvôli chorobe? lots of people say kvôli",
+			"rubric": "Normative Slovak keeps pre + accusative for cause (pre chorobu). Kvôli + dative is very common in speech but criticized in edited text, where pre, z dôvodu, or v dôsledku are used. Kvôli is best kept for purpose or benefit.",
+			"ref": "valency-and-prepositions"
+		}
+	]
+}

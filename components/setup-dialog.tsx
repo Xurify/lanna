@@ -42,7 +42,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { type ProviderKeyInfo } from "@/components/settings/keys-section";
 import { ProviderMenuList } from "@/components/settings/model-menu";
-import { ChevronDown, SlidersIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, SlidersIcon, XIcon } from "lucide-react";
 import { Dialog, DialogPortal, DialogOverlay, DialogContent } from "@/components/ui/dialog";
 import { SubscriptionsSection } from "@/components/settings/subscriptions-section";
 import { populateLevel, thinkingLabel } from "@/components/thinking-default";
@@ -156,13 +156,16 @@ export function SetupKeysBody({
 						data-testid="setup-key-provider"
 						aria-expanded={menuOpen}
 						onClick={onToggleMenu}
-						className="flex h-10 w-full items-center justify-between rounded-xl border border-border/80 bg-background/80 px-3.5 font-ui text-sm text-foreground transition-[color,background-color,border-color,box-shadow] hover:border-muted-foreground/50 hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+						className="flex h-10 w-full items-center justify-between rounded-xl border border-border/80 bg-background/80 px-3.5 font-ui text-sm text-foreground transition-[color,background-color,border-color] hover:border-muted-foreground/50 hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
 					>
 						<span className="min-w-0 flex-1 truncate text-left font-medium">
 							{provider ? provider.label : "Pick a provider…"}
 						</span>
-						<ChevronDown
-							className={cn("size-4 text-muted-foreground transition-transform duration-150", menuOpen && "rotate-180")}
+						<ChevronDownIcon
+							className={cn(
+								"size-3.5 shrink-0 text-ink-3 transition-transform duration-150 ease-out",
+								menuOpen && "rotate-180",
+							)}
 						/>
 					</button>
 					{menuOpen && (
@@ -208,7 +211,7 @@ export function SetupKeysBody({
 					</div>
 				)}
 				{error && (
-					<p role="alert" data-testid="setup-key-error" className="text-xs text-red-400">
+					<p role="alert" data-testid="setup-key-error" className="text-xs text-miss">
 						{error}
 					</p>
 				)}
@@ -520,9 +523,13 @@ export function SetupDialog({
 														className="flex h-7 min-w-40 w-full items-center gap-1 rounded-sm border border-border bg-background px-1.5 font-ui text-xs text-foreground transition-colors hover:border-muted-foreground/50"
 													>
 														<span className="min-w-0 flex-1 truncate">{entry ? entry.name : "Pick a model…"}</span>
-														<span aria-hidden className="text-muted-foreground">
-															▾
-														</span>
+														<ChevronDownIcon
+															aria-hidden
+															className={cn(
+																"size-3.5 shrink-0 text-ink-3 transition-transform duration-150 ease-out",
+																openMenu?.slot === slot && openMenu.kind === "model" && "rotate-180",
+															)}
+														/>
 													</button>
 													{/* Anchor by TESTID, not a ref (the settings-section pattern):
 											    React attaches a host element's ref AFTER its descendants'
@@ -587,9 +594,13 @@ export function SetupDialog({
 														<span className="min-w-0 flex-1 truncate text-left">
 															{entry ? (level ? thinkingLabel(level) : "…") : "—"}
 														</span>
-														<span aria-hidden className="text-muted-foreground">
-															▾
-														</span>
+														<ChevronDownIcon
+															aria-hidden
+															className={cn(
+																"size-3.5 shrink-0 text-ink-3 transition-transform duration-150 ease-out",
+																openMenu?.slot === slot && openMenu.kind === "thinking" && "rotate-180",
+															)}
+														/>
 													</button>
 													{openMenu?.slot === slot && openMenu.kind === "thinking" && (
 														<MenuShell
@@ -624,7 +635,7 @@ export function SetupDialog({
 									>
 										{saving ? "Saving…" : "Save models"}
 									</button>
-									{error && <p className="text-xs text-red-400">{error}</p>}
+									{error && <p className="text-xs text-miss">{error}</p>}
 								</div>
 							</div>
 						)}

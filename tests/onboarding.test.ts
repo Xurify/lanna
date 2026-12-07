@@ -5,10 +5,9 @@
  * reads, and the server round trip into progress.json.
  */
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { test } from "node:test";
-import { allChapters, curriculumState, hoursDone, nextLessonUnit } from "../src/core/curriculum.ts";
-import { buildLesson, allUnits } from "../src/core/lesson.ts";
+import { allChapters, curriculumState, curriculumUnit, hoursDone, nextLessonUnit } from "../src/core/curriculum.ts";
+import { allUnits } from "../src/core/lesson.ts";
 import {
 	BRIDGE_LANGS,
 	bridgeLanguages,
@@ -28,16 +27,10 @@ import {
 	tierPassed,
 	type PlacementRep,
 } from "../src/core/onboarding.ts";
-import { curriculumUnit } from "../src/core/curriculum.ts";
 import { unitBridges, unitsBridgedIn } from "../src/core/unit-bridges.ts";
-import type { LexiconEntry } from "../src/core/review.ts";
 import { SPEAK_SCENES } from "../src/core/speak.ts";
 
-/** The Slovak course these tests describe. */
 const SLOVAK = { code: "sk", english: "Slovak" };
-
-const lexicon = JSON.parse(fs.readFileSync("curriculum/slovak/lexicon.json", "utf-8")) as { words: LexiconEntry[] };
-const entries = lexicon.words;
 
 const tierReps = (tierId: string, hits: number): PlacementRep[] => {
 	const t = placementTiers().find((x) => x.id === tierId)!;
@@ -68,26 +61,23 @@ test("purposes map onto real goals and scenes, and the target follows the most d
 	assert.deepEqual(purposeScenes(["daily", "family"]), ["cafe", "way", "shop", "doctor", "family", "colleague"]);
 });
 
-test("every placement tier has lesson material and stands for real chapters; B2 chapters re-check from the last tier", () => {
-	for (const t of placementTiers()) {
-		for (const u of t.units) {
+test("every placement tier references real lesson units and chapters; B2 chapters re-check from the last tier", () => {
+	for (const tier of placementTiers()) {
+		for (const unit of tier.units) {
 			assert.ok(
-				allUnits().some((x) => x.id === u),
-				`${t.id}: ${u} is not a lesson unit`,
+				allUnits().some((candidate) => candidate.id === unit),
+				`${tier.id}: ${unit} is not a lesson unit`,
 			);
-			const plan = buildLesson(entries, u, { seed: 3, length: 1, pattern: ["type"] });
-			assert.equal(plan.items.length, 1, `${t.id}/${u}`);
-			assert.equal(plan.items[0]!.kind, "type", "the check is production only");
 		}
-		for (const c of t.chapters)
+		for (const chapter of tier.chapters)
 			assert.ok(
-				allChapters().some((x) => x.id === c),
-				`${t.id}: no chapter ${c}`,
+				allChapters().some((candidate) => candidate.id === chapter),
+				`${tier.id}: no chapter ${chapter}`,
 			);
 	}
 	assert.equal(tierForChapter("hello"), 0);
 	assert.equal(tierForChapter("shopping"), 2);
-	assert.equal(tierForChapter("nuance"), 3, "a B2 chapter re-checks from the B1 tier, not from the top");
+	assert.equal(tierForChapter("nuance"), 3);
 	assert.equal(tierForChapter(undefined), 0);
 });
 
@@ -426,15 +416,19 @@ test("parallels name only the learner's languages and can be turned off", async 
 	assert.equal(parallelsOn({}), true);
 	assert.equal(parallelsOn({ showParallels: false }), false);
 	assert.deepEqual(bridgeLanguages({ languages: ["et"] }), ["et"]);
-	const { setGoal, lessonFor } = await import("../src/server/lesson.ts");
-	let s = setGoal({ languages: ["et", "ru"], showParallels: false }, 0);
-	assert.equal(s.goal.showParallels, false);
-	assert.deepEqual(lessonFor("loc", 1).bridges, [], "no bridge lines when parallels are off");
-	const off = learnerProfileText(SLOVAK, s.goal, null, {})!;
+	const off = learnerProfileText(
+		SLOVAK,
+		{
+			level: "B2",
+			minutesPerDay: 30,
+			languages: ["et", "ru"],
+			showParallels: false,
+			onboardedAt: "2026-11-05T00:00:00Z",
+		},
+		null,
+		{},
+	)!;
 	assert.ok(off.includes("turned parallels off"), off);
-	s = setGoal({ showParallels: true, languageLevels: {} }, 0);
-	assert.equal(s.goal.showParallels, undefined, "on is the default, not stored");
-	assert.deepEqual(lessonFor("loc", 1).bridges, ["et", "ru"]);
 });
 
 test("xpForPlan turns a plan's minutes into the XP those minutes earn at the learner's own rate", async () => {

@@ -4,6 +4,7 @@ import { Type } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { activeProfile } from "../../../config.ts";
 import { checkerNote, checkSlovak } from "../../core/slovak-check.ts";
+import { referenceBlocks, searchReference } from "../../core/reference-search.ts";
 import { serverExecute } from "../tool-execute.ts";
 import { referenceDir } from "../language-reference.ts";
 import { formatEntry, loadLexicon, lookupWord, slovakLookup } from "../lexicon.ts";
@@ -46,7 +47,7 @@ const lookupWordTool: AgentTool<typeof lookupInput> = {
 	execute: serverExecute("lookup_word", lookupInput, async ({ word }) => {
 		const result = lookupWord(word);
 		if (result.match === "none")
-			return `No dictionary entry matches "${word}". Do not present a form for it as certain.`;
+			return `No dictionary entry matches "${word}" in the bundled ~7,000-lemma lexicon. This does not mean "${word}" is absent from Slovak; check slovak_reference (for Czech/English false friends or grammar notes) or research before claiming whether it exists or presenting a form as certain.`;
 		const how =
 			result.match === "exact"
 				? "exact match"
@@ -72,7 +73,7 @@ const checkSlovakTool: AgentTool<typeof checkInput> = {
 	name: "check_slovak",
 	label: "check_slovak",
 	description:
-		"Check Slovak against the rules a program can verify for certain: so/zo/ku/vo before the sounds that need them, \"nie je\", no Czech letters, budem with a perfective infinitive, dva/dve/dvaja against the noun's gender. Also says when a sentence is a curated dictionary example, which is correct Slovak. Run it before you mark a learner's sentence wrong and before you give a correction. A clean result does not prove a sentence right.",
+		'Check Slovak against the rules a program can verify for certain: so/zo/ku/vo before the sounds that need them, bezo/odo/predo/so before mňa and mnou and ku/vo before mne, ma/ťa (not mi/ti) after baví, zaujíma, mrzí, dvoje/troje with plural-only nouns like dvere, "nie je", no Czech letters, budem with a perfective infinitive or "budem ísť", Czech "jedná sa o", a plural past form beside sme (čítali sme), dva/dve/dvaja against the noun\'s gender, hrdina-type masculine animates taking -om not -ou (kolegom), no caron on d/t/n/l before e/i/í (tretej), and clitic order. Also says when a sentence is a curated dictionary example, which is correct Slovak. Run it before you mark a learner\'s sentence wrong and before you give a correction. A clean result does not prove a sentence right.',
 	parameters: checkInput,
 	executionMode: "sequential",
 	execute: serverExecute("check_slovak", checkInput, async ({ text }) => {
@@ -95,6 +96,10 @@ const REFERENCES: Record<string, string> = {
 	"aspect-and-motion": "aspect pairs, motion verbs, kde/kam/odkiaľ",
 	"valency-and-prepositions": "which case a verb or preposition takes",
 	"syntax-and-style": "clitic position, negation, word order",
+	"discourse-and-verb-precision":
+		"particles, connectives and clause types (napriek tomu, že; bez toho, aby), sa vs si, possession, prefix families",
+	"advanced-forms-and-usage":
+		"všetok, passive, participles, verbal nouns, impersonal predicates (prší, niet, treba), diminutives, numerals beyond counting, dates",
 	"orthography-and-punctuation": "i/y after consonants, so/zo/ku/vo, capitals, commas, quotes",
 	"phonology-and-orthography": "sounds, stress, vowel length, the rhythmic law (why krásny and not krásný)",
 	"lexical-choice-and-interference": "English and Czech traps, false friends",
@@ -103,28 +108,71 @@ const REFERENCES: Record<string, string> = {
 };
 
 const referenceInput = Type.Object({
-	topic: Type.Union(
-		Object.keys(REFERENCES).map((k) => Type.Literal(k)),
-		{
-			description: `One of: ${Object.entries(REFERENCES)
-				.map(([k, v]) => `${k} (${v})`)
-				.join("; ")}.`,
-		},
+	query: Type.Optional(
+		Type.String({
+			minLength: 2,
+			description:
+				'The point you are about to explain, in a few words with the Slovak forms: "locative v parku v dome", "dva dvaja with animals". Searches every chapter.',
+		}),
+	),
+	topic: Type.Optional(
+		Type.Union(
+			Object.keys(REFERENCES).map((k) => Type.Literal(k)),
+			{
+				description: `A whole chapter, when you need more than the passages: ${Object.entries(REFERENCES)
+					.map(([k, v]) => `${k} (${v})`)
+					.join("; ")}.`,
+			},
+		),
 	),
 });
+
+const EXCLUDED_FROM_SEARCH = new Set(["slovak-wiki-authoring", "practice-and-progression"]);
+
+let blocks: ReturnType<typeof referenceBlocks> | null = null;
+function allBlocks() {
+	blocks ??= referenceBlocks(
+		Object.fromEntries(
+			fs
+				.readdirSync(REFERENCE_DIR)
+				.filter((file) => file.endsWith(".md") && !EXCLUDED_FROM_SEARCH.has(file.replace(/\.md$/u, "")))
+				.map((file) => [file.replace(/\.md$/u, ""), fs.readFileSync(path.join(REFERENCE_DIR, file), "utf-8")]),
+		),
+	);
+	return blocks;
+}
+
+export const NOT_IN_REFERENCE =
+	"Explain from the passage whose heading names your point; a passage about another case or form does not answer it. If none does, search again with other words or read its chapter with `topic`. Still nothing: give examples and say you are not certain of the reason, but never claim there is no rule. A rule of Russian or Czech is not a Slovak rule until a passage says so.";
+
+export function referencePassagesIfFound(query: string): string | null {
+	const found = searchReference(allBlocks(), query);
+	if (found.length === 0) return null;
+	return [
+		`Passages from the Slovak reference for "${query}":`,
+		...found.map((passage) => `[${passage.chapter} · ${passage.heading}]\n${passage.text}`),
+		NOT_IN_REFERENCE,
+	].join("\n\n");
+}
+
+export function referencePassages(query: string): string {
+	return referencePassagesIfFound(query) ?? `Nothing in the Slovak reference matches "${query}". ${NOT_IN_REFERENCE}`;
+}
 
 const slovakReferenceTool: AgentTool<typeof referenceInput> = {
 	name: "slovak_reference",
 	label: "slovak_reference",
 	description:
-		"Read one chapter of the Slovak reference (the slovak-language skill): rules with checked examples. Read the chapter for the point you are teaching before you explain a rule you are not certain of, rather than reconstructing it from memory.",
+		"Search the Slovak reference (the slovak-language skill: rules with checked examples). Pass `query` with the point you are about to explain to get the passages that state it, from every chapter. Do this before you give a reason for a form or state a rule you are not certain of, rather than reconstructing it from memory. Pass `topic` only to read a whole chapter.",
 	parameters: referenceInput,
 	executionMode: "sequential",
-	execute: serverExecute("slovak_reference", referenceInput, async ({ topic }) => {
+	execute: serverExecute("slovak_reference", referenceInput, async ({ query, topic }) => {
 		try {
-			return fs.readFileSync(path.join(REFERENCE_DIR, `${topic}.md`), "utf-8");
+			if (query) return referencePassages(query);
+			if (topic) return fs.readFileSync(path.join(REFERENCE_DIR, `${topic}.md`), "utf-8");
+			return "Pass `query` with the point you are explaining.";
 		} catch {
-			return `The reference "${topic}" is not available here. Say you are not certain rather than guessing.`;
+			return "The Slovak reference is not available here. Say you are not certain rather than guessing.";
 		}
 	}),
 };

@@ -3,21 +3,22 @@
  * is on, this is one of the few requests an unpaired phone may make. A right
  * code signs the device in for 180 days; the cookie is HttpOnly.
  */
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import {
 	cleanDeviceName,
 	deviceCookie,
 	deviceNameFromAgent,
 	normalizeCode,
-	redeemPairingCode,
 	secureRequest,
-} from "@/src/server";
+} from "@/src/server/remote-access";
+import { redeemPairingCode } from "@/src/server/remote-access-store";
 
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-export async function POST(request: Request) {
-	const body = (await request.json().catch(() => null)) as { code?: unknown; name?: unknown } | null;
+export const POST = apiRoute(async function POST(request: Request) {
+	const body = (await readJsonBody(request)) as { code?: unknown; name?: unknown } | null;
 	const code = normalizeCode(body?.code);
 	if (!code) {
 		return Response.json({ error: "Enter the six-digit code from the computer." }, { status: 400, headers: NO_STORE });
@@ -44,4 +45,4 @@ export async function POST(request: Request) {
 	const headers = new Headers(NO_STORE);
 	headers.append("Set-Cookie", deviceCookie(result.token, secureRequest(request.url, request.headers)));
 	return Response.json({ ok: true, name: result.device.name }, { headers });
-}
+});

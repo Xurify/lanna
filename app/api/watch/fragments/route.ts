@@ -5,20 +5,21 @@
  * stretches found by src/core/fragments.ts. No model call; the first look at a
  * video downloads its captions, kept for the next.
  */
-
+import { apiRoute, publicErrorMessage } from "@/src/server/api-route";
+import { analyzeFragments } from "@/src/server/fragments";
+import { NoCaptionsError } from "@/src/server/watch";
 import { isVideoId } from "@/src/core";
-import { analyzeFragments, NoCaptionsError } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const id = new URL(req.url).searchParams.get("id");
 	if (!id || !isVideoId(id)) return Response.json({ message: "id is required" }, { status: 400 });
 	try {
 		return Response.json(await analyzeFragments(id, { signal: req.signal }));
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
+		const message = publicErrorMessage(err);
 		if (err instanceof NoCaptionsError) return Response.json({ message, noCaptions: true }, { status: 422 });
 		return Response.json({ message }, { status: /minutes long|empty/.test(message) ? 422 : 502 });
 	}
-}
+});

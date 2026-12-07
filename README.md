@@ -33,6 +33,7 @@ What each page does is on the page, and the research behind each task is on **So
 | Sources | `/sources` |
 | Tasks | `/tasks` |
 | Log (what was done each day) | `/log` |
+| Wake-up alarm | `/alarm` |
 | Pair a device | `/pair` |
 
 **Read** holds the story library and your own articles and newsletters (a link or pasted text), retold at your level or left as they are.

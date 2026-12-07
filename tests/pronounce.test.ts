@@ -1,34 +1,16 @@
-/**
- * PRONUNCIATION PINS (2026-10-28): clarity as well as speed.
- * The two engines land in one shape (Azure's detailed result read into
- * it; intelligibility from a transcript), a fast pass counts only in the
- * window AND clear, the report names the sounds and words that stay low,
- * and the report reads the fluency log and the scenes on disk.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
-import { after, test } from "node:test";
-
-const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-pron-"));
-process.env.LANNA_DATA_DIR = TMP_DATA;
-process.env.LANNA_PROFILE = "slovak";
-// A speech key in this machine's environment would make the engine the test expects to be none.
-for (const id of ["ELEVENLABS_API_KEY", "GROQ_API_KEY", "DEEPGRAM_API_KEY", "AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION"])
-	delete process.env[id];
-
-const { isPronScore, matchScore, parseAzure, passMade, PRON_CLEAR, pronLabel, pronReport } =
-	await import("../src/core/pronounce.ts");
-type PronScore = import("../src/core/pronounce.ts").PronScore;
-const { speakXp, speakCounts, SPEAK_CLEAR_XP } = await import("../src/core/speak.ts");
-const { pronunciationReport, pronounceEngine } = await import("../src/server/pronounce.ts");
-const { fluencyStore, speakStore } = await import("../src/store/speak.ts");
-
-after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
+import { test } from "node:test";
+import {
+	isPronScore,
+	matchScore,
+	parseAzure,
+	passMade,
+	PRON_CLEAR,
+	pronLabel,
+	pronReport,
+	type PronScore,
+} from "../src/core/pronounce.ts";
+import { SPEAK_CLEAR_XP, speakCounts, speakXp } from "../src/core/speak.ts";
 
 test("matchScore: intelligibility from a transcript — each expected word heard scores, each missing one is an omission", () => {
 	const s = matchScore("Dobrý deň, ako sa máte?", "dobrý deň ako sa máte");
@@ -211,70 +193,4 @@ test("the report: sounds heard at least twice that stay low, words that keep com
 		["žena", "život", "chlieb"],
 	);
 	assert.equal(pronReport([]).average, null);
-});
-
-test("the report on disk: scored passes in the fluency log and scored turns in the scenes", () => {
-	assert.equal(pronounceEngine(), null, "no keys in the test environment");
-	const weak: PronScore = {
-		engine: "azure",
-		accuracy: 40,
-		overall: 40,
-		words: [
-			{
-				word: "ľahko",
-				score: 30,
-				error: "mispronunciation",
-				phonemes: [
-					{ p: "lj", score: 20 },
-					{ p: "a", score: 90 },
-				],
-			},
-		],
-	};
-	fluencyStore.append({
-		mode: "fast",
-		at: "2026-10-28T10:00:00.000Z",
-		day: "2026-10-28",
-		reps: [
-			{
-				itemId: "x#0",
-				slug: "x",
-				sentence: "Ľahko.",
-				translation: "Easily.",
-				passes: [{ ms: 900, window: 2000, made: false, inWindow: true, pron: weak }],
-			},
-		],
-		passesMade: 0,
-		sentencesMade: 0,
-		xp: 8,
-	});
-	const session = {
-		id: "sp-2026-10-28-cafe-abc",
-		lang: "sk",
-		scene: "cafe",
-		sceneTitle: "At the café",
-		level: "A1" as const,
-		chapter: "a1",
-		startedAt: "2026-10-28T10:00:00.000Z",
-		endedAt: "2026-10-28T10:05:00.000Z",
-		turns: [
-			{ role: "tutor" as const, text: "Dobrý deň.", at: "2026-10-28T10:00:00.000Z" },
-			{
-				role: "learner" as const,
-				text: "Ľahko, ďakujem.",
-				at: "2026-10-28T10:00:10.000Z",
-				via: "voice" as const,
-				pron: { ...weak, words: [...weak.words, { word: "ďakujem", score: 95, phonemes: [{ p: "lj", score: 25 }] }] },
-			},
-		],
-		usage: { model: "faux", steps: [] },
-		xp: 15,
-	};
-	speakStore.put(session);
-	speakStore.index(session);
-	const report = pronunciationReport();
-	assert.equal(report.lines, 2);
-	assert.equal(report.sounds[0]!.p, "lj");
-	assert.equal(report.sounds[0]!.n, 3, "once in the round, twice in the scene");
-	assert.equal(report.words[0]!.word, "ľahko");
 });

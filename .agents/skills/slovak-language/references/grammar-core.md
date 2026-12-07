@@ -17,12 +17,12 @@ High-frequency singular models:
 
 | Type | nom. | acc. | gen. | dat. | loc. | instr. |
 | --- | --- | --- | --- | --- | --- | --- |
-| m. inanimate | stôl | stôl | stola | stolu | stole | stolom |
-| m. animate | muž | muža | muža | mužovi | mužovi | mužom |
-| f. `žena` | žena | ženu | ženy | žene | žene | ženou |
-| f. `ulica` | ulica | ulicu | ulice | ulici | ulici | ulicou |
-| n. `mesto` | mesto | mesto | mesta | mestu | meste | mestom |
-| n. `pole` | pole | pole | poľa | poľu | poli | poľom |
+| masculine inanimate | stôl | stôl | stola | stolu | stole | stolom |
+| masculine animate | muž | muža | muža | mužovi | mužovi | mužom |
+| feminine `žena` | žena | ženu | ženy | žene | žene | ženou |
+| feminine `ulica` | ulica | ulicu | ulice | ulici | ulici | ulicou |
+| neuter `mesto` | mesto | mesto | mesta | mestu | meste | mestom |
+| neuter `pole` | pole | pole | poľa | poľu | poli | poľom |
 
 Plural is less predictable. Teach a noun's plural separately, especially masculine animate (`muži`, `ľudia`, `priatelia`), neuter (`mestá`, `polia`, `dievčatá`), and genitive plural (`bez mužov, miest, žien`). Numerals require special attention: `jeden muž`, `dva muži`, `dve ženy/mestá`, but `päť mužov/žien/miest`.
 
@@ -89,7 +89,7 @@ Memorize the case with the preposition. Central contrast: location = locative/in
 
 ## Sentence structure, negation, and clitics
 
-Word order is flexible; information structure drives it. New/focused information tends later: `Knihu číta Jana.` Use neutral SVO only as a default. Questions often use intonation or a question word: `Prídeš?`, `Kedy prídeš?`; yes/no `či` belongs in embedded clauses.
+Word order is flexible; information structure drives it. New/focused information tends later: `Knihu číta Jana.` Use neutral SVO only as a default. Questions often use intonation or a question word: `Prídeš?`, `Kedy prídeš?`; yes/no `či` belongs in embedded clauses (`Neviem, či príde.`). A direct question may also open with `či`, but that is marked: it sounds doubtful, wondering or insistent (`Či ho ešte niekedy uvidím?`), so a neutral question uses intonation.
 
 Negation is `ne-` attached to verb: `neviem, nemám, nepôjdem`. Negative pronouns co-occur with verb negation: `Nikto neprišiel.`, `Nič nevidím.` Genitive after negation survives mainly in fixed or bookish phrases (`niet času`, `nebolo miesta`); everyday Slovak uses the accusative: `Nemám čas.`
 

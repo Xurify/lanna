@@ -5,7 +5,8 @@
  * DELETE /api/islands?id= — drop an island.
  */
 
-import { BODY_LIMITS, bodyTooLarge, createIsland, editVault, islandPage, removeIsland } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
+import { createIsland, editVault, islandPage, removeIsland } from "@/src/server/islands";
 
 export const dynamic = "force-dynamic";
 
@@ -21,14 +22,12 @@ type Body = {
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json(islandPage());
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as Body;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as Body;
 	const topicId = str(body?.topicId, 40) || undefined;
 	const topic = str(body?.topic, 80) || undefined;
 	if (!topicId && !topic) return Response.json({ message: "Pick a topic first." }, { status: 400 });
@@ -37,15 +36,13 @@ export async function POST(req: Request) {
 		const page = islandPage();
 		return Response.json({ ...page, id: island.id });
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
+		const message = publicErrorMessage(err);
 		return Response.json({ message }, { status: 400 });
 	}
-}
+});
 
-export async function PATCH(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as Body;
+export const PATCH = apiRoute(async function PATCH(req: Request) {
+	const body = (await readJsonBody(req)) as Body;
 	const id = str(body?.id, 64);
 	const chunkId = str(body?.chunkId, 80);
 	if (!id) return Response.json({ message: "id is required" }, { status: 400 });
@@ -56,14 +53,14 @@ export async function PATCH(req: Request) {
 		else return Response.json({ message: "Unknown vault change" }, { status: 400 });
 		return Response.json(islandPage());
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
+		const message = publicErrorMessage(err);
 		return Response.json({ message }, { status: 400 });
 	}
-}
+});
 
-export async function DELETE(req: Request) {
+export const DELETE = apiRoute(async function DELETE(req: Request) {
 	const id = new URL(req.url).searchParams.get("id")?.slice(0, 64) ?? "";
 	if (!id) return Response.json({ message: "id is required" }, { status: 400 });
 	if (!removeIsland(id)) return Response.json({ message: "No such island" }, { status: 404 });
 	return Response.json(islandPage());
-}
+});

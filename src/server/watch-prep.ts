@@ -34,6 +34,7 @@ import { watchRepStore } from "../store/watch-reps.ts";
 import { activeLanguage } from "./active-language.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { glossSentence, knownWords, storyEngine, storyNames, type KnownWords } from "./reading.ts";
+import { rethrowModelError } from "./model-error.ts";
 import { enqueueWords } from "./review.ts";
 import { completeLadderRung } from "./target-ladder.ts";
 import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
@@ -149,12 +150,14 @@ export async function makePrep(id: string, opts: PrepOptions = {}): Promise<Prep
 			prompt,
 			maxTurns: 1,
 			onUsage: (u) => usage.steps.push(stepOf(u)),
-		});
+		}).catch(rethrowModelError(resolved.model));
 		return text;
 	};
 	const lexicon = opts.lexicon !== undefined ? opts.lexicon : loadLexicon();
 	const k = knownWords(lexicon);
-	const { lines, rendered } = await linesFor(video, resolved.engine, usage, lexicon, k);
+	const { lines, rendered } = await linesFor(video, resolved.engine, usage, lexicon, k).catch(
+		rethrowModelError(resolved.model),
+	);
 	const on = { title: video.title, ...(video.channel ? { channel: video.channel } : {}), segments: lines };
 	const parsed = parsePrep(
 		await ask(

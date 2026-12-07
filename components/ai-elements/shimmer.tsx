@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import type { MotionProps } from "motion/react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import type { CSSProperties, ElementType, JSX } from "react";
 import { memo, useMemo } from "react";
 
@@ -29,9 +29,14 @@ interface TextShimmerProps {
 }
 
 const ShimmerComponent = ({ children, as: Component = "p", className, duration = 2, spread = 2 }: TextShimmerProps) => {
-	const MotionComponent = getMotionComponent(Component as keyof JSX.IntrinsicElements);
-
+	const prefersReducedMotion = useReducedMotion();
 	const dynamicSpread = useMemo(() => (children?.length ?? 0) * spread, [children, spread]);
+
+	if (prefersReducedMotion) {
+		return <Component className={cn("inline-block text-muted-foreground", className)}>{children}</Component>;
+	}
+
+	const MotionComponent = getMotionComponent(Component as keyof JSX.IntrinsicElements);
 
 	return (
 		<MotionComponent

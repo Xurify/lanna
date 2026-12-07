@@ -83,7 +83,7 @@ export function TaskNotice({ tasks }: { tasks?: FeedTask[] } = {}) {
 				<div
 					key={task.id}
 					data-testid={`task-notice-${task.status}`}
-					className="relative rounded-lg bg-card py-3 pr-9 pl-4 shadow-raise-hi"
+					className="lanna-toast-in relative rounded-lg bg-card py-3 pr-9 pl-4 shadow-raise-hi"
 				>
 					<p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
 						{task.status === "done" && <CheckIcon className="size-3.5" />}

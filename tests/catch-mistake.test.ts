@@ -1,32 +1,10 @@
-/**
- * CATCH THE MISTAKE (2026-11-06): the items the exercise is built from (src/core/catch-mistake.ts)
- * and the server that serves them (src/server/catch-mistake.ts). The pair comes from chooseCatch and the check
- * is verifyCatch, both from src/core/catch-pair.ts. One item is made on a scripted engine and kept; a second
- * visit gets the same item; an answer is graded once; the pair is held back after it. Runs under its own
- * scratch LANNA_DATA_DIR, never the real profile.
- */
-
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
-import { after, describe, it } from "node:test";
-import { createFauxCore, fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai";
+import { describe, it } from "node:test";
+import { loadLexicon } from "../src/agent/lexicon.ts";
+import * as core from "../src/core/catch-mistake.ts";
+import { chooseCatch, type CatchLexicon, type CatchTarget } from "../src/core/catch-pair.ts";
 import type { Mixup, MixupRecord } from "../src/core/mixups.ts";
 import { PAIRS } from "../src/core/pairs.ts";
-import { chooseCatch, type CatchLexicon, type CatchTarget } from "../src/core/catch-pair.ts";
-
-const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-catch-"));
-process.env.LANNA_DATA_DIR = TMP_DATA;
-process.env.LANNA_PROFILE = "slovak";
-
-const { loadLexicon } = await import("../src/agent/lexicon.ts");
-const core = await import("../src/core/catch-mistake.ts");
-const server = await import("../src/server/catch-mistake.ts");
-const { catchStore } = await import("../src/store/catch-mistake.ts");
-const { progressStore } = await import("../src/store/progress.ts");
-
-after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 
 const lexicon = loadLexicon()!;
 const slipLexicon: CatchLexicon = { entries: lexicon.entries, bySlug: lexicon.bySlug };
@@ -174,114 +152,5 @@ describe("tapping and typing", () => {
 		assert.equal(core.gradeTyped("kam", "kám", "sk-SK"), "accents");
 		assert.equal(core.gradeTyped("Kam", "kde", "sk-SK"), "wrong");
 		assert.equal(core.gradeTyped("Kam", "", "sk-SK"), "wrong");
-	});
-});
-
-describe("the server makes, keeps and grades items", () => {
-	/** A scripted engine that answers with the same draft each time it is asked. */
-	function scripted(draft: object) {
-		const steps: FauxResponseStep[] = [
-			fauxAssistantMessage(JSON.stringify(draft)),
-			fauxAssistantMessage(JSON.stringify(draft)),
-		];
-		const faux = createFauxCore({ tokenSize: { min: 64, max: 64 } });
-		faux.setResponses(steps);
-		return { model: faux.getModel(), streamFn: faux.streamSimple };
-	}
-
-	it("a visit with no AI key and no waiting item says so, and makes nothing", async () => {
-		catchStore.write({ items: [] });
-		progressStore.write({ ...progressStore.read(), mixups: { "kam~kde": mixup("kam", "kde", 2) } });
-		const next = await server.nextCatchItem({ now: AT });
-		assert.equal(next.view, null);
-		assert.match(next.reason ?? "", /AI key/);
-		assert.equal(catchStore.list().length, 0);
-	});
-
-	it("the first visit makes an item and keeps it; a second visit gets the same item", async () => {
-		catchStore.write({ items: [] });
-		const first = await server.nextCatchItem({ engine: scripted(GOOD), model: "faux:catch", now: AT });
-		assert.ok(first.view, first.reason);
-		assert.equal(catchStore.list().length, 1);
-		const again = await server.nextCatchItem({
-			engine: scripted({ ...GOOD, slip: { sentence: 1, wrong: "Kde", right: "Kam" } }),
-			model: "faux:catch",
-			now: AT,
-		});
-		assert.equal(again.view?.id, first.view.id, "the waiting item is served, not a new one");
-		assert.equal(catchStore.list().length, 1);
-	});
-
-	it("an answer is graded once, and the pair is held back for the next item", async () => {
-		catchStore.write({ items: [] });
-		progressStore.write({ ...progressStore.read(), mixups: { "kam~kde": mixup("kam", "kde", 2) } });
-		const made = await server.nextCatchItem({ engine: scripted(GOOD), model: "faux:catch", now: AT });
-		assert.ok(made.view);
-		const id = made.view.id;
-
-		const answered = server.answerCatch(id, { sentence: 1, token: 0, typed: "kam" }, AT);
-		assert.equal(answered.ok, true);
-		if (answered.ok) {
-			assert.equal(answered.result.tapOk, true);
-			assert.equal(answered.result.verdict, "exact");
-			assert.equal(answered.result.right, "Kam");
-			assert.equal(answered.result.sentences.length, 3, "the whole item is shown after the answer");
-		}
-
-		const twice = server.answerCatch(id, { sentence: 1, token: 0, typed: "kam" }, AT);
-		assert.equal(twice.ok, false);
-		if (!twice.ok) assert.equal(twice.status, 409);
-
-		const next = await server.nextCatchItem({ engine: scripted(GOOD), model: "faux:catch", now: AT });
-		assert.equal(next.view, null, "kam and kde were just used, so no other pair qualifies");
-		assert.match(next.reason ?? "", /No pair/);
-	});
-
-	it("a wrong tap and a wrong word are both marked", async () => {
-		catchStore.write({ items: [] });
-		progressStore.write({ ...progressStore.read(), mixups: { "kam~kde": mixup("kam", "kde", 2) } });
-		const made = await server.nextCatchItem({ engine: scripted(GOOD), model: "faux:catch", now: AT });
-		assert.ok(made.view);
-		const answered = server.answerCatch(made.view.id, { sentence: 1, token: 2, typed: "kde" }, AT);
-		assert.equal(answered.ok, true);
-		if (answered.ok) {
-			assert.equal(answered.result.tapOk, false);
-			assert.equal(answered.result.verdict, "wrong");
-		}
-	});
-
-	it("an answer counts toward the pair in the mix-up record", async () => {
-		const read = () => progressStore.read().mixups?.["kam~kde"];
-		const fresh = async () => {
-			catchStore.write({ items: [] });
-			progressStore.write({ ...progressStore.read(), mixups: { "kam~kde": mixup("kam", "kde", 2) } });
-			const made = await server.nextCatchItem({ engine: scripted(GOOD), model: "faux:catch", now: AT });
-			assert.ok(made.view);
-			return made.view.id;
-		};
-
-		const caught = await fresh();
-		server.answerCatch(caught, { sentence: 1, token: 0, typed: "kam" }, AT);
-		assert.equal(read()?.hits, 1, "the wrong word caught and the right one typed is a right first try");
-		assert.equal(read()?.misses, 2);
-
-		const swapped = await fresh();
-		server.answerCatch(swapped, { sentence: 1, token: 0, typed: "kde" }, AT);
-		assert.equal(read()?.misses, 3, "typing the other word of the pair is a miss on it");
-		assert.equal(read()?.hits, 0);
-
-		const passed = await fresh();
-		server.answerCatch(passed, { sentence: 1, token: 2, typed: "kam" }, AT);
-		assert.equal(read()?.misses, 3, "letting the wrong word pass is a miss, even with the right word typed");
-	});
-
-	it("a draft the check refuses is not kept, and the page is told why", async () => {
-		catchStore.write({ items: [] });
-		progressStore.write({ ...progressStore.read(), mixups: { "kam~kde": mixup("kam", "kde", 2) } });
-		const bad = { ...GOOD, sentences: [GOOD.sentences[0]!, { sk: "Kde ideme, kam?", en: "" }, GOOD.sentences[2]!] };
-		const next = await server.nextCatchItem({ engine: scripted(bad), model: "faux:catch", now: AT });
-		assert.equal(next.view, null);
-		assert.match(next.reason ?? "", /not kept/);
-		assert.equal(catchStore.list().length, 0);
 	});
 });

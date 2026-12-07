@@ -1,14 +1,9 @@
 "use client";
-/**
- * Study sections on a prepared video's preview (E62): a model picks up to
- * three parts worth studying and the words in them; each word becomes a typed
- * gap in its real line (src/core/watch-sections.ts), drilled with the shared
- * GapDrill (retrieval first, graded cues, "I don't know" is a miss).
- */
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LoaderCircleIcon, RepeatIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CapLabel } from "@/components/ui/cap-label";
 import { QUIET, SECONDARY, SMALL } from "@/components/ui/learn-buttons";
 import { GapDrill, type GapOutcome } from "@/components/watch/gap-drill";
 import {
@@ -20,145 +15,179 @@ import {
 	type VideoRecord,
 } from "@/src/core";
 
-export function StudySections({ video, canFind }: { video: VideoRecord; canFind: boolean }) {
-	const [rec, setRec] = useState<SectionsRecord | null | undefined>(undefined);
+export interface StudySectionsState {
+	record: SectionsRecord | null | undefined;
+	busy: boolean;
+	error: string | null;
+	find: (force: boolean) => Promise<void>;
+}
+
+export function useStudySections(videoId: string, enabled: boolean): StudySectionsState {
+	const [record, setRecord] = useState<SectionsRecord | null | undefined>(undefined);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [drilling, setDrilling] = useState<number | null>(null);
 
 	useEffect(() => {
+		if (!enabled) {
+			setRecord(null);
+			return;
+		}
 		let live = true;
-		void fetch(`/api/watch/sections?id=${video.id}`)
-			.then((r) => (r.ok ? r.json() : { sections: null }))
-			.then((b: { sections: SectionsRecord | null }) => live && setRec(b.sections))
-			.catch(() => live && setRec(null));
+		setRecord(undefined);
+		setError(null);
+		void fetch(`/api/watch/sections?id=${encodeURIComponent(videoId)}`)
+			.then((response) => (response.ok ? response.json() : { sections: null }))
+			.then((body: { sections: SectionsRecord | null }) => {
+				if (live) setRecord(body.sections);
+			})
+			.catch(() => {
+				if (live) setRecord(null);
+			});
 		return () => {
 			live = false;
 		};
+	}, [videoId, enabled]);
+
+	const find = useCallback(
+		async (force: boolean) => {
+			setBusy(true);
+			setError(null);
+			try {
+				const response = await fetch("/api/watch/sections", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ action: "find", videoId, force }),
+				});
+				const body = (await response.json()) as { sections?: SectionsRecord; message?: string };
+				if (!response.ok || !body.sections) throw new Error(body.message ?? `HTTP ${response.status}`);
+				setRecord(body.sections);
+			} catch (errorValue) {
+				setError(errorValue instanceof Error ? errorValue.message : String(errorValue));
+			} finally {
+				setBusy(false);
+			}
+		},
+		[videoId],
+	);
+
+	return { record, busy, error, find };
+}
+
+export function StudySections({
+	video,
+	canFind,
+	state,
+}: {
+	video: VideoRecord;
+	canFind: boolean;
+	state: StudySectionsState;
+}) {
+	const [drilling, setDrilling] = useState<number | null>(null);
+	const record = state.record;
+
+	useEffect(() => {
+		setDrilling(null);
 	}, [video.id]);
 
-	const find = async (force: boolean) => {
-		setBusy(true);
-		setError(null);
-		try {
-			const res = await fetch("/api/watch/sections", {
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ action: "find", videoId: video.id, force }),
-			});
-			const body = (await res.json()) as { sections?: SectionsRecord; message?: string };
-			if (!res.ok || !body.sections) throw new Error(body.message ?? `HTTP ${res.status}`);
-			setRec(body.sections);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
-		} finally {
-			setBusy(false);
-		}
-	};
+	if (record === undefined) return null;
+	const activeSection = drilling !== null ? record?.sections[drilling] : undefined;
 
-	if (rec === undefined) return null;
-	const section = drilling !== null ? rec?.sections[drilling] : undefined;
 	return (
-		<section className="mt-10" data-testid="watch-sections">
-			<h2 className="font-ui text-lg font-[600] text-foreground">Study sections</h2>
-			{section && drilling !== null ? (
+		<section className="mt-7" data-testid="watch-sections">
+			<div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+				<h2 className="font-ui text-sm font-[600] text-foreground">Study sections</h2>
+				{record && (
+					<button
+						type="button"
+						disabled={state.busy || !canFind}
+						onClick={() => void state.find(true)}
+						className={cn(QUIET, SMALL, "-mr-2")}
+						data-testid="watch-sections-again"
+					>
+						{state.busy ? (
+							<LoaderCircleIcon className="size-3.5 animate-spin" />
+						) : (
+							<RepeatIcon className="size-3.5" strokeWidth={1.6} />
+						)}
+						<CapLabel>Refresh</CapLabel>
+					</button>
+				)}
+			</div>
+			{activeSection && drilling !== null ? (
 				<SectionDrill
 					key={drilling}
 					video={video}
-					section={section}
+					section={activeSection}
 					index={drilling}
 					onBack={() => setDrilling(null)}
 				/>
-			) : (
+			) : record ? (
 				<>
-					<p className="mt-1 font-prose text-sm text-muted-foreground">
-						{rec
-							? "The parts worth studying, picked by a model. Each word is a gap in the line you heard: type it."
-							: "A model reads the lines and picks up to three parts worth studying, and the words in them. You then fill those words into the real lines. One cheap request, kept for this video."}
-					</p>
-					{rec && (
-						<ol className="mt-4 flex flex-col gap-2" data-testid="watch-sections-list">
-							{rec.sections.map((s, i) => (
-								<li
-									key={`${s.from}-${s.to}`}
-									className="q-card flex items-center gap-4 px-4 py-3.5"
-									data-testid="watch-section"
-								>
-									<span className="min-w-0 flex-1">
-										<span className="block font-ui text-[15px] font-[600] text-foreground">{s.title}</span>
-										{s.why && <span className="mt-0.5 block font-prose text-sm text-ink-2">{s.why}</span>}
-										<span className="mt-1 block font-prose text-[13px] text-ink-3">
-											{span(video, s)} · lines {s.from + 1} to {s.to + 1} ·{" "}
-											{s.focus.length === 1 ? "1 word" : `${s.focus.length} words`}
-										</span>
+					<ol
+						className="mt-2.5 divide-y divide-border/60 overflow-hidden rounded-xl border bg-card"
+						data-testid="watch-sections-list"
+					>
+						{record.sections.map((section, index) => (
+							<li
+								key={`${section.from}-${section.to}`}
+								className="flex items-center gap-4 px-4 py-3"
+								data-testid="watch-section"
+							>
+								<span className="min-w-0 flex-1">
+									<span className="block font-ui text-[15px] font-[600] text-foreground">{section.title}</span>
+									{section.why && <span className="mt-0.5 block font-prose text-sm text-ink-2">{section.why}</span>}
+									<span className="mt-0.5 block font-prose text-xs text-ink-3">
+										{span(video, section)} · {section.focus.length === 1 ? "1 word" : `${section.focus.length} words`}
 									</span>
-									<button
-										type="button"
-										onClick={() => setDrilling(i)}
-										className={cn(SECONDARY, "h-9 shrink-0")}
-										data-testid="watch-section-practice"
-									>
-										Practice
-									</button>
-								</li>
-							))}
-						</ol>
-					)}
-					<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-						{rec ? (
-							<button
-								type="button"
-								disabled={busy || !canFind}
-								onClick={() => void find(true)}
-								className={cn(QUIET, SMALL)}
-								data-testid="watch-sections-again"
-							>
-								{busy ? (
-									<LoaderCircleIcon className="size-4 animate-spin" />
-								) : (
-									<RepeatIcon className="size-4" strokeWidth={1.6} />
-								)}
-								Find new sections
-							</button>
-						) : (
-							<button
-								type="button"
-								disabled={busy || !canFind}
-								onClick={() => void find(false)}
-								className={cn(SECONDARY, "h-10")}
-								data-testid="watch-sections-find"
-							>
-								{busy && <LoaderCircleIcon className="size-4 animate-spin" />}
-								{busy ? "Reading the lines…" : "Find sections"}
-							</button>
-						)}
-						{!canFind && (
-							<span className="font-prose text-sm text-muted-foreground">
-								Needs an AI model: pick one in Settings → AI models.
-							</span>
-						)}
-						{rec && rec.linesShown < video.segments.length && (
-							<span className="font-prose text-sm text-muted-foreground">
-								The model saw the first {rec.linesShown} of {video.segments.length} lines.
-							</span>
-						)}
-					</div>
-					{error && (
-						<p className="mt-2 font-prose text-sm text-miss" role="alert">
-							{error}
+								</span>
+								<button
+									type="button"
+									onClick={() => setDrilling(index)}
+									className={cn(SECONDARY, SMALL, "shrink-0")}
+									data-testid="watch-section-practice"
+								>
+									Practice
+								</button>
+							</li>
+						))}
+					</ol>
+					{record.linesShown < video.segments.length && (
+						<p className="mt-2 font-prose text-xs text-ink-3">
+							Based on the first {record.linesShown} of {video.segments.length} lines.
 						</p>
 					)}
 				</>
+			) : (
+				<div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3.5">
+					<p className="min-w-0 flex-1 font-prose text-sm text-muted-foreground">
+						Pick up to three hard stretches to drill by typing each missing word.
+					</p>
+					<button
+						type="button"
+						disabled={state.busy || !canFind}
+						onClick={() => void state.find(false)}
+						className={cn(SECONDARY, SMALL, "shrink-0")}
+						data-testid="watch-sections-find"
+					>
+						{state.busy && <LoaderCircleIcon className="size-3.5 animate-spin" />}
+						<CapLabel>{state.busy ? "Finding…" : "Find sections"}</CapLabel>
+					</button>
+				</div>
+			)}
+			{state.error && (
+				<p className="mt-2 font-prose text-sm text-miss" role="alert">
+					{state.error}
+				</p>
 			)}
 		</section>
 	);
 }
 
-function span(video: VideoRecord, s: StudySection): string {
-	const at = (i: number) => video.segments.find((x) => x.i === i);
-	const a = at(s.from);
-	const b = at(s.to);
-	return a && b ? `${formatClock(a.start)} to ${formatClock(b.end)}` : "";
+function span(video: VideoRecord, section: StudySection): string {
+	const findLine = (index: number) => video.segments.find((segment) => segment.i === index);
+	const startLine = findLine(section.from);
+	const endLine = findLine(section.to);
+	return startLine && endLine ? `${formatClock(startLine.start)}–${formatClock(endLine.end)}` : "";
 }
 
 function SectionDrill({
@@ -174,7 +203,7 @@ function SectionDrill({
 }) {
 	const reps = useMemo(() => sectionReps(video, section), [video, section]);
 	const save = async (results: GapResult[], activeMs: number): Promise<GapOutcome> => {
-		const res = await fetch("/api/watch/sections", {
+		const response = await fetch("/api/watch/sections", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
@@ -186,8 +215,8 @@ function SectionDrill({
 				tz: new Date().getTimezoneOffset(),
 			}),
 		});
-		const body = (await res.json()) as GapOutcome & { message?: string };
-		if (!res.ok) throw new Error(body.message ?? `HTTP ${res.status}`);
+		const body = (await response.json()) as GapOutcome & { message?: string };
+		if (!response.ok) throw new Error(body.message ?? `HTTP ${response.status}`);
 		return body;
 	};
 	return (

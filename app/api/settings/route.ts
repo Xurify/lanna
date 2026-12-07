@@ -14,10 +14,11 @@
  * (core/settings-resolution.ts resolveSettings — browser-safe).
  */
 
-import { settingsStore } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { settingsStore } from "@/src/server/route-stores";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json({ settings: settingsStore.readSettings() });
-}
+});

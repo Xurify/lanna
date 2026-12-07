@@ -18,11 +18,27 @@ import {
 import { readAccess, resolveDevice } from "./src/server/remote-access-store.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const CROSS_SITE_MESSAGE = "Another website tried to change Lanna. Only Lanna's own pages can do that.";
+
+/**
+ * Browsers send Sec-Fetch-Site on every request (Fetch Metadata), and a page on
+ * another port of this computer counts as same-site, not same-origin. A request
+ * without the header comes from a script or the desktop shell, not a web page.
+ */
+function crossSiteWrite(request: NextRequest): boolean {
+	if (SAFE_METHODS.has(request.method)) return false;
+	const site = request.headers.get("sec-fetch-site");
+	return site !== null && site !== "same-origin" && site !== "none";
+}
 
 /** Every page and API request (E21). Remote access off: the rules Lanna always had, plus refusals for proxied requests and non-loopback hosts. Remote access on: this computer's own requests get the same answer as with it off; a request that came through the proxy needs a paired device, and everything else goes to /pair. Static assets are skipped by the matcher. Applies to SSE and the spending and settings routes too. No public callback or worker bypass: internal jobs call server functions, and any legitimate self-HTTP request must carry the private capability. */
 export async function proxy(request: NextRequest) {
 	const { pathname, search } = request.nextUrl;
 	const headers = request.headers;
+	if (pathname.startsWith("/api/") && crossSiteWrite(request)) {
+		return NextResponse.json({ error: "cross_site", message: CROSS_SITE_MESSAGE }, { status: 403, headers: NO_STORE });
+	}
 	const access = readAccess();
 	const token = access.enabled ? readCookie(headers, DEVICE_COOKIE) : null;
 	const device = token ? await resolveDevice(token) : null;

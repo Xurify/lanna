@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HeadphonesIcon, MonitorPlayIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { isSpotifyId } from "@/src/core";
+import { isDownloadedMediaId, isSpotifyId } from "@/src/core";
 
 /** YouTube's sizes of a thumbnail, best first. `maxresdefault` is 1280×720 and
  *  only exists for videos uploaded in HD; `sddefault` (640×480) and
@@ -22,15 +22,16 @@ const STAND_IN_WIDTH = 120;
  *  none at all. */
 export function Poster({ id, watched = false, className }: { id: string; watched?: boolean; className?: string }) {
 	const spotify = isSpotifyId(id);
+	const downloaded = isDownloadedMediaId(id);
 	const [at, setAt] = useState({ id, size: 0, loaded: false });
 	// The same card showing another video starts from the best size again.
 	const size = at.id === id ? at.size : 0;
 	const loaded = at.id === id && at.loaded;
-	const maxSteps = spotify ? 1 : SIZES.length;
+	const maxSteps = downloaded ? 1 : SIZES.length;
 	const next = () => setAt({ id, size: size + 1, loaded: false });
 	const img = useRef<HTMLImageElement>(null);
 	const settle = (el: HTMLImageElement) =>
-		el.naturalWidth === 0 || (!spotify && el.naturalWidth <= STAND_IN_WIDTH)
+		el.naturalWidth === 0 || (!downloaded && el.naturalWidth <= STAND_IN_WIDTH)
 			? next()
 			: setAt({ id, size, loaded: true });
 	// A picture that finished (or failed) before the page was interactive fired its events to nobody.
@@ -38,7 +39,12 @@ export function Poster({ id, watched = false, className }: { id: string; watched
 		if (img.current?.complete && !loaded) settle(img.current);
 	}, [id, size]);
 	return (
-		<span className={cn("relative block aspect-video w-full overflow-hidden bg-well-2", className)}>
+		<span
+			className={cn(
+				"relative block aspect-video w-full overflow-hidden bg-well-2 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_oklch(0_0_0/0.1)] dark:after:shadow-[inset_0_0_0_1px_oklch(1_0_0/0.1)]",
+				className,
+			)}
+		>
 			{size >= maxSteps ? (
 				<span
 					className={cn(
@@ -59,7 +65,7 @@ export function Poster({ id, watched = false, className }: { id: string; watched
 					ref={img}
 					key={`${id}-${size}`}
 					src={
-						spotify
+						downloaded
 							? `/api/watch/audio?id=${encodeURIComponent(id)}&cover=1`
 							: `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${SIZES[size]}.jpg`
 					}

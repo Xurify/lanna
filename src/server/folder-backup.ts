@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
+import { isWithinDir } from "../core/path-safety.ts";
 import { localFiles, type Bucket } from "./cloud-backup.ts";
 
 const NO_FOLDER = "No folder chosen yet. Choose one above first.";
@@ -31,8 +32,7 @@ export function resolveFolder(raw: string): string {
 }
 
 function holds(parent: string, child: string): boolean {
-	const relative = path.relative(parent, child);
-	return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+	return isWithinDir(parent, child);
 }
 
 /** The folder the copy goes to, made if it is new. Throws FolderUnusable when the path cannot take a copy. */

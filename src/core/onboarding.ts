@@ -484,6 +484,16 @@ export function explanationLanguages(goal: Pick<LearnerGoal, "explainIn"> | null
 	return list.length ? [...new Set(list)].slice(0, MAX_EXPLAIN) : ["en"];
 }
 
+/** The language a video's lines are translated into: the chosen one while the learner still knows it and is not
+ *  studying it, otherwise English. */
+export function translationLanguage(
+	goal: Pick<LearnerGoal, "translateInto" | "languages" | "firstLanguage" | "bridges"> | null | undefined,
+	studying: string,
+): Lang {
+	const pick = goal?.translateInto;
+	return isLang(pick) && pick !== studying && (pick === "en" || knownLanguages(goal).includes(pick)) ? pick : "en";
+}
+
 /** How much of the target language the learner brings. */
 export function priorsFor(target: string): Array<{ id: Prior; title: string; line: string }> {
 	return [
@@ -518,6 +528,8 @@ export interface LearnerGoal {
 	otherLanguages?: string[];
 	/** Languages the tutor explains in, up to MAX_EXPLAIN; the first leads. A single string is read as a list of one. */
 	explainIn?: Lang[] | Lang;
+	/** The language videos are translated into. Absent = English; read through `translationLanguage()`. */
+	translateInto?: Lang;
 	/** @deprecated Legacy; read through `knownLanguages()`. */
 	firstLanguage?: string;
 	/** @deprecated See `firstLanguage`. */
@@ -549,6 +561,7 @@ export const LEARNER_FIELDS = [
 	"languageLevels",
 	"otherLanguages",
 	"explainIn",
+	"translateInto",
 	"firstLanguage",
 	"bridges",
 	"showParallels",

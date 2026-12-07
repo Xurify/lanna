@@ -1396,6 +1396,11 @@ export function shortGloss(en: string): string {
 		.trim();
 }
 
+export function conciseGloss(english: string): string {
+	const firstSense = shortGloss(english);
+	return shownSense(firstSense) || firstSense;
+}
+
 const glossWords = (sense: string) =>
 	withoutNotes(sense)
 		.toLowerCase()
