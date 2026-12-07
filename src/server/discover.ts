@@ -55,9 +55,10 @@ import {
 	accountFromSwitcher,
 	type YouTubeAccount,
 } from "../core/discover.ts";
+import { emit } from "../core/events.ts";
 import { tokenize, type StoryUsage } from "../core/reading.ts";
 import { TtlMemo } from "../core/ttl-memo.ts";
-import { MAX_SEGMENTS, MAX_VIDEO_SEC, segmentCues, videoCoverage, videoExpected, videoUrl } from "../core/watch.ts";
+import { MAX_SEGMENTS, MAX_VIDEO_SEC, segmentCues, videoUrl } from "../core/watch.ts";
 import { discoverStore, type YouTubeSignals } from "../store/discover.ts";
 import { knownWordStore } from "../store/known-words.ts";
 import { videoStore } from "../store/videos.ts";
@@ -68,7 +69,7 @@ import {
 	extractJsonAfter,
 	fetchTrack,
 	fetchVideoMeta,
-	glossSegments,
+	measurePlainLines,
 	pickTrack,
 	prepareStage,
 	prepareVideo,
@@ -368,14 +369,24 @@ async function channelAvatar(channelId: string, signal?: AbortSignal): Promise<s
 	}
 }
 
-/** Channels worth saving: not saved, not turned down. */
+function suggestionsFrom(
+	scans: readonly ScannedVideo[],
+	creators: readonly Creator[],
+	dismissedChannels: ReadonlySet<string>,
+	subscriptions?: readonly FoundChannel[],
+): CreatorSuggestion[] {
+	const skip = new Set<string>(dismissedChannels);
+	for (const creator of creators) skip.add(creator.id);
+	return suggestCreators(scans, skip, subscriptions).slice(0, SUGGESTIONS_SHOWN);
+}
+
 function suggestions(): CreatorSuggestion[] {
-	const skip = new Set([...discoverStore.creators().creators.map((c) => c.id), ...discoverStore.dismissedChannels()]);
-	return suggestCreators(
-		Object.values(discoverStore.scans()),
-		skip,
+	return suggestionsFrom(
+		Object.values(discoverStore.scansSnapshot()),
+		discoverStore.creators().creators,
+		discoverStore.dismissedChannels(),
 		discoverStore.youtube().subscriptions?.channels,
-	).slice(0, SUGGESTIONS_SHOWN);
+	);
 }
 
 function rememberAvatars(found: Record<string, string>): void {
@@ -416,7 +427,10 @@ async function fillAvatarsNow(signal?: AbortSignal): Promise<void> {
 		},
 		signal,
 	);
-	if (Object.keys(found).length) rememberAvatars(found);
+	if (Object.keys(found).length) {
+		rememberAvatars(found);
+		emit("activity-changed", {});
+	}
 }
 
 export function listCreators(): Creator[] {
@@ -521,27 +535,12 @@ function languageShare(text: string, lexicon: Lexicon | null): { share: number; 
 	return { share: Math.round((hits / words.length) * 100) / 100, words: words.length };
 }
 
-/** The known-word share of a video's caption lines, measured locally. */
 function measureLines(
 	lines: readonly string[],
 	lexicon: Lexicon | null,
-	k: KnownWords,
+	known: KnownWords,
 ): { coverage: number; expected: number; wordCount: number; unknownCount: number } {
-	const segments = glossSegments(
-		lines.map((sk, i) => ({ start: i, end: i + 1, sk })),
-		[],
-		lexicon,
-		k,
-	);
-	const words = segments.flatMap((s) => s.tokens.filter((t) => t.word));
-	const tag = activeLanguage().tag;
-	return {
-		coverage: Math.round(videoCoverage(segments) * 1000) / 1000,
-		expected: Math.round(videoExpected(segments) * 1000) / 1000,
-		wordCount: words.length,
-		unknownCount: new Set(words.filter((t) => t.fresh || t.assumed).map((t) => t.slug ?? t.text.toLocaleLowerCase(tag)))
-			.size,
-	};
+	return measurePlainLines(lines, lexicon, known);
 }
 
 /** Check one video for the offer: its tracks, whether it is spoken in the
@@ -846,6 +845,11 @@ export function refreshDiscover(
 	const abort = new AbortController();
 	const profile = activeProfile();
 	listings().forget();
+	const notifyDiscover = () => emit("activity-changed", {});
+	const setStep = (step: string) => {
+		s.step = step;
+		notifyDiscover();
+	};
 	Object.assign(s, {
 		running: true,
 		step: "Reading your creators' newest videos",
@@ -854,6 +858,7 @@ export function refreshDiscover(
 		error: undefined,
 		abort,
 	});
+	notifyDiscover();
 	const job = (async () => {
 		const signal = abort.signal;
 		const now = opts.now ?? new Date();
@@ -898,7 +903,7 @@ export function refreshDiscover(
 		const saved = new Set(f.creators.map((c) => c.id));
 		const subs = (yt.subscriptions?.channels ?? []).filter((c) => !saved.has(c.id)).slice(0, MAX_SUBSCRIPTIONS);
 		if (subs.length) {
-			s.step = "Reading the channels you subscribe to";
+			setStep("Reading the channels you subscribe to");
 			await pool(
 				subs,
 				6,
@@ -915,7 +920,7 @@ export function refreshDiscover(
 
 		try {
 			const queries = await interestSearches({ now, engine: opts.engine, model: opts.model });
-			if (queries.length) s.step = "Searching YouTube for your interests";
+			if (queries.length) setStep("Searching YouTube for your interests");
 			await pool(
 				queries,
 				3,
@@ -929,8 +934,9 @@ export function refreshDiscover(
 		}
 
 		const todo = [...queue.values()].slice(0, MAX_SCANS);
-		s.step = "Checking the videos";
 		s.total = todo.length;
+		setStep("Checking the videos");
+		let lastProgressEmit = Date.now();
 		await pool(
 			todo,
 			4,
@@ -938,17 +944,21 @@ export function refreshDiscover(
 				try {
 					const prev = scans[q.found.id];
 					const next = await scanVideo(q.found, [...q.sources], { lexicon, k, now, query: q.query, signal });
-					// Still no captions: the wait is counted from the first check.
 					scans[q.found.id] =
 						prev?.skip === "no-captions" && next.skip === "no-captions" ? { ...next, scannedAt: prev.scannedAt } : next;
 				} finally {
 					s.done++;
+					const nowMs = Date.now();
+					if (s.done === s.total || nowMs - lastProgressEmit >= 750) {
+						lastProgressEmit = nowMs;
+						notifyDiscover();
+					}
 				}
 			},
 			signal,
 		);
 
-		s.step = "Measuring what you know of each";
+		setStep("Measuring what you know of each");
 		const tooOld = now.getTime() - REMEASURE_AFTER_MS;
 		// A pick measured before the learner marked words as known (E71) is measured again.
 		const marked = knownWordStore.updatedAt();
@@ -989,6 +999,7 @@ export function refreshDiscover(
 				abort: undefined,
 				finishedAt: new Date().toISOString(),
 			});
+			notifyDiscover();
 		});
 }
 
@@ -1004,15 +1015,14 @@ export function refreshIfStale(now = new Date()): void {
 
 // ─── The offer ──────────────────────────────────────────────────────────────
 
-/** Videos already in the library or dismissed are not offered. */
-function excluded(): Set<string> {
-	const out = discoverStore.dismissed();
-	for (const v of videoStore.list()) out.add(v.id);
+function excluded(dismissed: ReadonlySet<string> = discoverStore.dismissed()): Set<string> {
+	const out = new Set<string>(dismissed);
+	for (const video of videoStore.listSnapshot().entries) out.add(video.id);
 	return out;
 }
 
 export function picks(now = new Date()): PickedVideo[] {
-	return rankPicks(Object.values(discoverStore.scans()), { exclude: excluded(), now });
+	return rankPicks(Object.values(discoverStore.scansSnapshot()), { exclude: excluded(), now });
 }
 
 /** When no video waits and a model is set, prepare the best pick in the
@@ -1039,31 +1049,63 @@ export function dismissPick(id: string): void {
 }
 
 export function discoverState(now = new Date()): DiscoverStateView {
-	const f = discoverStore.creators();
+	const creatorsFile = discoverStore.creators();
 	const yt = discoverStore.youtube();
-	const scans = Object.values(discoverStore.scans());
-	const all = picks(now);
-	const pics = discoverStore.avatars();
+	const scans = Object.values(discoverStore.scansSnapshot());
 	const dismissed = discoverStore.dismissed();
+	const dismissedChannels = discoverStore.dismissedChannels();
+	const all = rankPicks(scans, { exclude: excluded(dismissed), now });
+	const pics = discoverStore.avatars();
 	const picture = (id: string) => (pics[id] ? { avatar: pics[id] } : {});
-	const withPicture = (p: PickedVideo): PickedVideo =>
-		p.channelId && pics[p.channelId] ? { ...p, avatar: pics[p.channelId]! } : p;
+	const withPicture = (pick: PickedVideo): PickedVideo =>
+		pick.channelId && pics[pick.channelId] ? { ...pick, avatar: pics[pick.channelId]! } : pick;
+
+	const picksByChannel = new Map<string, { count: number; videos: PickedVideo[] }>();
+	for (const pick of all) {
+		if (!pick.channelId) continue;
+		let bucket = picksByChannel.get(pick.channelId);
+		if (!bucket) {
+			bucket = { count: 0, videos: [] };
+			picksByChannel.set(pick.channelId, bucket);
+		}
+		bucket.count += 1;
+		if (bucket.videos.length < CREATOR_VIDEOS) bucket.videos.push(withPicture(pick));
+	}
+
+	const statsByChannel = new Map<string, { tooLong: number; awaitingCaptions: number }>();
+	for (const scan of scans) {
+		if (!scan.channelId) continue;
+		const isTooLong = scan.skip === "too-long" && !dismissed.has(scan.id);
+		const isAwaiting = awaitingCaptions(scan, now);
+		if (!isTooLong && !isAwaiting) continue;
+		let bucket = statsByChannel.get(scan.channelId);
+		if (!bucket) {
+			bucket = { tooLong: 0, awaitingCaptions: 0 };
+			statsByChannel.set(scan.channelId, bucket);
+		}
+		if (isTooLong) bucket.tooLong += 1;
+		if (isAwaiting) bucket.awaitingCaptions += 1;
+	}
+
 	return {
-		creators: f.creators.map((c) => ({
-			...c,
-			picks: all.filter((p) => p.channelId === c.id).length,
-			videos: all
-				.filter((p) => p.channelId === c.id)
-				.slice(0, CREATOR_VIDEOS)
-				.map(withPicture),
-			tooLong: scans.filter((v) => v.channelId === c.id && v.skip === "too-long" && !dismissed.has(v.id)).length,
-			awaitingCaptions: scans.filter((v) => v.channelId === c.id && awaitingCaptions(v, now)).length,
-			...picture(c.id),
-		})),
+		creators: creatorsFile.creators.map((creator) => {
+			const pickBucket = picksByChannel.get(creator.id);
+			const statBucket = statsByChannel.get(creator.id);
+			return {
+				...creator,
+				picks: pickBucket?.count ?? 0,
+				videos: pickBucket?.videos ?? [],
+				tooLong: statBucket?.tooLong ?? 0,
+				awaitingCaptions: statBucket?.awaitingCaptions ?? 0,
+				...picture(creator.id),
+			};
+		}),
 		picks: all.slice(0, 40).map(withPicture),
-		suggestions: suggestions().map((s) => ({ ...s, ...picture(s.id) })),
-		keepReady: f.keepReady,
-		...(f.refreshedAt ? { refreshedAt: f.refreshedAt } : {}),
+		suggestions: suggestionsFrom(scans, creatorsFile.creators, dismissedChannels, yt.subscriptions?.channels).map(
+			(suggestion) => ({ ...suggestion, ...picture(suggestion.id) }),
+		),
+		keepReady: creatorsFile.keepReady,
+		...(creatorsFile.refreshedAt ? { refreshedAt: creatorsFile.refreshedAt } : {}),
 		refresh: refreshStatus(),
 		youtube: {
 			...(yt.history ? { history: { at: yt.history.at, via: yt.history.via, count: yt.history.videos.length } } : {}),
