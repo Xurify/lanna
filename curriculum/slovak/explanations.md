@@ -17,7 +17,7 @@ The location preposition predicts the other two directions: `say: v Bratislave` 
 
 ## do-na-direction
 Topic: Choosing do vs. na when going somewhere (idem do školy vs. idem na poštu) and the kde/kam/odkiaľ pattern.
-Asked: do školy, na poštu, do or na, na or do, do and na, idem do, idem na, going to, kam, where to
+Asked: do školy, na poštu, do or na, na or do, do and na, idem do, idem na, going to, kam, where to, u lekára, k lekárovi, od lekára, u or k, k or u
 Checked: valency-and-prepositions §4, aspect-and-motion §5, grammar-core
 
 Where you go mirrors where you are:
@@ -51,7 +51,7 @@ So it is `v parku` because `park` ends in **k**, and `v dome` because `dom` ends
 
 ## animate-accusative
 Topic: Why masculine animate nouns take -a or -u in the accusative singular while inanimates and plural animals keep the nominative (vidím brata vs. vidím stôl).
-Asked: accusative, vidím brata, vidím stôl, brata, kávu, knihu, animate, inanimate, object form
+Asked: accusative, vidím brata, vidím stôl, brata, kávu, knihu, animate, inanimate, object form, vidím študentov, vidím stoly
 Checked: nouns §2, nouns §3, nouns §4, nouns §5
 
 The accusative is the direct object (`say: Vidím…` = "I see…", `say: Mám…` = "I have…", `say: Kupujem…` = "I'm buying…"):
@@ -131,7 +131,7 @@ Other genders: masculine animates take **-a** (`say: brata` = "of a brother", `s
 
 ## numbers-and-nouns
 Topic: Noun case after numbers: 1, 2–4 (nominative plural) vs. 5+ and compounds like 22 (genitive plural) (tri hodiny vs. päť hodín).
-Asked: tri hodiny, päť hodín, hodín, after numbers, after a number, dvadsaťdva, rokov, roky
+Asked: tri hodiny, päť hodín, hodín, after numbers, after a number, dvadsaťdva, rokov, roky, prišlo päť, prišli päť, päť študentov
 Checked: adjectives-pronouns-numerals §5
 
 In subject and direct-object phrases (nominative or accusative), the number decides the case of the noun (other cases follow the preposition or verb as usual, e.g. `s dvoma hodinami`):
@@ -148,7 +148,7 @@ So `tri hodiny` uses the nominative plural (unlike Russian, which uses the genit
 
 ## two-dva-dve-dvaja
 Topic: Choosing dva, dve, dvaja (and tri/traja, štyri/štyria, dvoje/troje) by noun type and plural-only nouns.
-Asked: dvaja, traja, štyria, dvoje, troje, dva or dve, dve or dva, dva and dve, dva psy, dva stoly, dve ženy
+Asked: dvaja, traja, štyria, dvoje, troje, dva or dve, dve or dva, dva and dve, dva psy, dva stoly, dve ženy, two doors, pairs of, dvere, nohavice, okuliare
 Checked: adjectives-pronouns-numerals §5
 
 Slovak uses `say: dva` = "two (non-personal masculine)", `say: dve` = "two (feminine/neuter)", and `say: dvaja` = "two (male persons)" for countable nouns, plus collective `say: dvoje` = "two (plural-only)" for nouns with no singular:
@@ -187,7 +187,7 @@ The law has systematic exceptions (such as loanwords and the 3rd person plural v
 
 ## clitic-order
 Topic: Second-position placement and fixed order inside the clitic cluster (auxiliary or by → reflexive → dative → accusative; Páči sa mi to.).
-Asked: clitic, clitics, second position, second in, word order, páči sa mi, sa mi, mi sa, sa come before, before mi
+Asked: clitic, clitics, second position, second in, word order, páči sa mi, sa mi, mi sa, sa come before, before mi, little words, short words, som at the start, si si
 Checked: syntax-and-style, grammar-core, adjectives-pronouns-numerals §2
 
 Short unstressed words (past auxiliaries `som`, `si`, `sme`, `ste`; `by`; reflexives `sa`, `si`; and short pronouns `mi`, `ti`, `mu`, `ma`, `ťa`, `ho`) stand in second position in their clause, right after its first stressed unit — whether that unit is one word (`say: Včera som mu to povedal.` = "Yesterday I told him that.") or a multi-word phrase (`say: Tá kniha sa mi páči.` = "I like that book.").
@@ -215,7 +215,7 @@ Several single-consonant or short prepositions add **-o** or **-u** before match
 
 ## aspect
 Topic: Imperfective vs. perfective aspect in present, past, and future (robiť/urobiť, čítal/prečítal, budem robiť vs. napíšem).
-Asked: aspect, perfective, imperfective, robiť, urobiť, kúpim, kupujem, vezmem, beriem, budem napísať, budem urobiť, budem
+Asked: aspect, perfective, imperfective, robiť, urobiť, kúpim, kupujem, vezmem, beriem, budem napísať, budem urobiť, budem, prečítal, čítal si, za dve hodiny
 Checked: aspect-and-motion §1, aspect-and-motion §2, verb-forms §3
 
 Most Slovak verbs come in an aspect pair: imperfective (`say: robiť` = "to do (ongoing)", `say: písať` = "to write", `say: čítať` = "to read", `say: kupovať` = "to buy", `say: brať` = "to take") and perfective (`say: urobiť` = "to do (get done)", `say: napísať` = "to write (one finished act)", `say: prečítať` = "to read through", `say: kúpiť` = "to buy (one act)", `say: vziať` = "to take (one act)").
@@ -227,7 +227,7 @@ For the **future**, a perfective verb's present-tense endings already express th
 
 ## motion-verbs
 Topic: Determinate vs. indeterminate motion verbs and their future tense (ísť/idem/pôjdem vs. chodiť/chodím/budem chodiť).
-Asked: ísť, chodiť, idem, chodím, pôjdem, budem ísť, motion verb, motion verbs
+Asked: ísť, chodiť, idem, chodím, pôjdem, budem ísť, motion verb, motion verbs, will go, i will go, chodím do, pešo
 Checked: aspect-and-motion §5, verb-forms §3
 
 `ísť` and `chodiť` are both imperfective, but they divide motion by direction and habit: `say: ísť` = "to go (one trip)" (`idem`) is a single trip in one direction, now or at a specific time, while `say: chodiť` = "to go regularly / walk" (`chodím`) is a habit, repeated round trips, or the ability to walk.
@@ -327,7 +327,7 @@ In `keby` ("if") and `aby` ("so that, in order to"), `by` is already built into 
 
 ## imperative
 Topic: Forming the imperative from the 3rd-person plural stem (píšu → píš, píšte) and aspect in positive commands, prohibitions, and warnings.
-Asked: imperative, command, píš, píšte, píšme, make the imperative, order someone
+Asked: imperative, command, píš, píšte, píšme, make the imperative, order someone, nezavri, nezatváraj, nezabudni, prohibition, don't close, tell someone not to
 Checked: verb-forms §5, aspect-and-motion §3
 
 To build the 2nd-person singular imperative, start from the 3rd-person plural present tense and drop its ending:
@@ -457,7 +457,7 @@ Only a small closed set of older vocative forms survives, either polite service 
 
 ## instrumental-means
 Topic: Using the instrumental case for means/transport without a preposition (vlakom, kartou), company with s/so, roles, and place prepositions.
-Asked: instrumental, vlakom, autobusom, autom, kartou, by train, by car, by bus, s priateľom
+Asked: instrumental, vlakom, autobusom, autom, kartou, by train, by car, by bus, s priateľom, by tram, by bike, transport, travelling by, traveling by
 Checked: valency-and-prepositions §1, valency-and-prepositions §4, aspect-and-motion §5
 
 The instrumental case names the means, company, role, or static position behind/under/between:
@@ -471,7 +471,7 @@ Singular instrumental endings are **-om** for masculine and neuter nouns (`vlako
 
 ## prepositions-and-cases
 Topic: Which grammatical cases common Slovak prepositions require (genitive, dative, accusative, locative, instrumental).
-Asked: preposition, prepositions, which case, what case, after v, after na, after do, after s, after bez, after z
+Asked: preposition, prepositions, which case, what case, after v, after na, after do, after s, after bez, after z, pred domom, pred dom, stojí pred, position or movement
 Checked: grammar-core, valency-and-prepositions §4
 
 Each Slovak preposition comes with its case — or a specific case per meaning — so learn them together:
@@ -485,3 +485,166 @@ Each Slovak preposition comes with its case — or a specific case per meaning �
 | Instrumental | `s/so`; `pred, za, nad, pod, medzi` (location) | `s priateľmi`, `pred domom` |
 
 `na` splits between location (locative: `na stole`, `na pošte`) and direction/purpose (accusative: `say: na stôl` = "onto the table", `na poštu`), whereas for "into" `v` + locative (`v škole`) pairs with `do` + genitive (`do školy`). Similarly, `pred`, `za`, `nad`, `pod`, and `medzi` take the instrumental for where something is and the accusative for movement into that position.
+
+## feminine-soft-nouns
+Topic: Telling the gender of a noun that ends in a consonant (deň masculine, jeseň feminine) and the two feminine soft types, dlaň (genitive -e) and kosť (genitive -i).
+Asked: kosť, kosti, dlaň, dlane, jeseň, deň is masculine, masculine or feminine, feminine or masculine, tell the gender, tell from the word, gender from the ending
+Checked: nouns §1, nouns §4
+
+The final consonant does not tell you the gender: `say: stôl` = "table" and `say: deň` = "day" are masculine, while `say: kosť` = "bone", `say: dlaň` = "palm" and `say: jeseň` = "autumn" are feminine. When you are unsure, check the genitive singular in a dictionary: `say: kosť, kosti` = "bone, of the bone" is feminine, but `say: hosť, hosťa` = "guest, of the guest" is masculine.
+
+Feminine nouns ending in a soft consonant split into two types by the genitive singular, and each word's type is learned with the word:
+
+| Type | Genitive singular | Words |
+| --- | --- | --- |
+| `dlaň` | **-e** | `say: dlane` = "of the palm", `say: lekáreň, lekárne` = "pharmacy, of the pharmacy", `say: kaviareň, kaviarne` = "café, of the café", `say: pieseň, piesne` = "song, of the song", `say: jeseň, jesene` = "autumn, of autumn", `say: posteľ, postele` = "bed, of the bed" |
+| `kosť` | **-i** | `say: kosti` = "of the bone", every noun in **-osť** (`say: radosť, radosti` = "joy, of joy"), plus `say: vec, veci` = "thing, of the thing", `say: noc, noci` = "night, of the night", `say: soľ, soli` = "salt, of salt" |
+
+So `kosti` and `dlane` differ because `kosť` and `dlaň` belong to different types, not because of the final consonant. In the instrumental singular both take **-ou**: `say: dlaňou` = "with the palm", `say: kosťou` = "with the bone".
+
+## days-months-seasons
+Topic: Time expressions with v + accusative for days (v pondelok), v + locative for months (v januári), and the fixed season forms na jar, v lete, na jeseň, v zime.
+Asked: v pondelok, v januári, na jar, na jeseň, v lete, v zime, vo štvrtok, v stredu, v sobotu, v nedeľu, days of the week, months, seasons, which day, in january, on monday
+Checked: nouns §3, communication-and-vocabulary
+
+The same `v` takes a different case depending on the kind of time word:
+
+| Time word | Pattern | Examples |
+| --- | --- | --- |
+| days of the week | `v` + accusative | `say: v pondelok` = "on Monday", `say: v utorok` = "on Tuesday", `say: v stredu` = "on Wednesday", `say: vo štvrtok` = "on Thursday", `say: v piatok` = "on Friday", `say: v sobotu` = "on Saturday", `say: v nedeľu` = "on Sunday" |
+| months | `v` + locative | `say: v januári` = "in January", `say: vo februári` = "in February", `say: v marci` = "in March", `say: v máji` = "in May", `say: v septembri` = "in September" |
+| seasons | fixed forms | `say: na jar` = "in spring", `say: v lete` = "in summer", `say: na jeseň` = "in autumn", `say: v zime` = "in winter" |
+
+So `v pondelok` is the accusative (masculine inanimate `pondelok` looks the same as the nominative, and feminine `streda` becomes `stredu`), while `v januári` is the locative. The seasons are four set phrases to learn as they are: `na jar` and `na jeseň` with `na`, `v lete` and `v zime` with `v`.
+
+## aspect-pairs
+Topic: How aspect pairs are formed (a prefix learned verb by verb, a suffix change, or a different stem), verbs that are not pairs (hľadať and nájsť), and the imperfective infinitive after začať, prestať, skončiť.
+Asked: which prefix, prefix, prefixes, aspect pair, aspect pairs, the perfective of, hľadať, nájsť, začať, prestať, skončiť
+Checked: aspect-and-motion §1, aspect-and-motion §2
+
+There is no rule that predicts which prefix makes a given verb perfective; learn each pair together. Pairs are formed in three ways:
+
+- **A prefix** on the imperfective verb: `say: písať, napísať` = "to write", `say: čítať, prečítať` = "to read", `say: robiť, urobiť` = "to do", `say: spievať, zaspievať` = "to sing", `say: vidieť, uvidieť` = "to see".
+- **A suffix change**, where the perfective is the base: `say: kúpiť, kupovať` = "to buy", `say: dať, dávať` = "to give", `say: otvoriť, otvárať` = "to open", `say: začať, začínať` = "to begin", `say: nájsť, nachádzať` = "to find".
+- **A different stem**: `say: brať, vziať` = "to take", `say: hovoriť, povedať` = "to say".
+
+Some verbs that look related in English are not a pair. `say: hľadať` = "to look for" and `say: nájsť` = "to find" are two different actions: `say: Hľadal som kľúče, ale nenašiel som ich.` = "I looked for the keys, but I didn't find them." The imperfective partner of `nájsť` is `nachádzať`.
+
+After `začať` ("to begin"), `prestať` ("to stop") and `skončiť` ("to finish"), the infinitive is imperfective: `say: Začal som sa učiť.` = "I started learning." `say: Prestal fajčiť.` = "He stopped smoking." `say: Začal som čítať knihu.` = "I started reading a book."
+
+## verb-case-frames
+Topic: Verbs whose object takes a fixed case or preposition that English does not show (čakať na, závisieť od, rozumieť + dative, stať sa + instrumental, zaujímať sa o, tešiť sa na, pomôcť + dative).
+Asked: čakať na, čakám na, závisieť, závisí, rozumieť, rozumiem teba, rozumiem ti, stať sa, became, become, veriť, verím ti, verím v, zaujímať sa, zaujímam sa, zaujíma sa, interested in, tešiť sa na, teším sa na, look forward, depend on, depends on, wait for
+Checked: valency-and-prepositions §1, valency-and-prepositions §2, valency-and-prepositions §7, lexical-choice-and-interference §1
+
+Each verb keeps its own case or preposition, and you learn it with the verb:
+
+| Verb | Frame | Example |
+| --- | --- | --- |
+| wait for | `čakať na` + accusative | `say: Čakám na autobus.` = "I'm waiting for the bus." |
+| depend on | `závisieť od` + genitive | `say: Závisí to od počasia.` = "It depends on the weather." |
+| understand | `rozumieť` + dative | `say: Rozumiem ti.` = "I understand you." |
+| become | `stať sa` + instrumental | `say: Stal sa lekárom.` = "He became a doctor." |
+| be interested in | `zaujímať sa o` + accusative | `say: Zaujíma sa o históriu.` = "He is interested in history." |
+| look forward to | `tešiť sa na` + accusative | `say: Teším sa na dovolenku.` = "I'm looking forward to the holiday." |
+| trust a person | `veriť` + dative | `say: Verím ti.` = "I trust you." |
+| believe in | `veriť v` + accusative | `say: Verí v Boha.` = "He believes in God." |
+| help | `pomôcť`, `pomáhať` + dative | `say: Pomohol som susedovi.` = "I helped the neighbour." |
+| be afraid of | `báť sa` + genitive | `say: Bojím sa tmy.` = "I'm afraid of the dark." |
+
+So the person you understand is in the dative (`ti`, not the accusative `teba`), and after `o` and `na` in these verbs the case is the accusative, not the locative: `zaujímať sa o hudbu`, `tešiť sa na víkend`. `čakať na` (wait for someone or something to come) is a different verb from `očakávať` (expect): `say: Očakávam odpoveď.` = "I expect an answer."
+
+## telling-time
+Topic: Clock times: Koľko je hodín?, o + feminine locative (o jednej, o druhej … o dvanástej), pol tretej meaning 2:30, štvrť na and trištvrte na.
+Asked: o'clock, what time, at what time, koľko je hodín, o jednej, o druhej, o tretej, pol tretej, pol ôsmej, o pol, štvrť na, trištvrte, half past, quarter past, quarter to, at three
+Checked: adjectives-pronouns-numerals §5, communication-and-vocabulary
+
+To give the time, use `je` or `sú` with `hodina` and the number rule: `say: Koľko je hodín?` = "What time is it?" `say: Je jedna hodina.` = "It's one o'clock." `say: Sú tri hodiny.` = "It's three o'clock." `say: Je päť hodín.` = "It's five o'clock."
+
+"At" a time is `o` + the feminine locative, which is the cardinal `jednej` for one and the ordinal numeral for two to twelve: `say: o jednej` = "at one", `say: o druhej` = "at two", `say: o tretej` = "at three", `say: o dvanástej` = "at twelve".
+
+Half and quarter hours count toward the next hour:
+
+- `pol` + the next hour ("half of the third"): `say: Je pol tretej.` = "It's half past two (2:30)." `say: o pol ôsmej` = "at half past seven (7:30)". So `pol tretej` is never 3:30.
+- `štvrť na` + the next hour: `say: o štvrť na tri` = "at a quarter past two (2:15)".
+- `trištvrte na` + the next hour: `say: o trištvrte na tri` = "at a quarter to three (2:45)".
+
+## special-agreement
+Topic: Nouns whose agreement does not follow their meaning: plural deti (malé deti, deti boli), neuter dievča (malé dievča), and formal vy to one person (Boli ste spokojný?).
+Asked: deti, malé deti, malí deti, dievča, malé dievča, malá dievča, dievčatá, formal vy, vy to one person, one person with vy, boli ste, ste boli, spokojný, spokojná
+Checked: nouns §5, verb-forms §2, orthography-and-punctuation §2
+
+Agreement follows the grammar of the noun, not only who it refers to:
+
+- `say: deti` = "children", the plural of `dieťa`, agrees like a plural that is not of male persons, so the adjective takes **-é** and the past tense **-li**: `say: malé deti` = "small children", `say: Deti boli doma.` = "The children were at home." The **-í** of `malí chlapci` ("small boys") is only for male persons, so _*malí deti*_ is wrong.
+- `say: dievča` = "girl" is neuter, like other words for young beings in **-a** or **-ä**: `say: malé dievča` = "a small girl", `say: To dievča prišlo.` = "That girl arrived." Its other forms are `say: dievčaťa` = "of the girl", `say: s dievčaťom` = "with the girl", and the plural `say: dievčatá` = "girls".
+- Formal `vy` to one person takes the plural verb and past form, but a singular adjective that matches the person: to a man `say: Boli ste spokojný?` = "Were you satisfied?", to a woman `say: Boli ste spokojná?` = "Were you satisfied?"
+
+## i-y-spelling
+Topic: Writing i or y after hard, soft and neutral consonants, the selected words (byť vs. biť, my vs. mi), and why ty and ti sound different.
+Asked: byť and biť, biť, i or y, y or i, ty and ti, ty or ti, my and mi, my or mi, vybrané slová, selected words, hard consonant, ticho
+Checked: orthography-and-punctuation §2, phonology-and-orthography
+
+`i` and `y` are the same vowel sound; the letter you write depends on the consonant before it:
+
+| After | Write | Examples |
+| --- | --- | --- |
+| hard `h, ch, k, g` and hard-pronounced `d, t, n, l` | **y** | `say: chyba` = "mistake", `say: ty` = "you", `say: noviny` = "newspaper" |
+| soft `ž, š, č, c, j, ď, ť, ň, ľ` | **i** | `say: žiak` = "pupil", `say: čistý` = "clean" |
+| neutral `b, m, p, r, s, v, z, f, l` | **i**, except in the selected words | `say: biť` = "to beat", `say: mi` = "to me", `say: pivo` = "beer" |
+
+After the neutral consonants, **y** is written only in a fixed list of roots (`vybrané slová`) and the words built from them: `say: byť` = "to be", `say: byt` = "flat", `say: my` = "we". So `byť` and `biť` sound the same and only the spelling tells them apart, like `my` and `mi`.
+
+After `d, t, n, l` the letter also changes the sound: before **i**, **í**, **e** and **ie** these consonants are soft in native words, and before **y** they stay hard. So `ty` [ti] ("you") and `ti` [ťi] ("to you") are pronounced differently, as are `ticho` [ťicho] ("quiet") and hard `ten` ("that"), which is one of a few native exceptions with a hard `t` before **e**.
+
+## pronunciation
+Topic: Fixed first-syllable stress (BRAtislava), ä after labials, and voicing assimilation (kde [gďe], s bratom [zbratom]) that the spelling does not show.
+Asked: pronounce, pronunciation, stress, stressed, sounds like, sound like, ä, voicing, voiced, first syllable
+Checked: pronunciation-and-usage, phonology-and-orthography, orthography-and-punctuation §1
+
+**Stress** is on the first syllable of a word and does not move the way it does in Russian: `BRAtislava`, `ROzumiem`, `SLOvensko`. A preposition can form one stress unit with the word after it.
+
+**ä** is written only after labial (lip) consonants: `say: mäso` = "meat", `say: päť` = "five", `say: deväť` = "nine", `say: väčší` = "bigger". In standard speech it is usually pronounced like `e`.
+
+**Voicing**: in a cluster of consonants, the last one decides whether the whole cluster is voiced, and a word-final consonant is devoiced. `say: kde` = "where" sounds [gďe], `say: prosba` = "request" sounds [prozba], `say: vták` = "bird" sounds [fták]. Across a word boundary, a final consonant becomes voiced before a vowel or before `m, n, ň, l, ľ, r, j, v`: `s matkou` sounds [zmatkou]. Before a voiced consonant it is voiced too, so `s bratom` sounds like [zbratom]. The spelling keeps the preposition `s` (with + instrumental), because writing shows the word, not its pronunciation; `z` is a different preposition (from + genitive).
+
+## czech-and-false-friends
+Topic: Czech forms and false friends that are not Slovak (jsem, byly, jedná sa o, horký meaning hot) and English calques (aktuálny, robí to zmysel).
+Asked: jsem, byly, jedná sa, horký, horúci, aktuálny, actual, false friend, false friends, makes sense, make sense, zmysel, robí to zmysel
+Checked: lexical-choice-and-interference §4, lexical-choice-and-interference §5, lexical-choice-and-interference §6, orthography-and-punctuation §2
+
+Forms that are simply Czech have a Slovak counterpart:
+
+- _*jsem*_, _*byl jsem*_ → `say: som` = "I am", `say: bol som` = "I was"
+- _*ženy byly*_ → `say: ženy boli` = "the women were" (the Slovak past plural is always **-li**)
+- _*jedná sa o*_ → `say: ide o` = "it is about"
+
+False friends look the same but mean something else. Slovak `say: horký` = "bitter", while "hot" is `say: horúci` = "hot": `say: horúci čaj` = "hot tea". `say: aktuálny` = "current, topical"; English "actual" is `say: skutočný` = "real, actual".
+
+Some English phrases do not translate word for word. "It makes sense" is `say: Má to zmysel.` = "It makes sense." or `say: Dáva to zmysel.` = "It makes sense.", never _*Robí to zmysel*_.
+
+## cause-pre-kvoli
+Topic: Normative pre + accusative for cause (zostal doma pre chorobu) vs. kvôli + dative for purpose or benefit, and causal kvôli in speech vs. edited text.
+Asked: kvôli, pre chorobu, kvôli chorobe, because of, z dôvodu, for the sake of
+Checked: valency-and-prepositions §5, lexical-choice-and-interference §6
+
+Normative Slovak keeps two prepositions apart:
+
+- `pre` + accusative gives the **cause**: `say: Zostal doma pre chorobu.` = "He stayed at home because of illness." `say: Stretnutie zrušili pre chorobu.` = "They cancelled the meeting because of illness."
+- `kvôli` + dative gives the **purpose or benefit**, who or what it is for: `say: Prišiel kvôli tebe.` = "He came for your sake."
+
+Causal `kvôli chorobe` ("because of illness") is very common in speech and in the media, which is why you hear it everywhere, but it is criticized in edited text. In formal writing, use `pre`, `z dôvodu` + genitive or `v dôsledku` + genitive for a cause: `say: Stretnutie zrušili z dôvodu choroby.` = "The meeting was cancelled due to illness."
+
+## pronouns-after-prepositions
+Topic: Long pronoun forms with n- after a preposition (k nemu, s ním, na ňu) and the contracted forms naňho for animate masculines vs. naň for inanimate masculines and neuters.
+Asked: naňho, naň, preňho, preň, doňho, doň, na neho, k nemu, s ním, pronoun after a preposition
+Checked: adjectives-pronouns-numerals §2
+
+After a preposition, a personal pronoun takes its long form, and the third person adds **n-**: `say: pre mňa` = "for me", `say: so mnou` = "with me", `say: k nemu` = "to him", `say: s ním` = "with him", `say: o ňom` = "about him", `say: na ňu` = "for her", `say: s nimi` = "with them".
+
+For "him" or "it" in the accusative after a preposition, Slovak also has contracted forms, and they split by what the word refers to:
+
+- **naňho, preňho, doňho, zaňho** point to an animate masculine noun, a man or a male animal: `say: Pes? Čakám naňho.` = "The dog? I'm waiting for him."
+- **naň, preň, doň, zaň** point to an inanimate masculine or a neuter noun: `say: Kde je kľúč? Zabudol som naň.` = "Where is the key? I forgot about it." `say: Dieťa? Prišla poň.` = "The child? She came for it."
+
+So `naňho` and `naň` differ because a dog is animate and a key is not. In speech, `na neho` is heard for both.

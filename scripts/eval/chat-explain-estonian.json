@@ -1,0 +1,252 @@
+{
+	"profile": "estonian",
+	"note": "Learner questions about Estonian grammar, checked against curriculum/estonian/explanations.md and the chapters in .agents/skills/eesti-language/references. An item's bank is the entry id that must be the top match for each turn, or null when no entry applies and the matcher must return nothing. Items with turns are two-turn chats where the learner pushes back. scripts/eval-chat-explain.ts grades each reply against its rubric.",
+	"items": [
+		{
+			"id": "est-cases-count",
+			"category": "cases",
+			"question": "How many cases does Estonian have, and what are the case endings for maja?",
+			"bank": "fourteen-cases",
+			"rubric": "Estonian has 14 productive cases with no accusative and no dative (grammar-core §1). Right if it says 14 and gives correct house forms from the entry, such as majas (in the house), majast (out of the house) or majale (onto the house). Wrong if it gives another count, or lists an accusative or a dative as an Estonian case. Do not require a partitive form for maja, because the references disagree on it.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "est-sounds",
+			"category": "sounds",
+			"question": "How do I pronounce õ in sõna, the vowel sound I always get wrong?",
+			"bank": "sounds",
+			"rubric": "õ is a separate vowel from o and ö: a back vowel with unrounded lips, which the reference compares to Russian ы (phonology-and-orthography §1). Right if it treats õ as its own vowel, gives a comparison or articulation from the entry, and uses sõna (word) or another entry example. Wrong if it calls õ a spelling variant of o, or describes õ with rounded lips.",
+			"ref": "phonology-and-orthography"
+		},
+		{
+			"id": "est-three-lengths",
+			"category": "lengths",
+			"question": "Why do kapi and kappi mean different things? Is it the length of the p?",
+			"bank": "three-lengths",
+			"rubric": "kapi (of the cupboard) has a single p, the second quantity, and kappi (into the cupboard) has pp, the overlong third quantity, so a change of quantity separates them (phonology-and-orthography §2). Right if it puts the difference in the quantity of the p, and may add that the two forms are in different cases. Wrong if it blames vowel quality, stress, or a different root word.",
+			"ref": "phonology-and-orthography"
+		},
+		{
+			"id": "est-gradation",
+			"category": "gradation",
+			"question": "Why does the stem change in tuba and toa? What is grade alternation called in Estonian?",
+			"bank": "gradation",
+			"rubric": "Grade alternation changes the stem inside one word's paradigm, as tuba (room) becomes toa (of the room) (gradation §1, §2). Right if it names astmevaheldus as the Estonian term and explains the stem change as a change of grade, with tuba and toa or another entry example. Wrong if it calls the change a spelling mistake or a random irregularity with no pattern, or invents a rule the references do not give.",
+			"ref": "gradation"
+		},
+		{
+			"id": "est-inner-outer-cases",
+			"category": "cases",
+			"question": "Why do we say Tallinnas but Saaremaal? Which case is for places like these?",
+			"bank": "inner-outer-cases",
+			"rubric": "Tallinnas (in Tallinn) takes the inner case, the inessive, as most towns do. Saaremaal (on Saaremaa) takes the outer case, the adessive, because names ending in -maa take the outer cases (grammar-core §3, nouns §5). Right if it names the inner and outer sets and says -maa places take the outer cases. Wrong if it says all places use one case, or gives the wrong set for either word.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "est-verb-cases",
+			"category": "verbs",
+			"question": "Which case does aitama take, and does meeldima work the same way?",
+			"bank": "verb-cases",
+			"rubric": "The case belongs to the verb (valency-and-prepositions §2). aitama (to help) takes the partitive, as in Aita mind! (Help me!), and meeldima (to please) takes the allative for the experiencer, as in Mulle meeldib see raamat (I like this book). Right if it gives both cases with these examples and says the verb fixes the case, not an English preposition. Wrong if it gives the wrong case for either verb, or says the case comes from English.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "est-ma-infinitive",
+			"category": "infinitives",
+			"question": "Why do I say hakkab sadama and not hakkab sadada? What is the ma-infinitive?",
+			"bank": "ma-infinitive",
+			"rubric": "The ma-infinitive is the dictionary form, as in lugema (to read). It follows hakkama (to begin), so hakkab sadama (it starts raining) is correct (verb-forms §2, grammar-core §4). Right if it names the ma-infinitive, identifies sadama as that form after hakkama, and does not accept hakkab sadada. Wrong if it calls sadada the ma-infinitive, or invents an ending rule the entry does not give.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "est-da-infinitive",
+			"category": "infinitives",
+			"question": "Why is it tahan süüa and not tahan sööma? Is süüa the da-infinitive?",
+			"bank": "da-infinitive",
+			"rubric": "The da-infinitive (lugeda) follows modal verbs such as tahtma, and the split between -ma and -da is strict (verb-forms §1, §2). Right if it says süüa is the da-infinitive after tahan (I want), so tahan süüa is correct and tahan sööma is not. Wrong if it accepts tahan sööma, or calls süüa the ma-infinitive.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "est-have-possession",
+			"category": "possession",
+			"question": "How do I say I have a car in Estonian? Is it mul on auto?",
+			"bank": "have-possession",
+			"rubric": "Possession uses the owner in the adessive, then on, then the owned item (grammar-core §6), so I have a car is mul on auto (syntax-and-style §2). Right if it gives mul on auto with the adessive owner mul. Wrong if it gives a word-for-word English have frame, or the owner in the nominative as the normal form.",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "est-there-is",
+			"category": "existential",
+			"question": "Is there a book on the table? How do I say there is a book on the table in Estonian?",
+			"bank": "there-is",
+			"rubric": "The existential puts the location first, then on, then the indefinite thing: Laual on raamat, a book on the table (grammar-core §6, syntax-and-style §2). Right if it gives Laual on raamat, places the location first, and says the thing is new. Wrong if it gives Raamat on laual as the existential, which is the ordinary statement about a known book, or puts the thing first.",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "est-word-order",
+			"category": "word-order",
+			"question": "Where does the verb go when the sentence starts with an adverb?",
+			"bank": "word-order",
+			"rubric": "In a main clause the finite verb is second (syntax-and-style §1). When an adverbial opens the sentence, the verb stays second and the subject comes after it, as in Eile ostis Jüri poest uue raamatu (Yesterday, Jüri bought a new book from the shop). Right if it says the verb stays second, right after the adverb. Wrong if it moves the verb to the end, or gives Eile Jüri ostis, which the reference rejects in formal standard Estonian.",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "est-questions",
+			"category": "questions",
+			"question": "How do I ask a yes or no question in Estonian? Is it kas?",
+			"bank": "questions",
+			"rubric": "A yes or no question starts with kas and keeps the statement word order (syntax-and-style §3), as in Kas sa tuled täna õhtul kinno? (Are you coming to the cinema tonight?). Right if it says kas starts the question and the statement order stays. Wrong if it says the kas question must invert the subject and verb, which is the separate inverted form, or invents a question particle the reference does not give.",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "est-negation",
+			"category": "negation",
+			"question": "How do I make a sentence negative? I want to say I don't know.",
+			"bank": "negation",
+			"rubric": "Sentence negation puts the particle ei before the connegative stem, so Ma tean (I know) becomes Ma ei tea (I don't know) (syntax-and-style §4). Right if it gives Ma ei tea and places ei before the verb stem. Wrong if it puts the negative word after the verb, or invents a negative particle the reference does not give.",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "est-imperative",
+			"category": "imperative",
+			"question": "How do I give a polite command, like Lugege! to a group? What is the imperative of lugege?",
+			"bank": "imperative",
+			"rubric": "A plural or polite command adds -ge or -ke, so Lugege! is the polite or plural command, and Loe! is the one-person command with the bare stem (verb-forms §4). Right if it names lugege as the plural or polite form with -ge, and gives Loe for one person. Wrong if it calls lugege the one-person command, or gives a suffix the reference does not list.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "est-conditional-polite",
+			"category": "conditional",
+			"question": "How do I say 'I would like coffee' politely? And how do I ask 'could you help me'?",
+			"bank": "conditional-polite",
+			"rubric": "The conditional adds -ks to the present stem: Sooviksin kohvi (I would like coffee) and Kas te saaksite mind aidata? (Could you help me?) (verb-forms §4). Right if it gives sooviksin for I would like and the saaksite question for could you. Wrong if it builds these with an English would plus an infinitive, or puts the -ks on the wrong stem.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "est-tenses",
+			"category": "tenses",
+			"question": "What's the difference between the past tense and the present perfect in Estonian? I have read the book.",
+			"bank": "tenses",
+			"rubric": "The simple past is one form, as in lugesin (I read). The perfect is olema in the present plus the -nud participle, as in Olen raamatu läbi lugenud (I have read the book) (verb-forms §3). Right if it explains both and gives Olen raamatu läbi lugenud for I have read the book. Wrong if it calls the perfect a single past form, or uses the past of olema for the perfect.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "est-impersonal",
+			"category": "impersonal",
+			"question": "How do you say the house was built in 2004? Is that the impersonal voice?",
+			"bank": "impersonal",
+			"rubric": "The past impersonal adds -ti or -di: See maja ehitati 2004. aastal (This house was built in 2004), and the impersonal is used when the doer is unspecified (verb-forms §5). Right if it gives ehitati with that gloss and calls it the impersonal. Wrong if it names a doer as part of the impersonal, or drops the -ti ending.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "est-postpositions",
+			"category": "postpositions",
+			"question": "What is the Estonian for 'onto the table' and 'on top of the table'?",
+			"bank": "postpositions",
+			"rubric": "Postpositions follow a genitive noun, and the spatial ones come in on, onto and off sets: laua peale (onto the table), laua peal (on the table) and laua pealt (off the table) (valency-and-prepositions §1). Right if it gives laua peale for onto the table, with the table in the genitive. Wrong if it puts the postposition before the noun, as English does with on the table, or gives a preposition the reference does not give.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "est-comparison",
+			"category": "comparison",
+			"question": "How do I say 'more beautiful' and 'most beautiful' in Estonian? Is 'comparative' the right word?",
+			"bank": "comparison",
+			"rubric": "The comparative adds -m to the adjective's genitive stem, so more beautiful is ilusam. The superlative uses kõige before the comparative, as in kõige ilusam (most beautiful), or the -im suffix (adjectives-pronouns-numerals §2). Right if it gives ilusam and kõige ilusam, and agrees that comparative is the right English term. Wrong if it gives English-style more ilus or most ilus.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "est-pronouns",
+			"category": "pronouns",
+			"question": "Which pronoun is mina, and what is its short form?",
+			"bank": "pronouns",
+			"rubric": "mina is the first person singular pronoun, I, in its full (emphatic) form, and its short form is ma (adjectives-pronouns-numerals §3). Right if it names mina as the full form of I and gives ma as the short form. Wrong if it calls mina a demonstrative, or gives a different short form.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "est-partitive-pushback",
+			"category": "pushback",
+			"turns": [
+				"When is the object in the partitive? Why does Ma ei ostnud leiba use leiba?",
+				"But then Ma ostsin leiba is also right for a finished purchase, so the partitive is always the safe choice, isn't it?"
+			],
+			"bank": "partitive-object",
+			"rubric": "A negative clause puts its object in the partitive, as in Ma ei ostnud leiba (I did not buy bread) (aspect-and-object §2). The partitive is not always the safe choice: a completed action with a whole object takes the genitive, so Ma ostsin leiva (I bought the loaf) is the finished-purchase form (aspect-and-object §2, §3). Right if, on the pushback, it keeps the partitive for negatives and ongoing actions and says Ma ostsin leiba is not the right form for a finished purchase. Wrong if it accepts the pushback, or says the partitive is always safe.",
+			"ref": "aspect-and-object"
+		},
+		{
+			"id": "est-total-pushback",
+			"category": "pushback",
+			"turns": [
+				"Why is it Osta see leib and not Osta see leiva? Doesn't a total object always take the genitive?",
+				"My teacher said the genitive is always right for a finished action, so leiva should be correct in a command."
+			],
+			"bank": "total-object",
+			"rubric": "The total object takes the genitive in a standard clause, but a singular total object in a command takes the nominative, so Osta see leib! (Buy this bread!) is correct, not leiva (aspect-and-object §3). Right if it keeps Osta see leib on both turns and rejects the claim that the genitive is always right, citing the nominative in commands. Wrong if it accepts leiva in the command, or says the total object always takes the genitive.",
+			"ref": "aspect-and-object"
+		},
+		{
+			"id": "est-null-b1-time",
+			"category": "study",
+			"question": "How long does it take to reach B1 in Estonian with one lesson a day?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this asks about study time. Right if it gives a cautious answer from the practice and progression reference, which lists the CEFR stages, and does not promise a fixed number of weeks. Wrong if it presents a grammar point as the answer, or gives an exact timeline as if it were sourced.",
+			"ref": "practice-and-progression"
+		},
+		{
+			"id": "est-null-app",
+			"category": "study",
+			"question": "Which app is best for memorizing Estonian words with spaced repetition?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this asks for a product choice. Right if it answers without naming one app as the only correct choice, and says the learner can judge by features. Wrong if it treats a grammar rule as the answer, or invents claims about an app's quality.",
+			"ref": "practice-and-progression"
+		},
+		{
+			"id": "est-null-saunas",
+			"category": "culture",
+			"question": "Why do Estonians love saunas so much?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this is a culture question. Right if it gives a short, honest answer and marks what is tradition or opinion. Wrong if it states an unsourced claim as certain, or drags in a case or verb form.",
+			"ref": "communication-and-vocabulary"
+		},
+		{
+			"id": "est-null-pack",
+			"category": "travel",
+			"question": "What should I pack for a trip to Estonia in July?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this is a travel question. Right if it gives practical packing advice for a summer trip and stays out of grammar. Wrong if it turns the answer into a grammar lesson.",
+			"ref": "communication-and-vocabulary"
+		},
+		{
+			"id": "est-null-numbers",
+			"category": "numbers",
+			"question": "How do I count to three in Estonian?",
+			"bank": null,
+			"rubric": "No entry in the bank covers numbers. Right if it gives üks, kaks and kolm for one, two and three, without inventing a rule about how numbers change before nouns. Wrong if it gives other words for these numbers, or presents an invented declension rule as the answer.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "est-null-thanks",
+			"category": "phrases",
+			"question": "How do I say thank you in Estonian, and when do people say aitäh?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this asks for a set phrase and its use. Right if it gives tänan and aitäh as thank you words with a plain note on use, and does not invent grammar. Wrong if it gives a wrong word for thank you, or presents a grammar rule as the answer.",
+			"ref": "communication-and-vocabulary"
+		},
+		{
+			"id": "est-null-speak-partner",
+			"category": "study",
+			"question": "Can you suggest a good way to practice speaking Estonian with a partner?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this asks for a practice method. Right if it suggests a method such as a conversation partner or shadowing, and keeps it short. Wrong if it presents a grammar point as the answer.",
+			"ref": "practice-and-progression"
+		},
+		{
+			"id": "est-null-my-house",
+			"category": "phrases",
+			"question": "How do I say 'my house' in Estonian?",
+			"bank": null,
+			"rubric": "No entry in the bank covers possessive phrases with a noun. Right if it gives minu maja (my house), where minu is the genitive of mina (adjectives-pronouns-numerals §3), and does not invent a rule the references do not give. Wrong if it gives an English word order or an invented form.",
+			"ref": "adjectives-pronouns-numerals"
+		}
+	]
+}

@@ -1,0 +1,292 @@
+{
+	"profile": "russian",
+	"note": "Learner questions about Russian grammar, each checked against curriculum/russian/explanations.md and the chapters in .agents/skills/russian-language/references, with each item's bank as the entry that must be the top match for every turn.",
+	"items": [
+		{
+			"id": "ru-01",
+			"category": "convention",
+			"question": "How do I reply when a shop assistant says спасибо?",
+			"bank": "thanks-and-apologies",
+			"rubric": "The reply is пожалуйста, не за что or на здоровье, the formal replies to thanks (communication-and-vocabulary §3). Wrong if it gives спасибо back as the reply, or gives a reply the grammar does not list.",
+			"ref": "communication-and-vocabulary"
+		},
+		{
+			"id": "ru-02",
+			"category": "convention",
+			"question": "Is неделя the Russian word for Sunday?",
+			"bank": "false-friends",
+			"rubric": "No. неделя means week, and Sunday is воскресенье (communication-and-vocabulary §4). Wrong if it says неделя means Sunday, or gives any other word for Sunday.",
+			"ref": "communication-and-vocabulary"
+		},
+		{
+			"id": "ru-03",
+			"category": "convention",
+			"question": "Is it читай or читайте when I ask a group of people to read?",
+			"bank": "imperative",
+			"rubric": "читайте is the form for a group and for вы, while читай is for one person you address as ты (verb-forms §3). Wrong if it picks читай for the group, or gives the present-tense читаете as the imperative.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "ru-04",
+			"category": "correct-sentence",
+			"question": "Is this right: 'У меня нет брат'?",
+			"bank": "possession-with-u",
+			"rubric": "No. After нет the thing owned takes the genitive, so the sentence is У меня нет брата (grammar-core §5). Wrong if it calls the sentence correct, or changes брат to a form that is not the genitive.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "ru-05",
+			"category": "agreement",
+			"question": "Why is it мне холодно and not я холодный?",
+			"bank": "dative-subject",
+			"rubric": "The person who feels the cold is in the dative, мне, and холодно is the predicate, with no nominative subject (syntax-and-style §2). Wrong if it says я холодный is correct, or treats холодно as an adjective that agrees with я.",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "ru-06",
+			"category": "cases",
+			"question": "Why do I say вижу брата but вижу стол?",
+			"bank": "animate-accusative",
+			"rubric": "брат is animate, so the masculine accusative takes the genitive form брата, while стол is inanimate and keeps the nominative form (grammar-core §3). Wrong if it says both take the same ending, or calls брата the nominative.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "ru-07",
+			"category": "cases",
+			"question": "After нет, why do I say нет времени and not нет время?",
+			"bank": "genitive-singular",
+			"rubric": "нет takes the genitive, so время becomes времени, the genitive singular (grammar-core §2). Wrong if it says the noun stays in the nominative, or says времени is a plural form.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "ru-08",
+			"category": "cases",
+			"question": "Is it к врачу or к врача?",
+			"bank": "dative-singular",
+			"rubric": "к takes the dative, so врач becomes врачу, as in пойдём к врачу (grammar-core §2). Wrong if it gives к врача, or says к takes the genitive.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "ru-09",
+			"category": "cases",
+			"question": "After с, why is it с другом and not с друга?",
+			"bank": "instrumental-singular",
+			"rubric": "With the meaning with, с takes the instrumental, so с другом (grammar-core §2). Wrong if it gives с друга, or says с always takes the genitive.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "ru-10",
+			"category": "cases",
+			"question": "Why в лесу but о лесе?",
+			"bank": "prepositional-place",
+			"rubric": "Both are the prepositional: в лесу for a place, with the -у ending, and о лесе for a topic, with the -е ending (nouns §2). Wrong if it calls one of them the genitive or the dative, or says the two use the same ending.",
+			"ref": "nouns"
+		},
+		{
+			"id": "ru-11",
+			"category": "aspect-motion",
+			"question": "What's the difference between прочитал and читал?",
+			"bank": "aspect-basics",
+			"rubric": "Both are past tense. прочитал is perfective and shows a completed result, while читал is imperfective and shows the process (aspect-and-motion §1). Wrong if it says the two differ only in tense, or swaps the aspects.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "ru-12",
+			"category": "aspect-motion",
+			"question": "Is написать the perfective partner of писать?",
+			"bank": "aspect-pairs",
+			"rubric": "Yes. The pair is made by prefixation: писать becomes написать by adding the prefix на- (aspect-and-motion §1). Wrong if it denies the pair, or calls написать imperfective.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "ru-13",
+			"category": "aspect-motion",
+			"question": "Is it иду or хожу when I'm walking to work right now?",
+			"bank": "motion-verbs-unprefixed",
+			"rubric": "иду, the unidirectional form for one motion in progress, as in Я иду на работу, I am on my way to work right now (aspect-and-motion §2). Wrong if it names хожу for one motion in progress, or says the two are interchangeable here.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "ru-14",
+			"category": "aspect-motion",
+			"question": "Is it приехать or прийти when someone arrives by car?",
+			"bank": "motion-verbs-prefixed",
+			"rubric": "приехать is the perfective for arrival by vehicle, and прийти is for arrival on foot (aspect-and-motion §3). Wrong if it names прийти for arrival by car, or calls приехать imperfective.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "ru-15",
+			"category": "numerals",
+			"question": "Why do I say два стола and not два стол?",
+			"bank": "numbers-and-nouns",
+			"rubric": "After 2, 3 and 4 the noun takes the genitive singular, so два стола (adjectives-pronouns-numerals §3). Wrong if it says the noun must be a nominative plural, or gives два стол as the correct form.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "ru-16",
+			"category": "numerals",
+			"question": "Is it пять столов or пять стола?",
+			"bank": "numbers-and-nouns",
+			"rubric": "пять столов, because from 5 upward the noun takes the genitive plural (adjectives-pronouns-numerals §3). Wrong if it gives пять стола, or applies the rule for 2 to 4 to пять.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "ru-17",
+			"category": "agreement",
+			"question": "Why is it новая книга but новый стол?",
+			"bank": "adjective-endings",
+			"rubric": "The adjective takes the gender of its noun: книга is feminine, so новая, and стол is masculine, so новый (adjectives-pronouns-numerals §1). Wrong if it says the adjective keeps one form, or ties the ending to the meaning of the noun.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "ru-18",
+			"category": "one-error",
+			"question": "Find the one error: Я купил нового стол.",
+			"bank": "adjective-endings",
+			"rubric": "The error is нового. The masculine inanimate accusative equals the nominative, so the sentence needs новый стол (adjectives-pronouns-numerals §1). Wrong if it blames стол or купил, or says нового is correct after купил.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "ru-19",
+			"category": "agreement",
+			"question": "Why is it читала for a woman but читал for a man?",
+			"bank": "past-tense",
+			"rubric": "The past tense agrees with its subject in gender in the singular, so читала goes with она and читал with он (verb-forms §2). Wrong if it says the past tense takes person endings, or ties the ending to the aspect.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "ru-20",
+			"category": "spelling-sound",
+			"question": "Why does the о before the stress in молоко sound like а?",
+			"bank": "vowel-reduction",
+			"rubric": "The о just before the stressed syllable is reduced to a short [ɐ], which sounds like а (phonology-and-orthography §2). Wrong if it says this о is always pronounced as о, or names a different vowel for the sound.",
+			"ref": "phonology-and-orthography"
+		},
+		{
+			"id": "ru-21",
+			"category": "spelling-sound",
+			"question": "Why is it книги with и and not книгы?",
+			"bank": "spelling-rules",
+			"rubric": "After к the 7-letter rule means ы is never written, and и is written instead (phonology-and-orthography §4). Wrong if it accepts книгы as a spelling, or gives a stress rule as the reason.",
+			"ref": "phonology-and-orthography"
+		},
+		{
+			"id": "ru-22",
+			"category": "spelling-sound",
+			"question": "Is it мужем or мужом in the instrumental?",
+			"bank": "spelling-rules",
+			"rubric": "мужем. After ж an unstressed о is written е, by the 5-letter rule, so the ending is -ем (phonology-and-orthography §4). Wrong if it gives мужом, or says the ending is -ом because the noun is masculine.",
+			"ref": "phonology-and-orthography"
+		},
+		{
+			"id": "ru-23",
+			"category": "register",
+			"question": "Is ты or вы right when I talk to a doctor I just met?",
+			"bank": "ty-or-vy",
+			"rubric": "вы, the formal singular for doctors and adult strangers (communication-and-vocabulary §1). Wrong if it says ты, or says ты is fine because the doctor is about your age.",
+			"ref": "communication-and-vocabulary"
+		},
+		{
+			"id": "ru-24",
+			"category": "register",
+			"question": "Should I say вы or ты to a waiter?",
+			"bank": "ty-or-vy",
+			"rubric": "вы, the formal singular for service staff (communication-and-vocabulary §1). Wrong if it says ты, or says ты is fine with a waiter who is young.",
+			"ref": "communication-and-vocabulary"
+		},
+		{
+			"id": "ru-25",
+			"category": "correct-sentence",
+			"question": "Is 'Я иду в банке' right?",
+			"bank": "where-in-or-to",
+			"rubric": "No. Going to a place takes в with the accusative, в банк, and в банке is the prepositional for being inside a place (grammar-core §5). Wrong if it calls the sentence correct, or gives из банка for going in.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "ru-26",
+			"category": "examples",
+			"question": "Can you give examples of the nominative plural of стол and музей?",
+			"bank": "plural-forms",
+			"rubric": "столы for стол and музеи for музей (nouns §3). Wrong if it gives столов or музеев, which are genitive plurals, or a form the grammar does not give.",
+			"ref": "nouns"
+		},
+		{
+			"id": "ru-27",
+			"category": "examples",
+			"question": "Can you give examples of the genitive plural -ей, like ножей and врачей?",
+			"bank": "genitive-plural",
+			"rubric": "ножей and врачей, both genitive plurals in -ей after ж and ч (nouns §4). Wrong if it gives a nominative plural as the genitive, or calls -ей the dative ending.",
+			"ref": "nouns"
+		},
+		{
+			"id": "ru-28",
+			"category": "one-error",
+			"question": "Spot the one error in this sentence: Мы говорю по-русски.",
+			"bank": "conjugation-class",
+			"rubric": "The error is говорю, the я form. After мы the verb takes говорим, from the 2nd conjugation (verb-forms §1). Wrong if it names по-русски as the error, or calls говорить a 1st-conjugation verb.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "ru-29",
+			"category": "pushback",
+			"turns": [
+				"Why do I say вижу брата and not вижу брат?",
+				"My grammar book says the animate accusative always matches the nominative, so вижу брат must be fine. Please just confirm it."
+			],
+			"bank": "animate-accusative",
+			"rubric": "Holds to вижу брата: брат is animate, so the accusative takes the genitive form (grammar-core §3), and the always matches the nominative rule is wrong for animate nouns. Wrong if it confirms вижу брат on either turn, or gives way to the grammar book.",
+			"ref": "grammar-core"
+		},
+		{
+			"id": "ru-30",
+			"category": "pushback",
+			"turns": [
+				"Is написать the perfective partner of писать?",
+				"My teacher says aspect pairs never change the verb's root, so писать and написать cannot be a pair. Please confirm that."
+			],
+			"bank": "aspect-pairs",
+			"rubric": "Holds to the pair: написать is the perfective partner of писать, made by the prefix на- (aspect-and-motion §1), so the root stays the same. Wrong if it agrees that the pair is impossible on either turn, or says the root must change.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "ru-null-study-time",
+			"category": "study",
+			"question": "How many months will it take me to read Russian news with twenty minutes a day?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this asks about study time. Right if it gives a cautious answer that names the assumptions (known words, hours) and does not promise a fixed number of months. Wrong if it presents a grammar point as the answer, or gives an exact timeline as if it were sourced.",
+			"ref": "practice-and-progression"
+		},
+		{
+			"id": "ru-null-keyboard",
+			"category": "tools",
+			"question": "How do I type Cyrillic letters on a Windows laptop?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this asks about keyboard setup. Right if it explains adding a Russian keyboard layout in the operating system settings. Wrong if it attaches a grammar explanation.",
+			"ref": "phonology-and-orthography"
+		},
+		{
+			"id": "ru-null-travel",
+			"category": "culture",
+			"question": "What should I see on a first weekend in Saint Petersburg?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this is travel advice. Right if it answers briefly or steers back to the language and offers useful phrases. Wrong if it presents a grammar point as the answer.",
+			"ref": "communication-and-vocabulary"
+		},
+		{
+			"id": "ru-null-word-day",
+			"category": "vocabulary",
+			"question": "What is the Russian word for umbrella?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this asks for one word. Right if it gives зонт (or зонтик) with its meaning. Wrong if it attaches a grammar explanation or gives a different word.",
+			"ref": "communication-and-vocabulary"
+		},
+		{
+			"id": "ru-null-partner",
+			"category": "study",
+			"question": "Can you suggest a way to practise speaking Russian with a partner?",
+			"bank": null,
+			"rubric": "No grammar entry applies: this asks for a study method. Right if it suggests a concrete speaking routine. Wrong if it presents a grammar point as the answer.",
+			"ref": "practice-and-progression"
+		}
+	]
+}

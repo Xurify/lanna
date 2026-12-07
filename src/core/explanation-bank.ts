@@ -76,21 +76,42 @@ export function routerCatalog(bank: readonly Explanation[]): string {
 	return bank.map((entry) => `- ${entry.id}: ${entry.topic}`).join("\n");
 }
 
-export const BANK_INTRO =
-	"[Checked explanations for this question] These were checked claim by claim against the Slovak reference. Build your answer on them: keep their exact conditions, exceptions, and examples. Never shorten a condition into a broader claim (never drop gender, animacy, case, or fixed exceptions to save words), and never invent a rule, reason, or comparison that is not stated here or in the reference. If a checked entry here is on a different topic than the learner's question, ignore it and search with `slovak_reference` instead.";
+const LANGUAGE_NAMES: Record<string, string> = { slovak: "Slovak", russian: "Russian", estonian: "Estonian" };
 
-export const PARTIAL_BANK_INTRO =
-	"[Related checked entry (partial match only)] This entry only partially relates to the learner's message and does NOT answer their exact question on its own. Answer the learner's specific question from the reference passages below (or call `slovak_reference` / `lookup_word`), and ignore any rule or example here that does not directly apply.";
+export function bankLanguageName(profile: string): string {
+	return LANGUAGE_NAMES[profile] ?? profile.charAt(0).toUpperCase() + profile.slice(1);
+}
+
+function referenceToolsFor(profile: string): string {
+	return profile === "slovak" ? "`slovak_reference`" : "`lookup_word` or `research`";
+}
+
+export function bankIntro(profile: string): string {
+	return `[Checked explanations for this question] These were checked claim by claim against the ${bankLanguageName(profile)} reference. Build your answer on them: keep their exact conditions, exceptions, and examples. Never shorten a condition into a broader claim (never drop gender, animacy, case, or fixed exceptions to save words), and never invent a rule, reason, or comparison that is not stated here or in the reference. If a checked entry here is on a different topic than the learner's question, ignore it and search with ${referenceToolsFor(profile)} instead.`;
+}
+
+export function partialBankIntro(profile: string): string {
+	const passages =
+		profile === "slovak"
+			? "the reference passages below (or call `slovak_reference` / `lookup_word`)"
+			: `${referenceToolsFor(profile)}`;
+	return `[Related checked entry (partial match only)] This entry only partially relates to the learner's message and does NOT answer their exact question on its own. Answer the learner's specific question from ${passages}, and ignore any rule or example here that does not directly apply.`;
+}
+
+export const BANK_INTRO = bankIntro("slovak");
+
+export const PARTIAL_BANK_INTRO = partialBankIntro("slovak");
 
 export function explanationNoteForEntries(
 	entries: readonly Explanation[],
-	options?: { partial?: boolean },
+	options?: { partial?: boolean; profile?: string },
 ): string | null {
 	if (entries.length === 0) return null;
-	const intro = options?.partial ? PARTIAL_BANK_INTRO : BANK_INTRO;
+	const profile = options?.profile ?? "slovak";
+	const intro = options?.partial ? partialBankIntro(profile) : bankIntro(profile);
 	return [intro, ...entries.map((entry) => `### ${entry.id}\n\n${entry.body}`)].join("\n\n");
 }
 
-export function explanationNote(bank: Explanation[], question: string): string | null {
-	return explanationNoteForEntries(matchExplanations(bank, question));
+export function explanationNote(bank: Explanation[], question: string, profile = "slovak"): string | null {
+	return explanationNoteForEntries(matchExplanations(bank, question), { profile });
 }

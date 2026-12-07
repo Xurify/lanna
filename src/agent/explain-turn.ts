@@ -3,7 +3,7 @@ import type { Usage } from "@earendil-works/pi-ai";
 import { isExplanationQuestion } from "../core/explain-question.ts";
 import { explanationNoteForEntries, type Explanation } from "../core/explanation-bank.ts";
 import { canDeliverVerbatim } from "../core/explanation-router.ts";
-import { referencePassagesFor } from "./explanation-bank.ts";
+import { explanationBank, referencePassagesFor } from "./explanation-bank.ts";
 import { routeExplanationQuestion } from "./explanation-router.ts";
 import { upgradeThinkingLevel, verbatimEngine, type PiEngine } from "./models.ts";
 
@@ -33,10 +33,10 @@ export async function resolveExplainTurn(options: {
 	onUsage?: (usage: Usage) => void;
 }): Promise<ExplainTurnDecision> {
 	if (
-		options.profile !== "slovak" ||
 		options.openQuestion ||
 		options.hasAttachment ||
-		!isExplanationQuestion(options.question)
+		!isExplanationQuestion(options.question) ||
+		explanationBank(options.profile).length === 0
 	) {
 		return { kind: "normal" };
 	}
@@ -60,8 +60,10 @@ export async function resolveExplainTurn(options: {
 	) {
 		return { kind: "verbatim", entry: entry!, replyText: entry!.body };
 	}
-	const referencePassages = referencePassagesFor(options.question);
-	const bankNote = entry ? explanationNoteForEntries([entry], { partial: !route.exact }) : null;
+	const referencePassages = referencePassagesFor(options.question, options.profile);
+	const bankNote = entry
+		? explanationNoteForEntries([entry], { partial: !route.exact, profile: options.profile })
+		: null;
 	const note = [bankNote, referencePassages].filter(Boolean).join("\n\n") || null;
 	return {
 		kind: "guided",

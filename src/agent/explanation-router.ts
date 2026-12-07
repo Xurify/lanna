@@ -43,7 +43,7 @@ export async function routeExplanationQuestion(options: {
 		const subagentResult = await runSubagent([], {
 			role: "researcher",
 			engine: withThinkingLevel(options.engine, "off"),
-			systemPrompt: routerSystemPrompt(bank),
+			systemPrompt: routerSystemPrompt(bank, options.profile),
 			prompt,
 			maxTurns: 1,
 			abortSignal: options.signal,

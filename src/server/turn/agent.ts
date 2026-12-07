@@ -43,8 +43,8 @@ function slovakNoteFor(text: string): string | null {
 }
 
 function chatCheckerNote(text: string, plan?: TurnAgentPlan): string | null {
-	if (activeProfile() !== "slovak" || text.startsWith("[")) return null;
-	const slovak = slovakNoteFor(text);
+	if (text.startsWith("[")) return null;
+	const slovak = activeProfile() === "slovak" ? slovakNoteFor(text) : null;
 	const explanation =
 		plan?.explainDecision?.kind === "guided" && text === plan.explainQuestionText
 			? plan.explainDecision.note
