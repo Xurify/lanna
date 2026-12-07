@@ -772,7 +772,7 @@ ${RETELL_SHARED_RULES(name)}
 Shape: {"title": "...", "topic": "...", "cover": "...", "cast": [], "sentences": [{"p": true, "sk": "...", "en": "..."}, {"sk": "...", "en": "..."}], "newWords": [{"sk": "lemma", "en": "gloss"}], "questions": [{"kind": "recall", "q": "...", "options": ["...", "...", "..."], "answer": 0}], "recap": "..."}`;
 }
 
-export interface StoryBrief {
+interface StoryBrief {
 	genre: StoryGenre;
 	/** The episode number in the series; 0 for a stand-alone piece. */
 	episode: number;
