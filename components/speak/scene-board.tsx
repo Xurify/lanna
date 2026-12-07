@@ -18,7 +18,7 @@ import { SettingsLink } from "@/components/settings/settings-link";
 import { TaskFrame } from "@/components/task-frame";
 import { KBD, PRIMARY, QUIET, SECONDARY } from "@/components/ui/learn-buttons";
 import { SourcesNote } from "@/components/sources/sources-note";
-import { speak } from "@/components/speech";
+import { speak, ttsTierLabel, useTtsTier } from "@/components/speech";
 import { sceneCounterpart, scriptFor, tutorLineText, type SpeakSceneEntry } from "@/src/core";
 import type { SpeakState } from "@/components/speak/speak-player";
 import { SpeakHeader } from "@/components/speak/speak-header";
@@ -407,6 +407,7 @@ export function Stage({
 function Opening({ line, en, lang, typed }: { line: string; en: string; lang: string; typed: boolean }) {
 	const [playing, setPlaying] = useState(false);
 	const [shown, setShown] = useState(false);
+	const ttsTier = useTtsTier();
 	const listen = async () => {
 		setPlaying(true);
 		try {
@@ -436,7 +437,7 @@ function Opening({ line, en, lang, typed }: { line: string; en: string; lang: st
 							{ key: "playing", icon: <VoiceArcs active className="size-3.5" /> },
 						]}
 					/>
-					<CapLabel>{playing ? "Playing" : "Listen"}</CapLabel>
+					<CapLabel>{playing ? (ttsTier ? `Playing · ${ttsTierLabel(ttsTier)}` : "Playing") : "Listen"}</CapLabel>
 				</button>
 			</figcaption>
 			<blockquote className="mt-2">
