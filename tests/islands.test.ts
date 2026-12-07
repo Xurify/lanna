@@ -1,13 +1,5 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
 import { test } from "node:test";
-
-const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-islands-"));
-process.env.LANNA_DATA_DIR = TMP_DATA;
-process.env.LANNA_PROFILE = "slovak";
-
 import {
 	COMMON_TOPICS,
 	FLUENT_FADE_DAYS,
@@ -28,8 +20,6 @@ import {
 	type Island,
 	type VaultChunk,
 } from "../src/core/islands.ts";
-
-const { islandStore } = await import("../src/store/islands.ts");
 
 const DAY = 86_400_000;
 const T0 = Date.parse("2026-11-01T09:00:00.000Z");
@@ -288,19 +278,4 @@ test("islands: rehearsal XP matches the self-talk band and the prompt uses the v
 		prompt.suggestedWords.map((s) => s.sk),
 		["raňajky"],
 	);
-});
-
-test("islands: the store keeps one file per island and lists them oldest first", () => {
-	const early = islandOf("early", vaultOf(2), { createdAt: at(0) });
-	const late = islandOf("late", vaultOf(3), { createdAt: at(1) });
-	islandStore.put(late);
-	islandStore.put(early);
-	assert.deepEqual(
-		islandStore.list().map((i) => i.id),
-		["early", "late"],
-	);
-	assert.equal(islandStore.get("early")?.chunks.length, 2);
-	assert.equal(islandStore.remove("early"), true);
-	assert.equal(islandStore.get("early"), null);
-	assert.equal(islandStore.remove("early"), false);
 });

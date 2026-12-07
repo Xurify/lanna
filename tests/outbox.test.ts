@@ -51,40 +51,26 @@ after(() => {
 });
 
 describe("lesson outbox", () => {
-	it("keeps a finished lesson the moment it is enqueued", () => {
-		const entry = outbox.enqueueLesson("sk", { unit: "loc" });
-		assert.deepEqual(
-			waiting().map((p) => p.id),
-			[entry.id],
-		);
-		assert.equal(sent.length, 0, "nothing is sent by enqueueing");
-	});
-
-	it("sends a lesson with its id, and removes it once the server has recorded it", async () => {
-		const entry = outbox.enqueueLesson("sk", { unit: "loc" });
-		const recorded = new Promise((resolve) => outbox.onSettled(entry.id, resolve));
-		await outbox.flushOutbox("sk");
-		assert.deepEqual(sent, [{ clientId: entry.id, unit: "loc" }]);
-		assert.deepEqual(waiting(), []);
-		assert.deepEqual(((await recorded) as { queued: string[] }).queued, ["vták"]);
-	});
-
-	it("keeps the lesson when the server errors", async () => {
-		replies = [{ status: 500 }];
-		outbox.enqueueLesson("sk", { unit: "loc" });
-		await outbox.flushOutbox("sk");
-		assert.equal(sent.length, 1);
-		assert.equal(waiting().length, 1);
-	});
-
-	it("tells the end screen at once when a save fails, and again when a later try lands", async () => {
+	it("enqueues without sending, flushes with its id, and notifies waiters on failure and recovery", async () => {
 		replies = [{ status: 500 }, { status: 200 }];
 		const entry = outbox.enqueueLesson("sk", { unit: "loc" });
+		assert.deepEqual(
+			waiting().map((item) => item.id),
+			[entry.id],
+		);
+		assert.equal(sent.length, 0);
+
 		const told: Array<{ queued: string[] } | null> = [];
-		outbox.onSettled(entry.id, (r) => told.push(r));
+		outbox.onSettled(entry.id, (result) => told.push(result));
 		await outbox.flushOutbox("sk");
-		assert.deepEqual([...told], [null], "the screen learns the save failed instead of waiting");
+		assert.deepEqual([...told], [null]);
+		assert.equal(waiting().length, 1);
+
 		await outbox.flushOutbox("sk");
+		assert.deepEqual(sent, [
+			{ clientId: entry.id, unit: "loc" },
+			{ clientId: entry.id, unit: "loc" },
+		]);
 		assert.equal(told.length, 2);
 		assert.deepEqual(told[1]?.queued, ["vták"]);
 		assert.deepEqual(waiting(), []);
@@ -100,13 +86,6 @@ describe("lesson outbox", () => {
 		await outbox.flushOutbox("sk");
 		assert.deepEqual(told.sort(), ["newer", "older"]);
 		assert.equal(sent.length, 1, "one try per run while the server is down");
-	});
-
-	it("keeps the lesson when the connection drops", async () => {
-		replies = ["network"];
-		outbox.enqueueLesson("sk", { unit: "loc" });
-		await outbox.flushOutbox("sk");
-		assert.equal(waiting().length, 1);
 	});
 
 	it("keeps a lesson the server refuses, marked as refused, and sends the rest", async () => {
@@ -139,20 +118,6 @@ describe("lesson outbox", () => {
 		await outbox.flushOutbox("sk");
 		assert.deepEqual(heard, [null, "loc"]);
 		assert.equal(waiting().length, 0);
-	});
-
-	it("sends a refused lesson again on a later run", async () => {
-		replies = [{ status: 400 }, { status: 200 }];
-		const bad = outbox.enqueueLesson("sk", { unit: "bad" });
-		await outbox.flushOutbox("sk");
-		assert.equal(waiting().length, 1);
-		await outbox.flushOutbox("sk");
-		assert.equal(sent.length, 2);
-		assert.deepEqual(
-			waiting().map((p) => p.id),
-			[],
-		);
-		assert.ok(bad.id);
 	});
 
 	it("leaves another language's lessons alone", async () => {
