@@ -1,29 +1,3 @@
-/**
- * Speech synthesis (spec D4 / WF-03) — the four-tier cascade
- * behind GET /api/tts. Before it: slovak.wiki's own clip for a dictionary
- * word or example (wiki-audio.ts), free, kept on first use.
- *
- *   1. ElevenLabs   ELEVENLABS_API_KEY set (auth.json / .env.local).
- *                   Voice: ELEVENLABS_VOICE_ID_<SK|RU> → ELEVENLABS_VOICE_ID
- *                   → the slovak.wiki narrator voice (Slovak only).
- *   2. Edge         Microsoft's neural voices through msedge-tts — free,
- *                   no key, pure Node (works on Windows without Python).
- *   3. Piper        a local binary: PIPER_PATH + PIPER_MODEL_<SK|RU>
- *                   (.onnx). Fully offline.
- *   4. Browser      nothing above worked → 204 + "x-tts-fallback: browser";
- *                   the client speaks with window.speechSynthesis.
- *
- * Every synthesized clip is KEPT under <data>/audio/<lang>/<voice>/
- * <slug>-<key>.mp3 and listed in <data>/audio/index.jsonl (text, voice,
- * tier, date — src/store/corpus.ts), keyed by (language, voice preference,
- * text), so a sentence is paid for once, replays offline, and stays
- * reusable outside the app. Playback speed is the client's job
- * (HTMLAudioElement.playbackRate) and never splits the key. Clips from
- * the pre-index location (<data>/cache/audio/<sha256>.mp3) are moved into
- * the tree on the first request, their texts recovered by hashing every
- * phrase the app could have spoken.
- */
-
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -45,53 +19,42 @@ import {
 import { reviewStore } from "../store/review.ts";
 import { keyValue, redactSecrets } from "./keys.ts";
 import { sharedClip } from "./shared-audio.ts";
-import { wikiClip } from "./wiki-audio.ts";
+import { resetWikiAudioCooldown, wikiClip } from "./wiki-audio.ts";
 
 export type TtsTier = "elevenlabs" | "edge" | "piper";
 
 interface TtsRequest {
 	text: string;
-	/** "sk" | "ru" */
 	lang: string;
-	/** "female" | "male" (the language's default voice of that gender) or
-	 *  an ElevenLabs voice id (a story character). Part of the cache key. */
 	voice?: string;
-	/** The speaker's gender when `voice` is an id: picks the Edge voice
-	 *  when ElevenLabs is not available. */
 	gender?: "female" | "male";
-	/** How to read it: narration (steady) or a line of dialogue (livelier).
-	 *  Not part of the cache key. */
 	style?: "narration" | "dialogue";
-	/** Skip tiers (e.g. ["elevenlabs"] to save credits). */
 	skip?: TtsTier[];
-	/** The two words of a sound contrast are read by one voice and one model:
-	 *  ElevenLabs reads the word even where slovak.wiki has a recording or
-	 *  another tier made a clip. Without ElevenLabs the usual order applies. */
 	prefer?: "elevenlabs";
 }
 
 const VOICE_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
-/** A voice the request may name: the two gender words or a voice id. */
-export function ttsVoice(v: string | null | undefined): string {
-	if (v === "male" || v === "female") return v;
-	return v && VOICE_ID.test(v) ? v : "female";
+export function ttsVoice(value: string | null | undefined): string {
+	if (value === "male" || value === "female") return value;
+	return value && VOICE_ID.test(value) ? value : "female";
 }
 
-interface TtsClip {
+export interface TtsClip {
 	file: string;
 	contentType: string;
 	tier: TtsTier | "cache" | "wiki";
+	bytes?: number;
+	etag?: string;
 }
 
 export const TTS_MAX_CHARS = 600;
 
-/** The slovak.wiki narrator voice ("Slovak Wiki Dictionary Neutral"). */
+// "Slovak Wiki Dictionary Neutral" narrator voice ID on ElevenLabs.
 const DEFAULT_ELEVENLABS_VOICE: Record<string, string> = { sk: "YJsJ2Mt3VRr0gCiTY6DA" };
 
-/** The languages ElevenLabs' models read (elevenlabs.io/docs/overview/models,
- *  read 2026-11-07). Multilingual v2 reads 29 and not Estonian; flash v2.5 adds Hungarian, Norwegian and Vietnamese; v3 reads
- *  70+ and v4 90+, both with Estonian. */
+// ElevenLabs model language support (elevenlabs.io/docs/overview/models, read 2026-11-07):
+// multilingual v2 = 29 languages (no Estonian), flash v2.5 adds hu/no/nb/vi, v3 = 70+ (adds Estonian), v4 = 90+.
 const ELEVENLABS_V2 = new Set([
 	"en",
 	"ja",
@@ -214,11 +177,8 @@ const ELEVENLABS_V3 = new Set([
 ]);
 const ELEVENLABS_V4 = new Set([...ELEVENLABS_V3, "am", "ff", "kam", "lg", "ckb", "sn", "wo", "zu"]);
 
-/** The model every language is read with: v4, the newest, unless ELEVENLABS_MODEL_ID names another. */
 const DEFAULT_MODEL = "eleven_v4";
-/** If the account cannot use the first choice, the next that reads the language. */
 const FALLBACK_MODELS = ["eleven_v4", "eleven_v3", "eleven_multilingual_v2"];
-/** Clips stored before the model was recorded were made by multilingual v2 (or the configured model). */
 const LEGACY_MODEL = process.env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2";
 
 function configuredModel(): string {
@@ -232,21 +192,40 @@ export function elevenLabsReads(code: string, model: string = configuredModel())
 	return ELEVENLABS_V2.has(code);
 }
 
-/** A model the account refused (not on the plan, unknown id) is skipped for
- *  an hour, so every line does not pay a failed call first. */
 const refused = processWide("tts.refused", () => new Map<string, number>());
 const REFUSED_MS = 3_600_000;
+const PROVIDER_COOLDOWN_MS = 30_000;
+const ELEVENLABS_TIMEOUT_MS = 12_000;
+const EDGE_TIMEOUT_MS = 10_000;
 
-/** The models to try for a language, in order: the configured one, then the
- *  fallbacks, each only if it reads the language and was not refused within
- *  the hour. Empty: ElevenLabs is skipped and Edge reads the line. */
-export function elevenLabsModelsFor(code: string, now = Date.now()): string[] {
-	return [...new Set([configuredModel(), ...FALLBACK_MODELS])].filter(
-		(m) => elevenLabsReads(code, m) && !((refused.get(m) ?? 0) > now),
+const providerCooldowns = processWide("tts.providerCooldowns", () => ({
+	elevenlabsUntil: 0,
+	edgeUntil: 0,
+}));
+
+export function resetTtsFailureState(): void {
+	refused.clear();
+	providerCooldowns.elevenlabsUntil = 0;
+	providerCooldowns.edgeUntil = 0;
+	resetWikiAudioCooldown();
+}
+
+export function isNetworkFailure(error: unknown): boolean {
+	const message =
+		error instanceof Error
+			? `${error.name} ${error.message} ${(error as { code?: unknown }).code ?? ""}`
+			: String(error);
+	return /\b(?:ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)\b|fetch failed|timed out|TimeoutError|AbortError|network|getaddrinfo/i.test(
+		message,
 	);
 }
 
-/** What a tier made: the audio, and for ElevenLabs the model that spoke it. */
+export function elevenLabsModelsFor(code: string, now = Date.now()): string[] {
+	return [...new Set([configuredModel(), ...FALLBACK_MODELS])].filter(
+		(model) => elevenLabsReads(code, model) && !((refused.get(model) ?? 0) > now),
+	);
+}
+
 interface Spoken {
 	data: Buffer;
 	model?: string;
@@ -254,33 +233,31 @@ interface Spoken {
 
 const EXT_TYPES: Record<string, string> = { mp3: "audio/mpeg", wav: "audio/wav" };
 
-export function ttsCacheKey(req: TtsRequest): string {
-	return audioKey(req.lang, req.voice ?? "female", req.text);
+function clipEtag(key: string, bytes: number, tag: string): string {
+	return `${key.slice(0, 16)}-${bytes}-${tag}`;
+}
+
+export function ttsCacheKey(request: TtsRequest): string {
+	return audioKey(request.lang, request.voice ?? "female", request.text);
 }
 
 const SAY_SPAN = /`say:\s*([^`]+)`/g;
 
-/**
- * Every phrase the app could have spoken so far — the texts behind the
- * hash-named clips of the old cache: `say:` spans in every chat (both
- * voices), the lexicon's example sentences and lemmas, and the review
- * cards' sentences, for every language with a lexicon.
- */
 function* spokenPhrases(): Generator<MigrationCandidate> {
 	const voices: Array<"female" | "male"> = ["female", "male"];
 	const seen = new Set<string>();
 	const emit = function* (lang: string, text: string) {
-		const t = text.normalize("NFC").trim();
-		if (!t || seen.has(`${lang}\u0000${t}`)) return;
-		seen.add(`${lang}\u0000${t}`);
-		for (const voice of voices) yield { lang, voice, text: t };
+		const trimmed = text.normalize("NFC").trim();
+		if (!trimmed || seen.has(`${lang}\u0000${trimmed}`)) return;
+		seen.add(`${lang}\u0000${trimmed}`);
+		for (const voice of voices) yield { lang, voice, text: trimmed };
 	};
 	for (const [profile, info] of Object.entries(LANGUAGES)) {
-		const lex = loadLexicon(profile);
-		if (!lex) continue;
-		for (const e of lex.entries) {
-			yield* emit(info.code, entryLemma(e));
-			for (const ex of e.examples) if (!ex.rejected) yield* emit(info.code, exampleText(ex));
+		const lexicon = loadLexicon(profile);
+		if (!lexicon) continue;
+		for (const entry of lexicon.entries) {
+			yield* emit(info.code, entryLemma(entry));
+			for (const example of entry.examples) if (!example.rejected) yield* emit(info.code, exampleText(example));
 		}
 	}
 	const active = activeLanguage().code;
@@ -288,11 +265,13 @@ function* spokenPhrases(): Generator<MigrationCandidate> {
 	for (const summary of chatStore.listChats()) {
 		const chat = chatStore.getChat(summary.id);
 		if (!chat) continue;
-		for (const m of chat.messages) {
-			const blocks = Array.isArray(m.content) ? m.content : [{ type: "text", text: String(m.content ?? "") }];
-			for (const b of blocks as Array<{ type?: string; text?: string }>) {
-				if (b.type !== "text" || typeof b.text !== "string") continue;
-				for (const match of b.text.matchAll(SAY_SPAN)) yield* emit(active, match[1]!);
+		for (const message of chat.messages) {
+			const blocks = Array.isArray(message.content)
+				? message.content
+				: [{ type: "text", text: String(message.content ?? "") }];
+			for (const block of blocks as Array<{ type?: string; text?: string }>) {
+				if (block.type !== "text" || typeof block.text !== "string") continue;
+				for (const match of block.text.matchAll(SAY_SPAN)) yield* emit(active, match[1]!);
 			}
 		}
 	}
@@ -300,7 +279,6 @@ function* spokenPhrases(): Generator<MigrationCandidate> {
 
 let migrated = false;
 
-/** Once per process: move the old hash-only cache into the indexed tree. */
 export function migrateAudioOnce(): { moved: number; matched: number } | null {
 	if (migrated) return null;
 	migrated = true;
@@ -309,8 +287,8 @@ export function migrateAudioOnce(): { moved: number; matched: number } | null {
 		if (result.moved > 0)
 			console.log(`[tts] moved ${result.moved} clips into data/audio (${result.matched} texts recovered)`);
 		return result;
-	} catch (err) {
-		console.warn("[tts] audio migration failed:", err instanceof Error ? err.message : err);
+	} catch (error) {
+		console.warn("[tts] audio migration failed:", error instanceof Error ? error.message : error);
 		return null;
 	}
 }
@@ -318,101 +296,122 @@ export function migrateAudioOnce(): { moved: number; matched: number } | null {
 function cached(key: string, lang: string): TtsClip | null {
 	const hit = findAudioClip(key);
 	if (!hit) return null;
-	// A clip ElevenLabs made with a model that cannot read the language (Estonian
-	// read by multilingual v2, before 2026-11-07) is made again. Clips from before
-	// the model was recorded were made by the configured model.
 	if (hit.tier === "elevenlabs" && !elevenLabsReads(lang, hit.model ?? LEGACY_MODEL)) return null;
 	const ext = hit.file.endsWith(".wav") ? "wav" : "mp3";
-	return { file: hit.absolute, contentType: EXT_TYPES[ext] ?? "audio/mpeg", tier: "cache" };
+	return {
+		file: hit.absolute,
+		contentType: EXT_TYPES[ext] ?? "audio/mpeg",
+		tier: "cache",
+		bytes: hit.bytes,
+		etag: clipEtag(key, hit.bytes, hit.tier),
+	};
 }
 
 function envFor(name: string, code: string): string | undefined {
 	return process.env[`${name}_${code.toUpperCase()}`] || process.env[name] || undefined;
 }
 
-/** The ElevenLabs voice for a clip's voice field: its own id, or the
- *  language's voice for "female" / "male". Undefined: Edge reads it. */
 export function elevenLabsVoiceFor(voice: string | undefined, code: string): string | undefined {
 	const custom = voice && voice !== "male" && voice !== "female" ? voice : undefined;
 	return custom ?? envFor("ELEVENLABS_VOICE_ID", code) ?? DEFAULT_ELEVENLABS_VOICE[code];
 }
 
-/** The model new clips are made with when the account allows it. */
 export function latestElevenLabsModel(): string {
 	return configuredModel();
 }
 
-/** One clip from ElevenLabs, past the cache (the regeneration uses it). */
-export async function elevenLabs(req: TtsRequest, lang: LanguageInfo): Promise<Spoken | null> {
+export async function elevenLabs(request: TtsRequest, lang: LanguageInfo): Promise<Spoken | null> {
+	if (providerCooldowns.elevenlabsUntil > Date.now()) return null;
 	const key = keyValue("ELEVENLABS_API_KEY");
 	const models = key ? elevenLabsModelsFor(lang.code) : [];
 	if (!key || models.length === 0) return null;
-	const voice = elevenLabsVoiceFor(req.voice, lang.code);
+	const voice = elevenLabsVoiceFor(request.voice, lang.code);
 	if (!voice) return null;
-	// A line of speech wants more expression than narration; stability
-	// down, style up. Narration keeps the steady slovak.wiki reading.
 	const settings =
-		req.style === "dialogue"
+		request.style === "dialogue"
 			? { stability: 0.45, similarity_boost: 0.75, style: 0.4, use_speaker_boost: true }
 			: { stability: 0.65, similarity_boost: 0.75, style: 0.15, use_speaker_boost: true };
 	let last: Error | null = null;
 	for (const model of models) {
-		const res = await fetch(
-			`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`,
-			{
-				method: "POST",
-				headers: { "xi-api-key": key, "content-type": "application/json", accept: "audio/mpeg" },
-				body: JSON.stringify({
-					text: req.text,
-					model_id: model,
-					// multilingual v2 does not take language_code and infers the language; the others are told.
-					...(model.includes("multilingual") ? {} : { language_code: lang.code }),
-					voice_settings: settings,
-				}),
-				signal: AbortSignal.timeout(20_000),
-			},
-		);
-		if (res.ok) return { data: Buffer.from(await res.arrayBuffer()), model };
-		const body = redactSecrets(await res.text());
-		last = new Error(`ElevenLabs ${model} ${res.status}: ${body.slice(0, 200)}`);
+		let response: Response;
+		try {
+			response = await fetch(
+				`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`,
+				{
+					method: "POST",
+					headers: { "xi-api-key": key, "content-type": "application/json", accept: "audio/mpeg" },
+					body: JSON.stringify({
+						text: request.text,
+						model_id: model,
+						// ElevenLabs multilingual v2 rejects language_code and infers the language; v3/v4 accept it.
+						...(model.includes("multilingual") ? {} : { language_code: lang.code }),
+						voice_settings: settings,
+					}),
+					signal: AbortSignal.timeout(ELEVENLABS_TIMEOUT_MS),
+				},
+			);
+		} catch (error) {
+			if (isNetworkFailure(error)) {
+				providerCooldowns.elevenlabsUntil = Date.now() + PROVIDER_COOLDOWN_MS;
+				throw error;
+			}
+			last = error instanceof Error ? error : new Error(String(error));
+			continue;
+		}
+		if (response.ok) return { data: Buffer.from(await response.arrayBuffer()), model };
+		const body = redactSecrets(await response.text());
+		last = new Error(`ElevenLabs ${model} ${response.status}: ${body.slice(0, 200)}`);
 		// ElevenLabs answers 404 "voice_not_found" for a voice the account lacks: every model would refuse it, and the model itself is fine.
 		if (body.includes("voice_not_found")) break;
-		// A refusal of the model is remembered; a rate limit or a server hiccup is not.
-		if (res.status >= 400 && res.status < 500 && res.status !== 429) refused.set(model, Date.now() + REFUSED_MS);
+		if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+			refused.set(model, Date.now() + REFUSED_MS);
+		}
 	}
 	throw last ?? new Error("ElevenLabs: no model");
 }
 
-/** The library's default pace (rate 1.0) sounds slower than native Slovak;
- *  +15% brings it up to a little slower than native. */
+// msedge-tts rate 1.0 reads slower than native Slovak; +15% brings it close to natural pace.
 const EDGE_RATE = "+15%";
 
-// Microsoft's service often accepts an Estonian request, sends no audio and
-// hangs up after about 3 s (msedge-tts: "no turn.end received"). Measured
-// 2026-11-08: about half of the Estonian requests, no Slovak ones. Failures
-// come in bursts and parallel tries fail together; a try a little later
-// usually works.
-const EDGE_ATTEMPTS = 6;
-const EDGE_RETRY_PAUSE_MS = 500;
+// Microsoft Edge TTS periodically drops Estonian streams without sending turn.end (~3 s hang-up); retrying transient drops recovers them.
+const EDGE_ATTEMPTS = 4;
+const EDGE_RETRY_PAUSE_MS = 300;
 
-export async function withRetries<T>(run: () => Promise<T>, attempts: number, pauseMs: number): Promise<T> {
+export async function withRetries<T>(
+	run: () => Promise<T>,
+	attempts: number,
+	pauseMs: number,
+	shouldRetry: (error: unknown) => boolean = () => true,
+): Promise<T> {
 	let last: unknown;
-	for (let i = 0; i < attempts; i++) {
-		if (i > 0) await new Promise((r) => setTimeout(r, pauseMs * i));
+	for (let attempt = 0; attempt < attempts; attempt++) {
+		if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs * attempt));
 		try {
 			return await run();
-		} catch (err) {
-			last = err;
+		} catch (error) {
+			last = error;
+			if (!shouldRetry(error)) break;
 		}
 	}
 	throw last;
 }
 
-async function edge(req: TtsRequest, lang: LanguageInfo): Promise<Spoken | null> {
-	const male = req.voice === "male" || (req.voice !== "female" && req.gender === "male");
+async function edge(request: TtsRequest, lang: LanguageInfo): Promise<Spoken | null> {
+	if (providerCooldowns.edgeUntil > Date.now()) return null;
+	const male = request.voice === "male" || (request.voice !== "female" && request.gender === "male");
 	const voice = lang.edgeVoices[male ? 1 : 0] ?? lang.edgeVoices[0];
 	if (!voice) return null;
-	return withRetries(() => edgeOnce(req.text, voice), EDGE_ATTEMPTS, EDGE_RETRY_PAUSE_MS);
+	try {
+		return await withRetries(
+			() => edgeOnce(request.text, voice),
+			EDGE_ATTEMPTS,
+			EDGE_RETRY_PAUSE_MS,
+			(error) => !isNetworkFailure(error),
+		);
+	} catch (error) {
+		providerCooldowns.edgeUntil = Date.now() + PROVIDER_COOLDOWN_MS;
+		throw error;
+	}
 }
 
 async function edgeOnce(text: string, voice: string): Promise<Spoken | null> {
@@ -423,15 +422,15 @@ async function edgeOnce(text: string, voice: string): Promise<Spoken | null> {
 		const { audioStream } = tts.toStream(escapeXml(text), { rate: EDGE_RATE });
 		const chunks: Buffer[] = [];
 		await new Promise<void>((resolve, reject) => {
-			const timer = setTimeout(() => reject(new Error("Edge TTS timed out")), 20_000);
-			audioStream.on("data", (c: Buffer) => chunks.push(c));
+			const timer = setTimeout(() => reject(new Error("Edge TTS timed out")), EDGE_TIMEOUT_MS);
+			audioStream.on("data", (chunk: Buffer) => chunks.push(chunk));
 			audioStream.on("end", () => {
 				clearTimeout(timer);
 				resolve();
 			});
-			audioStream.on("error", (e: Error) => {
+			audioStream.on("error", (error: Error) => {
 				clearTimeout(timer);
-				reject(e);
+				reject(error);
 			});
 		});
 		const audio = Buffer.concat(chunks);
@@ -441,60 +440,66 @@ async function edgeOnce(text: string, voice: string): Promise<Spoken | null> {
 	}
 }
 
-async function piper(req: TtsRequest, lang: LanguageInfo): Promise<Spoken | null> {
+async function piper(request: TtsRequest, lang: LanguageInfo): Promise<Spoken | null> {
 	const bin = process.env.PIPER_PATH;
 	const model = envFor("PIPER_MODEL", lang.code);
 	if (!bin || !model) return null;
-	const out = path.join(os.tmpdir(), `lanna-piper-${process.pid}-${Date.now()}.wav`);
+	const outputFile = path.join(os.tmpdir(), `lanna-piper-${process.pid}-${Date.now()}.wav`);
 	await new Promise<void>((resolve, reject) => {
-		const child = spawn(bin, ["--model", model, "--output_file", out], { stdio: ["pipe", "ignore", "pipe"] });
-		let err = "";
-		child.stderr.on("data", (d) => (err += String(d)));
+		const child = spawn(bin, ["--model", model, "--output_file", outputFile], { stdio: ["pipe", "ignore", "pipe"] });
+		let stderrOutput = "";
+		child.stderr.on("data", (chunk) => (stderrOutput += String(chunk)));
 		child.on("error", reject);
 		child.on("close", (code) =>
-			code === 0 ? resolve() : reject(new Error(`piper exited ${code}: ${err.slice(-200)}`)),
+			code === 0 ? resolve() : reject(new Error(`piper exited ${code}: ${stderrOutput.slice(-200)}`)),
 		);
-		child.stdin.end(req.text);
+		child.stdin.end(request.text);
 	});
 	try {
-		return { data: fs.readFileSync(out) };
+		return { data: fs.readFileSync(outputFile) };
 	} finally {
-		fs.rmSync(out, { force: true });
+		fs.rmSync(outputFile, { force: true });
 	}
 }
 
-function escapeXml(s: string): string {
-	return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function escapeXml(text: string): string {
+	return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 const TIERS: Array<{
 	tier: TtsTier;
 	ext: "mp3" | "wav";
-	run: (req: TtsRequest, lang: LanguageInfo) => Promise<Spoken | null>;
+	run: (request: TtsRequest, lang: LanguageInfo) => Promise<Spoken | null>;
 }> = [
 	{ tier: "elevenlabs", ext: "mp3", run: elevenLabs },
 	{ tier: "edge", ext: "mp3", run: edge },
 	{ tier: "piper", ext: "wav", run: piper },
 ];
 
-/** Cached clip, or the first tier that succeeds; null = use the browser. */
-export async function synthesize(req: TtsRequest): Promise<TtsClip | null> {
-	const lang = voiceLanguage(req.lang) ?? [activeLanguage()].find((l) => l.code === req.lang);
-	if (!lang) throw new Error(`unsupported language "${req.lang}"`);
+export async function synthesize(request: TtsRequest): Promise<TtsClip | null> {
+	const lang = voiceLanguage(request.lang) ?? [activeLanguage()].find((candidate) => candidate.code === request.lang);
+	if (!lang) throw new Error(`unsupported language "${request.lang}"`);
 	migrateAudioOnce();
-	const key = ttsCacheKey(req);
-	if (req.prefer === "elevenlabs" && !req.skip?.includes("elevenlabs")) {
-		const preferred = await once(`${key}|prefer`, () => elevenLabsFirst(req, lang, key));
+	const key = ttsCacheKey(request);
+	if (request.prefer === "elevenlabs" && !request.skip?.includes("elevenlabs")) {
+		const preferred = await once(`${key}|prefer`, () => elevenLabsFirst(request, lang, key));
 		if (preferred) return preferred;
 	}
-	// slovak.wiki's own recording beats any clip made here, for the default voice.
-	if (lang.code === "sk" && (req.voice === undefined || req.voice === "female")) {
-		const wiki = await wikiClip("slovak", lang.code, req.text);
-		if (wiki) return { file: wiki.file, contentType: "audio/mpeg", tier: "wiki" };
+	if (lang.code === "sk" && (request.voice === undefined || request.voice === "female")) {
+		const wiki = await wikiClip("slovak", lang.code, request.text);
+		if (wiki) {
+			return {
+				file: wiki.file,
+				contentType: "audio/mpeg",
+				tier: "wiki",
+				bytes: wiki.bytes,
+				etag: clipEtag(wiki.key, wiki.bytes, "wiki"),
+			};
+		}
 	}
 	const hit = cached(key, lang.code);
 	if (hit) return hit;
-	return once(`${key}|${req.skip?.join(",") ?? ""}`, () => synthesizeFresh(req, lang, key));
+	return once(`${key}|${request.skip?.join(",") ?? ""}`, () => synthesizeFresh(request, lang, key));
 }
 
 const inFlight = processWide("tts.inFlight", () => new Map<string, Promise<TtsClip | null>>());
@@ -507,64 +512,119 @@ function once(job: string, run: () => Promise<TtsClip | null>): Promise<TtsClip 
 	return made;
 }
 
-/** True when the kept clip at this key was made by an ElevenLabs model that reads the language. */
 export function keptByElevenLabs(key: string, code: string): boolean {
 	const hit = findAudioClip(key);
 	return hit?.tier === "elevenlabs" && elevenLabsReads(code, hit.model ?? LEGACY_MODEL);
 }
 
-async function elevenLabsFirst(req: TtsRequest, lang: LanguageInfo, key: string): Promise<TtsClip | null> {
+async function elevenLabsFirst(request: TtsRequest, lang: LanguageInfo, key: string): Promise<TtsClip | null> {
 	if (keptByElevenLabs(key, lang.code)) return cached(key, lang.code);
-	const shared = await sharedClip(lang.id, lang.code, req.voice ?? "female", req.text);
-	if (shared) return { file: shared.file, contentType: "audio/mpeg", tier: "elevenlabs" };
+	const shared = await sharedClip(lang.id, lang.code, request.voice ?? "female", request.text);
+	if (shared) {
+		const hit = findAudioClip(key);
+		const bytes = hit?.bytes;
+		return {
+			file: shared.file,
+			contentType: "audio/mpeg",
+			tier: "elevenlabs",
+			...(bytes !== undefined ? { bytes, etag: clipEtag(key, bytes, "elevenlabs") } : {}),
+		};
+	}
 	try {
-		const spoken = await elevenLabs(req, lang);
+		const spoken = await elevenLabs(request, lang);
 		if (!spoken || spoken.data.length === 0) return null;
 		const replaced = findAudioClip(key);
 		if (replaced) setAsideAudioClip(replaced);
 		const stored = storeAudioClip({
 			key,
 			lang: lang.code,
-			voice: req.voice ?? "female",
+			voice: request.voice ?? "female",
 			tier: "elevenlabs",
-			text: req.text,
+			text: request.text,
 			ext: "mp3",
 			data: spoken.data,
 			...(spoken.model ? { model: spoken.model } : {}),
 		});
-		return { file: stored.absolute, contentType: "audio/mpeg", tier: "elevenlabs" };
-	} catch (err) {
-		console.warn("[tts] elevenlabs failed, falling through:", err instanceof Error ? err.message : err);
+		return {
+			file: stored.absolute,
+			contentType: "audio/mpeg",
+			tier: "elevenlabs",
+			bytes: stored.bytes,
+			etag: clipEtag(key, stored.bytes, "elevenlabs"),
+		};
+	} catch (error) {
+		console.warn("[tts] elevenlabs failed, falling through:", error instanceof Error ? error.message : error);
 		return null;
 	}
 }
 
-async function synthesizeFresh(req: TtsRequest, lang: LanguageInfo, key: string): Promise<TtsClip | null> {
+async function synthesizeFresh(request: TtsRequest, lang: LanguageInfo, key: string): Promise<TtsClip | null> {
 	for (const { tier, ext, run } of TIERS) {
-		if (req.skip?.includes(tier)) continue;
+		if (request.skip?.includes(tier)) continue;
 		try {
-			const spoken = await run(req, lang);
+			const spoken = await run(request, lang);
 			if (spoken && spoken.data.length > 0) {
 				const stored = storeAudioClip({
 					key,
 					lang: lang.code,
-					voice: req.voice ?? "female",
+					voice: request.voice ?? "female",
 					tier,
-					text: req.text,
+					text: request.text,
 					ext,
 					data: spoken.data,
 					...(spoken.model ? { model: spoken.model } : {}),
 				});
-				return { file: stored.absolute, contentType: EXT_TYPES[ext] ?? "audio/mpeg", tier };
+				return {
+					file: stored.absolute,
+					contentType: EXT_TYPES[ext] ?? "audio/mpeg",
+					tier,
+					bytes: stored.bytes,
+					etag: clipEtag(key, stored.bytes, tier),
+				};
 			}
-		} catch (err) {
-			console.warn(`[tts] ${tier} failed, falling through:`, err instanceof Error ? err.message : err);
+		} catch (error) {
+			console.warn(`[tts] ${tier} failed, falling through:`, error instanceof Error ? error.message : error);
 		}
 	}
 	return null;
 }
 
-/** Which tiers are configured right now (the settings/status readout). */
+const BYTE_CACHE_MAX_ENTRIES = 128;
+const BYTE_CACHE_MAX_BYTES = 8 * 1024 * 1024;
+
+interface ByteCacheState {
+	entries: Map<string, Buffer>;
+	totalBytes: number;
+}
+
+const byteCache = processWide<ByteCacheState>("tts.byteCache", () => ({
+	entries: new Map<string, Buffer>(),
+	totalBytes: 0,
+}));
+
+export async function readTtsClipBytes(clip: TtsClip): Promise<Buffer> {
+	const cacheKey = `${clip.file}|${clip.etag ?? clip.bytes ?? ""}`;
+	const existing = byteCache.entries.get(cacheKey);
+	if (existing) {
+		byteCache.entries.delete(cacheKey);
+		byteCache.entries.set(cacheKey, existing);
+		return existing;
+	}
+	const data = await fs.promises.readFile(clip.file);
+	if (data.length <= BYTE_CACHE_MAX_BYTES / 4) {
+		byteCache.entries.set(cacheKey, data);
+		byteCache.totalBytes += data.length;
+		while (byteCache.entries.size > BYTE_CACHE_MAX_ENTRIES || byteCache.totalBytes > BYTE_CACHE_MAX_BYTES) {
+			const oldestKey = byteCache.entries.keys().next().value;
+			if (oldestKey === undefined) break;
+			const evicted = byteCache.entries.get(oldestKey);
+			byteCache.entries.delete(oldestKey);
+			if (evicted) byteCache.totalBytes -= evicted.length;
+		}
+	}
+	return data;
+}
+
 export function ttsTiers(): Record<TtsTier, boolean> {
 	return {
 		elevenlabs: !!keyValue("ELEVENLABS_API_KEY"),

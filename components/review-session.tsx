@@ -29,7 +29,14 @@ import { DayRail, useDaySummary, type Summary } from "@/components/quiet/day-rai
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { onFocusedControl, OptionTile } from "@/components/task-frame";
 import { useActiveTime } from "@/components/use-active-time";
-import { PlayButton, prefetchSpeech, speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import {
+	PlayButton,
+	prefetchSpeechQueue,
+	speak,
+	SpeechNotice,
+	stopSpeaking,
+	useActiveLanguage,
+} from "@/components/speech";
 import { sfx, warmSound } from "@/components/lesson/sound";
 import { SoundControl } from "@/components/sound-control";
 import { ReviewKnownRemoval } from "@/components/review-known-removal";
@@ -108,6 +115,7 @@ interface Status {
 	};
 	settings: { newPerDay: number; retention: number };
 	next: Prompt | null;
+	upcomingSentences?: string[];
 	answered?: AnsweredLine[];
 	knownRemovals?: Array<{ slug: string; lemma: string; at: string }>;
 	leeches: Array<{ id: string; lemma: string; gloss: string; lapses: number; wrongs: number }>;
@@ -545,13 +553,17 @@ export function ReviewSession({
 			),
 		);
 	const tag = lang?.tag ?? "sk-SK";
-	// A card already retrieved once is always typed: recall beats recognition (docs/research/desirable-difficulties.md).
-	// The sentence is spoken when the answer is checked: have its audio ready by then.
 	const sentence = rawPrompt?.card.sentence;
+	const upcomingSentences = status?.upcomingSentences;
 	useEffect(() => {
-		if (sentence && lang) prefetchSpeech(sentence, lang.code);
+		if (lang) {
+			const queue = [sentence, ...(upcomingSentences ?? [])].filter((candidate): candidate is string =>
+				Boolean(candidate),
+			);
+			if (queue.length > 0) prefetchSpeechQueue(queue, lang.code);
+		}
 		warmSound();
-	}, [sentence, lang]);
+	}, [sentence, upcomingSentences, lang]);
 	const picks = mode === "choice" && !!rawPrompt && rawPrompt.card.state !== "review";
 	const help = { hints: hint, picked: picks };
 	const cap = ratingCeiling(verdict ?? "exact", help);
@@ -571,6 +583,7 @@ export function ReviewSession({
 		setGivenParts(parts);
 		setVerdict(v);
 		setSuggested(ratingFor(v, Date.now() - shownAt.current, help));
+		void speak(rawPrompt.card.sentence, lang ?? undefined);
 		if (v === "exact") sfx.right();
 		else if (v === "accents") sfx.almost();
 		else {
@@ -589,7 +602,6 @@ export function ReviewSession({
 					.catch(() => {});
 			void showMiss(missUrl);
 		}
-		void speak(rawPrompt.card.sentence);
 	};
 
 	const rate = async (rating: Rating) => {
@@ -1251,6 +1263,7 @@ export function ReviewSession({
 											</button>
 										</span>
 									</div>
+									<SpeechNotice className="mt-1.5" />
 									{savePhraseError && (
 										<p role="alert" className="mt-1.5 text-[13px] text-miss" data-testid="review-save-phrase-error">
 											{savePhraseError}
