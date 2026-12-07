@@ -54,7 +54,7 @@ Keyword routing, which is the code path when the router is unavailable and the f
 | Russian | 35 | 30 | 30 | 5 | 5 | 0 |
 | Estonian | 30 | 22 | 22 | 8 | 8 | 0 |
 
-**Why one in three Russian items had no note.** The first measurement counted only turns that `isExplanationQuestion` accepts. That left out 10 of the 30 Russian items and 4 of the 22 Estonian items, all labeled with an entry. These were sentence checks ("Is 'Я иду в банке' right?"), "Is it X or Y?" with a long tail, "Find the one error", and pronunciation and word-order questions. In Slovak those turns get the rule checker and reference passages. Russian and Estonian have neither, so the model answered them from memory. `partialBankNoteForUsage` now attaches the top bank entry as a partial note (the "may not cover this exactly" intro, never verbatim) when a Russian or Estonian turn asks something (a question mark, or the words error, mistake, wrong or correct) and an entry's trigger matches. On the sets, all 14 such turns get the right entry, and all 13 off-topic questions get none.
+**Why one in three Russian items had no note.** The first measurement counted only turns that `isExplanationQuestion` accepts. That left out 10 of the 30 Russian items and 4 of the 22 Estonian items, all labeled with an entry. These were sentence checks ("Is 'Я иду в банке' right?"), "Is it X or Y?" with a long tail, "Find the one error", and pronunciation and word-order questions. In Slovak those turns get reference passages. Russian and Estonian have no reference passages, and their rule checkers (merged from main in #73) check the learner's sentence but explain nothing, so the model answered the why from memory. `partialBankNoteForUsage` now attaches the top bank entry as a partial note (the "may not cover this exactly" intro, never verbatim) when a Russian or Estonian turn asks something (a question mark, or the words error, mistake, wrong or correct) and an entry's trigger matches. On the sets, all 14 such turns get the right entry, and all 13 off-topic questions get none.
 
 **Left out as unsure**, and so still answered by the model:
 - **Russian:** the imperative _пей_, the stress of _часы́_ and _язы́к_, and word-initial vowel reduction, where the references disagree.
@@ -66,7 +66,7 @@ Before this change, `resolveExplainTurn` returned "normal" for every profile exc
 - The router runs for any profile whose `curriculum/<profile>/explanations.md` has entries.
 - `isExplanationQuestion` recognizes Estonian question words (_miks_, _vahe_, _seleta_), the names of the Estonian cases and the Russian prepositional case, and Cyrillic question words (_почему_, _разница_, _объясни_, _какой падеж_).
 - The bank intro and the router prompt name the profile's language. Outside Slovak, they point to `lookup_word` and `research` instead of `slovak_reference`.
-- Slovak reference passages and the Slovak sentence checker stay Slovak only. In Russian and Estonian they return nothing, so a Slovak passage can never be attached.
+- Slovak reference passages stay Slovak only. In Russian and Estonian they return nothing, so a Slovak passage can never be attached. Each course runs its own sentence checker (`checkText` from #73); the checker note and the bank note now sit side by side in every course, where main returned the checker note alone outside Slovak.
 
 ## The base prompt
 
@@ -75,8 +75,8 @@ The composed chat prompt is five fragments. Every rule was kept, duplicates were
 | Profile | Main (bytes) | This branch (bytes) | Change | Estimated tokens saved per turn |
 | --- | ---: | ---: | ---: | ---: |
 | Slovak | 36,328 | 27,187 | −25.2% | ~2,290 |
-| Russian | 30,341 | 22,472 | −25.9% | ~1,970 |
-| Estonian | 29,749 | 22,105 | −25.7% | ~1,910 |
+| Russian | 30,341 | 22,708 | −25.2% | ~1,910 |
+| Estonian | 29,749 | 22,292 | −25.1% | ~1,860 |
 
 Rule inventory:
 
@@ -87,7 +87,7 @@ Rule inventory:
   - In the Slovak file, `lookup_word` and `check_slovak` are now one bullet.
   - In all three language files, immersion is now part of Bridges.
   - The Slovak "prompt before you tell" rule is now part of the paragraph on production.
-- **Moved:** the checker-note rule (`[Checker …]`) left the shared chat file. Only Slovak has a checker, so the rule now sits in the Slovak file.
+- **Moved:** the checker-note rule (`[Checker …]`) left the shared chat file. The Slovak file names every rule its checker covers; the Russian and Estonian files carry one short paragraph that points at `check_russian` and `check_estonian`, whose tool descriptions list the rules.
 - **Dropped:**
   - The Russian and Estonian text about the answer card's thinking field. The chat agent has no answer card.
   - The "Never mislead" intro sentence, which repeated the Accuracy section.

@@ -1,0 +1,53 @@
+{
+	"scene": "station",
+	"turns": [
+		{
+			"tutor": { "text": "Здравствуйте. Куда вы едете?", "en": "Hello. Where are you travelling to?" },
+			"options": [
+				{ "text": "Здравствуйте. Мне нужен билет в Сочи.", "correct": true, "lemmas": ["нужный", "билет"] },
+				{ "text": "Здравствуйте. Мне нужна билет в Сочи.", "why": "'Билет' is masculine: 'нужен билет'; 'нужна' goes with feminine nouns." },
+				{ "text": "Здравствуйте. Мне нужен билета в Сочи.", "why": "The ticket is the subject of 'нужен', so the nominative: 'билет'." }
+			]
+		},
+		{
+			"tutor": { "text": "В одну сторону или туда и обратно?", "en": "One way or return?" },
+			"options": [
+				{ "text": "Туда и обратно, пожалуйста.", "correct": true, "lemmas": ["туда", "обратно", "пожалуйста"] },
+				{ "text": "Там и обратно, пожалуйста.", "why": "A return trip goes to a place: 'туда' (there, with motion); 'там' is there as a location." },
+				{ "text": "Сюда и обратно, пожалуйста.", "why": "'Сюда' is here, towards the speaker; the ticket takes you there: 'туда'." }
+			]
+		},
+		{
+			"tutor": { "text": "На какой день?", "en": "For which day?" },
+			"options": [
+				{ "text": "На пятницу, на утро.", "correct": true, "lemmas": ["пятница", "утро"] },
+				{ "text": "На пятница, на утро.", "why": "'На' with a day takes the accusative: 'на пятницу'." },
+				{ "text": "На пятнице, на утро.", "why": "'На пятнице' is the prepositional; a ticket for Friday is 'на пятницу', the accusative." }
+			]
+		},
+		{
+			"tutor": { "text": "Есть поезд в восемь часов.", "en": "There is a train at eight o'clock." },
+			"options": [
+				{ "text": "Хорошо. Сколько стоит билет?", "correct": true, "lemmas": ["сколько", "стоить", "билет"] },
+				{ "text": "Хорошо. Сколько стоят билет?", "why": "One ticket, so the verb is singular: 'стоит'." },
+				{ "text": "Хорошо. Сколько стоит билета?", "why": "The ticket is the subject: 'билет', not the genitive 'билета'." }
+			]
+		},
+		{
+			"tutor": { "text": "Две тысячи рублей.", "en": "Two thousand roubles." },
+			"options": [
+				{ "text": "Хорошо, я заплачу картой.", "correct": true, "lemmas": ["заплатить", "карта"] },
+				{ "text": "Хорошо, я заплачу карту.", "why": "Paying by card is the instrumental: 'картой'." },
+				{ "text": "Хорошо, я заплатить картой.", "why": "With 'я' you need the conjugated 'заплачу' (I'll pay), not the infinitive." }
+			]
+		},
+		{
+			"tutor": { "text": "Вот ваш билет. Поезд отходит с третьей платформы.", "en": "Here is your ticket. The train leaves from platform three." },
+			"options": [
+				{ "text": "С третьей платформы. Спасибо!", "correct": true, "lemmas": ["третий", "спасибо"] },
+				{ "text": "С третья платформа. Спасибо!", "why": "'С' meaning from takes the genitive: 'с третьей платформы'." },
+				{ "text": "На третьей платформы. Спасибо!", "why": "The train leaves from the platform: 'с' with the genitive; 'на' takes the prepositional, 'на третьей платформе'." }
+			]
+		}
+	]
+}

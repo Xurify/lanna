@@ -6,6 +6,8 @@ import { processWide } from "../core/process-wide.ts";
 import { audioKey, findAudioClip, storeAudioClip } from "../store/corpus.ts";
 
 const WIKI_VOICE = "slovak-wiki";
+const WIKI_FETCH_TIMEOUT_MS = 6_000;
+const WIKI_FAILURE_COOLDOWN_MS = 30_000;
 
 interface WikiClipRef {
 	kind: string;
@@ -18,7 +20,19 @@ interface WikiAudio {
 	folded: Map<string, WikiClipRef | null> | null;
 }
 
+export interface WikiClipResult {
+	file: string;
+	bytes: number;
+	key: string;
+}
+
 const loaded = processWide("wikiAudio", () => new Map<string, WikiAudio | null>());
+const inFlight = processWide("wikiAudio.inFlight", () => new Map<string, Promise<WikiClipResult | null>>());
+const cooldown = processWide("wikiAudio.cooldown", () => ({ until: 0 }));
+
+export function resetWikiAudioCooldown(): void {
+	cooldown.until = 0;
+}
 
 function load(profile: string): WikiAudio | null {
 	if (loaded.has(profile)) return loaded.get(profile)!;
@@ -59,23 +73,38 @@ function wikiAudioKey(lang: string, text: string): string {
 	return audioKey(lang, WIKI_VOICE, text);
 }
 
-export async function wikiClip(profile: string, lang: string, text: string): Promise<{ file: string } | null> {
+export async function wikiClip(profile: string, lang: string, text: string): Promise<WikiClipResult | null> {
 	const wiki = load(profile);
 	if (!wiki) return null;
 	const key = wikiAudioKey(lang, text);
 	const hit = findAudioClip(key);
-	if (hit) return { file: hit.absolute };
+	if (hit) return { file: hit.absolute, bytes: hit.bytes, key };
+	if (cooldown.until > Date.now()) return null;
 	const clip = find(wiki, text);
 	if (!clip) return null;
-	try {
-		const response = await fetch(`${wiki.base}/${clip.kind}/${clip.hash}.mp3`, { signal: AbortSignal.timeout(15_000) });
-		if (!response.ok) return null;
-		const data = Buffer.from(await response.arrayBuffer());
-		if (data.length === 0) return null;
-		const stored = storeAudioClip({ key, lang, voice: WIKI_VOICE, tier: "slovak-wiki", text, ext: "mp3", data });
-		return { file: stored.absolute };
-	} catch (error) {
-		console.warn("[tts] wiki clip failed, falling through:", error instanceof Error ? error.message : error);
-		return null;
-	}
+	const pending = inFlight.get(key);
+	if (pending) return pending;
+	const download = (async (): Promise<WikiClipResult | null> => {
+		try {
+			const response = await fetch(`${wiki.base}/${clip.kind}/${clip.hash}.mp3`, {
+				signal: AbortSignal.timeout(WIKI_FETCH_TIMEOUT_MS),
+			});
+			if (!response.ok) {
+				if (response.status >= 500) cooldown.until = Date.now() + WIKI_FAILURE_COOLDOWN_MS;
+				return null;
+			}
+			const data = Buffer.from(await response.arrayBuffer());
+			if (data.length === 0) return null;
+			const stored = storeAudioClip({ key, lang, voice: WIKI_VOICE, tier: "slovak-wiki", text, ext: "mp3", data });
+			return { file: stored.absolute, bytes: stored.bytes, key };
+		} catch (error) {
+			cooldown.until = Date.now() + WIKI_FAILURE_COOLDOWN_MS;
+			console.warn("[tts] wiki clip failed, falling through:", error instanceof Error ? error.message : error);
+			return null;
+		}
+	})().finally(() => {
+		inFlight.delete(key);
+	});
+	inFlight.set(key, download);
+	return download;
 }

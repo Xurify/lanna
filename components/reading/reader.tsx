@@ -48,7 +48,7 @@ import {
 } from "@/components/task-frame";
 import { QIcon } from "@/components/quiet/icon";
 import { useActiveTime } from "@/components/use-active-time";
-import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { prefetchSpeechQueue, speak, SpeechNotice, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { sfx, soundOn } from "@/components/lesson/sound";
 import { Check } from "@/components/reading/check";
 import { Word } from "@/components/reading/word";
@@ -774,6 +774,27 @@ function Text({
 	const stop = useRef(false);
 	const sentenceRefs = useRef<(HTMLElement | null)[]>([]);
 
+	useEffect(() => {
+		const languageCode = storyLang?.code ?? story.lang;
+		if (!languageCode || story.sentences.length === 0) return;
+		const initialBatch = story.sentences.slice(0, 3).map((sentence) => ({
+			text: sentence.sk,
+			options: storySpeech(story, sentence),
+		}));
+		if (initialBatch.length > 0) prefetchSpeechQueue(initialBatch, languageCode);
+	}, [story, storyLang]);
+
+	useEffect(() => {
+		if (playing === null) return;
+		const languageCode = storyLang?.code ?? story.lang;
+		if (!languageCode) return;
+		const upcoming = story.sentences.slice(playing + 1, playing + 4).map((sentence) => ({
+			text: sentence.sk,
+			options: storySpeech(story, sentence),
+		}));
+		if (upcoming.length > 0) prefetchSpeechQueue(upcoming, languageCode);
+	}, [story, storyLang, playing]);
+
 	const playAll = async () => {
 		if (all) {
 			stop.current = true;
@@ -993,38 +1014,41 @@ function Text({
 			</div>
 
 			<div className="absolute inset-x-0 bottom-0 z-30 bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-1px_0_var(--q-line)]">
-				<div className="mx-auto flex w-full max-w-[40rem] items-center justify-center gap-2">
-					<button
-						type="button"
-						onClick={() => void playAll()}
-						className="q-btn sec"
-						data-testid="read-play-all"
-						aria-pressed={all}
-					>
-						<IconSwap
-							activeKey={all ? "pause" : "play"}
-							icons={[
-								{ key: "play", icon: <PlayIcon className="size-4 translate-x-[0.5px] fill-current" /> },
-								{ key: "pause", icon: <PauseIcon className="size-4 fill-current" /> },
-							]}
-						/>
-						{all ? "Pause" : "Play all"}
-					</button>
-					<button
-						type="button"
-						onClick={() => setShowTranslation((v) => !v)}
-						aria-pressed={showTranslation}
-						className={cn("q-btn sec max-sm:!px-3", showTranslation && "t")}
-						title="Show or hide the English (T)"
-					>
-						<LanguagesIcon className="size-4" />
-						<span className="max-sm:sr-only">Translation {showTranslation ? "on" : "off"}</span>
-					</button>
-					<button type="button" onClick={onDone} className="q-btn primary" data-testid="read-done">
-						{story.questions.length
-							? `Answer ${story.questions.length} ${story.questions.length === 1 ? "question" : "questions"}`
-							: "Done"}
-					</button>
+				<div className="mx-auto flex w-full max-w-[40rem] flex-col items-center gap-1.5">
+					<SpeechNotice />
+					<div className="flex w-full items-center justify-center gap-2">
+						<button
+							type="button"
+							onClick={() => void playAll()}
+							className="q-btn sec"
+							data-testid="read-play-all"
+							aria-pressed={all}
+						>
+							<IconSwap
+								activeKey={all ? "pause" : "play"}
+								icons={[
+									{ key: "play", icon: <PlayIcon className="size-4 translate-x-[0.5px] fill-current" /> },
+									{ key: "pause", icon: <PauseIcon className="size-4 fill-current" /> },
+								]}
+							/>
+							{all ? "Pause" : "Play all"}
+						</button>
+						<button
+							type="button"
+							onClick={() => setShowTranslation((v) => !v)}
+							aria-pressed={showTranslation}
+							className={cn("q-btn sec max-sm:!px-3", showTranslation && "t")}
+							title="Show or hide the English (T)"
+						>
+							<LanguagesIcon className="size-4" />
+							<span className="max-sm:sr-only">Translation {showTranslation ? "on" : "off"}</span>
+						</button>
+						<button type="button" onClick={onDone} className="q-btn primary" data-testid="read-done">
+							{story.questions.length
+								? `Answer ${story.questions.length} ${story.questions.length === 1 ? "question" : "questions"}`
+								: "Done"}
+						</button>
+					</div>
 				</div>
 			</div>
 		</div>

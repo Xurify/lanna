@@ -1250,3 +1250,125 @@ test("a prepared track becomes one Read episode: its lines, questions and words,
 	assert.throws(() => watch.importVideoToRead("sp_AAAAAAAAAAAAAAAAAAAAAA"), /unknown video/);
 	videoStore.remove(v.id);
 });
+
+test("TikTok @handle preservation: prefers a valid handle over a spaced display name and keeps the pasted handle", () => {
+	assert.equal(
+		watch.resolveTikTokChannelHandle("Bratislava Daily", "Bratislava Daily", "@bratislava_daily"),
+		"@bratislava_daily",
+	);
+	assert.equal(watch.resolveTikTokChannelHandle("zer0.day1", "Zero Day", undefined), "@zer0.day1");
+	assert.equal(watch.resolveTikTokChannelHandle(undefined, "@slovak.clips", undefined), "@slovak.clips");
+	const tiktokId = "tt_7412345678901234567";
+	const pasted = `https://www.tiktok.com/@bratislava_daily/video/${tiktokId.slice(3)}?is_from_webapp=1`;
+	const handle = watch.resolveTikTokChannelHandle("Bratislava Daily", undefined, core.tikTokHandleIn(pasted));
+	assert.equal(handle, "@bratislava_daily");
+	assert.equal(core.videoUrl(tiktokId, handle), `https://www.tiktok.com/@bratislava_daily/video/${tiktokId.slice(3)}`);
+});
+
+test("caption parsing and segmentation: abbreviations, inline mid-word tags, hyphenation, sound tags, rolling overlaps, and speaker turns", () => {
+	const vtt = [
+		"WEBVTT",
+		"",
+		"00:00:00.000 --> 00:00:03.000",
+		"[music playing softly in the background] Ahojte,<00:00:00.500><c> Brati</c><00:00:00.800><c>slava</c> má veľa miest, napr. hrad.",
+		"",
+		"00:00:02.900 --> 00:00:06.000",
+		"má veľa miest napr. hrad Otvorili ho 15. mája, t. j. v pondelok (smiech).",
+		"",
+		"00:00:06.100 --> 00:00:06.200",
+		"...",
+		"",
+		"00:00:06.300 --> 00:00:10.000",
+		"<v Moderátor>Ideme do kavia-",
+		"rne dnes</v>",
+		"",
+		"00:00:10.100 --> 00:00:13.000",
+		"<v Hosť>Jasné, môžeme ísť hneď teraz.</v>",
+	].join("\n");
+	const segments = core.segmentCues(core.parseVtt(vtt));
+	const joined = segments.map((segment) => segment.sk).join(" | ");
+	assert.match(joined, /Bratislava/, "inline <c> tag does not split a word");
+	assert.match(joined, /kaviarne/, "soft line-break hyphenation rejoins cleanly");
+	assert.doesNotMatch(joined, /music|smiech|\.\.\./i, "sound tags and pure-punctuation cues are dropped");
+	assert.ok(
+		segments.every((segment) => !/\b(?:napr|15|t|j)\.$/.test(segment.sk)),
+		`abbreviations never terminate a line: ${JSON.stringify(segments.map((segment) => segment.sk))}`,
+	);
+	const hostLine = segments.find((segment) => segment.sk.includes("Jasné,"));
+	assert.ok(hostLine && !hostLine.sk.includes("dnes"), "WebVTT <v> speaker change forces a line cut");
+	assert.equal(joined.match(/miest/gi)?.length, 1, "rolling overlap with punctuation differences is stripped once");
+
+	const dialogue = [
+		"WEBVTT",
+		"",
+		"00:00:00.000 --> 00:00:04.000",
+		"— Привет, как дела в г. Москва",
+		"— Хорошо, гуляю по ул. Арбат.",
+	].join("\n");
+	const dialogueLines = core.segmentCues(core.parseVtt(dialogue));
+	assert.deepEqual(
+		dialogueLines.map((line) => line.sk),
+		["Привет, как дела в г. Москва", "Хорошо, гуляю по ул. Арбат."],
+	);
+
+	const trailingTurnJson3 = JSON.stringify({
+		events: [
+			{ tStartMs: 0, dDurationMs: 2000, segs: [{ utf8: "Ideš so mnou >>" }] },
+			{ tStartMs: 2000, dDurationMs: 2000, segs: [{ utf8: "Áno, idem hneď." }] },
+		],
+	});
+	assert.deepEqual(
+		core.segmentCues(core.parseJson3(trailingTurnJson3)).map((line) => line.sk),
+		["Ideš so mnou", "Áno, idem hneď."],
+	);
+
+	const diarizedCues = watch.groupWordsIntoCues([
+		{ text: "Ahoj", start: 0, end: 0.4, type: "word", speaker_id: "speaker_0" },
+		{ text: " ", start: 0.4, end: 0.45, type: "spacing", speaker_id: "speaker_0" },
+		{ text: "svet", start: 0.45, end: 0.9, type: "word", speaker_id: "speaker_0" },
+		{ text: " ", start: 0.9, end: 1.0, type: "spacing", speaker_id: "speaker_1" },
+		{ text: "Nazdar", start: 1.0, end: 1.5, type: "word", speaker_id: "speaker_1" },
+	]);
+	assert.equal(diarizedCues.length, 2);
+	assert.deepEqual(diarizedCues[0]!.at, [0, 0.45]);
+	assert.deepEqual(diarizedCues[1]!.turns, [0]);
+});
+
+test("preview translation error names provider and model when translation fails with auth error", async () => {
+	const base = createFauxCore({ tokenSize: { min: 64, max: 64 } });
+	const streamFn: typeof base.streamSimple = () => {
+		throw new Error('401 {"error":{"type":"authentication_error","message":"Invalid API key"}}');
+	};
+	const video = await watch.prepareVideo("https://youtu.be/AUTHFAIL001", {
+		engine: { model: base.getModel(), streamFn },
+		model: "openai:gpt-5.4-mini",
+		captions,
+		now: new Date("2026-12-01T10:00:00Z"),
+	});
+	assert.equal(video.translatedBy, "none");
+	assert.match(video.translationError ?? "", /OpenAI/);
+	assert.match(video.translationError ?? "", /gpt-5\.4-mini|401/);
+	videoStore.remove(video.id);
+});
+
+test("measurePlainLines matches glossSegments coverage and unknown counts exactly", async () => {
+	const { loadLexicon } = await import("../src/agent/lexicon.ts");
+	const { knownWords } = await import("../src/server/reading.ts");
+	const lexicon = loadLexicon();
+	const known = knownWords(lexicon);
+	const sampleLines = [
+		{ start: 0, end: 3, sk: "Ahoj, dnes ideme na trh v Bratislave." },
+		{ start: 3, end: 6, sk: "Ráno je tu čerstvý chlieb a káva v kaviarničkách." },
+		{ start: 6, end: 9, sk: "Zuzana býva v Petržalke a má 3 knihy." },
+	];
+	const glossed = watch.glossSegments(sampleLines, [], lexicon, known);
+	const fromSegments = watch.measureSegmentStats(glossed);
+	const fromPlain = watch.measurePlainLines(
+		sampleLines.map((line) => line.sk),
+		lexicon,
+		known,
+	);
+	assert.deepEqual(fromPlain, fromSegments);
+	assert.equal(fromPlain.coverage, Math.round(core.videoCoverage(glossed) * 1000) / 1000);
+	assert.equal(fromPlain.expected, Math.round(core.videoExpected(glossed) * 1000) / 1000);
+});

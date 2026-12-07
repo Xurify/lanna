@@ -3,7 +3,11 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CreatorsPanel } from "../components/watch/creators-panel.tsx";
 import { YouTubeSection, type Discover } from "../components/watch/discover.tsx";
-import type { DiscoverStateView } from "../src/core";
+import { resolveShelfTab, tabFromSearch } from "../components/watch/shelf-tab.ts";
+import { wireDiscoverSync } from "../components/watch/use-discover.ts";
+import { createNotifyHub } from "../components/server-events.tsx";
+import { TranslationBanner } from "../components/watch/watch-player.tsx";
+import type { DiscoverStateView, VideoRecord } from "../src/core";
 
 function makeDiscover(overrides: Partial<DiscoverStateView> = {}): Discover {
 	const state: DiscoverStateView = {
@@ -102,5 +106,176 @@ describe("YouTubeSection connection controls", () => {
 		assert.match(html, /Connect your YouTube and the app reads your history/);
 		assert.match(html, /data-testid="watch-youtube-connect"/);
 		assert.doesNotMatch(html, /data-testid="watch-youtube-disconnect"/);
+	});
+});
+
+describe("wireDiscoverSync SSE push and active-job fallback", () => {
+	function makeVirtualClock() {
+		let nowMs = 0;
+		let nextId = 1;
+		const pending = new Map<number, { at: number; callback: () => void }>();
+		return {
+			clock: {
+				setTimeout(callback: () => void, ms: number) {
+					const id = nextId++;
+					pending.set(id, { at: nowMs + ms, callback });
+					return id as unknown as ReturnType<typeof setTimeout>;
+				},
+				clearTimeout(handle: ReturnType<typeof setTimeout>) {
+					pending.delete(handle as unknown as number);
+				},
+			},
+			advanceTo(targetMs: number) {
+				while (true) {
+					let earliestId: number | null = null;
+					let earliestAt = Infinity;
+					for (const [id, entry] of pending) {
+						if (entry.at <= targetMs && entry.at < earliestAt) {
+							earliestAt = entry.at;
+							earliestId = id;
+						}
+					}
+					if (earliestId === null) break;
+					const next = pending.get(earliestId)!;
+					pending.delete(earliestId);
+					nowMs = next.at;
+					next.callback();
+				}
+				nowMs = targetMs;
+			},
+			pendingCount: () => pending.size,
+		};
+	}
+
+	it("makes zero background requests over 30s while idle, even when avatars are missing", () => {
+		const hub = createNotifyHub();
+		const virtualClock = makeVirtualClock();
+		let reloads = 0;
+		const stop = wireDiscoverSync({
+			hub,
+			isRunning: () => false,
+			hasMissingAvatars: () => true,
+			onReload: () => {
+				reloads += 1;
+			},
+			clock: virtualClock.clock,
+		});
+		virtualClock.advanceTo(30_000);
+		assert.equal(reloads, 0);
+		assert.equal(virtualClock.pendingCount(), 0);
+		stop();
+	});
+
+	it("pushes updates via SSE activity-changed and only arms fallback while a refresh is running", () => {
+		const hub = createNotifyHub();
+		const virtualClock = makeVirtualClock();
+		let running = true;
+		let reloads = 0;
+		const stop = wireDiscoverSync({
+			hub,
+			isRunning: () => running,
+			hasMissingAvatars: () => false,
+			onReload: () => {
+				reloads += 1;
+			},
+			debounceMs: 200,
+			fallbackMs: 10_000,
+			clock: virtualClock.clock,
+		});
+
+		virtualClock.advanceTo(2_000);
+		hub.dispatch("activity-changed", "{}");
+		hub.dispatch("activity-changed", "{}");
+		virtualClock.advanceTo(2_250);
+		assert.equal(reloads, 1, "burst SSE frames coalesce into one debounced reload");
+
+		// Fallback fires only if the active job goes silent for fallbackMs
+		virtualClock.advanceTo(12_300);
+		assert.equal(reloads, 2, "active-job safety fallback fires after silence");
+
+		// Once refresh finishes, no further fallback timers run
+		running = false;
+		hub.dispatch("activity-changed", "{}");
+		virtualClock.advanceTo(12_600);
+		assert.equal(reloads, 3);
+		virtualClock.advanceTo(45_000);
+		assert.equal(reloads, 3, "no timers fire once the job finishes");
+		assert.equal(virtualClock.pendingCount(), 0);
+		stop();
+	});
+
+	it("resyncs immediately on SSE reconnect when a refresh is active", () => {
+		const hub = createNotifyHub();
+		const virtualClock = makeVirtualClock();
+		let reloads = 0;
+		const stop = wireDiscoverSync({
+			hub,
+			isRunning: () => true,
+			hasMissingAvatars: () => false,
+			onReload: () => {
+				reloads += 1;
+			},
+			clock: virtualClock.clock,
+		});
+		hub.fireOpen();
+		assert.equal(reloads, 1);
+		stop();
+	});
+});
+
+describe("Shelf Back tab return and Watch preview translation error", () => {
+	it("restores the shelf tab from the address bar when returning from a video via Back", () => {
+		assert.equal(tabFromSearch("?tab=videos"), "videos");
+		assert.equal(tabFromSearch("?tab=creators"), "creators");
+		assert.equal(tabFromSearch("?tab=bogus"), null);
+		assert.equal(
+			resolveShelfTab({
+				addressSearch: "?tab=creators",
+				initialTab: "picks",
+				lastTab: "videos",
+				shownPicks: 5,
+				libraryCount: 3,
+				creatorCount: 2,
+			}),
+			"creators",
+		);
+		assert.equal(
+			resolveShelfTab({
+				addressSearch: "",
+				lastTab: "videos",
+				shownPicks: 5,
+				libraryCount: 3,
+				creatorCount: 2,
+			}),
+			"videos",
+		);
+	});
+
+	it("renders the provider-named translation error on the video preview card", () => {
+		const video: VideoRecord = {
+			id: "skErr000002",
+			lang: "sk",
+			url: "https://www.youtube.com/watch?v=skErr000002",
+			title: "Vlak do Bratislavy",
+			durationSec: 12,
+			source: { kind: "auto-captions", trackLang: "sk", via: "test" },
+			level: "A2",
+			createdAt: "2026-12-01T10:00:00Z",
+			segments: [{ i: 0, start: 0, end: 3, sk: "Dnes je voda studená.", en: "", tokens: [] }],
+			questions: [],
+			preTeach: [],
+			coverage: 0.9,
+			wordCount: 4,
+			unknownCount: 1,
+			usage: { model: "openai:gpt-5.4-mini", steps: [] },
+			translatedBy: "none",
+			untranslated: 1,
+			translationError: "OpenAI did not accept the API key, so gpt-5.4-mini could not run.",
+		};
+		const html = renderToStaticMarkup(
+			<TranslationBanner video={video} translateInto="en" canFind={true} regenerating={null} onTranslate={() => {}} />,
+		);
+		assert.match(html, /data-testid="watch-translate-error"/);
+		assert.match(html, /OpenAI did not accept the API key, so gpt-5\.4-mini could not run\./);
 	});
 });

@@ -5,6 +5,7 @@
  * lesson reps of its words.
  */
 
+import { activeProfile } from "../../config.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { LessonPlan, RepVerdict } from "../core/lesson.ts";
@@ -12,6 +13,7 @@ import {
 	buildMixupLesson,
 	isReviewRetry,
 	mixupEventOf,
+	mixupFamiliesFor,
 	mixupLexicon,
 	mixupRule,
 	openMixupFor,
@@ -25,6 +27,7 @@ import { aspectFrames } from "./aspect-frames.ts";
 const mixupLexiconCache = processWide("server.mixups.lexicon", () => ({
 	lexicon: null as Lexicon | null,
 	frames: null as ReturnType<typeof aspectFrames> | null,
+	families: null as ReturnType<typeof mixupFamiliesFor> | null,
 	value: null as ReturnType<typeof mixupLexicon> | null,
 }));
 
@@ -32,12 +35,15 @@ function getMixupLexicon(): ReturnType<typeof mixupLexicon> | null {
 	const lexicon = loadLexicon();
 	if (!lexicon || lexicon.entries.length === 0) return null;
 	const frames = aspectFrames();
-	if (mixupLexiconCache.lexicon === lexicon && mixupLexiconCache.frames === frames && mixupLexiconCache.value) {
-		return mixupLexiconCache.value;
+	const families = mixupFamiliesFor(activeProfile());
+	const cache = mixupLexiconCache;
+	if (cache.lexicon === lexicon && cache.frames === frames && cache.families === families && cache.value) {
+		return cache.value;
 	}
-	const value = mixupLexicon(lexicon.entries, frames);
+	const value = mixupLexicon(lexicon.entries, frames, families);
 	mixupLexiconCache.lexicon = lexicon;
 	mixupLexiconCache.frames = frames;
+	mixupLexiconCache.families = families;
 	mixupLexiconCache.value = value;
 	return value;
 }
@@ -117,6 +123,7 @@ export function mixupLessonFor(seed = Date.now()): LessonPlan {
 		seed,
 		recent: new Set(progress.recent),
 		frames: aspectFrames(),
+		families: mixupFamiliesFor(activeProfile()),
 	});
 }
 

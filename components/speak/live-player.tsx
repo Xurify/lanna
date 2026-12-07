@@ -1,10 +1,13 @@
 "use client";
 
-import { SquareIcon } from "lucide-react";
+import { LifeBuoyIcon, SquareIcon } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CallStage } from "@/components/speak/speak-motion";
+import { RescuePanel, type RescueOpened } from "@/components/speak/rescue-panel";
+import { CapLabel } from "@/components/ui/cap-label";
 import { SECONDARY } from "@/components/ui/learn-buttons";
-import type { LiveToolEvent, LiveTurn } from "@/src/core";
+import type { LiveRescueMove, LiveToolEvent, LiveTurn, RescueMoveId } from "@/src/core";
 
 function clock(sec: number): string {
 	return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
@@ -22,6 +25,10 @@ export function LivePlayer({
 	phase,
 	notice,
 	lang,
+	rescue,
+	opened,
+	onStart,
+	onShow,
 	onEnd,
 }: {
 	title: string;
@@ -35,8 +42,13 @@ export function LivePlayer({
 	phase: "connecting" | "live" | "ending";
 	notice: string;
 	lang?: string;
+	rescue: LiveRescueMove[];
+	opened: RescueOpened;
+	onStart: (id: RescueMoveId) => void;
+	onShow: (id: RescueMoveId) => void;
 	onEnd: () => void;
 }) {
+	const [stuck, setStuck] = useState(false);
 	const lit = (chunk: { sk: string }) =>
 		used.some((lemma) => {
 			const word = lemma.toLocaleLowerCase();
@@ -51,13 +63,26 @@ export function LivePlayer({
 						{title}
 					</h1>
 				</div>
-				<div className="flex items-center gap-4">
-					<span className="font-ui text-[13px] tabular-nums text-ink-2" data-testid="live-clock">
+				<div className="flex items-center gap-2">
+					<span className="mr-2 font-ui text-[13px] tabular-nums text-ink-2" data-testid="live-clock">
 						{clock(elapsed)}
 					</span>
+					{rescue.length > 0 && (
+						<button
+							type="button"
+							onClick={() => setStuck((open) => !open)}
+							aria-expanded={stuck}
+							aria-controls="live-rescue-panel"
+							className={cn(SECONDARY, stuck && "bg-well")}
+							data-testid="live-stuck"
+						>
+							<LifeBuoyIcon className="size-3.5" aria-hidden="true" />
+							<CapLabel>Stuck?</CapLabel>
+						</button>
+					)}
 					<button type="button" onClick={onEnd} disabled={phase === "ending"} className={SECONDARY}>
-						<SquareIcon className="size-3.5 fill-current" />
-						{phase === "ending" ? "Reading the talk…" : "End the talk"}
+						<SquareIcon className="size-3.5 fill-current" aria-hidden="true" />
+						<CapLabel>{phase === "ending" ? "Reading the talk…" : "End the talk"}</CapLabel>
 					</button>
 				</div>
 			</div>
@@ -66,6 +91,12 @@ export function LivePlayer({
 			<p className="mt-2 text-center font-ui text-[12px] text-ink-3" aria-hidden="true">
 				{phase === "connecting" ? "Connecting…" : phase === "ending" ? "Finishing…" : "Listening"}
 			</p>
+
+			{stuck && (
+				<div id="live-rescue-panel">
+					<RescuePanel moves={rescue} opened={opened} lang={lang} onStart={onStart} onShow={onShow} />
+				</div>
+			)}
 
 			{hint && (
 				<div

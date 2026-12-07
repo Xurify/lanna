@@ -706,52 +706,56 @@ export interface PickedVideo extends ScannedVideo {
 /** Shorter than this is a clip, not a session. */
 export const MIN_PICK_SEC = 60;
 
-/** How well a video fits as input today, 0..~1.2. Coverage first (93–98%
- *  known is listening that works; 88–93% a stretch the step mode carries),
- *  then speech that fills the video, captions made by people, a length that
- *  fits a session, and fresh uploads. A video only "unsure" to be spoken in
- *  the language counts less. */
-function pickScore(v: ScannedVideo, now = new Date()): number {
+function compareIsoDesc(left?: string, right?: string): number {
+	const leftValue = left ?? "";
+	const rightValue = right ?? "";
+	return rightValue === leftValue ? 0 : rightValue > leftValue ? 1 : -1;
+}
+
+function pickScore(video: ScannedVideo, nowMs: number = Date.now()): number {
 	let fit: number;
-	if (v.coverage === undefined) fit = 0.4;
-	else if (v.coverage >= 0.98) fit = 0.9;
-	else if (v.coverage >= LISTEN_FLOOR) fit = 1;
-	else if (v.coverage >= 0.88) fit = 0.75;
-	else if (v.coverage >= 0.8) fit = 0.35;
-	else fit = 0.02 + 0.06 * (v.coverage / 0.8);
+	if (video.coverage === undefined) fit = 0.4;
+	else if (video.coverage >= 0.98) fit = 0.9;
+	else if (video.coverage >= LISTEN_FLOOR) fit = 1;
+	else if (video.coverage >= 0.88) fit = 0.75;
+	else if (video.coverage >= 0.8) fit = 0.35;
+	else fit = 0.02 + 0.06 * (video.coverage / 0.8);
 	let score = fit;
-	if (v.spoken === "unsure") score *= 0.7;
-	if (v.wordsPerMin !== undefined) score *= v.wordsPerMin < SPARSE_SPEECH_WPM ? 0.3 : v.wordsPerMin < 50 ? 0.85 : 1;
-	if (v.captionKind === "auto-captions") score *= 0.85;
-	if (v.durationSec > 25 * 60) score *= 0.8;
-	else if (v.durationSec < 2 * 60) score *= 0.85;
-	if (v.sources.includes("creator")) score *= 1.1;
-	if (v.publishedAt) {
-		const days = (now.getTime() - Date.parse(v.publishedAt)) / 86_400_000;
+	if (video.spoken === "unsure") score *= 0.7;
+	if (video.wordsPerMin !== undefined)
+		score *= video.wordsPerMin < SPARSE_SPEECH_WPM ? 0.3 : video.wordsPerMin < 50 ? 0.85 : 1;
+	if (video.captionKind === "auto-captions") score *= 0.85;
+	if (video.durationSec > 25 * 60) score *= 0.8;
+	else if (video.durationSec < 2 * 60) score *= 0.85;
+	if (video.sources.includes("creator")) score *= 1.1;
+	if (video.publishedAt) {
+		const days = (nowMs - Date.parse(video.publishedAt)) / 86_400_000;
 		if (Number.isFinite(days) && days >= 0) score += 0.1 * Math.exp(-days / 30);
 	}
 	return Math.round(score * 1000) / 1000;
 }
 
-/** Whether a scanned video can be offered at all. */
-function pickable(v: ScannedVideo): boolean {
-	return !v.skip && v.spoken !== "no" && !!v.trackLang;
+function pickable(video: ScannedVideo): boolean {
+	return !video.skip && video.spoken !== "no" && !!video.trackLang;
 }
 
-/** The videos to offer, best first: checked, spoken in the language (or not
- *  ruled out), not in the library, not dismissed. */
 export function rankPicks(
 	videos: readonly ScannedVideo[],
 	opts: { exclude?: ReadonlySet<string>; now?: Date } = {},
 ): PickedVideo[] {
-	return videos
-		.filter((v) => pickable(v) && !opts.exclude?.has(v.id))
-		.map((v) => ({
-			...v,
-			score: pickScore(v, opts.now),
-			band: v.coverage === undefined ? "unmeasured" : coverageBand(v.coverage).band,
-		}))
-		.sort((a, b) => b.score - a.score || (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
+	const nowMs = opts.now ? opts.now.getTime() : Date.now();
+	const exclude = opts.exclude;
+	const ranked: PickedVideo[] = [];
+	for (const video of videos) {
+		if (!pickable(video) || exclude?.has(video.id)) continue;
+		ranked.push({
+			...video,
+			score: pickScore(video, nowMs),
+			band: video.coverage === undefined ? "unmeasured" : coverageBand(video.coverage).band,
+		});
+	}
+	ranked.sort((left, right) => right.score - left.score || compareIsoDesc(left.publishedAt, right.publishedAt));
+	return ranked;
 }
 
 // ─── One creator's videos ────────────────────────────────────────────────────
@@ -819,36 +823,34 @@ export interface CreatorVideo extends PickedVideo {
 	status: CreatorVideoStatus;
 }
 
-/** A creator's videos as checked, in the order given, each with why it is
- *  or is not offered. Only offered ones carry a score; the rest score 0. */
 export function creatorVideoRows(
 	videos: readonly ScannedVideo[],
 	opts: { library: ReadonlySet<string>; dismissed: ReadonlySet<string>; now?: Date },
 ): CreatorVideo[] {
-	return videos.map((v) => {
-		const status: CreatorVideoStatus = opts.library.has(v.id)
+	const nowMs = opts.now ? opts.now.getTime() : Date.now();
+	return videos.map((video) => {
+		const status: CreatorVideoStatus = opts.library.has(video.id)
 			? "in-library"
-			: opts.dismissed.has(v.id)
+			: opts.dismissed.has(video.id)
 				? "dismissed"
-				: v.skip
-					? v.skip
-					: v.spoken === "no" || !v.trackLang
+				: video.skip
+					? video.skip
+					: video.spoken === "no" || !video.trackLang
 						? "not-in-language"
 						: "offered";
 		const offered = status === "offered";
 		return {
-			...v,
+			...video,
 			status,
-			score: offered ? pickScore(v, opts.now) : 0,
-			band: v.coverage === undefined ? "unmeasured" : coverageBand(v.coverage).band,
+			score: offered ? pickScore(video, nowMs) : 0,
+			band: video.coverage === undefined ? "unmeasured" : coverageBand(video.coverage).band,
 		};
 	});
 }
 
-/** Best for you: offered videos by score, then the rest, newest first. Newest: by date alone; an undated video goes last. */
 export function sortCreatorVideos(rows: readonly CreatorVideo[], by: "best" | "newest"): CreatorVideo[] {
-	const newest = (a: CreatorVideo, b: CreatorVideo) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "");
-	return [...rows].sort(by === "newest" ? newest : (a, b) => b.score - a.score || newest(a, b));
+	const newest = (left: CreatorVideo, right: CreatorVideo) => compareIsoDesc(left.publishedAt, right.publishedAt);
+	return [...rows].sort(by === "newest" ? newest : (left, right) => right.score - left.score || newest(left, right));
 }
 
 export interface CreatorSuggestion extends FoundChannel {

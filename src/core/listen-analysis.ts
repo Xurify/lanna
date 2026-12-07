@@ -50,6 +50,10 @@ export type ListenCause =
 	| "ending"
 	| "spelling"
 	| "assimilation"
+	| "reduction"
+	| "soft-sign"
+	| "quantity"
+	| "vowel"
 	| "slip";
 
 /** The larger reading of a cause: what kind of trouble it is. */
@@ -112,6 +116,26 @@ export const LISTEN_CAUSES: Record<ListenCause, { label: string; kind: ListenKin
 		label: "Written as it sounds",
 		kind: "spelling",
 		line: "A consonant takes the voice of the next one, and loses it at the end of a word (had sounds like hat, v škole like fškole): the ear was right, the spelling rule is the gap.",
+	},
+	reduction: {
+		label: "Unstressed o and e",
+		kind: "spelling",
+		line: "Russian o is said like a, and e or я like i, when the syllable is not stressed (хорошо sounds like харашо): the ear was right, the spelling is the gap.",
+	},
+	"soft-sign": {
+		label: "The soft sign",
+		kind: "hearing",
+		line: "ь or ъ left out or added: the sign has no sound of its own, only the softness of the consonant before it.",
+	},
+	quantity: {
+		label: "Short, long and overlong",
+		kind: "hearing",
+		line: "Estonian sounds come in three lengths (koli, kooli; tuli, tulli), and b d g are the short p t k: the length is the part that is easy to miss.",
+	},
+	vowel: {
+		label: "õ ä ö ü against a o u e",
+		kind: "hearing",
+		line: "One of the Estonian front or middle vowels heard as a plain one, or the reverse.",
 	},
 	slip: {
 		label: "A one-letter slip",
@@ -350,12 +374,174 @@ const SMALL_WORDS = new Set([
 	"ich",
 ]);
 
+const RUSSIAN_SMALL_WORDS = new Set(
+	"в во на с со к ко у о об и а но не ни же ли бы по за из от до я ты он мы вы то".split(" "),
+);
+const ESTONIAN_SMALL_WORDS = new Set("ei ja on ka et kas ma sa ta me te nad see nii ju siis ole".split(" "));
+
+/** Case and person endings, without their marks: two forms of one word
+ *  that differ only past a shared stem in these are a grammar slip. */
+const ENDINGS: Record<ListenLanguage, ReadonlySet<string>> = {
+	sk: new Set(
+		"|a|e|i|o|u|y|ov|om|ou|ach|ami|och|ej|eho|emu|ho|mu|m|s|me|te|ia|ie|iu|l|la|lo|li|ych|ym|ymi|t".split("|"),
+	),
+	ru: new Set(
+		"|а|я|у|ю|о|е|и|ы|й|ь|ой|ей|ий|ый|ая|яя|ое|ее|ую|юю|ом|ем|ам|ям|ах|ях|ами|ями|ов|ев|ого|его|ому|ему|ым|им|ых|их|ешь|ет|ете|ут|ют|ит|ишь|ите|ат|ят|ал|ала|ало|али|ла|ло|ли|л|ть".split(
+			"|",
+		),
+	),
+	et: new Set(
+		"|a|e|i|u|t|d|s|l|n|b|st|sse|le|lt|lla|ga|ta|na|ni|ks|de|te|id|sid|ud|tud|me|vad|sin|si|ime|ite|ti|ma|mas|mast|maks|da|il|ilt|isse|is|ist".split(
+			"|",
+		),
+	),
+};
+
+const RUSSIAN_VOICING: Array<[string, string]> = [
+	["б", "п"],
+	["д", "т"],
+	["г", "к"],
+	["з", "с"],
+	["в", "ф"],
+	["ж", "ш"],
+];
+const RUSSIAN_VOWELS = new Set([..."аеёиоуыэюя"]);
+const ESTONIAN_VOWELS = new Set([..."aeiouõäöü"]);
+const ESTONIAN_MARKED = new Set([..."õäöü"]);
+
+/** The rules a sentence is read by. */
+export type ListenLanguage = "sk" | "ru" | "et";
+
+const ESTONIAN_HINT = /(?<!\p{L})(?:ei|see|kas|mis|kus|olen|oled|lähen|tänan|aitäh|väga|hea)(?!\p{L})/iu;
+
+/** The course's language, or for a log that does not say, a guess from the
+ *  sentence: Cyrillic is Russian, õ ö ü or a common Estonian word is
+ *  Estonian, anything else is read by the Slovak rules. */
+export function listenLanguage(sentence: string, tag?: string): ListenLanguage {
+	const code = (tag ?? "").slice(0, 2).toLowerCase();
+	if (code === "ru" || code === "et") return code;
+	if (code) return "sk";
+	if (/\p{Script=Cyrillic}/u.test(sentence)) return "ru";
+	if (/[õöü]/iu.test(sentence) || ESTONIAN_HINT.test(sentence)) return "et";
+	return "sk";
+}
+
 function fold(s: string): string {
 	return s.normalize("NFD").replace(/\p{Diacritic}/gu, "");
 }
 
 const hasMarks = (s: string) => fold(s) !== s.normalize("NFD");
 const VOWELS = new Set(["a", "e", "i", "o", "u", "y"]);
+
+/** ё is written as е in most Russian print and a dictionary adds stress
+ *  marks (U+0301, U+0300): neither is something the ear decides. */
+const plainRussian = (s: string) => s.replace(/ё/g, "е");
+const withoutStress = (s: string) => s.normalize("NFC").replace(/[̀́]/g, "");
+
+/** Same length, every difference a pair `pair` accepts. */
+function differsOnlyBy(
+	target: string,
+	given: string,
+	pair: (t: string, g: string, at: number) => boolean,
+): Array<readonly [string, string, number]> | null {
+	const t = [...target];
+	const g = [...given];
+	if (t.length !== g.length) return null;
+	const diff = t.map((c, i) => [c, g[i]!, i] as const).filter(([a, b]) => a !== b);
+	return diff.length > 0 && diff.every(([a, b, i]) => pair(a, b, i)) ? diff : null;
+}
+
+/** The longest start two words share, and what is left of each. */
+function splitAtStem(a: string, b: string): { stem: number; aTail: string; bTail: string } {
+	let stem = 0;
+	while (stem < a.length && stem < b.length && a[stem] === b[stem]) stem++;
+	return { stem, aTail: a.slice(stem), bTail: b.slice(stem) };
+}
+
+/** `longer` is `shorter` with one letter typed twice (tom as tomm). */
+function isKeyRepeat(shorter: string, longer: string): boolean {
+	if (longer.length !== shorter.length + 1) return false;
+	for (let i = 1; i < longer.length; i++)
+		if (longer[i] === longer[i - 1] && longer.slice(0, i) + longer.slice(i + 1) === shorter) return true;
+	return false;
+}
+
+/** The right stem with another ending, or a slip or a different word. */
+function endingOrSlip(target: string, given: string, lang: ListenLanguage): ListenCause {
+	// Russian й is its own letter, not и with a mark.
+	const bare = (s: string) => (lang === "ru" ? s.normalize("NFC") : fold(s).normalize("NFC"));
+	const ft = bare(target);
+	const fg = bare(given);
+	const { stem, aTail, bTail } = splitAtStem(ft, fg);
+	if (isKeyRepeat(ft, fg) || isKeyRepeat(fg, ft)) return "slip";
+	const endings = ENDINGS[lang];
+	if (stem >= 2 && Math.min(ft.length, fg.length) >= 3 && endings.has(aTail) && endings.has(bTail)) return "ending";
+	const distance = editDistance(ft, fg);
+	// A longer stem with a two-letter change past it (sõber, sõbra) is a stem change, not a typo.
+	const longStem = stem >= Math.max(3, Math.min(ft.length, fg.length) - 2) && ft.length >= 4 && fg.length >= 4;
+	if (longStem && distance > 1) return "ending";
+	return distance <= 1 ? "slip" : "mishear";
+}
+
+const SLOVAK_DIPHTHONGS: Array<[string, string[]]> = [
+	["ie", ["e", "i"]],
+	["ia", ["a", "i"]],
+	["iu", ["u", "i"]],
+	["ô", ["o", "u"]],
+];
+
+/** ie ia iu ô heard as one plain vowel (chlieb as chleb or chlib). */
+function isDiphthongSlip(target: string, given: string): boolean {
+	const fg = fold(given);
+	const ft = fold(target);
+	const reduced = (word: string) =>
+		SLOVAK_DIPHTHONGS.flatMap(([d, plain]) => {
+			const out: string[] = [];
+			for (let at = word.indexOf(d); at >= 0; at = word.indexOf(d, at + 1))
+				for (const p of plain) out.push(fold(word.slice(0, at) + p + word.slice(at + d.length)));
+			return out;
+		});
+	return reduced(target).includes(fg) || reduced(given).includes(ft);
+}
+
+function russianCause(target: string, given: string): ListenCause {
+	if (target.replace(/[ьъ]/g, "") === given.replace(/[ьъ]/g, "")) return "soft-sign";
+	const last = [...target].length - 1;
+	const reduced = (a: string, b: string, at: number) =>
+		at !== last && ((a === "о" && b === "а") || (a === "а" && b === "о") || ("еия".includes(a) && "еия".includes(b)));
+	if (differsOnlyBy(target, given, reduced)) return "reduction";
+	// г is said as в in the endings -ого, -его and in сегодня.
+	if (target.replace(/([ое])го(?=$|дня)/g, "$1во") === given) return "assimilation";
+	const voicing = differsOnlyBy(target, given, (a, b) =>
+		RUSSIAN_VOICING.some(([x, y]) => (a === x && b === y) || (a === y && b === x)),
+	);
+	if (voicing) {
+		const t = [...target];
+		const assimilated = voicing.every(([, , i]) => i === t.length - 1 || !RUSSIAN_VOWELS.has(t[i + 1]!));
+		return assimilated ? "assimilation" : "voicing";
+	}
+	return endingOrSlip(target, given, "ru");
+}
+
+/** Estonian stops b d g are the short grade of p t k, and a doubled letter
+ *  is the long one: one sound heard at another length. */
+const estonianQuantity = (s: string) =>
+	s
+		.replace(/b/g, "p")
+		.replace(/d/g, "t")
+		.replace(/g/g, "k")
+		.replace(/(.)\1+/gu, "$1");
+
+function estonianCause(target: string, given: string): ListenCause {
+	if (estonianQuantity(target) === estonianQuantity(given)) return "quantity";
+	const vowel = differsOnlyBy(
+		target,
+		given,
+		(a, b) => ESTONIAN_VOWELS.has(a) && ESTONIAN_VOWELS.has(b) && (ESTONIAN_MARKED.has(a) || ESTONIAN_MARKED.has(b)),
+	);
+	if (vowel) return "vowel";
+	return endingOrSlip(target, given, "et");
+}
 
 /** The words of a sentence as the ear takes them. An apostrophe inside a word
  *  is part of it (d'alej is one word, typed as dalej or d'alej); anything else
@@ -475,8 +661,15 @@ export function alignWords(target: string[], given: string[]): Op[] {
 }
 
 /** Why one word was typed as another. */
-export function causeOfSub(target: string, given: string, stretch: ReadonlySet<string>): ListenCause {
+export function causeOfSub(
+	target: string,
+	given: string,
+	stretch: ReadonlySet<string>,
+	lang: ListenLanguage = "sk",
+): ListenCause {
 	if (stretch.has(target)) return "new-word";
+	if (lang === "ru") return russianCause(target, given);
+	if (lang === "et") return estonianCause(target, given);
 	const ft = fold(target);
 	const fg = fold(given);
 	// ä is said like e, so e for ä is spelling; nothing in the sound tells the two apart.
@@ -511,21 +704,27 @@ export function causeOfSub(target: string, given: string, stretch: ReadonlySet<s
 			return assimilated ? "assimilation" : "voicing";
 		}
 	}
-	const stem = Math.max(3, Math.min(target.length, given.length) - 2);
-	let common = 0;
-	while (common < ft.length && common < fg.length && ft[common] === fg[common]) common++;
-	if (common >= stem && ft.length >= 4 && fg.length >= 4) return "ending";
-	return editDistance(ft, fg) <= 1 ? "slip" : "mishear";
+	if (isDiphthongSlip(target, given)) return "diphthong";
+	return endingOrSlip(target, given, "sk");
 }
 
+const SMALL_WORDS_BY_LANGUAGE: Record<ListenLanguage, ReadonlySet<string>> = {
+	sk: SMALL_WORDS,
+	ru: RUSSIAN_SMALL_WORDS,
+	et: ESTONIAN_SMALL_WORDS,
+};
+
 /** Every difference between the sentence played and the one typed. A sentence
- *  typed with no marks at all is compared without them. */
-export function readTyped(sentence: string, given: string, stretch: readonly string[] = []): WordError[] {
-	const known = new Set(stretch.map((w) => w.normalize("NFC").toLowerCase()));
-	const marks = hasMarks(given);
+ *  typed with no marks at all is compared without them; Russian й is a
+ *  letter of its own, so it is never folded away. */
+export function readTyped(sentence: string, given: string, stretch: readonly string[] = [], tag?: string): WordError[] {
+	const lang = listenLanguage(sentence, tag);
+	const plain = (s: string) => (lang === "ru" ? plainRussian(withoutStress(s)) : s);
+	const known = new Set(stretch.map((w) => plain(w.normalize("NFC")).toLowerCase()));
+	const marks = lang === "ru" || hasMarks(given);
 	const errors: WordError[] = [];
 	let at = 0;
-	for (const o of alignWords(listenWords(sentence), listenWords(given))) {
+	for (const o of alignWords(listenWords(plain(sentence)), listenWords(plain(given)))) {
 		if (o.op === "ins") {
 			errors.push({ cause: "extra-word", target: "", given: o.given!, at });
 			continue;
@@ -534,10 +733,19 @@ export function readTyped(sentence: string, given: string, stretch: readonly str
 		if (o.op === "match") continue;
 		if (o.op === "sub" && !marks && fold(o.target!) === fold(o.given!)) continue;
 		if (o.op === "sub")
-			errors.push({ cause: causeOfSub(o.target!, o.given!, known), target: o.target!, given: o.given!, at: here });
+			errors.push({
+				cause: causeOfSub(o.target!, o.given!, known, lang),
+				target: o.target!,
+				given: o.given!,
+				at: here,
+			});
 		else
 			errors.push({
-				cause: known.has(o.target!) ? "new-word" : SMALL_WORDS.has(o.target!) ? "small-word" : "word-missed",
+				cause: known.has(o.target!)
+					? "new-word"
+					: SMALL_WORDS_BY_LANGUAGE[lang].has(o.target!)
+						? "small-word"
+						: "word-missed",
 				target: o.target!,
 				given: "",
 				at: here,

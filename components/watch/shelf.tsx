@@ -57,7 +57,7 @@ const StretchDialog = dynamic(
 );
 import { selectOnRightClick } from "@/components/ui/select-on-right-click";
 import { Poster } from "@/components/watch/thumb";
-import { isShelfTab, type ShelfTab } from "@/components/watch/shelf-tab";
+import { resolveShelfTab, tabFromSearch, type ShelfTab } from "@/components/watch/shelf-tab";
 import { CardGrid, CardIconButton, Known, VideoCard } from "@/components/watch/video-card";
 import {
 	captionLanguageName,
@@ -78,13 +78,11 @@ import {
 export type { ShelfTab };
 type TabId = ShelfTab;
 
-// Survives the shelf unmounting for a video; the address bar keeps it across a reload.
 let lastTab: TabId | null = null;
 
 function tabInAddress(): TabId | null {
 	if (typeof window === "undefined") return null;
-	const tab = new URLSearchParams(window.location.search).get("tab");
-	return isShelfTab(tab) ? tab : null;
+	return tabFromSearch(window.location.search);
 }
 
 /** The video a stretch is being picked for. */
@@ -122,19 +120,24 @@ export function Shelf({
 	const upNextPick = upNextVideo ? null : (picks.find(atLevel) ?? null);
 	const shownPicks = picks.length - (upNextPick ? 1 : 0);
 
-	const [tab, setTab] = useState<TabId>(
-		() =>
-			tabInAddress() ??
-			initialTab ??
-			lastTab ??
-			(shownPicks > 0
-				? "picks"
-				: library.length > 0
-					? "videos"
-					: (discover.state?.creators.length ?? 0) > 0
-						? "creators"
-						: "picks"),
+	const [tab, setTab] = useState<TabId>(() =>
+		resolveShelfTab({
+			addressSearch: typeof window !== "undefined" ? window.location.search : undefined,
+			initialTab,
+			lastTab,
+			shownPicks,
+			libraryCount: library.length,
+			creatorCount: discover.state?.creators.length ?? 0,
+		}),
 	);
+	useEffect(() => {
+		const onPop = () => {
+			const nextTab = tabInAddress();
+			if (nextTab) setTab(nextTab);
+		};
+		window.addEventListener("popstate", onPop);
+		return () => window.removeEventListener("popstate", onPop);
+	}, []);
 	useEffect(() => {
 		lastTab = tab;
 		const params = new URLSearchParams(window.location.search);

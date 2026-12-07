@@ -1,6 +1,7 @@
 "use client";
 
 import type { LiveStart } from "@/src/core";
+import { emptyRealtimeTokens, type RealtimeTokens } from "@/src/core";
 import { soundOn, subscribeSound, volume } from "@/components/lesson/sound";
 import { stopSpeaking } from "@/components/speech";
 
@@ -24,6 +25,8 @@ export interface Transport {
 	sendPcm(chunk: Int16Array): void;
 	stopPlayback(): void;
 	close(): void;
+	/** Tokens the provider reported, for a provider that bills by token; null for one billed by the minute. */
+	usage(): RealtimeTokens | null;
 }
 
 export function openTransport(start: LiveStart, mic: MediaStream, cb: TransportCallbacks): Transport {
@@ -57,24 +60,30 @@ interface PhonicFrame {
 	id?: string;
 }
 
+const PHONIC_OUTPUT_RATE = 24_000;
+
 class PhonicTransport implements Transport {
 	readonly sendsPcm = true;
 	private ws: WebSocket | null = null;
 	private out: AudioContext | null = null;
-	private gainNode: GainNode | null = null;
+	private player: AudioWorkletNode | null = null;
+	private unheard: Int16Array[] = [];
 	private unsubscribeSound: (() => void) | null = null;
-	private playing = new Set<AudioBufferSourceNode>();
-	private playAt = 0;
 	private ready = false;
 	private queued: Int16Array[] = [];
+
+	usage(): null {
+		return null;
+	}
 
 	constructor(
 		private call: Extract<LiveStart, { provider: "phonic" }>,
 		private cb: TransportCallbacks,
 	) {}
 
-	start(): Promise<void> {
+	async start(): Promise<void> {
 		stopSpeaking();
+		await this.openOutput();
 		return new Promise<void>((resolve, reject) => {
 			const ws = new WebSocket(this.call.url);
 			this.ws = ws;
@@ -172,52 +181,48 @@ class PhonicTransport implements Transport {
 		this.send({ type: "tool_call_output", tool_call_id: msg.tool_call_id ?? "", output: "shown" });
 	}
 
+	private async openOutput(): Promise<void> {
+		const context = new AudioContext({ sampleRate: PHONIC_OUTPUT_RATE });
+		this.out = context;
+		const gain = context.createGain();
+		const syncGain = () => {
+			gain.gain.value = soundOn() ? volume() : 0;
+		};
+		syncGain();
+		this.unsubscribeSound = subscribeSound(syncGain);
+		gain.connect(context.destination);
+		await context.audioWorklet.addModule("/worklets/pcm-player.js");
+		if (this.out !== context) return;
+		const player = new AudioWorkletNode(context, "pcm-player", { numberOfInputs: 0, outputChannelCount: [1] });
+		player.connect(gain);
+		this.player = player;
+		for (const samples of this.unheard) this.enqueue(samples);
+		this.unheard = [];
+	}
+
+	private enqueue(samples: Int16Array): void {
+		this.player?.port.postMessage({ type: "audio", samples }, [samples.buffer]);
+	}
+
 	private play(raw: string | undefined): void {
-		if (!raw) return;
-		if (!this.out) {
-			const context = new AudioContext();
-			const gain = context.createGain();
-			const syncGain = () => {
-				gain.gain.value = soundOn() ? volume() : 0;
-			};
-			syncGain();
-			this.unsubscribeSound = subscribeSound(syncGain);
-			gain.connect(context.destination);
-			this.out = context;
-			this.gainNode = gain;
-		}
-		const context = this.out;
-		if (context.state === "suspended") void context.resume();
+		if (!raw || !this.out) return;
+		if (this.out.state === "suspended") void this.out.resume();
 		const samples = toInt16(raw);
 		if (!samples.length) return;
-		const buffer = context.createBuffer(1, samples.length, 24_000);
-		const channel = buffer.getChannelData(0);
-		for (let i = 0; i < samples.length; i++) channel[i] = samples[i]! / 32_768;
-		const source = context.createBufferSource();
-		source.buffer = buffer;
-		source.connect(this.gainNode ?? context.destination);
-		const when = Math.max(context.currentTime + 0.02, this.playAt);
-		source.start(when);
-		this.playAt = when + buffer.duration;
-		this.playing.add(source);
-		source.onended = () => this.playing.delete(source);
+		if (this.player) this.enqueue(samples);
+		else this.unheard.push(samples);
 	}
 
 	stopPlayback(): void {
-		for (const source of this.playing) {
-			try {
-				source.stop();
-			} catch {}
-		}
-		this.playing.clear();
-		this.playAt = 0;
+		this.unheard = [];
+		this.player?.port.postMessage({ type: "clear" });
 	}
 
 	close(): void {
 		this.stopPlayback();
 		this.unsubscribeSound?.();
 		this.unsubscribeSound = null;
-		this.gainNode = null;
+		this.player = null;
 		void this.out?.close().catch(() => undefined);
 		this.out = null;
 		if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.close();
@@ -239,7 +244,17 @@ interface OpenAIEvent {
 	message?: string;
 	error?: { message?: string };
 	session?: { id?: string };
-	response?: { output?: OpenAIItem[] };
+	response?: { output?: OpenAIItem[]; usage?: OpenAIResponseUsage };
+	usage?: { type?: string; input_tokens?: number; output_tokens?: number };
+}
+
+interface OpenAIResponseUsage {
+	input_token_details?: {
+		text_tokens?: number;
+		audio_tokens?: number;
+		cached_tokens_details?: { text_tokens?: number; audio_tokens?: number };
+	};
+	output_token_details?: { text_tokens?: number; audio_tokens?: number };
 }
 
 class OpenAITransport implements Transport {
@@ -250,6 +265,7 @@ class OpenAITransport implements Transport {
 	private unsubscribeSound: (() => void) | null = null;
 	private interrupted = false;
 	private muteTimer: number | undefined;
+	private tokens = emptyRealtimeTokens();
 
 	constructor(
 		private call: Extract<LiveStart, { provider: "openai" }>,
@@ -330,6 +346,10 @@ class OpenAITransport implements Transport {
 				this.cb.onLearnerEnd();
 				break;
 			case "conversation.item.input_audio_transcription.completed":
+				if (event.usage?.type === "tokens") {
+					this.tokens.transcribeIn += event.usage.input_tokens ?? 0;
+					this.tokens.transcribeOut += event.usage.output_tokens ?? 0;
+				}
 				if (event.transcript) this.cb.onLearnerText(event.transcript);
 				break;
 			case "response.created":
@@ -348,6 +368,7 @@ class OpenAITransport implements Transport {
 				this.callTool(event);
 				break;
 			case "response.done":
+				this.addResponseUsage(event.response?.usage);
 				this.cb.onTutorEnd();
 				this.resumeAfterToolOnly(event);
 				break;
@@ -357,6 +378,21 @@ class OpenAITransport implements Transport {
 			default:
 				break;
 		}
+	}
+
+	private addResponseUsage(usage: OpenAIResponseUsage | undefined): void {
+		const input = usage?.input_token_details;
+		const cached = input?.cached_tokens_details;
+		this.tokens.audioInCached += cached?.audio_tokens ?? 0;
+		this.tokens.textInCached += cached?.text_tokens ?? 0;
+		this.tokens.audioIn += Math.max(0, (input?.audio_tokens ?? 0) - (cached?.audio_tokens ?? 0));
+		this.tokens.textIn += Math.max(0, (input?.text_tokens ?? 0) - (cached?.text_tokens ?? 0));
+		this.tokens.audioOut += usage?.output_token_details?.audio_tokens ?? 0;
+		this.tokens.textOut += usage?.output_token_details?.text_tokens ?? 0;
+	}
+
+	usage(): RealtimeTokens {
+		return { ...this.tokens };
 	}
 
 	private callTool(event: OpenAIEvent): void {

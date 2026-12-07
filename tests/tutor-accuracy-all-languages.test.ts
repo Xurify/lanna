@@ -128,7 +128,7 @@ describe("explanation questions beyond Slovak", () => {
 		}
 	});
 
-	it("gives Russian and Estonian sentence checks a partial note, since they have no checker", () => {
+	it("gives Russian and Estonian sentence checks a partial note, since they have no reference passages", () => {
 		for (const [profile, question] of [
 			["russian", "Is 'Я иду в банке' right?"],
 			["estonian", "Where does the verb go when the sentence starts with an adverb?"],

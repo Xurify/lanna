@@ -511,6 +511,9 @@ export function checkSlovak(text: string, lookup?: SlovakLookup): SlovakCheck {
 /** The checker's findings as one line for the tutor, or null when it has nothing to say. */
 export const OWN_REPLY_NOTE = "[Checker on your own reply";
 
+export const OWN_REPLY_THEN =
+	"The learner already sees your reply, so do not write it again. Add one short line that gives the corrected form. If this held a call, it is not committed yet: make the same call again after that line, with no new question in the text.";
+
 const CONTRAST_MARK = /(?<!\p{L})(not|never|wrong|instead|wrote|nie|nikdy|nesprávne|zle|namiesto)(?!\p{L})|[✗→]|~~/iu;
 
 /**
@@ -525,7 +528,7 @@ export function ownReplyNote(
 	reply: string,
 	learnerText: string,
 	lookup?: SlovakLookup,
-	then = "The learner already sees your reply, so do not write it again. Add one short line that gives the corrected form. If this held a call, it is not committed yet: make the same call again after that line, with no new question in the text.",
+	then = OWN_REPLY_THEN,
 ): string | null {
 	const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("sk").replace(/\s+/gu, " ");
 	const said = fold(learnerText);
@@ -540,7 +543,10 @@ export function ownReplyNote(
 	return `${OWN_REPLY_NOTE}, certain rules only: ${lines.join(" ")} ${then}]`;
 }
 
-export function checkerNote(check: SlovakCheck): string | null {
+export function checkerNote(check: {
+	verified: boolean;
+	issues: readonly { found: string; fix?: string; why: string }[];
+}): string | null {
 	if (check.verified)
 		return "[Checker: this is a verified dictionary example sentence. Its Slovak is correct; do not mark its Slovak wrong. Whether it answers the task is still yours to judge.]";
 	if (check.issues.length === 0) return null;

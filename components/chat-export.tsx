@@ -17,6 +17,7 @@ import { MenuShell } from "@/components/menu-shell";
 import { Hint } from "@/components/ui/hint";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { cn } from "@/lib/utils";
+import { useActiveLanguage } from "@/components/speech";
 
 function ClozemasterIcon({ className }: { className?: string }) {
 	return (
@@ -86,7 +87,8 @@ export function ChatExportMenu({ chatId, title, messages, nativeMessages, plain 
 		[nativeMessages, messages],
 	);
 	const slug = useMemo(() => slugifyTitle(title), [title]);
-	const sentenceCount = useMemo(() => chatClozeSentences(sourceMessages).length, [sourceMessages]);
+	const language = useActiveLanguage()?.id ?? "slovak";
+	const sentenceCount = useMemo(() => chatClozeSentences(sourceMessages, language).length, [sourceMessages, language]);
 
 	useEffect(() => () => clearTimeout(copyTimeoutRef.current), []);
 
@@ -217,7 +219,7 @@ export function ChatExportMenu({ chatId, title, messages, nativeMessages, plain 
 								download(
 									e,
 									`${slug}-clozemaster.tsv`,
-									exportChatClozemasterTsv(sourceMessages),
+									exportChatClozemasterTsv(sourceMessages, language),
 									"text/tab-separated-values;charset=utf-8",
 								)
 							}

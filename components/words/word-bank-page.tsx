@@ -777,7 +777,7 @@ function WordRow({
 		: measured
 			? `Review score: ${item.retention}%`
 			: item.inDeck
-				? "In Review, not practised yet"
+				? "In Review, not practiced yet"
 				: "Not in Review";
 	const showBar = item.known || measured;
 	const facts = [item.pos, item.gender?.replace("-", " "), item.rank && item.rank <= 1000 ? `#${item.rank}` : null]
@@ -887,7 +887,7 @@ function WordRow({
 						<button
 							type="button"
 							onClick={() => void keepFocus(onEnqueue)}
-							title="Practise this word in Review"
+							title="Practice this word in Review"
 							className={action}
 						>
 							<BookmarkIcon aria-hidden className="size-4" />

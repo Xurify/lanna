@@ -16,6 +16,7 @@ export const FEATURE_SOURCE_COUNTS: Record<string, number> = {
 	watch: 10,
 	speak: 5,
 	"speak-freestyle": 9,
+	"speak-live": 5,
 	"ear-gym": 5,
 	"sound-notes": 14,
 	"rhythmic-law": 3,

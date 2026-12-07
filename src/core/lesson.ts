@@ -17,7 +17,8 @@
  */
 
 import { entryLemma, exampleText, type LexiconEntry, type LexiconExample } from "./review.ts";
-import { foldDiacritics, knownVariants } from "./language.ts";
+import { compareAnswer, foldDiacritics, knownVariants, normalizeAnswer, type AnswerVerdict } from "./language.ts";
+import { meaningKey } from "./meaning-key.ts";
 import { cellsOf, numberByEnding, numberIn, type CaseName, type Declension } from "./form-cells.ts";
 import { genderColumn, type AtlasGender } from "./grammar.ts";
 import { WORD_CLUSTERS, WORD_CLUSTER_IDS, type WordClusterId } from "./word-clusters.ts";
@@ -1175,40 +1176,73 @@ export function sentenceTokens(sentence: string): string[] {
 	return sentence.trim().split(/\s+/).filter(Boolean);
 }
 
+/** Words that say when, where or how often, and so may stand first or last
+ *  in a Slovak or Russian sentence with the same meaning. */
+const MOVABLE_ADVERBS = new Set(
+	[
+		"zajtra dnes včera ráno večer teraz potom často vždy niekedy doma tu tam",
+		"завтра сегодня вчера утром вечером днём днем ночью сейчас потом часто всегда иногда дома здесь там",
+	]
+		.join(" ")
+		.split(" "),
+);
+
 /** Compare a rebuilt sentence with the original — case and end punctuation
- *  do not count, word order and every form do. */
-export function sameSentence(expected: string[], given: string[]): boolean {
-	const norm = (ws: string[]) =>
-		ws
-			.map((w) => w.toLowerCase().replace(/^[„“"'(]+|[,.;:!?„“"')]+$/g, ""))
-			.filter(Boolean)
-			.join(" ");
-	return norm(expected) === norm(given);
+ *  do not count, nor does one time or place word moved between the start
+ *  and the end ("Zajtra idem do školy" and "Idem do školy zajtra"), unless
+ *  the move puts a clitic first. Every other order and every form counts. */
+export function sameSentence(expected: string[], given: string[], tag = activeCourse()?.tag ?? "sk-SK"): boolean {
+	const bare = (ws: string[]) =>
+		ws.map((w) => normalizeAnswer(w, tag).replace(/^[„“"'(]+|[,.;:!?„“"')]+$/g, "")).filter(Boolean);
+	const e = bare(expected);
+	const g = bare(given);
+	if (e.join(" ") === g.join(" ")) return true;
+	if (!/^(sk|ru)\b/.test(tag) || e.length !== g.length || e.length < 2) return false;
+	const moved = [
+		MOVABLE_ADVERBS.has(e[0]!) ? [...e.slice(1), e[0]!] : null,
+		MOVABLE_ADVERBS.has(e.at(-1)!) ? [e.at(-1)!, ...e.slice(0, -1)] : null,
+	];
+	return moved.some((m) => m !== null && m.join(" ") === g.join(" ") && !CLITICS.has(m[0]!));
 }
 
-/** Grade a listening rep. The learner hears the whole sentence, so typing
- *  the whole sentence is as right as typing only the missing word
- *  (dictation): case and punctuation never count, accents are "accents". */
+const VERDICT_RANK: Record<AnswerVerdict, number> = { wrong: 0, accents: 1, exact: 2 };
+
+/** Words as the ear takes them: a hyphen is a break (dve-tri), an
+ *  apostrophe inside a word is part of it (d'alej). */
+const heardWords = (s: string) =>
+	s
+		.split(/[\s\-‐–—]+/u)
+		.map((w) => w.replace(/^[„“"'‘’(¿¡]+|[,.;:!?„“"'‘’)…]+$/gu, ""))
+		.filter(Boolean);
+
+/** Grade a listening rep. The learner hears the whole sentence, so a run of
+ *  the sentence's words that holds the blank is as right as the missing word
+ *  alone (dictation): "do školy" or the whole sentence for "školy". Each run
+ *  is graded as a typed answer, so case and punctuation never count and a
+ *  missing mark is "accents" unless it spells another form. */
 export function gradeListen(
-	item: Pick<LessonItem, "answer" | "sentence">,
+	item: Pick<LessonItem, "answer" | "sentence"> & { before?: string },
 	given: string,
 	tag = "sk-SK",
-): "exact" | "accents" | "wrong" {
-	const words = (s: string) =>
-		s
-			.normalize("NFC")
-			.toLocaleLowerCase(tag)
-			.split(/\s+/)
-			.map((w) => w.replace(/^[„“"'(¿¡]+|[,.;:!?„“"')…]+$/gu, ""))
-			.filter(Boolean);
-	const g = words(given);
-	if (g.length === 0) return "wrong";
-	const target = g.length > 1 ? words(item.sentence) : words(item.answer);
-	const a = target.join(" ");
-	const b = g.join(" ");
-	if (a === b) return "exact";
-	if (foldDiacritics(a) === foldDiacritics(b)) return "accents";
-	return "wrong";
+): AnswerVerdict {
+	const typed = heardWords(given);
+	if (typed.length === 0) return "wrong";
+	if (typed.length === 1) return compareAnswer(item.answer, typed[0]!, tag);
+	const words = heardWords(item.sentence);
+	const answerWords = heardWords(item.answer).length || 1;
+	const key = (w: string) => normalizeAnswer(w, tag);
+	const blank =
+		item.before !== undefined
+			? heardWords(item.before).length
+			: Math.max(0, words.map(key).indexOf(key(heardWords(item.answer)[0] ?? "")));
+	let best: AnswerVerdict = "wrong";
+	for (let from = Math.max(0, blank + answerWords - typed.length); from <= blank; from++) {
+		const run = words.slice(from, from + typed.length);
+		if (run.length !== typed.length) continue;
+		const verdict = compareAnswer(run.join(" "), typed.join(" "), tag);
+		if (VERDICT_RANK[verdict] > VERDICT_RANK[best]) best = verdict;
+	}
+	return best;
 }
 
 export function unheardWord(sentence: string, given: string, tag = "sk-SK"): string | undefined {
@@ -1568,32 +1602,87 @@ export function translationNamesGloss(en: string, translation: string): boolean 
 /** For a vocabulary rep: three other words of the unit (meaning distractors),
  *  so the choice is about the word, not its ending. `pool` holds the unit's
  *  dictionary forms; the word's own forms never appear. */
-function wordOptions(answer: string, lemma: string, pool: readonly string[], rand: () => number): string[] {
+function wordOptions(
+	answer: string,
+	lemma: string,
+	pool: readonly string[],
+	rand: () => number,
+	meaning?: { own: string; glosses: ReadonlyMap<string, readonly string[]> },
+): string[] {
 	const seen = new Set([fold(answer), fold(lemma)]);
+	const ownSenses = glossSenses(meaning?.own);
+	const sharesMeaning = (f: string) =>
+		(meaning?.glosses.get(fold(f)) ?? []).some((en) => [...glossSenses(en)].some((s) => ownSenses.has(s)));
 	const picks: string[] = [];
 	for (const f of shuffle([...pool], rand)) {
 		if (picks.length >= 3) break;
 		const k = fold(f);
-		if (!f || seen.has(k)) continue;
+		if (!f || seen.has(k) || sharesMeaning(f)) continue;
 		seen.add(k);
 		picks.push(matchCase(f, answer));
 	}
 	return shuffle([answer, ...picks], rand);
 }
 
+/** The senses a gloss lists ("to know; to be able" is know, be able), so
+ *  two words that share one (priateľ and kamarát, friend) are not offered
+ *  against each other. */
+export function glossSenses(en: string | undefined): Set<string> {
+	return new Set(
+		(en ?? "")
+			.toLowerCase()
+			.replace(/\([^)]*\)/g, "")
+			.split(/[;,/]/)
+			.map((s) => s.replace(/^(to|a|an|the)\s+/, "").trim())
+			.filter(Boolean),
+	);
+}
+
+/** Each dictionary form among `top` with the glosses of the words spelled so. */
+export function glossesOf(top: readonly Candidate[]): Map<string, string[]> {
+	const out = new Map<string, string[]>();
+	for (const c of top) {
+		const k = fold(entryLemma(c.entry));
+		const list = out.get(k) ?? [];
+		if (!list.includes(c.entry.en)) list.push(c.entry.en);
+		out.set(k, list);
+	}
+	return out;
+}
+
 /** Three meanings for a meaning rep: the sentence's own translation and
  *  two others of similar length from the unit, so length gives nothing
- *  away. (The Listen task's version, with a wider pool: core/listen.ts.) */
-function meaningChoices(translation: string, pool: readonly string[], rand: () => number): string[] {
+ *  away. Two meanings that say the same (It's / It is) count as one, and
+ *  `sameAs` (the sentence's other translations) is never offered as wrong.
+ *  (The Listen task's version, with a wider pool: core/listen.ts.) */
+function meaningChoices(
+	translation: string,
+	pool: readonly string[],
+	rand: () => number,
+	sameAs: readonly string[] = [],
+): string[] {
 	const own = translation.trim();
-	const others = [...new Set(pool.map((p) => p.trim()).filter((p) => p && p.toLowerCase() !== own.toLowerCase()))];
+	const taken = new Set([meaningKey(own), ...sameAs.map(meaningKey)]);
+	const others: string[] = [];
+	for (const p of pool.map((p) => p.trim())) {
+		const k = meaningKey(p);
+		if (!p || taken.has(k)) continue;
+		taken.add(k);
+		others.push(p);
+	}
 	const near = shuffle(others, rand)
 		.sort((a, b) => Math.abs(a.length - own.length) - Math.abs(b.length - own.length))
 		.slice(0, 6);
 	return shuffle([own, ...shuffle(near, rand).slice(0, 2)], rand);
 }
 
-export function buildItem(c: Candidate, kind: ItemKind, pool: readonly string[], rand: () => number): LessonItem {
+export function buildItem(
+	c: Candidate,
+	kind: ItemKind,
+	pool: readonly string[],
+	rand: () => number,
+	glosses: ReadonlyMap<string, readonly string[]> = new Map(),
+): LessonItem {
 	const ex = c.entry.examples[c.index]!;
 	const { answer, at } = ex.cloze!;
 	const info = unitInfo(c.unit);
@@ -1631,14 +1720,23 @@ export function buildItem(c: Candidate, kind: ItemKind, pool: readonly string[],
 	if (trigger) item.trigger = trigger;
 	const options = () =>
 		info.kind === "words"
-			? wordOptions(answer, entryLemma(c.entry), pool, rand)
+			? wordOptions(answer, entryLemma(c.entry), pool, rand, { own: c.entry.en, glosses })
 			: formOptions(c.entry, answer, pool, rand);
 	if (kind === "choose") item.options = options();
 	if (kind === "build") {
 		const tokens = sentenceTokens(exampleText(ex));
 		item.tokens = tokens;
+		// A spare tile spelled like a word already in the sentence (účet next
+		// to "účet,") makes two tiles fit one place.
+		const bare = (w: string) => normalizeAnswer(w, tag).replace(/[,.;:!?]+$/u, "");
+		const inSentence = new Set(tokens.map(bare));
 		const extra = options()
-			.filter((o) => fold(o) !== fold(answer))
+			.filter(
+				(o) =>
+					fold(o) !== fold(answer) &&
+					!inSentence.has(bare(o)) &&
+					compareAnswer(answer, o, tag, item.alternatives ?? []) !== "exact",
+			)
 			.slice(0, 2);
 		item.bank = shuffle([...tokens, ...extra], rand);
 	}
@@ -1816,15 +1914,20 @@ export function buildLesson(
 		if (!pick) return;
 		used.add(keyOf(pick));
 		asked.set(pick.entry.slug, (asked.get(pick.entry.slug) ?? 0) + 1);
-		const item = buildItem(pick, kind, fromMix ? poolOf(mix!.top, pick.unit) : pool, rand);
-		if (kind === "meaning")
+		const top = fromMix ? mix!.top : main.top;
+		const item = buildItem(pick, kind, fromMix ? poolOf(mix!.top, pick.unit) : pool, rand, glossesOf(top));
+		if (kind === "meaning") {
+			const own = sentenceKey(item.sentence);
+			const sameSentenceAs = (c: Candidate) => sentenceKey(exampleText(c.entry.examples[c.index]!)) === own;
 			item.options = meaningChoices(
 				item.translation,
-				(fromMix ? mix!.top : main.top)
-					.filter((c) => c.entry.slug !== pick.entry.slug)
+				top
+					.filter((c) => c.entry.slug !== pick.entry.slug && !sameSentenceAs(c))
 					.map((c) => c.entry.examples[c.index]!.en),
 				rand,
+				top.filter(sameSentenceAs).map((c) => c.entry.examples[c.index]!.en),
 			);
+		}
 		if (fromMix) item.mixed = true;
 		items.push(item);
 	});
@@ -1984,6 +2087,7 @@ export function buildBlitz(
 		return {
 			u,
 			top,
+			glosses: glossesOf(top),
 			pool:
 				unitInfo(u).kind === "words"
 					? [...new Set(top.map((c) => entryLemma(c.entry)))]
@@ -1999,7 +2103,7 @@ export function buildBlitz(
 		const id = `${c.entry.slug}#${c.index}`;
 		if (used.has(id)) continue;
 		used.add(id);
-		items.push(buildItem(c, "choose", group.pool, rand));
+		items.push(buildItem(c, "choose", group.pool, rand, group.glosses));
 	}
 	return {
 		unit: units[0] ?? (allUnits().find((u) => !u.kind || u.kind === "grammar")?.id as UnitId),

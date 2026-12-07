@@ -191,7 +191,7 @@ export const SOURCES: readonly Source[] = [
 		"On the teachability of communication strategies",
 		"TESOL Quarterly 29(1)",
 		"experiment",
-		"listed",
+		"doi",
 		"10.2307/3587805",
 		"Explicit training in fillers and circumlocution improved learners' spoken fluency and strategy use.",
 	),
@@ -202,8 +202,8 @@ export const SOURCES: readonly Source[] = [
 		"The effects of awareness-raising training on oral communication strategy use",
 		"The Modern Language Journal 89(1)",
 		"experiment",
-		"listed",
-		"10.1111/j.1540-4781.2005.00269.x",
+		"doi",
+		"10.1111/j.0026-7902.2005.00266.x",
 		"Training oral communication strategies helped learners keep conversations moving when stuck on words.",
 	),
 	// Retrieval, spacing, difficulty
@@ -1738,6 +1738,40 @@ export const SOURCES: readonly Source[] = [
 		"book",
 		"listed",
 	),
+	// Scaffolding that fades
+	S(
+		"wood1976",
+		"Wood, Bruner & Ross 1976",
+		1976,
+		"The role of tutoring in problem solving",
+		"Journal of Child Psychology and Psychiatry 17(2)",
+		"theory",
+		"doi",
+		"10.1111/j.1469-7610.1976.tb00381.x",
+		"Named scaffolding: a tutor takes over the parts a learner cannot yet do, then hands them back.",
+	),
+	S(
+		"vandepol2010",
+		"van de Pol, Volman & Beishuizen 2010",
+		2010,
+		"Scaffolding in teacher–student interaction: a decade of research",
+		"Educational Psychology Review 22(3)",
+		"review",
+		"doi",
+		"10.1007/s10648-010-9127-6",
+		"Across a decade of studies, scaffolding is help matched to the learner, faded, and handed over to them.",
+	),
+	S(
+		"kalyuga2003",
+		"Kalyuga, Ayres, Chandler & Sweller 2003",
+		2003,
+		"The expertise reversal effect",
+		"Educational Psychologist 38(1)",
+		"review",
+		"doi",
+		"10.1207/S15326985EP3801_4",
+		"Guidance that helps novices can slow down learners who no longer need it.",
+	),
 ];
 
 // ─── The features ───────────────────────────────────────────────────────────
@@ -1926,6 +1960,17 @@ export const FEATURES: readonly Feature[] = [
 			"nakatani2005",
 			"liu2012",
 		],
+	},
+	{
+		id: "speak-live",
+		title: "Live talk",
+		route: "/speak/live",
+		evidence:
+			"Communication strategies can be taught: learners trained to fill a pause, describe a word they lack, or ask for help used them more and kept talking longer (Dörnyei 1995; Nakatani 2005). Help works as scaffolding when it is matched to what the learner cannot yet do and withdrawn as they can (Wood, Bruner & Ross 1976; van de Pol, Volman & Beishuizen 2010), and help that stays once it is not needed slows a learner down (Kalyuga et al. 2003).",
+		limits:
+			"The strategy studies trained classroom groups with a teacher over 6 and 12 weeks, not one learner with a model on a call. None of them tested fading a phrase line by line or pricing it.",
+		ours: "The six moves and their lines, 1 XP for a start and 2 for the whole line, the last 10 talks counted, and the help stepping back after one, then two, more talks managed alone than with help.",
+		sources: ["dornyei1995", "nakatani2005", "wood1976", "vandepol2010", "kalyuga2003"],
 	},
 	{
 		id: "ear-gym",

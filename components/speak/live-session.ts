@@ -11,6 +11,8 @@
 
 import { encodeWav, transcribeClip } from "@/components/speak/recorder";
 import { openTransport, type Transport } from "@/components/speak/live-transports";
+import { reportVoiceUsage } from "@/components/voice-usage-report";
+import { emptyRealtimeTokens } from "@/src/core";
 import { pcmChunks, type LiveCallInput, type LiveStart, type LiveToolEvent, type LiveTurn } from "@/src/core";
 
 const RATE = 16_000;
@@ -53,6 +55,7 @@ export class LiveCall {
 	private finished = false;
 	private t0 = Date.now();
 	private startedAt = new Date().toISOString();
+	private connectedAt: number | null = null;
 
 	constructor(start: LiveStart, cb: LiveCallbacks) {
 		this.start = start;
@@ -98,6 +101,7 @@ export class LiveCall {
 			},
 		});
 		await this.transport.start();
+		this.connectedAt = Date.now();
 		this.cb.onPhase("live");
 	}
 
@@ -250,9 +254,28 @@ export class LiveCall {
 		if (name === "end_talk") setTimeout(() => void this.finish("You ended the talk."), 600);
 	}
 
+	private reportUsage(): void {
+		if (this.connectedAt === null || !this.transport) return;
+		const seconds = (Date.now() - this.connectedAt) / 1000;
+		this.connectedAt = null;
+		if (this.start.provider === "phonic") {
+			reportVoiceUsage({ service: "phonic", feature: "live", model: "phonic", seconds, topic: this.start.title });
+			return;
+		}
+		reportVoiceUsage({
+			service: "openai-realtime",
+			feature: "live",
+			model: this.start.model,
+			seconds,
+			topic: this.start.title,
+			tokens: this.transport.usage() ?? emptyRealtimeTokens(),
+		});
+	}
+
 	abort(): void {
 		if (this.finished) return;
 		this.finished = true;
+		this.reportUsage();
 		this.transport?.close();
 		this.transport = null;
 		this.stream?.getTracks().forEach((t) => t.stop());
@@ -269,6 +292,7 @@ export class LiveCall {
 		this.closeTutor();
 		this.closeLearner();
 		await sleep(400);
+		this.reportUsage();
 		this.transport?.close();
 		this.transport = null;
 		this.stream?.getTracks().forEach((t) => t.stop());

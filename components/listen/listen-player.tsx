@@ -51,7 +51,7 @@ import {
 } from "@/components/task-frame";
 import { cn } from "@/lib/utils";
 import { useActiveTime } from "@/components/use-active-time";
-import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { prefetchSpeechQueue, speak, SpeechNotice, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { sfx, soundOn } from "@/components/lesson/sound";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import {
@@ -245,6 +245,12 @@ export function ListenPlayer({
 			stopSpeaking();
 		};
 	}, []);
+
+	useEffect(() => {
+		if (!plan || !lang || outcome) return;
+		const upcoming = plan.items.slice(index + 1, index + 4).map((upcomingItem) => upcomingItem.sentence);
+		if (upcoming.length > 0) prefetchSpeechQueue(upcoming, lang.code);
+	}, [plan, index, lang, outcome]);
 
 	// Each sentence plays as it arrives: the ear meets it before the eye.
 	useEffect(() => {
@@ -618,6 +624,7 @@ export function ListenPlayer({
 								<span className="hidden min-[360px]:inline">Slowly</span>
 							</button>
 						</div>
+						<SpeechNotice className="mt-3" />
 
 						{(current || peeked) && (
 							<div className="lanna-rise mt-6" data-testid="listen-sentence" data-word-lookup-enabled="true">

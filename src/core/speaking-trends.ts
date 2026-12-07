@@ -11,6 +11,7 @@ import type { Cefr } from "./curriculum.ts";
 import type { FillerFinding, FillerPick } from "./fillers.ts";
 import type { FirstTryCell } from "./first-try.ts";
 import { ATLAS_CASES, ATLAS_GENDERS, type AtlasCase, type AtlasGender } from "./grammar.ts";
+import type { RescueRecord } from "./rescue.ts";
 import type { SlipKind } from "./speak.ts";
 import type { SpeechMetrics } from "./speech-metrics.ts";
 import { REPLY_BAR_MS, SPEECH_RATE_BAR } from "./speech-metrics.ts";
@@ -76,6 +77,8 @@ export interface SpeakingReport {
 	newChunks: SpeakingChunk[];
 	fillers: FillerFinding;
 	recommended: FillerPick[];
+	/** The moves for getting unstuck said in the talk, and the help opened for them. */
+	rescue?: RescueRecord;
 	xp: number;
 	model?: string;
 }

@@ -21,11 +21,11 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { activeProfile, curriculumFile, PATHS, shownProfiles } from "../../config.ts";
-import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import { fastLower, loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
 import type { Usage } from "@earendil-works/pi-ai";
 import { processWide } from "../core/process-wide.ts";
-import { captionLanguageName, type LanguageInfo } from "../core/language.ts";
+import { captionLanguageName, foldDiacritics, type LanguageInfo } from "../core/language.ts";
 import {
 	FRAGMENT_PICK_MAX_SEC,
 	FRAGMENT_PICK_MIN_SEC,
@@ -35,14 +35,17 @@ import {
 import { languageName, translationLanguage, type Lang } from "../core/onboarding.ts";
 import { activeLanguage, profileLanguage } from "./active-language.ts";
 import {
+	grammarWord,
 	QUESTION_PLAN,
 	questionsFrom,
+	tokenize,
 	type StoryQuestion,
 	type StoryRecord,
+	type StoryToken,
 	type StoryUsage,
 } from "../core/reading.ts";
 import { addMinutes, sessionMs } from "../core/active-time.ts";
-import { dayKey } from "../core/review.ts";
+import { dayKey, type LexiconEntry } from "../core/review.ts";
 import type { TranscriptionEngineId } from "../core/settings.ts";
 import {
 	foreignCaptions,
@@ -60,8 +63,6 @@ import {
 	pickPreTeach,
 	segmentCues,
 	cuesToJson3,
-	videoCoverage,
-	videoExpected,
 	videoUrl,
 	watchXp,
 	type CaptionCue,
@@ -87,6 +88,7 @@ import { ensureReadmes } from "../store/corpus.ts";
 import { discoverStore } from "../store/discover.ts";
 import { progressStore } from "../store/progress.ts";
 import { settingsStore } from "../store/settings.ts";
+import { recordVoiceUsage } from "./voice-usage.ts";
 import { storyStore } from "../store/stories.ts";
 import { targetLadderStore } from "../store/target-ladders.ts";
 import { videoStore } from "../store/videos.ts";
@@ -97,7 +99,7 @@ import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { completeLadderRung } from "./target-ladder.ts";
 import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
 import { coverageKind } from "../core/watch.ts";
-import { commonness, glossSentence, knownWords, questionLine, storyNames, type KnownWords } from "./reading.ts";
+import { commonness, knownWords, questionLine, resolveWord, STORY_NAMES, type KnownWords } from "./reading.ts";
 import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 import { enqueueWords } from "./review.ts";
 import { describeModelError, rethrowModelError } from "./model-error.ts";
@@ -578,47 +580,60 @@ interface ElevenLabsWord {
 	start?: number;
 	end?: number;
 	type?: string;
+	speaker_id?: string;
 }
 
-function groupWordsIntoCues(words: readonly ElevenLabsWord[]): CaptionCue[] {
+export function groupWordsIntoCues(words: readonly ElevenLabsWord[]): CaptionCue[] {
 	const cues: CaptionCue[] = [];
 	let curWords: string[] = [];
 	let curStart = 0;
 	let curEnd = 0;
 	let curChars = 0;
 	let curAt: number[] = [];
+	let curTurns: number[] = [];
+	let lastSpeaker: string | undefined;
 
 	const flush = () => {
 		const text = curWords.join("").trim();
 		if (text) {
-			const at = curAt.length === text.split(/s+/).length ? curAt : undefined;
+			const wordList = text.split(/\s+/).filter(Boolean);
+			const at = curAt.length === wordList.length ? curAt : undefined;
+			const turns = curTurns.filter((turnIndex) => turnIndex < wordList.length);
 			cues.push({
 				start: Math.round(curStart * 100) / 100,
 				dur: Math.round(Math.max(0.25, curEnd - curStart) * 100) / 100,
 				text,
 				...(at ? { at } : {}),
+				...(turns.length ? { turns } : {}),
 			});
 		}
 		curWords = [];
 		curAt = [];
+		curTurns = [];
 		curChars = 0;
 	};
 
-	for (const w of words) {
-		const token = w.text ?? "";
+	for (const wordItem of words) {
+		const token = wordItem.text ?? "";
 		if (!token) continue;
-		const s = typeof w.start === "number" ? w.start : curEnd;
-		const e = typeof w.end === "number" ? w.end : s;
-		if (curWords.length > 0 && w.type !== "spacing" && s - curEnd > 0.85) {
+		const startSec = typeof wordItem.start === "number" ? wordItem.start : curEnd;
+		const endSec = typeof wordItem.end === "number" ? wordItem.end : startSec;
+		const speaker = wordItem.speaker_id?.trim() || undefined;
+		const speakerChanged = Boolean(speaker && lastSpeaker && speaker !== lastSpeaker);
+		if (curWords.length > 0 && wordItem.type !== "spacing" && (startSec - curEnd > 0.85 || speakerChanged)) {
 			flush();
 		}
 		if (curWords.length === 0) {
-			if (w.type === "spacing") continue;
-			curStart = s;
+			if (wordItem.type === "spacing") continue;
+			curStart = startSec;
 		}
+		if (speakerChanged && !curTurns.includes(curAt.length)) {
+			curTurns.push(curAt.length);
+		}
+		if (speaker && wordItem.type !== "spacing") lastSpeaker = speaker;
 		curWords.push(token);
-		if (w.type !== "spacing" && token.trim()) curAt.push(Math.round(s * 100) / 100);
-		curEnd = Math.max(curEnd, e);
+		if (wordItem.type !== "spacing" && token.trim()) curAt.push(Math.round(startSec * 100) / 100);
+		curEnd = Math.max(curEnd, endSec);
 		curChars += token.length;
 		const endsSentence = /[.!?…]["»”)]*$/.test(token.trim());
 		if ((endsSentence && curEnd - curStart >= 1.2) || curChars >= 80 || curEnd - curStart >= 7.5) {
@@ -632,6 +647,7 @@ function groupWordsIntoCues(words: readonly ElevenLabsWord[]): CaptionCue[] {
 async function transcribeFileViaElevenLabs(
 	audioPath: string,
 	lang: string,
+	videoTitle: string | undefined,
 	signal?: AbortSignal,
 ): Promise<Transcript | null> {
 	const key = keyValue("ELEVENLABS_API_KEY");
@@ -658,6 +674,14 @@ async function transcribeFileViaElevenLabs(
 			: body.text?.trim()
 				? [{ start: 0, dur: 5, text: body.text.trim() }]
 				: [];
+	const lastWordEnd = words.reduce((end, word) => Math.max(end, word.end ?? 0), 0);
+	recordVoiceUsage({
+		service: "elevenlabs-stt",
+		feature: "watch",
+		model: "scribe_v3",
+		seconds: lastWordEnd,
+		topic: videoTitle,
+	});
 	if (!cues.length) return null;
 	const last = cues[cues.length - 1]!;
 	return { language: lang, cues, durationSec: Math.ceil(last.start + last.dur) };
@@ -666,6 +690,7 @@ async function transcribeFileViaElevenLabs(
 async function transcribeAudioFile(
 	audioPath: string,
 	accepted: readonly string[],
+	videoTitle: string | undefined,
 	signal?: AbortSignal,
 ): Promise<(Transcript & { via: "whisper" | "elevenlabs" | "deepgram" }) | null> {
 	const preferred: TranscriptionEngineId | undefined = settingsStore.readSettings()?.agent?.transcription?.engine;
@@ -673,7 +698,7 @@ async function transcribeAudioFile(
 	const cloudLang = accepted[0]!;
 
 	if (preferred === "elevenlabs") {
-		const got = await transcribeFileViaElevenLabs(audioPath, cloudLang, signal);
+		const got = await transcribeFileViaElevenLabs(audioPath, cloudLang, videoTitle, signal);
 		if (got) return { ...got, via: "elevenlabs" };
 		throw new Error(
 			keyValue("ELEVENLABS_API_KEY")
@@ -697,7 +722,7 @@ async function transcribeAudioFile(
 
 	if (keyValue("ELEVENLABS_API_KEY")) {
 		try {
-			const got = await transcribeFileViaElevenLabs(audioPath, cloudLang, signal);
+			const got = await transcribeFileViaElevenLabs(audioPath, cloudLang, videoTitle, signal);
 			if (got) return { ...got, via: "elevenlabs" };
 		} catch (err) {
 			errors.push(`elevenlabs: ${err instanceof Error ? err.message : String(err)}`);
@@ -718,11 +743,32 @@ async function transcribeAudioFile(
 		);
 		if (!res.ok) throw new Error(`Deepgram answered ${res.status}: ${redactSecrets(await res.text()).slice(0, 200)}`);
 		const body = (await res.json()) as {
-			results?: { utterances?: Array<{ start: number; end: number; transcript: string }> };
+			metadata?: { duration?: number };
+			results?: { utterances?: Array<{ start: number; end: number; transcript: string; speaker?: number }> };
 		};
-		const cues: CaptionCue[] = (body.results?.utterances ?? [])
-			.filter((u) => u.transcript?.trim())
-			.map((u) => ({ start: u.start, dur: Math.max(0, u.end - u.start), text: u.transcript.trim() }));
+		const lastUtteranceEnd = (body.results?.utterances ?? []).reduce((end, u) => Math.max(end, u.end), 0);
+		recordVoiceUsage({
+			service: "deepgram",
+			feature: "watch",
+			model: "nova-3",
+			seconds: body.metadata?.duration ?? lastUtteranceEnd,
+			topic: videoTitle,
+		});
+		let previousSpeaker: number | undefined;
+		const cues: CaptionCue[] = [];
+		for (const utterance of body.results?.utterances ?? []) {
+			const transcript = utterance.transcript?.trim();
+			if (!transcript) continue;
+			const turn =
+				utterance.speaker !== undefined && previousSpeaker !== undefined && utterance.speaker !== previousSpeaker;
+			if (utterance.speaker !== undefined) previousSpeaker = utterance.speaker;
+			cues.push({
+				start: utterance.start,
+				dur: Math.max(0, utterance.end - utterance.start),
+				text: transcript,
+				...(turn ? { turns: [0] } : {}),
+			});
+		}
 		if (cues.length) {
 			const last = cues[cues.length - 1]!;
 			return { language: cloudLang, cues, via: "deepgram", durationSec: Math.ceil(last.start + last.dur) };
@@ -761,7 +807,7 @@ async function captionsForSpotify(
 	const dlMeta = JSON.parse(metaLine) as { title?: string; channel?: string; durationSec?: number };
 
 	onStage?.("transcribing");
-	const transcribed = await transcribeAudioFile(mp3Path, accepted, signal);
+	const transcribed = await transcribeAudioFile(mp3Path, accepted, dlMeta.title?.trim(), signal);
 	if (!transcribed) throw new Error("Could not transcribe the Spotify track audio.");
 	const meta = {
 		id,
@@ -841,13 +887,13 @@ async function captionsForTikTok(
 		const mp3Path = path.join(dir, mp3);
 
 		onStage?.("transcribing");
-		const transcribed = await transcribeAudioFile(mp3Path, accepted, signal);
+		const transcribed = await transcribeAudioFile(mp3Path, accepted, info.title?.trim(), signal);
 		if (!transcribed) throw new Error("Could not transcribe the TikTok video's audio.");
-		const handle = (info.uploader ?? info.channel)?.trim();
+		const handle = resolveTikTokChannelHandle(info.uploader, info.channel, knownHandle);
 		const meta = {
 			id,
 			title: info.title?.trim() || `TikTok ${id.slice(3)}`,
-			...(handle ? { channel: `@${handle.replace(/^@/, "")}` } : {}),
+			...(handle ? { channel: handle } : {}),
 			durationSec: Math.round(Number(info.duration) || transcribed.durationSec || 0),
 		};
 		if (!accepted.includes(transcribed.language)) throw notThisLanguage(transcribed.language, meta);
@@ -908,7 +954,12 @@ async function captionsViaAudioTranscription(
 		};
 		const file = fs.readdirSync(dir).find((f) => f.endsWith(".mp3"));
 		if (!file) return null;
-		const transcribed = await transcribeAudioFile(path.join(dir, file), accepted, signal);
+		const transcribed = await transcribeAudioFile(
+			path.join(dir, file),
+			accepted,
+			meta?.title ?? info.title?.trim(),
+			signal,
+		);
 		if (!transcribed) return null;
 		if (!accepted.includes(transcribed.language)) throw notThisLanguage(transcribed.language, meta);
 		if (!transcribed.cues.length) return null;
@@ -1154,9 +1205,28 @@ function stepOf(u: Usage): StoryUsage["steps"][number] {
 	};
 }
 
+const TIKTOK_HANDLE_TOKEN = /^@?([\w.-]+)$/;
+
+export function resolveTikTokChannelHandle(
+	uploader?: string | null,
+	channel?: string | null,
+	knownHandle?: string | null,
+): string | undefined {
+	for (const candidate of [uploader, channel, knownHandle]) {
+		const trimmed = candidate?.trim();
+		if (!trimmed) continue;
+		const match = TIKTOK_HANDLE_TOKEN.exec(trimmed);
+		if (match) return `@${match[1]!}`;
+	}
+	const fallback = (uploader ?? channel ?? knownHandle)?.trim();
+	return fallback ? `@${fallback.replace(/^@/, "")}` : undefined;
+}
+
+let cachedRunSubagent: typeof import("../agent/subagents/pi-run.ts").runSubagent | null = null;
+
 async function ask(engine: PiEngine, system: string, prompt: string, usage: StoryUsage): Promise<string> {
-	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-	const { text } = await runSubagent([], {
+	cachedRunSubagent ??= (await import("../agent/subagents/pi-run.ts")).runSubagent;
+	const { text } = await cachedRunSubagent([], {
 		role: "researcher",
 		engine,
 		systemPrompt: system,
@@ -1229,6 +1299,8 @@ export async function renderInLanguage(
 	);
 }
 
+const TRANSLATE_CONCURRENCY = 3;
+
 async function askInChunks(
 	engine: PiEngine,
 	lines: readonly string[],
@@ -1237,25 +1309,57 @@ async function askInChunks(
 	foreign: string,
 	job: ChunkJob,
 ): Promise<string[]> {
-	const out: string[] = [];
+	const chunks: Array<{ chunk: readonly string[]; before: readonly string[]; after: readonly string[]; from: number }> =
+		[];
 	for (let at = 0; at < lines.length; at += TRANSLATE_CHUNK) {
 		const chunk = lines.slice(at, at + TRANSLATE_CHUNK);
-		out.push(
-			...(await translateChunk(
+		chunks.push({
+			chunk,
+			before: lines.slice(Math.max(0, at - 3), at),
+			after: lines.slice(at + chunk.length, at + chunk.length + 3),
+			from: at + 1,
+		});
+	}
+	if (chunks.length <= 1) {
+		const single = chunks[0];
+		return single
+			? translateChunk(
+					engine,
+					single.chunk,
+					single.before,
+					single.after,
+					single.from,
+					lines.length,
+					title,
+					usage,
+					foreign,
+					job,
+				)
+			: [];
+	}
+	const results: string[][] = new Array(chunks.length);
+	let nextIndex = 0;
+	const worker = async () => {
+		while (nextIndex < chunks.length) {
+			const currentIndex = nextIndex;
+			nextIndex += 1;
+			const spec = chunks[currentIndex]!;
+			results[currentIndex] = await translateChunk(
 				engine,
-				chunk,
-				lines.slice(Math.max(0, at - 3), at),
-				lines.slice(at + chunk.length, at + chunk.length + 3),
-				at + 1,
+				spec.chunk,
+				spec.before,
+				spec.after,
+				spec.from,
 				lines.length,
 				title,
 				usage,
 				foreign,
 				job,
-			)),
-		);
-	}
-	return out;
+			);
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(TRANSLATE_CONCURRENCY, chunks.length) }, worker));
+	return results.flat();
 }
 
 /** One chunk asked for as a whole, then once more. A chunk the model still
@@ -1411,20 +1515,275 @@ function setStage(id: string, stage: PrepareStage, error?: string) {
 		setTimeout(() => stages.get(id)?.stage === stage && stages.delete(id), 60_000).unref?.();
 }
 
-/** Gloss every line against the lexicon and the learner's words: `fresh`
- *  is a word beyond what the level expects, `assumed` one the level expects
- *  but the learner has not studied. */
+const DIGITS_ONLY_RE = /^\p{N}+$/u;
+const LEADING_DIGIT_RE = /^\p{N}/u;
+
+interface ResolvedWordMeta {
+	slug?: string;
+	lemma?: string;
+	gloss?: string;
+	cat?: string;
+	gender?: string;
+	fresh?: true;
+	assumed?: true;
+}
+
+interface GlossCacheBucket {
+	met: ReadonlySet<string>;
+	langTag: string;
+	entries: Map<string, ResolvedWordMeta>;
+}
+
+const glossWordCache = processWide(
+	"watch.glossWordCache",
+	() => new WeakMap<Lexicon, WeakMap<Set<string>, GlossCacheBucket>>(),
+);
+const readmesCheckedDirs = processWide("watch.readmesChecked", () => new Set<string>());
+
+function ensureReadmesOnce(): void {
+	const mediaDir = PATHS.media;
+	if (readmesCheckedDirs.has(mediaDir) && fs.existsSync(path.join(mediaDir, "README.md"))) return;
+	ensureReadmes();
+	readmesCheckedDirs.add(mediaDir);
+}
+
+function pickExactFormEntry(list: readonly LexiconEntry[] | undefined, known: Set<string>): LexiconEntry | undefined {
+	if (!list || list.length === 0) return undefined;
+	if (list.length === 1) return list[0];
+	let best = list[0]!;
+	let bestKnown = known.has(best.slug) ? 1 : 0;
+	let bestRank = best.rank ?? 1e9;
+	for (let index = 1; index < list.length; index += 1) {
+		const candidate = list[index]!;
+		const candidateKnown = known.has(candidate.slug) ? 1 : 0;
+		const candidateRank = candidate.rank ?? 1e9;
+		if (candidateKnown > bestKnown || (candidateKnown === bestKnown && candidateRank < bestRank)) {
+			best = candidate;
+			bestKnown = candidateKnown;
+			bestRank = candidateRank;
+		}
+	}
+	return best;
+}
+
+function wordMetaResolver(
+	lexicon: Lexicon | null,
+	known: KnownWords,
+	langTag: string,
+): (lower: string, isName: boolean) => ResolvedWordMeta {
+	let cache: Map<string, ResolvedWordMeta>;
+	if (lexicon) {
+		let byKnown = glossWordCache.get(lexicon);
+		if (!byKnown) {
+			byKnown = new WeakMap();
+			glossWordCache.set(lexicon, byKnown);
+		}
+		const bucket = byKnown.get(known.expected);
+		if (bucket && bucket.met === known.met && bucket.langTag === langTag) {
+			cache = bucket.entries;
+		} else {
+			cache = new Map();
+			byKnown.set(known.expected, { met: known.met, langTag, entries: cache });
+		}
+	} else {
+		cache = new Map();
+	}
+
+	const byForm = lexicon?.byForm;
+	return (lower: string, isName: boolean): ResolvedWordMeta => {
+		const cacheKey = isName ? `${lower}\0N` : lower;
+		const hit = cache.get(cacheKey);
+		if (hit) return hit;
+
+		const exactList = byForm?.get(lower);
+		const exactEntry = exactList?.length ? pickExactFormEntry(exactList, known.expected) : undefined;
+		const resolved =
+			exactEntry ?? (lexicon ? resolveWord(lexicon, lower, known.expected, { stem: !isName }) : undefined);
+		const grammar = grammarWord(lower);
+		const entry = grammar && !exactEntry ? undefined : resolved;
+
+		let meta: ResolvedWordMeta;
+		if (entry) {
+			meta = {
+				slug: entry.slug,
+				lemma: entry.sk,
+				gloss: entry.en,
+				cat: entry.cat,
+				...(entry.gender ? { gender: entry.gender } : {}),
+			};
+			if (!known.expected.has(entry.slug) && !grammar) meta.fresh = true;
+			else if (!grammar && entry.cat !== "Places" && !known.met.has(entry.slug)) meta.assumed = true;
+		} else if (grammar) {
+			meta = { lemma: grammar.lemma, gloss: grammar.gloss, cat: "Grammar" };
+		} else {
+			meta = isName ? {} : { fresh: true };
+		}
+		cache.set(cacheKey, meta);
+		return meta;
+	};
+}
+
+function collectLineTokensAndNames(
+	lines: readonly { sk: string }[],
+	lexicon: Lexicon | null,
+	langTag: string,
+): { tokenized: Array<ReturnType<typeof tokenize>>; names: Set<string> } {
+	const names = new Set(STORY_NAMES);
+	const byForm = lexicon?.byForm;
+	const tokenized: Array<ReturnType<typeof tokenize>> = new Array(lines.length);
+	for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+		const tokens = tokenize(lines[lineIndex]!.sk);
+		tokenized[lineIndex] = tokens;
+		let first = true;
+		for (let tokenIndex = 0; tokenIndex < tokens.length; tokenIndex += 1) {
+			const token = tokens[tokenIndex]!;
+			if (!token.word) continue;
+			const firstChar = token.text.charAt(0);
+			if (!first && firstChar !== fastLower(firstChar, langTag) && !LEADING_DIGIT_RE.test(token.text)) {
+				const lower = fastLower(token.text, langTag);
+				if (!byForm?.get(lower)?.length) names.add(foldDiacritics(lower));
+			}
+			first = false;
+		}
+	}
+	return { tokenized, names };
+}
+
 export function glossSegments(
 	lines: readonly { start: number; end: number; sk: string }[],
 	en: readonly string[],
 	lexicon: Lexicon | null,
-	k: KnownWords,
+	known: KnownWords,
 ): VideoSegment[] {
-	const names = storyNames(lines, lexicon);
-	return lines.map((l, i) => {
-		const g = glossSentence(l.sk, en[i] ?? "", lexicon, k.expected, [], names, k.met);
-		return { i, start: l.start, end: l.end, sk: l.sk, en: g.en, tokens: g.tokens };
-	});
+	const langTag = activeLanguage().tag;
+	const { tokenized, names } = collectLineTokensAndNames(lines, lexicon, langTag);
+	const resolveMeta = wordMetaResolver(lexicon, known, langTag);
+	const segments: VideoSegment[] = new Array(lines.length);
+
+	for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+		const line = lines[lineIndex]!;
+		const rawTokens = tokenized[lineIndex]!;
+		const outTokens: StoryToken[] = new Array(rawTokens.length);
+		let seenWord = false;
+		for (let tokenIndex = 0; tokenIndex < rawTokens.length; tokenIndex += 1) {
+			const rawToken = rawTokens[tokenIndex]!;
+			if (!rawToken.word) {
+				outTokens[tokenIndex] = { text: rawToken.text, word: false };
+				continue;
+			}
+			const first = !seenWord;
+			seenWord = true;
+			if (DIGITS_ONLY_RE.test(rawToken.text)) {
+				outTokens[tokenIndex] = { text: rawToken.text, word: true };
+				continue;
+			}
+			const firstChar = rawToken.text.charAt(0);
+			const capital = firstChar !== fastLower(firstChar, langTag);
+			const lower = fastLower(rawToken.text, langTag);
+			const isName = capital && (!first || names.has(foldDiacritics(lower)));
+			const meta = resolveMeta(lower, isName);
+			const token: StoryToken = { text: rawToken.text, word: true };
+			if (meta.slug) token.slug = meta.slug;
+			if (meta.lemma) token.lemma = meta.lemma;
+			if (meta.gloss) token.gloss = meta.gloss;
+			if (meta.cat) token.cat = meta.cat;
+			if (meta.gender) token.gender = meta.gender;
+			if (meta.fresh) token.fresh = true;
+			if (meta.assumed) token.assumed = true;
+			outTokens[tokenIndex] = token;
+		}
+		segments[lineIndex] = {
+			i: lineIndex,
+			start: line.start,
+			end: line.end,
+			sk: line.sk,
+			en: en[lineIndex] ?? "",
+			tokens: outTokens,
+		};
+	}
+	return segments;
+}
+
+export function measureSegmentStats(
+	segments: readonly { tokens: readonly StoryToken[] }[],
+	langTag: string = activeLanguage().tag,
+): { coverage: number; expected: number; wordCount: number; unknownCount: number } {
+	let wordCount = 0;
+	let knownCount = 0;
+	let expectedCount = 0;
+	const unknown = new Set<string>();
+	for (const segment of segments) {
+		for (const token of segment.tokens) {
+			if (!token.word) continue;
+			wordCount += 1;
+			if (!token.fresh) {
+				expectedCount += 1;
+				if (!token.assumed) knownCount += 1;
+			}
+			if (token.fresh || token.assumed) {
+				unknown.add(token.slug ?? fastLower(token.text, langTag));
+			}
+		}
+	}
+	return {
+		coverage: Math.round((wordCount === 0 ? 1 : knownCount / wordCount) * 1000) / 1000,
+		expected: Math.round((wordCount === 0 ? 1 : expectedCount / wordCount) * 1000) / 1000,
+		wordCount,
+		unknownCount: unknown.size,
+	};
+}
+
+export function measurePlainLines(
+	lines: readonly string[],
+	lexicon: Lexicon | null,
+	known: KnownWords,
+): { coverage: number; expected: number; wordCount: number; unknownCount: number } {
+	const langTag = activeLanguage().tag;
+	const { tokenized, names } = collectLineTokensAndNames(
+		lines.map((sk) => ({ sk })),
+		lexicon,
+		langTag,
+	);
+	const resolveMeta = wordMetaResolver(lexicon, known, langTag);
+	let wordCount = 0;
+	let knownCount = 0;
+	let expectedCount = 0;
+	const unknown = new Set<string>();
+
+	for (let lineIndex = 0; lineIndex < tokenized.length; lineIndex += 1) {
+		const rawTokens = tokenized[lineIndex]!;
+		let seenWord = false;
+		for (let tokenIndex = 0; tokenIndex < rawTokens.length; tokenIndex += 1) {
+			const rawToken = rawTokens[tokenIndex]!;
+			if (!rawToken.word) continue;
+			const first = !seenWord;
+			seenWord = true;
+			wordCount += 1;
+			if (DIGITS_ONLY_RE.test(rawToken.text)) {
+				knownCount += 1;
+				expectedCount += 1;
+				continue;
+			}
+			const firstChar = rawToken.text.charAt(0);
+			const capital = firstChar !== fastLower(firstChar, langTag);
+			const lower = fastLower(rawToken.text, langTag);
+			const isName = capital && (!first || names.has(foldDiacritics(lower)));
+			const meta = resolveMeta(lower, isName);
+			if (!meta.fresh) {
+				expectedCount += 1;
+				if (!meta.assumed) knownCount += 1;
+			}
+			if (meta.fresh || meta.assumed) {
+				unknown.add(meta.slug ?? lower);
+			}
+		}
+	}
+	return {
+		coverage: Math.round((wordCount === 0 ? 1 : knownCount / wordCount) * 1000) / 1000,
+		expected: Math.round((wordCount === 0 ? 1 : expectedCount / wordCount) * 1000) / 1000,
+		wordCount,
+		unknownCount: unknown.size,
+	};
 }
 
 /** Prepare a video from a pasted link: fetch, cut, translate, gloss,
@@ -1460,15 +1819,14 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 	if (existing) return existing;
 	const job = (async () => {
 		const now = opts.now ?? new Date();
-		if (!opts.force) {
-			const kept = videoStore.get(id);
-			if (kept && sameCut(kept, range)) return kept;
-		}
+		const hasStored = videoStore.listSnapshot().entries.some((entry) => entry.id === id);
+		const kept = hasStored ? videoStore.get(id) : null;
+		if (!opts.force && kept && sameCut(kept, range)) return kept;
 		const task = startTask({
 			id: taskIdOf(id),
 			kind: "video",
 			title:
-				videoStore.get(id)?.title ??
+				kept?.title ??
 				(isSpotifyId(id) ? `Spotify ${id.slice(3)}` : isTikTokId(id) ? `TikTok ${id.slice(3)}` : `Video ${id}`),
 			step: PREPARE_STAGE_LINE.captions,
 		});
@@ -1482,7 +1840,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 					transcribe: opts.transcribe,
 					signal,
 					onStage: (s) => setStage(id, s),
-					handle: tikTokHandleIn(url) ?? videoStore.get(id)?.channel,
+					handle: tikTokHandleIn(url) ?? kept?.channel,
 				}));
 		if (range ? fetched.meta.durationSec > FRAGMENT_SOURCE_MAX_SEC : fetched.meta.durationSec > MAX_VIDEO_SEC)
 			throw new Error(
@@ -1559,15 +1917,15 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 				if (err instanceof Error && err.name === "AbortError") throw err;
 			}
 		}
-		setStage(id, "questions");
-		const questions =
-			opts.questions === false || modelFailure
-				? []
-				: ((await questionsFor(engine, segments, k, fetched.meta.title, usage).catch(keepWithoutModel)) ?? []);
+		let questions: StoryQuestion[] = [];
+		if (opts.questions !== false && !modelFailure) {
+			setStage(id, "questions");
+			questions = (await questionsFor(engine, segments, k, fetched.meta.title, usage).catch(keepWithoutModel)) ?? [];
+		}
 		setStage(id, "saving");
 		const rankOf = commonness(lexicon);
 		const preTeach = pickPreTeach(measured, undefined, rankOf);
-		const words = measured.flatMap((s) => s.tokens.filter((t) => t.word));
+		const stats = measureSegmentStats(measured, activeLanguage().tag);
 		const record: VideoRecord = {
 			id,
 			lang: code(),
@@ -1590,19 +1948,15 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 			source: fetched.source,
 			level: k.level,
 			createdAt: now.toISOString(),
-			// Foreign captions keep their rendering on each line, so a later step
-			// (Get ready) can work on it without rendering the lines again.
 			segments: estimated ? segments.map((s, i) => ({ ...s, rendered: measured[i]!.sk })) : segments,
 			questions,
 			preTeach,
-			coverage: Math.round(videoCoverage(measured) * 1000) / 1000,
-			expected: Math.round(videoExpected(measured) * 1000) / 1000,
+			coverage: stats.coverage,
+			expected: stats.expected,
 			measure: MEASURE_VERSION,
 			measuredAt: now.toISOString(),
-			wordCount: words.length,
-			unknownCount: new Set(
-				words.filter((t) => t.fresh || t.assumed).map((t) => t.slug ?? t.text.toLocaleLowerCase("sk-SK")),
-			).size,
+			wordCount: stats.wordCount,
+			unknownCount: stats.unknownCount,
 			usage,
 			translatedBy: untranslated === lines.length ? "none" : "model",
 			...(untranslated ? { untranslated } : {}),
@@ -1611,13 +1965,15 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 			...(estimated ? { coverageEstimated: true } : {}),
 		};
 		signal.throwIfAborted();
-		const before = videoStore.get(id);
-		if (modelFailure && before) {
-			if (before.translatedBy === "none") videoStore.put({ ...before, translationError: modelFailure });
-			throw new Error(modelFailure);
+		if (modelFailure) {
+			const before = kept ?? videoStore.get(id);
+			if (before) {
+				if (before.translatedBy === "none") videoStore.put({ ...before, translationError: modelFailure });
+				throw new Error(modelFailure);
+			}
 		}
 		videoStore.put(record);
-		ensureReadmes();
+		ensureReadmesOnce();
 		setStage(id, "done");
 		finishTask(taskIdOf(id), {
 			title: record.title,
@@ -1805,16 +2161,14 @@ export function remeasureVideo(rec: VideoRecord, now = new Date()): VideoRecord 
 					k,
 				)
 			: segments;
-		const words = measured.flatMap((s) => s.tokens.filter((t) => t.word));
+		const stats = measureSegmentStats(measured, activeLanguage().tag);
 		const next: VideoRecord = {
 			...rec,
 			segments,
-			coverage: Math.round(videoCoverage(measured) * 1000) / 1000,
-			expected: Math.round(videoExpected(measured) * 1000) / 1000,
-			wordCount: words.length,
-			unknownCount: new Set(
-				words.filter((t) => t.fresh || t.assumed).map((t) => t.slug ?? t.text.toLocaleLowerCase(activeLanguage().tag)),
-			).size,
+			coverage: stats.coverage,
+			expected: stats.expected,
+			wordCount: stats.wordCount,
+			unknownCount: stats.unknownCount,
 			preTeach: pickPreTeach(measured, undefined, commonness(lexicon)),
 			measure: MEASURE_VERSION,
 			measuredAt: now.toISOString(),
@@ -2080,7 +2434,7 @@ export function importVideoToRead(videoId: string, now = new Date()): StoryRecor
 		usage: video.usage,
 	};
 	storyStore.put(story);
-	ensureReadmes();
+	ensureReadmesOnce();
 	return story;
 }
 
@@ -2127,7 +2481,7 @@ export async function checkSentence(
 	if (!isWord) throw new Error(`"${lemma}" is not a word of this video`);
 	if (!sentence || sentence.length > SENTENCE_MAX_CHARS)
 		throw new Error(`Write one sentence, up to ${SENTENCE_MAX_CHARS} characters.`);
-	const problems = sentenceProblems(sentence, lemma);
+	const problems = sentenceProblems(sentence, lemma, activeProfile());
 	if (problems.length) return { ok: false, corrected: sentence, why: problems[0]!, cached: false, xp: 0 };
 	const earlier = videoStore.sentences().filter((s) => s.videoId === video.id && s.lemma === lemma);
 	const same = earlier.find((s) => s.sentence === sentence);

@@ -1,0 +1,12 @@
+{
+	"language": "russian",
+	"source": "curriculum/russian/cheatsheets/animal-hospital.txt (Как сказать …?), written out for Lanna",
+	"lines": [
+		{ "move": "hold", "text": "Секунду, я думаю.", "en": "One second, I'm thinking.", "start": "Секунду, …", "keys": ["секунду", "минутку", "сейчас подумаю"] },
+		{ "move": "ask-word", "text": "Как сказать …?", "en": "How do you say …?", "start": "Как …?", "keys": ["как сказать", "как это сказать", "как будет"] },
+		{ "move": "describe", "text": "Это что-то вроде …", "en": "It's something like …", "start": "Это что-то …", "keys": ["что то вроде", "такая вещь", "такая штука"] },
+		{ "move": "no-word", "text": "Не знаю, как это сказать.", "en": "I don't know how to say it.", "start": "Не знаю, …", "keys": ["не знаю как", "не знаю слово"] },
+		{ "move": "again", "text": "Повторите, пожалуйста.", "en": "Say that again, please.", "start": "Пов…, пожалуйста.", "keys": ["повторите", "повтори"] },
+		{ "move": "slower", "text": "Помедленнее, пожалуйста.", "en": "Slower, please.", "start": "Помед…, пожалуйста.", "keys": ["помедленнее", "медленнее"] }
+	]
+}

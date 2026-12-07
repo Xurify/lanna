@@ -37,7 +37,7 @@ import { IconSwap } from "@/components/ui/icon-swap";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { KBD, PRIMARY, QUIET, SECONDARY } from "@/components/ui/learn-buttons";
 import { useActiveTime } from "@/components/use-active-time";
-import { prefetchSpeech, speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { prefetchSpeechQueue, speak, SpeechNotice, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { sfx, warmSound } from "@/components/lesson/sound";
 import { SoundControl } from "@/components/sound-control";
 import { QIcon, QPie } from "@/components/quiet/icon";
@@ -454,14 +454,14 @@ export function LessonPlayer({
 		shownAt.current = Date.now();
 		firstLatency.current = null;
 	}, [index, item?.id]);
-	// The next sentence's audio is fetched while this one is on screen, so it starts at once.
-	const nextSentence = plan?.items[index + 1]?.sentence;
-	const thisSentence = item?.sentence;
+	const upcomingSentences = useMemo(() => {
+		if (!plan) return [];
+		return plan.items.slice(index, index + 4).map((upcomingItem) => upcomingItem.sentence);
+	}, [plan, index]);
 	useEffect(() => {
-		if (thisSentence && lang) prefetchSpeech(thisSentence, lang.code);
-		if (nextSentence && lang) prefetchSpeech(nextSentence, lang.code);
+		if (lang && upcomingSentences.length > 0) prefetchSpeechQueue(upcomingSentences, lang.code);
 		warmSound();
-	}, [thisSentence, nextSentence, lang]);
+	}, [upcomingSentences, lang]);
 	const done = !!score;
 
 	const finish = useCallback(
@@ -950,6 +950,7 @@ export function LessonPlayer({
 												: unitInfo(item.unit).title
 							}
 						/>
+						<SpeechNotice className="mt-3" />
 					</div>
 				</div>
 

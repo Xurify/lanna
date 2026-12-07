@@ -198,7 +198,7 @@ function Ready({
 			<div
 				ref={strip}
 				role="group"
-				aria-label="The video from start to end; the darker the colour, the more of the speech you know. Drag to pick a stretch."
+				aria-label="The video from start to end; the darker the color, the more of the speech you know. Drag to pick a stretch."
 				className="relative h-12 cursor-pointer touch-none select-none"
 				data-testid="watch-fragments-strip"
 				onPointerDown={(e) => {

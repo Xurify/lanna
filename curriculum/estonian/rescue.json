@@ -1,0 +1,12 @@
+{
+	"language": "estonian",
+	"source": "Written for Lanna; standard classroom repair phrases",
+	"lines": [
+		{ "move": "hold", "text": "Üks hetk, ma mõtlen.", "en": "One moment, I'm thinking.", "start": "Üks hetk, …", "keys": ["hetk", "ma motlen", "oota"] },
+		{ "move": "ask-word", "text": "Kuidas öelda …?", "en": "How do you say …?", "start": "Kuidas …?", "keys": ["kuidas oelda", "kuidas on eesti keeles", "mis see eesti keeles on"] },
+		{ "move": "describe", "text": "See on midagi nagu …", "en": "It's something like …", "start": "See on …", "keys": ["midagi nagu", "selline asi"] },
+		{ "move": "no-word", "text": "Ma ei tea, kuidas seda öelda.", "en": "I don't know how to say it.", "start": "Ma ei tea, …", "keys": ["ei tea kuidas", "ei tea seda sona"] },
+		{ "move": "again", "text": "Palun korrake.", "en": "Please say that again.", "start": "Palun k…", "keys": ["korrake", "palun korda"] },
+		{ "move": "slower", "text": "Palun aeglasemalt.", "en": "Slower, please.", "start": "Palun ae…", "keys": ["aeglasemalt"] }
+	]
+}
