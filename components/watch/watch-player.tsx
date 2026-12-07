@@ -51,6 +51,7 @@ import {
 	XIcon,
 } from "lucide-react";
 import { useActivity } from "@/components/activity-dock";
+import { useNotifyHub } from "@/components/server-events";
 import { EmptyState, AddKeyButton } from "@/components/quiet/empty-state";
 import { CapLabel } from "@/components/ui/cap-label";
 import { IconSwap } from "@/components/ui/icon-swap";
@@ -242,8 +243,8 @@ export function WatchPlayer({
 	});
 
 	const { feed } = useActivity();
+	const notifyHub = useNotifyHub();
 	const running = feed.tasks.filter((t) => t.kind === "video" && t.status === "running");
-	// The library follows the background tasks: a video that finished is on the shelf without a reload.
 	const taskSig = feed.tasks
 		.filter((t) => t.kind === "video")
 		.map((t) => `${t.id}:${t.status}`)
@@ -350,6 +351,38 @@ export function WatchPlayer({
 		seenSig.current = taskSig;
 		void load();
 	}, [taskSig, load]);
+
+	const hasActiveBackgroundPrep = running.length > 0 || (state?.preparing.length ?? 0) > 0;
+	const activePrepRef = useRef(hasActiveBackgroundPrep);
+	activePrepRef.current = hasActiveBackgroundPrep;
+
+	useEffect(() => {
+		if (!notifyHub) return;
+		const off = notifyHub.onResync(() => {
+			if (activePrepRef.current) void load();
+		});
+		return () => {
+			off();
+		};
+	}, [notifyHub, load]);
+
+	useEffect(() => {
+		if (notifyHub || !hasActiveBackgroundPrep) return;
+		let alive = true;
+		let fallbackTimer: number | null = null;
+		const scheduleFallback = () => {
+			fallbackTimer = window.setTimeout(() => {
+				if (!alive || !activePrepRef.current) return;
+				void load();
+				scheduleFallback();
+			}, 10_000);
+		};
+		scheduleFallback();
+		return () => {
+			alive = false;
+			if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+		};
+	}, [notifyHub, hasActiveBackgroundPrep, load]);
 
 	const kicked = useRef(false);
 	useEffect(() => {
@@ -879,7 +912,7 @@ function TopBar({
 
 type RegenKind = "regenerate" | "translate";
 
-function Preview({
+export function Preview({
 	video,
 	mode,
 	watched,
@@ -973,16 +1006,6 @@ function Preview({
 		return () => window.removeEventListener("keydown", onKey);
 	}, [onStart, mode]);
 
-	const into = languageName(translateInto);
-	const translationGap =
-		video.translatedBy === "none"
-			? "No translation yet"
-			: (video.translatedInto ?? "en") !== translateInto
-				? `Translated into ${languageName(video.translatedInto ?? "en")}, not ${into}`
-				: video.untranslated
-					? `${video.untranslated} ${video.untranslated === 1 ? "line has" : "lines have"} no translation`
-					: null;
-	const translating = regenerating?.kind === "translate";
 	const openSectionsFromMenu = () => {
 		setSectionsRequested(true);
 		if (!sections.record && !sections.busy && canFind) void sections.find(false);
@@ -1121,43 +1144,14 @@ function Preview({
 						)}
 					</div>
 
-					{(translationGap || translating || regenError?.kind === "translate") && (
-						<div
-							className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-5 py-3.5"
-							aria-live="polite"
-							data-testid="watch-translate"
-						>
-							<div className="min-w-0 flex-1 basis-56">
-								<p className="font-ui text-sm font-[600] text-foreground">
-									{translating ? `Translating into ${into}` : (translationGap ?? `Translate into ${into}`)}
-								</p>
-								{translating ? (
-									<p className="mt-0.5 font-prose text-sm text-muted-foreground" data-testid="watch-translate-step">
-										{regenerating.step}
-									</p>
-								) : regenError?.kind === "translate" || video.translationError ? (
-									<p className="mt-0.5 font-prose text-sm text-miss" role="alert" data-testid="watch-translate-error">
-										{regenError?.kind === "translate" ? regenError.message : video.translationError}
-									</p>
-								) : null}
-							</div>
-							<button
-								type="button"
-								onClick={onTranslate}
-								disabled={!!regenerating || !canFind}
-								aria-busy={translating}
-								className={cn(SECONDARY, "h-9 px-3.5")}
-								data-testid="watch-translate-button"
-							>
-								{translating ? (
-									<LoaderCircleIcon className="size-4 animate-spin" />
-								) : (
-									<LanguagesIcon className="size-4" strokeWidth={1.6} />
-								)}
-								<CapLabel>{translating ? "Translating…" : "Translate"}</CapLabel>
-							</button>
-						</div>
-					)}
+					<TranslationBanner
+						video={video}
+						translateInto={translateInto}
+						canFind={canFind}
+						regenerating={regenerating}
+						regenError={regenError}
+						onTranslate={onTranslate}
+					/>
 
 					{regenerating?.kind === "regenerate" && (
 						<div
@@ -1285,6 +1279,71 @@ function Preview({
 				</div>
 			</div>
 		</>
+	);
+}
+
+export function TranslationBanner({
+	video,
+	translateInto,
+	canFind,
+	regenerating,
+	regenError,
+	onTranslate,
+}: {
+	video: Pick<VideoRecord, "translatedBy" | "translatedInto" | "untranslated" | "translationError">;
+	translateInto: Lang;
+	canFind: boolean;
+	regenerating: { kind: RegenKind; step: string } | null;
+	regenError?: { kind: RegenKind; message: string };
+	onTranslate: () => void;
+}) {
+	const into = languageName(translateInto);
+	const translationGap =
+		video.translatedBy === "none"
+			? "No translation yet"
+			: (video.translatedInto ?? "en") !== translateInto
+				? `Translated into ${languageName(video.translatedInto ?? "en")}, not ${into}`
+				: video.untranslated
+					? `${video.untranslated} ${video.untranslated === 1 ? "line has" : "lines have"} no translation`
+					: null;
+	const translating = regenerating?.kind === "translate";
+	if (!translationGap && !translating && regenError?.kind !== "translate") return null;
+	return (
+		<div
+			className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-5 py-3.5"
+			aria-live="polite"
+			data-testid="watch-translate"
+		>
+			<div className="min-w-0 flex-1 basis-56">
+				<p className="font-ui text-sm font-[600] text-foreground">
+					{translating ? `Translating into ${into}` : (translationGap ?? `Translate into ${into}`)}
+				</p>
+				{translating ? (
+					<p className="mt-0.5 font-prose text-sm text-muted-foreground" data-testid="watch-translate-step">
+						{regenerating.step}
+					</p>
+				) : regenError?.kind === "translate" || video.translationError ? (
+					<p className="mt-0.5 font-prose text-sm text-miss" role="alert" data-testid="watch-translate-error">
+						{regenError?.kind === "translate" ? regenError.message : video.translationError}
+					</p>
+				) : null}
+			</div>
+			<button
+				type="button"
+				onClick={onTranslate}
+				disabled={!!regenerating || !canFind}
+				aria-busy={translating}
+				className={cn(SECONDARY, "h-9 px-3.5")}
+				data-testid="watch-translate-button"
+			>
+				{translating ? (
+					<LoaderCircleIcon className="size-4 animate-spin" />
+				) : (
+					<LanguagesIcon className="size-4" strokeWidth={1.6} />
+				)}
+				<CapLabel>{translating ? "Translating…" : "Translate"}</CapLabel>
+			</button>
+		</div>
 	);
 }
 
