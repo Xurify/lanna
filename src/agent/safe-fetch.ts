@@ -40,6 +40,8 @@ for (const [address, prefix] of [
 	["2001::", 23],
 	["2001:db8::", 32],
 	["2002::", 16],
+	["3fff::", 20],
+	["5f00::", 16],
 	["fc00::", 7],
 	["fe80::", 10],
 	["fec0::", 10],
@@ -48,11 +50,11 @@ for (const [address, prefix] of [
 	BLOCKED.addSubnet(address, prefix, "ipv6");
 }
 
-/** The IPv4 address an IPv6 address carries: IPv4-mapped (::ffff:a.b.c.d) and the NAT64 prefix (RFC 6052). */
+/** The IPv4 address an IPv6 address carries: IPv4-mapped (::ffff:a.b.c.d), IPv4-translated (::ffff:0:a.b.c.d, RFC 2765) and the NAT64 prefix (RFC 6052). */
 function embeddedIPv4(ip: string): string | null {
 	// The URL parser writes every IPv6 form in one canonical shape, so one pattern covers them all.
 	const canonical = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
-	const match = /^(?:::ffff:|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(canonical);
+	const match = /^(?:::ffff:(?:0:)?|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(canonical);
 	if (!match) return null;
 	const high = Number.parseInt(match[1]!, 16);
 	const low = Number.parseInt(match[2]!, 16);
@@ -164,6 +166,12 @@ const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+/** What the Fetch spec drops on a cross-origin redirect (the "authorization" step of HTTP-redirect fetch), plus the cookie and proxy credentials undici and browsers never forward. */
+const CREDENTIAL_HEADERS = new Set(["authorization", "cookie", "proxy-authorization"]);
+
+function withoutCredentials(headers: Record<string, string>): Record<string, string> {
+	return Object.fromEntries(Object.entries(headers).filter(([name]) => !CREDENTIAL_HEADERS.has(name.toLowerCase())));
+}
 const NO_BODY_STATUSES = new Set([101, 204, 205, 304]);
 
 /** Throws unless the URL is plain http(s) to a public host; returns the addresses to connect to. */
@@ -241,14 +249,18 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
 	]);
 	let method = (options.method ?? "GET").toUpperCase();
 	let body = options.body;
+	let headers = options.headers ?? {};
+	let origin: string | null = null;
 	let target: string | URL = input;
 	for (let hop = 0; ; hop++) {
 		const { url, addresses } = await assertPublicUrl(target);
+		if (origin !== null && url.origin !== origin) headers = withoutCredentials(headers);
+		origin = url.origin;
 		signal.throwIfAborted();
 		const response = await safeFetchSeams.transport({
 			url,
 			method,
-			headers: { "accept-encoding": "gzip, deflate, br", ...options.headers },
+			headers: { "accept-encoding": "gzip, deflate, br", ...headers },
 			body,
 			addresses,
 			signal,
@@ -264,15 +276,15 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
 			}
 			continue;
 		}
-		const headers = new Headers(response.headers);
-		const declared = Number(headers.get("content-length") ?? 0);
-		if (!headers.get("content-encoding") && declared > maxBytes) {
+		const received = new Headers(response.headers);
+		const declared = Number(received.get("content-length") ?? 0);
+		if (!received.get("content-encoding") && declared > maxBytes) {
 			response.body?.destroy();
 			throw new SafeFetchError("response too large");
 		}
-		const decoder = decoderFor(headers.get("content-encoding") ?? "");
-		headers.delete("content-encoding");
-		headers.delete("content-length");
+		const decoder = decoderFor(received.get("content-encoding") ?? "");
+		received.delete("content-encoding");
+		received.delete("content-length");
 		let payload: ReadableStream | null = null;
 		if (response.body && !NO_BODY_STATUSES.has(response.status) && method !== "HEAD") {
 			const source = response.body;
@@ -281,7 +293,11 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
 			else pipeline(source, limited, () => {});
 			payload = Readable.toWeb(limited) as ReadableStream;
 		} else response.body?.destroy();
-		const result = new Response(payload, { status: response.status, statusText: response.statusText, headers });
+		const result = new Response(payload, {
+			status: response.status,
+			statusText: response.statusText,
+			headers: received,
+		});
 		Object.defineProperty(result, "url", { value: url.href });
 		return result;
 	}

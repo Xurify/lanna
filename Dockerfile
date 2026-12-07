@@ -1,8 +1,14 @@
 # syntax=docker/dockerfile:1
 # docker buildx build --platform linux/amd64,linux/arm64 -t lanna:local .
-# The base image comes from Docker Hub, which rate-limits shared addresses:
-# --build-arg NODE_IMAGE=mirror.gcr.io/library/node:26-bookworm-slim uses Google's mirror of it.
+# The base images come from Docker Hub, which rate-limits shared addresses:
+# --build-arg NODE_IMAGE=mirror.gcr.io/library/node:26-bookworm-slim
+# --build-arg RUNTIME_IMAGE=mirror.gcr.io/library/debian:bookworm-slim
+# --build-arg BUN_IMAGE=mirror.gcr.io/oven/bun:1.4.3-slim use Google's mirror of them.
 ARG NODE_IMAGE=node:26-bookworm-slim
+ARG BUN_IMAGE=oven/bun:1.4.3-slim
+ARG RUNTIME_IMAGE=debian:bookworm-slim
+
+FROM ${BUN_IMAGE} AS bun
 
 FROM ${NODE_IMAGE} AS ytdlp
 ARG YTDLP_VERSION=2026.10.26
@@ -23,24 +29,32 @@ RUN set -eu; \
 FROM ${NODE_IMAGE} AS build
 WORKDIR /src
 ENV NEXT_TELEMETRY_DISABLED=1
-COPY package.json package-lock.json ./
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+COPY package.json bun.lock ./
 # Electron's install script only downloads the desktop binary, which the server does not use.
-RUN npm ci --ignore-scripts --no-audit --no-fund
+# bun installs the musl and the glibc build of a native package side by side; the runtime is
+# Debian (glibc), so the musl ones are dropped from the payload after the build.
+RUN bun install --frozen-lockfile --ignore-scripts
 COPY . .
 RUN npm run build \
 	&& node scripts/smoke-provider-runtime.mjs \
 	&& node scripts/build-server.mjs \
-	&& npx esbuild scripts/web-password.ts scripts/remote-code.ts --bundle --platform=node --format=esm --target=node22 --out-extension:.js=.mjs --outdir=/src/cli
+	&& npx esbuild scripts/web-password.ts scripts/remote-code.ts --bundle --platform=node --format=esm --target=node22 --out-extension:.js=.mjs --outdir=/src/cli \
+	&& find .next/standalone/node_modules -mindepth 2 -maxdepth 2 -type d \( -name '*-linuxmusl-*' -o -name '*-musl' \) -prune -exec rm -rf {} +
 
-FROM ${NODE_IMAGE} AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends chromium ca-certificates \
-	&& rm -rf /var/lib/apt/lists/* \
+# The node image's npm, corepack and yarn are build tools; the server needs only the node binary.
+FROM ${RUNTIME_IMAGE} AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libatomic1 \
+	&& rm -rf /var/lib/apt/lists/* /var/cache/debconf/*-old /usr/share/doc /usr/share/man /usr/share/info \
 	&& groupadd --gid 10001 lanna \
 	&& useradd --uid 10001 --gid 10001 --home-dir /home/lanna --create-home --shell /usr/sbin/nologin lanna \
 	&& chmod 0777 /home/lanna \
-	&& mkdir -p /data /keys /sheets \
-	&& chown 10001:10001 /data /keys /sheets
+	&& mkdir -p /data /keys /sheets /app/.next/cache \
+	&& chown 10001:10001 /data /keys /sheets \
+	&& chmod 1777 /app/.next/cache
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=ytdlp /yt-dlp /usr/local/bin/yt-dlp
+COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/lanna-entrypoint
 ENV NODE_ENV=production \
 	NEXT_TELEMETRY_DISABLED=1 \
 	PORT=3010 \
@@ -48,17 +62,12 @@ ENV NODE_ENV=production \
 	HOME=/home/lanna \
 	LANNA_DATA_DIR=/data \
 	LANNA_AUTH_FILE=/keys/auth.json \
-	LANNA_REPO_CHEATSHEETS_DIR=/sheets \
-	CHROME_PATH=/usr/bin/chromium
+	LANNA_REPO_CHEATSHEETS_DIR=/sheets
 WORKDIR /app
 COPY --from=build /src/.next/standalone ./
 COPY --from=build /src/.claude/skills/slovak-language ./.claude/skills/slovak-language
 COPY --from=build /src/scripts/boot-check.mjs /src/scripts/verify-data.mjs ./
 COPY --from=build /src/cli ./cli
-COPY docker/entrypoint.sh /usr/local/bin/lanna-entrypoint
-RUN chmod 0755 /usr/local/bin/lanna-entrypoint \
-	&& mkdir -p /app/.next/cache \
-	&& chmod 1777 /app/.next/cache
 USER 10001:10001
 EXPOSE 3010
 ENTRYPOINT ["lanna-entrypoint"]

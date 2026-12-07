@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { mediaBackupPath } from "../core/media-path.ts";
+import { isStrictSubpath } from "../core/path-safety.ts";
 import type { BackupAuth } from "../core/backup.ts";
 import { authStore } from "../store/auth.ts";
 import { BACKUP_PLACE_FILE } from "../store/backup-place.ts";
@@ -37,6 +38,12 @@ export interface Bucket {
 
 export function backedUp(relative: string): boolean {
 	return !LEFT_OUT.some((rule) => (rule.path.endsWith("/") ? relative.startsWith(rule.path) : relative === rule.path));
+}
+
+/** A key from the bucket that names a file inside the data folder: forward slashes, no empty, "." or ".." part, no drive or root. */
+export function restorable(relative: string): boolean {
+	if (!relative || /[\u0000\\:]/.test(relative) || relative.startsWith("/")) return false;
+	return relative.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
 
 export function leftOut(): string[] {
@@ -88,7 +95,7 @@ export function pullPlan(local: BackupFile[], remote: BackupFile[]): PullPlan {
 	const here = new Map(local.map((file) => [file.path, file]));
 	const preferred = new Map<string, BackupFile>();
 	for (const file of remote) {
-		if (!backedUp(file.path)) continue;
+		if (!backedUp(file.path) || !restorable(file.path)) continue;
 		const target = mediaBackupPath(file.path);
 		if (!preferred.has(target) || target === file.path) preferred.set(target, file);
 	}
@@ -128,7 +135,10 @@ export async function pull(
 	done: (file: BackupFile) => void,
 ): Promise<string[]> {
 	return inParallel(files, async (file) => {
-		const target = path.join(root, mediaBackupPath(file.path));
+		const relative = mediaBackupPath(file.path);
+		const target = path.join(root, relative);
+		if (!restorable(file.path) || !restorable(relative) || !isStrictSubpath(root, target))
+			throw new Error("the name points outside the data folder");
 		const data = await bucket.get(file.path);
 		fs.mkdirSync(path.dirname(target), { recursive: true });
 		fs.writeFileSync(target, data, { flag: "wx" });

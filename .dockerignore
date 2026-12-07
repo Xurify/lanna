@@ -13,6 +13,7 @@ subscriptions.json*
 .env
 .env.*
 *.log
+*.tsbuildinfo
 *.bundle
 *.tar.gz
 _backup-*
