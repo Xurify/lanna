@@ -21,11 +21,13 @@ import {
 	type LangLevel,
 } from "@/src/core";
 
-const CHIP = "min-w-14 rounded-xl border px-4 py-2 font-ui text-base font-semibold tabular-nums transition-colors";
+const CHIP =
+	"lanna-press min-w-14 rounded-xl border px-4 py-2 font-ui text-base font-semibold tabular-nums transition-colors";
 const ON = "border-primary/80 bg-primary/15 text-primary shadow-xs font-semibold";
 const OFF =
 	"border-foreground/15 bg-accent/20 text-muted-foreground hover:border-foreground/30 hover:bg-accent hover:text-foreground";
-const PANEL = "flex w-[22rem] max-w-[calc(100vw-3rem)] flex-col rounded-2xl border border-border bg-card p-3 shadow-xl";
+const PANEL =
+	"flex w-[22rem] max-w-[calc(100vw-3rem)] flex-col rounded-2xl border border-border bg-card p-2.5 shadow-raise-hi";
 
 /** One of a few: a row of chips, one pressed. */
 export function Chips<T extends string | number>({
@@ -112,7 +114,7 @@ export function NumberPicker({
 					type="button"
 					aria-label={`Less ${unit}`}
 					onClick={() => onChange(clamp(value - step))}
-					className="flex size-10 items-center justify-center rounded-l-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
+					className="flex size-10 items-center justify-center rounded-l-lg text-muted-foreground hover:bg-accent hover:text-foreground"
 				>
 					<MinusIcon className="size-4" />
 				</button>
@@ -134,7 +136,7 @@ export function NumberPicker({
 					type="button"
 					aria-label={`More ${unit}`}
 					onClick={() => onChange(clamp(value + step))}
-					className="flex size-10 items-center justify-center rounded-r-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
+					className="flex size-10 items-center justify-center rounded-r-lg text-muted-foreground hover:bg-accent hover:text-foreground"
 				>
 					<PlusIcon className="size-4" />
 				</button>
@@ -326,7 +328,7 @@ export function LanguagePicker({
 												title={l.line}
 												onClick={() => togglePending(l.id)}
 												className={cn(
-													"flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-ui text-sm font-semibold transition-colors",
+													"flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-left font-ui text-sm font-semibold transition-colors",
 													on
 														? "bg-go/10 text-foreground"
 														: "text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -359,7 +361,7 @@ export function LanguagePicker({
 									<button
 										type="button"
 										onClick={close}
-										className="rounded-lg bg-go px-3 py-1.5 font-ui text-xs font-semibold text-go-ink hover:brightness-110"
+										className="rounded-sm bg-go px-3 py-1.5 font-ui text-xs font-semibold text-go-ink hover:brightness-110"
 										data-testid={`${testid}-done`}
 									>
 										Done

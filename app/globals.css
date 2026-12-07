@@ -1020,7 +1020,7 @@ body {
    pressed on touch where hover does not exist. `scale` is its own property,
    so it adds to the translate the learn buttons already use. */
 .lanna-press {
-	transition-property: background-color, box-shadow, color, opacity, scale, translate, transform;
+	transition-property: background-color, color, opacity, scale, translate, transform;
 	transition-duration: var(--dur-fast);
 	transition-timing-function: var(--ease-out);
 }
@@ -1314,6 +1314,58 @@ body {
 .lanna-menu-in {
 	animation: lanna-menu-in var(--dur-fast) var(--ease-out) both;
 }
+.lanna-dialog-in {
+	transform-origin: center;
+	animation: lanna-menu-in var(--dur-fast) var(--ease-out) both;
+}
+@keyframes lanna-tooltip-in {
+	from {
+		transform: scale(0.97);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+.lanna-tooltip-in {
+	animation: lanna-tooltip-in 125ms var(--ease-out) both;
+}
+@keyframes lanna-sheet-in {
+	from {
+		transform: translateY(16px);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+.lanna-sheet-in {
+	animation: lanna-sheet-in var(--dur-base) var(--ease-out) both;
+}
+.lanna-toast-in {
+	opacity: 1;
+	transform: translateY(0);
+	transition:
+		opacity var(--dur-base) var(--ease-out),
+		transform var(--dur-base) var(--ease-out);
+	@starting-style {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+.lanna-toast-top-in {
+	opacity: 1;
+	transform: translateY(0);
+	transition:
+		opacity var(--dur-base) var(--ease-out),
+		transform var(--dur-base) var(--ease-out);
+	@starting-style {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+}
 .lanna-float-up {
 	animation: lanna-float-up 800ms var(--ease-out) forwards;
 }
@@ -1328,7 +1380,7 @@ body {
 	pointer-events: none;
 }
 .lanna-flicker {
-	animation: lanna-flicker 1.6s ease-in-out 3;
+	animation: lanna-flicker var(--dur-base) var(--ease-out) 1;
 }
 .lanna-confetti-bit {
 	animation: lanna-confetti 1100ms var(--ease-out) forwards;
@@ -1340,9 +1392,16 @@ body {
 	.lanna-rise,
 	.lanna-fade,
 	.lanna-menu-in,
+	.lanna-dialog-in,
+	.lanna-tooltip-in,
+	.lanna-sheet-in,
 	.lanna-flicker,
 	.lanna-confetti-bit {
 		animation: none;
+	}
+	.lanna-toast-in,
+	.lanna-toast-top-in {
+		transition: none;
 	}
 	.lanna-float-up {
 		animation: lanna-fade-away 1200ms linear forwards;
@@ -1567,18 +1626,7 @@ html[data-sidebar-resizing] .sidebar-motion {
 @keyframes speak-in {
 	from {
 		opacity: 0;
-		transform: translateY(8px);
-	}
-}
-@keyframes speak-glow {
-	0%,
-	100% {
-		box-shadow: 0 0 0 1.5px var(--q-teal);
-	}
-	50% {
-		box-shadow:
-			0 0 0 1.5px var(--q-teal),
-			0 0 0 5px color-mix(in srgb, var(--q-teal) 18%, transparent);
+		transform: translateY(6px);
 	}
 }
 @keyframes speak-lit {
@@ -1586,7 +1634,7 @@ html[data-sidebar-resizing] .sidebar-motion {
 		transform: scale(1);
 	}
 	40% {
-		transform: scale(1.08);
+		transform: scale(1.06);
 	}
 }
 .speak-arc {
@@ -1599,16 +1647,13 @@ html[data-sidebar-resizing] .sidebar-motion {
 	animation: speak-dot 1000ms var(--ease-in-out) calc(var(--i, 0) * 160ms) infinite;
 }
 .speak-in > * {
-	animation: speak-in 420ms var(--ease-out) calc(min(var(--i, 0), 12) * 45ms) both;
-}
-.speak-voicing {
-	animation: speak-glow 1400ms var(--ease-in-out) infinite;
+	animation: speak-in var(--dur-base) var(--ease-out) calc(min(var(--i, 0), 8) * 25ms) both;
 }
 .speak-lit {
-	animation: speak-lit 380ms var(--ease-out);
+	animation: speak-lit var(--dur-fast) var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
-	:is(.speak-arc, .speak-dot, .speak-in > *, .speak-voicing, .speak-lit) {
+	:is(.speak-arc, .speak-dot, .speak-in > *, .speak-lit) {
 		animation: none;
 	}
 	.speak-arc {
@@ -1618,11 +1663,11 @@ html[data-sidebar-resizing] .sidebar-motion {
 @keyframes speak-deal {
 	from {
 		opacity: 0;
-		transform: translateX(24px) rotate(2deg);
+		transform: translateX(12px) rotate(1deg);
 	}
 }
 .speak-deal {
-	animation: speak-deal 380ms var(--ease-out) both;
+	animation: speak-deal var(--dur-base) var(--ease-out) both;
 }
 @media (prefers-reduced-motion: reduce) {
 	.speak-deal {

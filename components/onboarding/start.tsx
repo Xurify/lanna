@@ -372,7 +372,7 @@ export function Start({
 										disabled={full}
 										onClick={() => set("purposes", on ? d.purposes.filter((x) => x !== p.id) : [...d.purposes, p.id])}
 										className={cn(
-											"flex items-start gap-3 rounded-2xl border-2 bg-card px-4 py-3.5 text-left transition-colors",
+											"lanna-press flex items-start gap-3 rounded-2xl border-2 bg-card px-4 py-3.5 text-left transition-colors",
 											on ? "border-go bg-go/10" : "border-border hover:border-foreground/40",
 											full && "opacity-50",
 										)}
@@ -741,7 +741,7 @@ function Choices<T extends string>({
 						aria-checked={on}
 						onClick={() => onPick(it.id)}
 						className={cn(
-							"flex items-center gap-3 rounded-2xl border-2 bg-card px-4 py-3 text-left transition-colors",
+							"lanna-press flex items-center gap-3 rounded-2xl border-2 bg-card px-4 py-3 text-left transition-colors",
 							on ? "border-go bg-go/10" : "border-border hover:border-foreground/40",
 						)}
 						data-testid={`choice-${it.id}`}

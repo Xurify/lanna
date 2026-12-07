@@ -103,7 +103,7 @@ export function OutsideListening() {
 	return (
 		<section
 			className="mt-6 q-rise @max-6xl:mt-5"
-			style={{ animationDelay: ".09s" }}
+			style={{ animationDelay: "50ms" }}
 			data-testid="outside-listening"
 			aria-label="Listening outside the app"
 		>

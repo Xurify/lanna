@@ -58,24 +58,27 @@ export function ChoiceMenu({
 				onClick={() => setOpen((v) => !v)}
 				disabled={disabled}
 				className={cn(
-					"flex items-center gap-2 rounded-md font-ui focus-visible:ring-2 focus-visible:ring-teal disabled:pointer-events-none disabled:opacity-50",
+					"lanna-press flex items-center gap-2 rounded-md font-ui focus-visible:ring-2 focus-visible:ring-teal disabled:pointer-events-none disabled:opacity-50",
 					quiet
-						? "h-8 px-2 text-[13px] font-[550] text-ink-2 transition-colors hover:bg-well hover:text-foreground pointer-coarse:h-11"
+						? "h-8 px-2 text-[13px] font-[550] text-ink-2 hover:bg-well hover:text-foreground pointer-coarse:h-11"
 						: compact
-							? "h-8.5 w-full justify-between rounded-xl border border-border/80 bg-background px-2.5 text-xs text-foreground transition-colors hover:border-border"
-							: "h-10 w-full justify-between bg-card px-3 text-sm font-medium text-foreground ring-1 ring-line-2 transition-shadow hover:bg-well",
+							? "h-8.5 w-full justify-between rounded-xl border border-border/80 bg-background px-2.5 text-xs text-foreground hover:border-border"
+							: "h-10 w-full justify-between bg-card px-3 text-sm font-medium text-foreground ring-1 ring-line-2 hover:bg-well",
 				)}
 			>
 				<span className="truncate">{current?.label}</span>
-				<ChevronDownIcon className="size-4 shrink-0 text-ink-3" strokeWidth={1.6} />
+				<ChevronDownIcon
+					className={cn("size-4 shrink-0 text-ink-3 transition-transform duration-150 ease-out", open && "rotate-180")}
+					strokeWidth={1.6}
+				/>
 			</button>
 			{open && (
 				<ul
 					role="listbox"
 					aria-label={ariaLabel}
 					className={cn(
-						"absolute top-full z-30 mt-1.5 min-w-full overflow-hidden rounded-lg bg-card p-1 shadow-raise-hi",
-						align === "end" ? "end-0" : "start-0",
+						"lanna-menu-in absolute top-full z-30 mt-1.5 min-w-full overflow-hidden rounded-lg bg-card p-1 shadow-raise-hi",
+						align === "end" ? "end-0 origin-top-right" : "start-0 origin-top-left",
 					)}
 				>
 					{options.map((o) => (

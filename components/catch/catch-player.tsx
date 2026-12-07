@@ -18,7 +18,7 @@ import type { CatchNext, CatchResult, CatchToken } from "@/src/core";
 
 type Tap = { sentence: number; token: number };
 
-const BUTTON = "min-h-11 rounded-lg px-4 font-ui text-sm font-[600] transition-colors disabled:opacity-50";
+const BUTTON = "min-h-11 rounded-md px-4 font-ui text-sm font-[600] transition-colors disabled:opacity-50";
 
 export function CatchPlayer() {
 	const router = useRouter();
@@ -189,7 +189,7 @@ export function CatchPlayer() {
 											spellCheck={false}
 											disabled={busy}
 											lang={langCode}
-											className="q-field min-h-11 min-w-0 flex-1 rounded-lg px-4 py-2.5 font-ui text-base"
+											className="q-field min-h-11 min-w-0 flex-1 rounded-md px-4 py-2.5 font-ui text-base"
 										/>
 										<button
 											type="submit"

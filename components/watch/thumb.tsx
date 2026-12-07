@@ -39,7 +39,12 @@ export function Poster({ id, watched = false, className }: { id: string; watched
 		if (img.current?.complete && !loaded) settle(img.current);
 	}, [id, size]);
 	return (
-		<span className={cn("relative block aspect-video w-full overflow-hidden bg-well-2", className)}>
+		<span
+			className={cn(
+				"relative block aspect-video w-full overflow-hidden bg-well-2 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_1px_oklch(0_0_0/0.1)] dark:after:shadow-[inset_0_0_0_1px_oklch(1_0_0/0.1)]",
+				className,
+			)}
+		>
 			{size >= maxSteps ? (
 				<span
 					className={cn(

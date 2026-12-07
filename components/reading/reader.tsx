@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { EmptyState, KeyNote, AddKeyButton } from "@/components/quiet/empty-state";
 import { cn } from "@/lib/utils";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
 import {
 	endEnterBlocked,
@@ -784,13 +785,11 @@ function Text({
 		if (!soundOn()) return;
 		stop.current = false;
 		setAll(true);
+		const scrollBehavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 		for (let i = 0; i < story.sentences.length; i++) {
 			if (stop.current) break;
 			setPlaying(i);
-			sentenceRefs.current[i]?.scrollIntoView({
-				behavior: "smooth",
-				block: "nearest",
-			});
+			sentenceRefs.current[i]?.scrollIntoView({ behavior: scrollBehavior, block: "nearest" });
 			await speak(story.sentences[i]!.sk, storyLang, storySpeech(story, story.sentences[i]!)).catch(() => {});
 		}
 		setAll(false);
@@ -1002,7 +1001,13 @@ function Text({
 						data-testid="read-play-all"
 						aria-pressed={all}
 					>
-						{all ? <PauseIcon className="size-4 fill-current" /> : <PlayIcon className="size-4 fill-current" />}
+						<IconSwap
+							activeKey={all ? "pause" : "play"}
+							icons={[
+								{ key: "play", icon: <PlayIcon className="size-4 translate-x-[0.5px] fill-current" /> },
+								{ key: "pause", icon: <PauseIcon className="size-4 fill-current" /> },
+							]}
+						/>
 						{all ? "Pause" : "Play all"}
 					</button>
 					<button

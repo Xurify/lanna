@@ -276,11 +276,8 @@ function JumpPalette({ letters: lettersOpen, onClose }: { letters: boolean; onCl
 			aria-modal="true"
 			aria-label="Find a word, a unit, or a task"
 		>
-			<div className="lanna-fade absolute inset-0 bg-ink/25" onClick={onClose} aria-hidden="true" />
-			<div
-				className="lanna-menu-in origin-top q-card relative w-full max-w-[640px] overflow-hidden"
-				style={{ boxShadow: "var(--q-raise-hi)" }}
-			>
+			<div className="absolute inset-0 bg-ink/25" onClick={onClose} aria-hidden="true" />
+			<div className="q-card relative w-full max-w-[640px] overflow-hidden" style={{ boxShadow: "var(--q-raise-hi)" }}>
 				<div className="flex items-center gap-2.5 border-b border-border px-3.5" style={{ height: 52 }}>
 					<QIcon name="search" className="size-[17px] text-ink-3" />
 					<input
@@ -345,7 +342,7 @@ function JumpPalette({ letters: lettersOpen, onClose }: { letters: boolean; onCl
 								type="button"
 								onMouseMove={() => setSel(i)}
 								onClick={() => run(p)}
-								className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left", i === sel && "bg-well")}
+								className={cn("flex w-full items-center gap-3 rounded-sm px-3 py-2 text-left", i === sel && "bg-well")}
 							>
 								<span className="text-ink-3">{p.icon}</span>
 								<span className="min-w-0 flex-1">

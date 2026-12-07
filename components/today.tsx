@@ -339,14 +339,14 @@ export function Today({
 							)}
 
 							{line && (
-								<div className="mt-5 q-rise" style={{ animationDelay: ".04s" }} data-testid="today-line">
+								<div className="mt-5 q-rise" style={{ animationDelay: "15ms" }} data-testid="today-line">
 									<TodayLineRow line={line} />
 								</div>
 							)}
 
 							<section
 								className="mt-6 q-rise @max-6xl:mt-5"
-								style={{ animationDelay: ".05s" }}
+								style={{ animationDelay: "20ms" }}
 								data-testid="daily-plan"
 								aria-label="Today's plan"
 							>
@@ -449,7 +449,7 @@ export function Today({
 							{s && (
 								<section
 									className="mt-6 q-rise @max-6xl:mt-5"
-									style={{ animationDelay: ".08s" }}
+									style={{ animationDelay: "40ms" }}
 									data-testid="today-so-far"
 									aria-label="Today so far"
 								>
@@ -484,7 +484,7 @@ export function Today({
 							{weakGroups.length > 0 && (
 								<section
 									className="mt-6 q-rise @max-6xl:mt-5"
-									style={{ animationDelay: ".1s" }}
+									style={{ animationDelay: "55ms" }}
 									data-testid="weak-spots"
 								>
 									<h2 className="q-sh">
@@ -555,7 +555,7 @@ export function Today({
 
 							{/* On a phone the rail is not there, so its charts follow the plan. */}
 							{s && (
-								<section className="mt-6 q-rise @6xl:hidden" style={{ animationDelay: ".15s" }} data-testid="week-card">
+								<section className="mt-6 q-rise @6xl:hidden" style={{ animationDelay: "60ms" }} data-testid="week-card">
 									<h2 className="q-sh">
 										<QPie frac={s.level.span > 0 ? s.level.into / s.level.span : 0} size={14} />
 										Your progress

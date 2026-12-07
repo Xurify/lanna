@@ -9,6 +9,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { LoaderCircleIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { sharedJson } from "@/lib/shared-fetch";
 import { soundOn, subscribeSound, volume } from "@/components/lesson/sound";
 import { LANGUAGES, isLanguageId, voiceLanguage, type LanguageInfo } from "@/src/core";
@@ -377,11 +378,13 @@ export function PlayButton({
 				className,
 			)}
 		>
-			{loading && !active ? (
-				<LoaderCircleIcon className="size-3.5 animate-spin" />
-			) : (
-				<Volume2Icon className="size-3.5" />
-			)}
+			<IconSwap
+				activeKey={loading && !active ? "loading" : "speaker"}
+				icons={[
+					{ key: "loading", icon: <LoaderCircleIcon className="size-3.5 animate-spin" strokeWidth={1.6} /> },
+					{ key: "speaker", icon: <Volume2Icon className="size-3.5" strokeWidth={1.6} /> },
+				]}
+			/>
 		</span>
 	);
 }

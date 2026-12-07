@@ -620,7 +620,7 @@ export function WordBankPage({
 							{filteredPhrases.map((phrase) => (
 								<div
 									key={phrase.id}
-									className="group rounded-2xl border border-border/80 bg-card p-4 transition-colors hover:border-border hover:bg-card"
+									className="group rounded-2xl border border-border/80 bg-card p-4 transition-colors hover:border-border"
 								>
 									<div className="flex items-start justify-between gap-4">
 										<div className="flex items-start gap-3">
@@ -629,9 +629,9 @@ export function WordBankPage({
 												onClick={() => void speak(phrase.text).catch(() => {})}
 												title="Play the pronunciation"
 												aria-label="Play the pronunciation"
-												className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-accent/80 text-foreground transition-transform hover:scale-105 active:scale-95"
+												className="lanna-press mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-accent/80 text-foreground hover:bg-well-2"
 											>
-												<Volume2Icon className="size-4" />
+												<Volume2Icon className="size-4" strokeWidth={1.6} />
 											</button>
 											<div>
 												<p
@@ -676,7 +676,7 @@ export function WordBankPage({
 												onClick={() => setConfirmingPhraseId(phrase.id)}
 												title="Remove the phrase"
 												aria-label={`Remove ${phrase.text}`}
-												className="grid size-8 shrink-0 place-items-center rounded-xl text-muted-foreground opacity-60 transition-[color,background-color,opacity] hover:bg-miss/10 hover:text-miss group-hover:opacity-100 pointer-coarse:size-11"
+												className="grid size-8 shrink-0 place-items-center rounded-xl text-muted-foreground opacity-60 transition-[color,background-color,opacity] hover:bg-miss/10 hover:text-miss pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-coarse:size-11"
 											>
 												<Trash2Icon className="size-4" />
 											</button>
@@ -805,7 +805,7 @@ function WordRow({
 						aria-label={`Say ${item.lemma}`}
 						className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-well hover:text-foreground"
 					>
-						<Volume2Icon aria-hidden className="size-4" />
+						<Volume2Icon aria-hidden className="size-4" strokeWidth={1.6} />
 					</button>
 					<span className="cap-center font-prose text-lg font-semibold text-foreground">
 						{partialMatch ? (
@@ -846,7 +846,7 @@ function WordRow({
 							aria-label="Play the sentence"
 							className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-well-2 hover:text-foreground"
 						>
-							<Volume2Icon aria-hidden className="size-3.5" />
+							<Volume2Icon aria-hidden className="size-3.5" strokeWidth={1.6} />
 						</button>
 						<div className="min-w-0 pt-1">
 							<p className="font-prose text-sm text-foreground">{item.example.sk}</p>

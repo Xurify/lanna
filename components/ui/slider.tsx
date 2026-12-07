@@ -283,15 +283,25 @@ export function Slider({
 							);
 						})}
 				<div
-					data-thumb=""
 					className={cn(
-						"absolute size-4 rounded-full bg-card shadow-[0_0_0_1.5px_var(--q-teal)]",
-						vertical ? "left-1/2 -translate-x-1/2 translate-y-1/2" : "top-1/2 -translate-x-1/2 -translate-y-1/2",
-						!dragging && "transition-[left,bottom] duration-100 ease-out",
+						"pointer-events-none absolute inset-0",
+						!dragging && "transition-transform duration-100 ease-out",
 					)}
-					style={vertical ? { bottom: `${share * 100}%` } : { left: `${share * 100}%` }}
+					style={{
+						transform: vertical ? `translateY(${(1 - share) * 100}%)` : `translateX(${share * 100}%)`,
+					}}
 					aria-hidden="true"
-				/>
+				>
+					<div
+						data-thumb=""
+						className={cn(
+							"absolute size-4 rounded-full bg-card shadow-[0_0_0_1.5px_var(--q-teal)]",
+							vertical
+								? "top-0 left-1/2 -translate-x-1/2 -translate-y-1/2"
+								: "left-0 top-1/2 -translate-x-1/2 -translate-y-1/2",
+						)}
+					/>
+				</div>
 			</div>
 		</div>
 	);

@@ -57,7 +57,7 @@ function ChunkRow({
 				aria-label={`Play ${chunk.sk}`}
 				className="mt-0.5 shrink-0 rounded-full p-1 text-ink-3 transition-colors hover:bg-well hover:text-teal-2"
 			>
-				<PlayIcon className="size-3.5 fill-current" strokeWidth={0} />
+				<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" strokeWidth={0} />
 			</button>
 			<span className="min-w-0 flex-1">
 				<span className="block font-prose text-[15px] text-foreground" lang={lang}>

@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CapLabel } from "@/components/ui/cap-label";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { KBD, PRIMARY, QUIET, SECONDARY } from "@/components/ui/learn-buttons";
 import { useActiveTime } from "@/components/use-active-time";
@@ -849,7 +850,7 @@ export function LessonPlayer({
 							>
 								<div
 									className={cn("lanna-fill rounded-full", left <= 10 ? "bg-miss" : "bg-teal")}
-									style={fillStyle(Math.max(0.03, progress))}
+									style={{ ...fillStyle(Math.max(0.03, progress)), transitionDuration: "160ms" }}
 								/>
 							</div>
 						) : (
@@ -874,11 +875,7 @@ export function LessonPlayer({
 							data-testid="combo"
 							title="Right in a row"
 						>
-							<ZapIcon
-								className={cn("size-4", combo >= 3 && "fill-teal lanna-flicker")}
-								strokeWidth={1.6}
-								aria-hidden="true"
-							/>
+							<ZapIcon className={cn("size-4", combo >= 3 && "fill-teal")} strokeWidth={1.6} aria-hidden="true" />
 							{combo}
 							<span className="sr-only"> right in a row</span>
 							{floater && (
@@ -991,7 +988,7 @@ function LessonTrail({
 					const rep = i < index ? reps[i] : i === index && answered ? reps[i] : undefined;
 					const current = i === index && !answered;
 					const tone = !rep ? (current ? "bg-teal-line" : "bg-well-2") : repTone(rep);
-					return <li key={i} className={cn("h-1 flex-1 rounded-full transition-colors duration-300", tone)} />;
+					return <li key={i} className={cn("h-1 flex-1 rounded-full transition-colors duration-150", tone)} />;
 				})}
 			</ol>
 		</div>
@@ -1588,7 +1585,7 @@ function ClozeRep({
 			autoCapitalize="off"
 			spellCheck={false}
 			className={cn(
-				"rounded-[10px] caret-teal outline-none transition-shadow selection:bg-teal/25 placeholder:font-normal placeholder:text-ink-4",
+				"rounded-[10px] caret-teal outline-none transition-colors selection:bg-teal/25 placeholder:font-normal placeholder:text-ink-4",
 				className,
 			)}
 		/>
@@ -1867,7 +1864,7 @@ function BuildRep({
 	});
 
 	const tile =
-		"rounded-[10px] bg-card px-3.5 py-2 font-prose text-xl font-medium tracking-[-0.01em] text-foreground shadow-raise";
+		"rounded-md bg-card px-3.5 py-2 font-prose text-xl font-medium tracking-[-0.01em] text-foreground shadow-raise";
 	return (
 		<form id={REP_FORM} onSubmit={(e) => (e.preventDefault(), check())}>
 			<p
@@ -1897,7 +1894,7 @@ function BuildRep({
 				</div>
 			)}
 			<div
-				className="mt-6 flex min-h-[4.5rem] flex-wrap items-center gap-2 rounded-[10px] bg-well p-3"
+				className="mt-6 flex min-h-[4.5rem] flex-wrap items-center gap-2 rounded-2xl bg-well p-2"
 				data-testid="build-answer"
 			>
 				{picked.map((bi, k) => (
@@ -2061,11 +2058,13 @@ function FeedbackSheet({
 								data-testid="lesson-tricky"
 								title={inDeck ? "This word is in your review deck" : "Add this word to your review deck"}
 							>
-								{inDeck ? (
-									<BookmarkCheckIcon className="size-4" strokeWidth={1.6} />
-								) : (
-									<BookmarkIcon className="size-4" strokeWidth={1.6} />
-								)}
+								<IconSwap
+									activeKey={inDeck ? "saved" : "unsaved"}
+									icons={[
+										{ key: "unsaved", icon: <BookmarkIcon className="size-4" strokeWidth={1.6} /> },
+										{ key: "saved", icon: <BookmarkCheckIcon className="size-4" strokeWidth={1.6} /> },
+									]}
+								/>
 								{inDeck ? "In your deck" : "Add to deck"}
 							</button>
 						)}
@@ -2161,7 +2160,7 @@ function FeedbackSheet({
 							<span className={cn(WHY_LABEL, "mr-2")}>{info.kind === "words" ? "Tip" : "Rule"}</span>
 							{item.trigger && (
 								<>
-									<span className="rounded-[5px] bg-card px-1.5 font-semibold text-teal-2" lang={lessonLanguage()}>
+									<span className="rounded-[5px] bg-well px-1.5 font-semibold text-teal-2" lang={lessonLanguage()}>
 										{item.trigger}
 									</span>{" "}
 									decides the form here.{" "}
@@ -2465,7 +2464,11 @@ function EndScreen({
 											key={i}
 											className={cn(
 												"h-1 w-8 rounded-full",
-												!here ? "animate-pulse bg-well-2" : i < here.lessons ? "bg-teal" : "bg-well-2",
+												!here
+													? "animate-pulse motion-reduce:animate-none bg-well-2"
+													: i < here.lessons
+														? "bg-teal"
+														: "bg-well-2",
 											)}
 										/>
 									))}

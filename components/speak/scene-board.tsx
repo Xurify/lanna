@@ -13,6 +13,7 @@ import Link from "next/link";
 import { KeyboardIcon, ListChecksIcon, LoaderCircleIcon, MicIcon, RepeatIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CapLabel } from "@/components/ui/cap-label";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { SettingsLink } from "@/components/settings/settings-link";
 import { TaskFrame } from "@/components/task-frame";
 import { KBD, PRIMARY, QUIET, SECONDARY } from "@/components/ui/learn-buttons";
@@ -22,6 +23,7 @@ import { sceneCounterpart, scriptFor, tutorLineText, type SpeakSceneEntry } from
 import type { SpeakState } from "@/components/speak/speak-player";
 import { SpeakHeader } from "@/components/speak/speak-header";
 import { SceneArt } from "@/components/speak/scene-art";
+import { VoiceArcs } from "@/components/speak/speak-motion";
 
 const WHY_RANK = { chapter: 0, goal: 1 } as const;
 
@@ -124,7 +126,6 @@ export function SceneBoard({ state, lang, error, sceneId, typed, onPick, onResum
 					{state && current && (
 						<Stage
 							ref={stageRef}
-							key={current.id}
 							scene={current}
 							lang={lang}
 							state={state}
@@ -221,7 +222,7 @@ export function Postcard({
 		>
 			<span
 				className={cn(
-					"block rounded-lg px-1 pt-1 transition-colors",
+					"block rounded-sm px-1 pt-1 transition-colors",
 					on ? "text-foreground" : "text-ink-3 group-hover:text-ink-2",
 				)}
 			>
@@ -364,10 +365,10 @@ export function Stage({
 			data-testid="speak-sheet"
 			data-word-lookup-enabled="true"
 		>
-			<div className="flex items-center justify-center px-6 pt-6 text-foreground @3xl:m-3 @3xl:mr-0 @3xl:rounded-xl @3xl:bg-card/60 @3xl:p-8 @3xl:shadow-[0_0_0_1px_var(--q-line)]">
+			<div className="flex items-center justify-center px-6 pt-6 text-foreground @3xl:m-2 @3xl:mr-0 @3xl:rounded-lg @3xl:bg-card/60 @3xl:p-8 @3xl:shadow-[0_0_0_1px_var(--q-line)]">
 				<SceneArt id={scene.id} text={`${scene.title} ${scene.blurb}`} className="max-w-lg scale-110" />
 			</div>
-			<div className="lanna-rise flex flex-col px-6 pt-4 pb-6 @3xl:px-8 @3xl:pt-9 @3xl:pb-8">
+			<div className="flex flex-col px-6 pt-4 pb-6 @3xl:px-8 @3xl:pt-9 @3xl:pb-8">
 				{why && <p className="font-ui text-[13px] font-[550] text-teal-2">{why}</p>}
 				<h2
 					className={cn(
@@ -428,7 +429,13 @@ function Opening({ line, en, lang, typed }: { line: string; en: string; lang: st
 					aria-label="Listen to the first line"
 					data-testid="speak-listen"
 				>
-					<Volume2Icon className={cn("size-3.5", playing && "animate-pulse")} />
+					<IconSwap
+						activeKey={playing ? "playing" : "idle"}
+						icons={[
+							{ key: "idle", icon: <Volume2Icon className="size-3.5" strokeWidth={1.6} /> },
+							{ key: "playing", icon: <VoiceArcs active className="size-3.5" /> },
+						]}
+					/>
 					<CapLabel>{playing ? "Playing" : "Listen"}</CapLabel>
 				</button>
 			</figcaption>

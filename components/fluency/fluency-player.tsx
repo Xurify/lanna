@@ -21,6 +21,7 @@
 
 import { EmptyState } from "@/components/quiet/empty-state";
 import { CapLabel } from "@/components/ui/cap-label";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -1159,8 +1160,8 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 										{live && (
 											<div className="mt-1.5 h-1 overflow-hidden rounded-full bg-well-2">
 												<div
-													className="h-full rounded-full bg-teal"
-													style={{ width: `${(left / w) * 100}%`, transition: "width 50ms linear" }}
+													className="h-full w-full origin-left rounded-full bg-teal transition-transform duration-75 ease-linear"
+													style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / w))})` }}
 												/>
 											</div>
 										)}
@@ -1222,7 +1223,10 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 								</p>
 								{useMic && (
 									<span className="h-1 w-16 overflow-hidden rounded-full bg-well-2">
-										<span className="block h-full bg-teal" style={{ width: `${level * 100}%` }} />
+										<span
+											className="block h-full w-full origin-left bg-teal"
+											style={{ transform: `scaleX(${Math.max(0, Math.min(1, level))})` }}
+										/>
 									</span>
 								)}
 							</div>
@@ -1292,11 +1296,13 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 									aria-pressed={useMic}
 									data-testid="fast-mic"
 								>
-									{useMic ? (
-										<MicIcon className="size-4" strokeWidth={1.6} />
-									) : (
-										<MicOffIcon className="size-4" strokeWidth={1.6} />
-									)}
+									<IconSwap
+										activeKey={useMic ? "on" : "off"}
+										icons={[
+											{ key: "on", icon: <MicIcon className="size-4" strokeWidth={1.6} /> },
+											{ key: "off", icon: <MicOffIcon className="size-4" strokeWidth={1.6} /> },
+										]}
+									/>
 									<CapLabel>{useMic ? "Mic on" : "Mic off"}</CapLabel>
 								</button>
 								<div className="font-prose text-[13px] leading-snug text-ink-3" data-testid="fast-mic-why">

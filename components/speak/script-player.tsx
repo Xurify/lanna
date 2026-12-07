@@ -98,7 +98,8 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 	}, [script]);
 
 	useEffect(() => {
-		listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: reduced ? "auto" : "smooth" });
 	}, [said.length, miss, done]);
 
 	useEffect(() => {
@@ -242,7 +243,7 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 									disabled={failed}
 									className={cn(
 										"flex items-center gap-3 rounded-xl border bg-card px-4 py-3.5 text-left font-prose text-lg transition-colors",
-										failed ? "border-miss/50 opacity-60" : "border-border hover:shadow-raise-hi hover:bg-accent",
+										failed ? "border-miss/50 opacity-60" : "border-border hover:bg-well",
 									)}
 									data-testid={`script-option-${i}`}
 								>

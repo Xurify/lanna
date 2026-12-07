@@ -208,14 +208,20 @@ function MenuTrigger({
 			onClick={() => {
 				if (!disabled) onClick();
 			}}
-			className={`flex h-8.5 items-center justify-between gap-1.5 rounded-xl border border-border/80 bg-background px-2.5 font-ui text-xs text-foreground transition-colors ${
+			className={`lanna-press flex h-8.5 items-center justify-between gap-1.5 rounded-xl border border-border/80 bg-background px-2.5 font-ui text-xs text-foreground transition-colors ${
 				disabled
 					? "cursor-not-allowed opacity-50"
 					: "hover:border-border hover:bg-background focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring"
 			} ${widthClass}`}
 		>
 			<span className="min-w-0 flex-1 truncate text-left">{value || emptyLabel}</span>
-			<ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+			<ChevronDownIcon
+				aria-hidden
+				className={cn(
+					"size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out",
+					open && "rotate-180",
+				)}
+			/>
 		</button>
 	);
 }

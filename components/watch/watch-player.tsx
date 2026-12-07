@@ -52,6 +52,7 @@ import { useActivity } from "@/components/activity-dock";
 import { MenuShell } from "@/components/menu-shell";
 import { EmptyState, AddKeyButton } from "@/components/quiet/empty-state";
 import { CapLabel } from "@/components/ui/cap-label";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { cn } from "@/lib/utils";
 import { BUTTON, PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
 import {
@@ -1065,7 +1066,7 @@ function Preview({
 											className={cn(SECONDARY, "h-10 px-4")}
 											data-testid="watch-start"
 										>
-											<PlayIcon className="size-3.5 fill-current" />
+											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />
 											<CapLabel>Watch</CapLabel>
 										</button>
 									</>
@@ -1077,7 +1078,7 @@ function Preview({
 											className={cn(PRIMARY, "h-10 px-4")}
 											data-testid="watch-start"
 										>
-											<PlayIcon className="size-3.5 fill-current" />
+											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />
 											<CapLabel>Watch</CapLabel>
 											<kbd className="hidden rounded border border-current/25 px-1.5 font-ui text-[11px] font-[600] opacity-80 pointer-fine:inline-flex">
 												Enter
@@ -1189,7 +1190,7 @@ function Preview({
 												aria-label={`Play ${word.lemma}`}
 												className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:size-10"
 											>
-												<Volume2Icon className="size-4" />
+												<Volume2Icon className="size-4" strokeWidth={1.6} />
 											</button>
 											<span className="min-w-0 flex-1">
 												<span className="flex items-baseline gap-2.5">
@@ -1289,7 +1290,7 @@ function PreviewActionsMenu({
 	}, [open]);
 
 	const itemClass =
-		"flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-ui text-[13px] font-[550] text-foreground transition-colors hover:bg-well disabled:pointer-events-none disabled:opacity-50";
+		"flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left font-ui text-[13px] font-[550] text-foreground transition-colors hover:bg-well disabled:pointer-events-none disabled:opacity-50";
 
 	return (
 		<div className="relative">
@@ -2140,7 +2141,15 @@ function Screen({
 						onClick={togglePlay}
 						label={playing ? "Pause" : "Play"}
 						keyName="Space"
-						icon={playing ? <PauseIcon className="size-4" /> : <PlayIcon className="size-4 fill-current" />}
+						icon={
+							<IconSwap
+								activeKey={playing ? "pause" : "play"}
+								icons={[
+									{ key: "play", icon: <PlayIcon className="size-4 translate-x-[0.5px] fill-current" /> },
+									{ key: "pause", icon: <PauseIcon className="size-4 fill-current" /> },
+								]}
+							/>
+						}
 						testId="watch-play"
 					/>
 					<Ctl
