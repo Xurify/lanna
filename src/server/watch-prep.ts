@@ -28,7 +28,8 @@ import { activeLanguage } from "./active-language.ts";
 import { glossSentence, knownWords, storyNames, type KnownWords } from "./reading.ts";
 import { storyEngine } from "./story-engine-sync.ts";
 import { rethrowModelError } from "./model-error.ts";
-import { glossSegments, renderInLanguage } from "./watch.ts";
+import { glossSegments } from "./watch-gloss.ts";
+import { renderInLanguage } from "./watch-translate.ts";
 import { usageStep } from "./usage-step.ts";
 
 function videoFor(id: string) {

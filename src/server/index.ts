@@ -63,6 +63,17 @@ export * from "./speak.ts";
 export * from "./fluency.ts";
 export * from "./pronounce.ts";
 export * from "./watch.ts";
+export {
+	elsewhereProfile,
+	NoCaptionsError,
+	notThisLanguage,
+	spokenLanguage,
+	type FetchedCaptions,
+} from "./watch-tracks.ts";
+export { groupWordsIntoCues, resolveTikTokChannelHandle, warmTranscriptionCheck } from "./watch-transcribe.ts";
+export { extractJsonAfter, fetchCaptions, fetchTrack, fetchVideoMeta, pickTrack } from "./watch-captions.ts";
+export { renderInLanguage, translateLines } from "./watch-translate.ts";
+export { glossSegments, measurePlainLines, measureSegmentStats } from "./watch-gloss.ts";
 export * from "./discover.ts";
 export * from "./fragments.ts";
 export * from "./watch-sections.ts";

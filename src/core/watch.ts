@@ -35,7 +35,7 @@
  *
  * Browser-safe: types, URL parsing, caption parsing, the line cutter, the
  * coverage and pre-teach rules, XP, the listening-speed summary. The
- * fetching, translation and files live in src/server/watch.ts and
+ * fetching, translation and files live in src/server/watch*.ts and
  * src/store/videos.ts.
  */
 
@@ -184,7 +184,7 @@ export function foreignCaptions(v: { lang?: string; trackLang?: string }): boole
 
 /** What the known-word share means for a video: "exact" when the captions
  *  are in its language; "estimated" for foreign captions measured on a Slovak
- *  rendering of them (src/server/watch.ts renderInLanguage); "none" for
+ *  rendering of them (src/server/watch-translate.ts renderInLanguage); "none" for
  *  foreign captions kept before that existed (Czech words matched against
  *  Slovak would read far too low). */
 export function coverageKind(v: {

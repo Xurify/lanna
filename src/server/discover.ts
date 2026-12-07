@@ -64,16 +64,9 @@ import { videoStore } from "../store/videos.ts";
 import { activeLanguage } from "./active-language.ts";
 import { knownWords, type KnownWords } from "./reading.ts";
 import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
-import {
-	extractJsonAfter,
-	fetchTrack,
-	fetchVideoMeta,
-	measurePlainLines,
-	pickTrack,
-	prepareStage,
-	prepareVideo,
-	watchState,
-} from "./watch.ts";
+import { prepareStage, prepareVideo, watchState } from "./watch.ts";
+import { extractJsonAfter, fetchTrack, fetchVideoMeta, pickTrack } from "./watch-captions.ts";
+import { measurePlainLines } from "./watch-gloss.ts";
 import { usageStep } from "./usage-step.ts";
 
 const UA =

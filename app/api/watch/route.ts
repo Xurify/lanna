@@ -7,7 +7,6 @@ import {
 	checkSentence,
 	currentVideo,
 	importVideoToRead,
-	NoCaptionsError,
 	prepareStage,
 	prepareVideo,
 	prepareVideoInBackground,
@@ -15,6 +14,7 @@ import {
 	translateVideo,
 	watchState,
 } from "@/src/server/watch";
+import { NoCaptionsError } from "@/src/server/watch-tracks";
 import { dayKey, isVideoId, type SegmentStat, type WatchMode } from "@/src/core";
 
 export const dynamic = "force-dynamic";

@@ -29,6 +29,11 @@ type UnitId = import("../src/core/lesson.ts").UnitId;
 const { strandMinutes } = await import("../src/core/strands.ts");
 const { QUESTION_PLAN } = await import("../src/core/reading.ts");
 const watch = await import("../src/server/watch.ts");
+const watchCaptions = await import("../src/server/watch-captions.ts");
+const watchTracks = await import("../src/server/watch-tracks.ts");
+const watchTranslate = await import("../src/server/watch-translate.ts");
+const watchTranscribe = await import("../src/server/watch-transcribe.ts");
+const watchGloss = await import("../src/server/watch-gloss.ts");
 const { videoStore } = await import("../src/store/videos.ts");
 const { storyStore } = await import("../src/store/stories.ts");
 const { progressStore } = await import("../src/store/progress.ts");
@@ -436,17 +441,19 @@ test("dailyPlan: a waiting video is a Watch task; none when nothing waits", () =
 
 test("extractJsonAfter reads a player response out of a watch page whole", () => {
 	const html = `<script>var ytInitialPlayerResponse = {"videoDetails":{"title":"A \\"quoted\\" {title}","lengthSeconds":"61"},"captions":{"playerCaptionsTracklistRenderer":{"captionTracks":[{"baseUrl":"https://x/?v=1","languageCode":"sk","kind":"asr"}]}}};var other = 1;</script>`;
-	const got = watch.extractJsonAfter(html, /ytInitialPlayerResponse\s*=\s*/) as { videoDetails: { title: string } };
+	const got = watchCaptions.extractJsonAfter(html, /ytInitialPlayerResponse\s*=\s*/) as {
+		videoDetails: { title: string };
+	};
 	assert.equal(got.videoDetails.title, 'A "quoted" {title}');
 	assert.equal(
-		watch.pickTrack([
+		watchCaptions.pickTrack([
 			{ baseUrl: "a", languageCode: "en" },
 			{ baseUrl: "b", languageCode: "sk", kind: "asr" },
 			{ baseUrl: "c", languageCode: "sk-SK" },
 		])!.baseUrl,
 		"c",
 	);
-	assert.equal(watch.pickTrack([{ baseUrl: "a", languageCode: "en" }]), null);
+	assert.equal(watchCaptions.pickTrack([{ baseUrl: "a", languageCode: "en" }]), null);
 });
 
 test("pickTrack: Slovak first, Czech only when there is no Slovak, a human track before an automatic one in each language", () => {
@@ -454,26 +461,26 @@ test("pickTrack: Slovak first, Czech only when there is no Slovak, a human track
 	const csAsr = { baseUrl: "cs-asr", languageCode: "cs", kind: "asr" };
 	const skAsr = { baseUrl: "sk-asr", languageCode: "sk", kind: "asr" };
 	const en = { baseUrl: "en", languageCode: "en" };
-	assert.equal(watch.pickTrack([csHuman, skAsr], ["sk", "cs"])!.baseUrl, "sk-asr");
-	assert.equal(watch.pickTrack([csAsr, csHuman, en], ["sk", "cs"])!.baseUrl, "cs");
-	assert.equal(watch.pickTrack([en, csAsr], ["sk", "cs"])!.baseUrl, "cs-asr");
-	assert.equal(watch.pickTrack([csHuman]), csHuman, "the default list takes Czech after Slovak");
-	assert.equal(watch.pickTrack([csHuman], ["sk"]), null);
+	assert.equal(watchCaptions.pickTrack([csHuman, skAsr], ["sk", "cs"])!.baseUrl, "sk-asr");
+	assert.equal(watchCaptions.pickTrack([csAsr, csHuman, en], ["sk", "cs"])!.baseUrl, "cs");
+	assert.equal(watchCaptions.pickTrack([en, csAsr], ["sk", "cs"])!.baseUrl, "cs-asr");
+	assert.equal(watchCaptions.pickTrack([csHuman]), csHuman, "the default list takes Czech after Slovak");
+	assert.equal(watchCaptions.pickTrack([csHuman], ["sk"]), null);
 });
 
 test("spokenLanguage: the automatic track names the spoken language; human tracks alone only when they agree", () => {
 	const ru = { baseUrl: "ru", languageCode: "ru" };
 	const ruAsr = { baseUrl: "ru-asr", languageCode: "ru", kind: "asr" };
 	const en = { baseUrl: "en", languageCode: "en" };
-	assert.equal(watch.spokenLanguage([ruAsr]), "ru");
+	assert.equal(watchTracks.spokenLanguage([ruAsr]), "ru");
 	assert.equal(
-		watch.spokenLanguage([en, ruAsr, { baseUrl: "sk", languageCode: "sk" }]),
+		watchTracks.spokenLanguage([en, ruAsr, { baseUrl: "sk", languageCode: "sk" }]),
 		"ru",
 		"a translated human track does not change what is spoken",
 	);
-	assert.equal(watch.spokenLanguage([ru, { baseUrl: "ru-RU", languageCode: "ru-RU" }]), "ru");
-	assert.equal(watch.spokenLanguage([ru, en]), null, "two human languages could be a translation");
-	assert.equal(watch.spokenLanguage([]), null);
+	assert.equal(watchTracks.spokenLanguage([ru, { baseUrl: "ru-RU", languageCode: "ru-RU" }]), "ru");
+	assert.equal(watchTracks.spokenLanguage([ru, en]), null, "two human languages could be a translation");
+	assert.equal(watchTracks.spokenLanguage([]), null);
 });
 
 test("elsewhereProfile: a video spoken in another ready profile of the learner's, never the running one", () => {
@@ -490,10 +497,10 @@ test("elsewhereProfile: a video spoken in another ready profile of the learner's
 	make("russian", "ru-RU", "Russian", true);
 	make("estonian", "et-EE", "Estonian", false);
 	const asr = (languageCode: string) => [{ baseUrl: languageCode, languageCode, kind: "asr" }];
-	assert.deepEqual(watch.elsewhereProfile(asr("ru")), { profile: "russian", english: "Russian" });
-	assert.equal(watch.elsewhereProfile(asr("et")), null, "a profile without its words is not offered");
-	assert.equal(watch.elsewhereProfile(asr("sk")), null, "the running language is not elsewhere");
-	assert.equal(watch.elsewhereProfile(asr("de")), null, "a language the learner does not study");
+	assert.deepEqual(watchTracks.elsewhereProfile(asr("ru")), { profile: "russian", english: "Russian" });
+	assert.equal(watchTracks.elsewhereProfile(asr("et")), null, "a profile without its words is not offered");
+	assert.equal(watchTracks.elsewhereProfile(asr("sk")), null, "the running language is not elsewhere");
+	assert.equal(watchTracks.elsewhereProfile(asr("de")), null, "a language the learner does not study");
 });
 
 test("notThisLanguage: a track spoken in another language is refused, naming the ready profile it belongs in", () => {
@@ -510,11 +517,11 @@ test("notThisLanguage: a track spoken in another language is refused, naming the
 	make("russian", "ru-RU", "Russian", true);
 	make("estonian", "et-EE", "Estonian", false);
 	const track = { title: "Серая звёздочка", durationSec: 911 };
-	const russian = watch.notThisLanguage("ru", track);
+	const russian = watchTracks.notThisLanguage("ru", track);
 	assert.equal(russian.message, "This video is in Russian, not Slovak or Czech. It belongs in your Russian profile.");
 	assert.deepEqual(russian.elsewhere, { profile: "russian", english: "Russian" });
 	assert.equal(russian.canTranscribe, false, "a transcript in the wrong language is not offered again");
-	const estonian = watch.notThisLanguage("et", track);
+	const estonian = watchTracks.notThisLanguage("et", track);
 	assert.equal(
 		estonian.message,
 		"This video is in Estonian, not Slovak or Czech.",
@@ -1062,7 +1069,7 @@ test("a translation chunk is asked with the lines on both sides as context", asy
 		]);
 		return one.streamSimple(...args);
 	};
-	const out = await watch.translateLines(
+	const out = await watchTranslate.translateLines(
 		{ model: base.getModel(), streamFn },
 		many,
 		{ model: "faux:watch", steps: [] },
@@ -1085,7 +1092,7 @@ test("the lines are translated into the language asked for", async () => {
 		one.setResponses([fauxAssistantMessage(JSON.stringify({ t: ["Ahoj", "Dobre"] }))]);
 		return one.streamSimple(...args);
 	};
-	const out = await watch.translateLines(
+	const out = await watchTranslate.translateLines(
 		{ model: base.getModel(), streamFn },
 		["Tere", "Hea"],
 		{ model: "faux:watch", steps: [] },
@@ -1253,14 +1260,14 @@ test("a prepared track becomes one Read episode: its lines, questions and words,
 
 test("TikTok @handle preservation: prefers a valid handle over a spaced display name and keeps the pasted handle", () => {
 	assert.equal(
-		watch.resolveTikTokChannelHandle("Bratislava Daily", "Bratislava Daily", "@bratislava_daily"),
+		watchTranscribe.resolveTikTokChannelHandle("Bratislava Daily", "Bratislava Daily", "@bratislava_daily"),
 		"@bratislava_daily",
 	);
-	assert.equal(watch.resolveTikTokChannelHandle("zer0.day1", "Zero Day", undefined), "@zer0.day1");
-	assert.equal(watch.resolveTikTokChannelHandle(undefined, "@slovak.clips", undefined), "@slovak.clips");
+	assert.equal(watchTranscribe.resolveTikTokChannelHandle("zer0.day1", "Zero Day", undefined), "@zer0.day1");
+	assert.equal(watchTranscribe.resolveTikTokChannelHandle(undefined, "@slovak.clips", undefined), "@slovak.clips");
 	const tiktokId = "tt_7412345678901234567";
 	const pasted = `https://www.tiktok.com/@bratislava_daily/video/${tiktokId.slice(3)}?is_from_webapp=1`;
-	const handle = watch.resolveTikTokChannelHandle("Bratislava Daily", undefined, core.tikTokHandleIn(pasted));
+	const handle = watchTranscribe.resolveTikTokChannelHandle("Bratislava Daily", undefined, core.tikTokHandleIn(pasted));
 	assert.equal(handle, "@bratislava_daily");
 	assert.equal(core.videoUrl(tiktokId, handle), `https://www.tiktok.com/@bratislava_daily/video/${tiktokId.slice(3)}`);
 });
@@ -1322,7 +1329,7 @@ test("caption parsing and segmentation: abbreviations, inline mid-word tags, hyp
 		["Ideš so mnou", "Áno, idem hneď."],
 	);
 
-	const diarizedCues = watch.groupWordsIntoCues([
+	const diarizedCues = watchTranscribe.groupWordsIntoCues([
 		{ text: "Ahoj", start: 0, end: 0.4, type: "word", speaker_id: "speaker_0" },
 		{ text: " ", start: 0.4, end: 0.45, type: "spacing", speaker_id: "speaker_0" },
 		{ text: "svet", start: 0.45, end: 0.9, type: "word", speaker_id: "speaker_0" },
@@ -1361,9 +1368,9 @@ test("measurePlainLines matches glossSegments coverage and unknown counts exactl
 		{ start: 3, end: 6, sk: "Ráno je tu čerstvý chlieb a káva v kaviarničkách." },
 		{ start: 6, end: 9, sk: "Zuzana býva v Petržalke a má 3 knihy." },
 	];
-	const glossed = watch.glossSegments(sampleLines, [], lexicon, known);
-	const fromSegments = watch.measureSegmentStats(glossed);
-	const fromPlain = watch.measurePlainLines(
+	const glossed = watchGloss.glossSegments(sampleLines, [], lexicon, known);
+	const fromSegments = watchGloss.measureSegmentStats(glossed);
+	const fromPlain = watchGloss.measurePlainLines(
 		sampleLines.map((line) => line.sk),
 		lexicon,
 		known,

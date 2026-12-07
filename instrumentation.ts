@@ -13,7 +13,7 @@ export async function register() {
 				})
 				.catch(() => {});
 		}
-		void import("./src/server/watch.ts")
+		void import("./src/server/watch-transcribe.ts")
 			.then(({ warmTranscriptionCheck }) => {
 				warmTranscriptionCheck();
 			})

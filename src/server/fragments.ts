@@ -13,7 +13,9 @@ import { discoverStore, type CaptionLines } from "../store/discover.ts";
 import { videoStore } from "../store/videos.ts";
 import { activeLanguage } from "./active-language.ts";
 import { commonness, knownWords } from "./reading.ts";
-import { fetchCaptions, glossSegments, type FetchedCaptions } from "./watch.ts";
+import { fetchCaptions } from "./watch-captions.ts";
+import { glossSegments } from "./watch-gloss.ts";
+import { type FetchedCaptions } from "./watch-tracks.ts";
 
 const MAX_LINES = 6000;
 
