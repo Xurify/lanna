@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { actionForBinding, eventBinding, isTypingSurface, kbdEventForAction } from "@/src/core";
+import { actionForBinding, belongsToLayoutAccent, eventBinding, isTypingSurface, kbdEventForAction } from "@/src/core";
 import { isDictationActive } from "@/components/dictation-active";
 import { useSettingsDialog } from "@/components/settings/settings-context";
 
@@ -26,6 +26,7 @@ export function KeyboardShortcuts() {
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
 			if (event.key === "Tab") {
 				if (document.querySelector("[data-task-end]")) return;
 				event.preventDefault();

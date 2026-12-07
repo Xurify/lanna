@@ -22,6 +22,7 @@ export * from "./pace.ts";
 export * from "./pending.ts";
 export * from "./prompt-segments.ts";
 export * from "./sketch.ts";
+export * from "./svg-sanitize.ts";
 export * from "./cover.ts";
 export * from "./chat-replies.ts";
 export * from "./asked-about.ts";

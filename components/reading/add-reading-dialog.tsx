@@ -6,7 +6,7 @@ import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { useActiveLanguage } from "@/components/speech";
-import { MAX_LINKS_PER_ADD, READING_DIFFICULTIES, type ReadingDifficulty } from "@/src/core";
+import { belongsToLayoutAccent, MAX_LINKS_PER_ADD, READING_DIFFICULTIES, type ReadingDifficulty } from "@/src/core";
 
 export interface ReadingDraft {
 	value: string;
@@ -63,10 +63,10 @@ export function AddReadingDialog({
 
 	useEffect(() => {
 		// Capture phase: the reader's own Escape handler leaves the page, and this dialog must close first.
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopImmediatePropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
 			onClose();
 		};
 		document.addEventListener("keydown", onKey, true);

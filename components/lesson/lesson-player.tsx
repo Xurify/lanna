@@ -702,6 +702,7 @@ export function LessonPlayer({
 	// Enter continues from the feedback sheet; Escape leaves.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
 			if (event.key === "Escape") {
 				askLeave();
 				return;

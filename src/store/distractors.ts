@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
+import { appendJsonlText } from "./atomic-file.ts";
 import { ensureReadmes } from "./corpus.ts";
 
 export interface NearMiss {
@@ -57,8 +58,7 @@ export const distractorStore = {
 	},
 	append(entries: readonly NearMiss[]): void {
 		if (entries.length === 0) return;
-		fs.mkdirSync(PATHS.distractors, { recursive: true });
-		fs.appendFileSync(FILE(), entries.map((e) => `${JSON.stringify({ ...e, sk: key(e.sk) })}\n`).join(""), "utf-8");
+		appendJsonlText(FILE(), entries.map((e) => `${JSON.stringify({ ...e, sk: key(e.sk) })}\n`).join(""));
 		cache = null;
 		ensureReadmes();
 	},

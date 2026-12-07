@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon } from "lucide-react";
 import type { ModelCatalogEntry } from "@/src/core";
-import { fuzzyScore, subscriptionLabel } from "@/src/core";
+import { belongsToLayoutAccent, fuzzyScore, subscriptionLabel } from "@/src/core";
 import { formatTokens } from "@/components/usage-format";
 import { thinkingLabel } from "@/components/thinking-default";
 import { priceLabel, providerLabel } from "@/components/model-names";
@@ -91,21 +91,22 @@ export function ModelMenuList({
 					setQuery(e.target.value);
 					setMenuIdx(null); // new query → the walk restarts on Enter/↓
 				}}
-				onKeyDown={(e) => {
-					if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-						e.preventDefault();
-						e.stopPropagation();
+				onKeyDown={(event) => {
+					if (belongsToLayoutAccent(event.nativeEvent)) return;
+					if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+						event.preventDefault();
+						event.stopPropagation();
 						if (results.length === 0) return;
-						setMenuIdx((i) =>
-							e.key === "ArrowDown"
-								? Math.min((i ?? -1) + 1, results.length - 1)
-								: Math.max((i ?? results.length) - 1, 0),
+						setMenuIdx((index) =>
+							event.key === "ArrowDown"
+								? Math.min((index ?? -1) + 1, results.length - 1)
+								: Math.max((index ?? results.length) - 1, 0),
 						);
-					} else if (e.key === "Enter") {
+					} else if (event.key === "Enter") {
 						const chosen = results[menuIdx ?? 0];
 						if (chosen) {
-							e.preventDefault();
-							e.stopPropagation();
+							event.preventDefault();
+							event.stopPropagation();
 							onPick(chosen);
 						}
 					}
@@ -236,21 +237,22 @@ export function ProviderMenuList({
 					setQuery(e.target.value);
 					setMenuIdx(null);
 				}}
-				onKeyDown={(e) => {
-					if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-						e.preventDefault();
-						e.stopPropagation();
+				onKeyDown={(event) => {
+					if (belongsToLayoutAccent(event.nativeEvent)) return;
+					if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+						event.preventDefault();
+						event.stopPropagation();
 						if (results.length === 0) return;
-						setMenuIdx((i) =>
-							e.key === "ArrowDown"
-								? Math.min((i ?? -1) + 1, results.length - 1)
-								: Math.max((i ?? results.length) - 1, 0),
+						setMenuIdx((index) =>
+							event.key === "ArrowDown"
+								? Math.min((index ?? -1) + 1, results.length - 1)
+								: Math.max((index ?? results.length) - 1, 0),
 						);
-					} else if (e.key === "Enter") {
+					} else if (event.key === "Enter") {
 						const chosen = results[menuIdx ?? 0];
 						if (chosen) {
-							e.preventDefault();
-							e.stopPropagation();
+							event.preventDefault();
+							event.stopPropagation();
 							onPick(chosen);
 						}
 					}
@@ -350,21 +352,22 @@ export function FontMenuList({
 					setQuery(e.target.value);
 					setMenuIdx(null); // new query → the walk restarts on Enter/↓
 				}}
-				onKeyDown={(e) => {
-					if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-						e.preventDefault();
-						e.stopPropagation();
+				onKeyDown={(event) => {
+					if (belongsToLayoutAccent(event.nativeEvent)) return;
+					if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+						event.preventDefault();
+						event.stopPropagation();
 						if (walkable.length === 0) return;
-						setMenuIdx((i) =>
-							e.key === "ArrowDown"
-								? Math.min((i ?? -1) + 1, walkable.length - 1)
-								: Math.max((i ?? walkable.length) - 1, 0),
+						setMenuIdx((index) =>
+							event.key === "ArrowDown"
+								? Math.min((index ?? -1) + 1, walkable.length - 1)
+								: Math.max((index ?? walkable.length) - 1, 0),
 						);
-					} else if (e.key === "Enter") {
+					} else if (event.key === "Enter") {
 						const chosen = walkable[menuIdx ?? 0];
 						if (chosen !== undefined) {
-							e.preventDefault();
-							e.stopPropagation();
+							event.preventDefault();
+							event.stopPropagation();
 							onPick(chosen === "__custom__" ? customFamily : chosen);
 						}
 					}

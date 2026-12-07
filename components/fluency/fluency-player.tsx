@@ -82,6 +82,7 @@ import {
 	type PronScore,
 	type StoryQuestion,
 	type StoryRecord,
+	belongsToLayoutAccent,
 } from "@/src/core";
 
 type FluencyMode = "reread" | "fast";
@@ -244,17 +245,18 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 	};
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") return router.push(readOrigin());
-			if (e.key === "Enter") {
-				if (phase === "done" && endEnterBlocked(e)) return;
-				e.preventDefault();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key === "Escape") return router.push(readOrigin());
+			if (event.key === "Enter") {
+				if (phase === "done" && endEnterBlocked(event)) return;
+				event.preventDefault();
 				if (phase === "intro" && plan) begin();
 				else if (phase === "reading") stop();
 				else if (phase === "done") router.push("/");
 			} else if (phase === "question" && plan) {
-				const n = Number(e.key);
-				if (n >= 1 && n <= plan.question.options.length) void answer(n - 1);
+				const choiceNumber = Number(event.key);
+				if (choiceNumber >= 1 && choiceNumber <= plan.question.options.length) void answer(choiceNumber - 1);
 			}
 		};
 		window.addEventListener("keydown", onKey);

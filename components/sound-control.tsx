@@ -146,7 +146,10 @@ export function SoundControl({
 				aria-expanded={open}
 				title="Click to mute. Right-click, or rest here, for volume."
 				data-testid={testid}
-				className={cn("rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground", className)}
+				className={cn(
+					"rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:grid pointer-coarse:size-11 pointer-coarse:place-items-center",
+					className,
+				)}
 			>
 				<IconSwap
 					activeKey={soundKey}

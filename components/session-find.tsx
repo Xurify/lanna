@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ChevronDownIcon, ChevronUpIcon, SearchIcon, XIcon } from "lucide-react";
-import { kbdEventForAction, stepSessionMatch } from "@/src/core";
+import { belongsToLayoutAccent, kbdEventForAction, stepSessionMatch } from "@/src/core";
 import {
 	sameSessionRange,
 	sessionFindRanges,
@@ -111,7 +111,7 @@ export function SessionFind({
 		inputRef.current?.focus({ preventScroll: true });
 		inputRef.current?.select();
 		const onEscape = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || sessionFindHasForegroundLayer(document)) return;
+			if (belongsToLayoutAccent(event) || event.key !== "Escape" || sessionFindHasForegroundLayer(document)) return;
 			event.preventDefault();
 			event.stopPropagation();
 			close();

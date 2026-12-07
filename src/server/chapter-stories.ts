@@ -98,6 +98,7 @@ async function readShipped(id: string): Promise<ShippedFile | null> {
 			mtimeNs: rawStat.mtimeNs,
 			ctimeNs: rawStat.ctimeNs,
 			size: rawStat.size,
+			ino: rawStat.ino,
 		};
 		const cached = shippedCache.get(filePath);
 		if (cached && sameStat(cached.stat, currentStat)) return cached.value;

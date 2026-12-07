@@ -12,7 +12,7 @@ import { CheckIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { speak, useActiveLanguage } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
-import { praiseFor, QUESTION_KIND_INFO, type StoryQuestion } from "@/src/core";
+import { belongsToLayoutAccent, praiseFor, QUESTION_KIND_INFO, type StoryQuestion } from "@/src/core";
 
 const COLUMN = "mx-auto w-full max-w-3xl px-6";
 const BUTTON =
@@ -45,14 +45,14 @@ export function Check({
 	);
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (!q) return;
-			const n = Number(e.key);
-			if (picked === null && n >= 1 && n <= q.options.length) {
-				e.preventDefault();
-				pick(n - 1);
-			} else if (picked !== null && e.key === "Enter") {
-				e.preventDefault();
+		const onKey = (event: KeyboardEvent) => {
+			if (!q || belongsToLayoutAccent(event)) return;
+			const choiceNumber = Number(event.key);
+			if (picked === null && choiceNumber >= 1 && choiceNumber <= q.options.length) {
+				event.preventDefault();
+				pick(choiceNumber - 1);
+			} else if (picked !== null && event.key === "Enter") {
+				event.preventDefault();
 				onAnswer(picked);
 			}
 		};

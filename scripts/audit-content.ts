@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import zlib from "node:zlib";
 import type { Lexicon } from "../src/agent/lexicon.ts";
 import { CHAPTER_STORIES } from "../src/core/chapter-stories.ts";
 import { isCoverMotif } from "../src/core/cover.ts";
@@ -65,7 +66,11 @@ export function hasUnbalancedParens(text: string): boolean {
 }
 
 function lexiconPathsFor(language: string, root: string, dataDir?: string): string[] {
-	const candidates = [path.join(root, "curriculum", language, "lexicon.json")];
+	const candidates = [
+		path.join(root, "curriculum", language, "lexicon.json"),
+		path.join(root, "curriculum", language, "lexicon.json.br"),
+		path.join(root, "curriculum", language, "lexicon.json.gz"),
+	];
 	if (dataDir) candidates.push(path.join(dataDir, "languages", language, "lexicon.json"));
 	const envData = process.env.LANNA_DATA_DIR;
 	if (envData) candidates.push(path.join(envData, "languages", language, "lexicon.json"));
@@ -74,7 +79,14 @@ function lexiconPathsFor(language: string, root: string, dataDir?: string): stri
 }
 
 function parseLexiconFile(file: string): Lexicon {
-	const raw = JSON.parse(fs.readFileSync(file, "utf-8")) as {
+	const diskBuffer = fs.readFileSync(file);
+	const rawBuffer = file.endsWith(".br")
+		? zlib.brotliDecompressSync(diskBuffer)
+		: file.endsWith(".gz")
+			? zlib.gunzipSync(diskBuffer)
+			: diskBuffer;
+	const rawText = rawBuffer.toString("utf-8");
+	const raw = JSON.parse(rawText) as {
 		words: LexiconEntry[];
 		source?: string;
 		license?: string;
@@ -91,9 +103,16 @@ function parseLexiconFile(file: string): Lexicon {
 	for (const entry of raw.words) {
 		entry.lemma = entry.lemma ?? entry.sk ?? "";
 		entry.sk = entry.sk ?? entry.lemma;
+		entry.related = entry.related ?? [];
 		for (const example of entry.examples ?? []) {
 			example.text = example.text ?? example.sk ?? "";
 			example.sk = example.sk ?? example.text;
+			const compactExample = example as typeof example & { c?: [number, number] };
+			if (!example.cloze && Array.isArray(compactExample.c) && compactExample.c.length === 2) {
+				const [at, length] = compactExample.c;
+				example.cloze = { answer: example.text.slice(at, at + length), at };
+				delete compactExample.c;
+			}
 		}
 		bySlug.set(entry.slug, entry);
 		const forms = new Set<string>([

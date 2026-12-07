@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { subscriptionLabels, subscriptionLabel, type SessionPricing, type TurnUsage } from "@/src/core";
+import {
+	belongsToLayoutAccent,
+	subscriptionLabels,
+	subscriptionLabel,
+	type SessionPricing,
+	type TurnUsage,
+} from "@/src/core";
 import { formatTokens, formatUsd, planCostLabel } from "@/components/usage-format";
 import { stampModelLabel } from "@/components/model-names";
 import { ModelControl, catalogLimits, useModelCatalog } from "@/components/model-picker";
@@ -64,12 +70,11 @@ export function StatsBar({
 		const onPointerDown = (e: PointerEvent) => {
 			if (barRef.current && !barRef.current.contains(e.target as Node)) setOpen(false);
 		};
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				// THE ONE-ESC LAW (keyboard round 2026-10-06): claim — the
-				// window chain must not also act under this popover.
-				e.preventDefault();
-				e.stopPropagation();
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key === "Escape") {
+				event.preventDefault();
+				event.stopPropagation();
 				setOpen(false);
 			}
 		};

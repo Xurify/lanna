@@ -28,27 +28,36 @@ export const POST = apiRoute({ maxBytes: LEARNER_IMAGE_MAX_BYTES + 64 * 1024 }, 
 	}
 });
 
+const IMAGE_TYPES: Record<string, string> = {
+	".png": "image/png",
+	".jpg": "image/jpeg",
+	".jpeg": "image/jpeg",
+	".gif": "image/gif",
+	".webp": "image/webp",
+	".bmp": "image/bmp",
+};
+
+const SAVED_IMAGE_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}\.(?:png|jpe?g|gif|webp|bmp)$/i;
+/** Windows opens a device for these names whatever the extension. */
+const WINDOWS_DEVICE = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i;
+
 export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
 	const fileName = url.searchParams.get("file");
 	if (!fileName) return new Response("file is required", { status: 400 });
-	const safeBase = path.basename(fileName);
-	const filePath = path.join(learnerImageDir(), safeBase);
+	if (!SAVED_IMAGE_NAME.test(fileName) || WINDOWS_DEVICE.test(fileName))
+		return new Response("Not found", { status: 404 });
+	const dir = learnerImageDir();
+	const filePath = path.join(dir, fileName);
 	try {
+		const link = await fs.lstat(filePath);
+		if (!link.isFile()) return new Response("Not found", { status: 404 });
 		const buf = await fs.readFile(filePath);
-		const ext = path.extname(safeBase).toLowerCase();
-		const mime: Record<string, string> = {
-			".png": "image/png",
-			".jpg": "image/jpeg",
-			".jpeg": "image/jpeg",
-			".gif": "image/gif",
-			".webp": "image/webp",
-			".bmp": "image/bmp",
-		};
 		return new Response(buf, {
 			headers: {
-				"Content-Type": mime[ext] ?? "application/octet-stream",
+				"Content-Type": IMAGE_TYPES[path.extname(fileName).toLowerCase()]!,
 				"Cache-Control": "private, max-age=31536000, immutable",
+				"X-Content-Type-Options": "nosniff",
 			},
 		});
 	} catch {

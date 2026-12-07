@@ -350,15 +350,11 @@ export function Climb({
 					const done = chapters.reduce((n, c) => n + c.doneCount, 0);
 					const total = chapters.reduce((n, c) => n + c.total, 0);
 					const current = stage.id === currentStage.id;
-					const reached = chapters.some((c) => c.open);
 					return (
 						<section
 							key={stage.id}
 							ref={current ? currentRef : undefined}
-							className={cn(
-								"grid grid-cols-[minmax(0,1fr)] gap-6 @3xl:grid-cols-[19.5rem_minmax(0,1fr)]",
-								!reached && "opacity-80",
-							)}
+							className="grid grid-cols-[minmax(0,1fr)] gap-6 @3xl:grid-cols-[19.5rem_minmax(0,1fr)]"
 							data-testid={`stage-${stage.id}`}
 							aria-labelledby={`stage-${stage.id}-title`}
 						>
@@ -406,13 +402,11 @@ export function Climb({
 				const done = chapters.reduce((n, c) => n + c.doneCount, 0);
 				const total = chapters.reduce((n, c) => n + c.total, 0);
 				const current = stage.id === currentStage.id;
-				const reached = chapters.some((c) => c.open);
 				const goal = stage.level === goalLevel;
 				return (
 					<section
 						key={stage.id}
 						ref={current ? currentRef : undefined}
-						className={cn(!reached && "opacity-80")}
 						data-testid={`stage-${stage.id}`}
 						aria-labelledby={`stage-${stage.id}-title`}
 					>

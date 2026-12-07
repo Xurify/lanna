@@ -62,8 +62,8 @@ export function ChoiceMenu({
 					quiet
 						? "h-8 px-2 text-[13px] font-[550] text-ink-2 hover:bg-well hover:text-foreground pointer-coarse:h-11"
 						: compact
-							? "h-8.5 w-full justify-between rounded-xl border border-border/80 bg-background px-2.5 text-xs text-foreground hover:border-border"
-							: "h-10 w-full justify-between bg-card px-3 text-sm font-medium text-foreground ring-1 ring-line-2 hover:bg-well",
+							? "h-8.5 w-full justify-between rounded-xl border border-border/80 bg-background px-2.5 text-xs text-foreground hover:border-border pointer-coarse:min-h-11"
+							: "h-10 w-full justify-between bg-card px-3 text-sm font-medium text-foreground ring-1 ring-line-2 hover:bg-well pointer-coarse:min-h-11",
 				)}
 			>
 				<span className="truncate">{current?.label}</span>

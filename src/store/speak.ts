@@ -25,6 +25,7 @@ import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { FluencyLogEntry } from "../core/fluency.ts";
 import { speakCounts, type SpeakIndexEntry, type SpeakSession } from "../core/speak.ts";
+import { appendJsonlText, readJsonFile, readJsonlFile, writeFileAtomic } from "./atomic-file.ts";
 
 const INDEX = () => path.join(PATHS.speak, "index.jsonl");
 const FLUENCY_LOG = () => path.join(PATHS.fluency, "log.jsonl");
@@ -36,29 +37,10 @@ function sessionFile(id: string): string {
 	return path.join(PATHS.speak, `${id}.json`);
 }
 
-function readJsonl<T>(file: string): T[] {
-	let raw: string;
-	try {
-		raw = fs.readFileSync(file, "utf-8");
-	} catch {
-		return [];
-	}
-	const out: T[] = [];
-	for (const line of raw.split("\n")) {
-		const s = line.trim();
-		if (!s) continue;
-		try {
-			out.push(JSON.parse(s) as T);
-		} catch {
-			// a torn line (crash mid-append) is skipped, never fatal
-		}
-	}
-	return out;
-}
+const readJsonl = readJsonlFile;
 
 function appendJsonl(file: string, value: unknown): void {
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	fs.appendFileSync(file, `${JSON.stringify(value)}\n`, "utf-8");
+	appendJsonlText(file, `${JSON.stringify(value)}\n`);
 }
 
 function speakIndexEntry(s: SpeakSession): SpeakIndexEntry {
@@ -81,19 +63,16 @@ function speakIndexEntry(s: SpeakSession): SpeakIndexEntry {
 
 export const speakStore = {
 	get(id: string): SpeakSession | null {
-		try {
-			return JSON.parse(fs.readFileSync(sessionFile(id), "utf-8")) as SpeakSession;
-		} catch {
-			return null;
-		}
+		if (!ID.test(id)) return null;
+		return readJsonFile<SpeakSession | null>(
+			sessionFile(id),
+			(value) => value as SpeakSession,
+			() => null,
+		);
 	},
 	/** Write the whole session (after every turn, so a crash loses one line at most). */
 	put(s: SpeakSession): void {
-		const file = sessionFile(s.id);
-		fs.mkdirSync(path.dirname(file), { recursive: true });
-		const tmp = `${file}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(s, null, "\t"), "utf-8");
-		fs.renameSync(tmp, file);
+		writeFileAtomic(sessionFile(s.id), JSON.stringify(s, null, "\t"));
 	},
 	/** The scene is over: its index line. */
 	index(s: SpeakSession): void {
@@ -106,13 +85,8 @@ export const speakStore = {
 	/** Keep a recording of the learner's line `n`; returns the file name. */
 	putRecording(id: string, n: number, data: Uint8Array): string {
 		if (!ID.test(id)) throw new Error(`bad speak id ${id}`);
-		const dir = path.join(PATHS.speak, id);
-		fs.mkdirSync(dir, { recursive: true });
 		const name = `${String(n).padStart(2, "0")}.wav`;
-		const file = path.join(dir, name);
-		const tmp = `${file}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, data);
-		fs.renameSync(tmp, file);
+		writeFileAtomic(path.join(PATHS.speak, id, name), data);
 		return name;
 	},
 	/** Scenes started but never ended (an abandoned tab), newest first. */

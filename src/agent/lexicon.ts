@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import * as zlib from "node:zlib";
 import { activeProfile, curriculumFile } from "../../config.ts";
 import { foldDiacritics } from "../core/language.ts";
 import { processWide } from "../core/process-wide.ts";
@@ -91,12 +92,19 @@ function buildByFolded(byForm: Map<string, LexiconEntry[]>): Map<string, Lexicon
 	return byFolded;
 }
 
+function readLexiconBuffer(filePath: string): Buffer {
+	const diskBuffer = fs.readFileSync(filePath);
+	if (filePath.endsWith(".br")) return zlib.brotliDecompressSync(diskBuffer);
+	if (filePath.endsWith(".gz")) return zlib.gunzipSync(diskBuffer);
+	return diskBuffer;
+}
+
 export function loadLexicon(profile: string = activeProfile()): Lexicon | null {
 	if (cache.has(profile)) return cache.get(profile)!;
 	let lexicon: Lexicon | null = null;
 	try {
 		const filePath = lexiconPath(profile);
-		const rawBuffer = fs.readFileSync(filePath);
+		const rawBuffer = readLexiconBuffer(filePath);
 		const raw = JSON.parse(rawBuffer.toString("utf-8")) as {
 			words: LexiconEntry[];
 			source?: string;
@@ -107,9 +115,16 @@ export function loadLexicon(profile: string = activeProfile()): Lexicon | null {
 		for (const entry of raw.words) {
 			entry.lemma = entry.lemma ?? entry.sk ?? "";
 			entry.sk = entry.sk ?? entry.lemma;
+			entry.related = entry.related ?? [];
 			for (const example of entry.examples ?? []) {
 				example.text = example.text ?? example.sk ?? "";
 				example.sk = example.sk ?? example.text;
+				const compactExample = example as typeof example & { c?: [number, number] };
+				if (!example.cloze && Array.isArray(compactExample.c) && compactExample.c.length === 2) {
+					const [at, length] = compactExample.c;
+					example.cloze = { answer: example.text.slice(at, at + length), at };
+					delete compactExample.c;
+				}
 			}
 			bySlug.set(entry.slug, entry);
 		}

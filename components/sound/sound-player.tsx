@@ -42,6 +42,7 @@ import {
 	shadowVerdict,
 	type PronScore,
 	type SoundDef,
+	belongsToLayoutAccent,
 } from "@/src/core";
 
 type Phase = "listen" | "shadow" | "done";
@@ -153,7 +154,15 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+			if (
+				belongsToLayoutAccent(event) ||
+				event.defaultPrevented ||
+				event.repeat ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.altKey
+			)
+				return;
 			if (event.key === "Escape") {
 				event.preventDefault();
 				run.current++;

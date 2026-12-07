@@ -1,7 +1,7 @@
-import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { TargetLadderKind, TargetLadderRecord } from "../core/target-ladder.ts";
+import { readJsonCached, writeJsonAtomicCached } from "./file-cache.ts";
 
 interface TargetLaddersFile {
 	ladders: Record<string, TargetLadderRecord>;
@@ -13,23 +13,19 @@ export function targetLadderKey(kind: TargetLadderKind, targetId: string): strin
 	return `${kind}:${targetId}`;
 }
 
+function parseTargetLadders(raw: string): TargetLaddersFile {
+	const parsed = JSON.parse(raw) as Partial<TargetLaddersFile>;
+	return { ladders: parsed.ladders && typeof parsed.ladders === "object" ? parsed.ladders : {} };
+}
+
 export const targetLadderStore = {
 	read(): TargetLaddersFile {
-		try {
-			const raw = JSON.parse(fs.readFileSync(FILE(), "utf-8")) as Partial<TargetLaddersFile>;
-			return {
-				ladders: raw.ladders && typeof raw.ladders === "object" ? raw.ladders : {},
-			};
-		} catch {
-			return { ladders: {} };
-		}
+		const cached = readJsonCached<TargetLaddersFile>(FILE(), parseTargetLadders, () => ({ ladders: {} })).value;
+		return { ladders: { ...cached.ladders } };
 	},
 	write(file: TargetLaddersFile): void {
-		const target = FILE();
-		fs.mkdirSync(path.dirname(target), { recursive: true });
-		const tmp = `${target}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(file, null, 2), "utf-8");
-		fs.renameSync(tmp, target);
+		const copy: TargetLaddersFile = { ladders: { ...file.ladders } };
+		writeJsonAtomicCached(FILE(), JSON.stringify(copy, null, 2), copy);
 	},
 	get(kind: TargetLadderKind, targetId: string): TargetLadderRecord | undefined {
 		return this.read().ladders[targetLadderKey(kind, targetId)];

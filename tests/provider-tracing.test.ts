@@ -64,8 +64,20 @@ describe("standalone JavaScript tracing exclusions and native workaround policy"
 		assert.equal(ignore(`${root}/data/private.json`), true);
 		assert.equal(ignore(`${root}/node_modules/gcp-metadata/build/src/index.js`), false);
 	});
-	it("preserves all secret exclusions exactly", () => {
-		assert.deepEqual(patterns, ["**/data/**/*", "auth.json", "subscriptions.json*", ".env*"]);
+	it("preserves all secret exclusions and client-only server excludes exactly", () => {
+		assert.deepEqual(patterns, [
+			"**/data/**/*",
+			"auth.json",
+			"subscriptions.json*",
+			".env*",
+			"node_modules/@shikijs/**/*",
+			"node_modules/shiki/**/*",
+			"node_modules/oniguruma-to-es/**/*",
+			"node_modules/oniguruma-parser/**/*",
+			"node_modules/sharp/**/*",
+			"node_modules/@img/**/*",
+			"node_modules/pdfjs-dist/**/*.map",
+		]);
 	});
 	it("retains exactly the narrow native-Turbopack closure workaround and existing runtime includes", () => {
 		assert.deepEqual(nextConfig.outputFileTracingIncludes!["*"], [
@@ -73,7 +85,11 @@ describe("standalone JavaScript tracing exclusions and native workaround policy"
 			"src/agent/prompts/**/*",
 			"scripts/spotify_helper.py",
 			".claude/skills/slovak-language/references/*.md",
-			"node_modules/pdfjs-dist/legacy/**/*",
+			"node_modules/pdfjs-dist/package.json",
+			"node_modules/pdfjs-dist/legacy/build/pdf.mjs",
+			"node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+			"node_modules/pdfjs-dist/legacy/build/pdf.min.mjs",
+			"node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs",
 			"node_modules/pdfjs-dist/standard_fonts/**/*",
 			"node_modules/@napi-rs/canvas-*/**/*",
 			"node_modules/@earendil-works/pi-ai/dist/providers/data/**/*",

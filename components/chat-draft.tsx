@@ -8,7 +8,7 @@ import { DiacriticBar } from "@/components/diacritic-bar";
 import { ChatAttachMenu } from "@/components/chat-attach-menu";
 import { DraftPdfChips } from "@/components/chat-pdf-button";
 import { DraftImageChips, uploadLearnerImage } from "@/components/chat-image-button";
-import { joinDraft, splitDraft } from "@/src/core";
+import { belongsToLayoutAccent, joinDraft, splitDraft } from "@/src/core";
 import { Arrow, Box, Figure, Line, Loop, Note, Patch, Sheet } from "@/components/lesson/ink";
 import { SidebarToggle } from "@/components/sidebar";
 import { CapLabel } from "@/components/ui/cap-label";
@@ -200,12 +200,13 @@ export function ChatDraft({
 									setUploadingImage(false);
 								}
 							}}
-							onKeyDown={(e) => {
-								if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-									e.preventDefault();
+							onKeyDown={(event) => {
+								if (belongsToLayoutAccent(event.nativeEvent)) return;
+								if (event.key === "Enter" && !event.shiftKey) {
+									event.preventDefault();
 									send();
 								}
-								if (e.key === "Escape" && dictation.active) dictation.cancel();
+								if (event.key === "Escape" && dictation.active) dictation.cancel();
 							}}
 							placeholder="Paste it or describe it"
 							aria-label="Ask your tutor"

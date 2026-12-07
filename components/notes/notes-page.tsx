@@ -10,6 +10,7 @@ import { SidebarToggle } from "@/components/sidebar";
 import { loadYouTubeApi, type YTPlayer } from "@/components/watch/youtube-api";
 import { cn } from "@/lib/utils";
 import {
+	belongsToLayoutAccent,
 	MAX_NOTE_LINKS,
 	MAX_NOTE_TITLE,
 	normalizeLink,
@@ -181,7 +182,7 @@ export function NotesPage({
 				<SidebarToggle />
 				<Link
 					href="/"
-					className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-ink-3 hover:text-ink-2 lanna-no-drag"
+					className="lanna-no-drag inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-ink-3 hover:text-ink-2 pointer-coarse:min-h-11"
 				>
 					<ArrowLeftIcon className="size-3.5" strokeWidth={1.6} />
 					Today
@@ -537,9 +538,10 @@ const NoteSheet = forwardRef<
 					setTitle(e.target.value);
 					queue({ title: e.target.value });
 				}}
-				onKeyDown={(e) => {
-					if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-						e.preventDefault();
+				onKeyDown={(event) => {
+					if (belongsToLayoutAccent(event.nativeEvent)) return;
+					if (event.key === "Enter") {
+						event.preventDefault();
 						editor.current?.focusEnd();
 					}
 				}}
@@ -547,7 +549,7 @@ const NoteSheet = forwardRef<
 				autoFocus={!note}
 				placeholder="Title"
 				autoComplete="off"
-				className="w-full bg-transparent font-ui text-[30px] font-semibold leading-tight tracking-[-0.022em] text-foreground outline-none placeholder:text-ink-4/60"
+				className="w-full bg-transparent font-ui text-[30px] font-semibold leading-tight tracking-[-0.022em] text-foreground outline-none placeholder:text-ink-3"
 				data-testid="notes-title"
 			/>
 

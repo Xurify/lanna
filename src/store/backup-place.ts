@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
+import { writeFileAtomic } from "./atomic-file.ts";
 
 export const BACKUP_PLACE_FILE = path.join(PATHS.base, "backup-place.json");
 
@@ -43,9 +44,5 @@ export function readBackupPlace(): BackupPlace {
 }
 
 export function writeBackupPlace(place: BackupPlace): void {
-	const dir = path.dirname(BACKUP_PLACE_FILE);
-	fs.mkdirSync(dir, { recursive: true });
-	const tmp = path.join(dir, `.${path.basename(BACKUP_PLACE_FILE)}.tmp-${process.pid}`);
-	fs.writeFileSync(tmp, `${JSON.stringify(place, null, "\t")}\n`);
-	fs.renameSync(tmp, BACKUP_PLACE_FILE);
+	writeFileAtomic(BACKUP_PLACE_FILE, `${JSON.stringify(place, null, "\t")}\n`);
 }

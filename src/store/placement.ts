@@ -11,7 +11,6 @@
  * Written whole after every step, so a crash loses one answer at most.
  */
 
-import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { LessonItem, RepVerdict, UnitId } from "../core/lesson.ts";
@@ -19,6 +18,7 @@ import type { PlacementOutcome, ProbeTurn, ProbeVerdict } from "../core/onboardi
 import type { LadderState } from "../core/placement-ladder.ts";
 import type { StoryUsage } from "../core/reading.ts";
 import type { VocabAnswer, VocabEstimate, VocabItem } from "../core/vocab-probe.ts";
+import { appendJsonlText, readJsonFile, readJsonlFile, writeFileAtomic } from "./atomic-file.ts";
 
 export interface Judgement {
 	accepted: boolean;
@@ -90,40 +90,17 @@ function file(id: string): string {
 	return path.join(PATHS.placement, `${id}.json`);
 }
 
-function readJsonl<T>(f: string): T[] {
-	let raw: string;
-	try {
-		raw = fs.readFileSync(f, "utf-8");
-	} catch {
-		return [];
-	}
-	const out: T[] = [];
-	for (const line of raw.split("\n")) {
-		const s = line.trim();
-		if (!s) continue;
-		try {
-			out.push(JSON.parse(s) as T);
-		} catch {
-			// a torn line is skipped
-		}
-	}
-	return out;
-}
-
 export const placementStore = {
 	get(id: string): PlacementSession | null {
-		try {
-			return JSON.parse(fs.readFileSync(file(id), "utf-8")) as PlacementSession;
-		} catch {
-			return null;
-		}
+		if (!ID.test(id)) return null;
+		return readJsonFile<PlacementSession | null>(
+			file(id),
+			(value) => value as PlacementSession,
+			() => null,
+		);
 	},
 	put(s: PlacementSession): void {
-		const f = file(s.id);
-		fs.mkdirSync(path.dirname(f), { recursive: true });
-		const tmp = `${f}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(s, null, "\t"), "utf-8");
-		fs.renameSync(tmp, f);
+		writeFileAtomic(file(s.id), JSON.stringify(s, null, "\t"));
 	},
 	index(s: PlacementSession): void {
 		const entry: PlacementIndexEntry = {
@@ -138,10 +115,9 @@ export const placementStore = {
 			...(s.words?.estimate ? { vocabulary: s.words.estimate.size } : {}),
 			model: s.usage.model,
 		};
-		fs.mkdirSync(PATHS.placement, { recursive: true });
-		fs.appendFileSync(INDEX(), `${JSON.stringify(entry)}\n`, "utf-8");
+		appendJsonlText(INDEX(), `${JSON.stringify(entry)}\n`);
 	},
 	list(): PlacementIndexEntry[] {
-		return readJsonl<PlacementIndexEntry>(INDEX()).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+		return readJsonlFile<PlacementIndexEntry>(INDEX()).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 	},
 };

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Poster } from "@/components/watch/thumb";
 import { Known } from "@/components/watch/video-card";
-import { coverageKind, formatClock, type VideoLibraryEntry, type WatchState } from "@/src/core";
+import { belongsToLayoutAccent, coverageKind, formatClock, type VideoLibraryEntry, type WatchState } from "@/src/core";
 
 /** The plan's video first, then the ones not watched yet, then the rest; newest first in each group. */
 function inPickOrder(library: VideoLibraryEntry[], current: string | null): VideoLibraryEntry[] {
@@ -45,10 +45,10 @@ export function ChooseVideo({
 	}, [current]);
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopPropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopPropagation();
 			onClose();
 		};
 		document.addEventListener("keydown", onKey, true);

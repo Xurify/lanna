@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { SpeakingIndexEntry, SpeakingReport } from "../core/speaking-trends.ts";
+import { appendJsonlText, readJsonFile, readJsonlFile, writeFileAtomic } from "./atomic-file.ts";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -25,18 +26,15 @@ function reportFile(id: string): string {
 
 export const speakingStore = {
 	put(report: SpeakingReport): void {
-		const file = reportFile(report.id);
-		fs.mkdirSync(dir(), { recursive: true });
-		const tmp = `${file}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(report, null, 2), "utf-8");
-		fs.renameSync(tmp, file);
+		writeFileAtomic(reportFile(report.id), JSON.stringify(report, null, 2));
 	},
 	get(id: string): SpeakingReport | null {
-		try {
-			return JSON.parse(fs.readFileSync(reportFile(id), "utf-8")) as SpeakingReport;
-		} catch {
-			return null;
-		}
+		if (!ID.test(id)) return null;
+		return readJsonFile<SpeakingReport | null>(
+			reportFile(id),
+			(value) => value as SpeakingReport,
+			() => null,
+		);
 	},
 	list(): SpeakingReport[] {
 		let files: string[];
@@ -53,22 +51,12 @@ export const speakingStore = {
 			.sort((a, b) => a.at.localeCompare(b.at));
 	},
 	index(): SpeakingIndexEntry[] {
-		try {
-			return fs
-				.readFileSync(path.join(dir(), "index.jsonl"), "utf-8")
-				.split("\n")
-				.filter(Boolean)
-				.map((line) => JSON.parse(line) as SpeakingIndexEntry);
-		} catch {
-			return [];
-		}
+		return readJsonlFile<SpeakingIndexEntry>(path.join(dir(), "index.jsonl"));
 	},
 	addIndex(entry: SpeakingIndexEntry): void {
-		const file = path.join(dir(), "index.jsonl");
-		fs.mkdirSync(dir(), { recursive: true });
 		const known = this.index().some((e) => e.id === entry.id);
 		if (known) return;
-		fs.appendFileSync(file, `${JSON.stringify(entry)}\n`, "utf-8");
+		appendJsonlText(path.join(dir(), "index.jsonl"), `${JSON.stringify(entry)}\n`);
 	},
 	latest(): SpeakingReport | null {
 		return this.list().at(-1) ?? null;

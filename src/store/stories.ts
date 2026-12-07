@@ -3,6 +3,7 @@ import path from "node:path";
 import { PATHS } from "../../config.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { ReadLogEntry, StoryIndexEntry, StoryRecord } from "../core/reading.ts";
+import { writeFileAtomic } from "./atomic-file.ts";
 import { appendJsonlCached, readJsonlCached } from "./file-cache.ts";
 
 const INDEX = () => path.join(PATHS.stories, "index.jsonl");
@@ -54,10 +55,7 @@ function indexEntryOf(story: StoryRecord): StoryIndexEntry {
 
 function writeStoryFile(story: StoryRecord): void {
 	const file = storyFile(story.id);
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	const tempPath = `${file}.${process.pid}.tmp`;
-	fs.writeFileSync(tempPath, JSON.stringify(story, null, "\t"), "utf-8");
-	fs.renameSync(tempPath, file);
+	writeFileAtomic(file, JSON.stringify(story, null, "\t"));
 	parsedStories.delete(file);
 }
 

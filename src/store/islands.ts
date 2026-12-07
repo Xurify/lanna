@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { Island } from "../core/islands.ts";
+import { readJsonFile, writeFileAtomic } from "./atomic-file.ts";
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -12,18 +13,15 @@ function islandFile(id: string): string {
 
 export const islandStore = {
 	get(id: string): Island | null {
-		try {
-			return JSON.parse(fs.readFileSync(islandFile(id), "utf-8")) as Island;
-		} catch {
-			return null;
-		}
+		if (!ID.test(id)) return null;
+		return readJsonFile<Island | null>(
+			islandFile(id),
+			(value) => value as Island,
+			() => null,
+		);
 	},
 	put(island: Island): void {
-		const file = islandFile(island.id);
-		fs.mkdirSync(path.dirname(file), { recursive: true });
-		const tmp = `${file}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(island, null, "\t"), "utf-8");
-		fs.renameSync(tmp, file);
+		writeFileAtomic(islandFile(island.id), JSON.stringify(island, null, "\t"));
 	},
 	list(): Island[] {
 		let files: string[];

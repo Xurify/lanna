@@ -233,7 +233,7 @@ export function PicksPanel({
 						type="button"
 						disabled={refresh.running}
 						onClick={() => void post({ action: "refresh" }).then((r) => (apply(r.body), load()))}
-						className="q-btn ghost h-8 shrink-0"
+						className="q-btn ghost h-8 shrink-0 pointer-coarse:h-11 pointer-coarse:min-w-11"
 						data-testid="watch-picks-refresh"
 					>
 						{refresh.running ? (

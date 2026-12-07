@@ -85,18 +85,7 @@ function WeakSpotHover({ unit, weak }: { unit: UnitState; weak: WeakSpotSummary 
 			<Tooltip disableHoverableContent={false}>
 				<TooltipTrigger asChild>
 					<span
-						role="button"
 						tabIndex={0}
-						onClick={(e) => {
-							e.preventDefault();
-							e.stopPropagation();
-						}}
-						onKeyDown={(e) => {
-							if (e.key === "Enter" || e.key === " ") {
-								e.preventDefault();
-								e.stopPropagation();
-							}
-						}}
 						className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-miss transition-colors hover:bg-[var(--q-miss-wash)] focus:outline-none focus:ring-1 focus:ring-miss"
 						aria-label={`Weak spot: ${weak.title}`}
 						data-testid={`weak-mark-${unit.id}`}
@@ -176,18 +165,7 @@ function TutorSessionHover({ unit }: { unit: UnitState }) {
 			<Tooltip disableHoverableContent={false}>
 				<TooltipTrigger asChild>
 					<span
-						role="button"
 						tabIndex={0}
-						onClick={(e) => {
-							e.preventDefault();
-							e.stopPropagation();
-						}}
-						onKeyDown={(e) => {
-							if (e.key === "Enter" || e.key === " ") {
-								e.preventDefault();
-								e.stopPropagation();
-							}
-						}}
 						className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-xp transition-colors hover:bg-xp/15 focus:outline-none focus:ring-1 focus:ring-xp"
 						aria-label="With the tutor"
 						data-testid={`tutor-hint-${unit.id}`}
@@ -235,18 +213,7 @@ function StarredGoalHover({ unit }: { unit: UnitState }) {
 			<Tooltip disableHoverableContent={false}>
 				<TooltipTrigger asChild>
 					<span
-						role="button"
 						tabIndex={0}
-						onClick={(e) => {
-							e.preventDefault();
-							e.stopPropagation();
-						}}
-						onKeyDown={(e) => {
-							if (e.key === "Enter" || e.key === " ") {
-								e.preventDefault();
-								e.stopPropagation();
-							}
-						}}
 						className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-teal transition-colors hover:bg-teal-wash focus:outline-none focus:ring-1 focus:ring-teal"
 						aria-label="Priority goal"
 						data-testid={`starred-hint-${unit.id}`}
@@ -291,18 +258,7 @@ function CanDoGoalHover({ unit }: { unit: UnitState }) {
 			<Tooltip disableHoverableContent={false}>
 				<TooltipTrigger asChild>
 					<span
-						role="button"
 						tabIndex={0}
-						onClick={(e) => {
-							e.preventDefault();
-							e.stopPropagation();
-						}}
-						onKeyDown={(e) => {
-							if (e.key === "Enter" || e.key === " ") {
-								e.preventDefault();
-								e.stopPropagation();
-							}
-						}}
 						className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-ink-2 transition-colors hover:bg-well focus:outline-none focus:ring-1 focus:ring-ink-3"
 						aria-label="Can-do goal"
 						data-testid={`goal-hint-${unit.id}`}
@@ -350,18 +306,7 @@ function TermHover({ unit }: { unit: UnitState }) {
 			<Tooltip disableHoverableContent={false}>
 				<TooltipTrigger asChild>
 					<span
-						role="button"
 						tabIndex={0}
-						onClick={(e) => {
-							e.preventDefault();
-							e.stopPropagation();
-						}}
-						onKeyDown={(e) => {
-							if (e.key === "Enter" || e.key === " ") {
-								e.preventDefault();
-								e.stopPropagation();
-							}
-						}}
 						className="inline-flex max-w-[120px] shrink truncate cursor-help items-center rounded-md bg-accent/80 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-well hover:text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
 						aria-label={`Grammar term: ${unit.slovakTerm}`}
 					>
