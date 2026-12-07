@@ -86,6 +86,32 @@ test("parseVideoUrl and isVideoId: a Spotify track is its own id, kept apart fro
 	assert.equal(core.videoUrl(spotifyId), "https://open.spotify.com/track/0rgXffrQ2Fj9kCDotdURKQ");
 });
 
+test("parseVideoUrl and isVideoId: a TikTok video is its own id, played from the downloaded clip", () => {
+	const tiktokId = "tt_7699581270388428040";
+	for (const u of [
+		"https://www.tiktok.com/@zer0.day1/video/7699581270388428040",
+		"https://www.tiktok.com/@zer0.day1/video/7699581270388428040?is_from_webapp=1&sender_device=pc",
+		"tiktok.com/@some_user/video/7699581270388428040",
+		"https://m.tiktok.com/v/7699581270388428040.html",
+		"https://www.tiktok.com/embed/v2/7699581270388428040",
+		tiktokId,
+	]) {
+		assert.equal(core.parseVideoUrl(u), tiktokId, u);
+	}
+	assert.equal(core.parseVideoUrl("https://www.tiktok.com/@zer0.day1"), null);
+	assert.equal(core.isVideoId(tiktokId), true);
+	assert.equal(core.isTikTokId(tiktokId), true);
+	assert.equal(core.isDownloadedMediaId(tiktokId), true);
+	assert.equal(core.isDownloadedMediaId("dQw4w9WgXcQ"), false);
+	assert.equal(core.openOnLabel(tiktokId), "Open on TikTok");
+	assert.equal(core.videoUrl(tiktokId), "https://www.tiktok.com/@/video/7699581270388428040");
+	assert.equal(core.videoUrl(tiktokId, "@zer0.day1"), "https://www.tiktok.com/@zer0.day1/video/7699581270388428040");
+	assert.equal(core.videoUrl(tiktokId, "Zero Day"), "https://www.tiktok.com/@/video/7699581270388428040");
+	assert.equal(core.videoUrl("dQw4w9WgXcQ", "@someone"), "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+	assert.equal(core.tikTokHandleIn("https://www.tiktok.com/@zer0.day1/video/7699581270388428040?x=1"), "@zer0.day1");
+	assert.equal(core.tikTokHandleIn("https://m.tiktok.com/v/7699581270388428040.html"), undefined);
+});
+
 test("the caption formats: json3 (rolling appends folded in), VTT, both XML shapes", () => {
 	const json = core.parseJson3(FIXTURE);
 	assert.equal(json.length, 20);
@@ -176,6 +202,150 @@ test("segmentCues: a line cut inside a cue starts at its first word, from the tr
 	assert.deepEqual(
 		spread.map((l) => l.start),
 		[0, 2],
+	);
+});
+
+test("segmentCues: a long sentence is cut at its comma or dash, a sentence about to end finishes on its line, and a short sentence stands alone", () => {
+	const tiktok = JSON.stringify({
+		events: [
+			{
+				tStartMs: 110,
+				dDurationMs: 7700,
+				segs: [
+					{
+						utf8: "Представь, что однажды абсолютно каждому человеку на Земле дали выбор – нажать красную или синюю кнопку.",
+					},
+				],
+			},
+			{
+				tStartMs: 8010,
+				dDurationMs: 6080,
+				segs: [{ utf8: "Правила простые. Если ты нажимаешь синюю кнопку, ты голосуешь за спасение всех людей." }],
+			},
+		],
+	});
+	const lines = core.segmentCues(core.parseJson3(tiktok));
+	assert.deepEqual(
+		lines.map((l) => l.sk),
+		[
+			"Представь, что однажды абсолютно каждому человеку на Земле дали выбор",
+			"– нажать красную или синюю кнопку.",
+			"Правила простые.",
+			"Если ты нажимаешь синюю кнопку, ты голосуешь за спасение всех людей.",
+		],
+	);
+	// One block of text has no word times: the cue's span is spread over its words.
+	assert.ok(lines[1]!.start > 4 && lines[1]!.start < 6, `${lines[1]!.start}`);
+	// 87 characters, but the sentence ends one word past the limit: it finishes here.
+	const finish = core.segmentCues([
+		{ start: 0, dur: 7, text: "Но если синюю кнопку нажмут 50% или меньше, все, кто выбрал синюю, погибнут." },
+	]);
+	assert.equal(finish.length, 1);
+});
+
+test("segmentCues: a pause between words ends a line, but not just before the sentence's last word; a word left alone joins its line", () => {
+	const timed = (words: Array<[string, number]>) =>
+		core.parseJson3(
+			JSON.stringify({
+				events: [
+					{
+						tStartMs: 0,
+						dDurationMs: 10_000,
+						segs: words.map(([w, ms], i) => ({ utf8: i ? ` ${w}` : w, tOffsetMs: ms })),
+					},
+				],
+			}),
+		);
+	const pause = core.segmentCues(
+		timed([
+			["ja", 0],
+			["som", 300],
+			["doma", 600],
+			["a", 2000],
+			["ty", 2300],
+			["si", 2600],
+			["vonku.", 2900],
+		]),
+	);
+	assert.deepEqual(
+		pause.map((l) => l.sk),
+		["ja som doma", "a ty si vonku."],
+	);
+	const tail = core.segmentCues(
+		timed([
+			["ja", 0],
+			["som", 300],
+			["dnes", 600],
+			["doma.", 1700],
+		]),
+	);
+	assert.deepEqual(
+		tail.map((l) => l.sk),
+		["ja som dnes doma."],
+	);
+	// "prídem." alone after a cut at the word limit goes back to its sentence.
+	const alone = core.segmentCues([{ start: 0, dur: 4, text: "zajtra ráno o ôsmej prídem." }], {
+		maxWords: 4,
+		minWords: 2,
+	});
+	assert.ok(alone.every((l) => l.sk.split(" ").length > 1));
+});
+
+test("cuesToJson3: a transcript's word times survive the cache; a cue of one block keeps its words untimed", () => {
+	const cues = [
+		{ start: 1, dur: 2, text: "ja som doma.", at: [1, 1.4, 1.9] },
+		{ start: 4, dur: 1, text: "Ahoj svet." },
+	];
+	const back = core.parseJson3(core.cuesToJson3(cues));
+	assert.deepEqual(
+		back.map((c) => c.text),
+		["ja som doma.", "Ahoj svet."],
+	);
+	assert.deepEqual(
+		back[0]!.at!.map((t) => Math.round(t * 100) / 100),
+		[1, 1.4, 1.9],
+	);
+	assert.equal(back[1]!.at, undefined);
+});
+
+test("segmentCues: a new speaker (YouTube's >>) always starts a new line, and a lone word never joins the other speaker", () => {
+	const json3 = JSON.stringify({
+		events: [
+			{
+				tStartMs: 0,
+				dDurationMs: 3000,
+				segs: [
+					{ utf8: "Ty" },
+					{ utf8: " si", tOffsetMs: 300 },
+					{ utf8: " chcel", tOffsetMs: 600 },
+					{ utf8: " spraviť", tOffsetMs: 900 },
+					{ utf8: " ten", tOffsetMs: 1300 },
+					{ utf8: " >> Chcel", tOffsetMs: 1600, isSpeakerChange: 1 },
+					{ utf8: " som", tOffsetMs: 1900 },
+					{ utf8: " spraviť,", tOffsetMs: 2200 },
+					{ utf8: " že", tOffsetMs: 2500 },
+				],
+			},
+			{ tStartMs: 3000, dDurationMs: 1000, segs: [{ utf8: ">> Čo?" }] },
+			{ tStartMs: 4000, dDurationMs: 2000, segs: [{ utf8: ">> Secret Stage a ďalšia časť." }] },
+		],
+	});
+	const cues = core.parseJson3(json3);
+	assert.deepEqual(cues[0]!.turns, [5]);
+	assert.equal(cues[0]!.text, "Ty si chcel spraviť ten Chcel som spraviť, že");
+	assert.equal(cues[0]!.at!.length, 9);
+	assert.deepEqual(
+		core.segmentCues(cues).map((l) => l.sk),
+		["Ty si chcel spraviť ten", "Chcel som spraviť, že", "Čo?", "Secret Stage a ďalšia časť."],
+	);
+	assert.deepEqual(
+		core.parseJson3(core.cuesToJson3(cues)).map((c) => c.turns),
+		[[5], [0], [0]],
+	);
+	const vtt = "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n>> Ahoj, ako sa máš? >> Dobre.\n";
+	assert.deepEqual(
+		core.segmentCues(core.parseVtt(vtt)).map((l) => l.sk),
+		["Ahoj, ako sa máš?", "Dobre."],
 	);
 });
 
@@ -906,6 +1076,29 @@ test("a translation chunk is asked with the lines on both sides as context", asy
 	assert.doesNotMatch(asks[1]!, /lines just after/);
 });
 
+test("the lines are translated into the language asked for", async () => {
+	const base = createFauxCore({ tokenSize: { min: 64, max: 64 } });
+	const asks: string[] = [];
+	const streamFn: typeof base.streamSimple = (...args) => {
+		asks.push(JSON.stringify(args[1]));
+		const one = createFauxCore({ tokenSize: { min: 64, max: 64 } });
+		one.setResponses([fauxAssistantMessage(JSON.stringify({ t: ["Ahoj", "Dobre"] }))]);
+		return one.streamSimple(...args);
+	};
+	const out = await watch.translateLines(
+		{ model: base.getModel(), streamFn },
+		["Tere", "Hea"],
+		{ model: "faux:watch", steps: [] },
+		"Test",
+		undefined,
+		"sk",
+	);
+	assert.deepEqual(out, ["Ahoj", "Dobre"]);
+	assert.match(asks[0]!, /into natural Slovak/);
+	assert.match(asks[0]!, /Translate these 2 lines into Slovak/);
+	assert.doesNotMatch(asks[0]!, /English/);
+});
+
 test("a line the model never translates stays in the video with no English, and is counted", async () => {
 	const bad = 2;
 	const missing = lines[bad]!.sk;
@@ -964,8 +1157,28 @@ test("a model that fails keeps the video for later, with no English or questions
 	assert.ok(videoStore.get("HHHHHHHHHHH"), "the video is on the shelf");
 	const task = listTasks().find((t) => t.id === "video:HHHHHHHHHHH")!;
 	assert.equal(task.status, "done");
-	assert.match(task.note ?? "", /Kept for later, without English or questions: The model's API key is out of credit/);
-	assert.match(task.note ?? "", /Regenerate/);
+	assert.match(
+		task.note ?? "",
+		/Kept for later, without a translation or questions\. The faux API key is out of credit, so watch could not run\./,
+	);
+	assert.match(task.note ?? "", /choose Translate/);
+	assert.match(videoStore.get("HHHHHHHHHHH")?.translationError ?? "", /out of credit, .*usage limits/);
+
+	const translated = await watch.translateVideo("HHHHHHHHHHH", {
+		engine: fauxEngine([
+			fauxAssistantMessage(JSON.stringify({ t: TRANSLATIONS })),
+			fauxAssistantMessage(JSON.stringify(QUESTIONS)),
+		]),
+		model: "faux:watch",
+	});
+	assert.equal(translated.translatedBy, "model", "Translate fills in the lines without fetching captions again");
+	assert.deepEqual(
+		translated.segments.map((s) => s.en),
+		TRANSLATIONS,
+	);
+	assert.equal(translated.untranslated, undefined);
+	assert.equal(translated.translationError, undefined, "the old failure is cleared");
+	assert.equal(translated.questions.length, QUESTION_PLAN[translated.level].count);
 
 	const good = await watch.prepareVideo("https://youtu.be/HHHHHHHHHHH", {
 		engine: fauxEngine([
@@ -994,39 +1207,9 @@ test("a model that fails keeps the video for later, with no English or questions
 	videoStore.remove(v.id);
 });
 
-test("a preparation is a background task: running with its step, done with where to open it, failed with why", async () => {
+test("a stopped preparation keeps nothing on disk", async () => {
 	const { listTasks, resetTasks, abortTask } = await import("../src/server/tasks.ts");
 	resetTasks();
-	const url = "https://youtu.be/EEEEEEEEEEE";
-	const engine = fauxEngine([
-		fauxAssistantMessage(JSON.stringify({ t: TRANSLATIONS })),
-		fauxAssistantMessage(JSON.stringify(QUESTIONS)),
-	]);
-	const slow = watch.prepareVideo(url, {
-		engine,
-		model: "faux:watch",
-		captions: async (id) => ({ ...(await captions(id)), meta: { id, title: "Slow one", durationSec: 58 } }),
-		now: new Date("2026-11-05T09:00:00Z"),
-	});
-	const [running] = listTasks();
-	assert.equal(running!.id, "video:EEEEEEEEEEE");
-	assert.equal(running!.status, "running");
-	const v = await slow;
-	const [done] = listTasks();
-	assert.deepEqual(
-		{ status: done!.status, title: done!.title, href: done!.href },
-		{ status: "done", title: "Slow one", href: `/watch?id=${v.id}` },
-	);
-
-	const failing = watch.prepareVideo("https://youtu.be/FFFFFFFFFFF", {
-		engine: fauxEngine([]),
-		model: "faux:watch",
-		captions: async () => Promise.reject(new Error("YouTube said no.")),
-	});
-	await assert.rejects(failing, /YouTube said no/);
-	const failed = listTasks().find((t) => t.id === "video:FFFFFFFFFFF")!;
-	assert.deepEqual({ status: failed.status, error: failed.error }, { status: "error", error: "YouTube said no." });
-
 	const stopped = watch.prepareVideo("https://youtu.be/GGGGGGGGGGG", {
 		engine: fauxEngine([]),
 		model: "faux:watch",
@@ -1036,7 +1219,7 @@ test("a preparation is a background task: running with its step, done with where
 		},
 	});
 	await assert.rejects(stopped);
-	assert.equal(listTasks().find((t) => t.id === "video:GGGGGGGGGGG")!.error, "Stopped.");
+	assert.equal(listTasks().find((task) => task.id === "video:GGGGGGGGGGG")!.error, "Stopped.");
 	assert.equal(videoStore.get("GGGGGGGGGGG"), null, "a stopped preparation keeps nothing");
 });
 

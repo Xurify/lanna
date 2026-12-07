@@ -132,16 +132,13 @@ export function AddLanguageDialog({
 		) : null;
 
 	return createPortal(
-		<div
-			className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
-			{...dismiss}
-		>
+		<div className="lanna-fade fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" {...dismiss}>
 			<div
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="add-lang-title"
 				data-testid="add-language-dialog"
-				className="flex max-h-[min(44rem,calc(100dvh-2rem))] w-full max-w-md flex-col overflow-hidden rounded-xl bg-card shadow-raise-hi animate-in zoom-in-95 duration-150"
+				className="lanna-dialog-in flex max-h-[min(44rem,calc(100dvh-2rem))] w-full max-w-md flex-col overflow-hidden rounded-xl bg-card shadow-raise-hi"
 			>
 				<div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-5 pb-3">
 					<div>

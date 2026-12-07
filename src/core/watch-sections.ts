@@ -59,7 +59,7 @@ export interface SectionsRecord {
 }
 
 export function sectionsSystem(name: string): string {
-	return `You help a beginner study a ${name} video. You are given its caption lines, numbered, each with an English translation; words the learner has not studied are marked [like this]. Pick the parts worth studying.
+	return `You help a beginner study a ${name} video. You are given its caption lines, numbered, each with a translation; words the learner has not studied are marked [like this]. Pick the parts worth studying.
 
 Answer with ONE JSON object and nothing else:
 {"sections": [{"from": 12, "to": 20, "title": "...", "why": "...", "focus": [{"line": 14, "word": "..."}]}]}

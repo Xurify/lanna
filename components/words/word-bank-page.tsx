@@ -1,7 +1,10 @@
 "use client";
 
 import { EmptyState } from "@/components/quiet/empty-state";
+import { SidebarToggle } from "@/components/sidebar";
+import { TodayLink } from "@/components/today-link";
 import { Button } from "@/components/ui/button";
+import { CapLabel } from "@/components/ui/cap-label";
 import { AddPhraseDialog, type PhraseDraft } from "@/components/words/add-phrase-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -85,6 +88,9 @@ export function WordBankPage({
 	const [phraseFilter, setPhraseFilter] = useState<string>("all");
 	const [phraseSearch, setPhraseSearch] = useState("");
 	const [loadingPhrases, setLoadingPhrases] = useState(false);
+	const [phrasesError, setPhrasesError] = useState("");
+	const [phraseError, setPhraseError] = useState("");
+	const [confirmingPhraseId, setConfirmingPhraseId] = useState<string | null>(null);
 	const [showAddModal, setShowAddModal] = useState(false);
 
 	// Load Word Bank
@@ -122,14 +128,14 @@ export function WordBankPage({
 	// Load Saved Phrases
 	const fetchPhrases = useCallback(async () => {
 		setLoadingPhrases(true);
+		setPhrasesError("");
 		try {
-			const res = await fetch("/api/phrases");
-			if (res.ok) {
-				const data = (await res.json()) as { phrases: SavedPhrase[] };
-				setPhrases(data.phrases);
-			}
-		} catch (err) {
-			console.error("Failed to load phrases", err);
+			const response = await fetch("/api/phrases");
+			if (!response.ok) throw new Error();
+			const data = (await response.json()) as { phrases: SavedPhrase[] };
+			setPhrases(data.phrases);
+		} catch {
+			setPhrasesError("Could not load your saved phrases. Check your connection and try again.");
 		} finally {
 			setLoadingPhrases(false);
 		}
@@ -238,15 +244,27 @@ export function WordBankPage({
 	};
 
 	// Delete saved phrase
-	const handleDeletePhrase = async (id: string) => {
-		setPhrases((prev) => prev.filter((p) => p.id !== id));
-		if (summary) {
-			setSummary({ ...summary, savedPhrasesCount: Math.max(0, summary.savedPhrasesCount - 1) });
-		}
+	const handleDeletePhrase = async (phrase: SavedPhrase) => {
+		setConfirmingPhraseId(null);
+		setPhraseError("");
+		const removedIndex = phrases.findIndex((item) => item.id === phrase.id);
+		if (removedIndex === -1) return;
+		setPhrases((previous) => previous.filter((item) => item.id !== phrase.id));
+		setSummary((current) =>
+			current ? { ...current, savedPhrasesCount: Math.max(0, current.savedPhrasesCount - 1) } : current,
+		);
 		try {
-			await fetch(`/api/phrases?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-		} catch (err) {
-			console.error("Failed to delete phrase", err);
+			const response = await fetch(`/api/phrases?id=${encodeURIComponent(phrase.id)}`, { method: "DELETE" });
+			if (!response.ok) throw new Error();
+		} catch {
+			setPhrases((previous) => {
+				if (previous.some((item) => item.id === phrase.id)) return previous;
+				const next = [...previous];
+				next.splice(Math.min(removedIndex, next.length), 0, phrase);
+				return next;
+			});
+			setSummary((current) => (current ? { ...current, savedPhrasesCount: current.savedPhrasesCount + 1 } : current));
+			setPhraseError("Could not remove that phrase. Try again.");
 		}
 	};
 
@@ -285,16 +303,21 @@ export function WordBankPage({
 	});
 
 	return (
-		<div className="min-h-dvh bg-background pb-28 pt-8">
+		<div className="relative min-h-dvh bg-background pb-28">
+			<div className="lanna-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
+			<header className="sticky top-0 z-10 flex items-center gap-2 bg-background px-3 py-2">
+				<SidebarToggle />
+			</header>
 			<div className={COLUMN}>
 				{!sheetOpen && (
 					<>
-						<div className="mb-5 flex min-h-11 items-center justify-between gap-3">
+						<TodayLink />
+						<div className="mb-5 mt-3 flex min-h-11 items-center justify-between gap-3">
 							<h1 className="font-title text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Words</h1>
 							{summary && summary.wordsDue > 0 && (
 								<Link href="/review" className="q-btn sec pointer-coarse:min-h-11">
 									<RepeatIcon className="size-4" />
-									{summary.wordsDue} due for review
+									<CapLabel>{summary.wordsDue} due for review</CapLabel>
 								</Link>
 							)}
 						</div>
@@ -568,12 +591,36 @@ export function WordBankPage({
 							))}
 						</div>
 
+						{phrasesError && (
+							<div
+								role="alert"
+								data-testid="phrases-error"
+								className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"
+							>
+								<p className="font-prose text-sm text-foreground">{phrasesError}</p>
+								<button
+									type="button"
+									onClick={() => void fetchPhrases()}
+									disabled={loadingPhrases}
+									className="q-btn sec"
+								>
+									Try again
+								</button>
+							</div>
+						)}
+
+						{phraseError && (
+							<p role="alert" className="font-prose text-sm text-miss">
+								{phraseError}
+							</p>
+						)}
+
 						{/* Phrases Cards List */}
 						<div className="space-y-3">
 							{filteredPhrases.map((phrase) => (
 								<div
 									key={phrase.id}
-									className="group rounded-2xl border border-border/80 bg-card p-4 transition-colors hover:border-border hover:bg-card"
+									className="group rounded-2xl border border-border/80 bg-card p-4 transition-colors hover:border-border"
 								>
 									<div className="flex items-start justify-between gap-4">
 										<div className="flex items-start gap-3">
@@ -582,9 +629,9 @@ export function WordBankPage({
 												onClick={() => void speak(phrase.text).catch(() => {})}
 												title="Play the pronunciation"
 												aria-label="Play the pronunciation"
-												className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-accent/80 text-foreground transition-transform hover:scale-105 active:scale-95"
+												className="lanna-press mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-accent/80 text-foreground hover:bg-well-2"
 											>
-												<Volume2Icon className="size-4" />
+												<Volume2Icon className="size-4" strokeWidth={1.6} />
 											</button>
 											<div>
 												<p
@@ -605,20 +652,40 @@ export function WordBankPage({
 											</div>
 										</div>
 
-										<button
-											type="button"
-											onClick={() => void handleDeletePhrase(phrase.id)}
-											title="Remove the phrase"
-											aria-label={`Remove ${phrase.text}`}
-											className="grid size-8 place-items-center rounded-xl text-muted-foreground opacity-60 transition-[color,background-color,opacity] hover:bg-miss/10 hover:text-miss group-hover:opacity-100"
-										>
-											<Trash2Icon className="size-4" />
-										</button>
+										{confirmingPhraseId === phrase.id ? (
+											<span className="flex shrink-0 items-center gap-1" role="group" aria-label="Remove this phrase?">
+												<button
+													type="button"
+													onClick={() => void handleDeletePhrase(phrase)}
+													className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px] text-miss"
+													data-testid="phrase-delete-confirm"
+												>
+													Remove
+												</button>
+												<button
+													type="button"
+													onClick={() => setConfirmingPhraseId(null)}
+													className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px]"
+												>
+													Keep
+												</button>
+											</span>
+										) : (
+											<button
+												type="button"
+												onClick={() => setConfirmingPhraseId(phrase.id)}
+												title="Remove the phrase"
+												aria-label={`Remove ${phrase.text}`}
+												className="grid size-8 shrink-0 place-items-center rounded-xl text-muted-foreground opacity-60 transition-[color,background-color,opacity] hover:bg-miss/10 hover:text-miss pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-coarse:size-11"
+											>
+												<Trash2Icon className="size-4" />
+											</button>
+										)}
 									</div>
 								</div>
 							))}
 
-							{filteredPhrases.length === 0 && !loadingPhrases && (
+							{filteredPhrases.length === 0 && !loadingPhrases && !phrasesError && (
 								<EmptyState testid="phrases-empty" title="No saved phrases yet">
 									<p>
 										Press Save on a phrase in a story, a scene, a lesson or a review card to keep it here, or add your
@@ -738,7 +805,7 @@ function WordRow({
 						aria-label={`Say ${item.lemma}`}
 						className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-well hover:text-foreground"
 					>
-						<Volume2Icon aria-hidden className="size-4" />
+						<Volume2Icon aria-hidden className="size-4" strokeWidth={1.6} />
 					</button>
 					<span className="cap-center font-prose text-lg font-semibold text-foreground">
 						{partialMatch ? (
@@ -779,7 +846,7 @@ function WordRow({
 							aria-label="Play the sentence"
 							className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-well-2 hover:text-foreground"
 						>
-							<Volume2Icon aria-hidden className="size-3.5" />
+							<Volume2Icon aria-hidden className="size-3.5" strokeWidth={1.6} />
 						</button>
 						<div className="min-w-0 pt-1">
 							<p className="font-prose text-sm text-foreground">{item.example.sk}</p>

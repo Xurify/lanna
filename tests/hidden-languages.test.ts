@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { after, beforeEach, test } from "node:test";
 import { setLanguageHidden, shownLanguages } from "../components/hidden-languages.ts";
+import { patchGlobals } from "./helpers/globals.ts";
 
 const store = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", {
-	configurable: true,
-	value: {
-		getItem: (k: string) => store.get(k) ?? null,
-		setItem: (k: string, v: string) => void store.set(k, v),
-		removeItem: (k: string) => void store.delete(k),
+const restoreGlobals = patchGlobals({
+	localStorage: {
+		getItem: (key: string) => store.get(key) ?? null,
+		setItem: (key: string, value: string) => void store.set(key, value),
+		removeItem: (key: string) => void store.delete(key),
 	},
 });
+after(() => restoreGlobals());
 
 const KEY = "lanna-hidden-languages";
 const hiddenNow = (): string[] => JSON.parse(store.get(KEY) ?? "[]") as string[];

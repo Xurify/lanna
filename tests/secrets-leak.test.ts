@@ -122,32 +122,34 @@ describe("no route answers with a key or a sign-in token", () => {
 
 	it("no GET route returns one, however it is reached", async () => {
 		const reached: string[] = [];
-		for (const file of routeFiles(API_ROOT)) {
-			const relative = path.relative(API_ROOT, file).split(path.sep).join("/");
-			const handlers = (await import(pathToFileURL(file).href)) as Record<string, Handler>;
-			if (!handlers.GET) continue;
-			const url = `http://localhost/api/${relative
-				.replace(/\/?route\.ts$/, "")
-				.replace(/\[\.\.\.\w+\]/, "x/y")
-				.replace(/\[\w+\]/g, "nope")}`;
-			const context = { params: Promise.resolve({ id: "nope", section: "agent", segment: ["x"] }) };
-			let response: Response;
-			try {
-				response = await handlers.GET(new Request(url), context);
-			} catch {
-				continue;
-			}
-			const type = response.headers.get("content-type") ?? "";
-			if (type.includes("event-stream")) {
-				await response.body?.cancel();
-				continue;
-			}
-			const text = await response.text();
-			reached.push(relative);
-			assert.deepEqual(leaks(text), [], `GET /api/${relative} returned a key or token`);
-			for (const [name, value] of response.headers)
-				assert.deepEqual(leaks(value), [], `GET /api/${relative} sent one in the ${name} header`);
-		}
+		await Promise.all(
+			routeFiles(API_ROOT).map(async (file) => {
+				const relative = path.relative(API_ROOT, file).split(path.sep).join("/");
+				const handlers = (await import(pathToFileURL(file).href)) as Record<string, Handler>;
+				if (!handlers.GET) return;
+				const url = `http://localhost/api/${relative
+					.replace(/\/?route\.ts$/, "")
+					.replace(/\[\.\.\.\w+\]/, "x/y")
+					.replace(/\[\w+\]/g, "nope")}`;
+				const context = { params: Promise.resolve({ id: "nope", section: "agent", segment: ["x"] }) };
+				let response: Response;
+				try {
+					response = await handlers.GET(new Request(url), context);
+				} catch {
+					return;
+				}
+				const type = response.headers.get("content-type") ?? "";
+				if (type.includes("event-stream")) {
+					await response.body?.cancel();
+					return;
+				}
+				const text = await response.text();
+				reached.push(relative);
+				assert.deepEqual(leaks(text), [], `GET /api/${relative} returned a key or token`);
+				for (const [name, value] of response.headers)
+					assert.deepEqual(leaks(value), [], `GET /api/${relative} sent one in the ${name} header`);
+			}),
+		);
 		assert.ok(reached.length > 25, `only ${reached.length} routes were reached`);
 	});
 

@@ -1,9 +1,10 @@
 /** GET /api/speak/live/report — the saved talks and their trends. */
 
-import { liveReports } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { liveReports } from "@/src/server/speak-live";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json(liveReports());
-}
+});

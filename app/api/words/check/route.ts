@@ -1,4 +1,5 @@
-import { answerWordCheck, BODY_LIMITS, bodyTooLarge, finishWordCheck, startWordCheck } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
+import { answerWordCheck, finishWordCheck, startWordCheck } from "@/src/server/word-estimate";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,8 @@ interface Body {
 const boundedMs = (value: unknown, max: number) =>
 	typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.min(value, max) : undefined;
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as Body | null;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as Body | null;
 	try {
 		if (body?.action === "start") return Response.json(startWordCheck());
 		if (typeof body?.id !== "string") return Response.json({ message: "id is required" }, { status: 400 });
@@ -33,11 +32,11 @@ export async function POST(req: Request) {
 			);
 		}
 		if (body.action === "finish") {
-			const tz = typeof body.tz === "number" && Math.abs(body.tz) <= 840 ? body.tz : undefined;
+			const tz = tzOffset(body.tz);
 			return Response.json(finishWordCheck({ id: body.id, activeMs: boundedMs(body.activeMs, MAX_ACTIVE_MS), tz }));
 		}
 		return Response.json({ message: "action must be start, answer or finish" }, { status: 400 });
 	} catch (err) {
-		return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 400 });
+		return Response.json({ message: publicErrorMessage(err) }, { status: 400 });
 	}
-}
+});

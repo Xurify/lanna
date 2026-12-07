@@ -1,14 +1,9 @@
-import {
-	BODY_LIMITS,
-	bodyTooLarge,
-	compactionInFlight,
-	createChat,
-	isTurnRunning,
-	listChats,
-	readSettingsRecord,
-	stores,
-	titleFromPrompt,
-} from "@/src/server";
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { createChat, listChats, titleFromPrompt } from "@/src/server/chats";
+import { compactionInFlight } from "@/src/server/compaction";
+import { readSettingsRecord } from "@/src/server/route-stores";
+import { stores } from "@/src/server/stores";
+import { isTurnRunning } from "@/src/server/turn/liveness";
 import type { ChatListItem } from "@/src/core";
 
 /** The session picker's list: record-derived summaries (phase, pending
@@ -18,19 +13,17 @@ import type { ChatListItem } from "@/src/core";
  *  count — the sidebar's Background agents section is their channel now
  *  (a running spinner per row would double-signal them), so busy means
  *  exactly "a teach turn is in flight". */
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	const chats: ChatListItem[] = listChats().map((c) => ({
 		...c,
 		busy: isTurnRunning(c.id),
 		compacting: compactionInFlight(c.id),
 	}));
 	return Response.json({ chats });
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => ({}))) as { title?: unknown; kind?: unknown; tutorUnit?: unknown };
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req, {})) as { title?: unknown; kind?: unknown; tutorUnit?: unknown };
 	const title = typeof body.title === "string" ? body.title : "";
 	// Practice sessions (owner, 2026-10-04): kind "practice" marks the
 	// record — the practice agent + its tools from turn 1, no extraction.
@@ -61,4 +54,4 @@ export async function POST(req: Request) {
 		});
 	}
 	return Response.json({ id: chat.id, title: chat.title });
-}
+});

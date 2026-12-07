@@ -13,9 +13,10 @@
  * /auth/grant (their docs, token-based auth FAQ) — plain read/transcribe
  * keys return FORBIDDEN here.
  */
-import { keyValue, redactSecrets } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { keyValue, redactSecrets } from "@/src/server/keys";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	const key = keyValue("DEEPGRAM_API_KEY");
 	if (!key) {
 		return Response.json(
@@ -45,4 +46,4 @@ export async function GET() {
 	} catch {
 		return Response.json({ message: "Deepgram unreachable" }, { status: 502 });
 	}
-}
+});

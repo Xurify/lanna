@@ -20,6 +20,7 @@ import { progressStore } from "../store/progress.ts";
 import { videoStore } from "../store/videos.ts";
 import { watchRepStore } from "../store/watch-reps.ts";
 import { activeLanguage } from "./active-language.ts";
+import { rethrowModelError } from "./model-error.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { storyEngine } from "./reading.ts";
 import { enqueueWords } from "./review.ts";
@@ -69,7 +70,7 @@ export async function findSections(
 		prompt,
 		maxTurns: 1,
 		onUsage: (u) => usage.steps.push(stepOf(u)),
-	});
+	}).catch(rethrowModelError(resolved.model));
 	const sections = parseSections(text, video);
 	if (!sections.length)
 		throw new Error("The model found no section it could back with the video's own lines. Try again.");

@@ -6,6 +6,7 @@ import { LiveContacts } from "@/components/speak/live-contacts";
 import { LoaderCircleIcon, MicIcon } from "lucide-react";
 import { LiveCall, type LivePhase } from "@/components/speak/live-session";
 import { LivePlayer } from "@/components/speak/live-player";
+import { CapLabel } from "@/components/ui/cap-label";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { SessionReport } from "@/components/speak/session-report";
 import { PRIMARY } from "@/components/ui/learn-buttons";
@@ -22,9 +23,27 @@ import {
 
 type Target = { kind: "scene" | "island"; ref: string; title: string } | null;
 
+function friendlyLiveError(error: unknown): string {
+	if (error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "PermissionDeniedError")) {
+		return "The browser did not allow the microphone. Allow microphone access in the address bar and try again.";
+	}
+	const message = error instanceof Error ? error.message : String(error);
+	if (/NotAllowedError|Permission denied|PermissionDeniedError/i.test(message)) {
+		return "The browser did not allow the microphone. Allow microphone access in the address bar and try again.";
+	}
+	if (/NotFoundError|Requested device not found/i.test(message)) {
+		return "No microphone was found on this device.";
+	}
+	if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(message)) {
+		return "Could not reach the server. Check your connection and try again.";
+	}
+	return message;
+}
+
 export function LivePage({ initial, target }: { initial: LivePageData; target: Target }) {
 	const page = initial;
 	const [phase, setPhase] = useState<"pick" | "ready" | "call" | "report">(target ? "ready" : "pick");
+	const [retryTarget, setRetryTarget] = useState<Target>(target);
 	const [start, setStart] = useState<LiveStart | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -58,7 +77,9 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 			},
 			onFinish: (input, reason) => {
 				if (!input) {
-					setError("Nothing was heard, so there is nothing to read. Check the microphone and try again.");
+					if (reason === "You ended the talk.") setError(null);
+					else if (reason === "The call disconnected before starting.") setError(reason);
+					else setError("Nothing was heard, so there is nothing to read. Check the microphone and try again.");
 					setPhase("pick");
 					return;
 				}
@@ -66,9 +87,9 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 			},
 		});
 		call.current = live;
-		live.begin().catch((err: unknown) => {
+		live.begin().catch((failure: unknown) => {
 			call.current = null;
-			setError(err instanceof Error ? err.message : String(err));
+			setError(friendlyLiveError(failure));
 			setPhase("pick");
 		});
 	}, [phase, start]);
@@ -85,16 +106,18 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 		void reason;
 		setPhase("report");
 		try {
-			const res = await fetch("/api/speak/live/end", {
+			const response = await fetch("/api/speak/live/end", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ ...input, tz: new Date().getTimezoneOffset() }),
 			});
-			const data = (await res.json().catch(() => ({}))) as LiveTalkResult & { message?: string };
-			if (!res.ok || !data.report) throw new Error(data.message ?? `Something went wrong (${res.status}).`);
+			const data = (await response.json().catch(() => ({}))) as LiveTalkResult & { message?: string };
+			if (!response.ok || !data.report) {
+				throw new Error(data.message ?? "Could not prepare the report. Try again.");
+			}
 			setResult(data);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch (failure) {
+			setError(friendlyLiveError(failure));
 			setResult(null);
 			setPhase("pick");
 		} finally {
@@ -103,16 +126,19 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 	}
 
 	async function beginCall(kind: "scene" | "island", ref: string, title?: string) {
+		setRetryTarget({ kind, ref, title: title ?? "" });
 		setBusy(true);
 		setError(null);
 		try {
-			const res = await fetch("/api/speak/live", {
+			const response = await fetch("/api/speak/live", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ kind, ref, provider: engine ?? undefined }),
 			});
-			const data = (await res.json().catch(() => ({}))) as LiveStart & { message?: string };
-			if (!res.ok || !data.token) throw new Error(data.message ?? `Could not start (${res.status}).`);
+			const data = (await response.json().catch(() => ({}))) as LiveStart & { message?: string };
+			if (!response.ok || !data.token) {
+				throw new Error(data.message ?? "Could not start the call. Try again.");
+			}
 			setStart(title ? { ...data, title } : data);
 			setTurns([]);
 			setHint(null);
@@ -120,8 +146,8 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 			setElapsed(0);
 			setCallPhase("connecting");
 			setPhase("call");
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch (failure) {
+			setError(friendlyLiveError(failure));
 		} finally {
 			setBusy(false);
 		}
@@ -136,15 +162,37 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 				next={result.next}
 				againHref={result.report.kind === "island" ? `/speak/islands?id=${result.report.ref}` : "/speak/live"}
 				onAgain={() => {
+					const againTarget = start
+						? { kind: start.kind, ref: start.ref, title: start.title }
+						: result.report.kind === "scene" || result.report.kind === "island"
+							? { kind: result.report.kind, ref: result.report.ref, title: result.report.title }
+							: null;
 					setResult(null);
 					setTurns([]);
 					setHint(null);
 					setUsed([]);
 					setElapsed(0);
 					setStart(null);
-					if (start) void beginCall(start.kind, start.ref, start.title);
+					if (againTarget) {
+						setRetryTarget(againTarget);
+						setPhase("ready");
+						void beginCall(againTarget.kind, againTarget.ref, againTarget.title);
+					} else {
+						setPhase("pick");
+					}
 				}}
 			/>
+		);
+	}
+
+	if (phase === "report" && !result) {
+		return (
+			<div className="mx-auto flex min-h-[60vh] max-w-3xl items-center justify-center px-5">
+				<p role="status" className="flex items-center gap-3 font-ui text-sm text-ink-3" data-testid="live-preparing">
+					<LoaderCircleIcon className="size-5 animate-spin" strokeWidth={1.6} aria-hidden="true" />
+					<CapLabel>Preparing your report…</CapLabel>
+				</p>
+			</div>
 		);
 	}
 
@@ -167,8 +215,8 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 		);
 	}
 
-	if (phase === "ready" && (start || target)) {
-		const title = start?.title ?? target?.title ?? "";
+	if (phase === "ready" && (start || retryTarget)) {
+		const title = start?.title ?? retryTarget?.title ?? "";
 		return (
 			<div className="mx-auto max-w-3xl px-5 pt-[5vh] pb-24">
 				<SpeakHeader
@@ -204,7 +252,7 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 								setElapsed(0);
 								setCallPhase("connecting");
 								setPhase("call");
-							} else if (target) void beginCall(target.kind, target.ref, target.title);
+							} else if (retryTarget) void beginCall(retryTarget.kind, retryTarget.ref, retryTarget.title);
 						}}
 						className={PRIMARY}
 						data-testid="live-start"
@@ -255,6 +303,15 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 				lead="Talk freely; either of you can interrupt. When you hang up, you see what to repair and the fillers to reach for next time."
 			/>
 
+			{error && (
+				<div
+					role="alert"
+					className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 font-prose text-[14px] text-destructive"
+				>
+					{error}
+				</div>
+			)}
+
 			<LiveContacts
 				page={page}
 				busy={busy}
@@ -262,12 +319,6 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 				engine={voice}
 				blocked={blocked}
 			/>
-
-			{error && (
-				<p role="alert" className="mt-5 max-w-prose font-prose text-[14px] text-destructive">
-					{error}
-				</p>
-			)}
 
 			<p className="mt-10 max-w-2xl font-ui text-[12px] text-ink-3">
 				Live talk runs on your own key, on {enabled.length > 1 ? "either engine" : "the engine you have a key for"}:{" "}

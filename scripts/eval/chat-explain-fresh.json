@@ -1,0 +1,89 @@
+{
+	"note": "Grammar questions written before the 2026-11-29 explanation fix and never used to tune the prompt: they measure whether a fix generalizes. Graded claim by claim with scripts/grade-chat-claims.ts against .claude/skills/slovak-language/references.",
+	"items": [
+		{
+			"id": "aspect-robit",
+			"question": "When do I use urobiť and when robiť?",
+			"rubric": "robiť is imperfective (process, repetition, ongoing); urobiť is perfective (one completed result). The perfective has no present meaning: urobím is future. Wrong if urobiť is called past tense or robiť future-only.",
+			"ref": "aspect-and-motion"
+		},
+		{
+			"id": "negation-case",
+			"question": "After a negative verb, is it nemám čas or nemám času?",
+			"rubric": "Modern Slovak: the object of a negated verb stays in the accusative (nemám čas). The genitive of negation is bookish or fixed (niet času, ani slova). Wrong if the genitive is taught as required.",
+			"ref": "valency-and-prepositions"
+		},
+		{
+			"id": "svoj",
+			"question": "When do I say svoj instead of môj or jeho?",
+			"rubric": "svoj refers back to the subject of its own clause, in any person. In the third person it is needed for the subject's own (Peter má svoje auto); jeho there means someone else's. With ja/ty both svoj and môj/tvoj occur.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "comparative",
+			"question": "How do comparatives work? Why is it lepší?",
+			"rubric": "Comparative with -ší or -ejší (nový → novší, pekný → krajší is irregular; múdry → múdrejší); irregular dobrý → lepší, zlý → horší, veľký → väčší, malý → menší. Superlative adds naj-.",
+			"ref": "adjectives-pronouns-numerals"
+		},
+		{
+			"id": "imperative",
+			"question": "How do I make the imperative of písať?",
+			"rubric": "From the third person plural stem (píšu → píš-): píš, píšme, píšte. Wrong if built from the infinitive (*písaj).",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "gen-pl-zena",
+			"question": "What is the genitive plural of žena, and why does it look like that?",
+			"rubric": "žien: zero ending, and the stem vowel lengthens (e → ie). Similar: ruka → rúk, kniha → kníh. Wrong if an ending like -ov or -í is given for žena.",
+			"ref": "nouns"
+		},
+		{
+			"id": "vocative",
+			"question": "Does Slovak have a vocative case like Czech?",
+			"rubric": "Standard Slovak has no living vocative: address uses the nominative (Peter!, pani Nováková!). Only fossil forms remain (pane, bože, chlapče, in set phrases or speech). Wrong if a productive vocative is taught.",
+			"ref": "nouns"
+		},
+		{
+			"id": "conditional",
+			"question": "How do I say 'I would go'?",
+			"rubric": "by + l-form + the past auxiliary: išiel by som (šiel by som), feminine išla by som; by and som are clitics and sit in second position (Ja by som išiel). Wrong if a separate conditional ending is invented.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "ktory",
+			"question": "Why is it žena, ktorú som videl and not žena, ktorá som videl?",
+			"rubric": "ktorý takes gender and number from the noun it refers to and its case from its own role in the relative clause: here the object of videl, so the accusative ktorú.",
+			"ref": "syntax-and-style"
+		},
+		{
+			"id": "ovat",
+			"question": "How do I conjugate pracovať?",
+			"rubric": "-ovať verbs take -uj- in the present: pracujem, pracuješ, pracuje, pracujeme, pracujete, pracujú. Past pracoval.",
+			"ref": "verb-forms"
+		},
+		{
+			"id": "loc-parku",
+			"question": "Why is it v parku but v dome?",
+			"rubric": "Masculine inanimate hard nouns take -e in the locative by default (v dome, na stole), but -u after k, g, h, ch (v parku, na Slovensku, v pluhu), and in some others. Wrong if a meaning-based reason is given.",
+			"ref": "nouns"
+		},
+		{
+			"id": "smiat-sa",
+			"question": "Why is it smiať sa? What does the sa do there?",
+			"rubric": "Some verbs exist only with sa (smiať sa, báť sa, páčiť sa): the sa is part of the verb and does not mean 'oneself'. Wrong if it is explained as laughing at oneself.",
+			"ref": "discourse-and-verb-precision"
+		},
+		{
+			"id": "possessive",
+			"question": "How do I say 'my friend's car' and 'Mom's car'?",
+			"rubric": "Either the genitive after the noun (auto môjho kamaráta) or a possessive adjective for one person: -ov for men (kamarátovo auto, otcovo auto), -in for women (mamino auto). The possessive adjective agrees with the thing owned.",
+			"ref": "discourse-and-verb-precision"
+		},
+		{
+			"id": "instrumental-pl",
+			"question": "Why is it s kamarátmi but so ženami?",
+			"rubric": "Two separate points. so, not s, before a word starting with s, z, š or ž (so ženami, so sestrou, but s kamarátmi). The ending -mi or -ami follows the declension pattern (kamarátmi, ženami, mestami), not the preposition. Wrong if so ženami is called a mistake or the preposition is said to choose the ending.",
+			"ref": "nouns"
+		}
+	]
+}

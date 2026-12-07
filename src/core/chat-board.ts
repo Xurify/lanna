@@ -1,3 +1,5 @@
+import { checkSlovak } from "./slovak-check.ts";
+
 export type BoardPhrase = { phrase: string; meaning: string };
 
 const GLOSSED =
@@ -18,6 +20,7 @@ export function boardPhrases(replies: readonly string[]): BoardPhrase[] {
 			const meaning = (match[2] ?? match[3] ?? "").trim().replace(/[.,;:]+$/, "");
 			const key = phrase.toLowerCase();
 			if (!meaning || seen.has(key) || phrase.includes("___") || GRAMMAR_LABEL.test(meaning)) continue;
+			if (checkSlovak(phrase).issues.some((issue) => issue.fix)) continue;
 			seen.add(key);
 			found.push({ phrase, meaning });
 		}

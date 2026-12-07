@@ -1,13 +1,17 @@
+/**
+ * POST /api/speak/self-talk — completes a guided self-talk session.
+ * Awards XP and logs active practice time to the Speaking strand.
+ */
+
 import { getSelfTalkPromptById, spokenWordsPerMinute } from "@/src/core";
-import { BODY_LIMITS, bodyTooLarge, completeSelfTalk, reviewSpokenPassage } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
+import { reviewSpokenPassage } from "@/src/server/freestyle";
+import { completeSelfTalk } from "@/src/server/self-talk";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
-	const oversized = bodyTooLarge(request, BODY_LIMITS.json);
-	if (oversized) return oversized;
-
-	const body = (await request.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		promptId?: unknown;
 		activeSec?: unknown;
 		transcript?: unknown;
@@ -24,7 +28,7 @@ export async function POST(request: Request) {
 	const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 5000) : "";
 	const longestPauseMs =
 		typeof body.longestPauseMs === "number" && Number.isFinite(body.longestPauseMs) ? body.longestPauseMs : 0;
-	const tz = typeof body.tz === "number" && Math.abs(body.tz) <= 840 ? body.tz : undefined;
+	const tz = tzOffset(body.tz);
 	const promptId = body.promptId.trim();
 
 	try {
@@ -46,8 +50,8 @@ export async function POST(request: Request) {
 		});
 		const wpm = spokenWordsPerMinute(transcript, outcome.activeSec * 1000);
 		return Response.json({ ...outcome, wpm, debrief });
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
+	} catch (err) {
+		const message = publicErrorMessage(err);
 		return Response.json({ message }, { status: 400 });
 	}
-}
+});

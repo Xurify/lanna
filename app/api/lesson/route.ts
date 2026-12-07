@@ -13,22 +13,14 @@
  * answer, from `detail`) is appended to the lesson log. Returns the
  * outcome and a fresh summary.
  */
-
+import { apiRoute, readJsonBody, tzOffset } from "@/src/server/api-route";
+import { unitLesson } from "@/src/server/distractors";
+import { blitzFor, mixupsFor, personalFor, recordLesson, type RepResult } from "@/src/server/lesson";
 import { isAtlasGender, isUnitId, type FirstAnswer } from "@/src/core";
-import {
-	BODY_LIMITS,
-	bodyTooLarge,
-	blitzFor,
-	mixupsFor,
-	personalFor,
-	recordLesson,
-	unitLesson,
-	type RepResult,
-} from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
 	if (url.searchParams.get("mode") === "blitz") return Response.json(blitzFor());
 	if (url.searchParams.get("mode") === "mixups") return Response.json(mixupsFor());
@@ -42,7 +34,7 @@ export async function GET(req: Request) {
 		return new Response(null, { status: 204 });
 	}
 	return Response.json(await unitLesson(unit, { gender }));
-}
+});
 
 const KINDS = new Set(["meaning", "choose", "type", "build", "listen"]);
 
@@ -82,10 +74,8 @@ function firstOf(v: unknown): FirstAnswer | undefined {
 	return { given, verdict: f.verdict as FirstAnswer["verdict"], ...(f.peeked === true ? { peeked: true } : {}) };
 }
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		unit?: unknown;
 		mode?: unknown;
 		reps?: unknown;
@@ -123,7 +113,7 @@ export async function POST(req: Request) {
 			},
 		];
 	});
-	const tz = typeof body.tz === "number" && Math.abs(body.tz) <= 840 ? body.tz : undefined;
+	const tz = tzOffset(body.tz);
 	const clientId =
 		typeof body.clientId === "string" && /^[A-Za-z0-9-]{8,64}$/.test(body.clientId) ? body.clientId : undefined;
 	return Response.json(
@@ -138,4 +128,4 @@ export async function POST(req: Request) {
 			clientId,
 		}),
 	);
-}
+});

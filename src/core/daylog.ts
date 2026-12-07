@@ -100,6 +100,7 @@ const TASK_NAME: Record<string, string> = {
 	listen: "Listen",
 	speak: "Speak",
 	fluency: "Speed",
+	"ear-gym": "Ear gym",
 };
 
 /** A gap this long between two review answers starts a new sitting. */

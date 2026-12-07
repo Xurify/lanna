@@ -1,6 +1,6 @@
 # Where this skill comes from
 
-Copied from the slovak.wiki repository, `.agents/skills/slovak-language/`, at commit `337d5fc1` (2026-10-30). slovak.wiki is the source of truth: change the skill there, commit, then run `npm run skill:sync` here.
+Copied from the slovak.wiki repository, `.agents/skills/slovak-language/`, at commit `cc42b41c` (2026-11-29). slovak.wiki is the source of truth: change the skill there, commit, then run `npm run skill:sync` here.
 
 The copy lives in `.claude/skills/slovak-language` (where Claude Code loads it) and is mirrored to `.agents/skills/slovak-language` (where agents that read that folder look). The two hold the same files; `npm run skill:sync` writes both, and `tests/slovak-skill-copies.test.ts` fails if they differ.
 
@@ -13,11 +13,6 @@ The copy lives in `.claude/skills/slovak-language` (where Claude Code loads it) 
 - An uncommitted skill in slovak.wiki stops it too, so the commit above always holds exactly what was copied.
 
 The tutor reads these files at runtime (`slovak_reference`), so a new version reaches learners as soon as it is merged. Measure it before merging: run `scripts/eval-slovak-accuracy.ts` with `EVAL_BUDGET_USD` set, as described in `docs/research/slovak-accuracy-eval.md`.
-
-Two edits here are not yet in slovak.wiki. Both come from mistakes the accuracy eval traced to the text:
-
-- `references/adjectives-pronouns-numerals.md`: the numerals table labeled `dvaja/traja/štyria` "m. anim.", and a model read that as including animals (_dvaja psi_). It now says "male persons", with _dva_ for animals.
-- `references/syntax-and-style.md`: one line making the reflexive-before-dative order explicit (`Páči sa mi`, never `*mi sa`).
 
 ## Paths that differ
 

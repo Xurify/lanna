@@ -14,6 +14,9 @@
  * It refuses an upstream skill with uncommitted changes, so SOURCE.md always
  * names a commit that holds exactly what was copied. SOURCE.md itself is
  * this repo's own and only its commit line is rewritten.
+ *
+ * Tables are compared and written compact, one space around each cell, as
+ * this repo keeps all Markdown; slovak.wiki's formatter pads them.
  */
 
 import { execFileSync } from "node:child_process";
@@ -71,13 +74,44 @@ const git = (dir: string, ...args: string[]) => execFileSync("git", ["-C", dir, 
 // A Windows checkout may hold CRLF where git holds LF; only the text counts.
 const lf = (s: string) => s.replace(/\r\n/g, "\n");
 
+const TABLE_ROW = /^\|.*\|$/;
+const DELIMITER_CELL = /^:?-+:?$/;
+
+/** Every GFM table row outside a code fence, with one space around each cell. */
+export function compactTables(markdown: string): string {
+	let fence: string | null = null;
+	return markdown
+		.split("\n")
+		.map((line) => {
+			const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+			if (marker) {
+				if (fence === null) fence = marker;
+				else if (marker.startsWith(fence)) fence = null;
+				return line;
+			}
+			if (fence !== null || !TABLE_ROW.test(line.trim())) return line;
+			const cells = line
+				.trim()
+				.slice(1, -1)
+				.split(/(?<!\\)\|/)
+				.map((c) => c.trim());
+			const out = cells.every((c) => DELIMITER_CELL.test(c))
+				? cells.map((c) => `${c.startsWith(":") ? ":" : ""}---${c.endsWith(":") ? ":" : ""}`)
+				: cells;
+			return `| ${out.join(" | ")} |`;
+		})
+		.join("\n");
+}
+
+const normalize = (rel: string, text: string) => (rel.endsWith(".md") ? compactTables(lf(text)) : lf(text));
+
 function readTree(dir: string): Files {
 	const files: Files = new Map();
 	const walk = (sub: string) => {
 		for (const e of fs.readdirSync(path.join(dir, sub), { withFileTypes: true })) {
 			const rel = sub ? `${sub}/${e.name}` : e.name;
 			if (e.isDirectory()) walk(rel);
-			else files.set(rel, lf(fs.readFileSync(path.join(dir, rel), "utf8")));
+			else files.set(rel, normalize(rel, fs.readFileSync(path.join(dir, rel), "utf8")));
 		}
 	};
 	walk("");
@@ -89,7 +123,8 @@ function readCommit(repo: string, commit: string): Files {
 	for (const full of git(repo, "ls-tree", "-r", "--name-only", commit, "--", UPSTREAM_SKILL)
 		.split("\n")
 		.filter(Boolean)) {
-		files.set(full.slice(UPSTREAM_SKILL.length + 1), lf(git(repo, "show", `${commit}:${full}`)));
+		const rel = full.slice(UPSTREAM_SKILL.length + 1);
+		files.set(rel, normalize(rel, git(repo, "show", `${commit}:${full}`)));
 	}
 	return files;
 }

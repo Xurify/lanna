@@ -40,7 +40,7 @@ export function StretchDialog({
 	}, [onClose]);
 	return (
 		<div
-			className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-6"
+			className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 lanna-fade sm:items-center sm:p-6"
 			onMouseDown={(e) => e.target === e.currentTarget && onClose()}
 			data-testid="watch-stretch-dialog"
 		>
@@ -49,7 +49,7 @@ export function StretchDialog({
 				role="dialog"
 				aria-modal="true"
 				aria-label="Pick a stretch of this video"
-				className="q-card max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-b-none sm:rounded-b-[var(--radius-lg)]"
+				className="q-card lanna-sheet-in max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-b-none sm:rounded-b-[var(--radius-lg)]"
 			>
 				<FragmentsPanel
 					plain

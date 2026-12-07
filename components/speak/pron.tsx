@@ -130,7 +130,7 @@ export function PronWorkOn({ report, className }: { report: PronReport | undefin
 											{chip}
 											<ChevronDownIcon
 												className={cn("size-3.5 text-ink-3 transition-transform", isExpanded && "rotate-180")}
-												strokeWidth={1.8}
+												strokeWidth={1.6}
 												aria-hidden="true"
 											/>
 										</button>
@@ -204,7 +204,7 @@ export function PronWorkOn({ report, className }: { report: PronReport | undefin
 								aria-label={`Play ${w.word}`}
 								className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
 							>
-								<Volume2Icon className="size-3.5" />
+								<Volume2Icon className="size-3.5" strokeWidth={1.6} />
 							</button>
 						</li>
 					))}

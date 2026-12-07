@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { planSkillSync, recordCommit } from "../scripts/sync-slovak-skill.ts";
+import { compactTables, planSkillSync, recordCommit } from "../scripts/sync-slovak-skill.ts";
 
 const files = (o: Record<string, string>) => new Map(Object.entries(o));
 
@@ -48,5 +48,21 @@ describe("planning a skill sync", () => {
 			"Copied from slovak.wiki at commit `9abc123` (2026-11-02). Change it there first.",
 		);
 		assert.equal(recordCommit("no line here", "9abc123", "2026-11-02"), null);
+	});
+});
+
+describe("compacting Markdown tables", () => {
+	it("trims padded cells and shortens delimiter rows, keeping alignment", () => {
+		const padded = ["| Case   | Form    |", "| :----- | ------: |", "| N      | pekný   |"].join("\n");
+		assert.equal(compactTables(padded), ["| Case | Form |", "| :--- | ---: |", "| N | pekný |"].join("\n"));
+	});
+
+	it("keeps an escaped pipe inside a cell", () => {
+		assert.equal(compactTables(String.raw`|  a \| b  |  c |`), String.raw`| a \| b | c |`);
+	});
+
+	it("leaves tables inside a code fence and ordinary lines alone", () => {
+		const text = ["```", "|  a  |  b  |", "```", "Not | a table"].join("\n");
+		assert.equal(compactTables(text), text);
 	});
 });

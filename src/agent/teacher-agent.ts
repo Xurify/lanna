@@ -10,6 +10,8 @@ import { filterToggleableTools, type EnabledTools } from "../core/pending.ts";
 import { toLlmMessages } from "../core/model-context.ts";
 import { closesChatReply, REPLY_FIRST, turnHasReplyText } from "../core/chat-answers.ts";
 import { activeProfile } from "../../config.ts";
+import { OWN_REPLY_NOTE } from "../core/slovak-check.ts";
+import { newMessageId, type LannaMarkerMessage } from "../core/chat-messages.ts";
 
 /**
  * The tutor agent: the Ask chat. Rebuilt per request from the stored record
@@ -103,14 +105,17 @@ export interface AgentBuildOptions {
 	chatId?: string;
 	/** A model-only note appended to the learner's typed text (the chat's checker evidence). */
 	noteLearnerText?: (text: string) => string | null;
+	/** The checker on the tutor's own reply before a pose or grade commits it; null when it is clean. */
+	checkReply?: (reply: string, learnerText: string) => string | null;
 	appContent?: string;
 }
 
-function makeTurnStopper() {
+function makeTurnStopper(sentBack: ReadonlySet<string>) {
 	return (context: {
 		message: { content: Array<{ type: string; id?: string; name?: string; text?: string }> };
 		toolResults: Array<{ toolCallId: string; isError?: boolean }>;
 	}): boolean => {
+		if (context.toolResults.some((r) => sentBack.has(r.toolCallId))) return false;
 		if (closesChatReply(context.message.content)) {
 			const failed = context.toolResults
 				.filter((r) => r.isError)
@@ -126,7 +131,8 @@ function makeTurnStopper() {
 function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[]) {
 	const engine = opts.engine;
 	if (!engine) throw new Error("no configured model for the chat agent — set your model slots (settings → models)");
-	const stopper = makeTurnStopper();
+	const sentBack = new Set<string>();
+	const stopper = makeTurnStopper(sentBack);
 	// The learner profile (onboarding, 2026-10-28): what the app knows —
 	// goal, pace, first language, placement, the lesson ledger — joins
 	// the composition as a trailing block, read fresh per build so a
@@ -157,12 +163,23 @@ function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[])
 		// exits BEFORE the steering poll — the parked-marker stranding our
 		// Wave C registerLiveAgent-before-runPiTurn design depends on.
 		// undefined preserves normal scheduling (the old boolean false).
-		finishTurn: (turn) => (stopper(turn) ? { action: "end" } : undefined),
-		beforeToolCall: async ({ toolCall, assistantMessage, context }) =>
-			(toolCall.name === "pose" || toolCall.name === "grade") &&
-			!turnHasReplyText([...context.messages, assistantMessage])
-				? { block: true, reason: REPLY_FIRST }
-				: undefined,
+		finishTurn: (turn) => {
+			if (stopper(turn)) return { action: "end" };
+			if (!opts.checkReply || turn.message.content.some((c) => c.type === "toolCall")) return undefined;
+			const slip = ownSlipOf(turn.context.messages, opts.checkReply);
+			if (slip) agent.followUp(ownReplyMarker(slip));
+			return undefined;
+		},
+		beforeToolCall: async ({ toolCall, assistantMessage, context }) => {
+			if (toolCall.name !== "pose" && toolCall.name !== "grade") return undefined;
+			const turn =
+				context.messages.at(-1) === assistantMessage ? context.messages : [...context.messages, assistantMessage];
+			if (!turnHasReplyText(turn)) return { block: true, reason: REPLY_FIRST };
+			const slip = opts.checkReply ? ownSlipOf(turn, opts.checkReply) : null;
+			if (!slip) return undefined;
+			sentBack.add(toolCall.id);
+			return { block: true, reason: slip };
+		},
 		// Wave C (2026-09-26, owner correction same day): markers handed to a
 		// live run drain from pi's STEERING queue — the lesson loop is one
 		// continuous teach→quiz→teach run, so delivery must inject at turn
@@ -192,15 +209,56 @@ function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[])
 	return agent;
 }
 
+/** A plain reply has nothing to hold back, so its slip goes to the tutor as a hidden note after it. */
+function ownReplyMarker(slip: string): LannaMarkerMessage {
+	return {
+		id: newMessageId(),
+		role: "custom",
+		customType: "own-reply-check",
+		content: slip,
+		display: false,
+		details: null,
+		timestamp: Date.now(),
+	};
+}
+
+function textOf(content: unknown): string {
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	return content
+		.flatMap((part) => (part?.type === "text" && typeof part.text === "string" ? [part.text] : []))
+		.join("\n");
+}
+
+/** One check per learner message: a reply sent back once is not checked again. */
+export function ownSlipOf(
+	messages: ReadonlyArray<{ role: string; content?: unknown }>,
+	check: (reply: string, learnerText: string) => string | null,
+): string | null {
+	const reply: string[] = [];
+	for (let i = messages.length - 1; i >= 0; i--) {
+		const message = messages[i]!;
+		if (message.role === "user") return check(reply.reverse().join("\n"), textOf(message.content));
+		if (
+			(message.role === "toolResult" || message.role === "custom") &&
+			textOf(message.content).includes(OWN_REPLY_NOTE)
+		)
+			return null;
+		if (message.role === "assistant") reply.push(textOf(message.content));
+	}
+	return null;
+}
+
 export function withLearnerNotes(messages: Message[], note: (text: string) => string | null): Message[] {
 	return messages.map((message) => {
 		if (message.role !== "user") return message;
 		if (typeof message.content === "string") {
+			if (message.content.startsWith(OWN_REPLY_NOTE)) return message;
 			const extra = note(message.content);
 			return extra ? { ...message, content: `${message.content}\n\n${extra}` } : message;
 		}
 		const text = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
-		const extra = text ? note(text) : null;
+		const extra = text && !text.startsWith(OWN_REPLY_NOTE) ? note(text) : null;
 		return extra ? { ...message, content: [...message.content, { type: "text" as const, text: extra }] } : message;
 	});
 }

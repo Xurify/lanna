@@ -8,6 +8,7 @@ import { MenuShell } from "@/components/menu-shell";
 import { DeleteSessionDialog } from "@/components/delete-session-dialog";
 import { DeleteSessionsDialog } from "@/components/delete-sessions-dialog";
 import {
+	AlarmClockIcon,
 	ArchiveIcon,
 	ArchiveRestoreIcon,
 	BellIcon,
@@ -50,13 +51,14 @@ import { Button } from "@/components/ui/button";
 import { CapLabel } from "@/components/ui/cap-label";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { fuzzyScore, timeAgo } from "@/src/core";
+import { fuzzyScore, nextAlarmOccurrence, timeAgo } from "@/src/core";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 import type { ChatListItem } from "@/src/core";
 import { kbdEventForAction } from "@/src/core";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { NotificationsDialog } from "@/components/notifications/notifications-dialog";
 import { useNotificationLog } from "@/components/notifications/notification-store";
+import { getCachedAlarmSettings, subscribeAlarmSettings } from "@/components/alarm/alarm-bus";
 import { stopSpeaking } from "@/components/speech";
 export { timeAgo };
 
@@ -136,6 +138,11 @@ declare global {
 			notifications?: {
 				notify: (payload: { id: string; title: string; body: string }) => Promise<boolean>;
 				onOpen?: (cb: (id: string) => void) => () => void;
+			};
+			alarm?: {
+				ring: (payload: { title: string; body: string }) => Promise<boolean>;
+				stop: () => Promise<boolean>;
+				keepAwake: (mode: "off" | "app" | "display") => Promise<boolean>;
 			};
 			/** Watch → picks: YouTube signed in through the app's own session (electron/youtube.cjs). */
 			youtube?: {
@@ -975,7 +982,7 @@ function SessionsSidebar() {
 
 	return (
 		<>
-			{drawer && <div className="fixed inset-0 z-40 bg-black/50" onClick={closeDrawer} aria-hidden="true" />}
+			{drawer && <div className="lanna-fade fixed inset-0 z-40 bg-black/50" onClick={closeDrawer} aria-hidden="true" />}
 			<aside
 				data-sidebar=""
 				style={{ "--sw": `${width}px` } as React.CSSProperties}
@@ -1374,6 +1381,7 @@ function SessionsSidebar() {
 					{agentsRunning && <ActivitySection />}
 
 					<div className="border-t border-border/50 px-3 py-2">
+						<AlarmSidebarRow active={pathname === "/alarm"} onNavigate={closeDrawer} />
 						<button
 							type="button"
 							onClick={() => setNotificationsOpen(true)}
@@ -1512,6 +1520,43 @@ function SessionsSidebar() {
 				{open && <SidebarResizer width={width} setWidth={setWidth} />}
 			</aside>
 		</>
+	);
+}
+
+function AlarmSidebarRow({ active, onNavigate }: { active: boolean; onNavigate: () => void }) {
+	const [nextTime, setNextTime] = useState<string | null>(() => {
+		const cached = getCachedAlarmSettings();
+		return cached ? (nextAlarmOccurrence(cached.alarms, new Date())?.alarm.time ?? null) : null;
+	});
+
+	useEffect(() => {
+		const sync = () => {
+			const cached = getCachedAlarmSettings();
+			setNextTime(cached ? (nextAlarmOccurrence(cached.alarms, new Date())?.alarm.time ?? null) : null);
+		};
+		sync();
+		return subscribeAlarmSettings(sync);
+	}, []);
+
+	return (
+		<Link
+			href="/alarm"
+			onClick={onNavigate}
+			data-testid="alarm-entry"
+			aria-current={active ? "page" : undefined}
+			className={cn(
+				"flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold transition-colors hover:bg-accent hover:text-foreground",
+				active ? "bg-accent text-foreground" : "text-muted-foreground",
+			)}
+		>
+			<AlarmClockIcon className="size-[18px]" />
+			<CapLabel>Wake-up alarm</CapLabel>
+			{nextTime && (
+				<CapLabel className="ml-auto text-xs tabular-nums text-teal" data-testid="alarm-next-badge">
+					{nextTime}
+				</CapLabel>
+			)}
+		</Link>
 	);
 }
 

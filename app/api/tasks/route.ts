@@ -6,12 +6,11 @@
  * A running task is left alone (stop it with /api/activity/abort). The list
  * itself rides GET /api/activity.
  */
-import { BODY_LIMITS, bodyTooLarge, clearFinishedTasks, dismissTask, removeTask } from "@/src/server";
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { clearFinishedTasks, dismissTask, removeTask } from "@/src/server/tasks";
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { action?: unknown; id?: unknown } | null;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as { action?: unknown; id?: unknown } | null;
 	if (body?.action === "clear") return Response.json({ ok: true, removed: clearFinishedTasks() });
 	if (
 		(body?.action !== "dismiss" && body?.action !== "remove") ||
@@ -26,4 +25,4 @@ export async function POST(req: Request) {
 	return (body.action === "dismiss" ? dismissTask(body.id) : removeTask(body.id))
 		? Response.json({ ok: true })
 		: Response.json({ message: "no finished task with that id" }, { status: 404 });
-}
+});

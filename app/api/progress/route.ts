@@ -3,30 +3,24 @@
  * level, today's XP against the daily goal, the streak and week strip,
  * every unit's level on the skill path, and the review deck's counts.
  * PUT /api/progress {goal: {level?, minutesPerDay?, daysPerWeek?, purposes?, purposeNote?,
- * languages?, languageLevels?, explainIn?, prior?, onboarded?}} — the goal and profile
+ * languages?, languageLevels?, explainIn?, translateInto?, prior?, onboarded?}} — the goal and profile
  * the setup wizard writes (src/core/onboarding.ts); the daily plan, the
  * projection and the tutor's profile block follow.
  * POST /api/progress {activity: "talk"|"story"|"tutor", unit?} — a tutor
  * session started from the Today page, for the day's speaking task.
  */
 
-import { BODY_LIMITS, bodyTooLarge, progressSummary, recordActivity, setGoal } from "@/src/server";
+import { apiRoute, readJsonBody, tzOf } from "@/src/server/api-route";
+import { progressSummary, recordActivity, setGoal } from "@/src/server/lesson";
 
 export const dynamic = "force-dynamic";
 
-function tzOf(req: Request): number | undefined {
-	const tz = Number(new URL(req.url).searchParams.get("tz"));
-	return Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined;
-}
-
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	return Response.json(progressSummary(tzOf(req)));
-}
+});
 
-export async function PUT(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { goal?: Record<string, unknown> } | null;
+export const PUT = apiRoute(async function PUT(req: Request) {
+	const body = (await readJsonBody(req)) as { goal?: Record<string, unknown> } | null;
 	if (body?.goal && typeof body.goal === "object") {
 		const g = body.goal;
 		const level = typeof g.level === "string" ? (g.level as "A1" | "A2" | "B1" | "B2" | "C1") : undefined;
@@ -52,6 +46,7 @@ export async function PUT(req: Request) {
 								) as never)
 							: undefined,
 					explainIn: (typeof g.explainIn === "string" ? [g.explainIn] : strs(g.explainIn)) as never,
+					translateInto: typeof g.translateInto === "string" ? (g.translateInto as never) : undefined,
 					prior: typeof g.prior === "string" ? (g.prior as never) : undefined,
 					showParallels: typeof g.showParallels === "boolean" ? g.showParallels : undefined,
 					onboarded: g.onboarded === true,
@@ -61,14 +56,12 @@ export async function PUT(req: Request) {
 		);
 	}
 	return Response.json({ message: "goal must be an object" }, { status: 400 });
-}
+});
 
 const ACTIVITIES = new Set(["talk", "story", "tutor"]);
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { activity?: unknown; unit?: unknown } | null;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as { activity?: unknown; unit?: unknown } | null;
 	if (!body || !ACTIVITIES.has(body.activity as string))
 		return Response.json({ message: "activity must be talk, story or tutor" }, { status: 400 });
 	return Response.json(
@@ -78,4 +71,4 @@ export async function POST(req: Request) {
 			tzOf(req),
 		),
 	);
-}
+});

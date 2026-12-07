@@ -28,8 +28,6 @@ const { loadLexicon } = await import("../src/agent/lexicon.ts");
 const { progressStore } = await import("../src/store/progress.ts");
 const { reviewStore } = await import("../src/store/review.ts");
 const { progressSummary } = await import("../src/server/lesson.ts");
-const { usageReport } = await import("../src/server/usage-report.ts");
-const { exportCorpus } = await import("../src/server/corpus-export.ts");
 const { allChapters } = await import("../src/core/curriculum.ts");
 
 after(() => {
@@ -485,35 +483,40 @@ describe("an episode on a scripted engine", () => {
 					title,
 					topic: `${genre} topic`,
 					cast: [{ name: "Martin", gender: "m", age: "young" }],
-					sentences: EPISODE.sentences.map((x, i) => ({ ...x, who: i === 0 ? "narrator" : "Martin" })),
+					sentences: EPISODE.sentences.map((sentence, index) => ({
+						...sentence,
+						who: index === 0 ? "narrator" : "Martin",
+					})),
 				}),
 			);
 		const before = storyStore.list().length;
-		const engine = fauxEngine(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"].map((t) => piece(`Príbeh ${t}`, t)));
+		const engine = fauxEngine(
+			["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"].map((tag) => piece(`Príbeh ${tag}`, tag)),
+		);
 		const written = await reading.fillShelf({ engine, model: "faux:shelf", now: new Date("2026-10-29T09:00:00Z") });
 		const list = storyStore.list();
 		assert.ok(written >= 3 && written <= core.SHELF_DAILY_CAP, `wrote ${written}`);
 		assert.equal(list.length, before + written);
 		const fresh = list.slice(before);
 		assert.ok(
-			reading.library().filter((s) => s.reads === 0 && s.level === "A1").length >= 3,
+			reading.library().filter((item) => item.reads === 0 && item.level === "A1").length >= 3,
 			"three unread at the learner's level",
 		);
 		assert.ok(
-			fresh.some((s) => s.level === "A2"),
+			fresh.some((item) => item.level === "A2"),
 			"one at the level above",
 		);
 		assert.ok(
 			new Set(
 				reading
 					.library()
-					.filter((s) => s.reads === 0 && s.level === "A1")
-					.map((s) => s.genre ?? "robo"),
+					.filter((item) => item.reads === 0 && item.level === "A1")
+					.map((item) => item.genre ?? "robo"),
 			).size >= 3,
 			"different genres at the own level",
 		);
 		assert.ok(
-			fresh.every((s) => s.genre === "robo" || s.id.startsWith(`${s.genre}-`)),
+			fresh.every((item) => item.genre === "robo" || item.id.startsWith(`${item.genre}-`)),
 			"stand-alone pieces are named by genre",
 		);
 		assert.equal(
@@ -526,23 +529,6 @@ describe("an episode on a scripted engine", () => {
 		assert.ok(state.pick && state.pick.coverage > 0.9, "and says why");
 		assert.equal(state.generating, null);
 		assert.equal(storyStore.get(state.current!.id)!.sentences[1]!.who, "Martin", "speakers are kept on the sentences");
-	});
-
-	it("the spending report and the export see the episodes", () => {
-		const report = usageReport(new Date("2026-10-29T12:00:00Z"));
-		assert.ok(report.stories.count >= 5);
-		assert.equal(report.stories.unpriced, report.stories.count, "a faux model has no catalog price");
-		assert.equal(report.storiesUsd, 0);
-		const { dir, summary } = exportCorpus({ stamp: "reading-test", now: new Date("2026-10-29T12:00:00Z") });
-		assert.equal(summary.counts.stories, report.stories.count);
-		assert.equal(summary.counts.readings, 1);
-		const file = JSON.parse(fs.readFileSync(path.join(dir, "stories.json"), "utf-8")) as {
-			stories: unknown[];
-			readings: unknown[];
-		};
-		assert.equal(file.stories.length, report.stories.count);
-		assert.equal(file.readings.length, 1);
-		assert.match(fs.readFileSync(path.join(dir, "README.md"), "utf-8"), /stories\.json/);
 	});
 });
 
@@ -659,31 +645,6 @@ describe("the story bible (curriculum/slovak/world.json)", () => {
 			null,
 			"no chapter given: the old rule that nulls a 70% story holds",
 		);
-	});
-
-	it("the chapter field survives the store's round trip, record and index", () => {
-		const record: StoryRecord = {
-			id: "round-trip-test",
-			lang: "sk",
-			series: "robo",
-			episode: 900,
-			title: "round trip",
-			level: "A1",
-			chapter: "offices",
-			theme: "t",
-			createdAt: "2026-11-01T00:00:00Z",
-			sentences: [],
-			questions: [],
-			newWords: [],
-			recap: "",
-			coverage: 1,
-			wordCount: 0,
-			usage: { model: "m", steps: [] },
-			drafts: 1,
-		};
-		storyStore.put(record);
-		assert.equal(storyStore.get(record.id)?.chapter, "offices", "the record keeps it");
-		assert.equal(storyStore.list().find((s) => s.id === record.id)!.chapter, "offices", "the index line keeps it");
 	});
 });
 

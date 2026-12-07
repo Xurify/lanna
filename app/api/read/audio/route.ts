@@ -5,15 +5,16 @@
  * (src/server/story-audio.ts); 409 while a batch runs or with no key.
  */
 
-import { revoiceStories, startStoryAudio, StoryAudioError, storyAudioStatus } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { revoiceStories, startStoryAudio, StoryAudioError, storyAudioStatus } from "@/src/server/story-audio";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export const GET = apiRoute(function GET() {
 	return Response.json(storyAudioStatus());
-}
+});
 
-export async function POST() {
+export const POST = apiRoute(async function POST() {
 	await revoiceStories();
 	try {
 		void startStoryAudio();
@@ -22,4 +23,4 @@ export async function POST() {
 		throw err;
 	}
 	return Response.json(storyAudioStatus(), { status: 202 });
-}
+});

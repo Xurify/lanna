@@ -7,24 +7,22 @@
  *   activeMs?, tz?} — a practiced section: XP, reps and minutes for the day,
  *   missed words to Review, missed lines back in Listen.
  */
-
+import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
+import { findSections, keptSections, recordSection } from "@/src/server/watch-sections";
 import { isVideoId, type GapResult } from "@/src/core";
-import { BODY_LIMITS, bodyTooLarge, findSections, keptSections, recordSection } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
 const VERDICTS = new Set(["exact", "accents", "wrong"]);
 
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const id = new URL(req.url).searchParams.get("id");
 	if (!id || !isVideoId(id)) return Response.json({ message: "id is required" }, { status: 400 });
 	return Response.json({ sections: keptSections(id) });
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		action?: unknown;
 		videoId?: unknown;
 		force?: unknown;
@@ -39,7 +37,7 @@ export async function POST(req: Request) {
 		try {
 			return Response.json({ sections: await findSections(body.videoId, { force: body.force === true }) });
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
+			const message = publicErrorMessage(err);
 			return Response.json(
 				{ message },
 				{
@@ -74,12 +72,12 @@ export async function POST(req: Request) {
 					section: Number(body.section),
 					results,
 					activeMs: typeof body.activeMs === "number" && Number.isFinite(body.activeMs) ? body.activeMs : undefined,
-					tz: Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined,
+					tz: tzOffset(tz),
 				}),
 			);
 		} catch (err) {
-			return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 400 });
+			return Response.json({ message: publicErrorMessage(err) }, { status: 400 });
 		}
 	}
 	return Response.json({ message: "action must be find or finish" }, { status: 400 });
-}
+});

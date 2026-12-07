@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckIcon, LoaderCircleIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CapLabel } from "@/components/ui/cap-label";
 import { PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { useActiveLanguage } from "@/components/speech";
@@ -105,6 +106,16 @@ export function LadderStage({
 	const startedAt = useRef(Date.now());
 	const itemAt = useRef(Date.now());
 	const finished = useRef(false);
+	const advanceTimerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		return () => {
+			if (advanceTimerRef.current !== null) {
+				window.clearTimeout(advanceTimerRef.current);
+				advanceTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	useEffect(() => {
 		inputRef.current?.focus();
@@ -112,6 +123,10 @@ export function LadderStage({
 	}, [item]);
 
 	const advance = useCallback(() => {
+		if (advanceTimerRef.current !== null) {
+			window.clearTimeout(advanceTimerRef.current);
+			advanceTimerRef.current = null;
+		}
 		if (!result) return;
 		if (result.next) {
 			setItem(result.next);
@@ -128,22 +143,26 @@ export function LadderStage({
 		const verdict = compareAnswer(item.answer, given, tag);
 		setChecking(true);
 		try {
-			const out = await post<AnswerOut>("/api/placement/answer", {
+			const output = await post<AnswerOut>("/api/placement/answer", {
 				id: start.id,
 				itemId: item.id,
 				given,
 				verdict,
 				ms: Date.now() - itemAt.current,
 			});
-			setProgress(out.progress);
-			const r = { given, verdict: out.verdict, judged: out.judged, next: out.item };
-			setResult(r);
-			// A hit moves on by itself; a miss waits so the right form is seen.
-			if (out.verdict !== "wrong") {
-				window.setTimeout(
+			setProgress(output.progress);
+			const nextResult = { given, verdict: output.verdict, judged: output.judged, next: output.item };
+			setResult(nextResult);
+			const hasTutorNote = Boolean(output.judged?.accepted && output.judged.note?.trim());
+			if (output.verdict !== "wrong" && !hasTutorNote) {
+				if (advanceTimerRef.current !== null) {
+					window.clearTimeout(advanceTimerRef.current);
+				}
+				advanceTimerRef.current = window.setTimeout(
 					() => {
-						if (r.next) {
-							setItem(r.next);
+						advanceTimerRef.current = null;
+						if (nextResult.next) {
+							setItem(nextResult.next);
 							setGiven("");
 							setResult(null);
 						} else if (!finished.current) {
@@ -151,28 +170,31 @@ export function LadderStage({
 							onDone(Date.now() - startedAt.current);
 						}
 					},
-					out.judged?.accepted ? 1400 : 650,
+					output.judged?.accepted ? 1400 : 650,
 				);
 			}
-		} catch (err) {
-			onError(err instanceof Error ? err.message : "Couldn't check that answer. Try again.");
+		} catch (error) {
+			onError(error instanceof Error ? error.message : "Couldn't check that answer. Try again.");
 		} finally {
 			setChecking(false);
 		}
 	};
 
-	// Enter after a miss continues.
+	const manualAdvance = Boolean(
+		result && (result.verdict === "wrong" || (result.judged?.accepted && result.judged.note?.trim())),
+	);
+
 	useEffect(() => {
-		if (!result || result.verdict !== "wrong") return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Enter") {
-				e.preventDefault();
+		if (!manualAdvance) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Enter") {
+				event.preventDefault();
 				advance();
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [result, advance]);
+	}, [manualAdvance, advance]);
 
 	const ink = result
 		? result.verdict === "wrong"
@@ -277,16 +299,23 @@ export function LadderStage({
 			</form>
 
 			{result && result.judged?.accepted && (
-				<p
-					className="lanna-rise mt-6 font-prose text-base text-muted-foreground"
+				<div
+					className="lanna-rise mt-6 flex flex-wrap items-center justify-between gap-3"
 					role="status"
 					aria-live="polite"
 					data-testid="placement-accepted"
 				>
-					Also right: the dictionary had <b lang={lessonLanguage()}>{item.answer}</b>, and the tutor accepts{" "}
-					<b lang={lessonLanguage()}>{result.given}</b>
-					{result.judged.note ? ` (${result.judged.note})` : ""}.
-				</p>
+					<p className="font-prose text-base text-muted-foreground">
+						Also right: the dictionary had <b lang={lessonLanguage()}>{item.answer}</b>, and the tutor accepts{" "}
+						<b lang={lessonLanguage()}>{result.given}</b>
+						{result.judged.note ? ` (${result.judged.note})` : ""}.
+					</p>
+					{result.judged.note?.trim() && (
+						<button type="button" onClick={advance} className={PRIMARY} data-testid="placement-continue">
+							Continue
+						</button>
+					)}
+				</div>
 			)}
 			{result && result.verdict === "wrong" && (
 				<div
@@ -365,6 +394,7 @@ export function EdgeStage({
 	const [turn, setTurn] = useState<ProbeOut | null>(null);
 	const [answer, setAnswer] = useState("");
 	const [busy, setBusy] = useState(true);
+	const [loadFailed, setLoadFailed] = useState(false);
 	const [log, setLog] = useState<Array<{ say: string; verdict?: ProbeVerdict }>>([]);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const opened = useRef(false);
@@ -372,15 +402,18 @@ export function EdgeStage({
 	const step = useCallback(
 		async (body: { answer?: string }) => {
 			setBusy(true);
+			setLoadFailed(false);
 			try {
-				const out = await post<ProbeOut>("/api/placement/probe", { id, ...body });
-				setTurn(out);
-				if (out.reply.say || out.reply.verdict)
-					setLog((l) => [...l, { say: out.reply.say, verdict: out.reply.verdict }]);
+				const output = await post<ProbeOut>("/api/placement/probe", { id, ...body });
+				setTurn(output);
+				if (output.reply.say || output.reply.verdict) {
+					setLog((entries) => [...entries, { say: output.reply.say, verdict: output.reply.verdict }]);
+				}
 				setAnswer("");
-				if (out.done) onDone(out.reply.done ?? out.reply.say, out.verdicts, !!out.skipped);
-			} catch (err) {
-				onError(err instanceof Error ? err.message : "The tutor could not answer.");
+				if (output.done) onDone(output.reply.done ?? output.reply.say, output.verdicts, !!output.skipped);
+			} catch (error) {
+				setLoadFailed(true);
+				onError(error instanceof Error ? error.message : "The tutor could not answer.");
 			} finally {
 				setBusy(false);
 			}
@@ -446,8 +479,29 @@ export function EdgeStage({
 
 			{busy && !ask && (
 				<p className="mt-8 flex items-center gap-2 font-prose text-lg text-muted-foreground" role="status">
-					<LoaderCircleIcon className="size-5 animate-spin" /> The tutor is reading your answers…
+					<LoaderCircleIcon className="size-5 animate-spin" />
+					<CapLabel>The tutor is reading your answers…</CapLabel>
 				</p>
+			)}
+
+			{!busy && !ask && !turn?.done && (
+				<div
+					className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-miss/40 bg-miss-soft px-4 py-3"
+					role="alert"
+					data-testid="edge-recovery"
+				>
+					<p className="font-prose text-base text-foreground">
+						{loadFailed ? "The tutor could not answer right now." : "No question was returned."}
+					</p>
+					<div className="flex flex-wrap gap-2">
+						<button type="button" onClick={() => void step({})} className={PRIMARY} data-testid="edge-retry">
+							Try again
+						</button>
+						<button type="button" onClick={() => void skip()} className={SECONDARY} data-testid="edge-skip">
+							Skip to word check
+						</button>
+					</div>
+				</div>
 			)}
 
 			{ask && !turn?.done && (
@@ -512,20 +566,28 @@ export function WordsStage({
 	const [items, setItems] = useState<VocabItem[] | null>(null);
 	const [yes, setYes] = useState<Set<string>>(new Set());
 	const [busy, setBusy] = useState(false);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [attempt, setAttempt] = useState(0);
 
 	useEffect(() => {
-		let gone = false;
+		let cancelled = false;
+		setLoadError(null);
 		fetch(`/api/placement/words?id=${encodeURIComponent(id)}`)
-			.then(async (r) => {
-				if (!r.ok) throw new Error(String(r.status));
-				const d = (await r.json()) as { items: VocabItem[] };
-				if (!gone) setItems(d.items);
+			.then(async (response) => {
+				if (!response.ok) throw new Error(String(response.status));
+				const data = (await response.json()) as { items: VocabItem[] };
+				if (!cancelled) setItems(data.items);
 			})
-			.catch(() => onError("Couldn't build the word check."));
+			.catch(() => {
+				if (cancelled) return;
+				const message = "Couldn't build the word check.";
+				setLoadError(message);
+				onError(message);
+			});
 		return () => {
-			gone = true;
+			cancelled = true;
 		};
-	}, [id, onError]);
+	}, [id, onError, attempt]);
 
 	const toggle = (wid: string) =>
 		setYes((s) => {
@@ -567,9 +629,26 @@ export function WordsStage({
 			<p className="mt-2 font-prose text-base text-muted-foreground">
 				Be honest: some of these are not real words at all, and ticking them lowers the estimate. Two minutes.
 			</p>
-			{!items ? (
+			{loadError ? (
+				<div
+					className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-miss/40 bg-miss-soft px-4 py-3"
+					role="alert"
+					data-testid="words-error"
+				>
+					<p className="font-prose text-base text-foreground">{loadError}</p>
+					<button
+						type="button"
+						onClick={() => setAttempt((current) => current + 1)}
+						className={SECONDARY}
+						data-testid="words-retry"
+					>
+						Try again
+					</button>
+				</div>
+			) : !items ? (
 				<p className="mt-8 flex items-center gap-2 font-prose text-lg text-muted-foreground" role="status">
-					<LoaderCircleIcon className="size-5 animate-spin" /> Picking words…
+					<LoaderCircleIcon className="size-5 animate-spin" />
+					<CapLabel>Picking words…</CapLabel>
 				</p>
 			) : (
 				<ul className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4" aria-label="Words">

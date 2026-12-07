@@ -291,6 +291,7 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 					void start(1);
 				} else if (event.key === "Escape") router.push("/speak");
 			} else if (phase === "talking") {
+				if (onFocusedControl(event)) return;
 				if (event.key === " " || event.key === "Enter") {
 					event.preventDefault();
 					void finish();
@@ -392,7 +393,7 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 							>
 								{listening && (
 									<span
-										className="absolute inset-0 rounded-full bg-miss/40"
+										className="absolute inset-0 rounded-full bg-miss/40 motion-reduce:hidden"
 										style={{ transform: `scale(${1 + level * 0.6})` }}
 										aria-hidden="true"
 									/>

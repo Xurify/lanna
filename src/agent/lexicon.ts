@@ -129,8 +129,27 @@ export function slovakLookup(profile: string = activeProfile()): SlovakLookup | 
 	let lookup: SlovakLookup | null = null;
 	if (lexicon) {
 		const curated = new Set<string>();
-		for (const e of lexicon.entries)
-			for (const ex of e.examples) if (ex.src === "curated" && !ex.rejected) curated.add(sentenceKey(exampleText(ex)));
+		const allValidForms = new Set<string>();
+		for (const entry of lexicon.entries) {
+			allValidForms.add(entryLemma(entry).toLocaleLowerCase("sk"));
+			for (const form of entry.forms ?? []) allValidForms.add(form.toLocaleLowerCase("sk"));
+			for (const example of entry.examples) {
+				if (example.src === "curated" && !example.rejected) curated.add(sentenceKey(exampleText(example)));
+			}
+		}
+		const hrdinaFixes = new Map<string, string>();
+		for (const entry of lexicon.entries) {
+			if (entry.pos !== "noun" || entry.gender !== "masculine-animate") continue;
+			const lemma = entryLemma(entry).toLocaleLowerCase("sk");
+			if (!lemma.endsWith("a")) continue;
+			const stem = lemma.slice(0, -1);
+			const rightForm = `${stem}om`;
+			const wrongForm = `${stem}ou`;
+			const hasRightForm = (entry.forms ?? []).some((form) => form.toLocaleLowerCase("sk") === rightForm);
+			if (hasRightForm && !allValidForms.has(wrongForm)) {
+				hrdinaFixes.set(wrongForm, rightForm);
+			}
+		}
 		lookup = {
 			genders: (form) => [
 				...new Set(
@@ -140,6 +159,7 @@ export function slovakLookup(profile: string = activeProfile()): SlovakLookup | 
 				),
 			],
 			isVerifiedExample: (text) => curated.has(sentenceKey(text)),
+			hrdinaInstrumentalFix: (form) => hrdinaFixes.get(form.toLocaleLowerCase("sk")) ?? null,
 		};
 	}
 	lookups.set(profile, lookup);

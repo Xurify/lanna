@@ -43,16 +43,13 @@ export function AddPhraseDialog({
 	});
 
 	return createPortal(
-		<div
-			className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
-			{...dismiss}
-		>
+		<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 lanna-fade" {...dismiss}>
 			<form
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="add-phrase-title"
 				data-testid="add-phrase-dialog"
-				className="flex max-h-[calc(100dvh-2rem)] w-[28rem] max-w-full flex-col overflow-y-auto rounded-xl bg-card p-6 shadow-raise-hi animate-in zoom-in-95 duration-150"
+				className="flex max-h-[calc(100dvh-2rem)] w-[28rem] max-w-full flex-col overflow-y-auto rounded-xl bg-card p-6 shadow-raise-hi lanna-dialog-in"
 				onSubmit={(e) => {
 					e.preventDefault();
 					if (empty || busy) return;

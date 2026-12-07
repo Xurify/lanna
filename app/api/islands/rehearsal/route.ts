@@ -3,14 +3,13 @@
  * rehearsed monologue: the vault chunks heard, XP, and the day's Speaking minutes.
  */
 
-import { BODY_LIMITS, bodyTooLarge, islandPage, recordRehearsal } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
+import { islandPage, recordRehearsal } from "@/src/server/islands";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		id?: unknown;
 		activeSec?: unknown;
 		transcript?: unknown;
@@ -23,7 +22,7 @@ export async function POST(req: Request) {
 	const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 8000) : "";
 	const longestPauseMs =
 		typeof body.longestPauseMs === "number" && Number.isFinite(body.longestPauseMs) ? body.longestPauseMs : undefined;
-	const tz = typeof body.tz === "number" && Math.abs(body.tz) <= 840 ? body.tz : undefined;
+	const tz = tzOffset(body.tz);
 	try {
 		const outcome = recordRehearsal({
 			id: body.id.trim(),
@@ -35,7 +34,7 @@ export async function POST(req: Request) {
 		const page = islandPage();
 		return Response.json({ ...page, used: outcome.used, xp: outcome.xp, metTarget: outcome.metTarget });
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
+		const message = publicErrorMessage(err);
 		return Response.json({ message }, { status: 400 });
 	}
-}
+});

@@ -20,6 +20,7 @@ import { fillStyle } from "@/components/ui/fill";
 import { KBD } from "@/components/ui/learn-buttons";
 import { renderAhead } from "@/components/instant-navigation";
 import { readOrigin } from "@/components/origin";
+import { SoundControl } from "@/components/sound-control";
 
 export { PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
 
@@ -150,10 +151,12 @@ export function TaskRound({
 export function TaskBar({
 	href = "/",
 	onLeave,
+	right,
 	children,
 }: {
 	href?: string;
 	onLeave?: () => void;
+	right?: React.ReactNode;
 	children?: React.ReactNode;
 }) {
 	return (
@@ -169,6 +172,10 @@ export function TaskBar({
 					</Link>
 				)}
 				{children}
+				<div className="ml-auto flex shrink-0 items-center gap-2">
+					{right}
+					<SoundControl className="-mr-1.5 flex items-center justify-center text-ink-3 transition-colors hover:bg-well hover:text-ink-2 pointer-coarse:-mr-3 pointer-coarse:p-3" />
+				</div>
 			</div>
 		</div>
 	);

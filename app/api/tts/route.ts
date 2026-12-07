@@ -4,15 +4,15 @@
  * Piper, cached on disk). 200 = audio; 204 + x-tts-fallback: browser =
  * no tier worked, speak it with window.speechSynthesis.
  */
-
+import { apiRoute, publicErrorMessage } from "@/src/server/api-route";
+import { synthesize, TTS_MAX_CHARS, ttsTiers, ttsVoice, type TtsTier } from "@/src/server/tts";
 import fs from "node:fs";
-import { synthesize, TTS_MAX_CHARS, ttsTiers, ttsVoice, type TtsTier } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
 const TIERS = new Set<TtsTier>(["elevenlabs", "edge", "piper"]);
 
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
 	if (url.searchParams.get("status") !== null) return Response.json({ tiers: ttsTiers() });
 	const text = (url.searchParams.get("text") ?? "").trim();
@@ -38,6 +38,6 @@ export async function GET(req: Request) {
 			},
 		});
 	} catch (err) {
-		return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 400 });
+		return Response.json({ message: publicErrorMessage(err) }, { status: 400 });
 	}
-}
+});

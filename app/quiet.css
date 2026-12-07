@@ -73,8 +73,8 @@
 	letter-spacing: -0.005em;
 	white-space: nowrap;
 	transition:
-		background var(--dur-fast) var(--ease-out),
-		box-shadow var(--dur-fast) var(--ease-out),
+		background-color var(--dur-fast) var(--ease-out),
+		color var(--dur-fast) var(--ease-out),
 		transform var(--dur-press) var(--ease-out),
 		scale var(--dur-fast) var(--ease-out);
 }
@@ -93,7 +93,7 @@
 		0 1px 0 rgb(255 255 255 / 0.12) inset,
 		0 1px 2px rgb(10 84 82 / 0.35);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
 	.q-btn.primary:hover:not(:disabled) {
 		background: var(--q-teal-2);
 	}
@@ -114,7 +114,7 @@
 		0 1px 2px rgb(var(--q-shadow-rgb) / 0.05);
 	padding: 0 14px 0 12px;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
 	.q-btn.sec:hover:not(:disabled) {
 		background: var(--q-well);
 	}
@@ -131,7 +131,7 @@
 .q-btn.sec.t .q-ico {
 	color: var(--q-teal);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
 	.q-btn.sec.t:hover:not(:disabled) {
 		background: var(--q-teal-wash);
 	}
@@ -140,7 +140,7 @@
 	color: var(--q-ink-3);
 	padding: 0 10px;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
 	.q-btn.ghost:hover:not(:disabled) {
 		background: var(--q-well);
 		color: var(--q-ink-2);
@@ -520,7 +520,7 @@
 	display: grid;
 	place-items: center;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
 	.q-letter:hover {
 		background: var(--q-well);
 	}
@@ -610,7 +610,7 @@
 	place-items: center;
 	color: var(--q-ink-3);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
 	.q-brand .gear:hover {
 		background: var(--q-well-2);
 	}
@@ -876,7 +876,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
 	.q-rise {
-		animation: q-rise var(--dur-slow) var(--ease-out) both;
+		animation: q-rise var(--dur-base) var(--ease-out) both;
 	}
 }
 
@@ -1222,6 +1222,14 @@
 	font-size: 13px;
 	font-weight: 500;
 	color: var(--q-ink-2);
+	transition:
+		background-color var(--dur-fast) var(--ease-out),
+		color var(--dur-fast) var(--ease-out),
+		scale var(--dur-fast) var(--ease-out);
+}
+.q-segc button:not(:disabled):active {
+	scale: 0.97;
+	transition-duration: var(--dur-press);
 }
 .q-segc button + button::before {
 	content: "";
@@ -1461,17 +1469,18 @@
 	box-shadow: 0 0 0 1px var(--q-line);
 	overflow: hidden;
 	transition:
-		transform var(--dur-fast) var(--ease-out),
-		box-shadow var(--dur-fast) var(--ease-out);
+		background-color var(--dur-fast) var(--ease-out),
+		scale var(--dur-fast) var(--ease-out);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
 	.q-cov-hit:hover {
-		transform: translateY(-3px);
+		background: var(--q-well);
 		box-shadow: 0 0 0 1px var(--q-line-2);
 	}
 }
 .q-cov-hit:active {
-	transform: scale(0.985);
+	scale: 0.985;
+	transition-duration: var(--dur-press);
 }
 .q-cov-hit:focus-visible,
 .q-cov-remove:focus-visible {
@@ -1572,7 +1581,7 @@
 	background: var(--q-card);
 	color: var(--q-ink-3);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
 	.q-cov-remove:hover {
 		color: var(--q-ink);
 	}

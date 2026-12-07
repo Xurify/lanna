@@ -35,7 +35,7 @@ export function SpeakHome({ live }: { live: LiveAvailability }) {
 						<span className="mt-2 block max-w-sm font-prose text-[15px] leading-snug text-ink-2">{lead.line}</span>
 						<span className="mt-5 inline-flex items-center gap-1.5 font-ui text-sm font-[550] text-teal-2">
 							<span className="cap-center">Pick a scene</span>
-							<ArrowRightIcon className="size-4 transition-transform group-hover:translate-x-0.5" />
+							<ArrowRightIcon className="size-4 transition-transform pointer-fine:group-hover:translate-x-0.5" />
 						</span>
 					</span>
 					<span className="order-1 mx-auto block w-full max-w-md text-ink-2 transition-colors group-hover:text-foreground @2xl:order-2">

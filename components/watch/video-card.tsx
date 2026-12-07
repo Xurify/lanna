@@ -1,8 +1,9 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { coverageBand, formatClock } from "@/src/core";
+import { coverageBand, formatClock, mediaHostName } from "@/src/core";
 import { Poster } from "@/components/watch/thumb";
+import { selectOnRightClick } from "@/components/ui/select-on-right-click";
 
 const FILL = { comfortable: "bg-teal-2", stretch: "bg-teal-2/60", hard: "bg-ink-3", "too-hard": "bg-ink-4" } as const;
 const TEXT = {
@@ -68,7 +69,7 @@ export function VideoCard({
 	const poster = (
 		<span className="relative block overflow-hidden rounded-xl">
 			<Poster id={id} watched={watched} className="rounded-xl" />
-			<span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 font-ui text-[11.5px] font-[600] tabular-nums leading-none text-white">
+			<span className="absolute bottom-2 right-2 rounded-sm bg-black/75 px-1.5 py-0.5 font-ui text-[11.5px] font-[600] tabular-nums leading-none text-white">
 				{formatClock(durationSec)}
 			</span>
 			{badge && <span className="absolute left-2 top-2">{badge}</span>}
@@ -108,7 +109,8 @@ export function VideoCard({
 						rel="noreferrer"
 						className={label}
 						lang={lang}
-						title={`${title} (opens on YouTube)`}
+						title={`${title} (opens on ${mediaHostName(id)})`}
+						onContextMenu={selectOnRightClick}
 						data-testid="watch-card-title"
 					>
 						{title}
@@ -120,6 +122,7 @@ export function VideoCard({
 						className={label}
 						lang={lang}
 						title={title}
+						onContextMenu={selectOnRightClick}
 						data-testid="watch-card-title"
 					>
 						{title}

@@ -43,7 +43,11 @@ function baseIn(extra: Record<string, string>): { base: string; pid: number } {
 	return parsed;
 }
 
-const insideRepoData = (p: string) => !path.relative(path.join(REPO_ROOT, "data"), p).startsWith("..");
+// path.relative returns an absolute path when the two sit on different Windows drives.
+const insideRepoData = (p: string) => {
+	const rel = path.relative(path.join(REPO_ROOT, "data"), p);
+	return !rel.startsWith("..") && !path.isAbsolute(rel);
+};
 
 describe("the test fence holds however the suite is launched", () => {
 	it("a bare `tsx --test` / `node --test` run (only the runner's marker, no NODE_ENV) is fenced", () => {

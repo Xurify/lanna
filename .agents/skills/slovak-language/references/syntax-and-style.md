@@ -8,7 +8,7 @@ Subject pronouns are usually omitted with finite verbs; include them for contras
 
 ## Clitic order
 
-Unstressed clitics occupy second position in a clause after its first stressed constituent, not necessarily after the first word: `Včera som mu to povedal.` `Tá kniha sa mi páči.` Typical cluster order is conditional/auxiliary, reflexive, short dative, short accusative, but use idiomatic established patterns rather than forcing an abstract sequence. Avoid clause-initial `som/si/by/sa` in ordinary declaratives. The reflexive always precedes a short dative: `Páči sa mi to.` `Zdá sa mi, že…` `Pri čítaní sa mi vynárali otázky.`, never `*mi sa`.
+Unstressed clitics occupy second position in a clause after its first stressed constituent, not necessarily after the first word: `Včera som mu to povedal.` `Tá kniha sa mi páči.` Typical cluster order is conditional/auxiliary, reflexive, short dative, short accusative, but use idiomatic established patterns rather than forcing an abstract sequence. A statement never opens with a clitic (`som, si, sme, ste, by, sa, mi, ti, ma, ho, mu…`), and clause-initial past auxiliary `som` carries no emphasis: say `Včera som ho videl.` or `Videl som ho včera.` (`Videl som to.`, `Páči sa mi to.`, `Chcel by som.`), never `*Som ho videl včera.`, `*Som to videl.`, `*Sa mi to páči.`, or `*By som chcel.`. In a subordinate clause introduced by a conjunction such as `že` or `aby`, the clitic follows the conjunction (`Viem, že som to videl.`); after a fronted clause with no conjunction, the clitic still follows the next stressed unit (`Keď prišiel, bol som doma.`, never `*Keď prišiel, som bol doma.`). Only the copula `som` (am) can open a sentence: `Som unavený.` `Som z Kanady.` The reflexive always precedes a short dative: `Páči sa mi to.` `Zdá sa mi, že…` `Pri čítaní sa mi vynárali otázky.`, never `*mi sa`.
 
 ## Negation and polarity
 
@@ -22,13 +22,13 @@ Use relative `ktorý` for a specific agreeing antecedent: `muž, ktorého pozná
 
 ## Direct and reported speech
 
-Direct speech commonly uses a colon/dash or quotation style appropriate to the document. Indirect speech often uses `že` or `či`: `Povedal, že príde.` Tense does not require automatic English-style backshift; choose time relative to the reporting context. Requests use `aby`: `Požiadal ma, aby som prišiel.`
+Direct speech commonly uses a colon/dash or quotation style appropriate to the document. Indirect speech often uses `že` or `či`: `Povedal, že príde.` A reported yes/no question takes `či` (`Opýtal sa, či prídem.`); a reported question with a question word keeps that word and adds no `či` or `že`: `Opýtala sa, kam ide.` `Nevie, kedy príde.` Tense does not require automatic English-style backshift; choose time relative to the reporting context. Requests and reported commands use `aby` with the past form: `Požiadal ma, aby som prišiel.` `„Príď o ôsmej!“ → Matka povedala synovi, aby prišiel o ôsmej.` Never the imperative after `aby`.
 
 ## Comparison, modality, and impersonal expressions
 
 Comparatives are usually `-ší/-ejší` or `viac/menej + adjective/adverb`; the comparison complement is `ako` or `než`: `starší ako ja`, `viac než päť`. Superlative takes `naj-`: `najlepší`. Express obligation/possibility with `musieť`, `môcť`, `treba`, `možno`, `dá sa`: `Treba to urobiť.` `Dá sa tam dostať vlakom.`
 
-Experiencer constructions use dative: `Je mi zima.`, `Je mi ľúto.`, `Chýba mi čas.`, `Páči sa mi to.` Body sensations often accusative: `Bolí ma hlava.`
+Experiencer constructions take the dative or the accusative, set by the verb. Dative: `Je mi zima.`, `Je mi ľúto.`, `Chýba mi čas.`, `Páči sa mi to.`, `Chutí mi.`, `Zdá sa mi.`, `Nechce sa mi.`, `Prekáža mi to.`, `Pristane ti to.` Accusative: `Bolí ma hlava.`, `Baví ma to.`, `Zaujíma ma to.`, `Teší ma.`, `Hnevá ma to.`, `Mrzí ma to.`, `Nudí ma to.`, `Svrbí ma ruka.` Never `*Baví mi to` or `*Zaujíma mi to`.
 
 ## Editing for register
 

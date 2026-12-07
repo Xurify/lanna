@@ -1,5 +1,6 @@
 import { FREESTYLE_STAGES, type FreestyleBarTarget, type FreestyleStageId } from "@/src/core";
-import { BODY_LIMITS, bodyTooLarge, completeFreestyle, freestylePlan } from "@/src/server";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
+import { completeFreestyle, freestylePlan } from "@/src/server/freestyle";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ function parseTargets(raw: unknown): FreestyleBarTarget[] {
 	return out;
 }
 
-export async function GET(request: Request) {
+export const GET = apiRoute(async function GET(request: Request) {
 	const search = new URL(request.url).searchParams;
 	const stage = parseStage(search.get("stage"));
 	const rhymeParam = search.get("rhyme");
@@ -44,13 +45,10 @@ export async function GET(request: Request) {
 	const seedParam = Number(search.get("seed"));
 	const seed = Number.isFinite(seedParam) && seedParam > 0 ? seedParam : undefined;
 	return Response.json(freestylePlan({ stage, rhymePairs, seed }));
-}
+});
 
-export async function POST(request: Request) {
-	const oversized = bodyTooLarge(request, BODY_LIMITS.json);
-	if (oversized) return oversized;
-
-	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+export const POST = apiRoute(async function POST(request: Request) {
+	const body = (await readJsonBody(request)) as Record<string, unknown> | null;
 	if (!body) {
 		return Response.json({ message: "Invalid JSON body" }, { status: 400 });
 	}
@@ -66,7 +64,7 @@ export async function POST(request: Request) {
 		typeof body.longestPauseMs === "number" && Number.isFinite(body.longestPauseMs) ? body.longestPauseMs : 0;
 	const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 5000) : "";
 	const targets = parseTargets(body.targets);
-	const tz = typeof body.tz === "number" && Math.abs(body.tz) <= 840 ? body.tz : undefined;
+	const tz = tzOffset(body.tz);
 
 	try {
 		const outcome = await completeFreestyle({
@@ -82,8 +80,8 @@ export async function POST(request: Request) {
 			tz,
 		});
 		return Response.json(outcome);
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
+	} catch (err) {
+		const message = publicErrorMessage(err);
 		return Response.json({ message }, { status: 400 });
 	}
-}
+});

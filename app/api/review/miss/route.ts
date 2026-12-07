@@ -1,8 +1,9 @@
-import { reviewMiss, reviewMissWithNote, spansOf } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { reviewMiss, reviewMissWithNote, spansOf } from "@/src/server/review";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
 	const cardId = url.searchParams.get("cardId");
 	const given = url.searchParams.get("given");
@@ -16,4 +17,4 @@ export async function GET(req: Request) {
 	if (url.searchParams.get("note") === "write")
 		return Response.json({ reason: await reviewMissWithNote(cardId, given, spans) });
 	return Response.json({ reason: reviewMiss(cardId, given, spans) });
-}
+});

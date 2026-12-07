@@ -21,15 +21,9 @@ import { cn } from "@/lib/utils";
 export function enterAction(state: {
 	busy: boolean;
 	canSend: boolean;
-	/** The between-problems pause is live: practice session, nothing
-	 *  active, no turn/compaction in flight (the caller's fold). */
 	nextProblem?: boolean;
-}): "stop" | "send" | "next" | "none" {
-	// Composer steering (owner arc 2026-10-03): while a turn runs, typed
-	// text makes Enter a STEER (the queue-and-redirect send); Enter with
-	// an empty composer stays the stop shortcut. The button itself keeps
-	// the square — Stop stays one click away at all times.
-	if (state.busy) return state.canSend ? "send" : "stop";
+}): "send" | "next" | "none" {
+	if (state.busy) return state.canSend ? "send" : "none";
 	if (state.canSend) return "send";
 	if (state.nextProblem) return "next";
 	return "none";
@@ -83,8 +77,7 @@ export function Composer({
 }) {
 	const act = () => {
 		const action = enterAction({ busy, canSend, nextProblem });
-		if (action === "stop") onStop();
-		else if (action === "send") onSend();
+		if (action === "send") onSend();
 		else if (action === "next") onNext?.();
 	};
 	return (
@@ -95,8 +88,8 @@ export function Composer({
 					? "grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 px-2 pt-2 pb-2"
 					: "flex items-end gap-1.5 p-1.5"
 			}
-			onSubmit={(e) => {
-				e.preventDefault();
+			onSubmit={(event) => {
+				event.preventDefault();
 				act();
 			}}
 		>
@@ -158,20 +151,29 @@ export function Composer({
 					Next problem
 					<ArrowRightIcon className="size-4" />
 				</button>
+			) : busy && !canSend ? (
+				<button
+					type="button"
+					onClick={onStop}
+					aria-label="Stop"
+					className={cn(
+						"flex shrink-0 items-center justify-center bg-well-2 text-foreground transition-colors hover:bg-well",
+						toolbar ? "size-9 rounded-full" : "size-10 rounded-lg",
+					)}
+				>
+					<SquareIcon className="size-4" />
+				</button>
 			) : (
 				<button
 					type="submit"
-					aria-label={busy && !canSend ? "Stop" : "Send"}
-					disabled={!busy && !canSend}
+					aria-label="Send"
+					disabled={!canSend}
 					className={cn(
-						"flex shrink-0 items-center justify-center transition-colors",
+						"flex shrink-0 items-center justify-center bg-teal text-primary-foreground transition-colors hover:bg-teal-2 disabled:opacity-40",
 						toolbar ? "size-9 rounded-full" : "size-10 rounded-lg",
-						busy && !canSend
-							? "bg-well-2 text-foreground hover:bg-well"
-							: "bg-teal text-primary-foreground hover:bg-teal-2 disabled:opacity-40",
 					)}
 				>
-					{busy && !canSend ? <SquareIcon className="size-4" /> : <CornerDownLeftIcon className="size-5" />}
+					<CornerDownLeftIcon className="size-5" />
 				</button>
 			)}
 		</form>

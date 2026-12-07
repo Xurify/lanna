@@ -26,13 +26,11 @@
  *   uploads, or what a search of the channel finds, each checked for free.
  *   Answers {videos} (CreatorVideo[]), in the channel's own order.
  */
-
-import { isChannelId, splitChannelInputs } from "@/src/core";
+import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
+import { BODY_LIMITS } from "@/src/server/body-limit";
 import {
 	addCreator,
 	addCreators,
-	BODY_LIMITS,
-	bodyTooLarge,
 	creatorVideos,
 	discoverState,
 	dismissPick,
@@ -47,22 +45,21 @@ import {
 	removeCreator,
 	saveSuggestions,
 	setKeepReady,
-} from "@/src/server";
+} from "@/src/server/discover";
+import { isChannelId, splitChannelInputs } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
 const LISTS = new Set(["history", "recommended", "subscriptions"]);
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	refreshIfStale();
 	void fillAvatars(AbortSignal.timeout(8000)).catch(() => {});
 	return Response.json(discoverState());
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.import);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute({ maxBytes: BODY_LIMITS.import }, async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		action?: unknown;
 		input?: unknown;
 		id?: unknown;
@@ -86,7 +83,7 @@ export async function POST(req: Request) {
 			void refreshDiscover();
 			return Response.json({ creator, state: discoverState() });
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
+			const message = publicErrorMessage(err);
 			return Response.json({ message }, { status: /not a YouTube channel|has no channel/.test(message) ? 400 : 502 });
 		}
 	}
@@ -138,7 +135,7 @@ export async function POST(req: Request) {
 			);
 			return Response.json({ count, state: discoverState() });
 		} catch (err) {
-			return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 422 });
+			return Response.json({ message: publicErrorMessage(err) }, { status: 422 });
 		}
 	}
 	if (body.action === "forget-youtube") {
@@ -151,7 +148,7 @@ export async function POST(req: Request) {
 			importYouTubeAccount(body.text.slice(0, 2_000_000));
 			return Response.json(discoverState());
 		} catch (err) {
-			return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 422 });
+			return Response.json({ message: publicErrorMessage(err) }, { status: 422 });
 		}
 	}
 	if (body.action === "forget-account") {
@@ -173,7 +170,7 @@ export async function POST(req: Request) {
 			});
 			return Response.json({ videos });
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
+			const message = publicErrorMessage(err);
 			return Response.json({ message }, { status: /not saved/.test(message) ? 404 : 502 });
 		}
 	}
@@ -182,4 +179,4 @@ export async function POST(req: Request) {
 		return Response.json(discoverState());
 	}
 	return Response.json({ message: "unknown action" }, { status: 400 });
-}
+});

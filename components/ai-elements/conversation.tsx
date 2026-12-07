@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ArrowDownIcon } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ComponentProps } from "react";
 import { useCallback } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
@@ -63,26 +64,40 @@ type ConversationScrollButtonProps = ComponentProps<typeof Button>;
 
 export const ConversationScrollButton = ({ className, ...props }: ConversationScrollButtonProps) => {
 	const { isAtBottom, scrollToBottom } = useStickToBottomContext();
+	const prefersReducedMotion = useReducedMotion();
 
 	const handleScrollToBottom = useCallback(() => {
 		scrollToBottom();
 	}, [scrollToBottom]);
 
 	return (
-		!isAtBottom && (
-			<Button
-				className={cn(
-					"absolute bottom-4 left-[50%] translate-x-[-50%] rounded-full dark:bg-background dark:hover:bg-muted",
-					className,
+		<div className={cn("absolute bottom-4 left-1/2 -translate-x-1/2", className)}>
+			<AnimatePresence initial={false}>
+				{!isAtBottom && (
+					<motion.div
+						key="scroll-to-bottom"
+						initial={prefersReducedMotion ? false : { opacity: 0, y: 6, scale: 0.94 }}
+						animate={{ opacity: 1, y: 0, scale: 1 }}
+						exit={
+							prefersReducedMotion
+								? { opacity: 0, pointerEvents: "none" }
+								: { opacity: 0, y: 6, scale: 0.94, pointerEvents: "none" }
+						}
+						transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+					>
+						<Button
+							className="rounded-full dark:bg-background dark:hover:bg-muted"
+							onClick={handleScrollToBottom}
+							size="icon"
+							type="button"
+							variant="outline"
+							{...props}
+						>
+							<ArrowDownIcon className="size-4" />
+						</Button>
+					</motion.div>
 				)}
-				onClick={handleScrollToBottom}
-				size="icon"
-				type="button"
-				variant="outline"
-				{...props}
-			>
-				<ArrowDownIcon className="size-4" />
-			</Button>
-		)
+			</AnimatePresence>
+		</div>
 	);
 };

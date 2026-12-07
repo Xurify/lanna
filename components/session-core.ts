@@ -109,7 +109,7 @@ export class SessionModel {
 		controller: AbortController | null = this.consumeAbort,
 		allowRecovery = true,
 	): Promise<void> {
-		if (!response.body) throw new Error("The turn stream body is empty.");
+		if (!response.body) throw new Error("The response ended unexpectedly. Try again.");
 		const reader = response.body.getReader();
 		let end: ConsumeEnd = DROPPED;
 		try {

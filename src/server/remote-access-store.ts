@@ -93,14 +93,7 @@ function isPairing(value: unknown): value is PairingRecord {
 	return Boolean(p && typeof p.salt === "string" && typeof p.codeHash === "string" && typeof p.expiresAt === "string");
 }
 
-/** The file as it stands: missing means off, unreadable means on with no devices (fail closed). */
-export function readAccess(): AccessFile {
-	let text: string;
-	try {
-		text = fs.readFileSync(FILE, "utf8");
-	} catch (err) {
-		return (err as NodeJS.ErrnoException).code === "ENOENT" ? emptyAccess() : unreadableAccess();
-	}
+function parseAccess(text: string): AccessFile {
 	try {
 		const parsed = JSON.parse(text) as Partial<AccessFile>;
 		if (typeof parsed?.enabled !== "boolean" || !Array.isArray(parsed.devices)) return unreadableAccess();
@@ -116,11 +109,44 @@ export function readAccess(): AccessFile {
 	}
 }
 
+function frozen(access: AccessFile): AccessFile {
+	access.devices.forEach((d) => Object.freeze(d));
+	Object.freeze(access.devices);
+	if (access.pairing) Object.freeze(access.pairing);
+	return Object.freeze(access);
+}
+
+/**
+ * The parsed file and the stat it was read at. The proxy reads the file on every
+ * request, so a file that has not changed is not read again. Every write renames a
+ * new file into place, so its inode changes even within one millisecond.
+ */
+let cached: { stamp: string; access: AccessFile } | null = null;
+
+/** The file as it stands: missing means off, unreadable means on with no devices (fail closed). */
+export function readAccess(): AccessFile {
+	let stamp: string;
+	let text: string;
+	try {
+		const stat = fs.statSync(FILE);
+		stamp = `${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+		if (cached?.stamp === stamp) return cached.access;
+		text = fs.readFileSync(FILE, "utf8");
+	} catch (err) {
+		cached = null;
+		return (err as NodeJS.ErrnoException).code === "ENOENT" ? emptyAccess() : unreadableAccess();
+	}
+	const access = frozen(parseAccess(text));
+	cached = { stamp, access };
+	return access;
+}
+
 function writeAccess(next: AccessFile): void {
 	fs.mkdirSync(PATHS.base, { recursive: true });
 	const tmp = `${FILE}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
 	fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
 	fs.renameSync(tmp, FILE);
+	cached = null;
 }
 
 /** One change at a time: the read, the check and the write happen as a unit. */

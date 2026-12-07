@@ -40,13 +40,13 @@ export function ImageViewer({ src, name, onClose }: { src: string | null; name: 
 						role="dialog"
 						aria-modal="true"
 						aria-label={name}
-						className="relative flex max-h-full max-w-full flex-col items-center gap-2 animate-in zoom-in-95 duration-150"
+						className="lanna-dialog-in relative flex max-h-full max-w-full flex-col items-center gap-2"
 					>
 						{/* eslint-disable-next-line @next/next/no-img-element */}
 						<img
 							src={src ?? undefined}
 							alt={name}
-							className="max-h-[calc(100dvh-6rem)] max-w-[calc(100vw-3rem)] rounded-lg object-contain shadow-raise-hi"
+							className="max-h-[calc(100dvh-6rem)] max-w-[calc(100vw-3rem)] rounded-lg object-contain shadow-raise-hi outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
 						/>
 						<figcaption className="flex max-w-full items-center gap-2 font-ui text-[13px] text-white/80">
 							<span className="truncate">{name}</span>

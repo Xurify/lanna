@@ -19,10 +19,10 @@ import {
 } from "../scripts/sandbox-run.ts";
 import { buildStoryBrief } from "../scripts/story-brief.ts";
 import { analyzeStoryGlossGaps } from "../scripts/story-gloss-gaps.ts";
-import { resolveAffectedTests } from "../scripts/test.ts";
+import { needsProcessIsolation, planTestJobs, resolveAffectedTests } from "../scripts/test.ts";
 import { isIgnoredMissingAudio, parseShotSpec, parseVerifyArgs } from "../scripts/verify-ui.mjs";
 import { parseWorktreeArgs, resolveWorktreePath } from "../scripts/worktree.ts";
-import { shortGloss } from "../src/core/lesson.ts";
+import { conciseGloss, shortGloss } from "../src/core/lesson.ts";
 import { wordCardOf } from "../src/core/word-card.ts";
 import type { ShippedStory } from "../src/server/chapter-stories.ts";
 
@@ -91,6 +91,15 @@ describe("audit-content", () => {
 		assert.equal(shortGloss("beer (verbal noun of (pit); drink"), "beer");
 		assert.equal(shortGloss("to speak (imperfective); to talk"), "to speak");
 		assert.equal(shortGloss("beer (drink); lager"), "beer (drink)");
+		assert.equal(conciseGloss("I (first-person singular subject pronoun)"), "I");
+		assert.equal(
+			conciseGloss(
+				"button (a mechanical device meant to be pressed with a finger); button (an on-screen control); drawing pin",
+			),
+			"button",
+		);
+		assert.equal(conciseGloss("deep blue; indigo; dead (sense transferred from the bluish color)"), "deep blue");
+		assert.equal(conciseGloss("to choose, to select, to pick out; to elect"), "to choose, to select, to pick out");
 
 		const card = wordCardOf(
 			{
@@ -218,6 +227,26 @@ describe("story-brief, story-gloss-gaps, and affected test resolver", () => {
 		const affected = resolveAffectedTests(["src/core/word-card.ts", "scripts/audit-content.ts"]);
 		assert.ok(affected.some((file) => file.endsWith("word-card.test.ts")));
 		assert.ok(affected.some((file) => file.endsWith("workflow-tooling.test.ts")));
+	});
+
+	it("isolates stateful config/env tests while batching pure unit tests", () => {
+		assert.equal(needsProcessIsolation('process.env.LANNA_DATA_DIR = "/tmp/x";'), true);
+		assert.equal(needsProcessIsolation('import { chatStore } from "../src/store/chats.ts";'), true);
+		assert.equal(needsProcessIsolation('import { parseSlug } from "../src/core/slug.ts";'), false);
+
+		const tempRoot = makeTempDir("lanna-test-plan-");
+		fs.mkdirSync(path.join(tempRoot, "tests"), { recursive: true });
+		fs.writeFileSync(path.join(tempRoot, "tests", "a.test.ts"), 'import { x } from "../src/core/x.ts";');
+		fs.writeFileSync(path.join(tempRoot, "tests", "b.test.ts"), 'import { y } from "../src/core/y.ts";');
+		fs.writeFileSync(path.join(tempRoot, "tests", "c.test.ts"), 'process.env.LANNA_DATA_DIR = "/tmp/c";');
+
+		const plan = planTestJobs(["tests/a.test.ts", "tests/b.test.ts", "tests/c.test.ts"], 4, tempRoot);
+		assert.equal(plan.isolatedCount, 1);
+		assert.equal(plan.batchCount, 1);
+		assert.ok(plan.jobs.some((job) => job.length === 1 && job[0] === "tests/c.test.ts"));
+		assert.ok(
+			plan.jobs.some((job) => job.length === 2 && job.includes("tests/a.test.ts") && job.includes("tests/b.test.ts")),
+		);
 	});
 });
 
