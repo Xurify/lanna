@@ -10,6 +10,7 @@ import type { RescueOpened } from "@/components/speak/rescue-panel";
 import { CapLabel } from "@/components/ui/cap-label";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { SessionReport } from "@/components/speak/session-report";
+import { SourcesNote } from "@/components/sources/sources-note";
 import { PRIMARY } from "@/components/ui/learn-buttons";
 import {
 	liveProviderLabel,
@@ -342,6 +343,8 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 				Phonic-1 or OpenAI Realtime. Both voices are generated during the call; the transcript and the report stay on
 				this computer.
 			</p>
+
+			<SourcesNote feature="speak-live" className="mt-14" />
 		</div>
 	);
 }
