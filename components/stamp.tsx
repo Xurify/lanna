@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * Stamps — turistické známky (2026-11-02; E31,
- * docs/research/gamification.md). The round wooden stamp hikers collect at
- * every Slovak peak and hut, as the app's record of outcomes: a chapter
- * done, a level climbed, a week of days, a thousand words known.
- *
- * One stamp is a flat disc in the card color with a gold rim once earned;
- * before that a dashed rim with a gold arc that fills as the count grows
- * (the goal gradient: the nearer, the harder people push). No gradients,
- * no shine: the trail design's surfaces (E30).
- */
-
 import type { ComponentType } from "react";
 import {
 	BookAIcon,
@@ -50,7 +38,6 @@ const ICON: Record<Exclude<StampKind, "balance">, ComponentType<{ className?: st
 	exams: GraduationCapIcon,
 };
 
-/** One bar per strand, for the balanced-week stamp. */
 function FourMarks({ className }: { className?: string }) {
 	return (
 		<svg viewBox="0 0 24 24" className={className} aria-hidden="true">
@@ -144,7 +131,6 @@ export function StampDisc({
 	);
 }
 
-/** A stamp with its name under it, for the book. */
 function StampTile({ state, size = "md" }: { state: StampState; size?: "sm" | "md" }) {
 	const lang = useActiveLanguage();
 	const earned = !!state.earned;
@@ -174,7 +160,6 @@ function fmt(n: number): string {
 	return Number.isInteger(n) ? n.toLocaleString("en-US") : n.toFixed(1);
 }
 
-/** The whole book: summits, chapters, then the deeds, each group counted. */
 export function StampBook({ stamps, className }: { stamps: StampState[]; className?: string }) {
 	const groups: Array<{ id: string; title: string; size: "sm" | "md"; items: StampState[] }> = [
 		{ id: "summits", title: "Summits", size: "md", items: stamps.filter((s) => s.kind === "summit") },

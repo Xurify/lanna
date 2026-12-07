@@ -1,8 +1,3 @@
-/**
- * POST /api/speak/self-talk — completes a guided self-talk session.
- * Awards XP and logs active practice time to the Speaking strand.
- */
-
 import { getSelfTalkPromptById, spokenWordsPerMinute } from "@/src/core";
 import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
 import { reviewSpokenPassage } from "@/src/server/freestyle";

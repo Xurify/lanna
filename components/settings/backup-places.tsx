@@ -1,10 +1,4 @@
 "use client";
-/**
- * The places the copy goes to, one row each (Settings → Backup): a folder on
- * this computer and/or the private bucket. Each row carries its own state and
- * its own one action, so a place that is behind never reads as the other being
- * up to date, and nothing here picks between them.
- */
 
 import { FolderIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +25,6 @@ const SIGNING_IN = "Waiting for your browser…";
 const BUCKET_OFF = "Your own private bucket, off for now: nothing is read or written there.";
 
 interface PlaceRowsProps {
-	/** The folder this computer copies to as well; null = it does not copy to a folder. */
 	folder: string | null;
 	suggestedFolder: string;
 	bucket: string;
@@ -70,7 +63,6 @@ function sizeOf(check: BackupCheck): string {
 	return `${fileCount(check.copy.files)} · ${formatBytes(check.copy.bytes)}`;
 }
 
-/** What one look at one place found, in the words the row says it in. */
 function placeState(check: BackupCheck | null, looking: string): string {
 	if (check === null) return looking;
 	if (check.error) return check.error;

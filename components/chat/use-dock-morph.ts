@@ -36,7 +36,7 @@ export function useDockMorph({ shellRef, contentRef, stateKey, expanded, measure
 		const shell = shellRef.current;
 		if (!shell) return;
 		const settled = previous.current;
-		// Animated heights read back as the in-flight value, so the height is measured only at rest.
+		// A height read during a running CSS animation returns the in-flight value, not the final one.
 		if (settled && settled.key === stateKey) {
 			if (shell.getAnimations().length === 0) {
 				settled.height = shell.getBoundingClientRect().height;

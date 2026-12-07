@@ -1,21 +1,5 @@
 "use client";
 
-/**
- * Speak (2026-10-28) — the output strand's screen. A scene
- * from what Slovak is for (src/core/speak.ts), said out loud: the tutor's
- * line arrives as audio and text (meaning on demand), the learner holds
- * the mic and says theirs (the clip is transcribed and sent as the line;
- * typing is always there too), and a slip in a case, verb or aspect
- * ending comes back as a prompt chip to repair, never a silent recast.
- * "Koniec" (or the tutor's goodbye) ends the scene with a summary: at
- * most three corrections, two phrases to keep, the slips' words into the
- * review deck.
- *
- * Full screen like a lesson. Keys: Space holds the mic (press to start,
- * press to send), Enter sends a typed line, M shows the meaning, R
- * replays the tutor, Escape leaves.
- */
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -128,26 +112,21 @@ export function SpeakPlayer({
 	const [error, setError] = useState<string | null>(null);
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
 	const [practiceMs, setPracticeMs] = useState<number | null>(null);
-	// Browser globals are read after mount so server and client agree.
+	// Browser globals are read after mount so the server render and hydration agree.
 	const [micOk, setMicOk] = useState(false);
 	useEffect(() => setMicOk(micSupported()), []);
 	const [draft, setDraft] = useState("");
 	const [sending, setSending] = useState(false);
 	const [listening, setListening] = useState(false);
-	// Press-and-hold on touch (2026-11-01): "down" while a finger holds the mic;
-	// "up" when it let go before the mic was live. A mouse or a key never sets it.
 	const holdRef = useRef<"idle" | "down" | "up">("idle");
 	const touchPressRef = useRef(false);
 	const [hearing, setHearing] = useState(false);
-	// True while the captured line is sent (the tutor answers): drives "Heard" for screen readers.
 	const [heard, setHeard] = useState(false);
 	const [level, setLevel] = useState(0);
 	const [meaning, setMeaning] = useState(false);
 	const [typing, setTyping] = useState(typed);
 	const [endingSoon, setEndingSoon] = useState(false);
 	const startedAt = useRef(Date.now());
-	// Only the scene itself is practice (not picking one or the summary
-	// after): the gaps between actions, each capped (`ms` stays the wall-clock).
 	const activeTime = useActiveTime("speak", "interactive", { start: false });
 	const recorder = useRef<Recorder | null>(null);
 	const endTimer = useRef<number | null>(null);
@@ -205,8 +184,6 @@ export function SpeakPlayer({
 
 	const resume = useCallback(
 		async (id: string) => {
-			// The unfinished scene's record comes back through "turn" only; a
-			// resume re-reads it via the state's id by starting nothing new.
 			setError(null);
 			setEndingSoon(false);
 			try {
@@ -225,7 +202,6 @@ export function SpeakPlayer({
 		[activeTime],
 	);
 
-	// ?scene=… opens the scene at once (the daily plan's link).
 	useEffect(() => {
 		if (sceneId && state && !autoStarted.current && phase === "pick" && state.canSpeak) {
 			autoStarted.current = true;
@@ -260,7 +236,6 @@ export function SpeakPlayer({
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 			setPhase("scene");
-			// The scene goes on: count it again.
 			activeTime.restart();
 		}
 	}, [session, phase, activeTime]);
@@ -271,7 +246,6 @@ export function SpeakPlayer({
 			setSending(true);
 			setDraft("");
 			setMeaning(false);
-			// The learner's line shows at once; the tutor's follows.
 			const mine: SpeakTurn = {
 				role: "learner",
 				text: text.trim(),
@@ -408,7 +382,6 @@ export function SpeakPlayer({
 		[],
 	);
 
-	// Keys.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			const inField = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
@@ -560,7 +533,6 @@ export function SpeakPlayer({
 				</div>
 			</div>
 
-			{/* The bottom bar: the mic (or the keyboard), what it hears, Koniec. */}
 			<div className={cn("border-t border-border", listening && "bg-teal-wash")}>
 				<p role="status" aria-live="polite" className="sr-only">
 					{listening ? "Listening" : heard ? "Heard" : hearing ? "Hearing you" : ""}
@@ -887,8 +859,6 @@ function EndScreen({
 	const s = outcome.session;
 	const counts = speakCounts(s.turns);
 	const sum = s.summary;
-	// Praise only a scene that earned it: a readable summary with nothing to
-	// fix and every prompt repaired. Otherwise the heading just counts lines.
 	const earned = !!sum && !sum.unreadable && sum.corrections.length === 0 && counts.repaired >= counts.prompts;
 	const praise = earned ? praiseFor(lang?.code, counts.learner) : null;
 	return (

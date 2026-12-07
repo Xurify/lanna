@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * Watch → Creators: the channels the learner saved. A list of them down the
- * side (along the top on a phone), the selected creator's videos beside it as
- * cards: their best picks, their newest uploads, or a search of the channel.
- * Every video listed was checked for free (captions and the known-word share);
- * one that cannot be offered says why instead of disappearing.
- */
-
 import { useCallback, useRef, useState } from "react";
 import { ExternalLinkIcon, LoaderCircleIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -36,7 +28,6 @@ type CreatorRow = DiscoverStateView["creators"][number];
 
 const SUGGESTIONS_SHOWN = 4;
 
-// Survives the panel closing, so coming back from a video lands on the same creator.
 let lastCreator: string | null = null;
 
 const STATUS_LINE: Record<Exclude<CreatorVideo["status"], "offered">, (name: string) => string> = {
@@ -331,7 +322,6 @@ function CreatorDetail({
 }) {
 	const [sort, setSort] = useState<"best" | "newest">("best");
 	const [query, setQuery] = useState("");
-	/** The search the rows answer: null for the picks, "" for the newest uploads. */
 	const [asked, setAsked] = useState<string | null>(null);
 	const [rows, setRows] = useState<CreatorVideo[] | null>(null);
 	const [busy, setBusy] = useState(false);

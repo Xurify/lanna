@@ -1,8 +1,3 @@
-/**
- * GET /api/words — paginated word bank with FSRS retention, filters, summary stats, or single word lookup
- * POST /api/words — adds a word to the active FSRS word bank / review deck (and optionally favorites it)
- */
-
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { addWordToBank, getWordBank, lookupSelectionAsync, type WordBankQuery } from "@/src/server/word-bank";
 

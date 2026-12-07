@@ -7,20 +7,13 @@ import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { Button } from "@/components/ui/button";
 import { belongsToLayoutAccent, type ChatListItem } from "@/src/core";
 
-/**
- * Confirms sending one chat to the trash. A 409 (a turn or background job is
- * still running) keeps the dialog open with the server's own line and a
- * Try again.
- */
 export function DeleteSessionDialog({
 	chat,
 	onClose,
 	onDeleted,
 }: {
-	/** The session up for deletion; null = closed. */
 	chat: Pick<ChatListItem, "id" | "title"> | null;
 	onClose: () => void;
-	/** Success path — the sidebar owns navigation + list patching. */
 	onDeleted: (id: string) => void;
 }) {
 	const [busy, setBusy] = useState(false);
@@ -29,7 +22,6 @@ export function DeleteSessionDialog({
 	});
 	const [failure, setFailure] = useState<{ code: string; error: string } | null>(null);
 
-	// Fresh state per session: closing resets, opening a new chat starts clean.
 	useEffect(() => {
 		if (!chat) {
 			setBusy(false);
@@ -37,7 +29,6 @@ export function DeleteSessionDialog({
 		}
 	}, [chat]);
 
-	// Esc closes (claimed — a menu/dialog Esc must not also abort a turn).
 	useEffect(() => {
 		if (!chat) return;
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -60,7 +51,6 @@ export function DeleteSessionDialog({
 			const res = await fetch(`/api/chats/${chat.id}`, { method: "DELETE" });
 			const body = (await res.json()) as { ok?: boolean; error?: string; code?: string };
 			if (!res.ok) {
-				// 409 (turn/jobs running) is retryable — keep the dialog open, show the server's line.
 				setFailure({ code: body.code ?? "error", error: body.error ?? `Delete failed (${res.status})` });
 				setBusy(false);
 				return;
@@ -85,8 +75,6 @@ export function DeleteSessionDialog({
 	);
 }
 
-/** The dialog's pure body — exported for SSR pins (the settings-dialog /
- *  node-dialog body pattern). The wrapper owns state + effects + portal. */
 function DeleteSessionBody({
 	chat,
 	busy,

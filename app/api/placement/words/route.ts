@@ -1,8 +1,3 @@
-/**
- * GET  /api/placement/words?id=…            the word check's items
- * POST /api/placement/words {id, answers}   the ticks → the estimate
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import { recordWords, wordsFor } from "@/src/server/placement";
 

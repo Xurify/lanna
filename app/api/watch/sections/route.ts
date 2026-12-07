@@ -1,12 +1,3 @@
-/**
- * Study sections for a prepared video (E62, src/server/watch-sections.ts).
- * GET ?id=<videoId> — the kept sections, or {sections: null}. No model call.
- * POST {action: "find", videoId, force?} — find them: the kept answer, or one
- *   cheap-slot request (always one with force). 503 when no model is set.
- * POST {action: "finish", videoId, section, results: [{id, verdict, assisted}],
- *   activeMs?, tz?} — a practiced section: XP, reps and minutes for the day,
- *   missed words to Review, missed lines back in Listen.
- */
 import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
 import { findSections, keptSections, recordSection } from "@/src/server/watch-sections";
 import { gapResultsFrom, isVideoId } from "@/src/core";

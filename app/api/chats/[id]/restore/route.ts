@@ -1,5 +1,3 @@
-/** Put a deleted session back in the list (deletion moves the record to
- *  chats/trash/, so a deleted session is never really gone). */
 import { apiRoute } from "@/src/server/api-route";
 import { getChat, restoreChat, trashedChat } from "@/src/server/chats";
 

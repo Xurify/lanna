@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * The log page: a day switcher over the days that have something in them,
- * and the selected day (components/log/day-log-view.tsx). Past days are read
- * only and read the same way as today.
- */
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TodayLink } from "@/components/today-link";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
@@ -31,7 +25,6 @@ const MONTH = [
 	"December",
 ];
 
-/** "Monday, November 2" for a YYYY-MM-DD key. */
 function dayTitle(day: string): string {
 	const d = new Date(`${day}T12:00:00`);
 	return `${WEEKDAY[d.getDay()]}, ${MONTH[d.getMonth()]} ${d.getDate()}`;

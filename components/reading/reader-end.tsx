@@ -28,8 +28,6 @@ import {
 import { SourcesNote } from "@/components/sources/sources-note";
 import { kindOf, type Outcome } from "./reader-shared";
 
-// ─── The end ────────────────────────────────────────────────────────────────
-
 export function End({
 	failed,
 	refused,

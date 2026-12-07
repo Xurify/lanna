@@ -1,19 +1,5 @@
 "use client";
-/**
- * The Appearance and Graph sections.
- *
- * Appearance writes PUT the whole section and hand the delta back, so the CSS
- * variables move at once. Hex inputs commit on blur or Enter. Mode (System, Day, Night)
- * is per device: it lives in the "lanna-theme" cookie (lib/theme.ts), which the server reads into the first HTML, not in the settings record.
- *
- * The reading font lists installed families: the desktop shell asks the OS
- * (window.lanna.fonts, electron/fonts-ipc.cjs; Electron's own queryLocalFonts
- * comes back empty), a browser that has window.queryLocalFonts uses that. With
- * neither, a curated list shows, with a footer saying so. Never a fabricated
- * system list.
- *
- * Graph rows dim when a parent is off; stored values persist but resolve inert.
- */
+// Electron's queryLocalFonts returns an empty list.
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDownIcon } from "lucide-react";
@@ -36,12 +22,9 @@ function applyThemeChoice(choice: ThemeChoice) {
 	applyTheme(choice);
 }
 
-/** Factory reading family. Unset means this. */
 const DEFAULT_READING_FONT = "Geist";
-/** Factory dark background. A set color must not read as the default. */
 const FACTORY_BACKGROUND = "#0f1519";
 
-/** Dev-browser fallback when queryLocalFonts is absent. Labeled as common families, never as the system list. */
 const CURATED_FALLBACK_FONTS: readonly string[] = [
 	"Arial",
 	"CMU Serif",
@@ -55,12 +38,8 @@ const CURATED_FALLBACK_FONTS: readonly string[] = [
 	"Verdana",
 ];
 
-/** window.queryLocalFonts' shape as this section consumes it (family is
- *  the only field used; the API returns one FontData per FACE — the
- *  caller dedupes). */
 type LocalFontsApi = () => Promise<Array<{ family: string }>>;
 
-/** Read lazily: SSR has no window. The desktop bridge comes first; its names are already families. */
 function localFontsApi(): LocalFontsApi | null {
 	if (typeof window === "undefined") return null;
 	const desktop = window.lanna?.fonts;
@@ -68,7 +47,6 @@ function localFontsApi(): LocalFontsApi | null {
 	return (window as unknown as { queryLocalFonts?: LocalFontsApi }).queryLocalFonts ?? null;
 }
 
-/** null or blank = the factory Geist; otherwise the trimmed family. */
 function composeFontFamily(appearance: AppearanceSettings | undefined, family: string | null): AppearanceSettings {
 	const value = family?.trim() ?? "";
 	return { ...appearance, fontFamily: value === "" ? null : value };
@@ -78,9 +56,7 @@ export function AppearanceSection({
 	appearance,
 	onSectionChange,
 }: {
-	/** The record's appearance delta (absent = factory). */
 	appearance: AppearanceSettings | undefined;
-	/** PUT the whole appearance section; the page re-applies on success. */
 	onSectionChange: (next: AppearanceSettings) => void;
 }) {
 	const { appearance: resolved } = useAppearance();
@@ -89,15 +65,12 @@ export function AppearanceSection({
 	const [mode, setMode] = useState<ThemeChoice>("system");
 	useEffect(() => setMode(readThemeChoice()), []);
 
-	// Font enumeration cache: undefined = not enumerated yet; null = unavailable (absent, rejected or empty), so the curated list shows; a list = deduped families.
-	// enumEmpty records why it fell back, for the footer.
 	const [fontMenuOpen, setFontMenuOpen] = useState(false);
 	const [localFonts, setLocalFonts] = useState<string[] | null | undefined>(undefined);
 	const [enumEmpty, setEnumEmpty] = useState(false);
 	const menuAnchorRef = useRef<HTMLSpanElement>(null);
 
-	// Enumeration runs inside the trigger click, since queryLocalFonts needs user activation.
-	// It runs once and is cached; any unavailable result falls back to the curated list.
+	// queryLocalFonts requires user activation, so enumeration runs inside the click handler.
 	const openFontMenu = () => {
 		setFontMenuOpen((open) => {
 			if (!open && localFonts === undefined) {
@@ -134,7 +107,6 @@ export function AppearanceSection({
 		onSectionChange(composeFontFamily(appearance, family));
 	};
 
-	// Any click outside the open menu, or Esc, closes it. Esc stops propagation so the dialog stays open.
 	useEffect(() => {
 		if (!fontMenuOpen) return;
 		const onPointerDown = (e: PointerEvent) => {
@@ -144,7 +116,6 @@ export function AppearanceSection({
 			if (target instanceof Element && target.closest('[role="dialog"]')) {
 				setFontMenuOpen(false);
 			}
-			// else: outside the dialog — the dialog's own close handles it.
 		};
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") {
@@ -176,7 +147,6 @@ export function AppearanceSection({
 			</SettingsRow>
 			<SettingsRow label="Reading font" hint={`Empty = ${DEFAULT_READING_FONT}`} testid="row-font">
 				<span ref={fontMenuOpen ? menuAnchorRef : undefined} className="relative flex items-center gap-2">
-					{/* Trigger styled like ai-section's MenuTrigger (unexported there). The tooltip shows on the closed button only. */}
 					{(() => {
 						const triggerButton = (
 							<button
@@ -240,13 +210,12 @@ export function AppearanceSection({
 					ariaLabel="Reading font size"
 					testid="input-prose-size"
 					onCommit={(v) => {
-						// Empty = factory default: omit the key. Absence is the unset for numbers; Number("") is 0.
 						if (v === "") {
 							onSectionChange({ ...appearance, proseFontSize: undefined });
 							return;
 						}
 						const n = Number(v);
-						if (!Number.isFinite(n)) return; // bad input: no write, factory stays
+						if (!Number.isFinite(n)) return;
 						onSectionChange({ ...appearance, proseFontSize: Math.min(24, Math.max(12, Math.round(n))) });
 					}}
 				/>
@@ -280,7 +249,6 @@ export function AppearanceSection({
 						ariaLabel="Heading weight"
 						testid="input-heading-weight"
 						onCommit={(v) => {
-							// Empty = factory default: absence is the unset representation (Number("") is 0).
 							if (v === "") {
 								onSectionChange({ ...appearance, mdRendering: { ...md, headingWeight: undefined } });
 								return;
@@ -294,7 +262,6 @@ export function AppearanceSection({
 						}}
 					/>
 				</SettingsRow>
-				{/* Emphasis inks default to the regular text color; the empty-state labels say so. */}
 				<SettingsRow label="Bold color" hint="Empty = same as text" testid="row-bold-color">
 					<CommitInput
 						value={md?.boldColor ?? ""}

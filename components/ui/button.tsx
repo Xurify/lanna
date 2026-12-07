@@ -13,12 +13,8 @@ const buttonVariants = cva(
 				default:
 					"bg-teal text-primary-foreground hover:bg-teal-2 shadow-[0_1px_0_rgb(255_255_255/0.12)_inset,0_1px_2px_rgb(10_84_82/0.35)]",
 				destructive: "bg-danger text-white hover:bg-danger-hover focus-visible:ring-destructive/30",
-				// A quiet destructive action: tinted fill, no border, so it reads as
-				// a button without shouting. The solid `destructive` is for the
-				// confirm step of a dialog.
 				"destructive-soft":
 					"bg-destructive/15 text-destructive hover:bg-destructive/25 focus-visible:ring-destructive/30",
-				// The gold call to action ("Set up your models"): tinted fill, no border.
 				"accent-soft": "bg-gold/15 text-gold hover:bg-gold/25 focus-visible:ring-gold/30",
 				outline:
 					"bg-card text-foreground shadow-[0_0_0_1px_var(--q-line-2),0_1px_2px_rgb(var(--q-shadow-rgb)/0.05)] hover:bg-well",

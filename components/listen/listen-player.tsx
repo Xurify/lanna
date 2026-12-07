@@ -1,22 +1,5 @@
 "use client";
 
-/**
- * Listen (2026-10-28) — the input task's screen. Ten real
- * sentences the learner can follow (src/core/listen.ts picks them: at most
- * one unknown word each): each is played with the text hidden, and the
- * Slovak it said is typed (dictation). Picking one of three meanings was
- * dropped on 2026-11-03: it was too easy at the owner's level and could not
- * say why a sentence was missed. Then the Slovak appears with its one
- * stretch word marked and glossed. No grammar grading. A right answer shows
- * the typing matched, not that the meaning was understood.
- *
- * Full screen like a lesson (a focus mode; Escape leaves). Keys: Space plays
- * again, Enter checks the typed sentence or continues.
- * Space types a space when the answer field has focus. Audio comes from the
- * cached library (components/speech.tsx → /api/tts), so a sentence is
- * paid for once. The research the task rests on is in src/core/listen.ts.
- */
-
 import { EmptyState } from "@/components/quiet/empty-state";
 import { CapLabel } from "@/components/ui/cap-label";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -78,24 +61,17 @@ import { keepSession, onSessionSaved, RefusedError, sendSession, type PendingSes
 
 interface Rep {
 	item: ListenItem;
-	/** The Slovak typed; empty when the learner did not catch it. */
 	given: string;
 	verdict: ListenVerdict;
-	/** The text was shown before the answer. */
 	peeked: boolean;
-	/** Sentence shown (audio starts) → answer checked. */
 	ms: number;
-	/** How long the first playback took, when it finished before the answer; the
-	 *  speed model reads it (src/server/milestones.ts). */
 	heardMs?: number;
-	/** Plays after the first (the slow play counts). */
 	replays: number;
 }
 
 interface Outcome {
 	xp: number;
 	correct: number;
-	/** Typed, with only a missing accent (half XP). */
 	almost: number;
 	total: number;
 	queued: string[];
@@ -164,8 +140,6 @@ export function ListenPlayer({
 	const [current, setCurrent] = useState<Rep | null>(null);
 	const [peeked, setPeeked] = useState(false);
 	const [draft, setDraft] = useState("");
-	// Replays of the current sentence (mirrors timing.current for the
-	// render): the text can be shown only once it has been heard twice.
 	const [replays, setReplays] = useState(0);
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
 	const [practiceMs, setPracticeMs] = useState<number | null>(null);
@@ -174,12 +148,7 @@ export function ListenPlayer({
 	const [saveRefused, setSaveRefused] = useState(false);
 	const lastSave = useRef<PendingSession | null>(null);
 	const startedAt = useRef(Date.now());
-	// Listening is mostly hearing, not clicking: the day's minutes count the
-	// time this tab is visible and focused (`ms` stays the wall-clock).
 	const activeTime = useActiveTime("listen", "passive");
-	// Per-sentence timing: when it was shown, how long the first playback
-	// took, how many times it was played again. The milestones page reads
-	// these as parsing speed, so they travel with every rep.
 	const timing = useRef<{ shownAt: number; heardMs?: number; replays: number }>({ shownAt: Date.now(), replays: 0 });
 	const finishing = useRef(false);
 	const loadSeq = useRef(0);
@@ -239,7 +208,6 @@ export function ListenPlayer({
 	const item = plan?.items[index] ?? null;
 	const total = plan?.items.length ?? 0;
 
-	// Stop any active audio when leaving the Listen page
 	useEffect(() => {
 		return () => {
 			stopSpeaking();
@@ -252,7 +220,6 @@ export function ListenPlayer({
 		if (upcoming.length > 0) prefetchSpeechQueue(upcoming, lang.code);
 	}, [plan, index, lang, outcome]);
 
-	// Each sentence plays as it arrives: the ear meets it before the eye.
 	useEffect(() => {
 		if (!item || current || outcome) return;
 		const t0 = Date.now();
@@ -282,7 +249,6 @@ export function ListenPlayer({
 			finishing.current = true;
 			setSaving(true);
 			sfx.done();
-			// A right answer with the text shown first is not counted.
 			const correct = understood(all);
 			const almost = almostCount(all);
 			const tally: Outcome = {
@@ -371,8 +337,6 @@ export function ListenPlayer({
 		});
 	}, [saveFailed, saveRefused]);
 
-	/** Grade and show one answer. The time since the text was first shown
-	 *  is the speed model's; the first playback's length is kept too. */
 	const answerWith = (given: string, verdict: ListenVerdict) => {
 		if (!item || current) return;
 		if (verdict === "exact") sfx.right(1);
@@ -390,14 +354,12 @@ export function ListenPlayer({
 		});
 	};
 
-	/** A typed sentence: the same grading the server repeats (judgeTyped). */
 	const submit = () => {
 		const given = draft.trim();
 		if (!item || current || !given) return;
 		answerWith(given, sheet ? judgeTyped(given, item.sentence, lang?.tag) : judgeTyped(given, item.sentence));
 	};
 
-	/** Nothing was caught: a miss, without typing something random to get past it. */
 	const giveUp = () => {
 		if (!item || current) return;
 		answerWith("", "wrong");
@@ -414,9 +376,6 @@ export function ListenPlayer({
 		else setIndex((i) => i + 1);
 	};
 
-	// Keys: Escape leaves, Space replays, Enter continues. While
-	// the answer field has focus, only Escape and Enter reach the page: the
-	// field needs Space for a space.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (belongsToLayoutAccent(event) || event.defaultPrevented || event.repeat) return;
@@ -964,9 +923,7 @@ function DictionaryEndScreen({
 	const words = reps
 		.flatMap((r) => r.item.stretch)
 		.filter((w, i, all) => all.findIndex((x) => x.lemma === w.lemma) === i);
-	// Missing an accent counts too: those sentences are worth hearing again.
 	const missed = reps.filter((r) => r.verdict !== "exact");
-	// The ones that went right are kept out of sight until asked for, but never lost: the sentence you got right is one you may want to see too.
 	const understood = reps.filter((r) => r.verdict === "exact");
 	return (
 		<TaskEnd

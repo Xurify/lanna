@@ -20,18 +20,6 @@ import { cn } from "@/lib/utils";
 import { ComposerActions } from "@/components/composer-actions";
 import { ChatDraft, type ChatStarterTopic } from "@/components/chat-draft";
 
-/**
- * The sessionless draft view at /chat/new (owner, 2026-09-13): "+ New
- * session" opens THIS, never a created record — a session comes to exist
- * only when the learner sends the first message, and that message becomes
- * the session's title (the exact create-then-redirect contract the home
- * composer established). Visually identical to a fresh chat: same header
- * (title + probe chip), the same empty state, the same composer blob +
- * stats dock. The draft's model control binds the strong slot (the
- * new-session default); the created session is stamped from it
- * server-side (per-session models, owner 2026-09-28).
- */
-
 const DOCK = "mx-auto w-full max-w-[46rem] px-4";
 
 function practiceIdeasFor(language?: string): readonly string[] {
@@ -105,11 +93,6 @@ async function createChatSession(text: string, fetchLike: typeof fetch): Promise
 const loadChat = () => import("@/components/chat").then((m) => m.Chat);
 const Chat = dynamic(loadChat, { ssr: false });
 
-/** The pure shell (no router) — the render-test seam: the draft view's
- *  visible surface, assembled from the same pieces a fresh chat shows. */
-/* FINISH-FIRST SEND + RUN-END FOCUS live in the shell (it owns the
- * dictation instance); the truth of the text stays in the parent, whose
- * send reads a REF mirror — see NewSession below. */
 export function DraftShell({
 	busy,
 	text,
@@ -131,11 +114,6 @@ export function DraftShell({
 }) {
 	const activeLanguage = useActiveLanguage();
 	const practiceIdeas = practiceIdeasFor(language || activeLanguage?.english);
-	// Voice dictation (STT wave, 2026-09-17): finals append at the end of the
-	// draft text (via the parent's onChange — the truth lives there); the
-	// strip lives in the stats bar's middle slot.
-	// Tab navigates INTO the composer (owner, keyboard round 2026-10-06):
-	// the only text field on this surface — the cycle's whole chain.
 	const cycleComposer = useCallback(
 		(): readonly HTMLElement[] =>
 			Array.from(document.querySelectorAll<HTMLElement>('[data-testid="composer"] textarea')),
@@ -145,15 +123,7 @@ export function DraftShell({
 	const dictation = useDictation({
 		append: (t) => onChange(joinDictation(text, t)),
 	});
-	// A LIVE dictation keeps the composer sendable ("nothing gets lost"
-	// round, owner 2026-10-01): the spoken text is deferred in the run's
-	// buffer — Enter must reach the finish-first send, not be gated out by
-	// an empty textarea. Nothing said → the send no-ops.
 	const canSend = text.trim().length > 0 || dictation.active;
-	/* FINISH DICTATION FIRST (owner, 2026-10-01): stop the run, let the
-	 * last finals land through onChange, THEN call the parent's send —
-	 * which reads its REF mirror, so the post-await timing of React's
-	 * re-render cannot eat the dictated tail. */
 	const handleSend = () => {
 		if (dictation.active) {
 			void dictation.finish().then(onSend);
@@ -161,8 +131,6 @@ export function DraftShell({
 		}
 		onSend();
 	};
-	/* Run end focuses the composer (owner, 2026-10-01): the hands are on
-	 * the keyboard from the stop — falling edge of `active` only. */
 	const composerInputRef = useRef<HTMLTextAreaElement>(null);
 	const dictationWasActiveRef = useRef(false);
 	useEffect(() => {
@@ -174,17 +142,8 @@ export function DraftShell({
 		}
 	}, [dictation.active]);
 	return (
-		/* CHROME-LESS CREATION SURFACE (owner round 11, 2026-10-05): the
-		 * drafts join home's register — no TopBar, no title (the serif title
-		 * always names a session; a draft has none). Home's proven pattern
-		 * verbatim: a drag mask first in the DOM, a floating reopen toggle
-		 * (the only pointer-events-auto spot), the empty state carrying the
-		 * orientation. The chain picker then owns the column top exactly
-		 * like the graph view's — no stacked bars. */
 		<div className="relative flex h-dvh">
-			{/* Window-drag strip — deliberately FIRST in the DOM (the mask
-			    law: no-drag subtraction resolves by DOM order, so every
-			    carved control later in the tree subtracts correctly). */}
+			{/* Electron resolves drag and no-drag regions by DOM order: later no-drag controls carve out of the drag strip. */}
 			<div className="lanna-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
 			<div className="flex min-w-0 flex-1 flex-col">
 				<div className="relative flex min-h-0 flex-1">
@@ -252,9 +211,6 @@ export function DraftShell({
 					</div>
 				</div>
 			</div>
-			{/* The floating reopen toggle — pointer-events-none except the
-			    toggle itself (home's pattern), painted AFTER the overlay's
-			    column so nothing of it blocks the canvas area. */}
 			<header className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 px-3 py-2">
 				<div className="pointer-events-auto">
 					<SidebarToggle />
@@ -286,9 +242,8 @@ export function NewSession({
 		setShownPath(pathname);
 		if (pathname === "/chat/new") setStarted(null);
 	}
-	// Next's replaceState stores this page's tree under the chat's address, so Back or Forward to it
-	// brings the draft back under /chat/<id>. A soft refresh there left the next Forward on the chat,
-	// so the page loads in full, which also gives the history entries Next's own state again.
+	// Next.js stores router state via history.replaceState, so Back or Forward to the chat URL restores this page.
+	// A soft refresh there leaves the next Forward on the chat, so the page loads in full.
 	const strandedOnChat = started === null && pathname !== "/chat/new";
 	useEffect(() => {
 		if (strandedOnChat) window.location.reload();
@@ -300,10 +255,6 @@ export function NewSession({
 			void loadChat();
 		}
 	}, [mode]);
-	/* The draft MIRROR ("nothing gets lost" round, 2026-10-01): the shell's
-	 * finish-first send calls THIS send after the dictation flush — which
-	 * landed via setState and may not have re-rendered yet. The send reads
-	 * the mirror; every write keeps it current. */
 	const textRef = useRef("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -314,18 +265,8 @@ export function NewSession({
 		if (value.trim().length > 0) preloadChat();
 	};
 
-	// First-run gate (model-slots wave, owner 2026-09-20): the send
-	// INTERCEPTS into the setup flow while unconfigured — no defaults for
-	// 33 providers, chats cannot start. The draft stays in the textarea;
-	// Save stores the slots and never sends (owner ruling 2026-10-09) —
-	// the learner sends the draft themselves.
 	const [configured, setConfigured] = useState(initialConfigured);
-	// The zero-keys truth (zero-keys wave): no provider key = the pill
-	// takes precedence over the models CTA (keys come first in the chain).
 	const zeroKeys = useZeroKeys();
-	// The strong slot's keyless truth (pre-send key guards, owner interlude
-	// 2026-09-25): keys may exist generally while the STRONG slot's pinned
-	// provider has none — the same skip-everything treatment on send.
 	const strongKeyless = useStrongKeyless();
 	const [setupOpen, setSetupOpen] = useState(false);
 
@@ -337,11 +278,6 @@ export function NewSession({
 			setSetupOpen(true);
 			return;
 		}
-		// The pre-send KEY guards (owner interlude, no-orphan-chats): guard
-		// BEFORE startDraftSession creates the record — a refused first
-		// send would otherwise leave an orphan error-shell chat in the
-		// sidebar. Same skip-everything-and-open-setup treatment; the
-		// server's 503 gate remains the belt for /chat/[id] sessions.
 		if (zeroKeys || strongKeyless) {
 			setSetupOpen(true);
 			return;

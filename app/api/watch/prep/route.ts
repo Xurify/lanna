@@ -1,14 +1,3 @@
-/**
- * Get ready for a video (E70, src/server/watch-prep.ts): the briefing a
- * learner studies before a video they cannot yet follow.
- * GET ?id=<videoId> — the kept briefing, or {prep: null}. No model call.
- * POST {action: "make", videoId, force?} — the kept briefing, or one
- *   cheap-slot request (two when the summary is written again; always
- *   fresh with force). 503 when no model is set.
- * POST {action: "finish", videoId, results: [{id, verdict, assisted}],
- *   activeMs?, tz?} — the keys typed into their lines: XP, reps and minutes
- *   for the day, missed words to Review, missed lines back in Listen.
- */
 import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
 import { keptPrep, makePrep, recordPrep } from "@/src/server/watch-prep";
 import { gapResultsFrom, isVideoId } from "@/src/core";

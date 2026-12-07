@@ -1,11 +1,3 @@
-/**
- * POST /api/pronounce — one recording in (multipart: `audio`, `reference`
- * the line expected, optional `heard` transcript), its pronunciation
- * score out (src/server/pronounce.ts: Azure Speech sound by sound, else
- * intelligibility from speech-to-text). GET /api/pronounce — the engine
- * that would answer, or null, and what to work on lately.
- */
-
 import { apiRoute, publicErrorMessage } from "@/src/server/api-route";
 import { BODY_LIMITS } from "@/src/server/body-limit";
 import { assess, pronounceEngine, pronunciationReport } from "@/src/server/pronounce";

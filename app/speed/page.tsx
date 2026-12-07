@@ -6,9 +6,6 @@ export const metadata = { title: "Speed" };
 
 export const dynamic = "force-dynamic";
 
-/** Speed: ?mode=reread times an episode already read; ?mode=fast (the
- *  default) is "say it faster" on known sentences. Built with the page,
- *  so the text is in the first HTML and never swaps after load. */
 export default async function FluencyPage({ searchParams }: { searchParams: Promise<{ mode?: string; id?: string }> }) {
 	const { mode, id } = await searchParams;
 	const reread = mode === "reread";

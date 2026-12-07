@@ -1,10 +1,6 @@
 "use client";
 
-/**
- * Setup controls: chips for a short choice, a stepper for a number. No native
- * <select>, since its popup is styled by the browser. Chips are buttons with
- * aria-pressed, and the stepper is a real number input.
- */
+// A native select's popup is drawn by the browser and cannot be styled.
 
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, MinusIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
@@ -30,7 +26,6 @@ const OFF =
 const PANEL =
 	"flex w-[22rem] max-w-[calc(100vw-3rem)] flex-col rounded-2xl border border-border bg-card p-2.5 shadow-raise-hi";
 
-/** One of a few: a row of chips, one pressed. */
 export function Chips<T extends string | number>({
 	items,
 	value,
@@ -63,7 +58,6 @@ export function Chips<T extends string | number>({
 	);
 }
 
-/** Quick-pick chips plus a free-entry stepper for values outside the quick list. − and + move by `step`. */
 export function NumberPicker({
 	value,
 	onChange,
@@ -152,11 +146,6 @@ export function NumberPicker({
 	);
 }
 
-/**
- * Languages the learner knows: the primary ones as chips, the rest in a
- * searchable "More languages" panel. A language picked in the panel joins the
- * chip row. Each chosen language gets a three-step level row (CEFR).
- */
 export function LanguagePicker({
 	value,
 	levels,
@@ -165,16 +154,13 @@ export function LanguagePicker({
 	testid = "languages",
 	collapseToChosen = false,
 }: {
-	/** Show only the chosen languages until the learner asks for the full list. */
 	collapseToChosen?: boolean;
 	value: readonly Lang[];
-	/** The language being learned (ISO 639-1): not one the learner "knows". */
 	exclude?: string;
 	levels: Readonly<Partial<Record<Lang, LangLevel>>>;
 	onChange: (langs: Lang[], levels: Partial<Record<Lang, LangLevel>>) => void;
 	testid?: string;
 }) {
-	// The panel edits a copy, so the chip row and level rows stay put until it closes.
 	const [pending, setPending] = useState<Lang[] | null>(null);
 	const [query, setQuery] = useState("");
 	const [showAll, setShowAll] = useState(false);
@@ -182,9 +168,7 @@ export function LanguagePicker({
 	const more = pending !== null;
 	const anchor = useRef<HTMLSpanElement>(null);
 	const chosen = pending ?? value;
-	// The language being learned stays in `value`, where the other languages read it, but this picker neither shows nor counts it.
 	const pickable = value.filter((l) => l !== exclude);
-	// A language has a level only once the learner presses one. Until then the tutor reads DEFAULT_LANG_LEVEL.
 	const levelsFor = (langs: readonly Lang[]) => {
 		const next: Partial<Record<Lang, LangLevel>> = {};
 		for (const l of langs) if (levels[l]) next[l] = levels[l];
@@ -210,7 +194,6 @@ export function LanguagePicker({
 				: p,
 		);
 	const setLevel = (id: Lang, level: LangLevel) => onChange([...value], { ...levels, [id]: level });
-	// The panel lines up with the More button on the side that has room: the button sits at the end of a wrapping row.
 	const open = () => {
 		const rect = anchor.current?.getBoundingClientRect();
 		setAlign(rect && rect.left + rect.width / 2 < window.innerWidth / 2 ? "left" : "right");
@@ -223,9 +206,7 @@ export function LanguagePicker({
 		setPending(null);
 		setQuery("");
 	};
-	// Close on a press outside the chip and panel, or on Escape. A backdrop element
-	// can't do this: the step's transform pins a fixed child to the form column.
-	// The panel is portaled (MenuShell), so a press inside it is matched by test id.
+	// An ancestor transform makes fixed children position against it, so a backdrop cannot cover the viewport.
 	useEffect(() => {
 		if (!more) return;
 		const onDown = (e: PointerEvent) => {
@@ -383,7 +364,7 @@ export function LanguagePicker({
 			{pickable.length > 0 && (
 				<div className="mt-4 flex flex-col gap-2" data-testid={`${testid}-levels`}>
 					{pickable.map((id) => {
-						const level = normalizeLangLevel(levels[id]); // none until pressed; a profile from before may still say "fluent"
+						const level = normalizeLangLevel(levels[id]);
 						return (
 							<div
 								key={id}
@@ -441,12 +422,6 @@ export function LanguagePicker({
 	);
 }
 
-/**
- * Up to `max` of a few, in the order pressed: the first chip wears "1",
- * the second "2". Pressing a third when full replaces the last one;
- * pressing a chosen chip drops it. Never empty: `fallback` is chosen when
- * the last one goes.
- */
 export function PickSome<T extends string>({
 	items,
 	value,
@@ -501,7 +476,6 @@ export function PickSome<T extends string>({
 	);
 }
 
-/** The explanation language: English, or any language picked above. */
 export function explainChoices(langs: readonly Lang[]): Array<{ id: Lang; title: string }> {
 	return [
 		{ id: "en" as Lang, title: "English" },

@@ -22,9 +22,7 @@ function read(): PendingSession[] {
 function write(list: PendingSession[]): void {
 	try {
 		localStorage.setItem(KEY, JSON.stringify(list));
-	} catch {
-		// storage blocked: the session can still be sent from its own screen
-	}
+	} catch {}
 }
 
 function newSessionId(): string {

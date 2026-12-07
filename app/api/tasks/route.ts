@@ -1,11 +1,3 @@
-/**
- * POST /api/tasks — the finished background tasks (server/tasks.ts):
- *   {action: "dismiss", id}  close the "ready" notice; the task stays on the Tasks page
- *   {action: "remove", id}   take it off the Tasks page
- *   {action: "clear"}        take every finished task off it
- * A running task is left alone (stop it with /api/activity/abort). The list
- * itself rides GET /api/activity.
- */
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { clearFinishedTasks, dismissTask, removeTask } from "@/src/server/tasks";
 

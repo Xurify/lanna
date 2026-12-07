@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Target languages kept off the language menu on this device, so the app can be
- * shown to someone without listing every language studied. The language being
- * studied right now always shows: every page is in it.
- */
-
 import { useSyncExternalStore } from "react";
 
 const KEY = "lanna-hidden-languages";
@@ -55,7 +49,6 @@ export function useHiddenLanguages(): readonly string[] {
 	return useSyncExternalStore(subscribe, read, () => NONE);
 }
 
-/** The languages a menu may list: hidden ones drop out, the active one never does. */
 export function shownLanguages<T extends { id: string }>(
 	profiles: readonly T[],
 	active: string,
@@ -64,7 +57,6 @@ export function shownLanguages<T extends { id: string }>(
 	return profiles.filter((p) => p.id === active || !hidden.includes(p.id));
 }
 
-/** The day across languages without the hidden ones, its totals summed again from what is left. */
 export function shownDay<
 	D extends { minutes: number; practiced: number; languages: L[] },
 	L extends { id: string; running: boolean; minutes: number; practiced: number },

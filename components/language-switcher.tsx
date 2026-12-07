@@ -520,8 +520,6 @@ export function LanguageSwitcher({
 	);
 }
 
-/** One primary destination: a trail-sign row. The one you are on is lit
- *  with a sun bar at its edge and a brighter icon, no pill. */
 const NAV_ICONS: Record<NavId, LucideIcon> = {
 	today: SunIcon,
 	ask: PenLineIcon,
@@ -570,7 +568,7 @@ function NavItem({
 			onPointerDown={(e) => {
 				wentOnMouseDown.current = e.pointerType === "mouse" && plain(e);
 				if (!wentOnMouseDown.current) return;
-				// UI Events: the click, when there is one, is dispatched right after pointerup, before a timer set in it runs. A press let go off the row has no click to clear the mark.
+				// Browsers dispatch click right after pointerup, before any timer set during pointerup runs.
 				const pressEnded = new AbortController();
 				const forget = () => {
 					pressEnded.abort();

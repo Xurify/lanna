@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * The lesson player (redesign): 12 quick reps, each answered
- * in a second or two, with instant color-and-sound feedback, a combo
- * meter, a progress bar and an end screen. Blitz mode is the same player
- * against a 60-second clock, choose-only, no feedback sheet.
- *
- * Everything here is local: the items come from /api/lesson (built from
- * the lexicon), grading is core/language.ts compareAnswer, and only the
- * finished lesson is posted back. The tutor is one click away on a miss
- * ("Why?"), never in the loop.
- */
-
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -83,7 +71,6 @@ interface SavedLesson {
 	combo: number;
 	xp: number;
 	miss: string | null;
-	/** The first answer to the rep whose cue is showing (see Rep.first). */
 	first?: FirstAnswer | null;
 	peeked?: boolean;
 	help?: HelpStep[];
@@ -92,23 +79,16 @@ interface SavedLesson {
 	from?: string;
 }
 
-/** Missed reps asked again at the end of a lesson, at most (successive
- *  relearning: a miss retrieved again before the session ends is what
- *  fixes it; docs/research/desirable-difficulties.md). */
 const RELEARN_MAX = 4;
 
-/** Kinds with no second try and no typed comeback: a word bank (the
- *  mistake is visible) and a meaning rep (input, not a form to produce). */
 const NO_RETRY = new Set<ItemKind>(["build", "meaning"]);
 
 const BLITZ_SECONDS = 60;
-/** A word-cluster unit: a small set of words, each asked in several sentences. */
 function teachesWords(unit: UnitId): boolean {
 	const info = unitInfo(unit);
 	return info.kind === "words" && info.repeat === true;
 }
 
-/** Fewer words than this make no match round and no word intro. */
 const MATCH_MIN = 3;
 
 export function LessonPlayer({
@@ -131,8 +111,6 @@ export function LessonPlayer({
 	const router = useRouter();
 	const lang = useActiveLanguage();
 	const tag = lang?.tag ?? "sk-SK";
-	// The first plan renders with the page (server-built), so the first
-	// question never swaps for another one after load.
 	const [plan, setPlan] = useState<LessonPlan | null>(initialPlan);
 	const [error, setError] = useState<string | null>(null);
 	const [askingTutor, setAskingTutor] = useState(false);
@@ -143,33 +121,23 @@ export function LessonPlayer({
 	const [combo, setCombo] = useState(0);
 	const [xp, setXp] = useState(0);
 	const [floater, setFloater] = useState<{ key: number; text: string } | null>(null);
-	// The lesson's own score, known the moment the last answer is in. The
-	// server's answer (streak, goal, unit progress) lands behind it.
 	const [score, setScore] = useState<LessonScore | null>(null);
 	const [practiceMs, setPracticeMs] = useState<number | null>(null);
 	const [recorded, setRecorded] = useState<Recorded | null>(null);
 	const [saveFailed, setSaveFailed] = useState(false);
 	const [retryingSave, setRetryingSave] = useState(false);
-	// The lesson whose save the end screen is waiting on (a new lesson clears it).
 	const pendingId = useRef<string | null>(null);
 	const [left, setLeft] = useState(BLITZ_SECONDS);
 	const [shake, setShake] = useState(0);
-	// The first wrong answer on this rep: the learner gets a hint and one
-	// more try before the answer is shown (a prompt, not a recast: classroom
-	// studies found prompts at least as good, a design choice and not proven here).
+	// A prompt rather than a recast: classroom studies found prompts at least as good.
 	const [miss, setMiss] = useState<string | null>(null);
-	// The first answer to this rep, held while the cue is showing: a miss
-	// comes back right on the second try, and the first try is what counts
-	// for the grammar atlas (src/core/first-try.ts).
 	const [firstTry, setFirstTry] = useState<FirstAnswer | null>(null);
 	const [help, setHelp] = useState<HelpStep[]>([]);
 	const peeked = help.length > 0;
-	// Whether the rep has an answer to check (drives the footer's Check).
 	const [ready, setReady] = useState(false);
 	const relearned = useRef(0);
 	const returnsAtEnd = (it: LessonItem) => !it.again && !NO_RETRY.has(it.kind) && relearned.current < RELEARN_MAX;
 	const repBox = useRef<HTMLDivElement>(null);
-	// A miss shakes the rep without remounting it (the typed text stays).
 	useEffect(() => {
 		if (shake === 0) return;
 		shakeEl(repBox.current);
@@ -177,8 +145,6 @@ export function LessonPlayer({
 	const startedAt = useRef(Date.now());
 	const shownAt = useRef(Date.now());
 	const firstLatency = useRef<number | null>(null);
-	// The day's minutes count active time, not the wall-clock `ms` (which the
-	// lesson log keeps): the gaps between answers, each capped.
 	const activeTime = useActiveTime(mode === "blitz" ? "blitz" : "lesson", "interactive");
 	const finishing = useRef(false);
 	const opensOnIntro = Boolean(
@@ -188,8 +154,6 @@ export function LessonPlayer({
 		(sketchStages(unit).length > 0 || teachesWords(unit) || unit in PATTERN_VERBS),
 	);
 	const [introUp, setIntroUp] = useState(opensOnIntro);
-	// The words a vocabulary lesson teaches: met before rep 1 on a new unit,
-	// matched after the last rep.
 	const words = useMemo(
 		() => (plan && mode === "lesson" && !focus && teachesWords(plan.unit) ? lessonWords(plan) : []),
 		[plan, mode, focus],
@@ -202,9 +166,6 @@ export function LessonPlayer({
 	const showsPattern = plan?.stage === "new" && !!plan.patterns?.length;
 	const [matching, setMatching] = useState<Rep[] | null>(null);
 
-	// A lesson survives leaving the page (the tutor chat, Today, a reload):
-	// its state is kept in this tab's sessionStorage until it is finished
-	// or left on purpose (X, Escape). Blitz is a 60 s sprint and is not kept.
 	const saveKey =
 		mode !== "lesson"
 			? null
@@ -237,9 +198,7 @@ export function LessonPlayer({
 			setHelp(saved.help ?? (saved.peeked ? ["translation"] : []));
 			relearned.current = saved.relearned;
 			startedAt.current = saved.startedAt;
-		} catch {
-			// storage blocked or stale: start fresh
-		}
+		} catch {}
 	}, [saveKey]);
 	useEffect(() => {
 		if (!saveKey || !plan || score || restoring.current) return;
@@ -260,28 +219,20 @@ export function LessonPlayer({
 		};
 		try {
 			sessionStorage.setItem(saveKey, JSON.stringify(saved));
-		} catch {
-			// storage blocked: the lesson is not kept
-		}
+		} catch {}
 	}, [saveKey, plan, index, reps, current, combo, xp, miss, firstTry, peeked, help, score]);
 	const forget = useCallback(() => {
 		if (!saveKey) return;
 		try {
 			sessionStorage.removeItem(saveKey);
-		} catch {
-			// nothing kept
-		}
+		} catch {}
 	}, [saveKey]);
-	// Leaving on purpose drops the lesson, so once anything is answered the
-	// X and Escape ask first: one stray key should not cost five answers.
 	const [leaving, setLeaving] = useState(false);
 	const leave = useCallback(() => {
 		forget();
 		router.push(leaveTarget.current);
 	}, [forget, router]);
 
-	// Only the latest request may land: a slower earlier response must
-	// never replace the plan on screen.
 	const loadSeq = useRef(0);
 	const load = useCallback(async () => {
 		const seq = ++loadSeq.current;
@@ -340,7 +291,6 @@ export function LessonPlayer({
 		}
 	}, [mode, unit, gender, focus, stageOverride, warmup, activeTime]);
 
-	// Fetch on mount only when the server could not build the plan.
 	const hadInitial = useRef(initialPlan !== null);
 	useEffect(() => {
 		if (hadInitial.current) return;
@@ -378,8 +328,6 @@ export function LessonPlayer({
 					mode,
 				),
 			);
-			// Kept in the outbox before anything waits on the network: the lesson
-			// survives a closed window, and the end screen fills in once it is recorded.
 			const entry = enqueueLesson(lang?.code ?? "sk", {
 				unit: plan.unit,
 				mode,
@@ -391,9 +339,7 @@ export function LessonPlayer({
 					verdict: r.verdict,
 					assisted: r.assisted === true,
 					...(r.latencyMs !== undefined ? { latencyMs: r.latencyMs } : {}),
-					// The answer before any cue: the server counts it as the first try.
 					...(r.first ? { first: r.first } : {}),
-					// Everything shown and answered, for the lesson log on disk.
 					detail: {
 						unit: r.item.unit,
 						lemma: r.item.lemma,
@@ -429,7 +375,6 @@ export function LessonPlayer({
 		[plan, mode, focus, lang, forget, activeTime],
 	);
 
-	// Blitz clock.
 	useEffect(() => {
 		if (mode !== "blitz" || !plan || done) return;
 		const t = window.setInterval(() => {
@@ -451,16 +396,11 @@ export function LessonPlayer({
 
 	const grade = (given: string, verdict: RepVerdict, reveal = false) => {
 		if (!item || current) return;
-		// The first answer to this rep, before any cue. A second try (after a
-		// miss) keeps the first one; a rep with a cue showing and no first
-		// answer held has none to count.
 		const first: FirstAnswer | undefined =
 			firstTry ?? (miss === null ? { given, verdict, ...(peeked ? { peeked: true } : {}) } : undefined);
 		const elapsed = Math.max(0, Date.now() - shownAt.current);
 		if (firstLatency.current === null) firstLatency.current = elapsed;
 		const latencyMs = firstLatency.current;
-		// "I don't know" (reveal) skips the cue and the second try: the answer
-		// shows at once, the rep counts as a miss and comes back at the end.
 		if (
 			mode === "lesson" &&
 			verdict === "wrong" &&
@@ -528,8 +468,6 @@ export function LessonPlayer({
 		setHelp([]);
 		setAskingTutor(false);
 		setTutorError(null);
-		// A miss comes back once at the end, typed (successive relearning:
-		// a retrieval that succeeds after a failure is what fixes the form).
 		let nextTotal = total;
 		const it = current.item;
 		if ((current.verdict === "wrong" || current.assisted) && returnsAtEnd(it)) {
@@ -570,8 +508,6 @@ export function LessonPlayer({
 		setAskingTutor(true);
 		setTutorError(null);
 		try {
-			// The same sentence asked before reopens that chat (data/profiles/
-			// <language>/lessons/why-index.json) instead of paying for a new one.
 			await startTutorChat(router, {
 				title: `Why ${current.item.answer}?`,
 				prompt: whyPrompt({
@@ -599,7 +535,6 @@ export function LessonPlayer({
 		else leave();
 	};
 
-	// Enter continues from the feedback sheet; Escape leaves.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (belongsToLayoutAccent(event)) return;
@@ -618,10 +553,7 @@ export function LessonPlayer({
 
 	useEffect(() => () => stopSpeaking(), []);
 
-	// While the leave question is up, it owns the keyboard: the rep's own
-	// keys (1–4, Backspace, Enter) must not answer behind it. Capture on
-	// window runs before every other listener; Enter still clicks the
-	// focused button because only propagation stops, not the default.
+	// A capture listener on window runs before every other listener; stopPropagation leaves a button's default Enter click intact.
 	useEffect(() => {
 		if (!leaving) return;
 		const onKey = (e: KeyboardEvent) => {
@@ -661,8 +593,6 @@ export function LessonPlayer({
 		);
 	}
 
-	// The learn-first intro: the teach step before rep 1. It owns the frame
-	// until Start practicing; leaving from here drops nothing, so no ask.
 	if (introUp && plan && (meetsWords || showsPattern || sketchStages(plan.unit).length > 0)) {
 		return (
 			<BridgesContext.Provider value={plan.bridges ?? ["et"]}>
@@ -693,7 +623,6 @@ export function LessonPlayer({
 		);
 	}
 
-	// The lesson is recorded before its closing round, so leaving it loses nothing.
 	if (matching) {
 		return (
 			<Frame strip={false}>
@@ -755,8 +684,6 @@ export function LessonPlayer({
 	return (
 		<BridgesContext.Provider value={plan.bridges ?? ["et"]}>
 			<Frame strip={false}>
-				{/* Top bar: exit · progress · combo · sound. The whole band drags the
-			    window (its buttons carve themselves out, app/globals.css). */}
 				<div className="lanna-drag lanna-wco-gutter shrink-0 select-none">
 					<div className={cn(LESSON_COLUMN, "flex h-16 items-center gap-4 pt-2")}>
 						<button
@@ -821,7 +748,6 @@ export function LessonPlayer({
 					</div>
 				</div>
 
-				{/* The rep */}
 				<div className="flex flex-1 flex-col overflow-y-auto pb-8 pt-[4vh]">
 					<div key={`${item.id}-${index}`} ref={repBox} className={cn(LESSON_COLUMN, "lanna-rise")}>
 						<RepView
@@ -855,9 +781,6 @@ export function LessonPlayer({
 					</div>
 				</div>
 
-				{/* One bar at the bottom, always in the same place: Check before the
-			    answer, the verdict and Continue after it (lessons only — blitz
-			    flashes and moves on). */}
 				{mode === "lesson" && current ? (
 					<FeedbackSheet
 						rep={current}

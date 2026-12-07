@@ -1,10 +1,3 @@
-/**
- * GET /api/outside?tz= — listening logged outside the app: the last seven
- * days' entries and the 14-day summary (src/server/outside.ts).
- * POST /api/outside?tz= {minutes, attention: "focused" | "background", what?, day?} — log one stretch.
- * DELETE /api/outside?id=&tz= — remove one.
- */
-
 import { apiRoute, readJsonBody, tzOf } from "@/src/server/api-route";
 import { logOutside, outsideState, removeOutside } from "@/src/server/outside";
 

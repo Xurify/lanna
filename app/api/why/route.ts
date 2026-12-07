@@ -1,10 +1,3 @@
-/**
- * POST /api/why {title, sentence, answer, lemma, given} — the chat that
- * explains a lesson sentence (src/server/why.ts). {id, reused}: reused
- * means an earlier chat for the same sentence was reopened and the client
- * must NOT send the prompt again.
- */
-
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { openWhy } from "@/src/server/why";
 

@@ -9,12 +9,6 @@ import { belongsToLayoutAccent, type ChatListItem } from "@/src/core";
 
 type Target = Pick<ChatListItem, "id" | "title">;
 
-/**
- * Bulk session deletion: one confirmation for a selection of chats. Each
- * chat goes to the trash, spend log included, like a single delete. Chats
- * that cannot go yet (a turn or background job is running) are reported and
- * stay selected, so Delete again retries just those.
- */
 export function DeleteSessionsDialog({
 	open,
 	chats,
@@ -22,10 +16,8 @@ export function DeleteSessionsDialog({
 	onDeleted,
 }: {
 	open: boolean;
-	/** The selected chats still on the list. */
 	chats: Target[];
 	onClose: () => void;
-	/** Called with the ids that were deleted. */
 	onDeleted: (ids: string[]) => void;
 }) {
 	const [busy, setBusy] = useState(false);

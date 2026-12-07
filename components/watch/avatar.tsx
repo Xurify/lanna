@@ -3,9 +3,6 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
-/** The channel's picture from Google's image host; the first letter shows
- *  when there is none or it does not load. The circle is the same size
- *  either way, so the row does not move when the picture arrives. */
 export function Avatar({ name, src, size = "md" }: { name: string; src?: string; size?: "xs" | "md" | "lg" }) {
 	const [failed, setFailed] = useState(false);
 	return (
@@ -18,7 +15,7 @@ export function Avatar({ name, src, size = "md" }: { name: string; src?: string;
 		>
 			{[...name.replace(/^[^\p{L}\p{N}]+/u, "")][0]?.toLocaleUpperCase() ?? "?"}
 			{src && !failed && (
-				// next/image would need Google's image host allowed in its config; the plain image needs no setup.
+				// next/image needs remote image hosts listed in next.config; a plain img does not.
 				// eslint-disable-next-line @next/next/no-img-element
 				<img
 					src={src}

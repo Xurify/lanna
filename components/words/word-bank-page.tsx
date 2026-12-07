@@ -68,7 +68,6 @@ export function WordBankPage({
 		window.history.replaceState(null, "", url);
 	};
 
-	// Word Bank state
 	const [words, setWords] = useState<WordBankItem[]>(initialWords?.items ?? []);
 	const [totalWords, setTotalWords] = useState(initialWords?.total ?? 0);
 	const [summary, setSummary] = useState<WordBankSummary | null>(initialWords?.summary ?? null);
@@ -83,7 +82,6 @@ export function WordBankPage({
 	const latestWordsRequest = useRef(0);
 	const PAGE_SIZE = WORDS_PAGE_SIZE;
 
-	// Saved Phrases state
 	const [phrases, setPhrases] = useState<SavedPhrase[]>([]);
 	const [phraseFilter, setPhraseFilter] = useState<string>("all");
 	const [phraseSearch, setPhraseSearch] = useState("");
@@ -93,7 +91,6 @@ export function WordBankPage({
 	const [confirmingPhraseId, setConfirmingPhraseId] = useState<string | null>(null);
 	const [showAddModal, setShowAddModal] = useState(false);
 
-	// Load Word Bank
 	const fetchWords = useCallback(
 		async (nextPage: number) => {
 			const request = ++latestWordsRequest.current;
@@ -125,7 +122,6 @@ export function WordBankPage({
 		[searchQuery, statusFilter, posFilter],
 	);
 
-	// Load Saved Phrases
 	const fetchPhrases = useCallback(async () => {
 		setLoadingPhrases(true);
 		setPhrasesError("");
@@ -141,7 +137,6 @@ export function WordBankPage({
 		}
 	}, []);
 
-	// Initial load and filter effect
 	useEffect(() => {
 		void fetchWords(0);
 	}, [fetchWords]);
@@ -163,7 +158,6 @@ export function WordBankPage({
 			.catch(() => {});
 	}, []);
 
-	// Toggle word favorite
 	const patchWord = (slug: string, patch: Partial<WordBankItem>) =>
 		setWords((prev) => prev.map((w) => (w.slug === slug ? { ...w, ...patch } : w)));
 	const shiftSummary = (key: "wordsFavorited" | "wordsKnown" | "wordsLearning", delta: number) =>
@@ -243,7 +237,6 @@ export function WordBankPage({
 		}
 	};
 
-	// Delete saved phrase
 	const handleDeletePhrase = async (phrase: SavedPhrase) => {
 		setConfirmingPhraseId(null);
 		setPhraseError("");
@@ -268,7 +261,6 @@ export function WordBankPage({
 		}
 	};
 
-	// Create custom phrase
 	const savePhrase = async (draft: PhraseDraft): Promise<boolean> => {
 		try {
 			const res = await fetch("/api/phrases", {
@@ -292,7 +284,6 @@ export function WordBankPage({
 		}
 	};
 
-	// Filtered phrases
 	const filteredPhrases = phrases.filter((p) => {
 		if (phraseFilter !== "all" && p.source !== phraseFilter) return false;
 		if (phraseSearch.trim()) {
@@ -396,12 +387,9 @@ export function WordBankPage({
 					/>
 				)}
 
-				{/* ──────────────── TAB 1: WORD BANK ──────────────── */}
 				{activeTab === "words" && (
 					<div className="space-y-6">
-						{/* Search & Filter Controls */}
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-							{/* Search input */}
 							<div className="relative flex-1">
 								<SearchIcon
 									aria-hidden
@@ -427,7 +415,6 @@ export function WordBankPage({
 								)}
 							</div>
 
-							{/* Part of Speech Dropdown */}
 							<ChoiceMenu
 								value={posFilter}
 								onChange={setPosFilter}
@@ -523,7 +510,6 @@ export function WordBankPage({
 								</EmptyState>
 							)}
 
-							{/* Load More Button */}
 							{words.length < totalWords && (
 								<div className="pt-4 text-center">
 									<button
@@ -540,10 +526,8 @@ export function WordBankPage({
 					</div>
 				)}
 
-				{/* ──────────────── TAB 2: SAVED PHRASES ──────────────── */}
 				{activeTab === "phrases" && (
 					<div className="space-y-6">
-						{/* Phrases Filter and Add Phrase Button */}
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 							<div className="relative flex-1">
 								<SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -563,7 +547,6 @@ export function WordBankPage({
 							</Button>
 						</div>
 
-						{/* Source Filters */}
 						<div className="flex flex-wrap items-center gap-1.5 font-ui text-xs font-semibold">
 							{[
 								{ id: "all", label: "All" },
@@ -613,7 +596,6 @@ export function WordBankPage({
 							</p>
 						)}
 
-						{/* Phrases Cards List */}
 						<div className="space-y-3">
 							{filteredPhrases.map((phrase) => (
 								<div

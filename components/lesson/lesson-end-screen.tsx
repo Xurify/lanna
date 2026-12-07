@@ -39,8 +39,6 @@ import {
 import { SourcesNote } from "@/components/sources/sources-note";
 import { type Mode, type Rep, firstTry, Mark } from "./lesson-shared";
 
-// ─── End screen ─────────────────────────────────────────────────────────────
-
 function nextLessonLabel(
 	mode: Mode,
 	focus: LessonFocus | undefined,
@@ -106,15 +104,10 @@ export function EndScreen({
 		[mode, focus, unit, stage, mastery, reps],
 	);
 	const sessionMinutes = practiceMs && practiceMs >= 60_000 ? Math.max(1, Math.round(practiceMs / 60_000)) : null;
-	// One line per sentence: a miss and its "once more" rep are the same item.
 	const missed = firstGo.filter(
 		(r, i) => firstTry(r) !== "right" && firstGo.findIndex((o) => o.item.sentence === r.item.sentence) === i,
 	);
-	// The score is the lesson's own and shows at once. What the server keeps
-	// (streak, goal, unit progress) fills its slot when it lands; each slot
-	// keeps its size until then, so nothing moves.
 	const goalMet = recorded ? recorded.summary.todayXp >= recorded.summary.dailyGoal : false;
-	// A Mix-ups lesson moves no unit, so it has no place on the path to show.
 	const here = focus ? null : (recorded?.summary.units.find((u) => u.id === unit) ?? null);
 	const pairs = new Set(reps.map((r) => r.item.pair?.id).filter(Boolean)).size;
 	const wasDone = here ? unitDone(here.lessons - 1, here.accuracy) : false;
@@ -265,7 +258,6 @@ export function EndScreen({
 					)}
 				</header>
 
-				{/* A stamp earned by this lesson is pressed onto the page (src/core/stamps.ts). */}
 				{stamps.length > 0 && <NewStamps stamps={stamps} />}
 
 				<section
@@ -555,8 +547,6 @@ function RepStrip({ reps }: { reps: Rep[] }) {
 	);
 }
 
-/** The line under the end-screen heading (the unit is named above it):
- *  lesson N of 3, or the unit is done and here is what follows. */
 function whereLine(
 	here: { title: string; lessons: number; done: boolean; accuracy: number | null },
 	next: { id: UnitId; title: string } | null,

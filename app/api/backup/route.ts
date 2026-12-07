@@ -1,13 +1,3 @@
-/**
- * GET /api/backup — the data folder against each place it is copied to
- * (server/backup.ts): what is here, the last look at each place, any upload or
- * restore running now, and the Cloudflare login or R2 token the bucket is read
- * with.
- * POST {action: "check" | "upload" | "restore" | "connect" | "disconnect" |
- * "use-folder" | "drop-folder" | "use-bucket" | "drop-bucket"} — a fresh look,
- * the job into one place, or the copies changing: a folder joining them, the
- * bucket joining or leaving them, or the way in being made and dropped.
- */
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import {
 	BackupError,

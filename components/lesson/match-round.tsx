@@ -12,11 +12,6 @@ import { belongsToLayoutAccent, pictureFor, rng, shuffle, unitInfo, type LessonW
 const TILE =
 	"lanna-press flex h-[4.5rem] w-full items-center justify-center rounded-[10px] bg-card px-3 py-2 text-center shadow-[0_0_0_1px_var(--q-line-2),0_1px_2px_rgb(var(--q-shadow-rgb)/0.05)] transition-colors";
 
-/**
- * The lesson's last round: every word it taught, matched to its picture or
- * meaning. A quick recall of the whole set after the sentence reps, ungraded:
- * the lesson's score is already in.
- */
 export function MatchRound({
 	unit,
 	words,
@@ -71,7 +66,7 @@ export function MatchRound({
 			sfx.right(matched.size + 1);
 			const now = new Set([...matched, slug]);
 			setMatched(now);
-			// The matched button is disabled now, which would drop keyboard focus to the page.
+			// Disabling a focused button drops keyboard focus to the page.
 			const next = left.find((w) => !now.has(w.slug));
 			requestAnimationFrame(() =>
 				(next ? wordButtons.current.get(next.slug) : finishButton.current)?.focus({ preventScroll: true }),

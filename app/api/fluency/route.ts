@@ -1,12 +1,3 @@
-/**
- * GET /api/fluency?mode=reread[&id=…] — an episode read before, timed,
- * with the pace to beat and one of its questions; null when nothing has
- * been read. GET /api/fluency?mode=fast — six sentences every word of
- * which is known (src/server/fluency.ts). Built locally; no model.
- * POST /api/fluency {mode: "reread", storyId, ms, questionIndex, answer, tz?}
- * POST /api/fluency {mode: "fast", reps, ms?, activeMs?, tz?} — a finished round:
- * XP, the day's fluency work, the log line.
- */
 import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
 import { fastFor, recordFast, recordReread, rereadFor } from "@/src/server/fluency";
 import { isPronScore, type FastRep } from "@/src/core";

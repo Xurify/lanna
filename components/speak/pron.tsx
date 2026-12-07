@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Pronunciation on screen (2026-10-28): the chip a spoken
- * line gets, and the "work on" block the end screens share (src/core/
- * pronounce.ts for the scores and the report).
- */
-
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import Link from "next/link";
@@ -40,7 +34,6 @@ function pronBg(overall: number): string {
 			: "bg-miss-soft text-miss";
 }
 
-/** "Clear · 92" with the weak words in the title. */
 export function PronChip({ score, big = false }: { score: PronScore; big?: boolean }) {
 	const weak = score.words.filter((w) => w.error === "omission" || w.error === "mispronunciation" || w.score < 60);
 	const title = [
@@ -66,7 +59,6 @@ export function PronChip({ score, big = false }: { score: PronScore; big?: boole
 	);
 }
 
-/** The sounds and words that keep scoring low, with articulatory diagnostics and drill links. */
 export function PronWorkOn({ report, className }: { report: PronReport | undefined; className?: string }) {
 	const lang = useActiveLanguage();
 	const [activeSound, setActiveSound] = useState<string | null>(null);

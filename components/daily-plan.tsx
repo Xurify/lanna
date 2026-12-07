@@ -6,9 +6,6 @@ import { weakSpotGroups, type LearnerGoal, type WeakSpotSummary } from "@/src/co
 
 export type Goal = LearnerGoal;
 
-/** The struggles on record, one line each: the unit (or the family two
- *  units share), where it was seen, and the tally since. Each opens the
- *  unit's lesson; the map shows the same spots in place. */
 export function WeakSpots({ weak, className = "mt-4 border-t pt-4" }: { weak: WeakSpotSummary[]; className?: string }) {
 	const groups = weakSpotGroups(weak);
 	if (!groups.length) return null;

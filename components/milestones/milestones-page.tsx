@@ -1,21 +1,5 @@
 "use client";
 
-/**
- * /milestones — "When can I…?" (2026-10-28). Xurify asked for
- * a calculator with a memory: one that knows what they know and says when
- * they will understand most of a Slovak YouTube video. The page shows,
- * for each situation, the two gaps the research separates — words
- * (coverage) and speed (parsing at the speaker's pace) — against what the
- * app has measured, and the date where both close, at the planned pace
- * and at the real one. Evidence first, like the placement screen: every
- * number says where it comes from.
- *
- * Marks follow the hours sheet: thin bars in the app's accent, the target
- * as a tick, text in text tokens. No native widgets; the add box is the
- * app's own input. The model (src/core/milestones.ts) and its sources are
- * the page's footnotes.
- */
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { TodayLink } from "@/components/today-link";
@@ -111,7 +95,6 @@ function monthOf(iso: string | null): string | null {
 	return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 }
 
-/** "now", "in 3 weeks", "Mar 2027" or "—". */
 function when(days: number | null, iso: string | null): string {
 	if (days === null) return "—";
 	if (days <= 0) return "now";
@@ -360,7 +343,6 @@ export function MilestonesPage({
 					<NextWords words={nextWords} queued={queued} onQueue={queue} onKnownChange={() => void reload()} />
 				)}
 
-				{/* The assumptions and the studies. */}
 				<section className="mt-8 border-t pt-5" data-testid="milestone-sources">
 					<button
 						type="button"
@@ -428,8 +410,6 @@ export function MilestonesPage({
 		</div>
 	);
 }
-
-// ─── What the app knows ──────────────────────────────────────────────────────
 
 function Evidence({ facts }: { facts: LearnerFacts }) {
 	const speedLine =
@@ -507,19 +487,7 @@ function Fact({ label, value, line, dim }: { label: string; value: string; line:
 	);
 }
 
-// ─── The timeline ───────────────────────────────────────────────────────────
-
-/** Every milestone as one row on a shared time axis from today: a thin
- *  line to its planned date (filled dot), a dashed tail to the real-pace
- *  date (hollow dot). One series, labels in the left column, so no two
- *  labels can collide. */
-export function Timeline({
-	items,
-	paceKnown = true,
-}: {
-	items: MilestoneEstimate[];
-	/** False until a real pace can be quoted (MIN_PACE_DAYS of study). */ paceKnown?: boolean;
-}) {
+export function Timeline({ items, paceKnown = true }: { items: MilestoneEstimate[]; paceKnown?: boolean }) {
 	const [tip, setTip] = useState<string | null>(null);
 	const dated = items.filter((m) => m.eta.daysPlanned !== null);
 	if (dated.length === 0) return null;
@@ -537,7 +505,6 @@ export function Timeline({
 	const now = new Date();
 	const ticks: Array<{ d: number; label: string }> = [];
 	for (let y = 1; y * 365.25 <= maxDays; y++) ticks.push({ d: y * 365.25, label: String(now.getFullYear() + y) });
-	// Half-years when the span is short enough to show them.
 	if (maxDays <= 800)
 		for (let h = 1; h * 182.6 <= maxDays; h += 2)
 			ticks.push({ d: h * 182.6, label: `${Math.floor(h / 2) === 0 ? "" : ""}${h * 6} mo` });
@@ -628,7 +595,6 @@ export function Timeline({
 					);
 				})}
 			</svg>
-			{/* Phones: the same rows as a list, since the SVG labels are too small below sm. */}
 			<ol
 				className="space-y-2 sm:hidden"
 				aria-label="When each milestone lands at your planned pace and at your real pace"
@@ -710,7 +676,6 @@ export function Timeline({
 					</div>
 				);
 			})()}
-			{/* The legend describes the chart only; phones read the list, which states its own pace lines. */}
 			<figcaption className="mt-1 hidden font-ui text-xs text-muted-foreground sm:block">
 				Filled dot: at your planned minutes.{" "}
 				{paceKnown
@@ -721,8 +686,6 @@ export function Timeline({
 		</figure>
 	);
 }
-
-// ─── One milestone ──────────────────────────────────────────────────────────
 
 function MilestoneCard({
 	m,
@@ -925,8 +888,6 @@ function MilestoneCard({
 	);
 }
 
-/** A scene's date, its days and where the estimate stands. Once the date has
- *  passed, the one line "How did it go?" saves through /api/milestones/dated. */
 function SceneDates({ scene, onSave }: { scene: DatedSceneView; onSave: (line: string) => Promise<string | null> }) {
 	const [line, setLine] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -1030,8 +991,6 @@ function Row({ k, v }: { k: string; v: string }) {
 	);
 }
 
-/** A thin meter: what you have against what it needs, the target at the
- *  right edge, the binding gap in the accent. */
 function Meter({
 	label,
 	have,
@@ -1079,8 +1038,6 @@ function Meter({
 		</span>
 	);
 }
-
-// ─── The next words ─────────────────────────────────────────────────────────
 
 function NextWords({
 	words,

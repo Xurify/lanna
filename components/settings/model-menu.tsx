@@ -1,13 +1,4 @@
 "use client";
-/**
- * The shared dropdown machinery for the settings menus, with the same look as
- * the chat model selector: fuzzy search, arrow-walk and Enter to pick. Each
- * mount owns only its popover shell (positioning, outside-click, Esc).
- *
- * Focus stays in the search field. Arrows walk the results (clamped, no wrap),
- * Enter picks the walked row or the first result. Keys stop propagating while
- * the menu is open.
- */
 
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon } from "lucide-react";
@@ -19,13 +10,11 @@ import { priceLabel, providerLabel } from "@/components/model-names";
 import { cn } from "@/lib/utils";
 import { ProviderIcon } from "./provider-icons.tsx";
 
-/** Hover and the keyboard highlight take bg-accent. The chosen row never takes a fill; it carries a go-colored check. */
 export function MenuOption({
 	highlighted = false,
 	className,
 	...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-	/** The keyboard highlight (the walk with the arrow keys). */
 	highlighted?: boolean;
 }) {
 	return (
@@ -41,7 +30,6 @@ export function MenuOption({
 	);
 }
 
-/** The model dropdown body: fuzzy search and a ranked list. `models === undefined` is the loading state. */
 export function ModelMenuList({
 	models,
 	effectiveId,
@@ -49,15 +37,10 @@ export function ModelMenuList({
 	onPick,
 	footer,
 }: {
-	/** The full catalog — undefined while it loads. */
 	models: ModelCatalogEntry[] | undefined;
-	/** Currently effective id (the row gets the quiet highlight). */
 	effectiveId: string | undefined;
-	/** Provider of the effective id. The federated catalog can repeat ids, so the highlight must match both. */
 	effectiveProvider?: string;
-	/** Receives the chosen entry. */
 	onPick: (entry: ModelCatalogEntry) => void;
-	/** Quiet footer note under the list (context-specific). */
 	footer?: string;
 }) {
 	const [query, setQuery] = useState("");
@@ -69,7 +52,6 @@ export function ModelMenuList({
 		searchRef.current?.focus();
 	}, []);
 
-	// Keep the arrow-walked result visible in the scrolling list.
 	useEffect(() => {
 		if (menuIdx === null) return;
 		listRef.current?.querySelector(`[data-idx="${menuIdx}"]`)?.scrollIntoView({ block: "nearest" });
@@ -89,7 +71,7 @@ export function ModelMenuList({
 				value={query}
 				onChange={(e) => {
 					setQuery(e.target.value);
-					setMenuIdx(null); // new query → the walk restarts on Enter/↓
+					setMenuIdx(null);
 				}}
 				onKeyDown={(event) => {
 					if (belongsToLayoutAccent(event.nativeEvent)) return;
@@ -162,7 +144,6 @@ export function ModelMenuList({
 	);
 }
 
-/** The thinking-level dropdown body: the levels the model supports, with a check on the effective one. */
 export function ThinkingMenuList({
 	levels,
 	effectiveLevel,
@@ -173,7 +154,6 @@ export function ThinkingMenuList({
 	levels: string[];
 	effectiveLevel: string | undefined;
 	onPick: (level: string) => void;
-	/** Shown instead of the list when there are no levels. */
 	empty?: string;
 	footer?: string;
 }) {
@@ -199,7 +179,6 @@ export function ThinkingMenuList({
 	);
 }
 
-/** The provider-picker body: the same search and arrow-walk machine over the provider table. */
 export function ProviderMenuList({
 	providers,
 	onPick,
@@ -286,41 +265,32 @@ export function ProviderMenuList({
 	);
 }
 
-/** Font row set. The DEFAULT row (null) is searchable like any family, so Enter never picks a row that is not on screen. */
 function fontMenuResults(query: string, families: string[]): Array<string | null> {
 	const scored = families
 		.map((f) => ({ f, s: fuzzyScore(query, f) }))
 		.filter((r) => r.s !== null)
 		.sort((a, b) => b.s! - a.s! || a.f.localeCompare(b.f))
 		.map((r) => r.f);
-	// The default row matches the factory family name and the word "default".
 	const defaultScore = fuzzyScore(query, "Geist", "default");
 	if (query.trim() === "" || defaultScore !== null) return [null, ...scored];
 	return scored;
 }
 
-/** The custom-family row exists only when a typed query matches no family. */
 function customFamilyFor(query: string, families: string[]): string | null {
 	const trimmed = query.trim();
 	if (trimmed === "") return null;
 	return fontMenuResults(query, families).length === 0 ? trimmed : null;
 }
 
-/** Reading-font dropdown body. One search field: when nothing matches, a "Use '<query>'" row commits the typed text as a custom family. */
 export function FontMenuList({
 	families,
 	effectiveFamily,
 	onPick,
 	footer,
 }: {
-	/** Enumerated font families (already deduped/sorted by the caller);
-	 *  undefined while the enumeration runs. */
 	families: string[] | undefined;
-	/** The stored override (null = the factory Geist). */
 	effectiveFamily: string | null;
-	/** Receives the pick: a family string, or null for the default. */
 	onPick: (family: string | null) => void;
-	/** Quiet footer note under the list. */
 	footer?: string;
 }) {
 	const [query, setQuery] = useState("");
@@ -338,7 +308,6 @@ export function FontMenuList({
 	}, [menuIdx]);
 
 	const results = fontMenuResults(query, families ?? []);
-	// The custom-family row shows only when nothing matches. Enter picks it.
 	const customFamily = customFamilyFor(query, families ?? []);
 	const walkable: Array<string | null> = customFamily !== null ? ["__custom__"] : results;
 
@@ -350,7 +319,7 @@ export function FontMenuList({
 				value={query}
 				onChange={(e) => {
 					setQuery(e.target.value);
-					setMenuIdx(null); // new query → the walk restarts on Enter/↓
+					setMenuIdx(null);
 				}}
 				onKeyDown={(event) => {
 					if (belongsToLayoutAccent(event.nativeEvent)) return;

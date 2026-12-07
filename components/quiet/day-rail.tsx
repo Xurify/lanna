@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * The rail (Quiet tool): the score and the day's plan as a checklist, beside
- * Today and beside the practice screens. Types and small helpers that both
- * Today and the rail read live here too.
- */
-
 import { useEffect, useState } from "react";
 import { QIcon, QPie } from "@/components/quiet/icon";
 import { ProgressPanel } from "@/components/quiet/charts";
@@ -41,7 +35,6 @@ export interface UnitSummary {
 	lessons: number;
 	reps: number;
 	level: number;
-	/** 0..1 toward completion. */
 	progress: number;
 	done: boolean;
 	accuracy: number | null;
@@ -101,9 +94,6 @@ export function taskLabel(t: PlanTask): string {
 	return t.via === "tutor" ? "Tutor" : TASK_LABEL[t.id];
 }
 
-/** How a task reads in the plan: the thing to do first, its kind and unit under it. The plan's
- *  titles come two ways: "Grammar: I, you, we · Prítomný čas" (kind, name, Slovak term) or a bare
- *  kind ("Review") whose line says what it is. */
 export function words(t: PlanTask): { primary: string; kind: string; rest?: string } {
 	const m = t.title.match(/^(Grammar|Words|With the tutor|Tutor|Goal|Lesson):\s*(.*?)(?:\s·\s(.+))?$/);
 	if (m) return { primary: m[2]!, kind: `${taskLabel(t)}${m[3] ? ` · ${m[3]}` : ""}`, rest: t.line };
@@ -114,9 +104,6 @@ export function words(t: PlanTask): { primary: string; kind: string; rest?: stri
 	return { primary: t.title, kind: taskLabel(t), rest: t.line };
 }
 
-/** Where each strand grows, for the week's one suggestion. */
-
-/** The progress summary every Today-family screen reads. */
 export function useDaySummary(initial: Summary | null = null) {
 	const [s, setS] = useState<Summary | null>(initial);
 	const [failed, setFailed] = useState(false);
@@ -137,12 +124,10 @@ export function useDaySummary(initial: Summary | null = null) {
 	}, [initial]);
 	return { s, failed, load };
 }
-/** The date the screens show: "Monday, November 2". */
 export function todayDate(): string {
 	return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 }
 
-/** The rail beside Today and Review: the brand, the day's date, the charts and the goal. */
 export function DayRail({ s }: { s: Summary | null }) {
 	const settings = useSettingsDialog();
 	const lang = useActiveLanguage();
@@ -196,7 +181,6 @@ export function DayRail({ s }: { s: Summary | null }) {
 	);
 }
 
-/** "B2 by about March 2040 at this pace. You average 16 of 30 min a day this week." */
 function goalLine(s: Summary): React.ReactNode {
 	const level = s.goal.level;
 	const iso = s.projection.etaPace ?? s.projection.etaPlanned;

@@ -1,14 +1,5 @@
 "use client";
 
-/**
- * The live call's browser side. One call, one engine: Phonic-1 over its
- * socket, or OpenAI's Realtime API over WebRTC. The microphone, the turns,
- * the pauses, the per-turn clips and the final report are the same for both;
- * src/speak/live-transports.ts holds what differs. The learner's own speech
- * is kept as WAV per turn and transcribed at the end through /api/stt, so the
- * report quotes what they really said, not what the voice model heard.
- */
-
 import { encodeWav, transcribeClip } from "@/components/speak/recorder";
 import { openTransport, type Transport } from "@/components/speak/live-transports";
 import { reportVoiceUsage } from "@/components/voice-usage-report";

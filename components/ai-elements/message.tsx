@@ -44,16 +44,7 @@ export const MessageContent = ({ children, className, ...props }: MessageContent
 
 type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
-// remark-breaks rides in the cjk plugin's remarkPluginsAfter slot (public
-// PluginConfig API): Streamdown's bare `remarkPlugins` PROP would REPLACE the
-// defaults ([remark-gfm, codeMeta]), silently dropping GFM and code-fence
-// metastring parsing. The slot appends after the defaults, which is the
-// standard remark-gfm → remark-breaks order.
-//
-// MERMAID is app-owned since the chrome-melt wave (2026-09-19): the md-blocks
-// `code` override intercepts mermaid fences and renders via
-// components/mermaid-render.ts — streamdown's internal mermaid machinery
-// (the plugin entry + the `mermaid` prop) is retired with it.
+// Streamdown's bare remarkPlugins prop replaces its default plugins (remark-gfm, codeMeta).
 export const streamdownPlugins = {
 	cjk: {
 		...cjk,
@@ -66,8 +57,7 @@ export const MessageResponse = memo(
 		return (
 			<Streamdown
 				className={cn(
-					// Source Sans 3 + emphasis-color tokens on every markdown surface
-					// (labels stay JetBrains Mono). Unlayered plain CSS wins over text-sm.
+					// Unlayered CSS beats Tailwind's layered utilities such as text-sm regardless of specificity.
 					"lanna-prose size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
 					className,
 				)}
@@ -85,8 +75,6 @@ export const MessageResponse = memo(
 
 MessageResponse.displayName = "MessageResponse";
 
-/** Recovery is a tool-text presentation concern, not a shape/answer-data
- * transform. Ordinary assistant/user prose keeps MessageResponse unchanged. */
 export function ToolContentResponse({ children, ...props }: MessageResponseProps) {
 	return <MessageResponse {...props}>{children}</MessageResponse>;
 }

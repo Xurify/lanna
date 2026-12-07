@@ -38,7 +38,6 @@ function hostOf(url: string): string {
 
 const previews = new Map<string, Promise<NoteLink | null>>();
 
-/** A link's card, asked once per page load; the server keeps it in link-previews.json. */
 function previewOf(url: string): Promise<NoteLink | null> {
 	let p = previews.get(url);
 	if (!p) {
@@ -50,8 +49,6 @@ function previewOf(url: string): Promise<NoteLink | null> {
 	}
 	return p;
 }
-
-// ─── Mention: a link shown as the page's icon and title ─────────────────────
 
 function MentionChip({ node, updateAttributes }: NodeViewProps) {
 	const url = String(node.attrs.url ?? "");
@@ -149,8 +146,6 @@ const LinkMention = Node.create({
 	},
 });
 
-// ─── Stamp: a moment in the video, which jumps there ────────────────────────
-
 const STAMP_SOURCE = /^\[(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\](?!\()/;
 
 function StampChip({ node, extension }: NodeViewProps) {
@@ -212,8 +207,6 @@ const NoteStamp = Node.create<{ onSeek: (sec: number) => void }>({
 		return stampFor(Number(node.attrs?.sec ?? 0));
 	},
 });
-
-// ─── The paste menu ─────────────────────────────────────────────────────────
 
 type Choice = "mention" | "card" | "link";
 
@@ -293,8 +286,6 @@ function PasteChoices({
 		document.body,
 	);
 }
-
-// ─── The editor ─────────────────────────────────────────────────────────────
 
 const PROSE = cn(
 	"min-h-40 font-[family-name:var(--font-read)] text-[18px] leading-[1.68] text-foreground",

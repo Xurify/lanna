@@ -21,8 +21,6 @@ export interface Outcome {
 
 export const COLUMN = "mx-auto w-full max-w-3xl px-6";
 
-// ─── Chrome ─────────────────────────────────────────────────────────────────
-
 export function Frame({ children, strip = true }: { children: React.ReactNode; strip?: boolean }) {
 	return (
 		<>
@@ -38,7 +36,7 @@ export function TopBar({ story, step, progress }: { story: StoryRecord; step: st
 	return (
 		<div className="lanna-drag lanna-wco-gutter shrink-0 select-none">
 			<div className={cn(COLUMN, "flex h-16 items-center gap-4 pt-2")}>
-				{/* The 12px padding makes a 44px touch target; the matching margin keeps the icon on the text edge. */}
+				{/* 44 px is the minimum touch target size in Apple's Human Interface Guidelines. */}
 				<Link
 					href="/"
 					aria-label="Leave the story"
@@ -69,7 +67,6 @@ function newWordList(words: ReadonlyArray<string | { sk?: string; lemma?: string
 	return words.map((w) => (typeof w === "string" ? w : (w.sk ?? w.lemma ?? ""))).filter(Boolean);
 }
 
-/** One line of what a story is: level, length, new words, share of words the app counts as known. Parts that do not exist are left out. */
 export function storyMeta(s: {
 	level: string;
 	wordCount: number;

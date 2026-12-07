@@ -1,6 +1,3 @@
-/** POST /api/review/suspend {cardId, suspended?} — hide a card (bad
- *  sentence, word already known) or bring it back. */
-
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { suspendCard } from "@/src/server/review";
 

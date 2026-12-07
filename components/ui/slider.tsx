@@ -5,20 +5,6 @@ import { cn } from "@/lib/utils";
 
 type SliderStop = number | { value: number; label: string };
 
-/**
- * The app's one slider, drawn by hand like every other control (no native range input).
- *
- * A 3 px track with an accent fill, a 16 px thumb with a thin outline and no glow, ticks at real values,
- * and a 44 px hit area around it. With `header`, the label sits at the left and the live value at the
- * right of one line, in tabular figures. Drag, click the track, or use the keys: arrows, Page Up and
- * Page Down (ten steps), Home and End. `onChange` fires while moving; `onCommit` once when the pointer
- * lifts or a key is pressed, for a sound or a save.
- *
- * `min`, `max` and `step` are in the value's own units. The default 0 to 1 range reads to a screen
- * reader as a percentage. `ticks`: true marks every step when there are twelve or fewer, or give the
- * values to mark. When `stops` is provided, snapping, track notches, and keyboard navigation move
- * between these discrete segments.
- */
 export function Slider({
 	value,
 	onChange,
@@ -43,12 +29,9 @@ export function Slider({
 	min?: number;
 	max?: number;
 	step?: number;
-	/** What the value is called ("30 min", "5 days"); defaults to the number, or a percentage on the 0 to 1 range. */
 	valueText?: string;
-	/** Show the label and the live value above the track. */
 	header?: boolean;
 	ticks?: boolean | readonly number[];
-	/** Discrete stops/segments along the slider. Snapping and keyboard navigation move between these points. */
 	stops?: readonly SliderStop[];
 	orientation?: "horizontal" | "vertical";
 	className?: string;
@@ -116,7 +99,6 @@ export function Slider({
 
 		if (stopValues && stopValues.length > 1) {
 			const segments = stopValues.length - 1;
-			// Magnetic "sticky" snapping near milestone stops
 			const SNAP_THRESHOLD = 0.025;
 			for (let k = 0; k < stopValues.length; k++) {
 				const stopFraction = k / segments;
@@ -124,7 +106,6 @@ export function Slider({
 					return stopValues[k]!;
 				}
 			}
-			// Between stops: interpolate freely with natural steps
 			const x = fraction * segments;
 			const i = Math.min(Math.floor(x), segments - 1);
 			const t = x - i;
@@ -157,7 +138,7 @@ export function Slider({
 			aria-valuenow={unit ? Math.round(value * 100) : value}
 			aria-valuetext={text}
 			data-testid={testid}
-			// A 44 px band around a 4 px track, so it is easy to grab with a thumb.
+			// 44 px is the WCAG 2.5.5 (AAA) target size.
 			className={cn(
 				"group relative flex cursor-pointer touch-none select-none items-center justify-center outline-none focus-visible:[&_[data-thumb]]:outline focus-visible:[&_[data-thumb]]:outline-2 focus-visible:[&_[data-thumb]]:outline-offset-2 focus-visible:[&_[data-thumb]]:outline-teal",
 				vertical ? "h-full min-h-24 w-11 flex-col" : "h-11 w-full min-w-24",

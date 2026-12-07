@@ -1,7 +1,6 @@
 import { ICON_PATHS, type QIconName } from "./icon-paths";
 import { cn } from "@/lib/utils";
 
-/** An icon from the Quiet tool set: 16px, 1.6 stroke, round caps, as in the mockup's `.ico`. */
 export function QIcon({ name, className }: { name: QIconName; className?: string }) {
 	return (
 		<svg
@@ -13,7 +12,6 @@ export function QIcon({ name, className }: { name: QIconName; className?: string
 	);
 }
 
-/** Things-style progress pie from the mockup's build.mjs: a thin ring with a filled wedge. */
 export function QPie({ frac, size = 36, className }: { frac: number; size?: number; className?: string }) {
 	const f = Math.max(0, Math.min(1, frac));
 	const c = size / 2;
@@ -41,7 +39,6 @@ export function QPie({ frac, size = 36, className }: { frac: number; size?: numb
 	);
 }
 
-/** The mockup's tick, drawn in a checkbox or a pill. */
 export function QCheck({ className }: { className?: string }) {
 	return (
 		<svg className={className} viewBox="0 0 24 24" aria-hidden="true">

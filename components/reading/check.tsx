@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * The comprehension check (2026-10-28) — shared by the Read
- * and Watch tasks: one Slovak question at a time, its kind named over
- * it, three or four options (keys 1–4), the right one spoken and marked,
- * Continue (Enter) to the next.
- */
-
 import { useCallback, useEffect, useState } from "react";
 import { CheckIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";

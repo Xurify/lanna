@@ -1,10 +1,3 @@
-/**
- * POST /api/placement/probe {id, answer?, skip?} — the Socratic stage:
- * the first call opens it (the tutor asks), each later call carries the
- * learner's answer and gets the next question or the closing line; skip
- * leaves it where it is.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import { probePlacement, skipProbe } from "@/src/server/placement";
 

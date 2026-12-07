@@ -1,16 +1,5 @@
 "use client";
 
-/**
- * Today's line (2026-11-06; docs/research/creator-hooks.md,
- * proposal 1), in the task frame the lessons and Listen use: a focus mode
- * (Escape leaves), one card, one bar at the bottom. The sentence plays as the
- * card opens and nothing is shown until the learner has typed what they
- * caught. The result is a count, the learner's own, never a grade: the words
- * caught stand in full, the missed ones fade, a missing mark is underlined.
- * In the evening the same sentence comes back and the two counts sit side by
- * side. Keys: Space plays, Enter checks, then Enter leaves.
- */
-
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -48,7 +37,6 @@ export function LinePage({ initial }: { initial: LineState }) {
 	const [plays, setPlays] = useState(0);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// The hearing just answered stays on the card until the learner goes on.
 	const [justHeard, setJustHeard] = useState<"morning" | "evening" | null>(null);
 	const [showTable, setShowTable] = useState(false);
 	const time = useActiveTime("listen", "interactive");
@@ -69,9 +57,7 @@ export function LinePage({ initial }: { initial: LineState }) {
 		[item],
 	);
 
-	// The line plays as the card opens: the ear meets it before anything is
-	// shown. Once per hearing: the ref outlives React's second effect pass in
-	// development, so the first play is not counted twice.
+	// React StrictMode runs effects twice in development, so a ref is needed to count the first play once.
 	const autoPlayed = useRef<string | null>(null);
 	useEffect(() => {
 		if (!asking || !item) return;
@@ -126,7 +112,6 @@ export function LinePage({ initial }: { initial: LineState }) {
 		time.restart();
 	};
 
-	// Keys: Escape leaves, Space plays, Enter checks (the field) or leaves (the result).
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (belongsToLayoutAccent(event) || event.defaultPrevented || event.repeat) return;
@@ -351,9 +336,6 @@ export function LinePage({ initial }: { initial: LineState }) {
 	);
 }
 
-/** One hearing: the count as the figure, the sentence with every word marked,
- *  what was typed when it fell short, the meaning and the new words. With a
- *  morning record to compare to, the change since then sits by the figure. */
 function Result({ record, compare }: { record: LineRecord; compare: LineRecord | null }) {
 	const lang = useActiveLanguage();
 	const score = scoreLine(record.sentence, record.typed);
@@ -437,8 +419,6 @@ function Result({ record, compare }: { record: LineRecord; compare: LineRecord |
 	);
 }
 
-/** The whole window, not a column beside the sidebar. The sidebar stays
- *  underneath, so the page is centred in the window and the rail never shows. */
 function Frame({ children }: { children: React.ReactNode }) {
 	return (
 		<div data-testid="line-frame" className="fixed inset-0 z-40 flex flex-col bg-background">

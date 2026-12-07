@@ -19,13 +19,11 @@ interface TransportCallbacks {
 }
 
 export interface Transport {
-	/** Phonic takes PCM frames on its socket; WebRTC carries the microphone as a media track. */
 	readonly sendsPcm: boolean;
 	start(): Promise<void>;
 	sendPcm(chunk: Int16Array): void;
 	stopPlayback(): void;
 	close(): void;
-	/** Tokens the provider reported, for a provider that bills by token; null for one billed by the minute. */
 	usage(): RealtimeTokens | null;
 }
 
@@ -324,9 +322,7 @@ class OpenAITransport implements Transport {
 		if (this.dc?.readyState === "open") this.dc.send(JSON.stringify(frame));
 	}
 
-	sendPcm(): void {
-		// the microphone is a WebRTC track, not PCM frames
-	}
+	sendPcm(): void {}
 
 	private onEvent(raw: string): void {
 		let event: OpenAIEvent;

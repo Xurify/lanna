@@ -1,5 +1,3 @@
-/** PUT /api/review/settings {newPerDay?, retention?} — the deck's knobs. */
-
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { updateReviewSettings } from "@/src/server/review";
 

@@ -1,10 +1,3 @@
-/**
- * GET /api/listen — a Listen session: ten dictionary sentences of mostly
- * known words, each with its stretch words glossed (src/server/listen.ts). Built locally, with no model call.
- * POST /api/listen {reps, ms?, activeMs?, tz?} — a finished session: XP, the day's
- * listening, the stretch words sent to the review deck, a fresh summary.
- */
-
 import { apiRoute, readJsonBody, tzOffset } from "@/src/server/api-route";
 import { listenFor, recordListen, type ListenRep } from "@/src/server/listen";
 import { recordOnce, sessionClientId } from "@/src/server/session-acks";
@@ -38,7 +31,6 @@ export const POST = apiRoute(async function POST(req: Request) {
 		sentence: str(r.sentence),
 		translation: str(r.translation),
 		given: str(r.given),
-		// Without this a typed sentence was taken for a picked meaning: not graded again here, logged as a meaning, and an accents-only answer counted as wrong.
 		answer: r.answer === "type" ? "type" : "pick",
 		verdict: r.verdict === "exact" ? "exact" : "wrong",
 		options: Array.isArray(r.options)

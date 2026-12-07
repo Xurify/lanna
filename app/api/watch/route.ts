@@ -97,7 +97,6 @@ export const POST = apiRoute(async function POST(req: Request) {
 			return Response.json({ message: "videoId is required" }, { status: 400 });
 		if (!videoStore.get(body.videoId)) return Response.json({ message: "no such video" }, { status: 404 });
 		try {
-			// The result reaches the page through the video's task, not this answer.
 			translateVideo(body.videoId).catch(() => undefined);
 			return Response.json({ background: true, id: body.videoId }, { status: 202 });
 		} catch (err) {

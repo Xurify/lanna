@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * Watch → picks (2026-11-05): the shared state behind the shelf's
- * For you and Creators tabs (useDiscover, post), and the link to the
- * learner's YouTube (the desktop app's own sign-in window, or a Google
- * Takeout export). The work is on the server (src/server/discover.ts); the
- * tabs draw it (picks-panel.tsx, creators-panel.tsx) and start the reads.
- */
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckIcon, LoaderCircleIcon, RefreshCwIcon, UploadIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,8 +10,6 @@ import { Avatar } from "@/components/watch/avatar";
 import { post, type Discover } from "@/components/watch/use-discover";
 
 export { type Discover };
-
-// ─── Your YouTube ───────────────────────────────────────────────────────────
 
 const LISTS = ["history", "recommended", "subscriptions"] as const;
 
@@ -85,14 +75,11 @@ export function YouTubeSection({
 					`${r.body.count as number} ${list === "subscriptions" ? "channels" : list === "history" ? "from your history" : "recommended"}`,
 				);
 			}
-			// Who is signed in, for the card. Not every desktop build can ask; a refusal costs nothing.
 			if (yt.account) {
 				try {
 					const a = await yt.account();
 					if (a.signedIn && a.text) await post({ action: "account", text: a.text });
-				} catch {
-					// the lists are read; the name can wait for the next read
-				}
+				} catch {}
 			}
 			const refreshResult = await post({ action: "refresh" });
 			if (!refreshResult.ok) {

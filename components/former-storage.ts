@@ -21,7 +21,5 @@ export function adoptFormerStorage(storage: Storage | null | undefined): void {
 			storage.setItem(current, JSON.stringify([...list(storage.getItem(current)), ...list(kept)]));
 			storage.removeItem(former);
 		}
-	} catch {
-		// Blocked or full storage: the former keys stay and the next read tries again.
-	}
+	} catch {}
 }

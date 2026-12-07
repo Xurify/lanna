@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * The progress charts (Quiet tool): week XP against the daily goal, minutes
- * by strand, a streak calendar and level progress. They read the progress
- * summary and nothing else; an empty week or a new learner gets a plain
- * sentence in place of the chart, never a row of zeros.
- */
-
 import { cn } from "@/lib/utils";
 import { QPie } from "@/components/quiet/icon";
 import { STRAND_TARGET, STRANDS, type StrandBalance } from "@/src/core";
@@ -19,7 +12,6 @@ function dow(day: string): number {
 	return new Date(`${day}T12:00:00`).getDay();
 }
 
-/** One bar a day for the last seven days; the dashed line is the day's XP goal. */
 export function WeekXpChart({ data, className }: { data: ChartData; className?: string }) {
 	const week = data.week;
 	const total = week.reduce((n, d) => n + d.xp, 0);
@@ -81,7 +73,6 @@ export function WeekXpChart({ data, className }: { data: ChartData; className?: 
 	);
 }
 
-/** The last five weeks as a grid of days, Monday first; a day is filled when anything was practiced. */
 export function StreakCalendar({ data, className }: { data: ChartData; className?: string }) {
 	const WEEKS = 5;
 	const byDay = new Map(data.days.map((d) => [d.day, d.minutes]));
@@ -89,7 +80,6 @@ export function StreakCalendar({ data, className }: { data: ChartData; className
 	if (!last) return null;
 	const end = new Date(`${last}T12:00:00`);
 	const mondayOffset = (end.getDay() + 6) % 7;
-	// The streak counts days with any practice, measured minutes or not, so its days are filled even where no minutes were timed.
 	const streakDays = new Set<string>();
 	const lastXp = data.week.at(-1)?.xp ?? 0;
 	for (let k = lastXp > 0 ? 0 : 1; streakDays.size < data.streak; k++) {
@@ -99,7 +89,6 @@ export function StreakCalendar({ data, className }: { data: ChartData; className
 			`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
 		);
 	}
-	// One truth per day, the same one the XP chart above draws: inside its seven days a cell follows that day's XP (goal met, some, none); before them only minutes were kept, so older cells follow minutes. A day with timed minutes but no XP is not practice here, so the two charts never disagree.
 	type Cell = { day: string; state: "future" | "none" | "some" | "goal"; label: string };
 	const weekByDay = new Map(data.week.map((w) => [w.day, w.xp]));
 	const cells: Cell[] = [];
@@ -196,7 +185,6 @@ export function StreakCalendar({ data, className }: { data: ChartData; className
 	);
 }
 
-/** Level progress: the ring is today's XP against the goal, the bar is the way to the next level. */
 export function LevelProgress({ data, className }: { data: ChartData; className?: string }) {
 	const { level, todayXp, dailyGoal } = data;
 	const frac = level.span > 0 ? Math.min(1, level.into / level.span) : 0;
@@ -234,8 +222,6 @@ export function LevelProgress({ data, className }: { data: ChartData; className?
 	);
 }
 
-/** The week's minutes by strand: grey bars against the quarter mark; the strand furthest behind is teal. */
-/** Minutes as a learner reads them: "42 min", "1 h 05". */
 function formatMinutes(m: number): string {
 	const n = Math.round(m);
 	if (n < 60) return `${n} min`;
@@ -304,7 +290,6 @@ export function StrandBars({ balance, className }: { balance: StrandBalance | nu
 	);
 }
 
-/** All four, stacked: the rail on Today and Review, and the top of Progress on a narrow screen. */
 export function ProgressPanel({ data, className }: { data: ChartData; className?: string }) {
 	return (
 		<div className={cn("flex flex-col gap-3", className)} data-testid="progress-panel">

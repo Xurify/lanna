@@ -14,18 +14,10 @@ import { defaultOrderLevel, populateLevel, thinkingLabel } from "@/components/th
 import { useModelCatalog } from "@/components/model-catalog-hook";
 export { useModelCatalog };
 
-/** provider:id → contextWindow from the cached catalog. pi's live catalog is the only limit source; a missing model reads null and the meter shows usage only. */
 export function catalogLimits(catalog: Pick<ModelCatalogResponse, "models">): Map<string, number> {
 	return new Map(catalog.models.map((m) => [`${m.provider}:${m.id}`, m.contextWindow]));
 }
 
-/**
- * The conversation model and thinking pills. With a chatId, they bind the
- * session's own record (GET/PUT /api/chats/:id/settings). A legacy session
- * with no stamped model falls back to the strong slot, as the engine does.
- * Without a chatId (draft surfaces), they bind the strong slot, so picking
- * here changes the new-session default. An unpicked model reads "—".
- */
 export function ModelControl({
 	chatId,
 	onModelChange,
@@ -40,22 +32,17 @@ export function ModelControl({
 	const [error, setError] = useState<string | null>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 
-	// Runs on mount and on the models-saved signal, so another surface's write updates the pill.
 	const readRecord = useCallback(() => {
 		if (chatId) {
 			fetch(`/api/chats/${chatId}`)
 				.then((r) => r.json() as Promise<{ settings?: ChatSettings }>)
 				.then((body) => setSession(body.settings))
-				.catch(() => {
-					/* same read-only posture as a models-section failure */
-				});
+				.catch(() => {});
 		}
 		fetch("/api/settings")
 			.then((r) => r.json() as Promise<{ settings: { models?: ModelsSettings } | null }>)
 			.then((body) => setModels(body.settings?.models ?? undefined))
-			.catch(() => {
-				/* a failed read leaves the control read-only */
-			});
+			.catch(() => {});
 	}, [chatId]);
 
 	useEffect(() => {
@@ -66,7 +53,6 @@ export function ModelControl({
 		if (section === "models") readRecord();
 	});
 
-	// Chat mode falls back to the strong slot for legacy sessions, matching resolveConversationSpec.
 	const strong = models?.strong;
 	const override: ChatSettings | undefined = chatId
 		? {
@@ -82,11 +68,8 @@ export function ModelControl({
 	const storedLevel = override?.thinkingLevel;
 	const entry = catalog?.models.find((m) => m.id === effectiveId && m.provider === effectiveProvider);
 	const levels = entry?.supportedLevels ?? [];
-	// A model with no stored level displays the resolved level, which is what the engine runs. Display only.
 	const effectiveLevel = storedLevel ?? (entry ? defaultOrderLevel(levels) : undefined);
 
-	// Outside click or Esc closes the open menu. The menu body is portaled to body,
-	// so its rows are carved out via [data-lanna-menu]; otherwise a row's pointerdown counts as outside.
 	useEffect(() => {
 		if (open === null) return;
 		const onPointerDown = (e: PointerEvent) => {
@@ -98,7 +81,6 @@ export function ModelControl({
 		};
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") {
-				// Claim Esc so the window-level chain does not also stop dictation or abort the turn.
 				e.stopPropagation();
 				setOpen(null);
 			}
@@ -111,7 +93,6 @@ export function ModelControl({
 		};
 	}, [open]);
 
-	// composeSlotModel keeps the sibling slots intact when writing the strong slot.
 	const save = useCallback(async (next: ModelsSettings) => {
 		setError(null);
 		try {
@@ -125,7 +106,6 @@ export function ModelControl({
 				setError(body.error ?? `settings rejected (${res.status})`);
 				return;
 			}
-			// Show the stored value, which the server may have clamped.
 			const stored = ((await res.json().catch(() => null)) as { settings?: UserSettings } | null)?.settings?.models;
 			setModels(stored ?? next);
 			setOpen(null);
@@ -135,7 +115,6 @@ export function ModelControl({
 		}
 	}, []);
 
-	// Session write (chat mode). No notifySettingsSaved: no other surface reads one session's record.
 	const saveChat = useCallback(
 		async (next: ChatSettings) => {
 			setError(null);
@@ -160,20 +139,17 @@ export function ModelControl({
 		[chatId],
 	);
 
-	// One apply seam over both write paths.
 	const apply = useCallback(
 		(provider: string, id: string, level: ThinkingLevel | undefined) => {
 			if (chatId) {
 				void saveChat({ model: { provider, id }, thinkingLevel: level });
 			} else {
-				// composeSlotModel's empty-string convention: no level = unset.
 				void save(composeSlotModel(models, "strong", provider, id, level ?? ""));
 			}
 		},
 		[chatId, models, save, saveChat],
 	);
 
-	// ⌘K opens the model menu. Shift+Tab cycles the thinking level, wrapping. Both work mid-typing.
 	useEffect(() => {
 		const onOpenPicker = () => {
 			setOpen("model");
@@ -196,8 +172,6 @@ export function ModelControl({
 		return () => window.removeEventListener("lanna:kbd-cycle-thinking", onCycleThinking);
 	}, [levels, effectiveLevel, effectiveProvider, effectiveId, apply]);
 
-	// A fresh pick always writes a level. The stored level rides along; the server clamps it
-	// if the new model lacks it. The derived display level never rides, since it belongs to the old model.
 	const pickModel = (m: ModelCatalogEntry) => {
 		const nextLevel = populateLevel(storedLevel, m.supportedLevels);
 		apply(m.provider, m.id, nextLevel);
@@ -211,18 +185,12 @@ export function ModelControl({
 
 	return (
 		<div ref={containerRef} className="relative flex items-center gap-1.5" data-testid="model-control">
-			<Hint
-				// ⌘K opens this same menu.
-				label="Model selector"
-				action="open-model-picker"
-				side="bottom"
-			>
+			<Hint label="Model selector" action="open-model-picker" side="bottom">
 				<button
 					type="button"
 					data-testid="stats-model"
 					onClick={() => openMenu("model")}
 					aria-expanded={open === "model"}
-					// Matches the graph's floating buttons, so the graph does not bleed through.
 					className="flex items-center gap-1.5 rounded-full bg-card px-2.5 py-1 shadow-raise transition-colors hover:bg-well"
 				>
 					<span className="text-card-foreground">
@@ -239,25 +207,17 @@ export function ModelControl({
 					</span>
 				</button>
 			</Hint>
-			<Hint
-				// Shows the rebindable ⇧⇥ shortcut.
-				label="Thinking"
-				action="cycle-thinking"
-				side="bottom"
-			>
+			<Hint label="Thinking" action="cycle-thinking" side="bottom">
 				<button
 					type="button"
 					data-testid="stats-thinking"
 					onClick={() => {
-						// No model picked: nothing to set a level for.
 						if (entry === undefined) return;
 						openMenu("thinking");
 					}}
 					aria-expanded={open === "thinking"}
-					// Matches the graph's floating buttons, so the graph does not bleed through.
 					className="flex items-center gap-1.5 rounded-full bg-card px-2.5 py-1 shadow-raise transition-colors hover:bg-well"
 				>
-					{/* Just the level, as the model button shows just the model name. */}
 					<span className="text-card-foreground">
 						<span className="inline-block min-w-16 text-center">
 							{effectiveLevel === undefined

@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { SettingsRow, Toggle } from "./controls.tsx";
 
-/** Observational snapshot from electron/main.cjs; never updater permission. */
 export type UpdateState = {
 	status: "idle" | "checking" | "downloading" | "up-to-date" | "downloaded" | "error" | "disabled";
 	version: string | null;
@@ -19,9 +18,6 @@ const AUTO_UPDATE_HINT =
 	"Check at startup and every 24 hours. Turning this off does not stop updates already in progress or ready to install.";
 const UPDATE_ERROR = "Couldn’t check for updates. Try again later.";
 
-/** Subscribe before requesting the snapshot. IPC replies and pushes can
- * cross; a revision prevents an older reply from hiding a newer event.
- * The banner shares this read-only observer so late loads recover too. */
 function useUpdateState() {
 	const [state, setState] = useState<UpdateState | null>(null);
 	const [failed, setFailed] = useState(false);
@@ -68,8 +64,6 @@ function updateStatusText(state: UpdateState | null): string | null {
 	}
 }
 
-/** Version information is useful everywhere; update controls only belong
- * to a shell with an available updater. Opening this row never checks. */
 export function UpdateSettings({
 	autoUpdate,
 	onAutoUpdateChange,

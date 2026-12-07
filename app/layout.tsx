@@ -23,12 +23,9 @@ import { InstantNavigation } from "@/components/instant-navigation";
 import { ReminderScheduler } from "@/components/notifications/reminder-scheduler";
 import { AlarmRuntime } from "@/components/alarm/alarm-runtime";
 
-// Quiet tool (2026-11-02): one family, Geist, for the chrome and the prose;
-// JetBrains Mono stays for code. latin-ext carries Slovak (ľ ĺ ŕ ť ď ô ä),
-// cyrillic carries Russian.
-// Geist is preloaded and the fallback is size-matched, so a late font swaps in without moving the text. (display: optional was tried: the dev server does not preload fonts, so it left whole page views in the fallback face, and next/font accepts only literal option values, so it cannot be limited to production.)
+// next/font accepts only literal option values, so an option cannot switch between dev and production.
+// The Next dev server does not preload fonts.
 const geist = Geist({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-geist", display: "swap" });
-// preload: false keeps the reading face off the first paint of pages that never use it.
 const read = Fira_Sans({
 	subsets: ["latin", "latin-ext", "cyrillic"],
 	weight: ["400", "600"],
@@ -37,18 +34,14 @@ const read = Fira_Sans({
 	preload: false,
 	display: "swap",
 });
-// Code only: not preloaded, so it never competes with Geist for the first paint.
 const mono = JetBrains_Mono({
 	subsets: ["latin", "latin-ext", "cyrillic"],
 	variable: "--font-jetbrains",
 	preload: false,
 });
 
-// Full-bleed on a notched phone or an iPad: the shell pads for the safe areas
-// (components/sidebar.tsx), and the theme color
-// paints the status bar. viewport-fit=cover is what lets the page run under it.
+// viewport-fit=cover is what lets the page run under a phone's notch or an iPad's rounded corners.
 export async function generateViewport(): Promise<Viewport> {
-	// An explicit Day or Night paints the status bar in that mode whatever the system is set to; "system" lets the system decide.
 	const theme = themeFromCookie((await cookies()).get(THEME_COOKIE)?.value);
 	const themeColor =
 		theme === "day"
@@ -79,7 +72,6 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-	// The saved theme goes into the first HTML, so a Night learner never sees a Day frame (or the reverse) while the scripts load.
 	const jar = await cookies();
 	const theme = themeFromCookie(jar.get(THEME_COOKIE)?.value);
 	const sidebarCollapsed = jar.get("lanna-sidebar")?.value === "collapsed";

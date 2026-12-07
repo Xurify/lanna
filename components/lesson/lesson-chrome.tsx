@@ -5,9 +5,6 @@ import { Dock } from "@/components/task-frame";
 import { type ItemKind } from "@/src/core";
 import { type Rep, repTone, REP_FORM, LESSON_COLUMN } from "./lesson-shared";
 
-/** The lesson's progress as one dash per question (the mockup's dots): teal
- *  once answered right, red for a miss, the one in front of you pale teal,
- *  the rest ahead grey. The bar is also the lesson's record. */
 export function LessonTrail({
 	reps,
 	index,
@@ -42,8 +39,6 @@ export function LessonTrail({
 	);
 }
 
-/** The keys that answer this kind of rep, shown beside the actions. Hidden
- *  on phone widths, where there is no keyboard to press. */
 function ActionHint({ kind, options }: { kind: ItemKind; options: number }) {
 	const key = (k: string) => <kbd className={KBD}>{k}</kbd>;
 	return (
@@ -79,8 +74,6 @@ export function ActionBar({
 			<div className={cn(LESSON_COLUMN, "flex min-h-20 items-center justify-between gap-4 py-4")}>
 				<ActionHint kind={kind} options={options} />
 				<div className="ml-auto flex items-center gap-2">
-					{/* Always there, even before anything is typed: a learner who does
-					    not know the answer can leave the rep without typing a guess. */}
 					{!blitz && (
 						<button type="button" onClick={onDontKnow} className={QUIET} data-testid="lesson-dont-know">
 							I don&apos;t know
@@ -97,8 +90,6 @@ export function ActionBar({
 	);
 }
 
-/** The leave question: staying is the default (focused, and what Escape
- *  does), leaving is the deliberate second choice. */
 export function LeaveDialog({
 	answered,
 	total,

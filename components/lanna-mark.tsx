@@ -1,9 +1,3 @@
-/**
- * LannaAppIcon: the rounded app icon (build/icon-flat.svg, the same drawing as
- * app/icon.svg) inlined, for a page that must not fetch a file: behind the
- * sign-in gate a request for /icon.svg is turned away. The colors are the
- * icon's own and do not follow Day and Night.
- */
 export function LannaAppIcon({ className = "" }: { className?: string }) {
 	return (
 		<svg viewBox="0 0 1024 1024" className={className} aria-hidden="true">

@@ -1,31 +1,5 @@
 "use client";
 
-/**
- * Watch (2026-10-28) — the Watch task's screen. Paste a
- * YouTube link; the app fetches the Slovak captions, cuts them into
- * lines, translates and glosses them once (src/server/watch.ts), then:
- *
- *   - the pre-watch pass: how much of the video you know, in the same
- *     terms as the Listen task (93% is where listening works on its own),
- *     and the unknown words worth meeting first, each with its gloss,
- *     how often it comes up and its sound;
- *   - the video in YouTube's own player (nothing downloaded) with both
- *     subtitles under it, every Slovak word tappable for its meaning and
- *     form;
- *   - line by line (the default, built for "I catch the words but can't
- *     assemble the meaning fast enough"): each line plays with the text
- *     hidden and the video pauses at its end; replay (R), slow it down
- *     (S), show the Slovak (T), show the meaning (M), then "Got it"
- *     (Enter) or "Not yet" (N). What was got on the first unaided listen
- *     is the listening-speed signal the milestone page reads;
- *   - straight through: both subtitles live, the transcript below, click
- *     a line to jump;
- *   - the comprehension check at your level, then the end screen: XP,
- *     lines got first time, words a minute, the words now in your deck.
- *
- * Full screen like a lesson. X and Escape go back to the shelf, and from the shelf Escape returns to the page the player was opened from (components/origin.tsx). Research in src/core/watch.ts.
- */
-
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -74,7 +48,6 @@ interface PrepareError {
 	noCaptions?: boolean;
 	canTranscribe?: boolean;
 	meta?: { title: string; channel?: string; durationSec: number } | null;
-	/** Another of the learner's languages the video is spoken in. */
 	elsewhere?: { profile: string; english: string } | null;
 }
 
@@ -102,7 +75,6 @@ export function WatchPlayer({
 	const [error, setError] = useState<PrepareError | null>(null);
 	const [pending, setPending] = useState<string | null>(initialUrl ?? null);
 	const [failedOpenId, setFailedOpenId] = useState<string | null>(null);
-	// The link being sent to the server: the shelf shows a row for it, and stays usable.
 	const [starting, setStarting] = useState<string | null>(initialUrl ?? null);
 	const stageRef = useRef(stage);
 	stageRef.current = stage;
@@ -117,8 +89,6 @@ export function WatchPlayer({
 	const [saveRefused, setSaveRefused] = useState(false);
 	const lastSave = useRef<PendingSession | null>(null);
 	const startedAt = useRef(Date.now());
-	// The watch clock counts while the video plays, and while the learner works
-	// (a paused line, a question): after GAP_CAP_MS with no action it stops.
 	const [videoPlaying, setVideoPlaying] = useState(false);
 	const [videoReady, setVideoReady] = useState(false);
 	const [deciding, setDeciding] = useState(false);
@@ -140,7 +110,7 @@ export function WatchPlayer({
 			window.clearTimeout(timer);
 			timer = window.setTimeout(() => setIdle(true), GAP_CAP_MS);
 		};
-		// Focus moving into the player's frame is a click on it: its own events do not reach this window.
+		// Keyboard and pointer events inside an iframe do not reach the parent window.
 		const events = ["pointerdown", "keydown", "wheel", "touchstart", "blur"] as const;
 		for (const e of events) window.addEventListener(e, act, { passive: true });
 		return () => {
@@ -173,14 +143,9 @@ export function WatchPlayer({
 		try {
 			const res = await fetch(`/api/watch?tz=${new Date().getTimezoneOffset()}`);
 			if (res.ok) setState((await res.json()) as WatchState);
-		} catch {
-			// the page keeps what it has
-		}
+		} catch {}
 	}, []);
 
-	/** Prepare a pasted link. The server fetches, translates and keeps it as a
-	 *  background task (the sidebar lists it, a notice says when it is ready),
-	 *  so the learner is back on the shelf at once. A video already kept opens. */
 	const rangeRef = useRef<FragmentRange | undefined>(undefined);
 	const prepare = useCallback(
 		async (url: string, transcribe = false, force = false, range?: FragmentRange) => {
@@ -233,7 +198,6 @@ export function WatchPlayer({
 				}
 				if (!("segments" in body)) throw new Error("Could not prepare this video. Try again.");
 				void load();
-				// A kept video opens only if the learner is still on the shelf, not in another video.
 				if (stageRef.current !== "shelf") return;
 				setVideo(body);
 				setTapped([]);
@@ -309,8 +273,6 @@ export function WatchPlayer({
 		void prepare(initialUrl, false, false, rangeRef.current);
 	}, [initialUrl, initialVideo, prepare]);
 
-	/** The video is in another language of the learner's: run that language and
-	 *  open the link there, where the page prepares it. */
 	const [moving, setMoving] = useState(false);
 	const [moveError, setMoveError] = useState<string | null>(null);
 	const moveTo = useCallback(async (to: { profile: string; english: string }, url: string) => {
@@ -332,18 +294,13 @@ export function WatchPlayer({
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify({ action: "delete", videoId: id }),
 				});
-			} catch {
-				// the list below says what is still there
-			}
+			} catch {}
 			forgetWatchCaches();
 			void load();
 		},
 		[load],
 	);
 
-	/** A regenerate in flight for the open video: pressed at `at`, then the
-	 *  background task; the preview says so, opens the new version when the
-	 *  task is done, and shows the task's error when it failed. */
 	const [regen, setRegen] = useState<{
 		id: string;
 		at: number;
@@ -407,8 +364,6 @@ export function WatchPlayer({
 	};
 	openRef.current = open;
 
-	/** Back to the shelf, the way the video was reached: a video opened from the
-	 *  shelf goes back in the browser's history, so Back and X agree. */
 	const leave = useCallback(() => {
 		const state = window.history.state as Record<string, unknown> | null;
 		if (state?.[FROM_SHELF]) {
@@ -422,8 +377,6 @@ export function WatchPlayer({
 		window.history.replaceState(window.history.state, "", params.size ? `/watch?${params}` : "/watch");
 	}, []);
 
-	/** Translate the open video's kept lines again: a background task like a
-	 *  regenerate, without fetching the captions. */
 	const translate = async (id: string) => {
 		const at = Date.now();
 		setRegen({ id, at, kind: "translate" });
@@ -564,7 +517,6 @@ export function WatchPlayer({
 		return () => window.removeEventListener("keydown", onKey);
 	}, [router, leave]);
 
-	// The browser's Back, a mouse's back button included, closes a video opened from the shelf; Forward opens it again.
 	useEffect(() => {
 		const onPop = () => {
 			const id = new URLSearchParams(window.location.search).get("id");

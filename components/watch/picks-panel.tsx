@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Watch → For you: the videos offered from the learner's creators and YouTube,
- * as cards, split by what the known-word share says about them. Videos at the
- * level (88% of the words known or more) come first; when there are none, the
- * closest ones say so plainly instead of being passed off as picks.
- */
-
 import { useState } from "react";
 import { LoaderCircleIcon, RefreshCwIcon, ScissorsIcon, XIcon } from "lucide-react";
 import { Toggle } from "@/components/settings/controls";
@@ -27,7 +20,6 @@ import {
 
 const SHOWN = 6;
 
-/** Is this one at the level: comfortable or a stretch? */
 export function atLevel(p: Pick<PickedVideo, "coverage">): boolean {
 	if (p.coverage === undefined) return false;
 	const b = coverageBand(p.coverage).band;
@@ -46,7 +38,6 @@ function why(p: PickedVideo): string | null {
 	return null;
 }
 
-/** The facts under a video's title: the known share, then anything that should give pause. */
 function PickFacts({ p, name, note }: { p: PickedVideo; name: string; note?: string }) {
 	const flags: string[] = [];
 	if (p.coverage === undefined && p.trackLang) flags.push(`captions in ${captionLanguageName(p.trackLang)}`);
@@ -192,7 +183,7 @@ export function PicksPanel({
 	exclude?: string;
 	onPrepare: (url: string, range?: FragmentRange) => void;
 	onCut: (p: PickedVideo) => void;
-	/** Opens the Creators or Your YouTube tab. */ onSources: (to: "creators" | "youtube") => void;
+	onSources: (to: "creators" | "youtube") => void;
 }) {
 	const { state, apply, load } = d;
 	const lang = useActiveLanguage();

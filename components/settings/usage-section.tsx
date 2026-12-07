@@ -1,10 +1,4 @@
 "use client";
-/**
- * Settings → Spending: the running total, this month, each kind of session,
- * paid voice calls, every session's cost and the audio library. Reads GET /api/usage once per
- * open. Every figure is folded from the records on disk, the same numbers
- * `npm run corpus:export` writes to summary.json.
- */
 
 import { useEffect, useState } from "react";
 import { formatTokens, formatUsd } from "@/components/usage-format";

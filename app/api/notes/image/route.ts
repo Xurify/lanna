@@ -1,5 +1,3 @@
-/** GET /api/notes/image?f=<file> — a preview picture kept for a note's link (src/store/notes.ts). */
-
 import { apiRoute } from "@/src/server/api-route";
 import { noteImage } from "@/src/server/notes";
 

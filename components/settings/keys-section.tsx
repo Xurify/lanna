@@ -1,16 +1,4 @@
 "use client";
-/**
- * The Keys section: a minimal key-value table. Writable rows unfold an inline
- * paste editor. Env-owned rows are read only, since a paste box there would
- * mislead. The Add-provider control is the last row.
- *
- * Groups: Model API keys, Subscriptions, Speech, Dictation, Translation, Web search. Unknown
- * variables stay masked and read only at the end of Model API keys; one held
- * in the file can be deleted (a stray test fixture reached a real profile).
- *
- * API: GET /api/keys, PUT /api/keys/:id (400s show inline), DELETE. Saves take
- * effect at once; plaintext never returns from the store.
- */
 
 import { useEffect, useRef, useState } from "react";
 import { ExternalLinkIcon } from "lucide-react";
@@ -23,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { ProviderIcon } from "./provider-icons.tsx";
 
-/** Which settings group a service key sits in (adds Speech). */
 function TOOL_KEY_GROUP(id: string): "Speech" | "Dictation" | "Translation" | "Web search" | "Backup" {
 	if (id === "ELEVENLABS_API_KEY" || id === "PHONIC_API_KEY" || id.startsWith("AZURE_SPEECH_")) return "Speech";
 	if (id === "DEEPGRAM_API_KEY") return "Dictation";
@@ -40,7 +27,6 @@ interface KeysResponse {
 	providers?: ProviderKeyInfo[];
 }
 
-/** Status line such as "…ab12 · 64 chars · saved 2026-10-28". " · env" marks an env-owned value. */
 function keyStatusLine(status: AuthKeyStatus): string {
 	if (!status.present || !status.masked) return "not set";
 	const tail = status.masked.replace(/ \((\d+) chars\)$/, "");
@@ -49,7 +35,6 @@ function keyStatusLine(status: AuthKeyStatus): string {
 	return `${tail} · ${chars}${saved}${status.source === "env" ? " · env" : ""}`;
 }
 
-/** One table row: label left, docs link and status right. Env-owned rows are dimmed and read only. */
 function KeyTableRow({
 	label,
 	docsUrl,
@@ -65,16 +50,13 @@ function KeyTableRow({
 	providerId,
 }: {
 	label: string;
-	/** The "Get a key ↗" target — curated keys carry one. */
 	docsUrl?: string;
 	status: AuthKeyStatus;
 	expanded: boolean;
 	onToggle: () => void;
 	onSave: (value: string) => Promise<string | null>;
 	onDelete?: () => Promise<void>;
-	/** Folds the editor. Cancel sits beside Save, so the way out stays visible. */
 	onCancel: () => void;
-	/** Switches a stored key off or on, keeping it saved. */
 	onEnabledChange: (enabled: boolean) => Promise<void>;
 	externalError?: string;
 	testid: string;
@@ -86,7 +68,6 @@ function KeyTableRow({
 	const displayedError = error ?? externalError ?? null;
 	const [busy, setBusy] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
-	// The pasted key stays masked until revealed. Folding the editor hides it again.
 	const [reveal, setReveal] = useState(false);
 	useEffect(() => {
 		if (!expanded) setReveal(false);
@@ -102,7 +83,6 @@ function KeyTableRow({
 		setBusy(false);
 	}
 
-	// The expanded row becomes the editor itself: label, paste field, then Save | Cancel | Delete.
 	if (expanded && !envOwned) {
 		return (
 			<div data-testid={testid}>
@@ -300,7 +280,6 @@ function KeyTableRow({
 	);
 }
 
-/** A plain setting stored with the keys (the Azure region): a visible text field under its key's group. Commits on blur or Enter; Escape drops the draft; empty removes it. */
 function PlainSettingRow({
 	label,
 	placeholder,
@@ -313,7 +292,6 @@ function PlainSettingRow({
 	label: string;
 	placeholder: string;
 	status: AuthKeyStatus;
-	/** The keys section's saveKey: a 400's message, or null on success. */
 	onSave: (value: string) => Promise<string | null>;
 	onClear: () => Promise<void>;
 	externalError?: string;
@@ -325,7 +303,6 @@ function PlainSettingRow({
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const displayedError = error ?? externalError ?? null;
-	// Escape blurs the field; the blur must not then save the draft.
 	const cancelling = useRef(false);
 
 	async function commit() {
@@ -395,7 +372,6 @@ function PlainSettingRow({
 	);
 }
 
-/** The Add-provider control: the table's last row, with the shared dropdown. */
 function AddProviderRow({ addable, onPick }: { addable: ProviderKeyInfo[]; onPick: (p: ProviderKeyInfo) => void }) {
 	const [open, setOpen] = useState(false);
 	const anchorRef = useRef<HTMLDivElement>(null);
@@ -450,7 +426,6 @@ function AddProviderRow({ addable, onPick }: { addable: ProviderKeyInfo[]; onPic
 					preferredSide="down"
 					menuClass="flex w-72 flex-col rounded-xl border border-border bg-card p-2 text-xs shadow-xl"
 				>
-					{/* Picking a provider closes the dropdown; the paste row is the next step. */}
 					<ProviderMenuList
 						providers={addable}
 						onPick={(p) => {
@@ -464,23 +439,15 @@ function AddProviderRow({ addable, onPick }: { addable: ProviderKeyInfo[]; onPic
 	);
 }
 
-export function KeysSection({
-	/** Row to unfold on arrival, e.g. DEEPGRAM_API_KEY from the dictation error. Followed while mounted too. */
-	initialRow,
-}: {
-	initialRow?: string;
-}) {
+export function KeysSection({ initialRow }: { initialRow?: string }) {
 	const [statuses, setStatuses] = useState<AuthKeyStatus[] | null>(null);
 	const [providers, setProviders] = useState<ProviderKeyInfo[] | undefined>(undefined);
 	const [loading, setLoading] = useState(true);
-	/** Unfolded row id; null = all folded. */
 	const [openRow, setOpenRow] = useState<string | null>(initialRow ?? null);
-	/** The paste editor for a freshly chosen Add-provider target. */
 	const [adding, setAdding] = useState<ProviderKeyInfo | null>(null);
 	const [addError, setAddError] = useState<string | null>(null);
 	const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
-	// Escape folds any open editor without closing the dialog. Capture phase, so it runs before the input's handler and the dialog's listener.
 	useEffect(() => {
 		if (openRow === null && adding === null) return;
 		const onKeyDown = (e: KeyboardEvent) => {
@@ -511,7 +478,6 @@ export function KeysSection({
 		void reload();
 	}, []);
 
-	// A retarget while open unfolds the named row. A fresh mount seeds it via useState.
 	useEffect(() => {
 		if (initialRow !== undefined) setOpenRow(initialRow);
 	}, [initialRow]);
@@ -536,7 +502,6 @@ export function KeysSection({
 			return body.error ?? `Couldn't save the key (error ${response.status}). Try again.`;
 		}
 		await reload();
-		// Cross-surface signal: other keys readers re-read here (deletes too).
 		notifySettingsSaved("keys");
 		return null;
 	}
@@ -586,7 +551,6 @@ export function KeysSection({
 	}
 
 	if (loading || statuses === null) {
-		// A skeleton the shape of the key rows: the panel does not jump when they land.
 		return (
 			<div className="flex flex-col gap-3 px-6 py-5" aria-busy="true" aria-label="Loading keys">
 				{[0, 1, 2].map((i) => (
@@ -627,7 +591,7 @@ export function KeysSection({
 							onToggle={() => setOpenRow(openRow === status.id ? null : status.id)}
 							onSave={async (v) => {
 								const err = await saveKey(status.id, v);
-								if (!err) setOpenRow(null); // fold on success — rest state
+								if (!err) setOpenRow(null);
 								return err;
 							}}
 							onCancel={() => setOpenRow(null)}
@@ -696,7 +660,6 @@ export function KeysSection({
 						.filter((status) => TOOL_KEY_GROUP(status.id) === id)
 						.map((status) =>
 							isPlainAuthSetting(status.id) ? (
-								// The Azure region: a setting under the Azure key, not a key.
 								<PlainSettingRow
 									key={status.id}
 									label="Region"
@@ -734,7 +697,6 @@ export function KeysSection({
 	);
 }
 
-/** Paste field for a provider chosen in the Add dropdown, until saved or cancelled. */
 function AddProviderEditor({
 	provider,
 	onSave,
@@ -790,7 +752,6 @@ function AddProviderEditor({
 	);
 }
 
-/** A var in auth.json that no catalog entry knows: read only, but removable. */
 function UnknownKeyRow({
 	status,
 	onDelete,

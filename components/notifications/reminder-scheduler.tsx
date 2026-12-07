@@ -46,7 +46,7 @@ function recordFiredSlot(slotKey: string): void {
 			localStorage.setItem(storageKey, JSON.stringify(current));
 		}
 	} catch {
-		// Storage unavailable in restricted browsing contexts.
+		// Reading localStorage can throw in restricted browsing contexts where storage is blocked.
 	}
 }
 
@@ -83,9 +83,7 @@ export function ReminderScheduler() {
 				publishReminderSchedule(json.schedule);
 				setData(json);
 			}
-		} catch {
-			// Offline resilience or abort on unmount.
-		}
+		} catch {}
 	}, []);
 
 	useEffect(() => {

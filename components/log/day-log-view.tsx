@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * One day of the log (src/core/daylog.ts), in the Quiet tool look: the tasks
- * with their times, the rules met, the words added to Review, the mistakes and
- * the minutes by strand. An empty day says so in a sentence.
- */
-
 import { cn } from "@/lib/utils";
 import { QIcon } from "@/components/quiet/icon";
 import type { QIconName } from "@/components/quiet/icon-paths";

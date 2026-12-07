@@ -381,8 +381,6 @@ interface MouthPaths {
 	place: { cx: number; cy: number; rx: number; ry: number } | null;
 }
 
-/** The mouth on its way from one sound's position to the one drawn: 0 is
- *  `from`, 1 is the drawing as it stands. `tipDrop` lowers the tip alone. */
 export interface MouthMotion {
 	from: MouthSpec;
 	progress: number;
@@ -397,15 +395,12 @@ const TRILL_MS = 540;
 const TRILL_TAPS = 3;
 const TRILL_DROP = 4;
 
-/** How long a mouth moves after its word starts playing. */
 export function mouthMotionMs(spec: MouthSpec): number {
 	return SETTLE_MS + REACH_MS + (spec.tongue === "tip-ridge-trill" ? TRILL_MS : 0);
 }
 
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
-/** The mouth at a moment after its word started: it lets go to rest, moves
- *  to the sound's position, and for a rolled r the tip then taps. */
 export function mouthMotionAt(spec: MouthSpec, elapsedMs: number): MouthMotion {
 	if (elapsedMs < SETTLE_MS) return { from: REST_MOUTH, progress: 1 - easeInOut(elapsedMs / SETTLE_MS) };
 	const reaching = (elapsedMs - SETTLE_MS) / REACH_MS;

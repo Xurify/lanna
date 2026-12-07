@@ -1,20 +1,5 @@
 "use client";
 
-/**
- * The Media shelf (2026-11-07): what the learner sees before a
- * video starts, behind five tabs that stay in reach while the page scrolls:
- *
- *   For you       the picks from creators and YouTube, by how much each is known
- *   My videos     what is prepared, newest first
- *   Creators      the saved channels and their videos
- *   Your YouTube  the link to the learner's account, or a Takeout export
- *   Notes         the learner's notes, which open on /notes
- *
- * Above the tabs, always: a link field (paste, Enter) and, when something is
- * ready, the one next step: the newest video not yet watched, or else the best
- * pick at the learner's level. "/" focuses the link field.
- */
-
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -85,7 +70,6 @@ function tabInAddress(): TabId | null {
 	return tabFromSearch(window.location.search);
 }
 
-/** The video a stretch is being picked for. */
 interface Cutting {
 	id: string;
 	title?: string;
@@ -146,8 +130,6 @@ export function Shelf({
 		window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
 	}, [tab]);
 	const [cutting, setCutting] = useState<Cutting | null>(null);
-	// A background task's id is "video:<id>". The shelf's own "Adding" row is
-	// only for the moment before the server's task exists; then the task's row says it.
 	const runningIds = running.map((t) => t.id.replace(/^video:/, ""));
 	const startingId = starting ? parseVideoUrl(starting) : null;
 	const showStarting = !!starting && !(startingId && runningIds.includes(startingId));
@@ -300,8 +282,6 @@ function UpNextAdd({ id, canPrepare, onPrepare }: { id: string; canPrepare: bool
 	);
 }
 
-// ─── The link field ─────────────────────────────────────────────────────────
-
 function LinkField({
 	name,
 	fallbacks,
@@ -410,14 +390,11 @@ function LinkField({
 	);
 }
 
-// ─── Up next ────────────────────────────────────────────────────────────────
-
 type UpNextProps = { lang?: string } & (
 	| { video: VideoLibraryEntry; onOpen: () => void; pick?: never }
 	| { pick: PickedVideo; name: string; canPrepare: boolean; onPrepare: () => void; onCut: () => void; video?: never }
 );
 
-/** The one next step: a prepared video waiting, or the best pick the learner can follow. */
 function UpNext(props: UpNextProps) {
 	const v = props.video;
 	const p = props.pick;
@@ -531,8 +508,6 @@ function UpNext(props: UpNextProps) {
 	);
 }
 
-// ─── Tabs ───────────────────────────────────────────────────────────────────
-
 const TABS: Array<{ id: TabId; label: string; count?: boolean }> = [
 	{ id: "picks", label: "For you", count: true },
 	{ id: "videos", label: "My videos", count: true },
@@ -578,7 +553,6 @@ function Tabs({
 		document.getElementById(`watch-tab-${t.id}`)?.focus();
 	};
 	return (
-		// Sticks under the header (52px), so the way to the other lists is in reach however far down the page is scrolled.
 		<div className="sticky top-[52px] z-10 -mx-5 mt-8 bg-background px-5">
 			<div
 				role="tablist"
@@ -626,8 +600,6 @@ function Tabs({
 	);
 }
 
-// ─── My videos ──────────────────────────────────────────────────────────────
-
 function LibraryPanel({
 	library,
 	exclude,
@@ -638,7 +610,7 @@ function LibraryPanel({
 	onFind,
 }: {
 	library: VideoLibraryEntry[];
-	/** Shown above as the next step, so not twice. */ exclude?: string;
+	exclude?: string;
 	watchedToday: number;
 	onOpen: (id: string) => void;
 	onDelete: (id: string) => void;

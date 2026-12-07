@@ -1,8 +1,3 @@
-/**
- * POST /api/speak/live/end — the call is over: its timed turns, the pauses
- * the microphone measured and the transcript the browser kept come back,
- * and the talk is read, saved and paid for here.
- */
 import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
 import { liveEnd } from "@/src/server/speak-live";
 import { nextIslandStep } from "@/src/server/speaking-analysis";

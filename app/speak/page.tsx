@@ -6,7 +6,6 @@ export const metadata = { title: "Speak" };
 
 export const dynamic = "force-dynamic";
 
-/** The four ways to speak. Older links that open a scene (`?scene=`, `?mode=`) now live under /speak/tutor. */
 export default async function SpeakPage({
 	searchParams,
 }: {

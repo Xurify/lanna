@@ -8,7 +8,6 @@ import { rescueAnswerSays, type LiveRescueMove } from "@/src/core";
 
 type Outcome = "right" | "missed";
 
-/** Before the call: the English for each way out of being stuck, and the learner types it in the language. */
 export function RescueDrill({ moves, lang }: { moves: LiveRescueMove[]; lang?: string }) {
 	const [open, setOpen] = useState(false);
 	const [queue, setQueue] = useState<LiveRescueMove[]>(moves);

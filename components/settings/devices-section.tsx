@@ -1,10 +1,4 @@
 "use client";
-/**
- * Settings → Devices (E21): the remote-access switch, the pairing code, and the
- * devices that may open Lanna. Off by default. While the switch is off,
- * nothing on this screen changes what the computer does. Turning it off signs
- * every device out, so the confirmation names that first.
- */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
@@ -76,10 +70,8 @@ export function DevicesSection() {
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const [code, setCode] = useState<Code | null>(null);
 	const [now, setNow] = useState(() => Date.now());
-	/** "off" while the turn-off confirmation is open, a device id while its sign-out is. */
 	const [confirming, setConfirming] = useState<string | null>(null);
 	const [copied, setCopied] = useState(false);
-	/** The saved preferred port as text ("" = factory 31551); null until read. */
 	const [port, setPort] = useState<string | null>(null);
 
 	const statusControllerRef = useRef<AbortController | null>(null);
@@ -145,8 +137,6 @@ export function DevicesSection() {
 		};
 	}, [status?.enabled]);
 
-	// The port lives in settings.json, which the desktop shell reads before it
-	// starts the server — so this screen shows the saved value, not the running one.
 	useEffect(() => {
 		let live = true;
 		fetch("/api/settings", { cache: "no-store" })
@@ -573,7 +563,6 @@ export function DevicesSection() {
 								{code || status.pairing ? "New code" : "Make a code"}
 							</Button>
 						</div>
-						{/* Holds its height with or without a code, so the list below never moves. */}
 						<div className="flex min-h-14 items-center" aria-live="polite">
 							{code && left > 0 && (
 								<span
@@ -640,7 +629,6 @@ export function DevicesSection() {
 					</SettingsGroup>
 				</>
 			)}
-			{/* At the end, where its reserved line is not a gap under the title. */}
 			<p
 				role={notice?.tone === "error" ? "alert" : "status"}
 				className={`min-h-5 text-xs ${notice?.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}

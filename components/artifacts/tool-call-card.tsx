@@ -3,17 +3,6 @@
 import { ChevronRight } from "lucide-react";
 import type { ArtifactPartProps } from "@/src/core";
 
-/**
- * The generic tool-call card (sources v1, 2026-09-19): a quiet, collapsed
- * one-liner per synchronous tool call — the tool name plus the headline
- * argument — expandable to the full input and output. The user's spec:
- * "at least the tool name; for read, the file name; everything collapsed
- * by default; not distracting — background stuff." Unregistered tools
- * still render nothing (the chat screen's registry default); this card is only
- * for the learner-filesystem set (read/ls/find/grep) where the call IS
- * worth a trace in the transcript.
- */
-
 interface ToolCallPart {
 	type: string;
 	state: string;
@@ -23,9 +12,6 @@ interface ToolCallPart {
 	errorText?: string;
 }
 
-/** The collapsed headline argument per tool: path for read/ls, pattern for
- *  find/grep — shown as given, never resolved (the absolute path lands in
- *  the expanded view when present in the output). */
 function headlineArg(tool: string, input: unknown): string {
 	const inp = (input ?? {}) as Record<string, unknown>;
 	if (tool === "read" || tool === "ls") {
@@ -36,9 +22,6 @@ function headlineArg(tool: string, input: unknown): string {
 	return "";
 }
 
-/** Render a tool result body: plain strings verbatim, image-bearing read
- *  results show their text + an attachment note (the image itself is the
- *  model's — the learner sees only that it happened). */
 function outputText(output: unknown): string | null {
 	if (output == null) return null;
 	if (typeof output === "string") return output;

@@ -1,13 +1,3 @@
-/**
- * The placement check (src/server/placement.ts):
- *   GET  /api/placement?recheck=1   start a check: its id, the first item,
- *                                   the tier a re-check starts at
- *   POST /api/placement {id, ms?, tz?}  finish: fold the ladder, the
- *                                   Socratic verdicts and the word check
- *                                   into the outcome and record it
- * The stages in between: /api/placement/answer, /probe, /words.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
 import { finishPlacement, startPlacement } from "@/src/server/placement";
 

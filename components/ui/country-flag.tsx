@@ -1,9 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * Maps a language identifier, profile id, or BCP-47 tag to an ISO 3166-1 alpha-2 country code.
- */
 function langToCountryCode(lang?: string): string {
 	if (!lang) return "UN";
 	const l = lang.toLowerCase().trim();
@@ -239,13 +236,9 @@ function langToCountryCode(lang?: string): string {
 }
 
 interface CountryFlagProps {
-	/** Language ID (e.g. "slovak", "russian", "sk", "ru", "en"). */
 	lang?: string;
-	/** Direct 2-letter country code (e.g. "SK", "RU", "GB"). Takes precedence over `lang`. */
 	code?: string;
-	/** Optional class string for sizing and layout. */
 	className?: string;
-	/** Title/tooltip for accessibility. */
 	title?: string;
 }
 

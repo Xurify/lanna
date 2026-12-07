@@ -40,8 +40,6 @@ import {
 import { videoUrl } from "@/src/core";
 import { COLUMN, SLOW_RATE, TopBar } from "./watch-shared";
 
-// ─── The screen: YouTube's player with both subtitles ───────────────────────
-
 function mountAudioPlayer(holder: HTMLElement, id: string, events: PlayerEvents): YTPlayer {
 	const src = `/api/watch/audio?id=${encodeURIComponent(id)}`;
 	const cover = document.createElement("img");
@@ -157,8 +155,6 @@ export function Screen({
 	modeRef.current = mode;
 	const atEndRef = useRef(false);
 
-	// The player: YouTube's own, in the box that already has its size (no
-	// layout shift); the first line starts as soon as it is ready.
 	useEffect(() => {
 		let alive = true;
 		let p: YTPlayer | null = null;
@@ -170,8 +166,7 @@ export function Screen({
 					onReady: () => {
 						if (!alive) return;
 						player.current = p;
-						// YouTube remembers "captions on" per viewer and ignores
-						// cc_load_policy for it; the lines are ours to show.
+						// YouTube keeps a viewer's captions-on setting and ignores cc_load_policy for it.
 						try {
 							p!.unloadModule?.("captions");
 							p!.unloadModule?.("cc");
@@ -236,15 +231,11 @@ export function Screen({
 			alive = false;
 			try {
 				p?.destroy();
-			} catch {
-				// already gone
-			}
+			} catch {}
 			player.current = null;
 		};
 	}, [video.id]);
 
-	// The clock: in step mode the video stops at the line's end; in flow
-	// mode the line under the video follows the sound.
 	useEffect(() => {
 		if (!ready) return;
 		const tick = setInterval(() => {
@@ -266,7 +257,6 @@ export function Screen({
 				}
 				return;
 			}
-			// Flow: the line that holds the clock (the last one started).
 			let j = i;
 			const nextStart = segs[i + 1]?.start ?? Number.POSITIVE_INFINITY;
 			if (t < s.start - 0.3 || t >= nextStart) {
@@ -333,9 +323,6 @@ export function Screen({
 	}, [rate, seek, update]);
 
 	const showText = useCallback(() => update({ revealedText: true }), [update]);
-	// The meaning only after the Slovak is on screen: hear, then read, then
-	// translate — never English straight from the audio (docs/research/
-	// desirable-difficulties.md).
 	const showMeaning = useCallback(() => {
 		if (!(lines.current.get(idxRef.current)?.revealedText ?? false)) return;
 		update({ revealedMeaning: true });
@@ -376,7 +363,6 @@ export function Screen({
 		}
 	}, [segs.length, goTo, onDone, statsOf]);
 
-	/** Got it: on the first unaided listen, or after help. */
 	const gotIt = useCallback(() => {
 		const l = lines.current.get(idxRef.current) ?? fresh();
 		if (l.got === "no") {
@@ -389,8 +375,6 @@ export function Screen({
 		advance();
 	}, [advance]);
 
-	/** Not yet: both lines appear, the line plays once more with them,
-	 *  and Continue moves on. Its new words go to the deck. */
 	const notYet = useCallback(() => {
 		const l = lines.current.get(idxRef.current) ?? fresh();
 		if (l.got === "no") return;
@@ -448,8 +432,7 @@ export function Screen({
 		statsOf,
 	]);
 
-	// A click on the player puts keyboard focus inside YouTube's iframe,
-	// where our window-level shortcuts (T, R, S, M...) never fire. Take it back.
+	// Focus inside YouTube's iframe stops window-level keydown listeners from firing.
 	useEffect(() => {
 		const reclaim = () => {
 			setTimeout(() => {
@@ -463,7 +446,6 @@ export function Screen({
 		return () => window.removeEventListener("blur", reclaim);
 	}, []);
 
-	// A word popover pauses the video; close it with a click outside.
 	useEffect(() => {
 		if (popover === null) return;
 		player.current?.pauseVideo();
@@ -501,7 +483,6 @@ export function Screen({
 		onReady(ready);
 		return () => onReady(false);
 	}, [ready, onReady]);
-	// A line waits for the learner once it has played and the video is paused.
 	const deciding = step && !playing && heard;
 	useEffect(() => {
 		onDeciding(deciding);
@@ -551,18 +532,13 @@ export function Screen({
 
 			<div className="flex flex-1 flex-col overflow-y-auto">
 				<div className={cn(COLUMN, "pt-1")}>
-					{/* The player keeps its box from the first paint. */}
 					<div
 						className="relative mx-auto aspect-video w-full overflow-hidden rounded-lg bg-black"
 						style={{ maxWidth: "calc(min(44vh, 460px) * 16 / 9)" }}
 						data-testid="watch-player"
 					>
 						<div ref={holder} className="absolute inset-0 [&>iframe]:size-full" />
-						{/* In step mode the lines are ours to show, one at a time:
-						    this band covers YouTube's own subtitles for the whole
-						    mode (a viewer's remembered caption setting survives
-						    cc_load_policy, and after a reveal the player would
-						    already show the next line). Clicks pass through. */}
+						{/* YouTube keeps a viewer's remembered caption setting despite cc_load_policy, so in step mode this band covers its subtitles. Clicks pass through. */}
 						{ready && !playerError && step && !isDownloadedMediaId(video.id) && (
 							<div
 								className="pointer-events-none absolute inset-x-0 bottom-0 flex h-[26%] items-end justify-center bg-black pb-2"
@@ -580,7 +556,6 @@ export function Screen({
 							</div>
 						)}
 					</div>
-					{/* The player's own message stays readable; ours sits under it. */}
 					{playerError && (
 						<div
 							className="mx-auto mt-3 flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-miss/40 bg-miss-soft px-4 py-3"
@@ -610,7 +585,6 @@ export function Screen({
 						</div>
 					)}
 
-					{/* Both subtitles */}
 					<div
 						className={cn("mt-4", translated && "min-h-[7.5rem]")}
 						data-word-column
@@ -702,7 +676,6 @@ export function Screen({
 						</div>
 					</div>
 
-					{/* Straight through: the transcript, the live line marked */}
 					{!step && (
 						<ol className="mt-4 flex flex-col pb-6" data-testid="watch-transcript">
 							{segs.map((s) => (
@@ -748,7 +721,6 @@ export function Screen({
 				</div>
 			</div>
 
-			{/* The controls */}
 			<div className={cn("border-t border-border", miss && "bg-miss-soft")}>
 				<div className={cn("mx-auto w-full max-w-5xl px-6", "flex min-h-24 flex-wrap items-center gap-2 py-4")}>
 					<Ctl

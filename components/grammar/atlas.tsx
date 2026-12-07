@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * /grammar — the grammar atlas (phase 4). Six cases down the
- * side, three genders across the top; each cell is the drill that teaches
- * it, showing the learner's first-try accuracy (or "not yet"). Pointing at a
- * cell — hover, focus or press — shows the unit's rule under the table, and
- * what the learner got wrong there; the cell itself opens the drill. The
- * rule panel is always on the page, so pointing at cells never shifts the
- * layout.
- */
-
 import { useState } from "react";
 import Link from "next/link";
 import { TodayLink } from "@/components/today-link";
@@ -24,7 +14,6 @@ export function GrammarAtlas({ initial }: { initial: AtlasCell[] | null }) {
 	const lang = useActiveLanguage();
 	const cells = initial ?? [];
 	const byKey = new Map(cells.map((c) => [cellKey(c.row, c.col), c]));
-	// The first mapped cell starts selected, so the rule panel is never empty.
 	const first = cells.find((c) => c.unit) ?? null;
 	const [selected, setSelected] = useState<AtlasCell | null>(first);
 	const sel = selected?.unit ? unitInfo(selected.unit) : null;
@@ -88,7 +77,6 @@ export function GrammarAtlas({ initial }: { initial: AtlasCell[] | null }) {
 							</tbody>
 						</table>
 
-						{/* The selected cell's rule; a fixed region, so pointing around never shifts the page. */}
 						<div className="q-card mt-6 min-h-24 p-5" data-testid="grammar-rule" aria-live="polite">
 							{sel && selected ? (
 								<>
@@ -114,8 +102,6 @@ export function GrammarAtlas({ initial }: { initial: AtlasCell[] | null }) {
 	);
 }
 
-/** The selected cell's first-try record: how many were right, what the wrong
- *  ones got wrong, and what was said wrong in Speak. */
 function CellRecord({ cell }: { cell: AtlasCell }) {
 	const wrong = slipLine(cell.slips);
 	const spoken = slipLine(cell.spoken);
@@ -144,8 +130,6 @@ function CellRecord({ cell }: { cell: AtlasCell }) {
 	);
 }
 
-/** One cell: a link to its drill showing the first-try accuracy (or "not
- *  tried"), or a quiet cell that says why there is no drill. */
 function Cell({ cell, selected, onSelect }: { cell: AtlasCell; selected: boolean; onSelect: (c: AtlasCell) => void }) {
 	const base = "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-2 transition-colors";
 	if (!cell.unit) {

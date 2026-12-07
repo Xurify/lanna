@@ -138,9 +138,7 @@ export function stopAlarmSound(): void {
 		try {
 			customAudioElement.pause();
 			customAudioElement.currentTime = 0;
-		} catch {
-			// Ignore already-disposed audio element.
-		}
+		} catch {}
 		customAudioElement = null;
 	}
 }

@@ -1,10 +1,3 @@
-/**
- * GET /api/islands — the islands, their topics and what is fading.
- * POST /api/islands {topicId?, topic?} — a new island, its vault written and checked.
- * PATCH /api/islands {id, action: "review" | "remove" | "add", chunkId?, sk?, en?} — a vault change.
- * DELETE /api/islands?id= — drop an island.
- */
-
 import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import { createIsland, editVault, islandPage, removeIsland } from "@/src/server/islands";
 

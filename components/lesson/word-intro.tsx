@@ -9,11 +9,6 @@ import { IntroDock, StageDots } from "@/components/lesson/lesson-intro";
 import { PictureBox } from "@/components/lesson/rep-panel";
 import { belongsToLayoutAccent, pictureFor, unitInfo, type LessonPlan, type LessonWord } from "@/src/core";
 
-/**
- * Meet the words: before the first rep of a new vocabulary lesson, one card
- * per word the lesson asks, with its picture or meaning and its sound.
- * Nothing here is graded; the reps that follow test each word in a sentence.
- */
 export function WordIntro({
 	plan,
 	words,

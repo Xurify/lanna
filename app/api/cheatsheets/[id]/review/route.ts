@@ -1,7 +1,3 @@
-/** POST /api/cheatsheets/<id>/review — put the next batch of the sheet's
- *  dictionary words into the Review deck. Returns the slugs added and the
- *  sheet's review state after. */
-
 import { apiRoute } from "@/src/server/api-route";
 import { cheatsheetToReview } from "@/src/server/cheatsheets";
 import { cheatsheetStore } from "@/src/server/route-stores";

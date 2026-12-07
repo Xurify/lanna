@@ -9,9 +9,7 @@ import type { DayLanguage, PlanTask } from "@/src/core";
 
 export interface PlanStep {
 	key: string;
-	/** The language it is in, when the day spans several. */
 	lang: DayLanguage | null;
-	/** Null: the language is not set up yet, and this step is its setup. */
 	task: PlanTask | null;
 	minutes: number;
 	done: boolean;
@@ -26,7 +24,6 @@ function stepTitle(x: PlanStep): string {
 	return x.task ? words(x.task).primary : `Set up ${x.lang?.english ?? ""}`;
 }
 
-/** A Watch step not done yet, in the language running now: its video can be swapped for another. */
 export function choosable(x: PlanStep): boolean {
 	return x.task?.id === "watch" && !x.done && (!x.lang || x.lang.running);
 }
@@ -50,7 +47,6 @@ export function DayPath({
 	busy: boolean;
 	onStart: (x: PlanStep) => void;
 	renderNext: (x: PlanStep) => React.ReactNode;
-	/** What a Watch row does instead of starting: lets the learner pick the video first. */
 	onChooseVideo?: () => void;
 }) {
 	const stops: Array<{ lang: DayLanguage | null; steps: PlanStep[] }> = groups ?? [{ lang: null, steps }];

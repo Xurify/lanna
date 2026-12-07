@@ -1,18 +1,6 @@
 "use client";
 
-/**
- * "How long does it take?" (2026-10-28) — the research behind
- * the goal line's hours, in one sheet: the guided-hour bands per CEFR
- * level (Cambridge's figures for English next to this app's estimate for
- * language being learned), the FSI yardsticks for categories I and III, and what the
- * learner's own pace makes of them. Opened from the goal line on Today
- * and from the setup's time screen.
- *
- * The chart is one emphasis form: the app's estimate in the accent, the
- * English reference in gray, the FSI figure as a reference line; a
- * table view carries the same numbers for anyone who prefers them.
- * Every figure is a planning estimate and says so.
- */
+// Guided-hour bands per CEFR level are Cambridge's figures for English; FSI yardsticks cover categories I and III.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -34,11 +22,7 @@ import {
 	type TrajectoryInput,
 } from "@/src/core";
 
-/** Cambridge English's guided-learning-hour bands (cumulative, midpoints):
- *  A1 ≈ 90–100, A2 ≈ 180–200, B1 ≈ 350–400, B2 ≈ 500–600, C1 ≈ 700–800. */
 const CAMBRIDGE_ENGLISH: Record<Cefr, number> = { A1: 95, A2: 190, B1: 375, B2: 550, C1: 750 };
-/** FSI: a category-III language (Slovak, Polish, Russian) takes about 1,100
- *  class hours to professional working proficiency (ILR 3 ≈ B2/C1). */
 const FSI_CAT3 = 1100;
 const FSI_CAT1 = 700;
 
@@ -50,7 +34,6 @@ const CATEGORY_HOURS: Record<1 | 2 | 3 | 4, string> = {
 };
 const ROMAN = { 1: "I", 2: "II", 3: "III", 4: "IV" } as const;
 
-/** The studies behind the chart, for the language being learned. */
 function studies(
 	lang: { english: string; fsiCategory?: 1 | 2 | 3 | 4 } | null,
 ): Array<{ who: string; what: string; line: string }> {
@@ -83,8 +66,6 @@ function studies(
 	];
 }
 
-/** The grammar each known language brings, for the head-start note under
- *  the chart (Ringbom 2007). */
 const HEAD_START: Partial<Record<Lang, string>> = {
 	sk: "six cases and aspect",
 	ru: "six cases and aspect",
@@ -103,10 +84,6 @@ const HEAD_START: Partial<Record<Lang, string>> = {
 	tr: "cases",
 };
 
-/** The one line that says what the green bars assume and whether this
- *  learner has it. Xurify (2026-10-28): the old legend said "from
- *  Estonian", which read as the app's language; the hours table does not
- *  change by language, the assumption behind it does. */
 function headStartLine(languages: readonly Lang[], targetCode?: string): string {
 	const have = languages
 		.filter((l) => l !== targetCode && HEAD_START[l])
@@ -132,7 +109,6 @@ export function HoursSheet({
 	hoursDone = 0,
 	trajectory: trajectoryInput,
 }: {
-	/** What the projected line draws from; without it the section is left out. */
 	trajectory?: TrajectoryInput;
 	open: boolean;
 	onClose: () => void;
@@ -140,7 +116,6 @@ export function HoursSheet({
 	daysPerWeek: number;
 	target: Cefr;
 	hoursDone?: number;
-	/** The learner's languages, for the head-start note under the chart. */
 	languages?: readonly Lang[];
 }) {
 	const [view, setView] = useState<"chart" | "table">("chart");
@@ -154,8 +129,6 @@ export function HoursSheet({
 	}, [open, onClose]);
 	if (!open) return null;
 
-	// With the day history the dates follow the recent pace once a week of
-	// study is on record, at the credited rate; without it, the planned pace.
 	const recent = trajectoryInput
 		? measuredPace(trajectoryInput.days, trajectoryInput.goalMinutes, trajectoryInput.goalDays)
 		: null;
@@ -172,7 +145,6 @@ export function HoursSheet({
 			? monthOf(new Date(now.getTime() + Math.ceil(Math.max(0, hours - hoursDone) / perDay) * 86_400_000))
 			: "—";
 
-	// Chart geometry: horizontal grouped bars, one row per level.
 	const W = 560;
 	const left = 44;
 	const right = 24;
@@ -264,7 +236,6 @@ export function HoursSheet({
 									</text>
 								</g>
 							))}
-							{/* FSI reference */}
 							<line
 								x1={x(FSI_CAT3)}
 								x2={x(FSI_CAT3)}
@@ -312,7 +283,6 @@ export function HoursSheet({
 										className="transition-opacity"
 										onMouseLeave={() => setHover(null)}
 									>
-										{/* One hit area for the whole row, gap between the two bars included, so the pointer never leaves it mid-row. */}
 										<rect
 											x={0}
 											y={y0 - (rowH - bar * 2 - gap) / 2}
@@ -377,7 +347,6 @@ export function HoursSheet({
 								);
 							})}
 						</svg>
-						{/* The hover readout sits under the plot, where it covers nothing. */}
 						<p className="mt-1 min-h-10 font-ui text-xs text-muted-foreground" role="status" aria-live="polite">
 							{hover ? (
 								<>

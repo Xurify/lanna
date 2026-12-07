@@ -1,21 +1,5 @@
 "use client";
 
-/**
- * The placement check (onboarding, 2026-10-28), three stages
- * driven by src/server/placement.ts:
- *
- *   1. The ladder — one typed item at a time; the server picks every next
- *      unit from the answers so far and may ask the model whether a typed
- *      miss is a valid alternative (so "sam" for "samotný" counts).
- *   2. The edge — the tutor's Socratic questions on the units at the edge,
- *      typed answers, a verdict per unit (held / slip / gap).
- *   3. Words — forty words and eight that only look Slovak: tick the ones
- *      you know; the estimate corrects for over-claiming.
- *
- * No hints and no retries: a measurement. A miss shows the right form
- * for a moment and moves on. Every stage after the first can be skipped.
- */
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckIcon, LoaderCircleIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -79,8 +63,6 @@ async function post<T>(url: string, body: unknown): Promise<T> {
 		);
 	return (await res.json()) as T;
 }
-
-// ─── Stage 1: the ladder ────────────────────────────────────────────────────
 
 export function LadderStage({
 	start,
@@ -365,8 +347,6 @@ export function LadderStage({
 	);
 }
 
-// ─── Stage 2: the edge ──────────────────────────────────────────────────────
-
 interface ProbeOut {
 	reply: ProbeReply;
 	turn: number;
@@ -436,9 +416,7 @@ export function EdgeStage({
 	const skip = async () => {
 		try {
 			await post("/api/placement/probe", { id, skip: true });
-		} catch {
-			// leaving is always allowed
-		}
+		} catch {}
 		onDone("", turn?.verdicts ?? [], true);
 	};
 
@@ -553,8 +531,6 @@ export function EdgeStage({
 		</div>
 	);
 }
-
-// ─── Stage 3: words ─────────────────────────────────────────────────────────
 
 export function WordsStage({
 	id,

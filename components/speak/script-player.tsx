@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * The scripted scene (2026-10-30, E13): the scene walked
- * through on its rails before saying it live. The tutor's line is shown
- * (and read out), the learner picks the next line from three — one right,
- * two plausible slips. A slip is explained once and may be retried once;
- * after a second miss the right line shows and the scene moves on. No
- * model, no /api/speak — the grading is local (src/core/speak-script.ts).
- * "Say it live" at the end hands over to the real scene.
- */
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,7 +27,6 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 	const script = scriptFor(sceneId, langId);
 	const [turnIndex, setTurnIndex] = useState(0);
 	const [miss, setMiss] = useState<{ choice: number; explanation: string } | null>(null);
-	// The lines said so far, tutor and learner alternating.
 	const [said, setSaid] = useState<Array<{ role: "tutor" | "learner"; sk: string; shown?: boolean }>>([]);
 	const [done, setDone] = useState(false);
 	const listRef = useRef<HTMLDivElement>(null);
@@ -75,7 +64,6 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 				return;
 			}
 			if (miss) {
-				// Second miss on the same turn: the right line shows, the scene moves on.
 				sfx.wrong();
 				advance(result.right, true);
 			} else {

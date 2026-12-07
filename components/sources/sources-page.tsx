@@ -4,12 +4,6 @@ import { SidebarToggle } from "@/components/sidebar";
 import { SourceItem } from "@/components/sources/sources-note-body";
 import { FEATURES, SOURCES, sourcesOf } from "@/src/core";
 
-/**
- * /sources — the research behind every task (2026-11-06).
- * For each feature: what the studies found, what they did not show and
- * which numbers are the app's own choice, then the references. A source
- * that two features lean on appears under each.
- */
 export function SourcesPage() {
 	const read = SOURCES.filter((s) => s.checked === "read").length;
 	const linked = SOURCES.filter((s) => s.doi).length;

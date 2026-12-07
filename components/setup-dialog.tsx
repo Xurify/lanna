@@ -1,36 +1,4 @@
 "use client";
-/**
- * The first-run setup flow (model-slots wave, 2026-09-20, owner design
- * "A — composer CTA + send interception"): chats cannot start until the
- * user has picked all three model slots — there are no defaults for 33
- * providers. The graph view's new-session dock (the app's home, where
- * chats start) shows a "Set up your models" CTA while unconfigured;
- * submitting a topic — or sending on /chat/new — opens THIS dialog with
- * the draft preserved; Save stores the slots — the draft WAITS in the
- * composer, the learner sends it themselves (owner ruling 2026-10-09:
- * saving models must never send the message).
- *
- * STAGED BY DEPENDENCY (owner, 2026-09-20: "first keys, then models —
- * there's no point presenting the model picker before the user has set a
- * key because there are no models to pick then"):
- *   Stage 1 — no keyed provider: a SELF-CONTAINED first-key screen
- *     (zero-keys wave, owner 2026-09-25): provider picker + one key
- *     input + save via PUT /api/keys/:id. The dialog STAYS MOUNTED —
- *     saving dispatches the "keys" signal, the fetch effect re-runs on
- *     it, and the stage flips to the pickers on its own. No Settings
- *     round-trip anymore; the draft lives in the caller's state,
- *     untouched throughout.
- *   Stage 2 — Strong → Cheap → Vision pickers over the FEDERATED catalog
- *     (keyed providers only), the vision slot filtered to image-capable
- *     models, in the app's shared dropdown language (ModelMenuList).
- *     All three required (owner: no skip, no defaults); Save PUTs the
- *     models section and reports onDone(models).
- *
- * Closable without configuring (Esc/backdrop/✕) — browsing the app stays
- * possible; the GATE is the send interception, not the dialog. The
- * settings-dialog visual language: dim backdrop, border rounded-md card,
- * CMU title, z-50.
- */
 
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
@@ -49,8 +17,6 @@ import { populateLevel, thinkingLabel } from "@/components/thinking-default";
 import { ThinkingMenuList } from "@/components/settings/model-menu";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 
-/** The pickers' slot identity — same roster language as the Agent
- *  section's slot rows. */
 const SLOT_META: Record<ModelSlotName, { label: string; roster: string }> = {
 	strong: { label: "Strong", roster: "The main model for your sessions: Chat and Learn a topic" },
 	cheap: { label: "Cheap", roster: "Speak, Read, Why? and practice, plus grading" },
@@ -58,28 +24,17 @@ const SLOT_META: Record<ModelSlotName, { label: string; roster: string }> = {
 };
 const SLOT_ORDER: readonly ModelSlotName[] = ["strong", "cheap", "vision"];
 
-/** The GET /api/models response fields the flow consumes. */
 interface ModelsBody {
 	models: ModelCatalogEntry[];
 	providers: { id: string; keyPresent: boolean }[];
-	/** The three tiers' RESOLVED pins (BYOK: NULL per unset tier) — the
-	 *  PREFILL + "needed" marks (owner, 2026-09-22): pinned tiers open
-	 *  with their pick, unpinned tiers carry the mark. */
 	slots?: Record<ModelSlotName, { model: { provider: string; id: string }; thinkingLevel?: ThinkingLevel } | null>;
 }
 
-/** Pure: which stage the flow opens at — no keyed provider = keys first
- *  (owner's dependency ordering). Exported for tests. */
 export function setupStage(providers: { id: string; keyPresent: boolean }[] | null): "keys" | "pickers" {
-	if (providers === null) return "keys"; // fetch failed → the honest fallback
+	if (providers === null) return "keys";
 	return providers.some((p) => p.keyPresent) ? "pickers" : "keys";
 }
 
-/** Prefill (owner, BYOK wave 2026-09-22): each pinned tier opens with its
- *  pick — matched in the FEDERATED catalog (a lapsed key's pin does not
- *  prefill); unpinned tiers stay empty and carry the "needed" mark.
- *  First-run = nothing pinned → all three empty + marked. Exported pure
- *  for tests. */
 export function prefillFromSlots(
 	models: ModelCatalogEntry[],
 	slots: Record<ModelSlotName, { model: { provider: string; id: string } } | null> | undefined,
@@ -95,11 +50,6 @@ export function prefillFromSlots(
 	return pre;
 }
 
-/** Level prefill (chunk 2): a pinned tier opens with its STORED level
- *  as-is (Save clamps server-side if the ladder lapsed), else the
- *  ordering's level for that model — the level a fresh pick would
- *  populate (owner: the ordering's only purpose is first assignment).
- *  Exported pure for tests. */
 export function prefillLevelFromPin(
 	entry: ModelCatalogEntry,
 	pin: { thinkingLevel?: ThinkingLevel } | null | undefined,
@@ -107,13 +57,6 @@ export function prefillLevelFromPin(
 	return populateLevel(pin?.thinkingLevel, entry.supportedLevels);
 }
 
-/** Stage 1's pure body — exported for SSR pins (the delete/settings
- *  body pattern). The wrapper owns state + effects + the portal.
- *
- * The first-key screen (owner, zero-keys wave): provider picker (the
- * app's shared dropdown language, ProviderMenuList), one paste input,
- * Save. A save that 400s keeps the line inline (the keys section's
- * shape-gates write user-facing error text). */
 function SetupKeysBody({
 	providers,
 	provider,
@@ -137,7 +80,6 @@ function SetupKeysBody({
 	onPick: (provider: ProviderKeyInfo) => void;
 	onValue: (value: string) => void;
 	onSave: () => void;
-	/** The MenuShell anchor — wired by the wrapper (its triggerRef). */
 	menuAnchor: React.RefObject<HTMLDivElement | null>;
 }) {
 	return (
@@ -227,8 +169,6 @@ function SetupKeysBody({
 export function SetupDialog({
 	open,
 	onClose,
-	/** Saved: the models section landed; the caller marks configured (the
-	 *  draft stays put — save never sends). */
 	onDone,
 }: {
 	open: boolean;
@@ -238,39 +178,23 @@ export function SetupDialog({
 	const [body, setBody] = useState<ModelsBody | null>(null);
 	const [failed, setFailed] = useState(false);
 	const [picked, setPicked] = useState<Partial<Record<ModelSlotName, ModelCatalogEntry>>>({});
-	/** Per-slot thinking level (chunk 2): populated from the ordering on
-	 *  every fresh model pick, editable — an explicit pick always wins. */
 	const [levels, setLevels] = useState<Partial<Record<ModelSlotName, ThinkingLevel>>>({});
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [openMenu, setOpenMenu] = useState<{ slot: ModelSlotName; kind: "model" | "thinking" } | null>(null);
-	// Stage 1's first-key screen (zero-keys wave): the provider roster,
-	// the chosen provider + pasted value, its busy/error pair, and its own
-	// menu-open bit (the slot menus' dismissal machinery covers it too —
-	// see the trigger testid branch below).
 	const [keyProviders, setKeyProviders] = useState<ProviderKeyInfo[] | undefined>(undefined);
 	const [keyProvider, setKeyProvider] = useState<ProviderKeyInfo | null>(null);
 	const [keyValue, setKeyValue] = useState("");
 	const [keySaving, setKeySaving] = useState(false);
 	const [keyError, setKeyError] = useState<string | null>(null);
 	const [keyMenuOpen, setKeyMenuOpen] = useState(false);
-	// Stage 1's provider-picker trigger wrapper — the shared shell's anchor.
-	// Declared with the other hooks: the early `if (!open) return null` sits
-	// below them all. (Stage 2's slot menus anchor by anchorTestid instead —
-	// see the slot MenuShell below for why a ref cannot work there.)
 	const keyTriggerRef = useRef<HTMLDivElement>(null);
 
-	// The keys signal (zero-keys wave): keys-section saves/deletes AND
-	// THIS dialog's own first-key save dispatch it; the fetch effect below
-	// re-runs on it, so saving a key flips the stage to the pickers with
-	// the widened catalog — no restart, no Settings round-trip.
 	const [keysTick, setKeysTick] = useState(0);
 	useSettingsSaved((section) => {
 		if (section === "keys") setKeysTick((t) => t + 1);
 	});
 
-	// Fresh /api/models per open AND per keys change — a key saved a
-	// moment ago (stage 1's own screen) widens the pickers immediately.
 	useEffect(() => {
 		if (!open) return;
 		let cancelled = false;
@@ -295,14 +219,8 @@ export function SetupDialog({
 				if (cancelled) return;
 				setBody(b);
 				setFailed(false);
-				// Prefill (owner, 2026-09-22): each pinned tier opens with its
-				// pick (matched in the FEDERATED catalog — a lapsed key's pin
-				// does not prefill); unpinned tiers stay empty and carry the
-				// "needed" mark. First-run = nothing pinned → all three marked.
 				const pre = prefillFromSlots(b.models, b.slots);
 				setPicked(pre);
-				// Levels prefill with the pins (chunk 2): stored level if still
-				// supported, else the ordering's level for the pinned model.
 				const preLevels: Partial<Record<ModelSlotName, ThinkingLevel>> = {};
 				for (const slot of SLOT_ORDER) {
 					const entry = pre[slot];
@@ -318,10 +236,6 @@ export function SetupDialog({
 		};
 	}, [open, keysTick]);
 
-	// Esc + outside-click — layered dismissal, closable WITHOUT
-	// configuring (browsing stays possible; the gate is the send
-	// interception, not this dialog). An open slot menu eats Esc first
-	// (and any click outside it); only a bare Esc closes the dialog.
 	useEffect(() => {
 		if (!open) return;
 		const onKey = (event: KeyboardEvent) => {
@@ -361,10 +275,6 @@ export function SetupDialog({
 	const stage = failed ? "keys" : setupStage(body ? body.providers : null);
 	const allPicked = SLOT_ORDER.every((s) => picked[s]);
 
-	/** Stage 1's save: PUT the pasted key, dispatch the keys signal, and
-	 *  CLEAN the local screen — the signal re-fetch widens the catalog and
-	 *  the stage flips to the pickers on its own; the dialog stays mounted
-	 *  the whole way. Shape-gate 400s keep their user-facing line inline. */
 	async function saveKey() {
 		if (!keyProvider || !keyValue.trim() || keySaving) return;
 		setKeySaving(true);
@@ -527,15 +437,7 @@ export function SetupDialog({
 															)}
 														/>
 													</button>
-													{/* Anchor by TESTID, not a ref (the settings-section pattern):
-											    React attaches a host element's ref AFTER its descendants'
-											    layout effects run, so a ref freshly attached in this same
-											    commit (menu opening = the ref condition turning true) is
-											    still null when MenuShell measures — place() gives up, the
-											    menu stays invisible, and only a window resize (which re-runs
-											    place()) shows it. querySelector at place time has no such
-											    ordering hazard. Live-caught by the owner 2026-10-09: every
-											    setup picker opened dead until a window resize. */}
+													{/* React attaches a host element's ref after its descendants' layout effects run. A ref set in the same commit is still null when a layout effect measures it. */}
 													{openMenu?.slot === slot && openMenu.kind === "model" && (
 														<MenuShell
 															anchorTestid={`setup-trigger-${slot}`}
@@ -550,10 +452,6 @@ export function SetupDialog({
 																effectiveProvider={entry?.provider}
 																onPick={(m) => {
 																	setPicked((prev) => ({ ...prev, [slot]: m }));
-																	// Auto-populate (chunk 2, owner: "populate
-																	// everywhere"): no explicit level → the
-																	// ordering's level for the fresh pick; an
-																	// explicit one rides (Save clamps server-side).
 																	setLevels((prev) => ({
 																		...prev,
 																		[slot]: populateLevel(prev[slot], m.supportedLevels),
@@ -569,8 +467,6 @@ export function SetupDialog({
 														</MenuShell>
 													)}
 												</div>
-												{/* Thinking selector (chunk 2): editable, pre-populated from
-										    the ordering per picked model — no model, no levels. */}
 												<div className="relative">
 													<button
 														type="button"

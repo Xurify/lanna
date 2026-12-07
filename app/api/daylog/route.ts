@@ -1,10 +1,3 @@
-/**
- * GET /api/daylog?tz=<minutes>&day=<YYYY-MM-DD> — one day's log (src/core/daylog.ts);
- * without `day`, today on the learner's clock. With `list=<n>`: {today, days}, the
- * newest n days that have something. The browser sends its own offset, because the
- * server's clock may sit in another zone and then "today" would be the wrong day.
- */
-
 import { apiRoute, tzOf } from "@/src/server/api-route";
 import { dayLog, dayLogDays } from "@/src/server/daylog";
 

@@ -1,24 +1,11 @@
 "use client";
 
-/**
- * The static explanation of a contrast (LessonExplain in src/core/lesson.ts):
- * two worked sentences with the form in bold, one note, an aspect timeline or
- * a case grid, the three cue points, the trap, and an allowlisted slovak.wiki
- * link. Shown under "Parallels and examples" in the Why? panel, after a miss,
- * so a miss opens the rule alone and the picture comes on request.
- *
- * Deterministic and static: nothing here calls a model, and nothing here is a
- * drill item or touches the first try or the mix-up record. Every visual has a
- * text equivalent beside it (the timeline's lines, the grids' cells as text).
- */
-
 import { isAllowedReferenceUrl, type LessonExplain } from "@/src/core";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/components/speech";
 
 const LABEL = "font-ui text-[12.5px] font-semibold text-ink-3";
 
-/** The sentence with its form in bold, so the contrast reads at a glance. */
 function Highlight({ sk, form }: { sk: string; form: string }) {
 	const at = sk.indexOf(form);
 	if (at < 0) return <>{sk}</>;
@@ -50,8 +37,6 @@ function Contrast({ c }: { c: LessonExplain["contrast"] }) {
 	);
 }
 
-/** Aspect: one line per twin. The imperfective has no end point; the
- *  perfective ends at a finished point. The text beside it says the same. */
 function Timeline({ t }: { t: NonNullable<LessonExplain["timeline"]> }) {
 	return (
 		<figure className="flex flex-col gap-2" data-testid="explain-timeline">
@@ -107,8 +92,6 @@ function Timeline({ t }: { t: NonNullable<LessonExplain["timeline"]> }) {
 
 type Grid = NonNullable<LessonExplain["tables"]>[number];
 
-/** A case-by-gender grid, cells as the reference has them. "not yet" marks a
- *  form the reference does not name; it is never filled in. */
 function CaseGrid({ grid }: { grid: Grid }) {
 	const lang = useActiveLanguage();
 	return (

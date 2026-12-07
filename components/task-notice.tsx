@@ -7,18 +7,6 @@ import { useActivity, type FeedTask } from "@/components/activity-dock";
 import { retryTask, taskAction } from "@/components/task-actions";
 import { addLanguage, switchLanguage } from "@/components/switch-language";
 
-/**
- * The ready notice for background tasks (src/server/tasks.ts): one card per
- * finished task, anywhere in the app, until the learner closes it, so a
- * video that finished while they were on another page is not missed. A
- * failure says why and, when the server offers one, a one-step retry (a video
- * with no captions can be transcribed from its audio). Closing a card keeps
- * the task on the Tasks page (app/tasks). Running tasks live in the sidebar's
- * Background section, not here. A language that finished adding offers the
- * switch to it; one that failed offers to try again, which continues where
- * it stopped.
- */
-
 const TASK_HEADLINE: Record<FeedTask["kind"], Record<"done" | "error", string>> = {
 	video: { done: "Video ready", error: "Video not prepared" },
 	language: { done: "Language added", error: "Language not added" },

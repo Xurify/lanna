@@ -1,9 +1,3 @@
-/**
- * POST /api/usage/voice — the browser's report of a paid voice call it held
- * the socket for (a Live talk call, a dictation run), added to the voice
- * ledger (src/server/voice-usage.ts) that Settings → Spending prices.
- */
-
 import { apiRoute } from "@/src/server/api-route";
 import { BODY_LIMITS } from "@/src/server/body-limit";
 import { parseClientVoiceUsage, recordVoiceUsage } from "@/src/server/voice-usage";

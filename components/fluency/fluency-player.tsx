@@ -1,24 +1,5 @@
 "use client";
 
-/**
- * Fluency (2026-10-28) — the speed strand's two screens
- * (src/core/fluency.ts):
- *
- *   reread — an episode already read, against the clock. Start the
- *            clock, read, stop it, answer one of the episode's own
- *            questions; the result is words a minute against the last
- *            time on this text (or the level's target).
- *   fast   — six known sentences; each is heard once, then said three
- *            times with the window shrinking (4/3/2 shrunk to a line).
- *            With a microphone the recorder stops itself when the voice
- *            does and the clip is scored (src/core/pronounce.ts): a pass
- *            counts only when it was in the window AND clear, so a fast
- *            mumble does not pass. Without one, Space marks the end and
- *            time alone decides.
- *
- * Full screen like a lesson; Escape leaves. No model call anywhere.
- */
-
 import { EmptyState } from "@/components/quiet/empty-state";
 import { CapLabel } from "@/components/ui/cap-label";
 import { IconSwap } from "@/components/ui/icon-swap";
@@ -126,8 +107,6 @@ export function FluencyPlayer({
 	return <Fast initial={initialFast} stt={stt} pron={pron} />;
 }
 
-// ─── Re-read ────────────────────────────────────────────────────────────────
-
 type RereadPhase = "intro" | "reading" | "question" | "done";
 
 interface RereadOutcome {
@@ -180,7 +159,6 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 		}
 	}, []);
 
-	// The clock.
 	useEffect(() => {
 		if (phase !== "reading") return;
 		const timer = setInterval(() => setElapsed(Date.now() - startedAt.current), 100);
@@ -504,7 +482,6 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 	);
 }
 
-/** Words a minute over the re-reads, as bars; the target as a line. */
 function History({ history, target }: { history: Array<{ at: string; wpm: number }>; target: number }) {
 	const max = Math.max(target, ...history.map((h) => h.wpm)) * 1.1;
 	const h = 72;
@@ -549,23 +526,16 @@ function History({ history, target }: { history: Array<{ at: string; wpm: number
 	);
 }
 
-// ─── Speed (say it faster) ──────────────────────────────────────────────────────────
-
 type FastPhase = "loading" | "ready" | "running" | "between" | "done";
 
 interface Pass {
 	ms: number;
 	window: number;
-	/** The verdict: in the window and (when scored) clear. */
 	made: boolean;
 	inWindow: boolean;
-	/** The clip is being scored; the verdict is not in yet. */
 	pending?: boolean;
-	/** The microphone ran but the score never came: time alone decided. */
 	unchecked?: boolean;
-	/** Nothing was heard on the recording: the pass does not count. */
 	silent?: boolean;
-	/** From the first sound to the last, when the microphone heard it. */
 	speechMs?: number;
 	heard?: string;
 	match?: number;
@@ -583,14 +553,10 @@ interface FastOutcome {
 	previousPace: FastPace | null;
 }
 
-/** How long the verdict waits for the score before time alone decides. */
 const SCORE_WAIT_MS = 8000;
 
-/** The recorder stops this long after the voice does; the pass ended
- *  when the voice did, so the tail is not the learner's time. */
 const SILENCE_MS = 650;
 
-/** Why the microphone is off, in words the learner can act on. */
 type MicWhy = "no-key" | "no-browser" | "denied";
 
 function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; pron: PronEngine | null }) {
@@ -610,8 +576,7 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 	const [saving, setSaving] = useState(false);
 	const [refused, setRefused] = useState(false);
 	const [practiceMs, setPracticeMs] = useState<number | null>(null);
-	// The mic check reads browser globals: decided after mount so the
-	// server and the first client render agree (no hydration mismatch).
+	// Browser globals do not exist during server rendering, so this is decided after mount to avoid a hydration mismatch.
 	const [micOk, setMicOk] = useState<boolean | null>(null);
 	const [useMic, setUseMic] = useState(false);
 	const [micDenied, setMicDenied] = useState(false);
@@ -622,12 +587,8 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 	}, [stt]);
 	const micWhy: MicWhy | null = !stt ? "no-key" : micOk === false ? "no-browser" : micDenied ? "denied" : null;
 	const startedAt = useRef(Date.now());
-	// The day's minutes count active time: the gaps between actions, each
-	// capped (`ms` stays the wall-clock). A timed re-read keeps its own
-	// reading clock, which is also what its words a minute is built from.
 	const activeTime = useActiveTime("fast", "interactive");
 	const passStart = useRef(0);
-	// Pause: time spent paused is kept out of the pass; pausedAt is 0 when running.
 	const pausedAt = useRef(0);
 	const pausedMs = useRef(0);
 	const recorder = useRef<Recorder | null>(null);
@@ -671,12 +632,10 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 	const windows = item ? fastWindows(item.words) : [0, 0, 0];
 	const win = windows[pass] ?? windows[windows.length - 1]!;
 
-	// Hear it once when it arrives.
 	useEffect(() => {
 		if (item && phase === "ready" && pass === 0) void speak(item.sentence).catch(() => {});
 	}, [item, phase, pass]);
 
-	// The countdown (frozen while paused).
 	useEffect(() => {
 		if (phase !== "running" || paused) return;
 		const t = setInterval(
@@ -732,7 +691,6 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 	const endPass = useCallback(
 		async (auto = false) => {
 			if (!item || phase !== "running") return;
-			// The recorder stops itself SILENCE_MS after the voice does: that tail is not speaking time.
 			const raw = (pausedAt.current || Date.now()) - passStart.current - pausedMs.current;
 			const rec = recorder.current;
 			const ms = Math.max(0, auto && rec ? raw - SILENCE_MS : raw);
@@ -755,10 +713,6 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 				if (rec) void rec.stop().catch(() => undefined);
 				return;
 			}
-			// The clip is scored before the verdict: in the window AND clear.
-			// Heard nothing: the pass does not count. Score never came (the
-			// engine failed or timed out): time alone decides, and the pass
-			// says it was not checked.
 			const at = next.length - 1;
 			let settled = false;
 			const settle = (extra: Partial<Pass>) => {
@@ -1130,7 +1084,6 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 							</div>
 						</div>
 
-						{/* The three windows: done passes, the live one, the ones to come. */}
 						<div className="mt-7 grid grid-cols-3 gap-2 sm:gap-3" data-testid="fast-passes">
 							{windows.map((w, i) => {
 								const p = passes[i];

@@ -1,20 +1,4 @@
 "use client";
-/**
- * The Tutor section, in three groups.
- *
- * Models: three slots. Strong = Prober + Teacher, Cheap = the five workhorse
- * roles, Vision = Visual maker + PDF reader (image-capable models only). Slots
- * write the `models` section, which is engine-level, not per chat. The dropdowns
- * read the federated catalog from /api/models, so a stored id stays visible even
- * if its provider key lapsed. The Default row clears the override.
- *
- * Tools: research, pdf. An absent key counts as enabled; the UI
- * writes explicit booleans for all four. The search engine (Tavily or Brave) is
- * live only with its key, so the row grays without one.
- *
- * System prompts: Teacher, Prober, then Shared. A prompt switch needs an override
- * file, so a file-less toggle is disabled.
- */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckIcon, ChevronDownIcon, KeyRoundIcon } from "lucide-react";
@@ -39,14 +23,12 @@ import { modelName } from "@/components/model-names";
 import { CommitInput, SettingsDisclosure, SettingsGroup, SettingsRow, Toggle } from "./controls.tsx";
 import { MenuOption, ModelMenuList, ThinkingMenuList } from "./model-menu";
 
-/** Display identity per slot. The roster is the row hint. */
 const SLOT_META: Record<ModelSlotName, { label: string; roster: string }> = {
 	strong: { label: "Strong", roster: "The main model for your sessions: Chat and Learn a topic" },
 	cheap: { label: "Cheap", roster: "Speak, Read, Why? and practice, plus grading" },
 	vision: { label: "Vision", roster: "The assistant that reads long or scanned PDFs" },
 };
 
-/** Search engines, as in src/core/search.ts. */
 const SEARCH_ENGINES = ["context", "tavily", "brave"] as const;
 
 const SEARCH_ENGINE_LABELS: Record<(typeof SEARCH_ENGINES)[number], string> = {
@@ -60,10 +42,8 @@ const TRANSCRIPTION_ENGINE_LABELS: Record<TranscriptionEngineId, string> = {
 	elevenlabs: "ElevenLabs Scribe v3",
 };
 
-/** Toggleable tools. Changing this list needs the user's sign-off. */
 const TOGGLE_TOOLS = ["research", "pdf"] as const;
 
-/** Learner-facing copy. The ids stay the engine's names. */
 const TOOL_COPY: Record<(typeof TOGGLE_TOOLS)[number], { label: string; hint: string }> = {
 	research: {
 		label: "Web research",
@@ -74,7 +54,6 @@ const TOOL_COPY: Record<(typeof TOGGLE_TOOLS)[number], { label: string; hint: st
 
 const THINKING_LEVELS: readonly ThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 
-/** SegmentInfo as GET /api/settings/prompts returns it. */
 interface SegmentInfo {
 	path: string;
 	sourceText: string;
@@ -83,19 +62,15 @@ interface SegmentInfo {
 	shared: boolean;
 }
 
-/** The GET /api/models response fields this section consumes. */
 interface ModelsBody {
 	models: ModelCatalogEntry[];
-	/** Resolved pin per tier, null when unset. Used only as the thinking-list fallback. */
 	slots: Record<ModelSlotName, { model: { provider: string; id: string }; thinkingLevel?: string } | null>;
 }
 
-/** One tool toggled; the rest of the section is carried verbatim. */
 function composeTool(agent: AgentSettings | undefined, id: string, on: boolean): AgentSettings {
 	return { ...agent, tools: { ...agent?.tools, [id]: on } };
 }
 
-/** One slot's override. Empty model = Default (factory pin); empty thinking keeps the resolved level. */
 export function composeSlotModel(
 	models: ModelsSettings | undefined,
 	slot: ModelSlotName,
@@ -116,7 +91,6 @@ export function composeSlotModel(
 	return next;
 }
 
-/** null removes the pin, so auto-activation takes over. */
 function composeSearchEngine(
 	agent: AgentSettings | undefined,
 	engine: (typeof SEARCH_ENGINES)[number] | null,
@@ -141,21 +115,17 @@ function composeTranscriptionEngine(
 	return { ...agent, transcription: { engine } };
 }
 
-/** Hint under a prompt row whose override is in use. Shown only while the switch is on. */
 const PROMPT_IN_USE_HINT = "Your version is in use";
 
-/** One prompt section: Tutor, then Shared. */
 interface PromptSection {
 	id: "chat" | "shared";
 	label: string;
-	/** Says what the section's instructions do. Agent names are internal. */
 	hint?: string;
 	segments: SegmentInfo[];
 }
 
 type PromptView = { chat: SegmentInfo[] };
 
-/** Splits the chat's prompt list into its own doctrine and the shared language/voice appendix. */
 function sectionedSegments(view: PromptView): PromptSection[] {
 	return [
 		{ id: "chat", label: "Tutor", hint: "How the tutor runs a session", segments: view.chat.filter((s) => !s.shared) },
@@ -168,7 +138,6 @@ function sectionedSegments(view: PromptView): PromptSection[] {
 	];
 }
 
-/** Off removes the key: absent is the schema's off state. */
 function composePromptSwitch(agent: AgentSettings | undefined, path: string, on: boolean): AgentSettings {
 	const prompts = { ...agent?.prompts };
 	if (on) prompts[path] = true;
@@ -176,7 +145,6 @@ function composePromptSwitch(agent: AgentSettings | undefined, path: string, on:
 	return { ...agent, prompts };
 }
 
-/** The collapsed select look. Opens the shared dropdown. */
 function MenuTrigger({
 	value,
 	emptyLabel,
@@ -188,15 +156,12 @@ function MenuTrigger({
 	disabled,
 }: {
 	value: string;
-	/** Shown when there is no override. */
 	emptyLabel: string;
 	ariaLabel: string;
 	testid: string;
 	open: boolean;
 	onClick: () => void;
-	/** Fixed width for the thinking trigger; a minimum width for the model trigger, whose values vary. */
 	widthClass: string;
-	/** Set when the search row has no key. */
 	disabled?: boolean;
 }) {
 	return (
@@ -226,9 +191,6 @@ function MenuTrigger({
 	);
 }
 
-// The dropdowns mount the shared MenuShell, anchored to the open trigger by testid.
-// data-lanna-menu marks them as exempt from the outside-click handler.
-
 export function AiSection({
 	agent,
 	models,
@@ -239,21 +201,16 @@ export function AiSection({
 	onOpenKeys,
 }: {
 	agent: AgentSettings | undefined;
-	/** Slot pins. Engine-level, written to /api/settings/models. */
 	models: ModelsSettings | undefined;
-	/** Its own PUT, since the threshold is engine behavior rather than an agent key. */
 	compaction: CompactionSettings | undefined;
 	onSectionChange: (next: AgentSettings) => void;
 	onModelsChange: (next: ModelsSettings) => void;
 	onCompactionChange: (next: CompactionSettings) => void;
-	/** Moves the dialog to API keys, where a key makes models available. */
 	onOpenKeys?: () => void;
 }) {
 	const [catalog, setCatalog] = useState<ModelCatalogEntry[] | null>(null);
 	const [slots, setSlots] = useState<ModelsBody["slots"] | null>(null);
-	/** Live search state; feeds the row's reason line. */
 	const [search, setSearch] = useState<{ available: boolean; engine: string | null; reason: string } | null>(null);
-	/** Which search engines have a key. With none, the row grays. */
 	const [engineKeys, setEngineKeys] = useState<
 		Partial<Record<(typeof SEARCH_ENGINES)[number] | "elevenlabs", boolean>>
 	>({});
@@ -262,7 +219,6 @@ export function AiSection({
 	const [segmentDraft, setSegmentDraft] = useState<Record<string, string>>({});
 	const [segmentStatus, setSegmentStatus] = useState<string | null>(null);
 	const [confirmDeletePath, setConfirmDeletePath] = useState<string | null>(null);
-	/** One open dropdown per section: the slot or search row, and the kind. */
 	const [openMenu, setOpenMenu] = useState<{
 		target: ModelSlotName | "search" | "transcription";
 		kind: "model" | "thinking" | "engine";
@@ -275,7 +231,6 @@ export function AiSection({
 			.then((body: { available: boolean; engine: string | null; reason: string }) => setSearch(body))
 			.catch(() => setSearch(null));
 
-	/** Re-read the prompt view. Its enabled flags derive from the agent switches, so an agent write must trigger a re-read. */
 	const readPrompts = useCallback(() => {
 		fetch("/api/settings/prompts")
 			.then((r) => r.json())
@@ -283,7 +238,6 @@ export function AiSection({
 			.catch(() => {});
 	}, []);
 
-	// One fetch each per mount. The models read also re-runs on the settings-saved signal.
 	const modelsRequest = useRef(0);
 	const modelsMounted = useRef(false);
 	const readModels = useCallback((connectionChanged = false) => {
@@ -306,7 +260,6 @@ export function AiSection({
 
 	useSettingsSaved((section) => {
 		if (section === "models" || section === "keys") readModels(section === "keys");
-		// Prompt switches write through the agent section, so the prompt view must re-read here too.
 		if (section === "agent") readPrompts();
 	});
 
@@ -335,12 +288,10 @@ export function AiSection({
 		};
 	}, []);
 
-	// Re-read after an engine write lands, so the reason never contradicts the trigger.
 	useEffect(() => {
 		refreshSearch();
 	}, [agent?.search?.engine]);
 
-	// Any click outside the open menu, or Esc, closes it. Esc stops propagation so the dialog stays open.
 	useEffect(() => {
 		if (openMenu === null) return;
 		const onPointerDown = (e: PointerEvent) => {
@@ -350,7 +301,6 @@ export function AiSection({
 			if (target instanceof Element && target.closest('[role="dialog"]')) {
 				setOpenMenu(null);
 			}
-			// else: outside the dialog — the dialog's own close handles it.
 		};
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") {
@@ -379,7 +329,6 @@ export function AiSection({
 		}
 		readPrompts();
 		setSegmentStatus("Saved");
-		// Saving also turns the switch on. The file exists first, which keeps the validation happy; the order matters.
 		if (agent?.prompts?.[path] !== true) {
 			onSectionChange(composePromptSwitch(agent, path, true));
 		}
@@ -392,7 +341,6 @@ export function AiSection({
 			setSegmentStatus("Couldn't delete this version. Try again.");
 			return;
 		}
-		// Deleting the file while the switch is on would leave an ON switch with no file, and validation rejects every later write.
 		if (agent?.prompts?.[path] === true) {
 			onSectionChange(composePromptSwitch(agent, path, false));
 		}
@@ -400,7 +348,6 @@ export function AiSection({
 		setSegmentStatus("Deleted");
 	}
 
-	/** Search-engine menu row: label, a has-key mark, and a check on the chosen engine. */
 	const engineOption = (id: string, label: string, active: boolean, live: boolean | null, onPick: () => void) => (
 		<MenuOption
 			key={id}
@@ -429,18 +376,15 @@ export function AiSection({
 	const segmentRow = (info: SegmentInfo) => {
 		const fileExists = info.overrideText !== null;
 		const open = openSegment === info.path;
-		// Save is clickable only when the draft differs from the file on disk.
 		const draft = segmentDraft[info.path] ?? info.overrideText ?? "";
 		const dirty = draft !== (info.overrideText ?? "");
 		return (
 			<div key={info.path} data-testid={`prompt-segment-${info.path}`}>
 				<SettingsRow
 					label={info.path}
-					// Shows the in-use line only while the switch is on.
 					hint={info.enabled ? PROMPT_IN_USE_HINT : undefined}
 					testid={`prompt-row-${info.path}`}
 				>
-					{/* Only the toggle dims without an override file. The name stays full contrast. */}
 					<span className={fileExists ? undefined : "opacity-40"}>
 						<Toggle
 							checked={info.enabled}
@@ -527,7 +471,6 @@ export function AiSection({
 									</button>
 								</span>
 							)}
-							{/* Inline status beside the action. One editor is open at a time, so one status suffices. */}
 							{segmentStatus && (
 								<p className="text-xs text-muted-foreground" data-testid="segment-status">
 									{segmentStatus}
@@ -540,9 +483,7 @@ export function AiSection({
 		);
 	};
 
-	// Same core resolver as the server, so the hint reports the number the trigger uses.
 	const resolvedCompaction = resolveSettings(compaction === undefined ? null : { version: 1, compaction }).compaction;
-	// The hint's "Default" is the factory threshold; the stored one is the effective value.
 	const factoryCompaction = resolveSettings(null).compaction.thresholdTokens;
 
 	return (
@@ -569,14 +510,11 @@ export function AiSection({
 					const modelId = override?.model?.id ?? "";
 					const provider = override?.model?.provider ?? "";
 					const thinking = override?.thinkingLevel ?? "";
-					// The UI never names the factory pin. It only sets the thinking list when no override names a model.
 					const pin = slots?.[slot];
-					// Thinking levels come from the override's model, else the pin's, else the standard ladder.
 					const coord = override?.model ?? pin?.model;
 					const chosen = coord ? catalog?.find((m) => m.id === coord.id && m.provider === coord.provider) : undefined;
 					const levels = chosen ? chosen.supportedLevels : THINKING_LEVELS;
 					const thisMenuOpen = openMenu?.target === slot ? openMenu.kind : null;
-					// Vision slots pick from image-capable models only.
 					const slotCatalog = slot === "vision" ? catalog?.filter((m) => m.input.includes("image")) : catalog;
 					return (
 						<SettingsRow
@@ -586,7 +524,6 @@ export function AiSection({
 							testid={`slot-row-${slot}`}
 							stack={false}
 						>
-							{/* Outside-click anchor: the span holding both triggers. */}
 							<span ref={thisMenuOpen ? menuAnchorRef : undefined} className="relative flex items-center gap-2">
 								{slot !== "strong" && <></>}
 								<MenuTrigger
@@ -599,7 +536,6 @@ export function AiSection({
 									widthClass="min-w-20 max-w-44"
 								/>
 								<MenuTrigger
-									// Unset level on a known model shows the resolved one. Display only until a pick writes.
 									value={thinkingLabel(thinking || (chosen ? defaultOrderLevel(levels) : ""))}
 									emptyLabel="—"
 									ariaLabel={`${SLOT_META[slot].label} thinking`}
@@ -620,7 +556,6 @@ export function AiSection({
 											effectiveId={modelId}
 											effectiveProvider={provider}
 											onPick={(entry) => {
-												// A pick writes a level: the stored one if set (the server clamps it), else the first in order.
 												const next = populateLevel(thinking || undefined, entry.supportedLevels);
 												onModelsChange(composeSlotModel(models, slot, entry.provider, entry.id, next));
 												setOpenMenu(null);
@@ -642,7 +577,6 @@ export function AiSection({
 									>
 										<ThinkingMenuList
 											levels={levels.map(String)}
-											// The check sits on the resolved level, matching the trigger.
 											effectiveLevel={thinking || (chosen ? defaultOrderLevel(levels) : undefined)}
 											onPick={(level) => {
 												onModelsChange(composeSlotModel(models, slot, provider, modelId, level));
@@ -793,14 +727,12 @@ export function AiSection({
 							ariaLabel="Summarize long chats after"
 							testid="input-compaction-threshold"
 							onCommit={(v) => {
-								// Empty = factory default. Absence is the unset for numbers.
 								if (v === "") {
 									onCompactionChange({ ...compaction, thresholdTokens: undefined });
 									return;
 								}
 								const n = Number(v);
-								if (!Number.isFinite(n) || n <= 0) return; // bad input: no write
-								// Mirror the server floor (each compaction keeps a ~20k-token tail). No ceiling.
+								if (!Number.isFinite(n) || n <= 0) return;
 								onCompactionChange({
 									...compaction,
 									thresholdTokens: Math.max(COMPACTION_THRESHOLD_FLOOR, Math.round(n)),

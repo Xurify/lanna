@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * The diacritic bar: one-click letters the learner's
- * keyboard may lack (á ä č ď … for Slovak, ё й ъ … for Russian), and the
- * playback-speed toggle, which stays visible when the letters are folded. It types into whichever text field was focused
- * last — the composer, a question's answer or thinking field, the review
- * card — so one bar serves every input above or below it. Shift-click
- * types the capital. The bar starts folded; opening it is remembered in
- * this browser.
- */
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDownIcon, ChevronUpIcon, KeyboardIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -54,8 +44,7 @@ function fieldInUse(last: Field | null): Field | null {
 	return isTextField(document.activeElement) ? document.activeElement : null;
 }
 
-/** Insert text at the caret of a React-controlled field: set the value
- *  through the native setter and fire `input`, so React's onChange runs. */
+// React tracks a controlled input's value, so a programmatic change must use the native value setter and dispatch an input event for onChange to run.
 export function insertAtCaret(field: Field, text: string): void {
 	const start = field.selectionStart ?? field.value.length;
 	const end = field.selectionEnd ?? start;
@@ -137,9 +126,6 @@ function KeyGrid({
 	);
 }
 
-/** `keys`: the lesson's keycap row — real tap targets, no speed toggle and
- *  no fold (the lesson has its own sound control, and the letters are
- *  needed on every typed rep). */
 export function DiacriticBar({
 	className,
 	variant = "bar",
@@ -178,9 +164,7 @@ export function DiacriticBar({
 		setKeyboardOpen((was) => {
 			try {
 				localStorage.setItem(KEYBOARD_KEY, was ? "closed" : "open");
-			} catch {
-				// not remembered
-			}
+			} catch {}
 			return !was;
 		});
 	}, []);
@@ -188,7 +172,7 @@ export function DiacriticBar({
 	useEffect(() => {
 		if (variant !== "keys") return;
 		const onKeyDown = (e: KeyboardEvent) => {
-			// The physical key left of 1, whatever the layout types there (` or ;). Chrome on Windows cancels a dead key's pending accent when its keydown is prevented, and the cancel can take earlier letters with it.
+			// Chrome on Windows cancels a dead key's pending accent when its keydown is prevented, and the cancel can take earlier letters with it.
 			if (
 				e.code !== "Backquote" ||
 				e.repeat ||
@@ -217,7 +201,7 @@ export function DiacriticBar({
 			if (!keyboardRef.current?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return;
 			if (belongsToLayoutAccent(e)) {
 				if (menuRef.current) setMenu(null);
-				// Windows PowerToys Quick Accent and similar utilities inject accents via SendInput(KEYEVENTF_UNICODE -> VK_PACKET 231); yield automatically so Lanna's hold menu never fights them again.
+				// Windows PowerToys Quick Accent and similar utilities inject accents via SendInput with KEYEVENTF_UNICODE (VK_PACKET 231).
 				if (isSyntheticUnicodeLetter(e) && holdAccentsRef.current) {
 					suppressedRepeatBaseRef.current = null;
 					setHoldAccents(false);
@@ -307,9 +291,7 @@ export function DiacriticBar({
 	useEffect(() => {
 		try {
 			if (localStorage.getItem(OPEN_KEY) === "1") setOpen(true);
-		} catch {
-			// storage blocked — stays folded
-		}
+		} catch {}
 		const onFocus = (e: FocusEvent) => {
 			if (isTextField(e.target)) lastField.current = e.target;
 			if (menuRef.current && e.target !== menuFieldRef.current) {
@@ -325,9 +307,7 @@ export function DiacriticBar({
 		setOpen((o) => {
 			try {
 				localStorage.setItem(OPEN_KEY, o ? "0" : "1");
-			} catch {
-				// not remembered
-			}
+			} catch {}
 			return !o;
 		});
 	};
@@ -459,8 +439,7 @@ export function DiacriticBar({
 	return (
 		<div
 			data-testid="diacritic-bar"
-			// On a phone the strip is wider than the card: it starts at the left
-			// and scrolls sideways (justify-end would push the first letters off-screen).
+			// With justify-content: flex-end, overflow spills to the left and cannot be scrolled to.
 			className={cn("pointer-events-auto flex items-center justify-start px-1 pb-1 font-ui sm:justify-end", className)}
 		>
 			<div
@@ -473,7 +452,7 @@ export function DiacriticBar({
 						<button
 							key={letter}
 							type="button"
-							// Keep focus (and the caret) in the field being typed into.
+							// preventDefault on mousedown keeps focus in the field, since a mousedown would otherwise move it to the button.
 							onMouseDown={(e) => e.preventDefault()}
 							onClick={(e) => type(letter, e.shiftKey)}
 							title={`Type ${letter} (Shift for ${letter.toLocaleUpperCase(lang.tag)})`}
