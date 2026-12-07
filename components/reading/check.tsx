@@ -12,7 +12,7 @@ import { CheckIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { speak, useActiveLanguage } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
-import { QUESTION_KIND_INFO, type StoryQuestion } from "@/src/core";
+import { praiseFor, QUESTION_KIND_INFO, type StoryQuestion } from "@/src/core";
 
 const COLUMN = "mx-auto w-full max-w-3xl px-6";
 const BUTTON =
@@ -62,6 +62,7 @@ export function Check({
 
 	if (!q) return null;
 	const right = picked === q.answer;
+	const praise = praiseFor(lang?.code, i);
 	return (
 		<>
 			<div className="flex flex-1 flex-col overflow-y-auto pb-8 pt-[9vh]">
@@ -128,10 +129,11 @@ export function Check({
 					>
 						{picked === null ? (
 							<>
-								Pick one<span className="hidden pointer-fine:inline">, or press its number</span>
+								Pick one
+								<span className="hidden pointer-fine:inline">, or press its number</span>
 							</>
 						) : right ? (
-							"Presne tak!"
+							<span lang={praise.lang}>{praise.text}</span>
 						) : (
 							"Not quite — the right one is marked"
 						)}

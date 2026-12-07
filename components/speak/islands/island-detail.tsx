@@ -47,6 +47,7 @@ function ChunkRow({
 	onReview: () => void;
 	onRemove: () => void;
 }) {
+	const [confirmRemove, setConfirmRemove] = useState(false);
 	const reviewed = !!chunk.reviewedAt;
 	return (
 		<li className="flex items-baseline gap-2.5 py-2.5" data-testid="vault-chunk">
@@ -81,14 +82,36 @@ function ChunkRow({
 						Used
 					</span>
 				)}
-				<button
-					type="button"
-					onClick={onRemove}
-					aria-label={`Remove ${chunk.sk}`}
-					className="rounded-md p-1 text-ink-3 transition-colors hover:bg-well hover:text-foreground"
-				>
-					<Trash2Icon className="size-3.5" />
-				</button>
+				{confirmRemove ? (
+					<span className="flex items-center gap-1.5">
+						<button
+							type="button"
+							onClick={() => {
+								setConfirmRemove(false);
+								onRemove();
+							}}
+							className="rounded-md px-2 py-0.5 font-ui text-[12px] font-medium text-miss transition-colors hover:bg-miss-soft"
+						>
+							Remove
+						</button>
+						<button
+							type="button"
+							onClick={() => setConfirmRemove(false)}
+							className="rounded-md px-2 py-0.5 font-ui text-[12px] text-ink-3 transition-colors hover:bg-well hover:text-foreground"
+						>
+							Keep
+						</button>
+					</span>
+				) : (
+					<button
+						type="button"
+						onClick={() => setConfirmRemove(true)}
+						aria-label={`Remove ${chunk.sk}`}
+						className="rounded-md p-1 text-ink-3 transition-colors hover:bg-well hover:text-foreground"
+					>
+						<Trash2Icon className="size-3.5" />
+					</button>
+				)}
 			</span>
 		</li>
 	);
@@ -135,33 +158,35 @@ export function IslandDetail({
 
 	const at = ORDER.indexOf(readiness.step);
 
-	async function send(method: "PATCH" | "DELETE", body: Record<string, unknown>): Promise<void> {
+	async function send(method: "PATCH" | "DELETE", body: Record<string, unknown>): Promise<boolean> {
 		setBusy(true);
 		setError(null);
 		try {
-			const res = await fetch("/api/islands", {
+			const response = await fetch("/api/islands", {
 				method,
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify(body),
 			});
-			const out = (await res.json().catch(() => ({}))) as PageResponse;
-			if (!res.ok || !out.islands) throw new Error(out.message ?? `HTTP ${res.status}`);
+			const out = (await response.json().catch(() => ({}))) as PageResponse;
+			if (!response.ok || !out.islands) throw new Error(out.message ?? "Something went wrong. Try again.");
 			onPage(out as IslandPageData);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+			return true;
+		} catch (failure) {
+			setError(failure instanceof Error ? failure.message : "Something went wrong. Try again.");
+			return false;
 		} finally {
 			setBusy(false);
 		}
 	}
 
-	async function addChunk(e: React.FormEvent): Promise<void> {
-		e.preventDefault();
+	async function addChunk(event: React.FormEvent): Promise<void> {
+		event.preventDefault();
 		if (!sk.trim() || !en.trim()) return;
-		const before = island.chunks.length;
-		await send("PATCH", { id: island.id, action: "add", sk: sk.trim(), en: en.trim() });
+		const saved = await send("PATCH", { id: island.id, action: "add", sk: sk.trim(), en: en.trim() });
+		if (!saved) return;
 		setSk("");
 		setEn("");
-		if (island.chunks.length !== before) setNotice(null);
+		setNotice(null);
 	}
 
 	const start = async () => {
@@ -203,6 +228,14 @@ export function IslandDetail({
 		}, 1000);
 	};
 
+	const cancelRehearsal = () => {
+		stopTimer(timer);
+		recorder.current?.cancel();
+		recorder.current = null;
+		setElapsed(0);
+		setPhase("idle");
+	};
+
 	const finish = async () => {
 		stopTimer(timer);
 		const seconds = elapsedRef.current;
@@ -213,15 +246,17 @@ export function IslandDetail({
 			? Math.max(pauses.current.longest, performance.now() - pauses.current.quietSince)
 			: pauses.current.longest;
 		let transcript = "";
+		let transcribeError: string | null = null;
 		if (rec) {
 			try {
 				transcript = await transcribeClip((await rec.stop()).wav);
-			} catch {
+			} catch (failure) {
 				transcript = "";
+				transcribeError = failure instanceof Error ? failure.message : String(failure);
 			}
 		}
 		try {
-			const res = await fetch("/api/islands/rehearsal", {
+			const response = await fetch("/api/islands/rehearsal", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({
@@ -232,16 +267,23 @@ export function IslandDetail({
 					tz: new Date().getTimezoneOffset(),
 				}),
 			});
-			const out = (await res.json().catch(() => ({}))) as PageResponse;
-			if (!res.ok || !out.islands) throw new Error(out.message ?? `HTTP ${res.status}`);
+			const out = (await response.json().catch(() => ({}))) as PageResponse;
+			if (!response.ok || !out.islands) throw new Error(out.message ?? "Could not save this rehearsal. Try again.");
 			onPage(out as IslandPageData);
 			setResult({ used: out.used?.length ?? 0, xp: out.xp ?? 0 });
-			if (!transcript)
+			if (transcribeError) {
 				setNotice(
-					"Nothing was transcribed, so the vault words and the pauses were not counted. A speech-to-text key in Settings lets the app listen.",
+					/No speech-to-text key/i.test(transcribeError)
+						? "No speech-to-text key, so the vault words and the pauses were not counted. A speech-to-text key in Settings lets the app listen."
+						: "Could not transcribe the recording right now, so the vault words and the pauses were not counted.",
 				);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+			} else if (!transcript) {
+				setNotice(
+					"Nothing was heard, so the vault words and the pauses were not counted. Try speaking a bit louder or closer to the mic.",
+				);
+			}
+		} catch (failure) {
+			setError(failure instanceof Error ? failure.message : "Could not save this rehearsal. Try again.");
 		} finally {
 			setPhase("idle");
 		}
@@ -330,7 +372,17 @@ export function IslandDetail({
 								: "Start talking"}
 					</button>
 					{phase === "recording" && (
-						<span className="font-ui text-[13px] tabular-nums text-ink-3">{clock(elapsed)}</span>
+						<>
+							<button
+								type="button"
+								onClick={cancelRehearsal}
+								className={SECONDARY}
+								data-testid="island-rehearse-cancel"
+							>
+								Cancel
+							</button>
+							<span className="font-ui text-[13px] tabular-nums text-ink-3">{clock(elapsed)}</span>
+						</>
 					)}
 				</div>
 				{result && (
@@ -399,11 +451,11 @@ export function IslandDetail({
 							Converse live
 						</button>
 					)}
-					<p id="converse-reason" className="max-w-prose font-prose text-[13px] text-ink-3">
-						{live.enabled
-							? "A live talk on this topic, where the tutor asks follow-up questions and works the vault in."
-							: live.reason}
-					</p>
+					{!live.enabled && (
+						<p id="converse-reason" className="max-w-prose font-prose text-[13px] text-ink-3">
+							{live.reason}
+						</p>
+					)}
 				</div>
 			</section>
 

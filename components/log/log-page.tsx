@@ -6,7 +6,7 @@
  * only and read the same way as today.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { TodayLink } from "@/components/today-link";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -47,22 +47,47 @@ export function LogPage({ initial = null }: { initial?: { today: string; days: D
 	const [days, setDays] = useState<DayLog[] | null>(initial?.days ?? null);
 	const [today, setToday] = useState(initial?.today ?? "");
 	const [failed, setFailed] = useState(false);
+	const [selectedDay, setSelectedDay] = useState<string | null>(() => {
+		if (!initial?.days.length) return null;
+		const sorted = [...initial.days].sort((left, right) => left.day.localeCompare(right.day));
+		return sorted.find((entry) => entry.day === initial.today)?.day ?? sorted[sorted.length - 1]?.day ?? null;
+	});
+	const hasPickedRef = useRef(false);
+	const activeTabRef = useRef<HTMLButtonElement | null>(null);
+
 	useEffect(() => {
 		void fetch(`/api/daylog?list=60&tz=${new Date().getTimezoneOffset()}`)
-			.then((r) => {
-				if (!r.ok) throw new Error(String(r.status));
-				return r.json() as Promise<{ today: string; days: DayLog[] }>;
+			.then((response) => {
+				if (!response.ok) throw new Error(String(response.status));
+				return response.json() as Promise<{ today: string; days: DayLog[] }>;
 			})
-			.then((x) => {
-				setToday(x.today);
-				setDays(x.days);
+			.then((payload) => {
+				setToday(payload.today);
+				setDays(payload.days);
+				if (!hasPickedRef.current) {
+					const sorted = [...payload.days].sort((left, right) => left.day.localeCompare(right.day));
+					setSelectedDay(
+						sorted.find((entry) => entry.day === payload.today)?.day ?? sorted[sorted.length - 1]?.day ?? null,
+					);
+				}
 			})
 			.catch(() => setFailed(true));
 	}, []);
-	const [i, setI] = useState(0);
-	const list = days ?? [];
-	const log = list[i] ?? null;
+
+	const list = useMemo(() => (days ? [...days].sort((left, right) => left.day.localeCompare(right.day)) : []), [days]);
+	const activeIndex =
+		list.length === 0
+			? -1
+			: (() => {
+					const found = list.findIndex((entry) => entry.day === selectedDay);
+					return found >= 0 ? found : list.length - 1;
+				})();
+	const log = activeIndex >= 0 ? (list[activeIndex] ?? null) : null;
 	const isToday = log?.day === today;
+
+	useEffect(() => {
+		activeTabRef.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+	}, [activeIndex, list.length]);
 	return (
 		<div className="relative min-h-dvh bg-background" data-testid="log-page">
 			<div className="lanna-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
@@ -78,35 +103,51 @@ export function LogPage({ initial = null }: { initial?: { today: string; days: D
 					<button
 						type="button"
 						className="q-btn sec !px-2.5"
-						onClick={() => setI((n) => Math.min(list.length - 1, n + 1))}
-						disabled={i >= list.length - 1}
+						onClick={() => {
+							const previous = list[activeIndex - 1];
+							if (!previous) return;
+							hasPickedRef.current = true;
+							setSelectedDay(previous.day);
+						}}
+						disabled={activeIndex <= 0}
 						aria-label="Earlier day"
 					>
 						<ChevronLeftIcon className="size-4" strokeWidth={1.6} />
 						<span className="max-sm:hidden">Earlier</span>
 					</button>
 					<div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1" role="tablist" aria-label="Days">
-						{list.map((d, n) => (
+						{list.map((entry, index) => (
 							<button
-								key={d.day}
+								key={entry.day}
+								ref={index === activeIndex ? activeTabRef : undefined}
 								type="button"
 								role="tab"
-								aria-selected={n === i}
-								onClick={() => setI(n)}
+								aria-selected={index === activeIndex}
+								onClick={() => {
+									hasPickedRef.current = true;
+									setSelectedDay(entry.day);
+								}}
 								className={cn(
 									"q-num h-8 shrink-0 rounded-md px-3 text-[13px]",
-									n === i ? "bg-teal-wash font-[600] text-teal-2" : "text-ink-3 hover:bg-well hover:text-ink-2",
+									index === activeIndex
+										? "bg-teal-wash font-[600] text-teal-2"
+										: "text-ink-3 hover:bg-well hover:text-ink-2",
 								)}
 							>
-								{d.day === today ? "Today" : shortDay(d.day)}
+								{entry.day === today ? "Today" : shortDay(entry.day)}
 							</button>
 						))}
 					</div>
 					<button
 						type="button"
 						className="q-btn sec !px-2.5"
-						onClick={() => setI((n) => Math.max(0, n - 1))}
-						disabled={i <= 0}
+						onClick={() => {
+							const next = list[activeIndex + 1];
+							if (!next) return;
+							hasPickedRef.current = true;
+							setSelectedDay(next.day);
+						}}
+						disabled={activeIndex < 0 || activeIndex >= list.length - 1}
 						aria-label="Later day"
 					>
 						<span className="max-sm:hidden">Later</span>

@@ -92,6 +92,7 @@ export function Today({
 	const [setupOpen, setSetupOpen] = useState(false);
 	const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
 	const [busy, setBusy] = useState(false);
+	const [tutorError, setTutorError] = useState<string | null>(null);
 	const [choosingVideo, setChoosingVideo] = useState(false);
 	const zeroKeys = useZeroKeys();
 	const strongKeyless = useStrongKeyless();
@@ -176,15 +177,22 @@ export function Today({
 		return () => window.removeEventListener("keydown", onKey);
 	});
 
-	/** Tutor chats need a model; without one, the setup dialog comes first. */
+	const runTutor = (run: () => Promise<void>) => {
+		setTutorError(null);
+		setBusy(true);
+		void run().catch((error: unknown) => {
+			setTutorError(error instanceof Error ? error.message : "Couldn't open the tutor. Try again.");
+			setBusy(false);
+		});
+	};
+
 	const withTutor = (run: () => Promise<void>) => {
 		if (keyless) {
 			setPending(() => run);
 			setSetupOpen(true);
 			return;
 		}
-		setBusy(true);
-		void run().catch(() => setBusy(false));
+		runTutor(run);
 	};
 
 	/** A tutor unit on the path: a practice session with the unit's brief. */
@@ -239,6 +247,7 @@ export function Today({
 			<UpNext
 				task={x.task}
 				busy={busy}
+				enterable={enterable}
 				onOpen={() => start(x)}
 				onChooseVideo={choosable(x) ? () => setChoosingVideo(true) : undefined}
 				meta={elsewhere ? `Opens in ${elsewhere.english}.` : x.task.id === "review" && s ? reviewMeta(s) : null}
@@ -374,6 +383,15 @@ export function Today({
 										data-testid="switch-note"
 									>
 										{switchNote}
+									</p>
+								)}
+								{tutorError && (
+									<p
+										className="mb-3 rounded-lg bg-miss-soft px-4 py-3 text-[14px] text-foreground"
+										role="alert"
+										data-testid="tutor-error"
+									>
+										{tutorError}
 									</p>
 								)}
 								{!s && <PlanSkeleton />}
@@ -560,10 +578,7 @@ export function Today({
 					setSetupOpen(false);
 					const run = pending;
 					setPending(null);
-					if (run) {
-						setBusy(true);
-						void run().catch(() => setBusy(false));
-					}
+					if (run) runTutor(run);
 				}}
 			/>
 		</div>
@@ -616,12 +631,14 @@ function PlanSkeleton() {
 function UpNext({
 	task,
 	busy,
+	enterable,
 	onOpen,
 	onChooseVideo,
 	meta,
 }: {
 	task: PlanTask;
 	busy: boolean;
+	enterable: boolean;
 	onOpen: () => void;
 	onChooseVideo?: () => void;
 	meta: React.ReactNode;
@@ -666,9 +683,11 @@ function UpNext({
 					disabled={busy}
 				>
 					Start<span className="@xl:hidden"> {taskLabel(task)}</span>
-					<kbd className="q-kbd pointer-coarse:hidden">
-						<QIcon name="enter" />
-					</kbd>
+					{enterable && (
+						<kbd className="q-kbd pointer-coarse:hidden">
+							<QIcon name="enter" />
+						</kbd>
+					)}
 				</button>
 			</div>
 		</article>

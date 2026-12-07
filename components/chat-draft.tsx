@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowUpIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUpIcon, LoaderCircleIcon } from "lucide-react";
 import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { ChatAttachMenu } from "@/components/chat-attach-menu";
@@ -11,6 +11,7 @@ import { DraftImageChips, uploadLearnerImage } from "@/components/chat-image-but
 import { joinDraft, splitDraft } from "@/src/core";
 import { Arrow, Box, Figure, Line, Loop, Note, Patch, Sheet } from "@/components/lesson/ink";
 import { SidebarToggle } from "@/components/sidebar";
+import { CapLabel } from "@/components/ui/cap-label";
 import { cn } from "@/lib/utils";
 
 const IDEAS = [
@@ -61,22 +62,26 @@ export function ChatDraft({
 	onChange,
 	onSend,
 	language,
+	error,
 	setupCta,
 	weakTopics = [],
 	recent = [],
 }: {
 	busy: boolean;
 	text: string;
-	onChange: (v: string) => void;
+	onChange: (value: string) => void;
 	onSend: () => void;
 	language: string;
+	error?: string | null;
 	setupCta?: ReactNode;
 	weakTopics?: readonly ChatStarterTopic[];
 	recent?: readonly ChatStarterRecent[];
 }) {
 	const inputRef = useRef<HTMLTextAreaElement>(null);
-	const dictation = useDictation({ append: (t) => onChange(joinDictation(text, t)) });
-	const canSend = !busy && (text.trim().length > 0 || dictation.active);
+	const [uploadingImage, setUploadingImage] = useState(false);
+	const [uploadError, setUploadError] = useState<string | null>(null);
+	const dictation = useDictation({ append: (spoken) => onChange(joinDictation(text, spoken)) });
+	const canSend = !busy && !uploadingImage && (text.trim().length > 0 || dictation.active);
 	const draft = splitDraft(text);
 	const send = () => {
 		if (!canSend) return;
@@ -116,14 +121,14 @@ export function ChatDraft({
 						data-testid="composer"
 						className="mt-8 rounded-2xl border border-line-2 bg-card transition-colors focus-within:border-ink-3"
 					>
-						{(draft.pdfs.length > 0 || draft.images.length > 0) && (
+						{(draft.pdfs.length > 0 || draft.images.length > 0 || uploadingImage || uploadError) && (
 							<div className="flex flex-col gap-2 px-4 pt-3">
 								<DraftPdfChips
 									pdfs={draft.pdfs}
 									onRemove={(pdf) =>
 										onChange(
 											joinDraft(
-												draft.pdfs.filter((p) => p !== pdf),
+												draft.pdfs.filter((attached) => attached !== pdf),
 												draft.rest,
 												draft.images,
 											),
@@ -132,39 +137,67 @@ export function ChatDraft({
 								/>
 								<DraftImageChips
 									images={draft.images}
-									onRemove={(img) =>
+									onRemove={(image) =>
 										onChange(
 											joinDraft(
 												draft.pdfs,
 												draft.rest,
-												draft.images.filter((i) => i !== img),
+												draft.images.filter((attached) => attached !== image),
 											),
 										)
 									}
 								/>
+								{uploadingImage && (
+									<p role="status" className="flex items-center gap-1.5 font-ui text-xs text-ink-3">
+										<LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
+										<CapLabel>Uploading image…</CapLabel>
+									</p>
+								)}
+								{uploadError && (
+									<div
+										role="alert"
+										className="flex items-center justify-between gap-2 rounded-lg bg-miss-soft px-3 py-1.5 font-ui text-xs text-miss"
+									>
+										<span>{uploadError}</span>
+										<button
+											type="button"
+											onClick={() => setUploadError(null)}
+											aria-label="Dismiss image upload error"
+											className="shrink-0 font-semibold underline underline-offset-2 hover:text-foreground"
+										>
+											Dismiss
+										</button>
+									</div>
+								)}
 							</div>
 						)}
 						<textarea
 							ref={inputRef}
 							value={draft.rest}
 							rows={2}
-							onChange={(e) => onChange(joinDraft(draft.pdfs, e.target.value, draft.images))}
-							onPaste={async (e) => {
-								const items = e.clipboardData?.items;
+							onChange={(event) => onChange(joinDraft(draft.pdfs, event.target.value, draft.images))}
+							onPaste={async (event) => {
+								const items = event.clipboardData?.items;
 								if (!items) return;
-								for (const item of Array.from(items)) {
-									if (item.type.startsWith("image/")) {
-										const file = item.getAsFile();
-										if (file) {
-											e.preventDefault();
-											try {
-												const img = await uploadLearnerImage(file);
-												onChange(joinDraft(draft.pdfs, draft.rest, [...draft.images, img]));
-											} catch (err) {
-												console.error("Failed to upload pasted image", err);
-											}
-										}
+								const imageFiles = Array.from(items)
+									.filter((item) => item.type.startsWith("image/"))
+									.map((item) => item.getAsFile())
+									.filter((file): file is File => file !== null);
+								if (imageFiles.length === 0) return;
+								event.preventDefault();
+								setUploadError(null);
+								setUploadingImage(true);
+								try {
+									let nextImages = draft.images;
+									for (const file of imageFiles) {
+										const image = await uploadLearnerImage(file);
+										nextImages = [...nextImages, image];
 									}
+									onChange(joinDraft(draft.pdfs, draft.rest, nextImages));
+								} catch (failure) {
+									setUploadError(failure instanceof Error ? failure.message : "The image could not be uploaded.");
+								} finally {
+									setUploadingImage(false);
 								}
 							}}
 							onKeyDown={(e) => {
@@ -209,6 +242,11 @@ export function ChatDraft({
 							</button>
 						</div>
 					</div>
+					{error && (
+						<p role="alert" className="mt-2 font-ui text-sm text-miss">
+							{error}
+						</p>
+					)}
 					<div className="mt-2">
 						<DiacriticBar />
 					</div>

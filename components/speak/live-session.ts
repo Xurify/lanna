@@ -90,7 +90,8 @@ export class LiveCall {
 			onTool: (name, params) => this.applyTool(name, params),
 			onNotice: (text) => this.cb.onNotice(text),
 			onClosed: () => {
-				if (!this.finished && this.turns.length > 0) void this.finish("The call dropped.");
+				if (this.finished) return;
+				void this.finish(this.turns.length > 0 ? "The call dropped." : "The call disconnected before starting.");
 			},
 			onConversation: (id) => {
 				this.conversationId = id;
@@ -101,9 +102,24 @@ export class LiveCall {
 	}
 
 	private async openMic(): Promise<void> {
-		this.stream = await navigator.mediaDevices.getUserMedia({
-			audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-		});
+		try {
+			this.stream = await navigator.mediaDevices.getUserMedia({
+				audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+			});
+		} catch (failure) {
+			if (
+				failure instanceof DOMException &&
+				(failure.name === "NotAllowedError" || failure.name === "PermissionDeniedError")
+			) {
+				throw new Error(
+					"The browser did not allow the microphone. Allow microphone access in the address bar and try again.",
+				);
+			}
+			if (failure instanceof DOMException && failure.name === "NotFoundError") {
+				throw new Error("No microphone was found on this device.");
+			}
+			throw new Error("Could not open the microphone. Check your browser permissions and try again.");
+		}
 		const ctx = new AudioContext({ sampleRate: RATE });
 		this.mic = ctx;
 		await ctx.audioWorklet.addModule("/worklets/pcm-capture.js");
@@ -284,10 +300,11 @@ export class LiveCall {
 	}
 
 	private async relisten(): Promise<void> {
-		const spoken = this.turns.filter((t) => t.role === "learner" && t.clip.length > 0).slice(0, 12);
+		const spoken = this.turns.filter((turn) => turn.role === "learner" && turn.clip.length > 0).slice(0, 12);
 		if (!spoken.length) return;
 		this.cb.onNotice("Listening back to what you said…");
 		let local = 0;
+		let missingKey = false;
 		let failed = false;
 		for (const turn of spoken) {
 			try {
@@ -298,15 +315,21 @@ export class LiveCall {
 					delete turn.approximate;
 					local++;
 				}
-			} catch {
-				failed = true;
+			} catch (failure) {
+				const message = failure instanceof Error ? failure.message : String(failure);
+				if (/No speech-to-text key/i.test(message)) missingKey = true;
+				else failed = true;
 			}
 		}
-		this.approx = this.turns.some((t) => t.role === "learner" && t.approximate === true);
+		this.approx = this.turns.some((turn) => turn.role === "learner" && turn.approximate === true);
 		if (local > 0) this.cb.onNotice("");
-		else if (failed)
+		else if (missingKey)
 			this.cb.onNotice(
 				"No speech-to-text key, so your lines are the voice engine's transcript: the counts are exact, the wording may be approximate.",
+			);
+		else if (failed)
+			this.cb.onNotice(
+				"Could not check the recording right now, so your lines are the voice engine's transcript: the counts are exact, the wording may be approximate.",
 			);
 		this.emit();
 	}
