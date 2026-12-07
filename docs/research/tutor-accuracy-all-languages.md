@@ -60,6 +60,7 @@ Keyword routing, which is the code path when the router is unavailable and the f
 - **Russian:** the imperative _пей_, the stress of _часы́_ and _язы́к_, and word-initial vowel reduction, where the references disagree.
 - **Estonian:** numeral declension (_kaks autot_), _pärast_, _ilma_, _vaatamata_, the illative plural, and the _maju_/_maja_ paradigm, where two chapters of the skill disagree.
 
+## How the banks reach the chat
 
 Before this change, `resolveExplainTurn` returned "normal" for every profile except Slovak, and `runTurn` skipped the router outside Slovak. Now:
 
