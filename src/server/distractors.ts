@@ -22,6 +22,8 @@ import { buildNeighborIndex, chooseOptions, neighbors, type NeighborIndex } from
 import { allUnits, rng, type LessonPlan, type UnitId, type UnitStage } from "../core/lesson.ts";
 import { bridgeLanguages, parallelsOn } from "../core/onboarding.ts";
 import { distractorStore, type NearMiss } from "../store/distractors.ts";
+import { exampleText } from "../core/review.ts";
+import { sentenceKey } from "../core/word-card.ts";
 import { loadStoryEngine } from "./story-engine.ts";
 import { activeLanguage } from "./active-language.ts";
 import { applyKnownToLesson, lessonFor, lessonSeed } from "./lesson.ts";
@@ -60,6 +62,23 @@ function cachedNeighbors(lexicon: Lexicon, index: NeighborIndex, translation: st
 		neighborResultsCache.byTranslation.set(translation, cached);
 	}
 	return cached;
+}
+
+let translationsFor: { lexicon: Lexicon; bySentence: Map<string, string[]> } | null = null;
+
+/** Every translation the dictionary gives a sentence, across the entries that share it. */
+function sentenceTranslations(lexicon: Lexicon, sentence: string): string[] {
+	if (translationsFor?.lexicon !== lexicon) {
+		const bySentence = new Map<string, string[]>();
+		for (const e of lexicon.entries)
+			for (const x of e.examples) {
+				if (x.rejected || !x.en) continue;
+				const k = sentenceKey(exampleText(x));
+				bySentence.set(k, [...(bySentence.get(k) ?? []), x.en]);
+			}
+		translationsFor = { lexicon, bySentence };
+	}
+	return translationsFor.bySentence.get(sentenceKey(sentence)) ?? [];
 }
 
 let indexFor: { lexicon: Lexicon; index: NeighborIndex } | null = null;
@@ -153,7 +172,15 @@ export async function betterOptions(items: readonly OptionItem[], opts: BetterOp
 		const wrong = (item.options ?? []).filter(
 			(option) => option.trim().toLowerCase() !== item.translation.trim().toLowerCase(),
 		);
-		return chooseOptions(item.translation, near, neighborsFor(item.translation), wrong, rand);
+		return chooseOptions(
+			item.translation,
+			near,
+			neighborsFor(item.translation),
+			wrong,
+			rand,
+			3,
+			sentenceTranslations(lexicon, item.sentence),
+		);
 	};
 	const weak = items.filter(
 		(item) =>

@@ -19,6 +19,7 @@ import { allChapters } from "./curriculum.ts";
 import { chapterArc } from "./arc.ts";
 import {
 	buildItem,
+	glossesOf,
 	buildPairsLesson,
 	candidatesFor,
 	rng,
@@ -78,12 +79,13 @@ export function examItems(chapterId: string, seed: number, entries: readonly Lex
 				info.kind === "words"
 					? [...new Set(top.map((c) => entryLemma(c.entry)))]
 					: top.map((c) => c.entry.examples[c.index]!.cloze!.answer);
+			const glosses = glossesOf(top);
 			for (const c of shuffle(top.filter(fits), rand)) {
 				if (out.length >= n) break;
 				const id = `${c.entry.slug}#${c.index}`;
 				if (used.has(id)) continue;
 				used.add(id);
-				out.push(buildItem(c, "choose", pool, rand));
+				out.push(buildItem(c, "choose", pool, rand, glosses));
 			}
 		}
 		return out;

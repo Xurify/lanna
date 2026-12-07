@@ -15,13 +15,17 @@ const SLOVAK_VARIANTS: readonly (readonly string[])[] = [
 	["tiež", "taktiež"],
 	["dovidenia", "do videnia"],
 	["pretože", "lebo"],
-	["opäť", "znova", "znovu", "opätovne"],
-	["akoby", "ako by"],
+	["opäť", "znova", "znovu"],
 	["odvtedy", "od vtedy"],
-	["dokiaľ", "pokiaľ"],
-	["stále", "stále ešte"],
-	["nateraz", "teraz"],
 ];
+
+/** One way only: "opätovne" (repeatedly) and "stále ešte" (still) can be
+ *  answered with the plainer word, but "opäť" (again) and "stále"
+ *  (constantly) say less, so the longer word is not right for them. */
+const SLOVAK_STAND_INS: Readonly<Record<string, readonly string[]>> = {
+	opätovne: ["opäť", "znova", "znovu"],
+	"stále ešte": ["stále"],
+};
 
 const VARIANTS_BY_TAG: Record<string, readonly (readonly string[])[]> = {
 	"sk-SK": SLOVAK_VARIANTS,
@@ -36,6 +40,8 @@ const ESTONIAN_STAND_INS: Readonly<Record<string, readonly string[]>> = {
 };
 
 const STAND_INS_BY_TAG: Record<string, Readonly<Record<string, readonly string[]>>> = {
+	"sk-SK": SLOVAK_STAND_INS,
+	sk: SLOVAK_STAND_INS,
 	"et-EE": ESTONIAN_STAND_INS,
 	et: ESTONIAN_STAND_INS,
 };
