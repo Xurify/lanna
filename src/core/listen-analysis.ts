@@ -1,37 +1,4 @@
-/**
- * Listening trends (2026-11-03): what the Listen task's log says
- * about why sentences were missed, and whether that is changing. Pure and
- * browser-safe, no model call: the page shows it from the saved snapshot, and
- * the guide may read it later.
- *
- * A typed sentence (dictation) is compared with the sentence that was played,
- * word by word, and every difference is given one cause:
- *
- *   - a word the learner had not met (the sentence's one stretch word) is a gap in
- *     vocabulary, whatever the difference looks like;
- *   - the rest are words the learner is counted as knowing, so a difference there is
- *     something else: a sound not caught (vowel length, ľ ň ď ť, š ž č, d/t b/p z/s),
- *     a short word dropped (v, z, s, sa, si), a different word heard, the wrong
- *     ending on the right word (grammar, not hearing), i for y, e for ä or a
- *     consonant written as it sounds (spelling), or a one-letter slip (typing).
- *
- * A sentence typed with no marks at all is read without its marks: the learner
- * is not typing them, so a missing dĺžeň there says nothing about the ear. A
- * sentence typed after its text was shown is copied, not heard, and is not read.
- *
- * Picked meanings say whether the sentence was understood and not why, so they
- * count toward accuracy and effort but have no cause. Only the sessions from
- * 2026-11-03 on log the stretch word as it stood in the sentence; an older typed
- * miss cannot be told from a new word and is kept out of the causes.
- *
- * Nothing is called from a handful of sentences (docs/research/listening-trends.md,
- * "How much is enough"): the causes wait for LISTEN_MIN_TYPED read sentences over
- * LISTEN_MIN_SESSIONS sessions, a cause is listed from CAUSE_MIN_SENTENCES sentences
- * in CAUSE_MIN_SESSIONS sessions, and a trend needs enough sentences and expected
- * misses in both windows and must survive Holm's correction across every cause
- * tested, because a dozen tests at 5% each would call one change by chance about
- * half the time.
- */
+// Holm's correction controls the error rate across several tests run at once.
 
 import { countSyllables } from "./pace.ts";
 import { TREND_DAYS, TREND_Z, wilson, type Trend } from "./mistakes.ts";
@@ -56,7 +23,6 @@ export type ListenCause =
 	| "vowel"
 	| "slip";
 
-/** The larger reading of a cause: what kind of trouble it is. */
 export type ListenKind = "vocabulary" | "hearing" | "grammar" | "spelling" | "typing";
 
 export const LISTEN_CAUSES: Record<ListenCause, { label: string; kind: ListenKind; line: string }> = {
@@ -152,7 +118,6 @@ export const LISTEN_KIND_LABEL: Record<ListenKind, string> = {
 	typing: "Typing",
 };
 
-/** The part of a logged Listen session this reads. */
 export interface LoggedListen {
 	at: string;
 	mode: string;
@@ -165,31 +130,23 @@ export interface LoggedListen {
 		heardMs?: number;
 		replays?: number;
 		peeked?: boolean;
-		/** The words the learner had not met, as they stand in the sentence. */
 		stretch?: string[];
 	}>;
 }
 
-/** One difference between what was played and what was typed. */
 interface WordError {
 	cause: ListenCause;
-	/** The word that was said ("" for a word added). */
 	target: string;
-	/** The word that was typed ("" for a word dropped). */
 	given: string;
-	/** Where in the words played the difference is (for a word added, where it came in). */
 	at: number;
 }
 
 export interface CauseTrend {
 	cause: ListenCause;
 	kind: ListenKind;
-	/** Words this went wrong, all time. */
 	count: number;
-	/** Per 100 typed sentences, in the last TREND_DAYS days and before them (null without enough sentences). */
 	recent: number | null;
 	earlier: number | null;
-	/** "better" is fewer than before; "steady" is no change past chance, which is not the same as no change. */
 	trend: Trend;
 }
 
@@ -200,22 +157,17 @@ export interface ListenMiss {
 	errors: WordError[];
 }
 
-/** Something the figures show that no single one of them says: found by a test stricter than the trends' (INSIGHT_Z), so a handful of sentences never produces one. */
 export interface ListenInsight {
 	id: "ends" | "start" | "spillover" | "warm-up" | "tiring" | "repeat";
 	title: string;
-	/** One plain sentence, with the figures. */
 	line: string;
 }
 
-/** A word that goes wrong again and again, across sessions. */
 export interface RepeatedWord {
 	word: string;
-	/** Sentences read that had it, and how many of them it went wrong in. */
 	appeared: number;
 	missed: number;
 	sessions: number;
-	/** What was typed in its place, most common first. */
 	typedAs: string[];
 }
 
@@ -223,36 +175,26 @@ export interface ListenWeek {
 	week: string;
 	reps: number;
 	right: number;
-	/** Too few sentences for the week's share to mean much. */
 	few: boolean;
 }
 
 export interface ListenAnalysis {
-	/** Sentences in the log, and how many of them were typed. */
 	sentences: number;
 	typed: number;
-	/** Sessions and the days they cover. */
 	sessions: number;
 	from: string | null;
 	to: string | null;
-	/** Typed correctly: the share that went exactly right, with its likely range. */
 	right: number;
 	range: { low: number; high: number } | null;
-	/** Typed sentences read for causes, those with at least one difference, and the sessions they came from. */
 	readable: number;
 	read: number;
 	readSessions: number;
 	weeks: ListenWeek[];
-	/** Most common first, only those seen often enough to list. */
 	causes: CauseTrend[];
-	/** Differences whose cause was seen too seldom to list. */
 	rare: number;
-	/** How much of the trouble is each kind, of all the differences read. */
 	kinds: Array<{ kind: ListenKind; label: string; count: number; share: number }>;
-	/** Effort: plays after the first, and how often the text was shown first, last window against before. */
 	replays: { recent: number | null; earlier: number | null };
 	peeked: { recent: number | null; earlier: number | null };
-	/** Accuracy by how fast the clip was spoken, when each group has enough sentences. */
 	pace: {
 		slow: { reps: number; right: number };
 		fast: { reps: number; right: number };
@@ -260,62 +202,37 @@ export interface ListenAnalysis {
 		fastAbove: number;
 		fastHarder: boolean;
 	} | null;
-	/** Accuracy by place in a session: the first half against the second. Null without enough sentences in each. */
 	session: { first: { reps: number; right: number }; second: { reps: number; right: number }; tiring: boolean } | null;
-	/** Accuracy by sentence length: short (up to SHORT_WORDS words) against long (LONG_WORDS and up). Null without enough in each. */
 	length: { short: { reps: number; right: number }; long: { reps: number; right: number }; longHarder: boolean } | null;
-	/** The last weeks, each with the typed sentences read and how many had each cause: the series the deep read follows (the page shows the two-window trend). */
 	causeWeeks: Array<{ week: string; read: number; causes: Partial<Record<ListenCause, number>> }>;
-	/** What the figures show together that none shows alone (ListenInsight); empty until a test far stricter than the trends' passes. */
 	insights: ListenInsight[];
-	/** Words that go wrong again and again, worst first. */
 	repeats: RepeatedWord[];
-	/** The latest typed misses, newest first. */
 	misses: ListenMiss[];
-	/** Enough typed sentences for the causes and trends to be read as more than chance. */
 	ready: boolean;
 }
 
-/** Typed sentences read, sentences with a miss among them, and sessions they span,
- *  before any cause is shown: at 15% a cause's likely range over 50 sentences is
- *  about 7% to 28%, wide but past a guess, and three sessions keep one bad day
- *  from being the whole story. */
 export const LISTEN_MIN_TYPED = 50;
 export const LISTEN_MIN_MISSED = 15;
 export const LISTEN_MIN_SESSIONS = 3;
-/** A cause is listed once it has turned up in this many sentences over this many sessions. */
 export const CAUSE_MIN_SENTENCES = 4;
 const CAUSE_MIN_SESSIONS = 2;
-/** Each window of a cause's trend needs this many read sentences from this many
- *  sessions, and five expected sentences with the cause and five without (the
- *  usual floor for the normal approximation behind the z-test). */
 const CAUSE_TREND_MIN_SENTENCES = 30;
 const CAUSE_TREND_MIN_SESSIONS = 3;
 const MIN_EXPECTED = 5;
-/** Family-wise error across all the causes tested at once (Holm). */
 const TREND_ALPHA = 0.05;
-/** Sentences each pace group needs before the two are compared. */
 const PACE_MIN_REPS = 20;
-/** Sentences each window needs before effort is compared. */
 const EFFORT_MIN_REPS = 30;
-/** A week with fewer sentences is shown without its share. */
 const WEEK_MIN_REPS = 10;
-/** Sentences each half of a session, and each length group, needs before the two are compared. */
 export const CUT_MIN_REPS = 30;
-/** Words: a short sentence has up to this many, a long one this many or more. */
 const SHORT_WORDS = 6;
 const LONG_WORDS = 9;
-/** An insight needs a z of this much: a 1% two-sided test, because five are looked for at once (Bonferroni from 5%). */
 const INSIGHT_Z = 2.58;
-/** Differences needed before the place of a miss in its sentence is read. */
 const ENDS_MIN_DIFFS = 40;
-/** A word is "repeated" when it was in this many sentences read, went wrong in this many, in this many sessions, at this share or more. */
 const REPEAT_MIN_APPEARED = 4;
 const REPEAT_MIN_MISSED = 3;
 const REPEAT_MIN_SESSIONS = 2;
 const REPEAT_RATE = 0.4;
 const REPEATS_KEPT = 5;
-/** Syllables a second below and above which a clip counts as slow or fast (the slovak.wiki clips run 2.3 to 5.4). */
 const SLOW_PACE = 3.5;
 const FAST_PACE = 4.6;
 const MISSES_KEPT = 8;
@@ -323,11 +240,8 @@ const WEEKS_KEPT = 8;
 
 const DAY_MS = 86_400_000;
 
-// ─── Reading one typed sentence ─────────────────────────────────────────────
-
 const PALATAL = new Set(["ľ", "ň", "ď", "ť"]);
 const HUSHING = new Set(["š", "ž", "č"]);
-/** Pairs that differ only in voice (after the accents are folded). "χ" stands in for the two letters "ch" so the pair is one character long. */
 const VOICING: Array<[string, string]> = [
 	["b", "p"],
 	["d", "t"],
@@ -379,8 +293,6 @@ const RUSSIAN_SMALL_WORDS = new Set(
 );
 const ESTONIAN_SMALL_WORDS = new Set("ei ja on ka et kas ma sa ta me te nad see nii ju siis ole".split(" "));
 
-/** Case and person endings, without their marks: two forms of one word
- *  that differ only past a shared stem in these are a grammar slip. */
 const ENDINGS: Record<ListenLanguage, ReadonlySet<string>> = {
 	sk: new Set(
 		"|a|e|i|o|u|y|ov|om|ou|ach|ami|och|ej|eho|emu|ho|mu|m|s|me|te|ia|ie|iu|l|la|lo|li|ych|ym|ymi|t".split("|"),
@@ -409,14 +321,10 @@ const RUSSIAN_VOWELS = new Set([..."аеёиоуыэюя"]);
 const ESTONIAN_VOWELS = new Set([..."aeiouõäöü"]);
 const ESTONIAN_MARKED = new Set([..."õäöü"]);
 
-/** The rules a sentence is read by. */
 type ListenLanguage = "sk" | "ru" | "et";
 
 const ESTONIAN_HINT = /(?<!\p{L})(?:ei|see|kas|mis|kus|olen|oled|lähen|tänan|aitäh|väga|hea)(?!\p{L})/iu;
 
-/** The course's language, or for a log that does not say, a guess from the
- *  sentence: Cyrillic is Russian, õ ö ü or a common Estonian word is
- *  Estonian, anything else is read by the Slovak rules. */
 function listenLanguage(sentence: string, tag?: string): ListenLanguage {
 	const code = (tag ?? "").slice(0, 2).toLowerCase();
 	if (code === "ru" || code === "et") return code;
@@ -433,12 +341,9 @@ function fold(s: string): string {
 const hasMarks = (s: string) => fold(s) !== s.normalize("NFD");
 const VOWELS = new Set(["a", "e", "i", "o", "u", "y"]);
 
-/** ё is written as е in most Russian print and a dictionary adds stress
- *  marks (U+0301, U+0300): neither is something the ear decides. */
 const plainRussian = (s: string) => s.replace(/ё/g, "е");
 const withoutStress = (s: string) => s.normalize("NFC").replace(/[̀́]/g, "");
 
-/** Same length, every difference a pair `pair` accepts. */
 function differsOnlyBy(
 	target: string,
 	given: string,
@@ -451,14 +356,12 @@ function differsOnlyBy(
 	return diff.length > 0 && diff.every(([a, b, i]) => pair(a, b, i)) ? diff : null;
 }
 
-/** The longest start two words share, and what is left of each. */
 function splitAtStem(a: string, b: string): { stem: number; aTail: string; bTail: string } {
 	let stem = 0;
 	while (stem < a.length && stem < b.length && a[stem] === b[stem]) stem++;
 	return { stem, aTail: a.slice(stem), bTail: b.slice(stem) };
 }
 
-/** `longer` is `shorter` with one letter typed twice (tom as tomm). */
 function isKeyRepeat(shorter: string, longer: string): boolean {
 	if (longer.length !== shorter.length + 1) return false;
 	for (let i = 1; i < longer.length; i++)
@@ -466,9 +369,7 @@ function isKeyRepeat(shorter: string, longer: string): boolean {
 	return false;
 }
 
-/** The right stem with another ending, or a slip or a different word. */
 function endingOrSlip(target: string, given: string, lang: ListenLanguage): ListenCause {
-	// Russian й is its own letter, not и with a mark.
 	const bare = (s: string) => (lang === "ru" ? s.normalize("NFC") : fold(s).normalize("NFC"));
 	const ft = bare(target);
 	const fg = bare(given);
@@ -477,7 +378,6 @@ function endingOrSlip(target: string, given: string, lang: ListenLanguage): List
 	const endings = ENDINGS[lang];
 	if (stem >= 2 && Math.min(ft.length, fg.length) >= 3 && endings.has(aTail) && endings.has(bTail)) return "ending";
 	const distance = editDistance(ft, fg);
-	// A longer stem with a two-letter change past it (sõber, sõbra) is a stem change, not a typo.
 	const longStem = stem >= Math.max(3, Math.min(ft.length, fg.length) - 2) && ft.length >= 4 && fg.length >= 4;
 	if (longStem && distance > 1) return "ending";
 	return distance <= 1 ? "slip" : "mishear";
@@ -490,7 +390,6 @@ const SLOVAK_DIPHTHONGS: Array<[string, string[]]> = [
 	["ô", ["o", "u"]],
 ];
 
-/** ie ia iu ô heard as one plain vowel (chlieb as chleb or chlib). */
 function isDiphthongSlip(target: string, given: string): boolean {
 	const fg = fold(given);
 	const ft = fold(target);
@@ -510,7 +409,6 @@ function russianCause(target: string, given: string): ListenCause {
 	const reduced = (a: string, b: string, at: number) =>
 		at !== last && ((a === "о" && b === "а") || (a === "а" && b === "о") || ("еия".includes(a) && "еия".includes(b)));
 	if (differsOnlyBy(target, given, reduced)) return "reduction";
-	// г is said as в in the endings -ого, -его and in сегодня.
 	if (target.replace(/([ое])го(?=$|дня)/g, "$1во") === given) return "assimilation";
 	const voicing = differsOnlyBy(target, given, (a, b) =>
 		RUSSIAN_VOICING.some(([x, y]) => (a === x && b === y) || (a === y && b === x)),
@@ -523,8 +421,6 @@ function russianCause(target: string, given: string): ListenCause {
 	return endingOrSlip(target, given, "ru");
 }
 
-/** Estonian stops b d g are the short grade of p t k, and a doubled letter
- *  is the long one: one sound heard at another length. */
 const estonianQuantity = (s: string) =>
 	s
 		.replace(/b/g, "p")
@@ -543,14 +439,8 @@ function estonianCause(target: string, given: string): ListenCause {
 	return endingOrSlip(target, given, "et");
 }
 
-/** The words of a sentence as the ear takes them. An apostrophe inside a word
- *  is part of it (d'alej is one word, typed as dalej or d'alej); anything else
- *  that is not a letter or a digit separates words (dve-tri is two). Every
- *  consumer that pairs a typed word with a played one counts words this way,
- *  so a mark and the word it belongs to are always the same index. */
 const WORD_SPAN = /[\p{L}\p{N}]+(?:['’ʼ][\p{L}\p{N}]+)*/gu;
 
-/** Each word of the sentence as written (for display) and as compared (lower-case, no apostrophe). */
 export function sentenceWordSpans(text: string): Array<{ text: string; word: string }> {
 	return [...text.normalize("NFC").matchAll(WORD_SPAN)].map((m) => ({
 		text: m[0],
@@ -562,7 +452,6 @@ interface HeardPiece {
 	text: string;
 	newWord: boolean;
 	mark?: "missed" | "almost";
-	/** What was typed in place of a marked word. */
 	given?: string;
 }
 
@@ -603,7 +492,6 @@ export function heardPieces(
 	return pieces;
 }
 
-/** Words of a sentence, lower-cased, without punctuation. */
 export function listenWords(text: string): string[] {
 	return sentenceWordSpans(text).map((s) => s.word);
 }
@@ -623,7 +511,6 @@ function editDistance(a: string, b: string): number {
 
 type Op = { op: "match" | "sub" | "del" | "ins"; target?: string; given?: string };
 
-/** The cheapest way from the played words to the typed ones: a similar word is a substitution, never a drop and an add. */
 export function alignWords(target: string[], given: string[]): Op[] {
 	const n = target.length;
 	const m = given.length;
@@ -660,7 +547,6 @@ export function alignWords(target: string[], given: string[]): Op[] {
 	return ops.reverse();
 }
 
-/** Why one word was typed as another. */
 export function causeOfSub(
 	target: string,
 	given: string,
@@ -672,11 +558,9 @@ export function causeOfSub(
 	if (lang === "et") return estonianCause(target, given);
 	const ft = fold(target);
 	const fg = fold(given);
-	// ä is said like e, so e for ä is spelling; nothing in the sound tells the two apart.
 	if (target.includes("ä") && fold(target.replace(/ä/g, "e")) === fg) return "spelling";
 	if (given.includes("ä") && fold(given.replace(/ä/g, "e")) === ft) return "spelling";
 	if (ft === fg) {
-		// Same letters, different marks: which mark?
 		for (let i = 0; i < target.length; i++) {
 			const t = target[i]!;
 			const g = given[i];
@@ -684,7 +568,6 @@ export function causeOfSub(
 			if (PALATAL.has(t) || (g && PALATAL.has(g))) return "palatal";
 			if (HUSHING.has(t) || (g && HUSHING.has(g))) return "hushing";
 			if (t === "ä" || g === "ä") return "spelling";
-			// ô is a diphthong, not a long o, so it is not a length mark.
 			if (t === "ô" || g === "ô") return "diphthong";
 			return "length";
 		}
@@ -699,7 +582,6 @@ export function causeOfSub(
 			diff.length > 0 &&
 			diff.every(([a, b]) => VOICING.some(([x, y]) => (a === x && b === y) || (a === y && b === x)))
 		) {
-			// At the end of a word or before another consonant the letter is said with its neighbor's voice, so it was heard right.
 			const assimilated = diff.every(([, , i]) => i === vt.length - 1 || !VOWELS.has(vt[i + 1]!));
 			return assimilated ? "assimilation" : "voicing";
 		}
@@ -714,9 +596,6 @@ const SMALL_WORDS_BY_LANGUAGE: Record<ListenLanguage, ReadonlySet<string>> = {
 	et: ESTONIAN_SMALL_WORDS,
 };
 
-/** Every difference between the sentence played and the one typed. A sentence
- *  typed with no marks at all is compared without them; Russian й is a
- *  letter of its own, so it is never folded away. */
 export function readTyped(sentence: string, given: string, stretch: readonly string[] = [], tag?: string): WordError[] {
 	const lang = listenLanguage(sentence, tag);
 	const plain = (s: string) => (lang === "ru" ? plainRussian(withoutStress(s)) : s);
@@ -754,8 +633,6 @@ export function readTyped(sentence: string, given: string, stretch: readonly str
 	return errors;
 }
 
-// ─── What the figures show together ─────────────────────────────────────────
-
 type Counted = {
 	session: number;
 	words: number;
@@ -765,7 +642,6 @@ type Counted = {
 	half: 0 | 1 | null;
 };
 
-/** z of `hits` of `n` against a share `p0` expected by chance alone. */
 function oneProportionZ(hits: number, n: number, p0: number): number {
 	if (n === 0 || p0 <= 0 || p0 >= 1) return 0;
 	return (hits / n - p0) / Math.sqrt((p0 * (1 - p0)) / n);
@@ -773,7 +649,6 @@ function oneProportionZ(hits: number, n: number, p0: number): number {
 
 const third = (at: number, n: number) => Math.min(2, Math.floor((at * 3) / Math.max(1, n)));
 
-/** The findings a learner would not see in the figures one at a time. Each needs INSIGHT_Z, and the sentences or differences to back it. */
 function findInsights(
 	readable: readonly Counted[],
 	first: { reps: number; right: number },
@@ -782,7 +657,6 @@ function findInsights(
 	const out: ListenInsight[] = [];
 	const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-	// Where in the sentence the differences fall, against where the words are.
 	const exposure = [0, 0, 0];
 	const found = [0, 0, 0];
 	for (const r of readable) {
@@ -809,7 +683,6 @@ function findInsights(
 			});
 	}
 
-	// A new word taking the words around it with it.
 	const withNew = readable.filter((r) => r.words >= 5 && r.stretchN > 0);
 	const without = readable.filter((r) => r.words >= 5 && r.stretchN === 0);
 	const other = (r: Counted) => (r.errors ?? []).some((e) => e.cause !== "new-word");
@@ -825,7 +698,6 @@ function findInsights(
 			});
 	}
 
-	// The two halves of a session.
 	if (first.reps >= CUT_MIN_REPS && second.reps >= CUT_MIN_REPS) {
 		const z = twoProportionZ(first.right, first.reps, second.right, second.reps);
 		if (z !== null && z <= -INSIGHT_Z)
@@ -844,7 +716,6 @@ function findInsights(
 	return out;
 }
 
-/** Words that went wrong in several sessions and in a large share of the sentences they were in. Words met only as a new word are not counted: that is vocabulary, not a habit. */
 function findRepeats(readable: readonly Counted[]): RepeatedWord[] {
 	const by = new Map<string, { appeared: number; missed: number; sessions: Set<number>; typed: Map<string, number> }>();
 	for (const r of readable) {
@@ -887,8 +758,6 @@ function findRepeats(readable: readonly Counted[]): RepeatedWord[] {
 		}));
 }
 
-// ─── The trends ─────────────────────────────────────────────────────────────
-
 function weekOf(at: number): string {
 	const d = new Date(at);
 	const back = (d.getUTCDay() + 6) % 7;
@@ -898,7 +767,6 @@ function weekOf(at: number): string {
 const mean = (v: number[]): number | null =>
 	v.length >= EFFORT_MIN_REPS ? v.reduce((a, b) => a + b, 0) / v.length : null;
 
-/** Standard normal CDF (Abramowitz & Stegun 7.1.26, error under 1.5e-7). */
 function normalCdf(z: number): number {
 	const x = Math.abs(z) / Math.SQRT2;
 	const t = 1 / (1 + 0.3275911 * x);
@@ -908,19 +776,15 @@ function normalCdf(z: number): number {
 	return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
 }
 
-/** Two-proportion z of hits a/n against b/m, or null when either window is too
- *  small for the normal approximation (fewer than MIN_EXPECTED expected hits or misses). */
 export function twoProportionZ(a: number, n: number, b: number, m: number): number | null {
 	if (n === 0 || m === 0) return null;
-	// In counts, not shares: 40/50 leaves 1 - 0.8 a hair under 0.2 and would refuse 25 × 0.2 = 5.
+	// IEEE 754 doubles make 1 - 0.8 slightly less than 0.2, so the check compares counts, not shares.
 	if (Math.min(n, m) * Math.min(a + b, n + m - a - b) < MIN_EXPECTED * (n + m)) return null;
 	const pooled = (a + b) / (n + m);
 	const se = Math.sqrt(pooled * (1 - pooled) * (1 / n + 1 / m));
 	return se === 0 ? null : (a / n - b / m) / se;
 }
 
-/** Holm's step-down: which of these two-sided p-values are past chance with the
- *  family-wise error held at alpha. */
 export function holm(ps: readonly number[], alpha = TREND_ALPHA): boolean[] {
 	const order = ps.map((p, i) => [p, i] as const).sort((x, y) => x[0] - y[0]);
 	const pass = ps.map(() => false);
@@ -959,9 +823,7 @@ export function analyzeListening(lessons: readonly LoggedListen[], now: Date): L
 		const session = sessions++;
 		for (const [i, r] of lesson.reps.entries()) {
 			const typed = r.kind === "dictation";
-			// The words were heard: only the marks are off. Counted as right, as long as the text was not shown first.
 			const right = r.verdict !== "wrong" && !r.peeked;
-			// Causes need the stretch word as logged; an older typed miss without it, or a copied one, is not read.
 			const errors =
 				typed && !r.peeked && r.stretch !== undefined
 					? r.verdict === "exact"
@@ -969,7 +831,6 @@ export function analyzeListening(lessons: readonly LoggedListen[], now: Date): L
 						: readTyped(r.sentence, r.given, r.stretch)
 					: null;
 			const syl = countSyllables(r.sentence);
-			// A session of under six sentences has no first and second half worth comparing.
 			const half = lesson.reps.length >= 6 ? (i < lesson.reps.length / 2 ? 0 : 1) : null;
 			reps.push({
 				at,
@@ -1002,7 +863,6 @@ export function analyzeListening(lessons: readonly LoggedListen[], now: Date): L
 		(w) => w.length >= CAUSE_TREND_MIN_SENTENCES && sessionsOf(w) >= CAUSE_TREND_MIN_SESSIONS,
 	);
 
-	// Causes: words, and sentences with the cause in each window.
 	const tally = new Map<
 		ListenCause,
 		{ count: number; sentences: number; sessions: Set<number>; recent: number; earlier: number }
@@ -1026,7 +886,6 @@ export function analyzeListening(lessons: readonly LoggedListen[], now: Date): L
 		([, t]) => t.sentences >= CAUSE_MIN_SENTENCES && t.sessions.size >= CAUSE_MIN_SESSIONS,
 	);
 	const rare = [...tally.values()].reduce((n, t) => n + t.count, 0) - listed.reduce((n, [, t]) => n + t.count, 0);
-	// Every listed cause is tested at once, so the bar is held across all of them.
 	const zs = listed.map(([, t]) =>
 		windowsOk ? twoProportionZ(t.recent, recentTyped.length, t.earlier, earlierTyped.length) : null,
 	);
@@ -1056,7 +915,6 @@ export function analyzeListening(lessons: readonly LoggedListen[], now: Date): L
 		.filter((k) => k.count > 0)
 		.sort((a, b) => b.count - a.count);
 
-	// Weeks of accuracy over every sentence, typed or picked.
 	const weekMap = new Map<string, { reps: number; right: number }>();
 	for (const r of reps) {
 		const w = weekMap.get(weekOf(r.at)) ?? { reps: 0, right: 0 };

@@ -1,11 +1,5 @@
-/**
- * Fillers and reactions: the little words that buy time, rephrase, agree
- * and show listening. Fluent listeners judge a speaker partly by them
- * (Hasselgren 2002), and buying time is a teachable communication strategy
- * (Dörnyei 1995). The kits are per language in curriculum/<language>/fillers.json,
- * each entry quoted from that language's own reference file. Pure and
- * browser-safe.
- */
+// Fluent listeners judge a speaker partly by their fillers (Hasselgren 2002).
+// Buying time is a teachable communication strategy (Dörnyei 1995).
 
 import type { Cefr } from "./curriculum.ts";
 import { foldDiacritics } from "./language.ts";
@@ -16,7 +10,6 @@ export interface FillerEntry {
 	sk: string;
 	en: string;
 	job: FillerJob;
-	/** The earliest level the app teaches it at. */
 	level: Cefr;
 	register: "neutral" | "colloquial" | "casual";
 }
@@ -30,15 +23,10 @@ export interface FillerKit {
 const LEVEL_RANK: Record<Cefr, number> = { A1: 0, A2: 1, B1: 2, B2: 3, C1: 4 };
 
 export interface FillerFinding {
-	/** The filler the learner used, and how often. */
 	used: Array<{ sk: string; count: number }>;
-	/** English fillers said instead, folded. */
 	english: Array<{ word: string; count: number }>;
-	/** Distinct target-language fillers used. */
 	variety: number;
-	/** One filler in more than a third of the learner's turns. */
 	overused: string[];
-	/** A casual filler in a formal scene. */
 	register: Array<{ sk: string; reason: string }>;
 }
 
@@ -85,7 +73,6 @@ export interface FillerPick {
 	why: string;
 }
 
-/** Two or three fillers for the jobs the talk was missing, at the learner's level and register. */
 export function pickFillers(
 	kit: FillerKit,
 	finding: FillerFinding,

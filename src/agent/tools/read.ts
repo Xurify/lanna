@@ -6,21 +6,12 @@ import { serverExecute, type ImageFileResult } from "../tool-execute.ts";
 import { resolveSentFile } from "./sent-files.ts";
 import { pdfExtract, pdfInfo } from "../subagents/pdf-ops.ts";
 
-/**
- * The read tool: a file the learner sent with the composer's PDF or Image
- * button (its path is in their message) — never anything else on the disk.
- * Images come back as image content the model sees; a short PDF with real
- * text comes back as text by page; a long or scanned PDF points to the pdf
- * tool. Text output keeps pi's 2000-line / 50KB ceiling with offset/limit.
- */
 const MAX_LINES = 2000;
 
 const INLINE_PDF_MAX_PAGES = 10;
 const INLINE_PDF_MIN_PAGE_TEXT = 40;
 const MAX_BYTES = 50 * 1024;
 
-/** Extension map for v0 (pi sniffs magic bytes; extensions suffice here —
- *  learner files are pasted paths, not adversarial uploads). */
 const IMAGE_MIME: Record<string, string> = {
 	".jpg": "image/jpeg",
 	".jpeg": "image/jpeg",
@@ -40,7 +31,6 @@ function formatSize(bytes: number): string {
 	return bytes >= 1024 ? `${(bytes / 1024).toFixed(1)}KB` : `${bytes}B`;
 }
 
-/** Slice + truncate the text body, pi's continuation-notice style. */
 function readTextSlice(text: string, offset: number | undefined, limit: number | undefined): string {
 	const allLines = text.split("\n");
 	const totalLines = allLines.length;
@@ -48,15 +38,12 @@ function readTextSlice(text: string, offset: number | undefined, limit: number |
 	if (startLine >= totalLines) {
 		throw new Error(`Offset ${offset} is beyond end of file (${totalLines} lines total)`);
 	}
-	// honor an explicit limit first (never beyond EOF)
 	let selected = allLines.slice(startLine, limit !== undefined ? startLine + limit : totalLines);
-	// then the 2000-line ceiling
 	let truncatedBy: "lines" | "bytes" | null = null;
 	if (selected.length > MAX_LINES) {
 		selected = selected.slice(0, MAX_LINES);
 		truncatedBy = "lines";
 	}
-	// then the 50KB ceiling
 	if (Buffer.byteLength(selected.join("\n"), "utf-8") > MAX_BYTES) {
 		while (selected.length > 0 && Buffer.byteLength(selected.join("\n"), "utf-8") > MAX_BYTES) {
 			selected.pop();
@@ -88,11 +75,8 @@ export const readTool: AgentTool<typeof readInput> = {
 			const ext = path.extname(absolute).toLowerCase();
 			const mime = IMAGE_MIME[ext];
 			if (ext === ".pdf") return readPdf(absolute);
-			const buffer = await fs.readFile(absolute); // ENOENT/EACCES → error result the model sees
+			const buffer = await fs.readFile(absolute);
 			if (mime) {
-				// NOTE v0: no resize — raw bytes as base64. Learner files are study
-				// material (screenshots, figures), not adversarial payloads; a resize
-				// step (sharp) can land later if large images prove wasteful.
 				return {
 					text: `Read image file [${mime}] — ${path.basename(absolute)} (${formatSize(buffer.byteLength)}), attached as an image.`,
 					images: [{ data: buffer.toString("base64"), mimeType: mime }],
@@ -105,7 +89,7 @@ export const readTool: AgentTool<typeof readInput> = {
 };
 
 async function readPdf(absolute: string): Promise<string> {
-	await fs.access(absolute); // ENOENT → error result the model sees
+	await fs.access(absolute);
 	const info = await pdfInfo(absolute);
 	const name = path.basename(absolute);
 	const thinPages = info.pages.filter((p) => p.text_length < INLINE_PDF_MIN_PAGE_TEXT).map((p) => p.page);

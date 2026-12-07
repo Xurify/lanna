@@ -5,16 +5,13 @@ import { activeLanguage, profileLanguage } from "./active-language.ts";
 import { type CaptionCue, type VideoSourceInfo } from "../core/watch.ts";
 
 export const code = () => activeLanguage().code;
-/** The caption languages taken, the learner's own first. */
 export const captionLangs = (): string[] => [code(), ...(activeLanguage().captionFallbacks ?? []).map((f) => f.code)];
-
-// ─── Captions from YouTube ──────────────────────────────────────────────────
 
 export interface CaptionTrack {
 	baseUrl: string;
 	languageCode: string;
 	name?: string;
-	/** "asr" for YouTube's automatic captions. */
+	// YouTube marks its automatic captions with kind 'asr'.
 	kind?: string;
 }
 
@@ -23,9 +20,7 @@ export interface VideoMeta {
 	title: string;
 	channel?: string;
 	channelId?: string;
-	/** The start of the uploader's description. */
 	description?: string;
-	/** A live stream or premiere, now or upcoming. */
 	live?: boolean;
 	durationSec: number;
 	tracks: CaptionTrack[];
@@ -36,11 +31,9 @@ export interface FetchedCaptions {
 	meta: { id: string; title: string; channel?: string; channelId?: string; durationSec: number };
 	cues: CaptionCue[];
 	source: VideoSourceInfo;
-	/** The raw track, kept next to the record. */
 	raw?: { ext: "json" | "xml" | "vtt"; text: string };
 }
 
-/** Another of the learner's languages that a video is spoken in. */
 interface ElsewhereProfile {
 	profile: string;
 	english: string;
@@ -58,10 +51,7 @@ export class NoCaptionsError extends Error {
 	}
 }
 
-/** The language a video is spoken in, from its caption tracks: YouTube's
- *  automatic track is made from the audio, so it names the spoken language.
- *  Without one, a single language among the tracks is taken; several human
- *  tracks could all be translations, so no guess is made. */
+// YouTube's automatic caption track is made from the audio, so it names the spoken language.
 export function spokenLanguage(tracks: readonly CaptionTrack[]): string | null {
 	const base = (t: CaptionTrack) => t.languageCode.toLowerCase().split("-")[0]!;
 	const auto = tracks.find((t) => t.kind === "asr");
@@ -70,8 +60,6 @@ export function spokenLanguage(tracks: readonly CaptionTrack[]): string | null {
 	return all.size === 1 ? [...all][0]! : null;
 }
 
-/** The learner's other language profile that `tracks` say a video is in, when
- *  it is ready to take it (it has its words). */
 function elsewhereFor(spoken: string): ElsewhereProfile | null {
 	for (const id of shownProfiles()) {
 		if (id === activeProfile()) continue;

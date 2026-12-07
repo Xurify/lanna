@@ -1,25 +1,11 @@
-/**
- * THE SERVER-SIDE SURFACE — the only src module (besides the core barrel)
- * that app/ may import. Route handlers and server components come through
- * here; nothing under app/ touches src/store or src/agent directly.
- */
-
 export * from "./turn/request.ts";
 export * from "./events-stream.ts";
 export * from "./chats.ts";
 export * from "./steers.ts";
 export * from "./stores.ts";
-// The settings record + prompt overrides (settings-storage wave, 2026-09-19).
-// The *Record aliases keep the app/api/settings routes explicit about which
-// seam they touch (the raw record, not the chat-section convenience view).
 export { readSettings as readSettingsRecord } from "../store/settings.ts";
-// The progress record (the grammar atlas reads each unit's counts).
 export { progressStore } from "../store/progress.ts";
 
-// The auth/keys composition (auth-keys wave, 2026-09-19): the curated
-// key catalog + the env-reflecting store behind GET/PUT/DELETE /api/keys.
-// Importing this module runs the idempotent boot fill-gap — every consumer
-// keeps its plain process.env reads (that seam is the point).
 export * from "./keys.ts";
 export * from "./search.ts";
 export * from "./settings-body.ts";
@@ -31,8 +17,6 @@ export * from "./observability.ts";
 export * from "./tasks.ts";
 export * from "./model-error.ts";
 export * from "./model-catalog.ts";
-// Lanna: language profiles + curriculum seeding, speech synthesis,
-// spaced review, and the lexicon lookup the review page and tutor share.
 export * from "./language.ts";
 export { activeLanguage } from "./active-language.ts";
 export * from "./reset.ts";
@@ -49,7 +33,6 @@ export * from "./mixups.ts";
 export * from "./ai-status.ts";
 export * from "./mistakes.ts";
 export * from "./personal.ts";
-// The chapter exam (Skúška, phase 6a, E14): the draw and its record.
 export * from "./exam.ts";
 export * from "./why.ts";
 export * from "./reading.ts";

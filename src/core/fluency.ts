@@ -1,49 +1,19 @@
-/**
- * Fluency (2026-10-28) — Nation's fourth strand: getting
- * faster with what is ALREADY known. Nothing new is taught here; every
- * word is one the learner has met, and the only variable is time.
- *
- *   reread  — a timed re-reading of an episode already read in the Read
- *             task. Timed-reading studies (Chang 2010; Taguchi et al.
- *             2004) use easy texts, a clock, a running record of words
- *             per minute and a comprehension check, so speed does not
- *             come at the price of understanding. They show gains on the
- *             practiced texts; transfer to new ones is the open question.
- *   fast    — "say it faster": the 4/3/2 idea (Maurice 1983; Nation 1989)
- *             shrunk to a sentence. The same line is said three times,
- *             each time in a shorter window. What the studies support is
- *             the REPETITION of the same content (Lambert, Kormos & Minn
- *             2017; de Jong & Perfetti 2011; Thai & Boers 2016); the
- *             shrinking window is the app's design on top of it, kept on
- *             purpose, and Boers (2014) warns that pressure can cost
- *             accuracy, so a spoken pass also has to be clear to count.
- *   blitz   — the 60-second choose drill the app already had; counted
- *             into the strand by src/core/strands.ts.
- *
- * Pure and browser-safe. The server (src/server/fluency.ts) supplies the
- * episodes, the known-word lookup and the lesson history.
- */
+// Timed-reading studies (Chang 2010; Taguchi et al. 2004) show gains on the practiced texts.
+// The 4/3/2 idea comes from Maurice (1983) and Nation (1989).
+// Studies support repeating the same content (Lambert, Kormos & Minn 2017; de Jong & Perfetti 2011).
+// Thai & Boers (2016) and Boers (2014) also bear on it; Boers warns that pressure can cost accuracy.
 
 import type { Cefr } from "./curriculum.ts";
 import type { FreestyleLogEntry } from "./freestyle.ts";
 import { rng, shuffle } from "./lesson.ts";
 import { judgeSentence, type ListenLookup } from "./listen.ts";
 import type { PronScore } from "./pronounce.ts";
-import { entryLemma, exampleText, type LexiconEntry } from "./review.ts"; // ─── Re-reading against the clock ───────────────────────────────────────────
+import { entryLemma, exampleText, type LexiconEntry } from "./review.ts";
 
-/** First-run pace to beat, words a minute, by level. The app's own
- *  guess, not a published norm: the timed-reading studies report gains
- *  against the learner's own earlier pace, not level targets. From the
- *  second re-read of an episode the target is the learner's own pace
- *  (rereadTarget). */
 export const WPM_TARGET: Readonly<Record<Cefr, number>> = { A1: 60, A2: 80, B1: 100, B2: 130, C1: 160 };
 
-/** Above this the text was skimmed, not read; no speed bonus. */
 export const REREAD_MAX_WPM = 450;
 
-/** The pace to beat on a re-read: the middle of the last three, so one
- *  fluke run does not set the bar. With fewer than three, the last one;
- *  with none, the level's guess. */
 export function rereadTarget(history: readonly number[], level: Cefr): number {
 	if (history.length === 0) return WPM_TARGET[level];
 	if (history.length < 3) return history[history.length - 1]!;
@@ -59,16 +29,11 @@ const REREAD_XP = 12;
 const REREAD_FASTER_XP = 6;
 const REREAD_QUESTION_XP = 5;
 
-/** XP for a re-read: the read itself, the check, and a bonus for beating
- *  the target that is paid only when the question was right and the pace
- *  is a plausible reading pace: speed that costs understanding earns
- *  nothing extra. */
 export function rereadXp(wpm: number, target: number, questionRight: boolean): number {
 	const beat = questionRight && wpm > target && wpm <= REREAD_MAX_WPM;
 	return REREAD_XP + (beat ? REREAD_FASTER_XP : 0) + (questionRight ? REREAD_QUESTION_XP : 0);
 }
 
-/** A re-read log line (data/profiles/<lang>/fluency/log.jsonl). */
 export interface RereadLogEntry {
 	mode: "reread";
 	storyId: string;
@@ -77,37 +42,26 @@ export interface RereadLogEntry {
 	words: number;
 	ms: number;
 	wpm: number;
-	/** The check: the question index asked and whether it was right. */
 	question: number;
 	right: boolean;
 	xp: number;
 }
 
-// ─── Say it faster ──────────────────────────────────────────────────────────
-
 export interface FastItem {
-	/** "<slug>#<exampleIndex>" */
 	id: string;
 	slug: string;
 	lemma: string;
 	sentence: string;
 	translation: string;
 	words: number;
-	/** The sentence was answered right in a lesson before: truly known. */
 	practiced: boolean;
 }
 
 export const FAST_COUNT = 6;
 const FAST_MIN_WORDS = 3;
 const FAST_MAX_WORDS = 9;
-/** Three passes a sentence, each window a share of the first. */
 export const FAST_PASSES = 3;
 
-/** How long a pass allows, in ms: a base for the mouth to get going plus
- *  a share per word. The first pass gets 1.6 times the last window, the
- *  second 1.25 times. The last window asks for about 1.4 to 1.9 words a
- *  second: a brisk read-aloud, slower than conversation. The numbers are
- *  the app's design, not a study's. */
 export function fastWindows(words: number): number[] {
 	const base = 900 + words * 430;
 	return [Math.round(base * 1.6), Math.round(base * 1.25), base];
@@ -117,8 +71,6 @@ const FAST_PASS_XP = 2;
 const FAST_SENTENCE_XP = 4;
 const FAST_BONUS = 8;
 
-/** XP: each pass inside its window, each sentence whose last pass made
- *  it, and a bonus for finishing. */
 export function fastXp(passesMade: number, sentencesMade: number, total: number): number {
 	if (total === 0) return 0;
 	return passesMade * FAST_PASS_XP + sentencesMade * FAST_SENTENCE_XP + FAST_BONUS;
@@ -129,10 +81,6 @@ export interface FastRep {
 	slug: string;
 	sentence: string;
 	translation: string;
-	/** Each pass: how long it took, the window it had, whether it was
-	 *  inside it, the transcript heard and the pronunciation score (when
-	 *  the microphone ran). `made` is the verdict: in the window AND clear
-	 *  (src/core/pronounce.ts passMade). */
 	passes: Array<{
 		ms: number;
 		window: number;
@@ -146,11 +94,6 @@ export interface FastRep {
 	}>;
 }
 
-/** Words a second, first pass and last pass, over the sentences whose
- *  first and last pass both counted. The comparison is within each
- *  sentence: it shows how much quicker the repetition got, and says
- *  nothing about new sentences. */
-/** Faster than this is not speech (the quickest talkers reach about five words a second): a button pressed early. */
 export const FAST_MAX_WPS = 5;
 
 export interface FastPace {
@@ -198,20 +141,11 @@ export type FluencyLogEntry = RereadLogEntry | FastLogEntry | FreestyleLogEntry;
 interface PickKnownOptions {
 	seed: number;
 	count?: number;
-	/** Item ids used lately: skipped while fresher ones remain. */
 	recent?: ReadonlySet<string>;
-	/** Item ids the learner answered right in lessons: taken first. */
 	practiced?: ReadonlySet<string>;
 	scan?: number;
 }
 
-/**
- * Sentences for "say it faster": every word known (no stretch word at
- * all — fluency work is at 100% known material), three to nine words, a
- * translation on each, one per dictionary word. Sentences the learner
- * has answered right in a lesson come first; the rest are the ones made
- * of the commonest words.
- */
 export function pickKnown(entries: readonly LexiconEntry[], lookup: ListenLookup, opts: PickKnownOptions): FastItem[] {
 	const rand = rng(opts.seed);
 	const count = opts.count ?? FAST_COUNT;
@@ -226,7 +160,6 @@ export function pickKnown(entries: readonly LexiconEntry[], lookup: ListenLookup
 			.toLocaleLowerCase("sk-SK")
 			.replace(/[^\p{L}\p{N}]+/gu, " ")
 			.trim();
-	/** A sentence that qualifies, or null. */
 	const judge = (entry: LexiconEntry, i: number): Found | null => {
 		const ex = entry.examples[i];
 		if (!ex?.en || ex.rejected) return null;
@@ -240,8 +173,6 @@ export function pickKnown(entries: readonly LexiconEntry[], lookup: ListenLookup
 		usedSlug.add(f.entry.slug);
 		usedText.add(textOf(exampleText(f.entry.examples[f.index]!)));
 	};
-	// The learner's own practiced sentences first: looked up by id, not
-	// found by chance in the scan.
 	if (opts.practiced?.size) {
 		const bySlug = new Map(entries.map((e) => [e.slug, e]));
 		for (const id of shuffle([...opts.practiced], rand)) {

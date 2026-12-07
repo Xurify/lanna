@@ -1,12 +1,3 @@
-/**
- * Speaking reports (2026-11-17) — the active profile's
- * data/profiles/<language>/speaking/: one report per talk as
- * <id>.json, and index.jsonl with one line per talk, newest last. The
- * report is what /speak/live ends on and what the Speaking section of
- * Mistakes reads; the index is all the trend needs, so the list never
- * loads a whole talk.
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";

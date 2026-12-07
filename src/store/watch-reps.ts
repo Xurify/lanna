@@ -1,10 +1,3 @@
-/**
- * Watch lines to hear again in Listen (2026-11-05): the active
- * profile's data/profiles/<language>/watch-reps.json, one entry per line
- * (the scheduling is in src/core/watch-reps.ts). Written through a temp file
- * and a rename, as the milestones file is (src/store/milestones.ts).
- */
-
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { WatchRep } from "../core/watch-reps.ts";
@@ -30,8 +23,6 @@ export const watchRepStore = {
 	write(file: WatchRepsFile): void {
 		writeFileAtomic(FILE(), JSON.stringify(file, null, 2));
 	},
-	/** Adds the lines whose id is not on file, waiting or retired: a line is
-	 *  queued once. Returns the ids added. */
 	addNew(lines: readonly WatchRep[]): string[] {
 		const file = this.read();
 		const have = new Set(file.lines.map((l) => l.id));

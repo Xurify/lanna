@@ -1,7 +1,6 @@
-/** A reminder or alarm tone loops, so a few seconds is all it needs. */
 export const CLIP_MAX_SECONDS = 30;
 export const CLIP_MIN_SECONDS = 0.2;
-/** decodeAudioData holds the whole source as 32-bit float PCM, about 12x an MP3's size per channel. */
+// decodeAudioData holds the whole source as 32-bit float PCM, about 12x an MP3's size per channel.
 export const CLIP_SOURCE_MAX_BYTES = 40 * 1024 * 1024;
 const EDGE_FADE_SECONDS = 0.005;
 
@@ -16,7 +15,6 @@ export function defaultClip(duration: number): ClipRange {
 	return { start: 0, end: Math.min(duration, CLIP_MAX_SECONDS) };
 }
 
-/** Moves one edge, keeping the clip inside the source and between the shortest and longest allowed length. */
 export function moveClipEdge(range: ClipRange, edge: ClipEdge, to: number, duration: number): ClipRange {
 	const minLength = Math.min(CLIP_MIN_SECONDS, duration);
 	if (edge === "start") {
@@ -31,7 +29,6 @@ export function nearestEdge(range: ClipRange, at: number): ClipEdge {
 	return Math.abs(at - range.start) <= Math.abs(at - range.end) ? "start" : "end";
 }
 
-/** The loudest sample in each of `bars` equal slices, scaled so the loudest slice is 1. */
 export function waveformPeaks(channels: readonly Float32Array[], bars: number): number[] {
 	const length = channels[0]?.length ?? 0;
 	if (!length || bars <= 0) return [];
@@ -51,7 +48,6 @@ export function waveformPeaks(channels: readonly Float32Array[], bars: number): 
 	return loudest > 0 ? peaks.map((p) => p / loudest) : peaks;
 }
 
-/** 16-bit mono PCM WAV of the clip, channels averaged, with a short fade at each cut so it does not click. */
 export function encodeClipWav(
 	channels: readonly Float32Array[],
 	sampleRate: number,

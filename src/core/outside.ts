@@ -1,45 +1,22 @@
-/**
- * Listening outside the app (2026-11-07): podcasts, TV, YouTube in another
- * player, logged by hand as focused or background. The app cannot see that
- * time, so it is kept apart from the measured minutes (P9): it never enters
- * `minutes`, the strand balance, the streak or XP. The milestones page shows
- * it in its own row, at the weights below. Research:
- * docs/research/outside-listening.md.
- */
-
 export type Attention = "focused" | "background";
 
 export interface OutsideEntry {
 	id: string;
-	/** Local day the listening happened, YYYY-MM-DD. */
 	day: string;
-	/** When it was logged. */
 	at: string;
 	minutes: number;
 	attention: Attention;
-	/** What it was, in the learner's words. */
 	what?: string;
 }
 
-/**
- * How much of an outside minute counts toward the hours a speed needs,
- * against a measured minute in the app. Focused: half, an assumption — no
- * study gives a weight, and the app does not know how much of it was
- * understood, how much was replayed, or whether the minutes are right
- * (self-reported media time correlates with logged time at only r ≈ 0.38,
- * Parry et al. 2021). Background: none, the conservative end: a concurrent
- * task wipes out word learning from speech (Toro et al. 2005), though two
- * weeks of podcasts in the background did help recognize word forms
- * (Alexander et al. 2023).
- */
+// Self-reported media time correlates with logged time at only r ≈ 0.38 (Parry et al. 2021).
+// A concurrent task wipes out word learning from speech (Toro et al. 2005).
+// Two weeks of background podcasts did help recognize word forms (Alexander et al. 2023).
 export const OUTSIDE_WEIGHT: Record<Attention, number> = { focused: 0.5, background: 0 };
 
-/** One entry at most; a longer stretch is two entries. */
 export const MAX_ENTRY_MINUTES = 600;
-/** A day's outside minutes past this are not counted (16 waking hours). */
 export const MAX_DAY_MINUTES = 960;
 export const MAX_WHAT = 120;
-/** An entry can be dated back this far, to catch up on a few days. */
 export const BACKDATE_DAYS = 7;
 
 type ParsedEntry = { ok: true; minutes: number; attention: Attention; what?: string } | { ok: false; message: string };
@@ -56,18 +33,14 @@ export function parseEntry(body: { minutes?: unknown; attention?: unknown; what?
 }
 
 export interface OutsideSummary {
-	/** Minutes a day over the window, all days counted (the pace's own rule). */
 	focusedPerDay: number;
 	backgroundPerDay: number;
-	/** focusedPerDay × its weight + backgroundPerDay × its weight. */
 	creditedPerDay: number;
-	/** Every entry on file. */
 	focusedHours: number;
 	backgroundHours: number;
 	entries: number;
 }
 
-/** Per-day minutes by attention, each day capped at MAX_DAY_MINUTES (focused first). */
 function byDay(entries: readonly OutsideEntry[]): Map<string, Record<Attention, number>> {
 	const days = new Map<string, Record<Attention, number>>();
 	for (const e of entries) {
@@ -82,7 +55,6 @@ function byDay(entries: readonly OutsideEntry[]): Map<string, Record<Attention, 
 	return days;
 }
 
-/** `windowDays` are the day keys of the pace window (the last 14 local days). */
 export function outsideSummary(entries: readonly OutsideEntry[], windowDays: readonly string[]): OutsideSummary {
 	const days = byDay(entries);
 	let focused = 0;

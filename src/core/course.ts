@@ -1,50 +1,25 @@
-/**
- * A generated course (2026-11-05): the lessons, the map's chapters, the
- * tutor sessions and the can-do goals of a language added from the app,
- * drafted by a model and checked here before it is kept. Slovak's course is
- * written by hand in src/core/lesson.ts and src/core/curriculum.ts; a
- * generated one is data in <data>/languages/<id>/course.json, in this shape.
- *
- * The model writes the rules and picks which forms a unit drills, by the
- * grammar tags Wiktionary gives each form ("genitive singular"). The
- * sentences are never the model's (E27): a unit's lessons are the
- * language's Tatoeba sentences whose blanked form carries those tags.
- *
- * Pure: the server reads and writes the file.
- */
-
 import type { LexiconEntry, LexiconExample } from "./review.ts";
 
 export type CourseStage = "a1" | "a2" | "b1" | "b2";
 const COURSE_STAGES: readonly CourseStage[] = ["a1", "a2", "b1", "b2"];
 
-/** A lesson unit: a grammar point drilled on tagged forms, or a set of words. */
 export interface CourseUnit {
 	id: string;
 	kind: "grammar" | "words";
-	/** Short, in English ("Where? The locative"). */
 	title: string;
 	tagline: string;
-	/** One line shown after a miss: the rule behind the right form. */
 	rule: string;
-	/** An icon name from UNIT_GLYPHS. */
 	glyph: string;
-	/** The grammar point in English ("Locative case") and in the language. */
 	grammarTerm?: string;
 	nativeTerm?: string;
-	/** grammar: the part of speech of the blanked word (the lexicon's cat). */
 	cat?: string;
-	/** grammar: every tag must be in one of the form's cells. */
 	tags?: string[];
 	variants?: string[][];
-	/** grammar: the blank must follow one of these words (a preposition, a
-	 *  modal verb), lowercase. */
 	after?: string[];
 	notAfter?: string[];
 	skipForms?: string[];
 	notWith?: string[][];
 	distinct?: boolean;
-	/** words: the lemmas of one theme, from the lexicon. */
 	lemmas?: string[];
 }
 
@@ -53,7 +28,6 @@ export interface CourseTutor {
 	title: string;
 	tagline: string;
 	glyph: string;
-	/** The first message of the tutor session. */
 	brief: string;
 }
 
@@ -61,7 +35,6 @@ export interface CourseGoal {
 	id: string;
 	title: string;
 	tagline: string;
-	/** The Speak scene that proves it (src/core/speak.ts SPEAK_SCENES). */
 	scene?: string;
 }
 
@@ -70,7 +43,6 @@ export interface CourseChapter {
 	stage: CourseStage;
 	title: string;
 	tagline: string;
-	/** Unit, tutor and goal ids in order; the last is the chapter's goal. */
 	units: string[];
 }
 
@@ -87,11 +59,9 @@ export const CASE_NUMBERS: readonly CaseNumber[] = ["singular", "plural"];
 
 export interface Course {
 	language: string;
-	/** ISO 639-1 and BCP-47: the lessons are in this language. */
 	code: string;
 	tag: string;
 	version: 1;
-	/** Drafted by a model: shown as such, and the owner may want to read it. */
 	draft: true;
 	units: CourseUnit[];
 	tutors: CourseTutor[];
@@ -101,18 +71,12 @@ export interface Course {
 	badSentences?: Array<{ id: number; why: string }>;
 }
 
-// The running language's course: config.ts sets it on the server from
-// course.json and changes it on a switch, the root layout sets it in the
-// browser (app/layout.tsx), which reloads on a switch. Null runs the Slovak
-// course. The key is spelled out in config.ts too, which may not import the core.
 const ACTIVE_KEY = "__lhCourse";
 
 export function activeCourse(): Course | null {
 	return ((globalThis as Record<string, unknown>)[ACTIVE_KEY] as Course | undefined) ?? null;
 }
 
-/** A table built from the running course, rebuilt only when the course
- *  changes (a language switch). */
 export function perCourse<T>(build: (course: Course | null) => T): () => T {
 	let memo: { course: Course | null; value: T } | null = null;
 	return () => {
@@ -121,7 +85,6 @@ export function perCourse<T>(build: (course: Course | null) => T): () => T {
 		return memo.value;
 	};
 }
-/** The icons the path can draw (components/lesson/unit-icon.tsx). */
 const UNIT_GLYPHS = [
 	"book",
 	"book-open",
@@ -205,13 +168,10 @@ const UNIT_GLYPHS = [
 	"globe",
 ] as const;
 
-/** Sentences a grammar unit needs to be worth keeping: a lesson is 12 reps. */
 const MIN_UNIT_SENTENCES = 12;
-/** Words a theme needs. */
 const MIN_THEME_WORDS = 6;
 const MAX_WORDS_IN_SENTENCE = 12;
 
-/** The grammar cells a blanked form fills, each a list of tags. */
 function cellsOf(entry: Pick<LexiconEntry, "formTags">, form: string, tag: string): string[][] {
 	const want = form.toLocaleLowerCase(tag);
 	for (const [f, cells] of Object.entries(entry.formTags ?? {})) {
@@ -220,7 +180,6 @@ function cellsOf(entry: Pick<LexiconEntry, "formTags">, form: string, tag: strin
 	return [];
 }
 
-/** Tags of a dictionary form: a unit on them may blank the lemma itself. */
 const LEMMA_TAGS = new Set(["infinitive", "nominative"]);
 
 const GENDER_TAGS = new Set(["masculine", "feminine", "neuter", "animate", "inanimate"]);
@@ -260,8 +219,6 @@ function wordBeforeBlank(text: string, at: number, tag: string): string {
 	return (before[before.length - 1] ?? "").replace(/^[„“"'(«]+|[,.;:!?„“"')»]+$/g, "").toLocaleLowerCase(tag);
 }
 
-/** The grammar units one sentence drills: its blank's form fills a cell
- *  with every tag the unit names, after one of its trigger words if any. */
 export function courseUnitsFor(
 	units: readonly CourseUnit[],
 	entry: LexiconEntry,
@@ -287,11 +244,7 @@ export function courseUnitsFor(
 			!u.lemmas.some((l) => l.toLocaleLowerCase(tag) === (entry.lemma ?? entry.sk ?? "").toLocaleLowerCase(tag))
 		)
 			continue;
-		// The dictionary form says nothing about a case ("Dobrý den" is not an
-		// accusative); only a unit about that form itself may take it.
 		if (isLemma && !sets.some((set) => set.some((t) => LEMMA_TAGS.has(t)))) continue;
-		// A noun's gender belongs to the word (tables rarely repeat it on each
-		// form); an adjective's is on the form itself.
 		const byWord = !!entry.gender;
 		const live = sets
 			.filter((set) => !byWord || !set.some((t) => GENDER_TAGS.has(t) && !entry.gender!.split("-").includes(t)))
@@ -306,14 +259,11 @@ export function courseUnitsFor(
 		)
 			continue;
 		if (u.after?.length) {
-			// The trigger word decides between the cells a form could fill.
 			if (u.after.includes(prev) && cells.some(fits)) out.push(u.id);
 		} else if (
 			cells.filter((cell) => !cell.includes("vocative") && !isObjectAlias(cell)).every(fits) &&
 			cells.some(fits)
 		) {
-			// With nothing to decide by, the form must mean only this (a
-			// vocative twin aside: it is rarely what a sentence holds).
 			out.push(u.id);
 		}
 	}
@@ -327,7 +277,6 @@ function tagSets(u: Pick<CourseUnit, "tags" | "variants">): string[][] {
 
 const NUMBER_TAGS = new Set<string>(CASE_NUMBERS);
 
-// Estonian has standard doublets in one cell: majja and majasse, maju and majasid.
 export function sameCellForms(entry: Pick<LexiconEntry, "formTags">, answer: string, tag: string): string[] {
 	const key = (cells: string[][]) =>
 		cells
@@ -390,7 +339,6 @@ const ID = /^[a-z][a-z0-9-]{1,40}$/;
 
 const str = (v: unknown, max = 400) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-/** A unit's title as a heading: the first letter capital, after a "Words:" label too. The course prompt's example used to read "Words: a theme", and the model copied the lowercase into every words unit ("Words: hello and thanks"). */
 function tidyTitle(title: string): string {
 	const m = /^(Words|Grammar|Tutor|Goal):\s*(.*)$/s.exec(title);
 	const capital = (s: string) => s.replace(/^\p{Ll}/u, (c) => c.toLocaleUpperCase());
@@ -406,16 +354,9 @@ const strs = (v: unknown) =>
 
 interface CourseCheck {
 	course: Course;
-	/** What was dropped and why, for the build log and the notice. */
 	dropped: string[];
 }
 
-/**
- * Check a drafted course against the language's own words: a grammar unit
- * keeps only tags the lexicon has and needs MIN_UNIT_SENTENCES sentences; a
- * theme keeps only lemmas the lexicon has; chapters keep only ids that
- * survived and end on a goal. Null when too little is left to teach.
- */
 export function checkCourse(
 	raw: unknown,
 	language: string,
@@ -568,7 +509,6 @@ export function checkCourse(
 		for (const u of ids) placed.add(u);
 		chapters.push({ id, stage, title: str(x.title, 60), tagline: str(x.tagline, 100), units: ids });
 	}
-	// A stage's chapters stay together and in order.
 	chapters.sort((a, b) => COURSE_STAGES.indexOf(a.stage) - COURSE_STAGES.indexOf(b.stage));
 	const used = (id: string) => placed.has(id);
 	const cases = checkCases(r.cases, new Set(tutors.filter((t) => used(t.id)).map((t) => t.id)));
@@ -617,7 +557,6 @@ function checkCases(raw: unknown, tutors: ReadonlySet<string>): CourseCase[] {
 	return out;
 }
 
-/** A language's story bible for Read and Speak (src/server/world.ts). */
 interface DraftWorld {
 	series: string;
 	language: string;
@@ -654,8 +593,6 @@ The first cast member is the lead. Six cast members, six places. One beat for ea
 	};
 }
 
-/** The drafted bible, checked: a beat for every chapter, a scene for every
- *  scene id, a lead and places. Null when the shape is not there. */
 export function checkWorld(
 	raw: unknown,
 	language: string,
@@ -722,8 +659,6 @@ export function checkWorld(
 	};
 }
 
-/** The prompt that drafts a course: the language's own tag inventory and
- *  commonest words, so the model can only name what the dictionary has. */
 export function courseDraftPrompt(
 	language: string,
 	inventory: {

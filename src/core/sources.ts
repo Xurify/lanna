@@ -1,27 +1,8 @@
-/**
- * Sources (2026-11-06) — the research behind every task, in
- * one place the pages can link to. The rule (decision E63): a
- * feature that says it comes from research shows, on its own page, what
- * the research found, what it did not show, and which numbers are the
- * app's own choice. Nothing here is decoration; every entry is one the
- * feature's design or copy leans on.
- *
- * Honesty levels (`checked`):
- *   read   — the abstract was read against the claim made here.
- *   doi    — the DOI resolves (Crossref) to a record with this title and
- *            first author (scripts/check-sources.mjs); not read in full.
- *   listed — cited from our research notes or memory; no link, because
- *            there is no DOI we could confirm. Treat as unchecked.
- *
- * Pure data and lookups. Browser-safe.
- */
-
 export type SourceKind = "meta-analysis" | "experiment" | "study" | "review" | "theory" | "book" | "corpus";
 export type SourceChecked = "read" | "doi" | "listed";
 
 export interface Source {
 	id: string;
-	/** "Lambert, Kormos & Minn 2017" */
 	cite: string;
 	title: string;
 	venue: string;
@@ -29,7 +10,6 @@ export interface Source {
 	doi?: string;
 	kind: SourceKind;
 	checked: SourceChecked;
-	/** What it found, in a line, when we are sure of it. */
 	says?: string;
 }
 
@@ -46,7 +26,6 @@ const S = (
 ): Source => ({ id, cite, year, title, venue, kind, checked, ...(doi ? { doi } : {}), ...(says ? { says } : {}) });
 
 export const SOURCES: readonly Source[] = [
-	// Fluency
 	S(
 		"nation1989",
 		"Nation 1989",
@@ -206,7 +185,6 @@ export const SOURCES: readonly Source[] = [
 		"10.1111/j.0026-7902.2005.00266.x",
 		"Training oral communication strategies helped learners keep conversations moving when stuck on words.",
 	),
-	// Retrieval, spacing, difficulty
 	S(
 		"roediger2006",
 		"Roediger & Karpicke 2006",
@@ -464,7 +442,6 @@ export const SOURCES: readonly Source[] = [
 		"doi",
 		"10.1515/iral.1967.5.1-4.161",
 	),
-	// Input, reading, listening, watching
 	S(
 		"hu2000",
 		"Hu & Nation 2000",
@@ -681,7 +658,6 @@ export const SOURCES: readonly Source[] = [
 		"doi",
 		"10.1017/s0272263117000407",
 	),
-	// Before listening: topic preparation, advance organizers, pre-taught words
 	S(
 		"chang2006",
 		"Chang & Read 2006",
@@ -773,7 +749,6 @@ export const SOURCES: readonly Source[] = [
 		"doi",
 		"10.1017/s0272263197002040",
 	),
-	// Speaking and pronunciation
 	S(
 		"swain1985",
 		"Swain 1985",
@@ -824,7 +799,6 @@ export const SOURCES: readonly Source[] = [
 		"10.2307/3588486",
 		"Argues for intelligibility and comprehensibility, not a native accent, as the goal.",
 	),
-	// Phonological acquisition and perception
 	S(
 		"logan1991",
 		"Logan, Lively & Pisoni 1991",
@@ -913,7 +887,6 @@ export const SOURCES: readonly Source[] = [
 		"10.1017/s0025100310000162",
 		"A description of the sounds of standard Slovak: short and long vowels, diphthongs, syllabic r and l, and stress on the first syllable.",
 	),
-	// How sounds are made
 	S(
 		"pavlik2004",
 		"Pavlík 2004",
@@ -1057,7 +1030,6 @@ export const SOURCES: readonly Source[] = [
 		"10.21437/interspeech.2008-650",
 		"An animated side view of the mouth gave no gain over a view of the face from the front.",
 	),
-	// Placement and vocabulary size
 	S(
 		"meara1987",
 		"Meara & Buxton 1987",
@@ -1343,7 +1315,6 @@ export const SOURCES: readonly Source[] = [
 		"10.21832/9781853599361",
 		"Related languages give a learning head start; the book gives no hours.",
 	),
-	// Motivation, habit, framing
 	S(
 		"lally2010",
 		"Lally et al. 2010",
@@ -1619,7 +1590,6 @@ export const SOURCES: readonly Source[] = [
 		"doi",
 		"10.1037/0022-3514.83.5.1198",
 	),
-	// Listening outside the app
 	S(
 		"toro2005",
 		"Toro, Sinnett & Soto-Faraco 2005",
@@ -1686,7 +1656,6 @@ export const SOURCES: readonly Source[] = [
 		"10.1038/s41562-021-01117-5",
 		"Self-reported media time correlated with logged time at about r = 0.38, with errors in both directions.",
 	),
-	// Effort, return ramps, flow, self-efficacy
 	S(
 		"westbrook2015",
 		"Westbrook & Braver 2015",
@@ -1738,7 +1707,6 @@ export const SOURCES: readonly Source[] = [
 		"book",
 		"listed",
 	),
-	// Scaffolding that fades
 	S(
 		"wood1976",
 		"Wood, Bruner & Ross 1976",
@@ -1774,19 +1742,13 @@ export const SOURCES: readonly Source[] = [
 	),
 ];
 
-// ─── The features ───────────────────────────────────────────────────────────
-
 interface Feature {
 	id: string;
 	title: string;
 	route: string;
-	/** What the research found, in plain words. */
 	evidence: string;
-	/** What it did not show, or where the app goes past it. */
 	limits: string;
-	/** The numbers and rules that are the app's own choice. */
 	ours: string;
-	/** Source ids, most important first. */
 	sources: readonly string[];
 }
 
@@ -2219,8 +2181,6 @@ export const FEATURES: readonly Feature[] = [
 	},
 ];
 
-// ─── Lookups ────────────────────────────────────────────────────────────────
-
 const BY_ID = new Map(SOURCES.map((s) => [s.id, s]));
 
 export function sourceById(id: string): Source | undefined {
@@ -2231,12 +2191,10 @@ export function featureById(id: string): Feature | undefined {
 	return FEATURES.find((f) => f.id === id);
 }
 
-/** The feature's sources, resolved, in the order the feature lists them. */
 export function sourcesOf(feature: Feature): Source[] {
 	return feature.sources.map((id) => BY_ID.get(id)).filter((s): s is Source => !!s);
 }
 
-/** https://doi.org/… for a source with a DOI, else undefined. */
 export function sourceUrl(s: Source): string | undefined {
 	return s.doi ? `https://doi.org/${s.doi}` : undefined;
 }

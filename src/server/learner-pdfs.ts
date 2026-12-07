@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { PATHS } from "../../config.ts";
 import { pdfInfo, pdfProbe } from "../agent/subagents/pdf-ops.ts";
 
-/** Next buffers at most this much of a request (next.config.ts proxyClientMaxBodySize). */
+// Next.js buffers a proxied request body only up to its proxyClientMaxBodySize limit.
 export const LEARNER_PDF_MAX_BYTES = 10 * 1024 * 1024;
 
 interface SavedLearnerPdf {

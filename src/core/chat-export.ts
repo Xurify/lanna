@@ -1,8 +1,3 @@
-/**
- * Chat export utilities: Markdown, Clozemaster sentence file, JSON, and print helpers.
- * Pure core: browser-safe, no fs, no network.
- */
-
 import type { LannaMessage } from "./chat-messages.ts";
 import type { LannaViewMessage } from "./view.ts";
 import { userFacingTextOf } from "./chat-messages.ts";
@@ -223,10 +218,9 @@ export function chatClozeSentences(messages: ReadonlyArray<ExportMessage>, langu
 	return sentences;
 }
 
-// Clozemaster's collection upload reads tab-separated Sentence, Translation, Cloze: no header row, no {{braces}}
-// (those are for typing a sentence in by hand), and users report that a line break after the last row fails the upload.
+// Clozemaster's upload reads tab-separated Sentence, Translation, Cloze rows with no header and no {{braces}}.
+// Users report that a line break after the last row fails the upload.
 // https://forum.clozemaster.com/t/how-to-load-new-custom-lists-easily/59104
-// https://forum.clozemaster.com/t/how-i-solved-my-problem-importing-sentences-in-csv-format/35169
 export function exportChatClozemasterTsv(messages: ReadonlyArray<ExportMessage>, language = "slovak"): string {
 	const cell = (text: string) => text.replace(/\s+/g, " ").trim();
 	return chatClozeSentences(messages, language)
@@ -274,7 +268,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
 			return true;
 		}
 	} catch {
-		// Browsers reject clipboard.writeText without focus or permission; execCommand below still works there.
+		// Browsers reject clipboard.writeText without focus or permission; execCommand('copy') still works there.
 	}
 	try {
 		const textArea = document.createElement("textarea");

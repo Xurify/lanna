@@ -24,11 +24,6 @@ function exampleOf(
 	return shown ? { before: shown.before, word: shown.answer, after: shown.after, en: shown.translation } : undefined;
 }
 
-/** The words a vocabulary lesson teaches, in the order its reps first ask
- *  them: what the learner meets before the first rep and matches after the
- *  last, each with a sentence it appears in. Words mixed in from other units
- *  are left out, and so is a word whose meaning would read the same as
- *  another's. */
 export function lessonWords(
 	plan: Pick<LessonPlan, "unit" | "items" | "introductions">,
 	max = NEW_WORDS_PER_LESSON,

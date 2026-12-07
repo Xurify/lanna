@@ -1,12 +1,3 @@
-/**
- * Forms of one Slovak word that are spelled alike without their marks:
- * mesta (genitive singular) and mestá (nominative plural), deti and detí.
- * Typing one for the other is a wrong case, number or person, not a spelling
- * slip, so it earns no partial credit. Two different words that only marks
- * tell apart (vina and vína, chyba and chýba) are not listed: that is a
- * spelling slip on a word the learner knows. Pure and browser-safe.
- */
-
 import { SLOVAK_MARK_FORMS } from "./mark-forms-data.ts";
 
 const fold = (s: string) =>
@@ -29,8 +20,6 @@ function slovakGroups(): Map<string, Array<ReadonlySet<string>>> {
 	return byFold;
 }
 
-/** Whether `given` differs from `expected` by marks that spell another form
- *  of the same word, compared word by word. Both are normalized answers. */
 export function isOtherMarkForm(expected: string, given: string, tag: string): boolean {
 	if (!/^sk\b/.test(tag)) return false;
 	const e = expected.split(" ");

@@ -1,15 +1,3 @@
-/**
- * Regenerate kept audio with the newest ElevenLabs model (2026-11-07). The
- * plan reads the audio index and picks every clip ElevenLabs can now make
- * better: one made by an older model, or one Edge or Piper made while
- * ElevenLabs was not available, in a language and voice ElevenLabs reads
- * now. It counts the characters first, so the cost is known before anything
- * is spent (`npm run audio:regen`, `-- --yes` to spend).
- *
- * Nothing is deleted (E1): a replaced file moves to
- * audio/replaced/<stamp>/ and the new clip takes its index line.
- */
-
 import { addedLanguageIds } from "../../config.ts";
 import { languageByCode, languageById, type LanguageInfo } from "../core/language.ts";
 import { profileLanguage } from "./active-language.ts";
@@ -18,22 +6,18 @@ import { audioKey, findAudioClip, readAudioIndex, setAsideAudioClip, storeAudioC
 import { elevenLabs, elevenLabsModelsFor, elevenLabsVoiceFor, keptByElevenLabs, latestElevenLabsModel } from "./tts.ts";
 import { NARRATOR_VOICE } from "./voices.ts";
 
-/** ElevenLabs bills text to speech by the character: one credit a character
- *  in the app, dollars per 1,000 characters on the API. The API rate seen on
- *  elevenlabs.io/pricing/api on 2026-11-07 ranged from $0.022 (a newer,
- *  possibly promotional page) to $0.08 (an older one); check before trusting it. */
+// ElevenLabs bills text to speech per character: $0.022 to $0.08 per 1,000 characters on the API.
+// Rates seen on elevenlabs.io/pricing/api on 2026-11-07: $0.022 on a newer page, possibly promotional, $0.08 on an older one.
 const CREDITS_PER_CHAR = 1;
 export const USD_PER_1K_CHARS = { low: 0.022, high: 0.08 } as const;
 
 type RegenReason = "older model" | "made without ElevenLabs" | "not made yet";
 
 export interface RegenItem {
-	/** `file` is empty for a clip that was never made. */
 	entry: { key: string; lang: string; voice: string; text: string; file: string };
 	lang: LanguageInfo;
 	reason: RegenReason;
 	chars: number;
-	/** The reader's own reading style; guessed from the voice when absent. */
 	style?: "narration" | "dialogue";
 }
 
@@ -41,7 +25,6 @@ export interface RegenPlan {
 	model: string;
 	items: RegenItem[];
 	chars: number;
-	/** Clips left alone, by why. */
 	kept: Record<string, number>;
 }
 
@@ -90,8 +73,6 @@ export function regenPlan(): RegenPlan {
 
 const SOUND_GUIDE_LANGUAGES = ["slovak", "russian", "estonian"];
 
-/** Every word the Sound guide plays that ElevenLabs has not read yet, in the
- *  voice the guide asks for (`prefer=elevenlabs`, the language's default voice). */
 export function soundGuidePlan(): RegenPlan {
 	knownLanguages();
 	const items: RegenItem[] = [];
@@ -123,7 +104,6 @@ export function soundGuidePlan(): RegenPlan {
 	return { model: latestElevenLabsModel(), items, chars: items.reduce((n, i) => n + i.chars, 0), kept };
 }
 
-/** The cost of a plan in credits and in dollars at the low and high API rate. */
 export function regenCost(chars: number): { credits: number; usdLow: number; usdHigh: number } {
 	return {
 		credits: chars * CREDITS_PER_CHAR,
@@ -132,9 +112,6 @@ export function regenCost(chars: number): { credits: number; usdLow: number; usd
 	};
 }
 
-/** Narration for the story narrator and the language voices; a story
- *  character's own voice reads its line as dialogue. The cache key never
- *  held the style, so this is the same guess the reader makes. */
 function styleOf(voice: string): "narration" | "dialogue" {
 	return voice === "female" || voice === "male" || voice === NARRATOR_VOICE ? "narration" : "dialogue";
 }
@@ -146,9 +123,6 @@ interface RegenResult {
 	stoppedAt?: string;
 }
 
-/** Make each planned clip again, oldest index order, `concurrency` at a time,
- *  stopping before `maxChars` would be passed. A clip is replaced only after
- *  the new audio arrived. */
 export async function regenerate(
 	plan: RegenPlan,
 	opts: { maxChars?: number; concurrency?: number; now?: Date; onClip?: (item: RegenItem, ok: boolean) => void } = {},

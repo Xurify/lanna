@@ -184,9 +184,7 @@ export function migrateLegacyAudio(
 		try {
 			fs.rmdirSync(legacy);
 			fs.rmdirSync(path.dirname(legacy));
-		} catch {
-			// Ignore non-empty or already removed directory.
-		}
+		} catch {}
 		return { moved: 0, matched: 0 };
 	}
 	const byKey = new Map<string, MigrationCandidate>();
@@ -244,9 +242,7 @@ export function migrateLegacyAudio(
 	try {
 		fs.rmdirSync(legacy);
 		fs.rmdirSync(path.dirname(legacy));
-	} catch {
-		// Leave directory if other files remain.
-	}
+	} catch {}
 	ensureReadmes();
 	return { moved, matched };
 }
@@ -460,13 +456,9 @@ export function ensureReadmes(force = false): void {
 			let current = "";
 			try {
 				current = fs.readFileSync(file, "utf-8");
-			} catch {
-				// Absent README will be written below.
-			}
+			} catch {}
 			if (current !== text) writeFileAtomic(file, text);
 			corpusCache.readmesWritten.add(file);
-		} catch {
-			// Best-effort helper documentation.
-		}
+		} catch {}
 	}
 }

@@ -10,9 +10,7 @@ function registerAlarmIPC(ipcMain, { trusted, BrowserWindow, Notification, power
 			if (powerSaveBlocker?.isStarted(awakeBlockerId)) {
 				powerSaveBlocker.stop(awakeBlockerId);
 			}
-		} catch {
-			/* powerSaveBlocker already stopped */
-		}
+		} catch {}
 		awakeBlockerId = null;
 		awakeMode = null;
 	}

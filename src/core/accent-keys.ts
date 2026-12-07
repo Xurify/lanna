@@ -24,7 +24,7 @@ function letterBefore(value: string, start: number, end: number): string {
 	return /\p{L}/u.test(before) ? before : "";
 }
 
-/** Cyrillic letters with a mark are letters of their own: е and ё, и and й follow each other in everyday words (её, русский). */
+// In Cyrillic, е and ё, и and й are separate letters, not one letter with a mark (её, русский).
 function changes(before: string, letter: string, tag: string): boolean {
 	if (!before || /\p{Script=Cyrillic}/u.test(letter)) return false;
 	return (
@@ -33,7 +33,9 @@ function changes(before: string, letter: string, tag: string): boolean {
 	);
 }
 
-/** A dead key (´ ˇ ¨ on the learner's layout), an IME composition (229), or Windows VK_PACKET (231, SendInput KEYEVENTF_UNICODE used by tools like PowerToys Quick Accent). */
+// A dead key reports key 'Dead'.
+// keyCode 229 marks an IME composition.
+// Windows sends SendInput Unicode text (KEYEVENTF_UNICODE) as VK_PACKET, keyCode 231.
 export function belongsToLayoutAccent(key: { key: string; isComposing: boolean; keyCode: number }): boolean {
 	return key.key === "Dead" || key.isComposing || key.keyCode === 229 || key.keyCode === 231;
 }

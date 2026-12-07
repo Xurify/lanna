@@ -1,12 +1,3 @@
-/**
- * Study sections (2026-11-07; docs/research/watch-sections.md):
- * a model picks the parts of a prepared video worth studying and the words in
- * them; the program builds the exercises from the real caption lines. The
- * model never writes a sentence (E27, E44): it returns line numbers and
- * words, and a word that is not a word of its line is dropped.
- * Pure: the server runs the model and keeps the answer.
- */
-
 import { compareAnswer, type AnswerVerdict } from "./language.ts";
 import type { StoryToken, StoryUsage } from "./reading.ts";
 
@@ -14,7 +5,6 @@ const MAX_SECTIONS = 3;
 const SECTION_MIN_LINES = 3;
 const SECTION_MAX_LINES = 20;
 const FOCUS_MAX = 6;
-/** Lines shown to the model at most; a longer video is offered from its start. */
 export const SECTION_PROMPT_LINES = 400;
 
 interface Line {
@@ -27,11 +17,8 @@ interface Line {
 }
 
 export interface SectionFocus {
-	/** The segment index of the line. */
 	at: number;
-	/** The token index of the word in that line. */
 	token: number;
-	/** The word as the line has it. */
 	word: string;
 	lemma?: string;
 	slug?: string;
@@ -39,7 +26,6 @@ export interface SectionFocus {
 }
 
 export interface StudySection {
-	/** First and last segment index, inclusive. */
 	from: number;
 	to: number;
 	title: string;
@@ -53,7 +39,6 @@ export interface SectionsRecord {
 	createdAt: string;
 	model: string;
 	sections: StudySection[];
-	/** Lines the model saw, from the start of the video. */
 	linesShown: number;
 	usage: StoryUsage;
 }
@@ -73,7 +58,6 @@ Rules:
 - Never invent, correct or translate ${name} text. Nothing outside the JSON.`;
 }
 
-/** The numbered lines, unstudied words marked, for the model. */
 export function sectionsPrompt(video: { title: string; segments: readonly Line[] }, level: string): string {
 	const lines = video.segments.slice(0, SECTION_PROMPT_LINES).map((s) => {
 		const marked = s.tokens.map((t) => (t.word && t.fresh ? `[${t.text}]` : t.text)).join("");
@@ -101,9 +85,6 @@ function firstJson(text: string): unknown {
 
 const clip = (s: unknown, n: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, n) : "");
 
-/** The model's answer, kept only where it holds against the video: real line
- *  ranges of the allowed length that do not overlap, and focus words that are
- *  words of their line. A section with no focus word left is dropped. */
 export function parseSections(text: string, video: { segments: readonly Line[] }): StudySection[] {
 	const raw = firstJson(text) as { sections?: unknown } | null;
 	if (!raw || !Array.isArray(raw.sections)) return [];
@@ -149,11 +130,9 @@ export function parseSections(text: string, video: { segments: readonly Line[] }
 	return out.sort((a, b) => a.from - b.from);
 }
 
-/** One typed gap in a real line. */
 export interface SectionRep {
 	id: string;
 	at: number;
-	/** The line around the gap, as written. */
 	before: string;
 	answer: string;
 	after: string;
@@ -170,7 +149,6 @@ export function sectionRepId(videoId: string, at: number, token: number): string
 	return `${videoId}:${at}:${token}`;
 }
 
-/** The section's gaps, in line order, built from the stored lines alone. */
 export function sectionReps(video: { id: string; segments: readonly Line[] }, section: StudySection): SectionRep[] {
 	const byIndex = new Map(video.segments.map((s) => [s.i, s]));
 	return section.focus.flatMap((f) => {
@@ -202,28 +180,23 @@ export function sectionReps(video: { id: string; segments: readonly Line[] }, se
 	});
 }
 
-/** The typed word against the gap: case does not count, accents-only is its own verdict. */
 export function gradeGap(answer: string, typed: string, tag: string): AnswerVerdict {
 	return compareAnswer(answer.toLocaleLowerCase(), typed.toLocaleLowerCase(), tag);
 }
 
-/** The smallest cue after a first miss: the first letter and one dot per letter left. */
 export function gapCue(answer: string): string {
 	const letters = [...answer];
 	return letters[0] + "·".repeat(Math.max(0, letters.length - 1));
 }
 
-/** One finished gap, as the client sends it. */
 export interface GapResult {
 	id: string;
 	verdict: AnswerVerdict;
-	/** Right only after the cue, or "I don't know". */
 	assisted: boolean;
 }
 
 const GAP_VERDICTS = new Set(["exact", "accents", "wrong"]);
 
-/** The finished gaps a client posted, at most 50, malformed ones dropped. */
 export function gapResultsFrom(raw: unknown): GapResult[] {
 	if (!Array.isArray(raw)) return [];
 	return raw

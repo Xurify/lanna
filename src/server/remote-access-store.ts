@@ -1,13 +1,3 @@
-/**
- * The remote-access file (E21): <data root>/access.json. It holds the switch,
- * at most one pairing code (salted digest, 5 minutes, 5 wrong tries) and the
- * paired devices (digests of their session tokens, 180 days, revocable).
- *
- * Every change runs one at a time and is written to a temporary file and then
- * renamed, so two requests cannot both spend the same wrong try. A file that
- * cannot be read means ON with no devices: phones are refused until
- * `npm run remote:off` writes the file back to off.
- */
 import { randomBytes, randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -64,9 +54,7 @@ type RedeemResult =
 	| { ok: false; reason: "off" | "no-code" | "expired" }
 	| { ok: false; reason: "wrong"; attemptsLeft: number };
 
-/** The shared data root (next to settings.json), never the repo: a repo-side file would be committed by accident. */
 const FILE = path.join(PATHS.base, "access.json");
-/** A device's last-seen time moves at most this often: one write per quarter hour, not per request. */
 const LAST_SEEN_EVERY_MS = 15 * 60_000;
 const DAY_MS = 86_400_000;
 
@@ -117,14 +105,8 @@ function frozen(access: AccessFile): AccessFile {
 	return Object.freeze(access);
 }
 
-/**
- * The parsed file and the stat it was read at. The proxy reads the file on every
- * request, so a file that has not changed is not read again. Every write renames a
- * new file into place, so its inode changes even within one millisecond.
- */
 let cached: { stamp: string; access: AccessFile } | null = null;
 
-/** The file as it stands: missing means off, unreadable means on with no devices (fail closed). */
 export function readAccess(): AccessFile {
 	let stamp: string;
 	let text: string;
@@ -177,7 +159,6 @@ function newDevice(name: string, token: string, at: Date): DeviceRecord {
 	};
 }
 
-/** The live device a token belongs to, or null. Reads only. */
 function findLiveDevice(access: AccessFile, token: string, at: Date): DeviceRecord | null {
 	const tokenHash = hashSecret(token);
 	const device = access.devices.find((d) => sameHash(d.tokenHash, tokenHash));
@@ -312,7 +293,6 @@ export function revokeDevice(id: string): Promise<boolean> {
 	});
 }
 
-/** The Settings → Devices view. Reads only. `current` marks the device that asked. */
 export function accessStatus(headers: Headers, port: number, at: Date = new Date()): AccessStatus {
 	const access = readAccess();
 	const token = readCookie(headers, DEVICE_COOKIE);
@@ -337,7 +317,6 @@ export function accessStatus(headers: Headers, port: number, at: Date = new Date
 	};
 }
 
-/** Whether a token names a live device. Reads only; the proxy uses resolveDevice, which also refreshes it. */
 export function isPairedToken(token: string | null, at: Date = new Date()): boolean {
 	if (!token) return false;
 	const access = readAccess();

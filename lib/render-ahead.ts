@@ -1,9 +1,11 @@
 import { rendersAhead } from "@/lib/nav";
 
-// Next.js reuses a whole-page prefetch for `experimental.staleTimes.static` seconds (next.config.ts, where 30 is the lowest it accepts) and does not ask the server again before that.
+// Next.js reuses a whole-page prefetch for experimental.staleTimes.static seconds (minimum 30)
+// and does not ask the server again before that.
 export const NEXT_REUSES_FOR_MS = 30_000;
 export const FRESH_FOR_MS = 2_000;
-// Next.js counts its 30 s from when the page arrived, this log from when it was asked for, so for a moment after 30 s the router may still hold the old page.
+// Next.js counts its 30 s from when the page arrived, not when it was requested.
+// So the router may still hold the old page for a moment after 30 s.
 export const NEXT_MAY_STILL_HOLD_MS = NEXT_REUSES_FOR_MS + 5_000;
 
 type Arrival = "as-rendered" | "refresh";

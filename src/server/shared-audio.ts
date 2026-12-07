@@ -1,16 +1,4 @@
-/**
- * Clips ElevenLabs already made for words the app ships (the Sound guide),
- * kept in the public `lanna-public` R2 bucket and listed in
- * curriculum/<profile>/sound-audio.json (written by scripts/push-sound-audio.ts).
- * A word is downloaded once and kept in the audio library where a clip
- * ElevenLabs made here would be, so an install with no key plays the same
- * voice and one with a key does not pay for it again.
- *
- * Public access on R2 is for a whole bucket
- * (developers.cloudflare.com/r2/buckets/public-buckets), so `lanna-public`
- * holds only audio of shipped curriculum text and the private `lanna` bucket
- * is for everything else.
- */
+// Public access on R2 is set for a whole bucket (developers.cloudflare.com/r2/buckets/public-buckets).
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -42,7 +30,6 @@ function load(profile: string): SharedAudioManifest | null {
 	return manifest;
 }
 
-/** The shared clip for a word in the manifest's voice, downloaded and kept; null when there is none. */
 export async function sharedClip(
 	profile: string,
 	lang: string,

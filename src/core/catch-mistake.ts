@@ -1,17 +1,3 @@
-/**
- * Catch the mistake (2026-11-06): a short exercise apart from the
- * Read episodes. It shows two or three sentences with one wrong word, from a
- * pair the learner mixes up. The learner taps the wrong word, then types the
- * word that belongs there, which is graded with compareAnswer.
- *
- * The pair is chosen by chooseCatch and the wrong and right words are checked by
- * verifyCatch (src/core/catch-pair.ts). An item is kept only when that code can
- * see the mistake, so the model writes the sentences and does not grade them.
- *
- * Pure. The model call is in src/server/catch-mistake.ts and the file in
- * src/store/catch-mistake.ts.
- */
-
 import { compareAnswer, type AnswerVerdict } from "./language.ts";
 import type { PairDef } from "./pairs.ts";
 import { tokenize, type StorySentence } from "./reading.ts";
@@ -19,11 +5,8 @@ import type { RepVerdict } from "./lesson.ts";
 import type { MixupEvent } from "./mixups.ts";
 import { verifyCatch, type CatchDraftMark, type CatchLexicon, type CatchTarget, type CatchWord } from "./catch-pair.ts";
 
-/** Sentences in one item: a context line, the wrong one, and its correction. */
 const CATCH_SENTENCES = 3;
-/** The speaker every item sentence is given: an item has no cast. */
 export const CATCH_SPEAKER = "item";
-/** Forms of each word the brief lists, so the model picks one the check knows. */
 const BRIEF_FORMS = 12;
 
 export interface CatchToken {
@@ -38,11 +21,8 @@ export interface CatchSentence {
 }
 
 export interface CatchSlip {
-	/** Index of the sentence with the wrong word; the correction is the next one. */
 	sentence: number;
-	/** Index, in that sentence's tokens, of the wrong word. */
 	token: number;
-	/** The wrong word and the right one, as written. */
 	wrong: string;
 	right: string;
 	wrongSlug: string;
@@ -64,19 +44,16 @@ export interface CatchItem {
 	rule: string;
 	sentences: CatchSentence[];
 	slip: CatchSlip;
-	/** The model that wrote the sentences. */
 	model: string;
 	created: string;
 	answer?: CatchAnswer;
 }
 
-/** What the page shows before an answer: only the sentences up to the wrong one. */
 export interface CatchView {
 	id: string;
 	sentences: CatchToken[][];
 }
 
-/** What the page shows after an answer: the whole item and the verdicts. */
 export interface CatchResult {
 	tapOk: boolean;
 	verdict: AnswerVerdict;
@@ -90,7 +67,6 @@ export interface CatchResult {
 
 export interface CatchNext {
 	view: CatchView | null;
-	/** Why there is no item, in plain English, when there is none. */
 	reason?: string;
 }
 
@@ -99,7 +75,6 @@ interface CatchDraft {
 	slip: CatchDraftMark;
 }
 
-/** The sentences the page shows before the answer. */
 function visibleSentences(item: CatchItem): CatchSentence[] {
 	return item.sentences.slice(0, item.slip.sentence + 1);
 }
@@ -122,17 +97,14 @@ export function resultOf(item: CatchItem): CatchResult {
 	};
 }
 
-/** The tap is right when it lands on the wrong word itself. */
 export function isTapRight(item: CatchItem, tap: { sentence: number; token: number }): boolean {
 	return tap.sentence === item.slip.sentence && tap.token === item.slip.token;
 }
 
-/** The typed word, graded like a lesson answer: accents-only is its own verdict. */
 export function gradeTyped(right: string, typed: string, tag: string): AnswerVerdict {
 	return compareAnswer(right, typed, tag);
 }
 
-/** The reply the model is asked for, read leniently: the first JSON object in it. */
 export function parseCatchDraft(text: string): CatchDraft | null {
 	const start = text.indexOf("{");
 	const end = text.lastIndexOf("}");
@@ -158,7 +130,6 @@ export function parseCatchDraft(text: string): CatchDraft | null {
 	return { sentences, slip: { sentence: sl.sentence, wrong: sl.wrong, right: sl.right } };
 }
 
-/** The brief for one item, written from the pair the learner mixes up. */
 export function catchBrief(t: CatchTarget, language: string): string {
 	const forms = (w: CatchWord) =>
 		w.forms
@@ -183,7 +154,6 @@ interface CatchBuildInput {
 	pairs: readonly PairDef[];
 }
 
-/** An item from the model's draft, if the code can see the mistake in it. */
 export function buildCatchItem(input: CatchBuildInput): { item: CatchItem } | { reason: string } {
 	const { draft, target } = input;
 	const sentences: StorySentence[] = draft.sentences.map((s) => ({
@@ -220,13 +190,6 @@ export function buildCatchItem(input: CatchBuildInput): { item: CatchItem } | { 
 	};
 }
 
-/**
- * An answer as the mix-up record reads it. Catching the wrong word and typing
- * the right one is a right first try on the word the sentence needed. Typing
- * another word is a miss that names it. Letting the wrong word pass counts as
- * having taken it for right, so it is a miss on the wrong word, one the
- * learner saw in the sentence (visible).
- */
 export function catchMixupEvent(
 	item: CatchItem,
 	answer: { tapOk: boolean; typed: string; verdict: AnswerVerdict },

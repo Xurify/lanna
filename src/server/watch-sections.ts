@@ -38,14 +38,10 @@ function videoFor(id: string) {
 	return video;
 }
 
-/** The kept sections, or null when none were found yet. */
 export function keptSections(id: string): SectionsRecord | null {
 	return videoStore.sections(id);
 }
 
-/** Find the sections: from the kept answer, or one cheap-slot request when
- *  there is none or `force` asks for new ones. Throws when no model is set or
- *  the answer holds no usable section. */
 export async function findSections(
 	id: string,
 	opts: { force?: boolean; engine?: PiEngine; model?: string; now?: Date } = {},
@@ -85,17 +81,11 @@ export interface GapOutcome {
 	xp: number;
 	right: number;
 	total: number;
-	/** Words put into the Review deck. */
 	queued: string[];
-	/** Lines that will come back in Listen. */
 	lines: number;
 	summary: ProgressSummary;
 }
 
-/** Typed gaps of one video settled: XP per gap (a typed rep; half when
- *  accents only or helped), the day's reps and minutes, missed words to
- *  Review, missed lines to the Watch lines in Listen when `toListen`, and
- *  the target ladder's rung. Only results for `reps` count, once each. */
 export function settleGapReps(
 	video: VideoRecord,
 	reps: readonly SectionRep[],
@@ -160,7 +150,6 @@ export function settleGapReps(
 	return { xp, right, total: results.length, queued, lines, summary: progressSummary(input.tz, now) };
 }
 
-/** A finished section. Only gaps of that section count. */
 export function recordSection(
 	input: { videoId: string; section: number; results: readonly GapResult[]; activeMs?: number; tz?: number },
 	now = new Date(),
@@ -169,7 +158,6 @@ export function recordSection(
 	const kept = videoStore.sections(input.videoId);
 	const section = kept?.sections[input.section];
 	if (!section) throw new Error("No such section. Find the sections again.");
-	// As for a watching (recordWatch): automatic captions can misspell what was said, so their lines do not come back in Listen.
 	return settleGapReps(
 		video,
 		sectionReps(video, section),

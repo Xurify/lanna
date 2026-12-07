@@ -1,10 +1,3 @@
-/**
- * The saved analysis of the learner's answers (src/core/mistakes.ts): read
- * from the lesson log and the mix-up record, saved with its time, no model.
- * Kept apart from the guide (mistakes-guide.ts) so the lesson service can
- * refresh it without pulling the model code in.
- */
-
 import { analyzeChats } from "../core/chat-analysis.ts";
 import { analyzeListening } from "../core/listen-analysis.ts";
 import { listenGuideFacts, type ListenGuideRecord } from "../core/listen-guide.ts";
@@ -49,7 +42,6 @@ export function mistakesReport(now = new Date()): MistakesReport {
 	return analyzeNow(now);
 }
 
-/** Read the log again and save the snapshot with its time, keeping the guide. */
 export function analyzeNow(now = new Date()): MistakesReport {
 	const log = readLessonLog();
 	const analysis = {
@@ -68,9 +60,6 @@ export function refreshChatSnapshot(now = new Date()): void {
 	analysisStore.write({ ...saved, analysis: { ...saved.analysis, chat: analyzeChats(readChatAnswers(), now) } });
 }
 
-/** After a lesson: take a new snapshot when the saved one is old, so the
- *  daily plan reads trends that are about today. A failure is not the
- *  lesson's. */
 export function refreshSnapshotIfStale(now = new Date()): void {
 	try {
 		const saved = analysisStore.read().analysis;

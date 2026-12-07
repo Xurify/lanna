@@ -140,9 +140,6 @@ const ANY_NOUN: EndingTable = {
 
 const LONG_SYLLABLE = /(?:[áéíóúýôŕĺ]|ia|ie|iu)[^aeiouyáéíóúýäô]*$/;
 
-/** The grammar cells a Slovak form fills, read from its ending against its
- *  dictionary form ("strednom", stredný → "masculine or neuter locative
- *  singular"), or undefined when the ending is ambiguous or the stem changed. */
 export function slovakFormCells(surface: string, entry: FormNoteEntry): string | undefined {
 	const form = surface.toLocaleLowerCase("sk-SK");
 	const lemma = entry.lemma.toLocaleLowerCase("sk-SK");
@@ -195,15 +192,11 @@ function nounPattern(lemma: string, gender: string | undefined): [string, Ending
 	}
 }
 
-/** The ending after the stem, compared without diacritics because a soft
- *  consonant drops its mark before e and i ("dlaň" → "dlane"). */
 function endingAfter(form: string, stem: string): string | undefined {
 	if (!stem || !foldDiacritics(form).startsWith(foldDiacritics(stem))) return undefined;
 	return form.slice(stem.length);
 }
 
-/** "kaviareň" → "kaviarne", "pieseň" → "piesne": the e or ie before the last
- *  consonant drops out of every other form. */
 function fleetingVowelEnding(form: string, lemma: string): string | undefined {
 	const match = /^(.*?)(?:ie|e|o)([^aeiouyáéíóúýäô])$/.exec(lemma);
 	if (!match) return undefined;

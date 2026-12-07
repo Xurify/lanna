@@ -1,19 +1,3 @@
-/**
- * Today's line (2026-11-05; docs/research/creator-hooks.md,
- * proposal 1). One real sentence, a little above the learner's level, is
- * played with no text in the morning. The learner types what they caught.
- * Once they have practiced that day, the same sentence plays again and the
- * second score is set beside the first: the change between the two is the
- * measure, and nothing is scored as a grade.
- *
- * "A little above the level" is one or two words the learner has not met,
- * each with a gloss, in a sentence of five to twelve words. Nothing here
- * calls a model: the sentence comes from the dictionary's verified examples,
- * and the audio is the shared Listen audio (src/server/line.ts).
- *
- * Pure and browser-safe.
- */
-
 import { exampleText, type LexiconEntry } from "./review.ts";
 import { rng, shuffle } from "./lesson.ts";
 import { judgeSentence, type ListenLookup } from "./listen.ts";
@@ -23,7 +7,6 @@ export const LINE_MIN_WORDS = 5;
 export const LINE_MAX_WORDS = 12;
 export const LINE_NEW_MIN = 1;
 export const LINE_NEW_MAX = 2;
-/** The same sentence is not picked again within this many days. */
 export const LINE_REPEAT_DAYS = 14;
 
 export interface LineWord {
@@ -32,17 +15,14 @@ export interface LineWord {
 }
 
 export interface LineItem {
-	/** "<slug>#<exampleIndex>", the same id Listen and the deck use. */
 	id: string;
 	slug: string;
 	sentence: string;
 	translation: string;
-	/** Words counted the way Listen counts them (numbers are not words). */
 	words: number;
 	newWords: LineWord[];
 }
 
-/** One hearing as the log keeps it (src/store/line.ts). */
 export interface LineRecord {
 	day: string;
 	phase: "morning" | "evening";
@@ -53,9 +33,7 @@ export interface LineRecord {
 	typed: string;
 	words: number;
 	caught: number;
-	/** Times the sentence was played, the first play included. */
 	plays: number;
-	/** Active milliseconds on the page, capped by the client. */
 	activeMs?: number;
 	at: string;
 }
@@ -68,30 +46,21 @@ export interface LineDay {
 	evening: LineHearing | null;
 }
 
-/** What the line page and the Today card read: the day's sentence (played, and
- *  not shown until answered), both hearings, and the last fourteen days. */
 export interface LineState {
 	day: string;
 	item: { id: string; sentence: string; translation: string; words: number; newWords: LineWord[] } | null;
 	morning: LineRecord | null;
 	evening: LineRecord | null;
-	/** The learner has practiced today, so the evening replay may be heard. */
 	eveningOpen: boolean;
-	/** The last fourteen days, oldest first. */
 	history: LineDay[];
 }
 
-/** A stable seed for a language and a day, so the day's line does not change
- *  when the page is reloaded (FNV-1a over the key). */
 export function lineSeed(language: string, day: string): number {
 	let h = 2166136261;
 	for (const ch of `${language}|${day}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
 	return h >>> 0;
 }
 
-/** The first sentence, in a seeded order, that has a translation, five to
- *  twelve words and one or two glossed words the learner does not know.
- *  Returns null when the dictionary has none (the page then says so). */
 export function pickLine(
 	entries: readonly LexiconEntry[],
 	lookup: ListenLookup,
@@ -135,9 +104,7 @@ export function pickLine(
 export interface LineMark {
 	word: string;
 	caught: boolean;
-	/** Right word, missing accent: shown apart, not counted as caught. */
 	almost: boolean;
-	/** What was typed in its place, as typed; absent when the word was skipped. */
 	given?: string;
 }
 
@@ -149,9 +116,6 @@ export interface LineScore {
 
 const unaccented = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "");
 
-/** Score what was typed against the sentence that was played. A word is caught
- *  when it is typed exactly (case and punctuation are not graded). A word typed
- *  without its accents is marked "almost" and is not counted as caught. */
 export function scoreLine(sentence: string, typed: string): LineScore {
 	const target = listenWords(sentence);
 	const typedSpans = sentenceWordSpans(typed);
@@ -175,8 +139,6 @@ export function scoreLine(sentence: string, typed: string): LineScore {
 	return { words: target.length, caught: marks.filter((m) => m.caught).length, marks };
 }
 
-/** The first day of the window a repeat is checked against: LINE_REPEAT_DAYS
- *  days ending on the day given, inclusive. */
 export function repeatWindowStart(day: string): string {
 	const d = new Date(`${day}T00:00:00Z`);
 	d.setUTCDate(d.getUTCDate() - (LINE_REPEAT_DAYS - 1));
@@ -195,21 +157,14 @@ interface LineCardInput {
 	eveningOpen: boolean;
 }
 
-/** How the row on Today reads: idle before the morning hearing or while the
- *  evening waits for practice, open when the evening replay can be heard,
- *  done once both hearings are in, none when no sentence fits. */
 type LineRowTone = "idle" | "open" | "done" | "none";
 
 interface LineRow {
-	/** The one line under the row's title. */
 	line: string;
-	/** The short state on the right. */
 	pill: string;
 	tone: LineRowTone;
 }
 
-/** What the row on Today says about the line. Counts only; the learner's own
- *  numbers, never called a score. */
 export function lineRow(input: LineCardInput): LineRow {
 	if (!input.hasLine)
 		return { line: "The dictionary has no sentence that fits yet.", pill: "No line today", tone: "none" };

@@ -1,15 +1,8 @@
-/**
- * The one wrapper every app/api route handler goes through. It bounds the
- * request body by counting bytes, turns a thrown error into a JSON answer that
- * names no key, path or stack, and gives every answer a Cache-Control header.
- */
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { BODY_LIMITS, readBoundedBody, tooLargeResponse } from "./body-limit.ts";
 import { redactSecrets } from "./keys.ts";
-// Next bundles every route on its own, so each module whose import registers
-// something process-wide (the keys reflected into env, the per-request language,
-// the subscription sign-ins) is imported here, where every route loads it.
+// Next.js bundles each route on its own, so process-wide registrations must be imported in every route's bundle.
 import "./request-language.ts";
 import "./subscriptions.ts";
 
@@ -17,7 +10,6 @@ export const NO_STORE = "no-store";
 export const IMMUTABLE = "private, max-age=31536000, immutable";
 export const SERVER_ERROR = "Something went wrong on the server. Try again.";
 
-/** UTC+14 (Line Islands), the furthest a time-zone offset reaches, in minutes. */
 const UTC_PLUS_14_MINUTES = 840;
 const PUBLIC_MESSAGE_CHARS = 300;
 const BODILESS_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -25,7 +17,6 @@ const ABSOLUTE_PATH = /(?:\b[A-Za-z]:[\\/]|\/(?:Users|home|root|tmp|var|private|
 const KEY_SHAPED =
 	/\b(?:sk|pk|rk|gsk|xai|key)[-_][A-Za-z0-9_-]{16,}|\bAIza[A-Za-z0-9_-]{30,}|\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi;
 
-/** A refusal a handler throws on purpose: its message is written for the learner and is sent as it is. */
 export class ApiError extends Error {
 	constructor(
 		readonly status: number,
@@ -39,9 +30,7 @@ export class ApiError extends Error {
 type Handler = (...args: any[]) => Response | Promise<Response>;
 type RouteHandler<H extends Handler> = (...args: Parameters<H>) => Promise<Response>;
 type ApiRouteOptions = {
-	/** The most the body may hold; BODY_LIMITS.json when left out. */
 	maxBytes?: number;
-	/** The Cache-Control an answer gets when the handler set none; no-store when left out. */
 	cacheControl?: string;
 };
 
@@ -68,7 +57,6 @@ export function apiRoute<H extends Handler>(optionsOrHandler: ApiRouteOptions | 
 	};
 }
 
-/** The request with its body read into memory, or a 413 once the body passes `maxBytes`. */
 async function boundRequest(request: Request, maxBytes: number): Promise<Request | Response> {
 	if (BODILESS_METHODS.has(request.method) || !request.body || boundedRequests.has(request)) return request;
 	const bytes = await readBoundedBody(request, maxBytes);
@@ -86,7 +74,7 @@ async function boundRequest(request: Request, maxBytes: number): Promise<Request
 	return bounded;
 }
 
-/** Next signals redirects, not-found and dynamic rendering by throwing errors that carry a string digest. */
+// Next.js signals redirects, not-found and dynamic rendering by throwing errors that carry a string digest.
 function isNextControlFlow(err: unknown): boolean {
 	return typeof err === "object" && err !== null && typeof (err as { digest?: unknown }).digest === "string";
 }
@@ -117,7 +105,6 @@ function scrub(text: string): string {
 	return redactSecrets(text).replace(KEY_SHAPED, "[key hidden]").replace(ABSOLUTE_PATH, "[path]");
 }
 
-/** What an error may say to the learner: its first line, with keys, tokens and file paths taken out. */
 export function publicErrorMessage(err: unknown, fallback: string = SERVER_ERROR): string {
 	const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
 	const firstLine = scrub(raw.split(/\r?\n/, 1)[0] ?? "").trim();
@@ -125,7 +112,7 @@ export function publicErrorMessage(err: unknown, fallback: string = SERVER_ERROR
 	return firstLine.length > PUBLIC_MESSAGE_CHARS ? `${firstLine.slice(0, PUBLIC_MESSAGE_CHARS - 1)}…` : firstLine;
 }
 
-/** application/json, any +json type, or the text/plain a browser gives a string body with no type set. */
+// A browser sends text/plain for a string request body that has no Content-Type set.
 function sendsJson(contentType: string | null): boolean {
 	if (contentType === null) return true;
 	const media = (contentType.split(";", 1)[0] ?? "").trim().toLowerCase();
@@ -142,10 +129,6 @@ async function boundedText(request: Request): Promise<string> {
 	return new TextDecoder().decode(bytes);
 }
 
-/**
- * The parsed JSON body, or `fallback` when the body is empty or not JSON.
- * A body sent as a form or a file is a 415.
- */
 export async function readJsonBody(request: Request, fallback: unknown = null): Promise<unknown> {
 	if (!sendsJson(request.headers.get("content-type"))) {
 		throw new ApiError(415, "Send the body as JSON (Content-Type: application/json).");
@@ -159,21 +142,18 @@ export async function readJsonBody(request: Request, fallback: unknown = null): 
 	}
 }
 
-/** The JSON body checked against `schema`; a 400 with `invalid` as its message when it is missing, malformed or another shape. */
 export async function readJson<S extends TSchema>(request: Request, schema: S, invalid: string): Promise<Static<S>> {
 	const body = await readJsonBody(request, undefined);
 	if (body === undefined || !Value.Check(schema, body)) throw new ApiError(400, invalid);
 	return body as Static<S>;
 }
 
-/** A time-zone offset in minutes as Date#getTimezoneOffset gives it, or undefined when it is not a number in range. */
 export function tzOffset(value: unknown): number | undefined {
 	return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= UTC_PLUS_14_MINUTES
 		? value
 		: undefined;
 }
 
-/** The `tz` query parameter; a missing one reads as 0, because Number(null) is 0. */
 export function tzOf(request: Request): number | undefined {
 	return tzOffset(Number(new URL(request.url).searchParams.get("tz")));
 }

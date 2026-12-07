@@ -45,34 +45,22 @@ import { loadStoryEngine } from "./story-engine.ts";
 import { activeLanguage } from "./active-language.ts";
 import { usageStep } from "./usage-step.ts";
 
-// ─── What the learner knows ─────────────────────────────────────────────────
-
 interface WordSets {
 	met: Set<string>;
 	solid: number;
-	/** Marked known on the Words page and not met in the deck or a lesson. */
 	marked: Set<string>;
 	assumed: Set<string>;
-	/** met ∪ marked ∪ assumed */
 	known: Set<string>;
-	/** Where the map has the learner now. */
 	level: Cefr;
 	levelProgress: number;
-	/** A placement check was done at some point. */
 	placed: boolean;
-	/** The lemmas credited beyond the ones met: the word check's estimate
-	 *  when there was one, else the band of the level completed plus the
-	 *  progress through the current one. */
 	credited: number;
 	basis: "measured" | "level";
 	measuredAt?: string;
 	measuredReliable?: boolean;
 }
 
-/** New words a day the input tasks add on top of the deck's setting:
- *  Listen's stretch words and Read's deliberate new words. */
 const INPUT_WORDS_PER_DAY = 5;
-/** Days of history the real rates need before they are shown. */
 const PACE_DAYS = PACE_WINDOW_DAYS;
 
 const milestonesReportCache = processWide(
@@ -385,7 +373,6 @@ export function milestonesReport(now = new Date(), tz?: number): MilestonesRepor
 	return report;
 }
 
-/** Each dated scene on the list, read against its estimate, by milestone id. */
 export function datedSceneViews(
 	estimates: readonly MilestoneEstimate[],
 	today: string,
@@ -409,8 +396,6 @@ export function datedSceneViews(
 	return views;
 }
 
-// ─── Custom milestones ──────────────────────────────────────────────────────
-
 function customMilestoneSystem(name: string = activeLanguage().english): string {
 	return `You classify a language learner's goal for a ${name} learning app. You answer with ONE JSON object and nothing else: no prose, no code fences.
 
@@ -431,8 +416,6 @@ export interface CustomOptions {
 	now?: Date;
 }
 
-/** A milestone in the learner's words: mapped once by the cheap model,
- *  kept on disk; the same words again (or a removed one) cost nothing. */
 export async function addCustomMilestone(
 	textRaw: string,
 	opts: CustomOptions = {},
@@ -497,7 +480,6 @@ export function setMilestoneHidden(id: string, hidden: boolean, now = new Date()
 	return milestoneStore.restore(id);
 }
 
-/** Whether a model is configured for the custom mapping. */
 export function customMilestonesAvailable(): boolean {
 	return aiStatus().ready;
 }

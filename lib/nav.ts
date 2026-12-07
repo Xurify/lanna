@@ -1,10 +1,3 @@
-/**
- * The app's map: every user-facing page, in one table. The sidebar (and the drawer that is the phone's
- * navigation), the jump palette and the document titles all read it, so a page has ONE name: its route,
- * its nav label and its page title are the same word. A test (tests/nav.test.ts) fails when a page under
- * app/ is missing here or a title and a label differ.
- */
-
 export type NavId =
 	| "today"
 	| "ask"
@@ -27,18 +20,14 @@ export type NavId =
 interface NavItemDef {
 	id: NavId;
 	href: string;
-	/** The nav label and the page title: the same word. */
 	label: string;
-	/** A few words under the title or in the palette. */
 	hint: string;
-	/** Other routes that light this item (the pages reached from inside it). */
 	also?: readonly string[];
 	badge?: string;
 }
 
 interface NavGroupDef {
 	id: "main" | "practice" | "understand" | "track" | "trial";
-	/** Null for the short primary group, which has no heading. */
 	label: string | null;
 	items: readonly NavItemDef[];
 }

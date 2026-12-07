@@ -1,47 +1,9 @@
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { Static, TSchema } from "typebox";
 
-/**
- * tool-execute — the execution machinery every server-side lanna tool shares,
- * expressed natively (Wave A of the pi-native migration, 2026-09-26): tools
- * are authored as pi-agent-core AgentTools (TypeBox parameters, native
- * execute), and this module owns the semantics the old LannaTool wrapper
- * (lanna-tool.ts, deleted) used to add around every execute:
- *
- * - the system-level per-call timeout + abort cascade (runWithAbortGuard),
- * - the authoring-refinement failure shape (invalidInputResult —
- *   returned from execute as an isError result; pi 1.0's convention, the
- *   model sees the same retryable problem list it always did, and
- *   `details` keeps the problems as data),
- * - the result mapping (string verbatim / object JSON / image results to
- *   native content parts; details carries the record-facing value),
- *
- * Structural validation is NOT here: pi's loop validates arguments against
- * the tool's TypeBox parameters before execute ever runs (pi-ai's
- * validateToolArguments — the fast TypeBox path). Refinements that no
- * schema can carry (the live-tree nodeId check) run at
- * the top of the tool's own execute and throw ToolInputError.
- */
-
-/**
- * System-level per-call timeout (2026-09-19, the abort-cascade fix): pi
- * passes every run's AbortSignal to tool execute, but the signal only
- * lands at a step boundary — so a long-running local tool (the grep that
- * outlived its turn by minutes) could hold the turn hostage until the dev
- * server's memory restart killed the run mid-tool, freezing the record at
- * its write-ahead state (the "went back in time" rollback). The guard
- * races every execute against (a) the run's signal and (b) this timeout,
- * rejecting with pi's own wording ("Operation aborted") on abort and a
- * clear timeout message otherwise — pi turns the throw into an error tool
- * result the model can see.
- */
 const TOOL_TIMEOUT_MS = 30_000;
-/** Test seam (runner.ts's pdfModelOverride idiom). */
 export const toolTimeoutMs = { current: TOOL_TIMEOUT_MS };
 
-/** How long an aborted/timed-out call may take to settle on its own before
- *  the hard reject lands — cooperative tools poll the signal and return
- *  partial results within a tick or two (the fs tools check per file). */
 const TOOL_ABORT_GRACE_MS = 250;
 
 function runWithAbortGuard<T>(
@@ -71,11 +33,6 @@ function runWithAbortGuard<T>(
 			fn();
 		};
 		const onAbort = () => {
-			// Cooperative tools poll the signal and settle with partial
-			// results within a tick or two (the fs tools check per file) —
-			// give them a brief grace to deliver those before the hard
-			// reject, so abort KILLS a stuck tool without racing away a
-			// graceful one's partial result.
 			graceTimer = setTimeout(
 				() =>
 					reject(
@@ -99,12 +56,6 @@ function runWithAbortGuard<T>(
 	}).finally(cleanup);
 }
 
-/** The 1.0-native authoring-failure result (pi convention, agent-core
- *  1.0): return an isError result instead of throwing — the model sees the
- *  same retryable problem list it always did (pi minted exactly this shape
- *  from a thrown ToolInputError), but `details` now keeps the problems as
- *  DATA for the record and the UI instead of the throw path's empty {}.
- *  Content text is byte-identical to the old thrown message. */
 export function invalidInputResult(
 	toolName: string,
 	problems: string[],
@@ -121,19 +72,9 @@ export function invalidInputResult(
 	};
 }
 
-/**
- * Rich tool-result escape hatch (2026-09 sources v0): a tool whose result
- * includes IMAGES (the read tool reading an image file) returns this shape
- * instead of a plain value — toToolResult maps it to pi's native
- * tool-result content parts (TextContent | ImageContent)[] so the
- * vision-capable model actually SEES the image. `images` carries base64
- * data + mimeType, exactly as pi's ImageContent wants. `details` rides
- * through to the record untouched.
- */
 export interface ImageFileResult {
 	text: string;
 	images?: { data: string; mimeType: string }[];
-	/** The record-facing result (client rendering / persistence). */
 	details?: unknown;
 }
 
@@ -141,13 +82,6 @@ function isImageResult(v: unknown): v is ImageFileResult {
 	return typeof v === "object" && v !== null && "text" in v && typeof (v as ImageFileResult).text === "string";
 }
 
-/**
- * Map a tool body's return to the native AgentToolResult — the parity the
- * old toPiTool tail owned: string results pass verbatim to the model,
- * objects as JSON; `details` carries the RAW value (the record's tool part
- * output reads it, the turn stream), and image results become native content
- * parts with details ?? null.
- */
 export function toToolResult(result: unknown): AgentToolResult<unknown> {
 	if (isImageResult(result)) {
 		return {
@@ -168,30 +102,17 @@ export function toToolResult(result: unknown): AgentToolResult<unknown> {
 	};
 }
 
-/** What a server-executed tool's body receives: the call id + the guard's
- *  combined signal (run abort + per-call timeout) for cooperative polling. */
 export interface ToolExecuteContext {
 	toolCallId: string;
 	signal?: AbortSignal;
 }
 
-/**
- * Build a native AgentTool execute from a tool body — the guard (timeout +
- * abort cascade) plus the shared result mapping, byte-identical to the old
- * toPiTool pipeline for every server-side tool.
- */
 export function serverExecute<P extends TSchema>(
 	toolName: string,
 	schema: P,
 	run: (input: Static<P>, ctx: ToolExecuteContext) => unknown,
 ): AgentTool<any>["execute"] {
-	// The returned execute is deliberately typed loose (params: unknown) so
-	// it satisfies every AgentTool slot — heterogeneous registries type
-	// AgentTool<any>, whose Static is unknown, and strictFunctionTypes
-	// rejects a params-narrower function against it. The loop has already
-	// validated arguments against `schema` (runtime) and `run` keeps the
-	// precise Static<P> input; `schema` exists in the signature precisely so
-	// P infers from the call site, not the loose surface.
+	// strictFunctionTypes rejects a function whose parameters are narrower than the target slot's type.
 	return async (toolCallId, input: unknown, signal) =>
 		toToolResult(
 			await runWithAbortGuard(

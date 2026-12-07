@@ -1,12 +1,3 @@
-/**
- * Word Bank and Saved Phrases service.
- *
- * Unifies the learner's vocabulary from:
- * - Active review deck cards (FSRS retention and state)
- * - Curated Slovak lexicon (frequency rank, category, POS, examples)
- * - Favorited words and bookmarked phrases
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { activeProfile, PATHS } from "../../config.ts";
@@ -42,27 +33,17 @@ function activeLang(): LanguageInfo {
 interface SelectionLookupResult {
 	query: string;
 	found: boolean;
-	/** ISO 639-1 language code of the active profile (e.g. "sk", "ru"). */
 	langCode?: string;
-	/** BCP-47 language tag of the active profile (e.g. "sk-SK", "ru-RU"). */
 	langTag?: string;
-	/** English language name for Wiktionary anchors (e.g. "Slovak", "Russian"). */
 	langEnglish?: string;
 	slug?: string;
 	lemma?: string;
-	/** Combined or primary gloss (surface translation + base dictionary meaning). */
 	gloss?: string;
-	/** Base dictionary meaning of the lemma (e.g. "to cry"). */
 	dictionaryGloss?: string;
-	/** Inflected surface meaning (e.g. "I don't know", "why is he crying"). */
 	surfaceGloss?: string;
-	/** Cached or live machine translation of the surface form (DeepL, Google Translate or MyMemory). */
 	googleTranslation?: string;
-	/** Which service produced `googleTranslation`; absent for cache entries written before it was recorded. */
 	translatedBy?: TranslationEngine;
-	/** Profile-aware reference site link (e.g. slovak.wiki when active profile has a referenceSite). */
 	referenceUrl?: string;
-	/** Label for `referenceUrl` (e.g. "slovak.wiki"). */
 	referenceLabel?: string;
 	pos?: string;
 	gender?: string;
@@ -71,7 +52,6 @@ interface SelectionLookupResult {
 	alternatives?: string[];
 	inDeck?: boolean;
 	favorite?: boolean;
-	/** The learner marked it as known (E71). */
 	known?: boolean;
 	state?: WordLearningState;
 }
@@ -123,18 +103,10 @@ const SURFACE_GLOSS_OVERRIDES: Record<string, string> = {
 	nemyslím: "I don't think",
 };
 
-/**
- * Normalizes phrasing like `"not to know"` -> `"to not know"` so English infinitive
- * glosses read naturally alongside positive base verbs.
- */
 function normalizeEnglishGloss(gloss: string): string {
 	return gloss.replace(/\bnot to ([a-z]+)/gi, "to not $1");
 }
 
-/**
- * If a lexicon entry is a negated verb (`nevedieť`, `nerobiť`, `nechcieť`, etc.),
- * resolves the underlying positive verb entry (`vedieť`, `robiť`, `chcieť`) when present in the lexicon.
- */
 function findAffirmativeVerbBase(lexicon: Lexicon | null, entry: LexiconEntry): LexiconEntry | undefined {
 	if (!lexicon) return undefined;
 	const tag = activeLang().tag;
@@ -153,8 +125,6 @@ function findAffirmativeVerbBase(lexicon: Lexicon | null, entry: LexiconEntry): 
 	return candidate;
 }
 
-// Slovak present-tense endings (robím, robíš, robí, robíme, robíte, robia; píšu,
-// nesú) and the past participle in -l, -la, -lo, -li.
 function detectPersonLabel(surface: string): string | undefined {
 	if (/me$/.test(surface)) return "1st person plural";
 	if (/te$/.test(surface)) return "2nd person plural";
@@ -264,9 +234,7 @@ function writeTranslationCacheEntry(key: string, value: CachedTranslation): void
 			await fs.promises.mkdir(path.dirname(file), { recursive: true });
 			await fs.promises.writeFile(file, serialized, "utf-8");
 		})
-		.catch(() => {
-			// Ignore write errors in read-only environments.
-		});
+		.catch(() => {});
 }
 
 function deriveVerbSurfaceGloss(surface: string, baseEn: string, isNegative: boolean): string | undefined {
@@ -316,7 +284,6 @@ function buildResultFromEntry(
 	const rawEntryGloss = normalizeEnglishGloss(entry.en);
 	const baseGloss = normalizeEnglishGloss(canonicalEntry.en);
 
-	// Check if we already have a cached Google Translate surface translation for this exact inflected form
 	const cachedEntry = readTranslationCache()[lower];
 	const cachedSurface = cachedEntry?.gloss;
 	const cachedSurfaceEngine = cachedEntry?.engine;
@@ -329,14 +296,12 @@ function buildResultFromEntry(
 	if (customGloss) {
 		gloss = normalizeEnglishGloss(customGloss);
 	} else if (affirmativeBase) {
-		// e.g. Neviem -> "I don't know (to not know)"
 		const affLemma = affirmativeBase.lemma ?? affirmativeBase.sk ?? "";
 		gloss = surfaceOverride ? `${surfaceOverride} (${rawEntryGloss})` : `${rawEntryGloss} (${affLemma} = ${baseGloss})`;
 	} else if (isNegated) {
 		const negInfinitive = baseGloss.startsWith("to ") ? `to not ${baseGloss.slice(3)}` : `not ${baseGloss}`;
 		gloss = surfaceOverride ? `${surfaceOverride} (${negInfinitive})` : negInfinitive;
 	} else if (surfaceOverride && lower !== lemmaLower && surfaceOverride.toLowerCase() !== rawEntryGloss.toLowerCase()) {
-		// Inflected form with a cached surface translation (e.g. plače -> "he cries · to cry")
 		gloss = `${surfaceOverride} · ${rawEntryGloss}`;
 	} else {
 		gloss = rawEntryGloss;
@@ -370,15 +335,6 @@ function buildResultFromEntry(
 	};
 }
 
-/**
- * Synchronous Tier-1 lookup:
- * 1. Exact/folded lexicon form match (`lookupWord`)
- * 2. Grammar & core table (`GRAMMAR_WORDS`)
- * 3. Morphological stemmer (`resolveWord`) + negative (`ne-`) / superlative (`naj-`) prefix stripping
- * 4. Story library `newWords` & glossed tokens
- * 5. Local persistent translation cache (`translations-cache.json`)
- * 6. Multi-word token-by-token offline breakdown (e.g. `"prečo plače"` -> `"prečo (why) + plakať (to cry)"`)
- */
 export function lookupSelection(text: string): SelectionLookupResult {
 	const lang = activeLang();
 	const cleaned = text
@@ -393,7 +349,6 @@ export function lookupSelection(text: string): SelectionLookupResult {
 	const favorites = new Set(savedPhraseStore.readFavorites());
 	const cards = reviewStore.readCards();
 
-	// 1. Direct lexicon form/folded match (avoid English reverse-match collisions for target-language words)
 	if (lexicon) {
 		const exact = lexicon.byForm.get(lower)?.[0] ?? lexicon.byFolded.get(folded)?.[0];
 		if (exact) {
@@ -401,7 +356,6 @@ export function lookupSelection(text: string): SelectionLookupResult {
 		}
 	}
 
-	// 2. Grammar & high-frequency inflected words table (GRAMMAR_WORDS)
 	const grammarMatch =
 		grammarWord(lower) ??
 		(() => {
@@ -439,7 +393,6 @@ export function lookupSelection(text: string): SelectionLookupResult {
 		};
 	}
 
-	// 3. Morphological stemmer + Negative (ne-) & Superlative (naj-) prefix stripping
 	if (lexicon && !/\s/.test(cleaned)) {
 		const stemmed = resolveWord(lexicon, cleaned, new Set(), { stem: true });
 		if (stemmed) {
@@ -469,7 +422,6 @@ export function lookupSelection(text: string): SelectionLookupResult {
 		}
 	}
 
-	// 4. Check story library newWords / tokens
 	try {
 		for (const storySummary of storyStore.list().slice(-25)) {
 			const story = storyStore.get(storySummary.id);
@@ -501,11 +453,8 @@ export function lookupSelection(text: string): SelectionLookupResult {
 				};
 			}
 		}
-	} catch {
-		// ignore story scan errors
-	}
+	} catch {}
 
-	// 5. Check persistent translation cache
 	const cached = readTranslationCache()[lower];
 	if (cached) {
 		const slug = folded.replace(/[^a-z0-9]+/g, "-");
@@ -534,8 +483,6 @@ export function lookupSelection(text: string): SelectionLookupResult {
 		};
 	}
 
-	// 6. Multi-word phrase breakdown: if user highlighted multiple words (e.g. "prečo plače"),
-	// resolve each word token locally so there is ALWAYS an immediate breakdown even offline!
 	if (/\s/.test(cleaned)) {
 		const rawTokens = cleaned.split(/\s+/).filter(Boolean).slice(0, 8);
 		const resolvedParts: string[] = [];
@@ -582,7 +529,6 @@ export function lookupSelection(text: string): SelectionLookupResult {
 		}
 	}
 
-	// Fallback English match in lexicon if user highlighted an English word
 	const engRes = lookupWord(cleaned, undefined, 1);
 	if (engRes.entries[0]) {
 		return buildResultFromEntry(cleaned, engRes.entries[0], "lexicon");
@@ -600,12 +546,6 @@ export function lookupSelection(text: string): SelectionLookupResult {
 	};
 }
 
-/**
- * Queries DeepL when a key is set, then Google Translate (`dict-chrome-ex` + `clients5`), then MyMemory,
- * using the active language profile's ISO 639-1 code (`lang.code`, e.g. `sk` or `ru`),
- * and caches the result permanently in `translations-cache.json`. With a DeepL key, an entry another
- * service wrote is translated once more by DeepL; if DeepL fails, the older entry is kept.
- */
 async function fetchAndCacheRemoteTranslation(cleaned: string): Promise<CachedTranslation | null> {
 	const lang = activeLang();
 	const sourceLang = lang.code;
@@ -632,7 +572,7 @@ async function fetchAndCacheRemoteTranslation(cleaned: string): Promise<CachedTr
 		if (existing) return existing;
 	}
 
-	// Tier A: translate.googleapis.com with client=dict-chrome-ex (returns both translation & dictionary POS/alternatives)
+	// translate.googleapis.com with client=dict-chrome-ex returns the translation plus dictionary POS and alternatives.
 	try {
 		const url = `https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex&sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&dt=bd&q=${encodeURIComponent(cleaned)}`;
 		const response = await fetch(url, {
@@ -669,11 +609,8 @@ async function fetchAndCacheRemoteTranslation(cleaned: string): Promise<CachedTr
 				return cachedEntry;
 			}
 		}
-	} catch {
-		// fall through to Tier B
-	}
+	} catch {}
 
-	// Tier B: clients5.google.com/translate_a/t
 	try {
 		const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(targetLang)}&q=${encodeURIComponent(cleaned)}`;
 		const response = await fetch(url, {
@@ -699,11 +636,9 @@ async function fetchAndCacheRemoteTranslation(cleaned: string): Promise<CachedTr
 				return cachedEntry;
 			}
 		}
-	} catch {
-		// fall through to Tier C
-	}
+	} catch {}
 
-	// Tier C: MyMemory translated.net API (Tatoeba/MateCat backed)
+	// MyMemory (translated.net) is backed by Tatoeba and MateCat data.
 	try {
 		const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(cleaned)}&langpair=${encodeURIComponent(sourceLang)}|${encodeURIComponent(targetLang)}`;
 		const response = await fetch(url, { signal: AbortSignal.timeout(2500) });
@@ -721,30 +656,15 @@ async function fetchAndCacheRemoteTranslation(cleaned: string): Promise<CachedTr
 				return cachedEntry;
 			}
 		}
-	} catch {
-		// ignore network errors
-	}
+	} catch {}
 
 	return null;
 }
 
 interface LookupAsyncOptions {
-	/**
-	 * When true, or when the query is a multi-word phrase or inflected form, also fetches & caches
-	 * the natural Google Translate surface translation alongside the local dictionary entry.
-	 */
 	includeGoogleTranslate?: boolean;
 }
 
-/**
- * Asynchronous hybrid lookup:
- * 1. Runs synchronous 6-tier local lookup first (resolving lemma, grammar note, and FSRS Word Bank slug).
- * 2. Fetches & caches the natural Google Translate surface translation whenever:
- *    - the word wasn't found locally,
- *    - the selection is a multi-word phrase (e.g. `"prečo plače"` -> `"why is he crying"`),
- *    - `options.includeGoogleTranslate` is enabled (Hybrid / Google mode), or
- *    - the surface word is an inflected form that differs from its dictionary lemma (e.g. `"plače"` vs `"plakať"`).
- */
 export async function lookupSelectionAsync(
 	text: string,
 	options: LookupAsyncOptions = {},
@@ -771,7 +691,6 @@ export async function lookupSelectionAsync(
 		return syncResult;
 	}
 
-	// If local lookup already found a lexicon/grammar/phrase breakdown, enrich it with Google Translate's natural surface translation!
 	if (syncResult.found) {
 		if (isMultiWord) {
 			return {
@@ -865,7 +784,6 @@ export function addWordToBank(slugOrWord: string, markFavorite = false, customGl
 		};
 	}
 
-	// Universal fallback for words outside the base lexicon (e.g. GRAMMAR_WORDS, custom/translated words)
 	const looked = lookupSelection(cleaned);
 	const lemma = looked.lemma ?? cleaned;
 	const gloss = customGloss || looked.gloss || "";

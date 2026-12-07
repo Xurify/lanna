@@ -8,7 +8,6 @@ import { localFiles, type Bucket } from "./cloud-backup.ts";
 
 const NO_FOLDER = "No folder chosen yet. Choose one above first.";
 
-/** The folder is not there at all: an unplugged drive, or one the learner deleted. */
 export class FolderGone extends Error {
 	constructor(folder: string) {
 		super(
@@ -17,14 +16,12 @@ export class FolderGone extends Error {
 	}
 }
 
-/** The chosen path cannot hold a copy: it is a file, it cannot be made, or it sits with the data folder itself. */
 export class FolderUnusable extends Error {}
 
 export function suggestedFolder(): string {
 	return path.join(os.homedir(), "Lanna backup");
 }
 
-/** A path typed or pasted by hand: quotes from Explorer's "Copy as path" and a leading ~ both come through here. */
 export function resolveFolder(raw: string): string {
 	const trimmed = raw.trim().replace(/^"(.*)"$/, "$1");
 	if (trimmed === "~") return os.homedir();

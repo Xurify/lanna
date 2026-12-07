@@ -1,23 +1,12 @@
-/**
- * Phonological Acquisition & Articulatory Diagnostics (2026-11).
- *
- * Implements research-grounded phonological training:
- * 1. Articulatory motor cues & diagnostic guidance (Pillars 3 & 4; Ngo et al. 2024; Neri et al. 2008): sound-notes.ts.
- * 2. Functional Load weighting in pronunciation scoring (Pillar 5; Catford 1987; Munro & Derwing 2006).
- * 3. Cross-linguistic contrast prioritization via PAM-L2 (Pillar 2; Best 1995; Best & Tyler 2007).
- * 4. Slovak voicing assimilation & orthographic de-biasing (Bassetti 2006; Nimz 2016).
- * 5. Minimal-Pair Ear Gym (HVPT) 2AFC drill generation (Pillar 1; Logan et al. 1991; Bradlow et al. 1997).
- *
- * Pure and browser-safe: no node builtins, bundled curriculum JSON.
- */
+// Functional load: contrasts that carry more meaning matter more to intelligibility (Catford 1987; Munro & Derwing 2006).
+// Perceptual assimilation of second-language contrasts (PAM-L2) is described by Best (1995) and Best & Tyler (2007).
+// High-variability listening drills (HVPT) are from Logan et al. (1991) and Bradlow et al. (1997).
 
 import slovakPairsJson from "../../curriculum/slovak/phonology-pairs.json";
 import russianPairsJson from "../../curriculum/russian/phonology-pairs.json";
 import estonianPairsJson from "../../curriculum/estonian/phonology-pairs.json";
 import { rng, shuffle } from "./lesson.ts";
 import { getSoundNote } from "./sound-notes.ts";
-
-// ─── Types ─────────────────────────────────────────────────────────────
 
 export type PhonologyFamily = string;
 
@@ -74,16 +63,6 @@ export interface EarGymExercise {
 	genderPrompt: "female" | "male";
 }
 
-// ─── Functional Load Scoring ───────────────────────────────────────────
-
-/**
- * Functional Load weights based on Catford (1987) & Munro & Derwing (2006):
- * - High FL (1.5): Vowel length (marks cases, noun plurals, verbal aspect),
- *   root consonant voicing, palatals that alter grammatical meaning.
- * - Medium FL (1.0): Standard consonants and monophthongs.
- * - Low FL (0.3): Allophonic or dialectally neutralized contrasts (e.g. soft ľ -> l,
- *   which is standard in Western Slovak and causes zero communicative breakdown).
- */
 export function getFunctionalWeight(phoneme: string, languageId: string | undefined): number {
 	const load = getSoundNote(phoneme, languageId)?.functionalLoad ?? "medium";
 	switch (load) {
@@ -97,10 +76,6 @@ export function getFunctionalWeight(phoneme: string, languageId: string | undefi
 	}
 }
 
-/**
- * Calculate a weighted pronunciation accuracy score factoring in functional load.
- * Prevents over-penalizing benign regional mergers while penalizing meaning-altering errors.
- */
 export function functionalLoadWeightedScore(
 	phonemes: ReadonlyArray<{ p: string; score: number }>,
 	languageId: string | undefined,
@@ -118,22 +93,10 @@ export function functionalLoadWeightedScore(
 	return totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 0;
 }
 
-// ─── Cross-Linguistic Contrast Priority (PAM-L2) ───────────────────────
-
-/**
- * Determine contrast difficulty and priority based on the learner's known languages.
- * Implements Catherine Best's Perceptual Assimilation Model (PAM-L2):
- * - TC (Two-Category): Known languages distinguish this contrast (Easy).
- * - SC (Single-Category): Both sounds map to one native category (Hardest, highest priority).
- * - CG (Category-Goodness): One maps as good native exemplar, one as deviant (Intermediate).
- * - UC (Uncategorized-Categorized): One sound is unknown / in phonetic white-space.
- */
 export function getPamContrastPriority(family: PhonologyFamily, knownLanguages: readonly string[] = []): PamPriority {
 	const langs = new Set(knownLanguages.map((l) => l.toLowerCase()));
 
-	// Vowel quantity (short vs long vowels)
 	if (family === "vowel_length") {
-		// Languages with distinctive phonemic vowel quantity
 		const hasVowelLength = ["et", "fi", "cs", "hu", "de", "ar", "ja"].some((l) => langs.has(l));
 		if (hasVowelLength) {
 			return {
@@ -142,7 +105,6 @@ export function getPamContrastPriority(family: PhonologyFamily, knownLanguages: 
 				rationale: "Your known language possesses phonemic vowel quantity. Perception and production transfer readily.",
 			};
 		}
-		// English, Spanish, Russian, Romance languages lack phonemic vowel duration
 		return {
 			category: "SC",
 			priority: "high",
@@ -151,7 +113,6 @@ export function getPamContrastPriority(family: PhonologyFamily, knownLanguages: 
 		};
 	}
 
-	// Palatals (/t, d, n, l/ vs /c, ɟ, ɲ, ʎ/)
 	if (family === "palatals") {
 		if (langs.has("cs")) {
 			return {
@@ -160,7 +121,6 @@ export function getPamContrastPriority(family: PhonologyFamily, knownLanguages: 
 				rationale: "Czech shares ť, ď, ň with Slovak. Contrast transfers readily.",
 			};
 		}
-		// Hungarian has ty / gy / ny
 		if (langs.has("hu")) {
 			return {
 				category: "TC",
@@ -185,7 +145,6 @@ export function getPamContrastPriority(family: PhonologyFamily, knownLanguages: 
 		};
 	}
 
-	// Syllabic liquids (/r̩, l̩/ vs /r̩ː, l̩ː/)
 	if (family === "syllabic_liquids") {
 		const hasCzechOrSouthSlavic = ["cs", "hr", "sr", "sl", "mk"].some((l) => langs.has(l));
 		if (hasCzechOrSouthSlavic) {
@@ -203,7 +162,6 @@ export function getPamContrastPriority(family: PhonologyFamily, knownLanguages: 
 		};
 	}
 
-	// Diphthongs (/uo/ ô)
 	if (family === "diphthongs") {
 		return {
 			category: "CG",
@@ -212,15 +170,12 @@ export function getPamContrastPriority(family: PhonologyFamily, knownLanguages: 
 		};
 	}
 
-	// Voicing
 	return {
 		category: "CG",
 		priority: "medium",
 		rationale: "Neutralized at word boundaries by regressive assimilation (*spodobovanie*).",
 	};
 }
-
-// ─── Slovak Voicing Assimilation (*Spodobovanie*) & Orthography ────────
 
 interface AssimilationRule {
 	target: string;
@@ -266,10 +221,6 @@ const KNOWN_ASSIMILATIONS: Record<string, AssimilationRule> = {
 	},
 };
 
-/**
- * Returns deterministic phonetic transcription & assimilation explanation for words
- * that exhibit regular Slovak regressive voicing assimilation (*spodobovanie*).
- */
 export function getVoicingAssimilationNotes(word: string): AssimilationRule | null {
 	const clean = word
 		.trim()
@@ -277,8 +228,6 @@ export function getVoicingAssimilationNotes(word: string): AssimilationRule | nu
 		.replace(/[.,!?;:]/g, "");
 	return KNOWN_ASSIMILATIONS[clean] ?? null;
 }
-
-// ─── Curated Minimal Pairs & Ear Gym Generator ────────────────────────
 
 const BUNDLED_DATASETS: Record<string, PhonologyDataset> = {
 	[slovakPairsJson.language]: slovakPairsJson as unknown as PhonologyDataset,
@@ -304,10 +253,6 @@ export function getPhonologyPairs(
 	});
 }
 
-/**
- * Deterministically create a 2AFC (Two-Alternative Forced Choice) exercise for the Ear Gym.
- * In accordance with HVPT principles, alternates target member and speaker gender.
- */
 export function createEarGymExercise(pair: PhonologyPair, seed: number = 0): EarGymExercise {
 	const isB = seed % 2 === 1;
 	const isMale = Math.floor(seed / 2) % 2 === 1;
@@ -321,7 +266,6 @@ export function createEarGymExercise(pair: PhonologyPair, seed: number = 0): Ear
 	const distractorMeaning = isB ? pair.meaningA : pair.meaningB;
 	const distractorIpa = isB ? pair.ipaA : pair.ipaB;
 
-	// Randomize option order based on seed
 	const options =
 		seed % 3 === 0
 			? [

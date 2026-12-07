@@ -9,21 +9,6 @@ import type { PdfResult, PdfToolInput } from "../../core/contracts.ts";
 import { pdfPages, type PdfPageRenderer } from "./pdf-pages.ts";
 import { pdfExtract, pdfInfo, pdfProbe, pdfSearch } from "./pdf-ops.ts";
 
-/**
- * The pdf-reader sub-agent (sources v0, 2026-09): reads a learner-provided
- * PDF on the teacher's behalf — a hand-rolled loop like the visual-maker's
- * (image-in-the-loop can't ride the execute-tool plumbing: rendered pages
- * are shown to THIS agent's eyes, never delivered onward — user-decided).
- *
- * System prompt = the pdf-reader skill's reading doctrine, verbatim in
- * strategy: triage with pdf_info FIRST, then size-based strategy — short
- * PDFs render all pages, medium render flagged (math/image-heavy) pages,
- * long ones search for targeted lookups before reading anything at length.
- *
- * Its final text IS the brief (researcher idiom), with (p. N) citations;
- * runPdfJob wraps it into PdfResult with pagesConsulted tracked by the loop.
- */
-
 const INSTRUCTIONS = `You read a learner's PDF for a language tutor. The PDF is usually course
 material: a grammar handout, textbook pages, a phrase sheet, a word list or a reading text. You get
 a path and the tutor's question; that is everything you know.
@@ -60,10 +45,7 @@ If a tool returns an error, adapt (narrow the pages, change the query). If the d
 answer the question, say so instead of inventing content.`;
 
 const MAX_ITERATIONS = 14;
-/** Rendered pages per pdf_render call — the skill renders selectively; a
- *  batch cap keeps one over-eager call from flooding the vision context. */
 const RENDER_BATCH_CAP = 6;
-/** Extract output ceiling — narrow the spec instead of dumping a book. */
 const EXTRACT_CAP = 24_000;
 
 interface PdfReaderOptions {
@@ -73,19 +55,11 @@ interface PdfReaderOptions {
 	onActivity?: (line: string) => void;
 	pdfPages?: PdfPageRenderer;
 	maxIterations?: number;
-	/** Debug: raw provider-event recording key (LANNA_PROVIDER_EVENTS=1). */
 	chatId?: string;
 }
 
 interface PdfReaderInput extends PdfToolInput {}
 
-/** The wire declarations (pi-ai Tool, TypeBox parameters). This loop owns
- *  execution itself — pdf_info/pdf_extract run via the plain pdfInfoText/
- *  pdfExtractText bodies below, pdf_search/pdf_render dispatch inline in
- *  the loop (search hits must join the citation set; renders feed the
- *  image-in-the-loop message) — so the declarations carry no execute.
- *  dpi/context_lines/literal carry the old zod `.default()`s as schema
- *  descriptions + loop-side ??-fills (the loop reads them via numOr). */
 function createPdfTools(_pdfPath: string): Record<string, Tool> {
 	return {
 		pdf_info: {
@@ -130,7 +104,6 @@ function createPdfTools(_pdfPath: string): Record<string, Tool> {
 	};
 }
 
-/** pdf_info's body (the loop's dispatch target): the triage readout. */
 async function pdfInfoText(pdfPath: string): Promise<string> {
 	const info = await pdfInfo(pdfPath);
 	const lines = [
@@ -141,7 +114,6 @@ async function pdfInfoText(pdfPath: string): Promise<string> {
 	return lines.join("\n");
 }
 
-/** pdf_extract's body: capped text extraction with the narrow-the-spec notice. */
 async function pdfExtractText(pdfPath: string, pages: string): Promise<string> {
 	const text = await pdfExtract(pdfPath, pages);
 	if (text.length > EXTRACT_CAP) {
@@ -161,9 +133,6 @@ function toolText(toolCallId: string, toolName: string, value: string): ToolResu
 	};
 }
 
-/** Doctrine gate (the visual-maker's unlooked-finish rule, ported): never
- *  deliver a brief that consulted nothing — an unread PDF brief is made-up
- *  content, exactly the class of failure the gate exists for. */
 const UNREAD_FINISH_MESSAGE =
 	"You finished without consulting any page of the PDF — your brief would be invention, not reading. Extract or render the relevant pages first, then write the brief from what you actually saw.";
 
@@ -183,8 +152,6 @@ export async function runPdfReaderAgent(input: PdfReaderInput, opts: PdfReaderOp
 		};
 	}
 
-	// Deterministic upfront failure: unreadable / unparseable
-	// for renders — the brief never starts on a broken source.
 	const openError = await probeReadable(pdfPath);
 	if (openError) {
 		return {
@@ -195,15 +162,10 @@ export async function runPdfReaderAgent(input: PdfReaderInput, opts: PdfReaderOp
 			pagesConsulted: [],
 		};
 	}
-	// No Chrome gate (Wave E, 2026-10-10): pdf_render is native now
-	// (pdfjs paints into @napi-rs/canvas in-process) — the whole pdf-reader
-	// runs browser-free; text tools always worked without one.
 
 	const tools = createPdfTools(pdfPath);
 	const toolDeclarations = Object.values(tools);
 	const engine = opts.engine ?? piEngineFor("pdfReader");
-	// BYOK (owner, 2026-09-22): the level rides the injected engine — no
-	// factory pin to consult (engine.level is the resolved/clamped value).
 	const reasoning = engine.level;
 	const sessionId = randomUUID();
 	const prompt = [
@@ -214,11 +176,7 @@ export async function runPdfReaderAgent(input: PdfReaderInput, opts: PdfReaderOp
 	].join("\n");
 
 	let messages: Message[] = [{ role: "user", content: prompt, timestamp: Date.now() }];
-	/** Every page the reader extracted or rendered (the citation set). */
 	const consulted = new Set<number>();
-	/** Pages genuinely READ — extract or render output entered the loop.
-	 *  Search-hit context lines consult but don't read (the "78 pages
-	 *  consulted" overstatement split, sources v1 2026-09-19). */
 	const read = new Set<number>();
 	let finalText = "";
 	let nudged = false;
@@ -235,7 +193,6 @@ export async function runPdfReaderAgent(input: PdfReaderInput, opts: PdfReaderOp
 				opts.abortSignal,
 				opts.chatId ? providerEventObserver(opts.chatId, "job:pdfReader") : undefined,
 			);
-			// Money channel: each iteration is one model call.
 			opts.onUsage?.(result.usage);
 			messages = [...messages, result];
 
@@ -248,10 +205,6 @@ export async function runPdfReaderAgent(input: PdfReaderInput, opts: PdfReaderOp
 					.map((c) => c.text)
 					.join("")
 					.trim();
-				// The gate stays on CONSULTED, not read: search-hit context
-				// lines are genuine consultation (anti-fabrication duty) — a
-				// search-only brief is honest. pagesRead is the UI's honest
-				// count, not a delivery gate.
 				if (consulted.size === 0 && !nudged) {
 					nudged = true;
 					messages = [...messages, { role: "user", content: UNREAD_FINISH_MESSAGE, timestamp: Date.now() }];
@@ -267,8 +220,6 @@ export async function runPdfReaderAgent(input: PdfReaderInput, opts: PdfReaderOp
 			}
 
 			const toolResults: ToolResultMessage[] = [];
-			/** Rendered pages this batch, appended as images AFTER the tool
-			 *  results — the visual-maker's image-in-the-loop idiom. */
 			let renderedImages: { page: number; png: Buffer }[] | null = null;
 
 			for (const call of toolCalls) {
@@ -292,9 +243,6 @@ export async function runPdfReaderAgent(input: PdfReaderInput, opts: PdfReaderOp
 						const contextLines = numOr(args.context_lines, 3);
 						const literal = Boolean(args.literal);
 						opts.onActivity?.(`pdf_search: "${query}"`);
-						// Direct call (not the tool's execute): the loop needs the hits'
-						// pages — a hit's context lines ARE consultation, so they join
-						// the citation set (the unread-finish gate counts them).
 						const { hits } = await pdfSearch(pdfPath, query, { contextLines, literal });
 						for (const h of hits) consulted.add(h.page);
 						const cap = hits.slice(0, 40);
@@ -368,7 +316,6 @@ export async function runPdfReaderAgent(input: PdfReaderInput, opts: PdfReaderOp
 		};
 	}
 
-	// Iteration limit: deliver whatever was honestly consulted (never invention).
 	return {
 		path: pdfPath,
 		question: input.question,
@@ -378,12 +325,7 @@ export async function runPdfReaderAgent(input: PdfReaderInput, opts: PdfReaderOp
 	};
 }
 
-// ─── small helpers ───────────────────────────────────────────────────────────
-
-/** Parse a page spec into concrete page numbers, capped. */
 function specNumbers(spec: string, cap: number): number[] {
-	// total = Infinity: bounds come from the document at execution time; the
-	// cap alone protects the batch.
 	const parts = spec.trim().toLowerCase() === "all" ? [`${cap}`] : spec.split(",");
 	const out = new Set<number>();
 	for (const part of parts) {
@@ -406,14 +348,13 @@ function numOr(v: unknown, dflt: number): number {
 	return typeof v === "number" && Number.isFinite(v) ? v : dflt;
 }
 
-/** Cheap upfront readability probe — real parsing happens inside the tools. */
 async function probeReadable(pdfPath: string): Promise<string | null> {
 	try {
 		const fs = await import("node:fs/promises");
 		const stat = await fs.stat(pdfPath);
 		if (!stat.isFile()) return "not a regular file";
 		if (stat.size === 0) return "file is empty";
-		// parse probe: pdfProbe throws pdfjs's precise error for garbage files
+		// pdf.js rejects a file that is not a parseable PDF with its own error.
 		await pdfProbe(pdfPath);
 		return null;
 	} catch (err) {
@@ -421,8 +362,6 @@ async function probeReadable(pdfPath: string): Promise<string | null> {
 	}
 }
 
-/** One raw model call (no agent loop): the visual-maker's streamOnce,
- *  duplicated here because its module keeps it private. */
 async function streamOnce(
 	engine: PiEngine,
 	systemPrompt: string,
@@ -433,9 +372,7 @@ async function streamOnce(
 	abortSignal?: AbortSignal,
 	onProviderStreamEvent?: ProviderEventObserver,
 ): Promise<AssistantMessage> {
-	// 0.87.1: provider-facing contexts are TranscriptContexts — the prompt
-	// and tool declarations fold into a leading system message.
-	// normalizeContext is the library's only Context→TranscriptContext entry.
+	// pi-ai's normalizeContext converts a Context into the TranscriptContext that providers receive.
 	const stream = engine.streamFn(engine.model, normalizeContext({ systemPrompt, messages, tools }), {
 		sessionId,
 		reasoning: reasoning && reasoning !== "off" ? reasoning : undefined,

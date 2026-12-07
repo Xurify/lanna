@@ -1,26 +1,3 @@
-/**
- * The placement check, server side (2026-10-28).
- *
- * Three stages, one session on disk (src/store/placement.ts):
- *
- *   1. The ladder — src/core/placement-ladder.ts chooses every next unit
- *      from the answers so far; the item is one typed cloze built from the
- *      dictionary (instant, no model). A typed answer that does not match
- *      the dictionary's word goes to the cheap model slot, which says
- *      whether it is a valid Slovak filling of the blank ("Zostal sam
- *      doma" is; the lexicon's word was samotný). No key → string grading.
- *   2. The edge — the Socratic stage: the tutor (strong slot, else cheap)
- *      reads the ladder's evidence and asks up to PROBE_TURNS production
- *      questions on the units at the edge, judging each as held / slip /
- *      gap. Its verdicts replace those units' ladder tallies.
- *   3. Words — the yes/no vocabulary-size check (src/core/vocab-probe.ts).
- *
- * `finishPlacement` folds all three into the outcome the map reads and
- * records it (src/server/lesson.ts recordPlacement). Every answer and
- * every model call is kept in the session file, and the index line goes
- * to Settings → Spending like a Speak scene.
- */
-
 import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import fs from "node:fs";
 import { learnerProfileSegment } from "../agent/learner-profile.ts";
@@ -75,16 +52,12 @@ import { activeLanguage } from "./active-language.ts";
 import type { LanguageInfo } from "../core/language.ts";
 import { usageStep } from "./usage-step.ts";
 
-// ─── Engines ────────────────────────────────────────────────────────────────
-
 interface PlacementOptions {
-	/** Test seam: one engine for every model call. */
 	engine?: PiEngine;
 	model?: string;
 	now?: Date;
 }
 
-/** The Socratic stage thinks: the strong slot when set, else the cheap one. */
 function probeEngine(): { engine: PiEngine; model: string } | null {
 	const models = readSettings()?.models;
 	const slot = models?.strong?.model ? models.strong : models?.cheap?.model ? models.cheap : null;
@@ -93,17 +66,13 @@ function probeEngine(): { engine: PiEngine; model: string } | null {
 	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
 }
 
-/** A scripted tutor for screenshots and UI work without a key:
- *  LANNA_PLACEMENT_SCRIPT=<path to JSON {"judge": {accept, note}, "probe": [reply, …]}>.
- *  Dev only; never set in the desktop app. Judge calls answer with the
- *  one judge object; probe calls walk the list (the last entry repeats). */
 let scripted: { file: string; judge: PiEngine; probe: PiEngine } | null = null;
 function scriptedEngines(): { judge: PiEngine; probe: PiEngine } | null {
 	const path = process.env.LANNA_PLACEMENT_SCRIPT;
 	if (!path || process.env.NODE_ENV === "production") return null;
 	let file = path;
 	try {
-		file = `${path}@${fs.statSync(path).mtimeMs}`; // an edited script is read again
+		file = `${path}@${fs.statSync(path).mtimeMs}`;
 	} catch {
 		return null;
 	}
@@ -132,7 +101,6 @@ function scriptedEngines(): { judge: PiEngine; probe: PiEngine } | null {
 			Array.isArray(script.probe) && script.probe.length
 				? script.probe
 				: [{ say: "", ask: null, done: "Scripted: nothing to probe." }];
-		// judge: {"accept": true|false|["word", …], "note"}: a list accepts only those typed words.
 		const judge = (script.judge ?? {}) as { accept?: unknown; note?: unknown };
 		scripted = {
 			file,
@@ -142,7 +110,6 @@ function scriptedEngines(): { judge: PiEngine; probe: PiEngine } | null {
 				return { accept, note: accept ? judge.note : "" };
 			}),
 			probe: make((prompt) => {
-				// A new stage starts the script over.
 				if (/Open the stage/.test(prompt)) i = 0;
 				return probe[Math.min(i++, probe.length - 1)];
 			}),
@@ -165,22 +132,17 @@ async function ask(engine: PiEngine, systemPrompt: string, prompt: string, usage
 	return text;
 }
 
-// ─── Stage 1: the ladder ────────────────────────────────────────────────────
-
 interface PlacementStart {
 	id: string;
 	from: number;
-	/** The first item. */
 	item: LessonItem;
 	progress: PlacementProgress;
-	/** The check can judge typed answers (a model is set). */
 	judges: boolean;
 }
 
 interface PlacementProgress {
 	asked: number;
 	max: number;
-	/** The rung being asked, its tier, and the bracket so far. */
 	unit: UnitId | null;
 	tier: { id: string; level: string; title: string } | null;
 	floor: UnitId | null;
@@ -204,15 +166,12 @@ function progressOf(s: PlacementSession): PlacementProgress {
 }
 
 let calm: { source: Lexicon | null; entries: LexiconEntry[] } | null = null;
-/** The lexicon without its grim sentences (src/core/onboarding.ts
- *  calmEntries), filtered once per loaded lexicon. */
 function entries(): LexiconEntry[] {
 	const lexicon = loadLexicon();
 	if (!calm || calm.source !== lexicon) calm = { source: lexicon, entries: calmEntries(lexicon?.entries ?? []) };
 	return calm.entries;
 }
 
-/** One typed item of `unit` the session has not shown. */
 function itemFor(s: PlacementSession, unit: UnitId): LessonItem {
 	const p = progressStore.read();
 	const recent = new Set<string>([...p.recent, ...s.items.map((r) => r.item.id)]);
@@ -256,16 +215,13 @@ interface AnswerInput {
 	id: string;
 	itemId: string;
 	given: string;
-	/** The client's string verdict (src/core/language.ts compareAnswer). */
 	verdict: RepVerdict;
 	ms?: number;
 }
 
 interface AnswerResult {
-	/** The verdict that counted. */
 	verdict: RepVerdict;
 	judged?: Judgement;
-	/** The next item, or null when the ladder is done. */
 	item: LessonItem | null;
 	progress: PlacementProgress;
 }
@@ -308,8 +264,6 @@ function earlierLine(r: PlacementItemRecord): string {
 	return `- [${unitInfo(r.rung ?? r.item.unit).title}] "${r.item.before}___${r.item.after}" (${r.item.translation}) → wrote "${r.given ?? ""}", form "${r.item.answer}": ${result}`;
 }
 
-/** Ask the cheap slot whether a typed miss is a valid alternative. Null
- *  when no model is set or the call fails (then the string verdict stands). */
 export async function judgeAnswer(
 	item: LessonItem,
 	given: string,
@@ -334,7 +288,6 @@ export async function judgeAnswer(
 	].join("\n");
 	try {
 		const judged = parseJudge(await ask(real.engine, judgeSystem(), prompt, usage));
-		// A repeat is kept only when it names a miss the learner really typed, so a pattern the model imagines never reaches a weak spot.
 		if (judged.repeat && !answered.some((r) => r.verdict === "wrong" && fold(r.given ?? "") === fold(judged.repeat!)))
 			delete judged.repeat;
 		return judged;
@@ -377,8 +330,6 @@ export async function answerPlacement(input: AnswerInput, opts: PlacementOptions
 	return { verdict, ...(rec.judged ? { judged: rec.judged } : {}), item, progress: progressOf(s) };
 }
 
-// ─── Stage 2: the edge ──────────────────────────────────────────────────────
-
 export function probeSystem(lang: PromptLang = activeLanguage()): string {
 	const name = lang.english;
 	const x = lang.promptExamples ?? {};
@@ -403,8 +354,6 @@ Answer with ONE JSON object and nothing else:
 "ask" is null only when "done" is set.`;
 }
 
-/** A unit as the probe tutor should say it: the grammar term, then the title
- *  ("Feminine accusative (Objects: -a → -u)"), never the bare id. */
 function unitName(id: UnitId): string {
 	const info = unitInfo(id);
 	return info.grammarTerm && info.grammarTerm !== info.title ? `${info.grammarTerm} (${info.title})` : info.title;
@@ -467,20 +416,13 @@ function probeTranscript(s: PlacementSession): string {
 
 interface ProbeTurnResult {
 	reply: ProbeReply;
-	/** Turns asked so far, of PROBE_TURNS. */
 	turn: number;
 	max: number;
 	verdicts: ProbeVerdict[];
 	done: boolean;
-	/** No model is set: the stage was skipped. */
 	skipped?: boolean;
 }
 
-/**
- * One turn of the Socratic stage. The first call (no answer) opens it:
- * the tutor reads the brief and asks. Each later call carries the
- * learner's answer to the open question. Returns the tutor's reply.
- */
 export async function probePlacement(
 	input: { id: string; answer?: string },
 	opts: PlacementOptions = {},
@@ -546,7 +488,6 @@ export async function probePlacement(
 			console.error("[placement/probe]", JSON.stringify(text).slice(0, 400), s.probe.units);
 		reply = parseProbeReply(text, s.probe.units);
 		if (!reply.ask && !reply.done && asked < PROBE_TURNS) {
-			// Neither a question about an offered unit nor a reading: once more, with the units named.
 			const nudge = `${prompt}\n\nYour last reply had no question about one of the offered units (${s.probe.units.map((u) => `${u} = ${unitName(u)}`).join("; ")}) and no "done". Ask ONE question about one of those units, or set "done" with your reading.`;
 			const again = await ask(real.engine, probeSystem(), nudge, s.usage);
 			if (process.env.LANNA_PLACEMENT_DEBUG)
@@ -575,7 +516,6 @@ export async function probePlacement(
 	};
 }
 
-/** Leave the stage (the learner skipped it, or lost the thread). */
 export function skipProbe(id: string): void {
 	const s = placementStore.get(id);
 	if (!s) throw new Error("No such placement check.");
@@ -586,9 +526,6 @@ export function skipProbe(id: string): void {
 	placementStore.put(s);
 }
 
-// ─── Stage 3: words ─────────────────────────────────────────────────────────
-
-/** Forty real lemmas across the bands and eight pseudowords, shuffled. */
 export function wordsFor(id: string, lexicon: Lexicon | null = loadLexicon()): VocabItem[] {
 	const s = placementStore.get(id);
 	if (!s) throw new Error("No such placement check.");
@@ -631,17 +568,13 @@ export function recordWords(id: string, answers: VocabAnswer[]) {
 	return s.words.estimate;
 }
 
-// ─── Finish ─────────────────────────────────────────────────────────────────
-
 interface FinishResult extends PlacementResult {
 	id: string;
 	probe: { verdicts: ProbeVerdict[]; summary: string; skipped: boolean };
 	vocabulary: PlacementSession["words"] extends infer W ? (W extends { estimate?: infer E } ? E | null : null) : null;
-	/** The ladder items missed, for the result screen's evidence. */
 	missed: Array<{ item: LessonItem; given: string }>;
 }
 
-/** Fold the three stages into the outcome, record it, index the session. */
 export function finishPlacement(
 	input: { id: string; ms?: number; activeMs?: number; tz?: number },
 	opts: PlacementOptions = {},
@@ -649,7 +582,6 @@ export function finishPlacement(
 	const s = placementStore.get(input.id);
 	if (!s) throw new Error("No such placement check.");
 	const now = opts.now ?? new Date();
-	// The Socratic verdicts replace the ladder's tallies on those units.
 	let ladder = s.ladder;
 	const last = new Map<UnitId, ProbeVerdict>();
 	for (const v of s.probe.verdicts) last.set(v.unit, v);
@@ -662,8 +594,6 @@ export function finishPlacement(
 					: v.result === "slip"
 						? { hits: 2, misses: 1 }
 						: { hits: 0, misses: 2 };
-		// The bracket moves with the verdicts: the floor is the highest rung
-		// held with no gap below it, the ceiling the lowest gap.
 		let lo =
 			placementTiers()
 				.slice(0, ladder.from)
@@ -703,9 +633,6 @@ export function finishPlacement(
 				...(r.judged?.accepted ? { hint: `accepted: ${r.judged.note}` } : {}),
 			},
 		}));
-	// Why each missed unit was missed: the tutor's verdict first, else the
-	// judge's note on a miss that repeats an earlier one, else on the first
-	// miss, else the form itself.
 	const weakNotes: Partial<Record<UnitId, string>> = {};
 	const repeated = new Set<UnitId>();
 	for (const r of s.items) {

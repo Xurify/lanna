@@ -1,45 +1,12 @@
-/**
- * The curriculum (2026-10-28) — the whole road from A1 to B2
- * as one map, and the day's plan on it. Pure and browser-safe.
- *
- * Why a map: the path used to be the ten units a local lesson could drill,
- * which read as "this is all there is". Slovak to B2 is about 650 guided
- * hours, 3,000+ words and some fifty grammar points; the learner should see
- * that road, where they stand on it, and what today's step is.
- *
- * Shape: four STAGES (CEFR levels) → chapters of 5–8 units that end in a
- * can-do goal → units of four kinds:
- *   drill  — a local lesson over the lexicon (src/core/lesson.ts)
- *   words  — the same lesson shape, over one cluster of words or a
- *            frequency band
- *   tutor  — a point the lexicon cannot verify (aspect, word order…),
- *            run as a short practice session with the tutor
- *   goal   — a can-do milestone, reached when its chapter is done; it
- *            opens a Talk scene to prove it
- *
- * A chapter opens when the one before it is nearly done (at most two
- * units still open), so the map "grows" as the learner moves; a unit that
- * is aced in one go (≥95% on a full lesson) counts as done, so a learner
- * who reads ahead of their endings is not held in beginner vocabulary.
- *
- * Every number here is a planning estimate, shown as such in the UI.
- */
-
 import { allUnits, unitDone, isUnitId, unitInfo, type UnitId } from "./lesson.ts";
 import { LISTEN_MINUTES } from "./listen.ts";
 import { perCourse, type Course } from "./course.ts";
 import { chapterStoriesFor } from "./chapter-stories.ts";
 import { getSoundsForLanguage } from "./sounds.ts";
 
-// ─── Levels and stages ─────────────────────────────────────────────────────
-
 export type Cefr = "A1" | "A2" | "B1" | "B2" | "C1";
 export const CEFR_ORDER: Cefr[] = ["A1", "A2", "B1", "B2", "C1"];
 
-/** Cumulative guided-learning hours to reach each level. A rough figure
- *  for a Slavic language learned by an adult who knows a language with
- *  grammatical cases: between the Cambridge/ALTE figures for English and
- *  the FSI category-III figures. Shown to the learner as an estimate. */
 export const GUIDED_HOURS: Record<Cefr, number> = { A1: 90, A2: 200, B1: 400, B2: 650, C1: 950 };
 
 export type StageId = "a1" | "a2" | "b1" | "b2";
@@ -48,7 +15,6 @@ export interface Stage {
 	id: StageId;
 	level: Cefr;
 	title: string;
-	/** What you can do once it is done. */
 	blurb: string;
 }
 
@@ -79,8 +45,6 @@ export const STAGES: Stage[] = [
 	},
 ];
 
-// ─── Units ──────────────────────────────────────────────────────────────────
-
 export type CurriculumKind = "drill" | "words" | "tutor" | "goal" | "story" | "sound";
 
 interface CurriculumUnit {
@@ -88,17 +52,11 @@ interface CurriculumUnit {
 	kind: CurriculumKind;
 	title: string;
 	tagline: string;
-	/** lucide icon name (components/lesson/unit-icon.tsx). */
 	glyph: string;
-	/** The seed graph node it practices (curriculum/slovak/seed.json). */
 	node?: string;
-	/** Units that must be done before this one opens (inside an open chapter). */
 	requires?: string[];
-	/** tutor: the brief sent as the first message of the practice session. */
 	brief?: string;
-	/** goal: the Talk scene that proves it (components/lesson/tutor.ts). */
 	scene?: string;
-	/** words bands: lessons needed before the band counts as done. */
 	lessonsToComplete?: number;
 	slovakTerm?: string;
 	grammarTerm?: string;
@@ -170,10 +128,7 @@ const goal = (
 	};
 };
 
-/** Slovak's map, in teaching order. Built only when Slovak runs: its
- *  units are not in a generated course. */
 const slovakCurriculum = (): CurriculumUnit[] => [
-	// ── A1 · 1 Hello ──
 	drill("words"),
 	drill("lx-greetings"),
 	tutor(
@@ -205,7 +160,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		{ slovakTerm: "Predstavenie sa", grammarTerm: "Can-Do: Introduce yourself" },
 	),
 
-	// ── A1 · 2 At the café ──
 	tutor(
 		"byt",
 		"To be: som, si, je",
@@ -235,7 +189,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Order in a café",
 	}),
 
-	// ── A1 · 3 In town ──
 	drill("loc"),
 	drill("pairs-town"),
 	drill("lx-city"),
@@ -256,7 +209,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Ask the way",
 	}),
 
-	// ── A1 · 4 Family ──
 	drill("acc-people"),
 	drill("pairs-family"),
 	drill("gen"),
@@ -277,7 +229,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Talk about family",
 	}),
 
-	// ── A1 · 5 Every day ──
 	drill("ins"),
 	drill("pairs-everyday"),
 	drill("adj"),
@@ -295,7 +246,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		{ slovakTerm: "Denný režim", grammarTerm: "Can-Do: Describe your day" },
 	),
 
-	// ── A1 · 6 Yesterday ──
 	drill("past"),
 	drill("dat"),
 	drill("lx-shopping"),
@@ -317,7 +267,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		{ slovakTerm: "Rozprávanie o včerajšku", grammarTerm: "Can-Do: Tell what you did" },
 	),
 
-	// ── A2 · 7 Health and body ──
 	drill("present-ujem"),
 	drill("pairs-health"),
 	drill("lx-body"),
@@ -340,7 +289,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		{ slovakTerm: "Dohodnutie termínu", grammarTerm: "Can-Do: Make an appointment" },
 	),
 
-	// ── A2 · 8 Shopping ──
 	drill("numbers"),
 	drill("pairs-shopping"),
 	drill("plural"),
@@ -351,7 +299,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Shop for food",
 	}),
 
-	// ── A2 · 9 Plans and weather ──
 	drill("present-em"),
 	drill("pairs-plans"),
 	drill("lx-seasons"),
@@ -371,7 +318,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Make plans",
 	}),
 
-	// ── A2 · 10 Moving around ──
 	drill("motion"),
 	drill("pairs-moving"),
 	drill("core-verbs"),
@@ -400,7 +346,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Travel by train",
 	}),
 
-	// ── A2 · 11 People and feelings ──
 	drill("adj-cases", { requires: ["adj"] }),
 	drill("pairs-people"),
 	drill("lx-feelings"),
@@ -430,7 +375,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Describe people",
 	}),
 
-	// ── A2 · 12 Work and school ──
 	drill("lx-work"),
 	drill("lx-school"),
 	drill("lx-hobbies"),
@@ -467,7 +411,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Talk about work",
 	}),
 
-	// ── B1 · 13 Telling stories ──
 	drill("cases-mix"),
 	drill("pairs-stories"),
 	drill("words-600"),
@@ -494,7 +437,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Tell a story",
 	}),
 
-	// ── B1 · 14 Opinions ──
 	drill("verbs-mix"),
 	drill("pairs-opinions"),
 	drill("lx-thinking"),
@@ -531,7 +473,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Express opinions",
 	}),
 
-	// ── B1 · 15 Dealing with offices ──
 	tutor(
 		"plural-cases",
 		"Plural in every case",
@@ -559,7 +500,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Solve problems",
 	}),
 
-	// ── B1 · 16 The wider world ──
 	drill("lx-nature"),
 	drill("lx-animals"),
 	drill("words-1500"),
@@ -577,7 +517,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		grammarTerm: "Can-Do: Read simple news",
 	}),
 
-	// ── B2 · 17 Nuance ──
 	drill("words-2000"),
 	tutor(
 		"passive",
@@ -605,7 +544,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 	),
 	goal("can-write-formal", "Can write a formal email", "Vážený pán…, obraciam sa na Vás…", undefined, undefined),
 
-	// ── B2 · 18 Register and idiom ──
 	tutor(
 		"idioms",
 		"Idioms and set phrases",
@@ -633,7 +571,6 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 	drill("words-3000"),
 	goal("can-debate", "Can argue a point", "Na jednej strane…, na druhej strane…", undefined, "colleague"),
 
-	// ── B2 · 19 Media ──
 	tutor(
 		"reading",
 		"Reading the news",
@@ -666,7 +603,6 @@ interface Chapter {
 	stage: StageId;
 	title: string;
 	tagline: string;
-	/** Unit ids in order; the last is the chapter's goal. */
 	units: string[];
 }
 
@@ -685,7 +621,6 @@ function chapter(
 	return { id, stage, title, tagline, units: map.slice(a, b + 1).map((u) => u.id) };
 }
 
-/** Slovak's chapters, in order. Each closes with a can-do goal. */
 const slovakChapters = (map: readonly CurriculumUnit[]): Chapter[] => [
 	chapter(map, "hello", "a1", "Hello", "Sounds, greetings and the present tense", "words", "can-introduce"),
 	chapter(map, "cafe", "a1", "At the café", "To be, to want, the object case, ordering", "byt", "can-order"),
@@ -764,8 +699,6 @@ function storyUnit(language: string, id: string): CurriculumUnit {
 	return { id, kind: "story", title: story.title, tagline: story.tagline, glyph: "book-open" };
 }
 
-/** A generated course's map: First words opens it, then each chapter's
- *  units, tutor sessions and goal in the course's order. */
 function courseCurriculum(course: Course): CurriculumUnit[] {
 	const units = new Set(course.units.map((u) => u.id));
 	const tutors = new Map(course.tutors.map((t) => [t.id, t]));
@@ -807,7 +740,6 @@ function courseChapters(course: Course): Chapter[] {
 	return chapters;
 }
 
-/** Every unit on the map, in teaching order: the running language's course (src/core/course.ts), else Slovak's. */
 export const curriculumUnits = perCourse((course): CurriculumUnit[] =>
 	course
 		? courseCurriculum(course)
@@ -821,7 +753,6 @@ export const curriculumUnits = perCourse((course): CurriculumUnit[] =>
 			),
 );
 
-/** The map's chapters, in order. Each closes with a can-do goal. */
 export const allChapters = perCourse((course): Chapter[] =>
 	course ? courseChapters(course) : slovakChapters(curriculumUnits()),
 );
@@ -829,21 +760,14 @@ export const allChapters = perCourse((course): Chapter[] =>
 export function curriculumUnit(id: string): CurriculumUnit | undefined {
 	return curriculumUnits().find((u) => u.id === id);
 }
-// ─── State ──────────────────────────────────────────────────────────────────
 
-/** What progress.json knows about a unit: lessons (or tutor sessions),
- *  reps and the share right. */
 export interface UnitEvidence {
 	lessons: number;
 	reps: number;
 	correct: number;
-	/** The reps came from the placement drill (src/core/onboarding.ts):
-	 *  every rep right = tested out of the unit. */
 	placed?: boolean;
 }
 
-/** skipped: behind the chapter placement started in — counted as passed,
- *  open to revisit any time. */
 export type UnitStatus = "locked" | "open" | "started" | "skipped" | "done";
 
 export interface UnitState {
@@ -856,10 +780,8 @@ export interface UnitState {
 	lessons: number;
 	reps: number;
 	accuracy: number | null;
-	/** 0..1 toward done. */
 	progress: number;
 	scene?: string;
-	/** Why it is locked, for the UI. */
 	needs?: string;
 	slovakTerm?: string;
 	grammarTerm?: string;
@@ -879,22 +801,15 @@ export interface ChapterState {
 
 export interface CurriculumState {
 	chapters: ChapterState[];
-	/** The chapter the learner is working in: the first open, unfinished one. */
 	current: string;
-	/** The level the learner is working at, and the share of it done. */
 	level: Cefr;
 	levelProgress: number;
-	/** Units done, over every unit up to the target level (goals included). */
 	done: number;
 	total: number;
 }
 
-/** Tutor sessions a tutor unit needs. */
 export const TUTOR_SESSIONS = 2;
-/** One full lesson (at least 10 reps) at this accuracy tests out of a unit.
- *  The 95% and the 10 reps are the app's own policy, not figures from a study. */
 const TEST_OUT_ACCURACY = 0.95;
-/** A chapter opens when the one before has at most this many units undone. */
 const CHAPTER_SLACK = 2;
 
 function unitProgressOf(
@@ -908,11 +823,9 @@ function unitProgressOf(
 	if (u.kind === "tutor") return { done: lessons >= TUTOR_SESSIONS, progress: Math.min(1, lessons / TUTOR_SESSIONS) };
 	if (u.lessonsToComplete)
 		return { done: lessons >= lessonsToComplete, progress: Math.min(1, lessons / lessonsToComplete) };
-	// Placement: both of the drill's reps right tests the unit out.
 	if (e?.placed && lessons === 0 && e.reps >= 2 && e.correct === e.reps) return { done: true, progress: 1 };
 	const aced = lessons >= 1 && (e?.reps ?? 0) >= 10 && (accuracy ?? 0) >= TEST_OUT_ACCURACY;
 	const done = aced || unitDone(lessons, accuracy);
-	// Toward three lessons at the bar; an aced unit is simply done.
 	const progress = done ? 1 : Math.min(0.9, lessons / 3);
 	return { done, progress };
 }
@@ -921,9 +834,6 @@ function countsTowardChapter(u: CurriculumUnit): boolean {
 	return u.kind !== "goal" && u.kind !== "story" && u.kind !== "sound";
 }
 
-/** The whole map's state from the progress ledger. Pure. `startChapter`
- *  (from placement) skips every chapter before it: their undone units
- *  count as passed and stay open to revisit. */
 export function curriculumState(
 	evidence: Record<string, UnitEvidence | undefined>,
 	target: Cefr = "B2",
@@ -936,7 +846,7 @@ export function curriculumState(
 	);
 	const doneSet = new Set<string>();
 	const chapters: ChapterState[] = [];
-	let prevOpenSlack: boolean = true; // the first chapter is always open
+	let prevOpenSlack: boolean = true;
 	let current: string | undefined;
 	let done = 0;
 	let total = 0;
@@ -957,7 +867,6 @@ export function curriculumState(
 			let progress: number;
 			let needs: string | undefined;
 			if (u.kind === "goal") {
-				// A goal is reached when the chapter's other units are done.
 				const reached = open && doneCount >= countable;
 				status = reached ? (units.some((x) => x.status === "skipped") ? "skipped" : "done") : "locked";
 				progress = countable > 0 ? Math.min(1, doneCount / countable) : 0;
@@ -1029,10 +938,6 @@ export function curriculumState(
 	return { chapters, current: cur.id, level, levelProgress: lt ? lv / lt : 0, done, total };
 }
 
-/** The unit the Continue button opens: the first open drill in the
- *  current chapter, then a words unit, then the same in later chapters;
- *  with nothing open, the weakest drill done so far (so Continue never
- *  dead-ends). */
 export function nextLessonUnit(state: CurriculumState): UnitId {
 	const pick = (kinds: CurriculumKind[], statuses: UnitStatus[]) => {
 		for (const ch of state.chapters) {
@@ -1051,34 +956,20 @@ export function nextLessonUnit(state: CurriculumState): UnitId {
 	return (next ?? "words") as UnitId;
 }
 
-// ─── Hours and projection ───────────────────────────────────────────────────
-
 export interface Projection {
 	target: Cefr;
-	/** Guided hours the map credits so far (stage share × stage hours). */
 	hoursDone: number;
 	hoursTarget: number;
-	/** Hours per week at the planned minutes/day, six days a week. */
 	plannedWeekly: number;
-	/** Minutes actually studied in the last 14 days, per day. */
 	paceMinutes: number;
-	/** Days of the last 14 with any study in them. */
 	paceDays: number;
-	/** ISO date the target is reached at the planned pace, or null when the plan is 0 minutes. */
 	etaPlanned: string | null;
-	/** The same at the measured pace, or null until MIN_PACE_DAYS of the last 14 days have study in them. */
 	etaPace: string | null;
 }
 
-/** A real pace is only quoted once this many of the last 14 days have study
- *  in them: a week of one minute a day is a start, not a rate, and
- *  extrapolating it dates the goal in the next century. */
 export const MIN_PACE_DAYS = 7;
-/** The window the measured pace is averaged over. */
 export const PACE_WINDOW_DAYS = 14;
 
-/** ISO date `hoursLeft` of study lands at the measured pace (minutes a day
- *  over the last 14 days), or null while the evidence is too thin. */
 export function paceEta(hoursLeft: number, paceMinutes: number, paceDays: number, now: Date): string | null {
 	if (paceDays < MIN_PACE_DAYS || paceMinutes <= 0) return null;
 	return addDaysIso(now, hoursLeft / (paceMinutes / 60));
@@ -1089,9 +980,6 @@ function addDaysIso(from: Date, days: number): string {
 	return d.toISOString().slice(0, 10);
 }
 
-/** How far along the hours road the map says the learner is. Each stage's
- *  hours are credited in proportion to its units done; the first chapter
- *  of A1 counts from zero, so a fresh learner starts at 0. */
 export function hoursDone(state: CurriculumState): number {
 	let hours = 0;
 	let prev = 0;
@@ -1106,7 +994,6 @@ export function hoursDone(state: CurriculumState): number {
 	return hours;
 }
 
-/** Study days a week when the goal does not say (DEFAULT_DAYS_PER_WEEK in onboarding.ts). */
 const DAYS_PER_WEEK = 6;
 
 export function projection(
@@ -1135,8 +1022,6 @@ export function projection(
 	};
 }
 
-// ─── The daily plan ─────────────────────────────────────────────────────────
-
 export type TaskKind =
 	| "review"
 	| "listen"
@@ -1152,16 +1037,12 @@ export type TaskKind =
 export interface PlanTask {
 	id: TaskKind;
 	title: string;
-	/** One line under the title: what and why. */
 	line: string;
 	minutes: number;
 	done: boolean;
-	/** lesson/strengthen/words: the unit; speak: a tutor unit id or a scene id. */
 	unit?: string;
-	/** speak: how to start it — a tutor chat or a spoken scene (/speak). */
 	via?: "tutor" | "speak";
 	href?: string;
-	/** The day this unfinished task was planned on (carry-over). */
 	from?: string;
 }
 
@@ -1172,28 +1053,19 @@ export interface DailyPlan {
 	total: number;
 }
 
-/** What today's ledger says was done. */
 interface DayEvidence {
-	/** lessons finished today, per unit id. */
 	units: Record<string, number>;
 	reviews: number;
 	blitz: number;
-	/** Mix-ups lessons finished today (src/core/mixups.ts). */
 	mixups?: number;
-	/** Personal lessons finished today (src/core/personal.ts). */
 	personal?: number;
 	talks: number;
 	stories: number;
 	tutors: number;
-	/** Story episodes read today (the Read task). */
 	reads?: number;
-	/** Listening sessions finished today (the Listen task). */
 	listens?: number;
-	/** Videos watched today (the Watch task). */
 	watches?: number;
-	/** Spoken scenes finished today (the Speak task). */
 	speaks?: number;
-	/** Timed re-reads and "say it faster" rounds today (the fluency strand). */
 	rereads?: number;
 	fasts?: number;
 }
@@ -1204,30 +1076,14 @@ interface PlanInput {
 	day: DayEvidence;
 	review: { due: number; newLeft: number; available: boolean };
 	minutesPerDay: number;
-	/** The Continue unit (nextLessonUnit). */
 	next: UnitId;
 	lessonUnit?: UnitId;
-	/** For alternating Talk and Story: the day of the year. */
 	dayOfYear: number;
-	/** Talk scenes the learner's purposes call for (src/core/onboarding.ts);
-	 *  they rotate with the chapter's own scene. */
 	scenes?: string[];
-	/** Units on record as weak spots (src/core/weak-spots.ts), most urgent
-	 *  first: the Strengthen task takes the first one that can be drilled. */
 	weak?: UnitId[];
-	/** Pairs of words the learner mixes up and has not mended (src/core/mixups.ts),
-	 *  latest first: with no weak spot to drill, Strengthen practices them. */
 	mixups?: Array<[string, string]>;
-	/** Units whose first-try accuracy fell lately (src/core/mistakes.ts), worst
-	 *  first: with no weak spot on record, Strengthen takes the first one that
-	 *  can be drilled before it falls back to the weakest overall. */
 	worse?: UnitId[];
-	/** A personal lesson from a recent guide (src/core/personal.ts): with no
-	 *  weak spot on record, Strengthen takes it before anything else. */
 	personal?: { focus: string };
-	/** A video the learner added and has not watched yet (src/core/watch.ts):
-	 *  it joins the plan as input until it is watched. */
-	/** A video with captions in another language: coverage is an estimate (`estimated`), or absent with the language's name when none was made. */
 	watch?: {
 		id: string;
 		title: string;
@@ -1235,21 +1091,14 @@ interface PlanInput {
 		coverage?: number;
 		estimated?: boolean;
 		captionLang?: string;
-		/** The learner picked it for today, so the budget never cuts it. */
 		chosen?: boolean;
 	};
-	/** An episode read before today exists, so a timed re-read is possible. */
 	reread?: boolean;
-	/** The story's title: the one read today, else the one /read opens next; absent while none is written. */
 	story?: string;
-	/** Unfinished tasks from earlier days (src/core/carry-over.ts): the ones
-	 *  this plan offers again move to the top, labeled with their day. */
 	carried?: Array<{ id: string; from: string }>;
 	ramp?: { day: number; minutes: number };
 }
 
-/** Which tasks survive a tight budget first (lower keeps): the must-haves,
- *  then one task of each strand, then the second form-focused ones. */
 const BUDGET_ORDER: Record<TaskKind, number> = {
 	review: 0,
 	lesson: 1,
@@ -1274,19 +1123,6 @@ const TASK_MINUTES = {
 	blitz: 1,
 } as const;
 
-/**
- * The day's plan, from the research on what actually moves a learner:
- * spaced retrieval first (the review deck), then input before anything is
- * asked of you (ten sentences to listen to and understand), new ground on
- * the path (one lesson on the Continue unit), interleaved strengthening of
- * the weakest practiced unit, new words in context, an episode to read at
- * the learner's level, output with feedback (a tutor unit, else a spoken
- * scene from the learner's goals), and three minutes of speed on what is
- * already known (a timed re-read of an episode, or "say it faster"). The
- * order follows comprehension-before-production; the mix follows
- * Nation's four strands (src/core/strands.ts). The list is cut to the
- * planned minutes, never below review + the lesson.
- */
 export function dailyPlan(input: PlanInput): DailyPlan {
 	const { state, evidence, day, review } = input;
 	const all = state.chapters.flatMap((c) => c.units);
@@ -1296,7 +1132,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 
 	const isDayOne = input.ramp?.day === 1;
 
-	// 1. Review: what is due is due.
 	if (review.available && (review.due > 0 || day.reviews > 0 || review.newLeft > 0)) {
 		const minutes = isDayOne
 			? 3
@@ -1320,9 +1155,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 		});
 	}
 
-	// 2. Listen: meaning-focused input before any production. Ten real
-	//    sentences of mostly known words, heard first and typed
-	//    (src/core/listen.ts).
 	tasks.push({
 		id: "listen",
 		title: "Listen",
@@ -1338,7 +1170,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 		href: isDayOne ? "/listen?count=5" : "/listen",
 	});
 
-	// 3. New ground: a lesson on the Continue unit.
 	const activeNext = input.lessonUnit && (day.units[input.lessonUnit] ?? 0) > 0 ? input.lessonUnit : input.next;
 	const next = byId.get(activeNext);
 	const nextUnitInfo = isUnitId(activeNext) ? unitInfo(activeNext) : undefined;
@@ -1364,9 +1195,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 		href: `/lesson?unit=${activeNext}`,
 	});
 
-	// 4. Strengthen: a weak spot on record first (the check or the deck
-	//    flagged it, even with no lesson yet), else the weakest practiced
-	//    drill (not the Continue unit), else a blitz across the units started.
 	const spot = (input.weak ?? [])
 		.map((id) => byId.get(id))
 		.find((u) => u && (u.kind === "drill" || u.kind === "words") && u.id !== activeNext && u.status !== "locked");
@@ -1437,8 +1265,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 		});
 	}
 
-	// 5. Words: the first open words unit that is not already the lesson.
-	//    A words unit that Strengthen already takes is left to it.
 	const wordsUnit = all.find(
 		(u) =>
 			u.kind === "words" && u.id !== activeNext && u.id !== spot?.id && (u.status === "open" || u.status === "started"),
@@ -1461,9 +1287,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 		});
 	}
 
-	// 6. Read: an episode at the learner's level (src/core/reading.ts) —
-	//    easy graded reading at ~97% known words, the input the plan had
-	//    none of, where words are met again between lessons.
 	const readDone = (day.reads ?? 0) > 0;
 	tasks.push({
 		id: "read",
@@ -1480,9 +1303,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 		href: "/read",
 	});
 
-	// 6b. Watch: a YouTube video the learner pasted in (src/core/watch.ts),
-	//     both subtitles, one line at a time. Only while one waits: the
-	//     learner chooses the videos, the plan keeps them in view.
 	if (input.watch) {
 		tasks.push({
 			id: "watch",
@@ -1499,10 +1319,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 		});
 	}
 
-	// 7. Speak: output with feedback. A tutor unit in the current chapter
-	//    first; else a spoken scene (src/core/speak.ts): the chapter's own
-	//    scene and the ones the learner's purposes ask for, rotating day
-	//    by day, said out loud with the tutor answering in voice.
 	const current = state.chapters.find((c) => c.id === state.current);
 	const tutorUnit = current?.units.find((u) => u.kind === "tutor" && (u.status === "open" || u.status === "started"));
 	const chapterScene = current?.units.find((u) => u.kind === "goal")?.scene;
@@ -1546,10 +1362,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 		});
 	}
 
-	// 8. Speed: fluency on what is already known (src/core/fluency.ts). A
-	//    timed re-read of an episode read before, alternating with "say it
-	//    faster" on known sentences; the latter alone until an episode has
-	//    been read.
 	const fluencyDone = (day.rereads ?? 0) + (day.fasts ?? 0) > 0;
 	const rereadDay = input.reread && input.dayOfYear % 2 === 1;
 	tasks.push(
@@ -1572,12 +1384,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 				},
 	);
 
-	// Cut to the planned minutes, keeping review and the lesson. A tight
-	// budget keeps one task per strand before a second form-focused one
-	// (input, speaking and speed before strengthen and words), so a short day
-	// is still balanced rather than all drills (src/core/strands.ts). A video
-	// the learner picked is kept on top of the budget, so a long one does not
-	// push the other strands out.
 	const budget = Math.max(5, input.ramp ? input.ramp.minutes : input.minutesPerDay);
 	const keep = new Set<TaskKind>();
 	if (isDayOne) {
@@ -1634,10 +1440,6 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	};
 }
 
-/** A tutor unit's first message: what the learner sees. The unit's method
- *  (a counted problem set, retests, the three forms) rides the system
- *  prompt's tutor-unit fragment (src/agent/prompts/chat/tutor-unit.md),
- *  read when the record carries the unit — not in the learner's words. */
 export function tutorUnitPrompt(unit: CurriculumUnit): string {
 	const cleanTitle = bareUnitTitle(unit.title);
 	return `Lesson with the tutor: ${cleanTitle}. ${unit.brief ?? unit.tagline}`;

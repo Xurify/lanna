@@ -63,8 +63,6 @@ const FROM_ENV = "That token comes from .env.local, so remove it there and resta
 const NO_ACCOUNT =
 	"That token cannot see a Cloudflare account, which reading the bucket needs first: give it Workers R2 Storage Edit and Account Settings Read on one account (Get a key fills both in).";
 
-/** A failure the login would explain reads as that, so nobody looks for a key to a lock they are not holding.
- *  A folder's own failure is never read as a login: it says what is wrong with the folder. */
 export function backupError(err: unknown): string {
 	if (err instanceof BucketMissing)
 		return `The bucket \`${BACKUP_BUCKET}\` is not in this Cloudflare account yet, so there is nothing to compare. Uploading creates it.`;
@@ -75,7 +73,6 @@ export function backupError(err: unknown): string {
 	return message.split("\n")[0]!.slice(0, 160);
 }
 
-/** A bucket per place, when a caller already has one (a test, or the run that just filled it). */
 type Buckets = Partial<Record<BackupPlaceId, Bucket>>;
 
 const empty = (): BackupCounts => ({ files: 0, bytes: 0 });
@@ -138,7 +135,6 @@ async function refreshAuth(run: ShellRun): Promise<void> {
 	await work;
 }
 
-/** The state as it stands, without asking wrangler anything: what a look answers with. */
 function snapshot(): BackupState {
 	const saved = readBackupPlace();
 	return {
@@ -161,8 +157,6 @@ export async function backupState(run: ShellRun = shellRun): Promise<BackupState
 
 const NO_PATH = "Type the folder to copy to.";
 
-/** A folder on this computer joins the copies: no account, no key, nothing to sign in to.
- *  It joins the bucket rather than replacing it; the folder's own check is the one that goes. */
 export async function useFolder(rawFolder: string, run: ShellRun = shellRun): Promise<BackupState> {
 	if (!rawFolder.trim()) throw new BackupError(NO_PATH, 400);
 	const folder = resolveFolder(rawFolder);
@@ -231,7 +225,6 @@ export async function disconnectBackup(run: ShellRun = shellRun): Promise<Backup
 	return backupState(run);
 }
 
-/** What one place holds, and what one copy each way would move. */
 async function look(local: BackupFile[], at: string, bucket: Bucket): Promise<BackupCheck> {
 	const check: BackupCheck = { at, copy: empty(), toUpload: empty(), toRestore: empty() };
 	try {
@@ -245,7 +238,6 @@ async function look(local: BackupFile[], at: string, bucket: Bucket): Promise<Ba
 	return check;
 }
 
-/** The bucket one place is read through: one a caller already has, else the place itself. */
 async function bucketFor(place: BackupPlaceId, buckets?: Buckets): Promise<Bucket> {
 	const given = buckets?.[place];
 	if (given) return given;
@@ -257,7 +249,6 @@ async function bucketFor(place: BackupPlaceId, buckets?: Buckets): Promise<Bucke
 	return cloudflareBucket();
 }
 
-/** Read this computer, then every place it is copied to that is on. One place failing never hides another's answer. */
 export async function checkBackup(options: { buckets?: Buckets } = {}): Promise<BackupState> {
 	const local = await localFiles(PATHS.base);
 	const at = new Date().toISOString();

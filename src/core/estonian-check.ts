@@ -1,24 +1,3 @@
-/**
- * Estonian rules a program can check for certain (2026-12-07).
- *
- * The same contract as the Slovak checker (core/slovak-check.ts): each rule
- * has one right answer, so a hit is evidence the tutor can quote, and no hit
- * proves nothing. Every word list is closed and a rule fires only on the
- * forms it names; tests run every shipped Estonian story sentence and the
- * Tatoeba examples through it.
- *
- *   one script per word        no Cyrillic look-alike letter inside a Latin word
- *   ei tule, ei ole            the verb after ei has no personal ending
- *   ma ei osta raamatut        a negated object is partitive; mul ei ole autot
- *   tahan minna, pean minema   da-infinitive after tahtma, võima, oskama; ma-infinitive after hakkama, pidama
- *   mulle meeldib              the one who likes is in the allative
- *   ma elan, nad elavad        the verb ending agrees with the pronoun
- *   ma olen                    olema agrees too: mina olen, not mina on
- *   elan Tallinnas, lähen kooli  a place you are in is inessive, a place you go to illative
- *   laua peal, minu juures     a postposition takes the genitive
- *   ootan sind                 a pronoun object of these verbs is partitive
- */
-
 interface EstonianIssue {
 	rule:
 		| "mixed-script"
@@ -31,11 +10,8 @@ interface EstonianIssue {
 		| "location-case"
 		| "postposition-genitive"
 		| "partitive-pronoun";
-	/** The text as written. */
 	found: string;
-	/** What standard Estonian writes instead, when there is one answer. */
 	fix?: string;
-	/** One plain sentence for the tutor. */
 	why: string;
 }
 
@@ -77,8 +53,6 @@ const CYRILLIC_TO_LATIN: Record<string, string> = {
 	Т: "T",
 	Х: "X",
 };
-
-// ─── Pronouns ───────────────────────────────────────────────────────────────
 
 type Person = "1sg" | "2sg" | "3sg" | "1pl" | "2pl" | "3pl";
 const PRONOUN_PERSON: Record<string, Person> = {
@@ -137,8 +111,6 @@ const GENITIVE_PRONOUN: Record<string, string> = {
 };
 const HABITIVE = new Set(["mul", "sul", "tal", "meil", "teil", "neil", "minul", "sinul", "temal"]);
 
-// ─── Nouns: nominative, genitive and partitive singular ─────────────────────
-
 const NOUN_FORMS: [nominative: string, genitive: string, partitive: string][] = [
 	["raamat", "raamatu", "raamatut"],
 	["auto", "auto", "autot"],
@@ -184,9 +156,7 @@ const NOUN_FORMS: [nominative: string, genitive: string, partitive: string][] = 
 	["Tallinn", "Tallinna", "Tallinna"],
 	["Tartu", "Tartu", "Tartut"],
 ];
-/** A nominative or genitive that is never also the partitive, mapped to the partitive. */
 const NOT_PARTITIVE = new Map<string, { partitive: string; genitiveOnly: boolean }>();
-/** A nominative that is never also the genitive, mapped to the genitive. */
 const NOMINATIVE_TO_GENITIVE = new Map<string, string>();
 for (const [nominative, genitive, partitive] of NOUN_FORMS) {
 	const nom = bare(nominative);
@@ -236,8 +206,6 @@ const PRONOUN_POSTPOSITIONS = new Set([
 	"taga",
 	"ees",
 ]);
-
-// ─── Verbs ──────────────────────────────────────────────────────────────────
 
 const MA_TO_DA: Record<string, string> = {
 	minema: "minna",
@@ -353,7 +321,6 @@ const MA_GOVERNORS = new Set([
 	"peaksin",
 	"peaks",
 ]);
-/** Verbs a ma-infinitive can depend on inside a da-infinitive phrase: tahan magama minna. */
 const MOTION_AFTER_MA = new Set([
 	"minna",
 	"minema",
@@ -509,7 +476,6 @@ for (const stem of [...PARTITIVE_OBJECT_STEMS, "täna"]) {
 	] as const)
 		PARTITIVE_OBJECT_VERBS.set(stem + ending, person);
 }
-/** Words after an object that show the clause goes on without a new subject. */
 const AFTER_OBJECT = new Set([
 	"täna",
 	"homme",

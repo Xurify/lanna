@@ -1,20 +1,3 @@
-/**
- * Speak service (2026-10-28) — behind /speak and /api/speak.
- * A spoken scene with the tutor on the cheap model slot: one model call a
- * turn, no tools, the whole dialogue sent each time (a scene is ten short
- * lines; the transcript is far smaller than a chat's tool-laden prompt).
- * Every line, prompt and the end summary are kept in
- * data/profiles/<lang>/speak/<id>.json (src/store/speak.ts); the
- * learner's own recordings sit next to it. The tutor's lines are spoken
- * through the shared audio library (paid for once per sentence).
- *
- * Speech-to-text for the learner's lines (POST /api/stt): ElevenLabs
- * Scribe when the ElevenLabs key is set (the same key the voice uses),
- * else Deepgram's prerecorded endpoint when that key is set, else none
- * (the screen says so and takes typing). Short clips, one request a line,
- * nothing streamed.
- */
-
 import type { VoiceFeature } from "../core/voice-usage.ts";
 import { recordVoiceUsage, wavSeconds } from "./voice-usage.ts";
 import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
@@ -69,8 +52,6 @@ import { usageStep } from "./usage-step.ts";
 
 const code = () => activeLanguage().code;
 const tag = () => activeLanguage().tag;
-
-// ─── The prompt ─────────────────────────────────────────────────────────────
 
 type PromptLang = Pick<LanguageInfo, "english" | "promptExamples">;
 
@@ -127,24 +108,16 @@ function sceneBrief(scene: SpeakScene, s: SpeakSession): string {
 		.join("\n");
 }
 
-// ─── The engine ─────────────────────────────────────────────────────────────
-
 interface SpeakOptions {
-	/** Test seam: a scripted engine replaces the cheap slot's. */
 	engine?: PiEngine;
 	model?: string;
 	now?: Date;
 }
 
-/** A scripted tutor for screenshots and UI work without a key:
- *  LANNA_SPEAK_SCRIPT=<path to a JSON array of reply objects>. Dev only;
- *  never set in the desktop app. Each call answers with the next entry
- *  (the last one repeats). */
 let scripted: { file: string; engine: PiEngine; model: string } | null = null;
 function scriptedEngine(): { engine: PiEngine; model: string } | null {
 	const file = process.env.LANNA_SPEAK_SCRIPT;
 	if (!file || process.env.NODE_ENV === "production") return null;
-	// One reader per process, so the replies advance across calls.
 	if (scripted?.file === file) return scripted;
 	try {
 		const replies = JSON.parse(fs.readFileSync(file, "utf-8")) as unknown[];
@@ -156,7 +129,6 @@ function scriptedEngine(): { engine: PiEngine; model: string } | null {
 		const engine: PiEngine = {
 			model: faux.getModel(),
 			streamFn: (model, context, options) => {
-				// A new scene starts the script over.
 				const last = context.messages[context.messages.length - 1];
 				const text =
 					last && typeof last.content === "string"
@@ -197,14 +169,8 @@ async function ask(engine: PiEngine, systemPrompt: string, prompt: string, usage
 	return text;
 }
 
-// ─── Speech-to-text ─────────────────────────────────────────────────────────
-
 type SttEngine = "elevenlabs" | "deepgram" | "groq";
 
-/** Which speech-to-text engine a line would go to; null when neither key
- *  is set (the screen then takes typing only). */
-/** Dev only: LANNA_STT_SCRIPT=<text> answers every recording with that
- *  transcript, so the spoken flow runs without a key. */
 const sttScript = () => (process.env.NODE_ENV !== "production" ? process.env.LANNA_STT_SCRIPT : undefined);
 
 export function sttEngine(): SttEngine | null {
@@ -252,8 +218,6 @@ const ISO3: Record<string, string> = {
 	hi: "hin",
 };
 
-/** Transcribe one recording (16 kHz mono WAV) in the active language.
- *  Throws when the engine refuses; returns "" for silence. */
 export async function transcribe(
 	audio: Uint8Array,
 	lang = code(),
@@ -341,16 +305,11 @@ export async function transcribe(
 	return { text, engine };
 }
 
-// ─── The scenes ─────────────────────────────────────────────────────────────
-
 interface SpeakState {
-	/** The scenes, the chapter's and the purposes' first. */
 	scenes: SpeakSceneEntry[];
 	canSpeak: boolean;
 	stt: SttEngine | null;
-	/** How spoken lines are scored for clarity: sound by sound, from the transcript, or not at all. */
 	pron: PronEngine | null;
-	/** A scene started and not finished (reopen or drop). */
 	unfinished: { id: string; scene: string; sceneTitle: string; turns: number } | null;
 	recent: SpeakIndexEntry[];
 }
@@ -395,25 +354,19 @@ export function speakState(): SpeakState {
 	};
 }
 
-// ─── A scene, turn by turn ──────────────────────────────────────────────────
-
 let inFlight: Promise<unknown> | null = null;
 
-/** One model call at a time across the process (a double click never
- *  pays twice). */
 function serial<T>(run: () => Promise<T>): Promise<T> {
 	const next = (inFlight ?? Promise.resolve()).then(run, run);
 	inFlight = next.catch(() => undefined);
 	return next;
 }
 
-/** A scene as the language's story bible sets it (curriculum/<language>/world.json). */
 export function sceneFor(id: string): SpeakScene | undefined {
 	const plain = speakScene(id);
 	return plain && sceneIn(plain, loadWorld()?.scenes?.[id]);
 }
 
-/** Open a scene: the record, the tutor's first line. */
 export function speakStart(sceneId: string, opts: SpeakOptions = {}): Promise<SpeakSession> {
 	return serial(async () => {
 		const scene = sceneFor(sceneId);
@@ -460,21 +413,16 @@ interface SpeakTurnInput {
 	text: string;
 	via: "voice" | "typed";
 	ms?: number;
-	/** The learner's recording, kept next to the session as `NN.wav`. */
 	audio?: { data: Uint8Array };
-	/** How clearly the line was said, scored by /api/pronounce on the way in. */
 	pron?: PronScore;
 }
 
 interface SpeakTurnOutcome {
 	session: SpeakSession;
-	/** The tutor's new line. */
 	reply: SpeakTurn;
-	/** The scene is over: call speakEnd for the summary. */
 	end: boolean;
 }
 
-/** The learner said a line: keep it (and the recording), get the tutor's. */
 export function speakTurn(input: SpeakTurnInput, opts: SpeakOptions = {}): Promise<SpeakTurnOutcome> {
 	return serial(async () => {
 		const s = speakStore.get(input.id);
@@ -512,8 +460,6 @@ export function speakTurn(input: SpeakTurnInput, opts: SpeakOptions = {}): Promi
 		try {
 			reply = parseTutorReply(await ask(engine, speakSystem(), prompt, s.usage));
 		} catch (err) {
-			// The line got no answer: take it back out, so a retry does not
-			// say it twice or spend a second turn of the cap.
 			s.turns.pop();
 			speakStore.put(s);
 			throw err;
@@ -529,7 +475,6 @@ export function speakTurn(input: SpeakTurnInput, opts: SpeakOptions = {}): Promi
 interface SpeakEndInput {
 	id: string;
 	ms?: number;
-	/** Active milliseconds since the last send (src/core/active-time.ts). */
 	activeMs?: number;
 	tz?: number;
 }
@@ -539,13 +484,9 @@ interface SpeakOutcome {
 	xp: number;
 	queued: string[];
 	summary: ProgressSummary;
-	/** What to work on in pronunciation, across recent scenes and rounds. */
 	report: PronReport;
 }
 
-/** The scene is over: the summary, the day's speaking, XP, the slips'
- *  words into the review deck, and the index line. A second call on an
- *  ended scene returns it as it is. */
 export function speakEnd(input: SpeakEndInput, opts: SpeakOptions = {}): Promise<SpeakOutcome> {
 	return serial(async () => {
 		const s = speakStore.get(input.id);
@@ -592,7 +533,6 @@ export function speakEnd(input: SpeakEndInput, opts: SpeakOptions = {}): Promise
 		s.queued = queued;
 		speakStore.put(s);
 		speakStore.index(s);
-		// The day's ledger: the speaking task, XP, minutes.
 		const p = progressStore.read();
 		const key = dayKey(now, input.tz);
 		const day = (p.days[key] ??= { xp: 0, lessons: 0, reps: 0, reviews: 0 });
@@ -600,7 +540,6 @@ export function speakEnd(input: SpeakEndInput, opts: SpeakOptions = {}): Promise
 		day.xp += xp;
 		addMinutes(day, "speak", sessionMs({ ms: s.ms, activeMs: input.activeMs }));
 		p.xp += xp;
-		// The slips on case forms, said in Speak, go to their drill and atlas cell.
 		const slips = summary.corrections.map((c) => correctionSlip(c, lexicon));
 		for (const hit of slips) {
 			if (hit)
@@ -651,10 +590,6 @@ export function speakEnd(input: SpeakEndInput, opts: SpeakOptions = {}): Promise
 	});
 }
 
-/** A correction's slip on a case form, located on the atlas: the drill the
- *  phrase puts the word in, the cell its gender fills (null when the gender
- *  has no column), and the slip. Null when the correction is not about a
- *  case form. */
 export function correctionSlip(
 	c: SpeakCorrection,
 	lexicon: Lexicon | null,
@@ -670,9 +605,6 @@ export function correctionSlip(
 	};
 }
 
-/** The dictionary word a correction is about, so it can join the deck:
- *  the lemma the model named, else the first word of the right line that
- *  differs from the learner's. */
 function withSlug(c: SpeakCorrection, lexicon: Lexicon | null): SpeakCorrection {
 	if (!lexicon) return c;
 	const none = new Set<string>();
@@ -689,8 +621,6 @@ function withSlug(c: SpeakCorrection, lexicon: Lexicon | null): SpeakCorrection 
 	return entry ? { ...c, lemma: entry.sk, slug: entry.slug } : c;
 }
 
-/** Drop a scene that never got going (no learner line), so the next
- *  visit does not offer to resume it. */
 export function speakDrop(id: string): void {
 	const s = speakStore.get(id);
 	if (!s || s.endedAt) return;

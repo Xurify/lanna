@@ -1,10 +1,3 @@
-/**
- * Two English meanings a reader would take as the same answer share a key:
- * case, punctuation, articles and contractions do not change what a
- * sentence says ("It's cold." and "It is cold" are one answer). A choice
- * that offers both has two right options, or two that give each other away.
- */
-
 const CONTRACTIONS: Array<[RegExp, string]> = [
 	[/\bcan't\b/g, "cannot"],
 	[/\bwon't\b/g, "will not"],

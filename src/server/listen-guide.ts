@@ -45,7 +45,6 @@ function readEngine(): { engine: PiEngine; model: string } | null {
 	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
 }
 
-/** Write the deep read from the saved analysis. The same facts reuse the saved read at no cost; `force` writes again. `say` stands in for the model in tests. */
 export async function writeListenGuide(
 	opts: { force?: boolean; now?: Date; say?: (system: string, prompt: string) => Promise<string> } = {},
 ): Promise<MistakesReport> {

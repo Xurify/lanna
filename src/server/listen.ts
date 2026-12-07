@@ -1,16 +1,3 @@
-/**
- * Listen service (2026-10-28) — behind /listen and
- * /api/listen. The session is built locally from the dictionary against
- * the learner's known words (the same estimate the Read task uses, so the
- * two input tasks agree on what "known" means), so no rep waits on a
- * model and nothing is paid for except the audio, which the TTS library
- * caches once per sentence, and a near-miss wrong meaning for the rare
- * sentence the dictionary has no close one for (distractors.ts, asked for
- * before the session starts, kept on disk). Finishing records the day's listening, XP and
- * minutes, sends the stretch words to the review deck (their next
- * meetings, spaced) and logs every sentence and answer to the corpus.
- */
-
 import { loadLexicon } from "../agent/lexicon.ts";
 import {
 	almostCount,
@@ -65,7 +52,6 @@ export function listenFor(seed = Date.now(), now = new Date(), tz?: number, opts
 	);
 	const merged = mixIn(items, watch, seed);
 	const finalItems = count !== undefined ? merged.slice(0, count) : merged;
-	// Watch lines are left out of the coverage: their words are assumed, not measured.
 	return {
 		items: finalItems,
 		known: k.known.size,
@@ -87,31 +73,22 @@ export interface ListenRep {
 	gloss: string;
 	sentence: string;
 	translation: string;
-	/** The meaning picked, or the Slovak typed (type answers). */
 	given: string;
 	verdict: ListenVerdict;
-	/** How it was answered (default "pick"). A typed answer is graded
-	 *  again here from the sentence, never taken on the client's word. */
 	answer?: ListenAnswer;
 	options?: string[];
-	/** Dictionary slugs of the sentence's stretch words. */
 	stretch: string[];
-	/** Timing, for the speed model (src/core/milestones.ts): sentence
-	 *  shown → meaning picked, the first playback's length, plays after
-	 *  it, whether the text was shown first, and the sentence's words. */
 	ms?: number;
 	heardMs?: number;
 	replays?: number;
 	peeked?: boolean;
 	words?: number;
-	/** The stretch words as they stand in the sentence (the slugs are `stretch`). */
 	stretchText?: string[];
 }
 
 interface ListenResultInput {
 	reps: ListenRep[];
 	ms?: number;
-	/** Active milliseconds since the last send (src/core/active-time.ts). */
 	activeMs?: number;
 	tz?: number;
 }
@@ -119,10 +96,8 @@ interface ListenResultInput {
 interface ListenOutcome {
 	xp: number;
 	correct: number;
-	/** Typed sentences with only a missing accent (half XP, not understood). */
 	almost: number;
 	total: number;
-	/** Stretch words now in the review deck. */
 	queued: string[];
 	summary: ProgressSummary;
 }
@@ -131,9 +106,6 @@ export function recordListen(input: ListenResultInput, now = new Date()): Listen
 	const p = progressStore.read();
 	const key = dayKey(now, input.tz);
 	const day = (p.days[key] ??= { xp: 0, lessons: 0, reps: 0, reviews: 0 });
-	// Typed sentences are graded here, against the sentence this server
-	// served; the client's verdict for them is ignored. A watch line is graded
-	// against its stored text, and a line not on file is not recorded.
 	const watchLines = new Map(watchRepStore.read().lines.map((l) => [l.id, l]));
 	const served = new Set<string>();
 	const reps: ListenRep[] = [];
@@ -158,7 +130,6 @@ export function recordListen(input: ListenResultInput, now = new Date()): Listen
 			stretchText: [],
 		});
 	}
-	// A line already answered is no longer due, so a repeated submission does not move it twice.
 	const moved = reps.flatMap((r): WatchRep[] => {
 		const line = isWatchItem(r.itemId) ? watchLines.get(watchRepOfItem(r.itemId)) : undefined;
 		return line && !line.retiredAt && line.due <= key
@@ -177,9 +148,6 @@ export function recordListen(input: ListenResultInput, now = new Date()): Listen
 	p.xp += xp;
 	p.recent = [...p.recent, ...reps.map((r) => r.itemId)].slice(-RECENT_CAP);
 	progressStore.write(p);
-	// Every stretch word was met once in context; the deck schedules the
-	// next meetings. A sentence whose meaning was missed queues its word too.
-	// Only lexicon words go to the deck; a watch line's id is not one.
 	const lexicon = loadLexicon();
 	const lexical = reps.filter((r) => !isWatchItem(r.itemId));
 	const slugs = [
@@ -204,8 +172,6 @@ export function recordListen(input: ListenResultInput, now = new Date()): Listen
 			queued,
 			reps: reps.map((r) => ({
 				itemId: r.itemId,
-				// A typed sentence is a dictation, so the speed model skips it
-				// (typing time is not listening time; src/server/milestones.ts).
 				kind: r.answer === "type" ? "dictation" : "meaning",
 				unit: "listen",
 				slug: r.slug,
@@ -229,7 +195,6 @@ export function recordListen(input: ListenResultInput, now = new Date()): Listen
 	} catch (err) {
 		console.warn("[listen] could not append the lesson log:", err instanceof Error ? err.message : err);
 	}
-	// The listening trends on My mistakes read the log, so the saved snapshot is renewed when it is old.
 	refreshSnapshotIfStale(now);
 	return { xp, correct, almost, total, queued, summary: progressSummary(input.tz, now) };
 }

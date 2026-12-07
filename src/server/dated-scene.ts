@@ -1,11 +1,3 @@
-/**
- * Scenes with a date (2026-11-05; creator-hooks proposal 3), on
- * the server. A dated scene is a custom milestone (src/server/milestones.ts)
- * with a date and, once the date has passed, the line the learner wrote about
- * it. Every write checks its date on the learner's own day before anything
- * else runs, so an invalid date never reaches a model.
- */
-
 import { loadLexicon } from "../agent/lexicon.ts";
 import { datedDateProblem, isoDaysBetween, type DatedSceneView } from "../core/dated-scene.ts";
 import { MAX_CUSTOM_LENGTH, estimateMilestone } from "../core/milestones.ts";
@@ -13,7 +5,6 @@ import { dayKey } from "../core/review.ts";
 import { milestoneStore, type CustomMilestoneRecord } from "../store/milestones.ts";
 import { addCustomMilestone, datedSceneViews, learnerFacts, type CustomOptions } from "./milestones.ts";
 
-/** A write that the learner must fix: the message is shown as written. */
 export class DatedSceneError extends Error {
 	constructor(
 		message: string,
@@ -25,15 +16,12 @@ export class DatedSceneError extends Error {
 }
 
 interface DatedScenesToday {
-	/** The nearest scene whose date has not come yet (today counts). */
 	next: DatedSceneView | null;
-	/** Scenes whose date has passed and that have no line yet. */
 	awaitingOutcome: DatedSceneView[];
 }
 
 const todayOf = (now: Date, tz?: number) => dayKey(now, tz ?? now.getTimezoneOffset());
 
-/** The scenes Today can show. Costs nothing when no scene has a date. */
 export function datedScenesForToday(now = new Date(), tz?: number): DatedScenesToday {
 	const dated = milestoneStore.active().filter((c) => c.date);
 	if (dated.length === 0) return { next: null, awaitingOutcome: [] };
@@ -44,8 +32,6 @@ export function datedScenesForToday(now = new Date(), tz?: number): DatedScenesT
 	return { next: upcoming[0] ?? null, awaitingOutcome: views.filter((v) => v.outcomeDue) };
 }
 
-/** A scene in the learner's words, on a day. The words are mapped once (the
- *  cheap model), then the day is kept with them. */
 export async function addDatedScene(
 	textRaw: string,
 	date: string,
@@ -59,7 +45,6 @@ export async function addDatedScene(
 	return { record: milestoneStore.schedule(record.def.id, date) ?? record, reused };
 }
 
-/** Move a scene to another day, from today on. */
 export function scheduleScene(id: string, date: string, opts: { now?: Date; tz?: number } = {}): CustomMilestoneRecord {
 	const problem = datedDateProblem(date, todayOf(opts.now ?? new Date(), opts.tz));
 	if (problem) throw new DatedSceneError(problem, 400);
@@ -68,7 +53,6 @@ export function scheduleScene(id: string, date: string, opts: { now?: Date; tz?:
 	return rec;
 }
 
-/** The line written after a scene's date. Only once the date has passed. */
 export function recordSceneOutcome(
 	id: string,
 	textRaw: string,

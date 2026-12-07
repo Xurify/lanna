@@ -1,10 +1,3 @@
-/**
- * The personal lesson service (src/core/personal.ts): the targets the guide
- * named, kept with the guide in analysis.json, built into a lesson from the
- * lexicon's verified sentences (/lesson?mode=personal), and offered by the
- * daily plan while the guide is recent.
- */
-
 import { loadLexicon } from "../agent/lexicon.ts";
 import type { LessonPlan } from "../core/lesson.ts";
 import { buildPersonalLesson, type PersonalPractice } from "../core/personal.ts";
@@ -12,7 +5,6 @@ import { analysisStore } from "../store/analysis.ts";
 import { progressStore } from "../store/progress.ts";
 import { aspectFrames } from "./aspect-frames.ts";
 
-/** The daily plan offers the personal lesson this long after the guide was written. */
 const PERSONAL_PLAN_DAYS = 7;
 
 function personalPractice(): PersonalPractice | null {

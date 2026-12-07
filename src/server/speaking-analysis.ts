@@ -1,16 +1,3 @@
-/**
- * Speaking analysis (2026-11-17) — behind /api/speak/live/end.
- * A live talk ends with counts the microphone and the transcripts can
- * prove (src/core/speech-metrics.ts), the fillers that were said instead of
- * the target language's (src/core/fillers.ts), and — when a model is
- * configured — one review of the transcript for the slips worth repairing,
- * what was good, what to say better, how far the grammar reached, and the
- * phrases worth keeping. Every slip is located on the grammar atlas before
- * it is recorded, so a case slip counts toward its drill and cell exactly
- * as a scene's does. Nothing is claimed when no model is set: `judged`
- * stays false and only the counts are shown.
- */
-
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
 import { addMinutes } from "../core/active-time.ts";
@@ -91,7 +78,6 @@ export interface TalkOutcome {
 interface TalkOptions {
 	now?: Date;
 	tz?: number;
-	/** Test seam: skip the model even when one is configured. */
 	judge?: boolean;
 }
 
@@ -205,8 +191,6 @@ export async function analyseTalk(input: LiveCallInput, opts: TalkOptions = {}):
 	};
 	const queued = [...new Set(slugs)].length ? enqueueWords([...new Set(slugs)], now) : [];
 
-	// The talk lands where it happened: an island keeps its talk, a scene
-	// keeps a session (so Rehearse, the strand and Recent all see it).
 	let savedIsland: Island | null = null;
 	if (island) {
 		const learnerText = learnerTurns.map((t) => t.text).join(" ");
@@ -240,7 +224,6 @@ export async function analyseTalk(input: LiveCallInput, opts: TalkOptions = {}):
 		speakStore.index(session);
 	}
 
-	// The ledger: one speaking task, the XP, the minutes.
 	const p = progressStore.read();
 	const key = dayKey(now, opts.tz);
 	const day = (p.days[key] ??= { xp: 0, lessons: 0, reps: 0, reviews: 0 });
@@ -283,8 +266,6 @@ export async function analyseTalk(input: LiveCallInput, opts: TalkOptions = {}):
 	return { report, xp, queued, summary: progressSummary(opts.tz, now), island: savedIsland };
 }
 
-/** The live talk as a scene session, so the strand, Recent and the atlas
- *  see it without a second kind of record. */
 function liveSession(input: LiveCallInput, report: SpeakingReport, now: Date): SpeakSession {
 	const started = new Date(input.startedAt);
 	const base = Number.isFinite(started.getTime()) ? started : now;
@@ -322,12 +303,10 @@ function liveSession(input: LiveCallInput, report: SpeakingReport, now: Date): S
 	};
 }
 
-/** Every report of this language, newest last. */
 export function speakingReports(): SpeakingReport[] {
 	return speakingStore.list();
 }
 
-/** What the ladder's next step needs, after this talk. */
 export function nextIslandStep(island: Island, now = new Date()): { step: string; needs: string[] } {
 	const readiness = islandReadiness(island, { now });
 	return { step: readiness.step, needs: readiness.needs };

@@ -15,9 +15,7 @@ export function routerEngineFor(
 	if (cheapSlot && hasProviderKey(cheapSlot.provider)) {
 		try {
 			return piEngineForSpec({ ...cheapSlot, thinkingLevel: "off" });
-		} catch {
-			// Fall back to the active conversation engine when the cheap slot pin is absent from the catalog.
-		}
+		} catch {}
 	}
 	return withThinkingLevel(fallbackEngine, "off");
 }

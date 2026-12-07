@@ -1,28 +1,6 @@
-/**
- * Lanna — the Electron shell (wrapper milestone, 2026-09-17).
- *
- * What this process is and is not:
- *   IS:  a thin launcher + security guard around the app's real server —
- *        `next build`'s standalone server.js (Next 16), spawned as a child
- *        on 127.0.0.1 with the BYOK auth file and the LANNA_DATA_DIR seam.
- *   NOT: a host for any app logic. Everything — teacher turns, extraction,
- *        the graph — runs in the Next server, unchanged.
- *
- * Pattern (fact-checked 2026-09-17 against current Electron 44 / Next 16
- * docs — see .memory release-strategy + electron-wrapper notes):
- *   - spawn via process.execPath + ELECTRON_RUN_AS_NODE=1 (Electron's
- *     bundled Node 24; the runAsNode fuse must stay enabled);
- *   - the server dir ships UNPACKED via extraResources (asar archives are
- *     read-only and native .node/dylib can't dlopen from one);
- *   - all mutable state under userData (never inside the .app bundle —
- *     translocated apps are read-only);
- *   - keys ride the child's ENV, never argv; auth.json (BYOK) is a flat
- *     {VAR: value} JSON map, plaintext, mode 0600 — server-managed since
- *     the auth-keys wave (2026-09-19): the child reads/writes it DIRECTLY
- *     (LANNA_AUTH_FILE below) and reflects values into its own env. The old
- *     spawn-time env injection retired with that wave — a copy made here
- *     would shadow every settings-page key change until restart.
- */
+// ELECTRON_RUN_AS_NODE=1 runs the Electron binary as plain Node; the runAsNode fuse must stay enabled.
+// Asar archives are read-only, and native .node modules cannot be loaded from inside one.
+// A macOS app run from a downloaded copy is translocated, and translocated apps are read-only.
 
 const {
 	app,
@@ -37,8 +15,6 @@ const {
 	shell,
 } = require("electron");
 
-/** The window frame in the two themes (the page's --q-bg and --q-ink). Day is the default; the page reports its theme through "lanna:theme". */
-/** Whether the last session ended in Night, kept beside the window state so the window is the right color from its first frame. */
 function savedNight() {
 	try {
 		const raw = JSON.parse(
@@ -55,9 +31,7 @@ function saveNight(night) {
 			require("node:path").join(app.getPath("userData"), "theme.json"),
 			JSON.stringify({ night }),
 		);
-	} catch {
-		// the next start opens in Day and the page corrects it
-	}
+	} catch {}
 }
 
 const CHROME = {
@@ -78,38 +52,25 @@ const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 
-// Mirrors SIDEBAR_AUTOCLOSE in components/sidebar.tsx — keep in sync (the
-// renderer owns the number; this is the IPC widen target).
 const SIDEBAR_AUTOCLOSE = 900;
 
 const PRODUCT_NAME = "Lanna";
 
-// APP NAME → userData (owner, 2026-10-10): the Application Support dir is
-// exactly "Lanna" in dev AND packaged. Packaged Electron would
-// otherwise derive it from package.json "name" (now lowercase
-// "lanna"), and productName metadata alone doesn't reach app.name.
-// Must run before the LANNA_DEV_URL suffix below — dev becomes
-// "Lanna-dev".
+// Packaged Electron derives app.name from package.json "name"; productName metadata does not reach app.name.
 app.setName(PRODUCT_NAME);
 
-// Audio playback hardening:
-// Allow speech and lesson sound playback without requiring an initial user gesture.
-// Do not disable AudioServiceOutOfProcess on Windows: modern Chromium relies on the
-// out-of-process AudioService utility to interface with WASAPI / CoreAudio.
+// Modern Chromium uses the out-of-process AudioService utility to reach WASAPI and CoreAudio.
+// It must stay enabled on Windows.
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
-// Unpackaged (`npm run desktop:dev`) the process is the stock electron
-// binary, so the taskbar/dock would show Electron's atom. Packaged builds
-// embed their icon at build time (build/icon.*), so this is dev-only.
-// .ico on Windows (crisp taskbar sizes), .png elsewhere.
+// An unpackaged Electron process runs the stock electron binary, so the taskbar or dock shows Electron's icon.
+// Windows taskbar sizes take an .ico; other platforms take a .png.
 const DEV_ICON = app.isPackaged
 	? undefined
 	: path.join(__dirname, "..", "build", process.platform === "win32" ? "icon.ico" : "icon.png");
 
-// A reminder toast carries a picture of its own: the PNG electron-builder.yml
-// ships into Resources when packaged, build/icon.png in dev. Electron draws it
-// from a loaded image only — the same file handed over as a path draws nothing
-// in a Windows toast (measured with Electron 45 on Windows 11).
+// In a Windows toast, Electron draws an image only from a loaded image, not from a file path.
+// The same file passed as a path draws nothing (measured with Electron 45 on Windows 11).
 const TOAST_ICON_FILE = app.isPackaged
 	? path.join(process.resourcesPath, "icon.png")
 	: path.join(__dirname, "..", "build", "icon.png");
@@ -117,20 +78,10 @@ const TOAST_ICON_FILE = app.isPackaged
 const AUTH_FILE = () => path.join(app.getPath("userData"), "auth.json");
 const DATA_DIR = () => path.join(app.getPath("userData"), "data");
 
-/** The packaged standalone server (extraResources → Resources/server).
- *  In dev LANNA_DEV_URL short-circuits everything: no spawn, no packaging —
- *  the window points at the running `next dev` server (full HMR). */
 function serverEntry() {
-	// extraResources ships the whole .next payload under server/standalone/
-	// (copied from .next with an explicit filter — see electron-builder.yml).
 	return path.join(process.resourcesPath, "server", "standalone", "server.js");
 }
 
-// ─── Single instance: two instances would fight over the data dir ─────────
-// Dev shell (LANNA_DEV_URL) runs BESIDE the packaged app, not instead of it:
-// its own userData so (a) the single-instance lock — checked below — doesn't
-// silently kill it, and (b) it never reads/writes the real app's
-// localStorage, auth.json, or logs. Must run before the lock check.
 if (process.env.LANNA_DEV_URL) {
 	app.setPath("userData", `${app.getPath("userData")}-dev`);
 }
@@ -159,23 +110,15 @@ let desktopAPISecret = null;
 let reopenWindow = null;
 const trustedAppWindows = new Set();
 
-// A GUI shell must never die to a stray exception (EPIPE dialogs, a race
-// in an event handler): the window + child server are the product, and
-// anything main-side is recoverable by logging it. Log-and-continue.
 process.on("uncaughtException", (err) => {
 	try {
 		log(`uncaught: ${err?.stack ?? err}`);
-	} catch {
-		/* nothing left to write to */
-	}
+	} catch {}
 });
 
 const { choosePort, readPreferredPort } = require("./server-port.cjs");
 const { waitUntilUp } = require("./server-ready.cjs");
 
-/** A free TCP port (listen(0) → the kernel assigns one). The close→spawn
- *  race is theoretical; localhost ports are rarely contended, and a failed
- *  spawn surfaces in the health check with the child's stderr in the log. */
 function freePort() {
 	return new Promise((resolve, reject) => {
 		const srv = net.createServer();
@@ -211,9 +154,7 @@ function rememberServerPort(port) {
 	try {
 		fs.mkdirSync(path.dirname(SERVER_PORT_FILE()), { recursive: true });
 		fs.writeFileSync(SERVER_PORT_FILE(), `${JSON.stringify({ port })}\n`);
-	} catch {
-		/* the app still runs on the chosen port without this file */
-	}
+	} catch {}
 }
 
 function serverPort() {
@@ -226,41 +167,24 @@ function serverPort() {
 	});
 }
 
-/** BYOK keys: auth.json in userData, flat {VAR: value} map, 0600 —
- *  SERVER-MANAGED since the auth-keys wave (2026-09-19). This shell no
- *  longer reads or injects it: the child gets LANNA_AUTH_FILE below and does
- *  its own read/reflect/write, so a key saved in the settings page takes
- *  effect on the next model call — no restart. Real environment variables
- *  still win over the file inside the child (its documented rule). */
-
 function log(line) {
 	const stamp = new Date().toISOString();
-	// The stdout write is guarded (EPIPE hardening, 2026-10-10): a packaged
-	// app launched with a consumer-owned pipe (a launcher that exits, a
-	// piped run) must not die on its next log line when the pipe breaks.
-	// The file below stays the durable channel.
+	// A write to a pipe whose reader has closed fails with EPIPE in Node.
 	try {
 		console.log(`[lanna ${stamp}] ${line}`);
-	} catch {
-		/* stdout gone — userData/logs/main.log still carries it */
-	}
-	// Belt and braces: also append to userData/logs so a misbehaving child
-	// can be diagnosed after the window is gone. Best effort only.
+	} catch {}
 	try {
 		const dir = path.join(app.getPath("userData"), "logs");
 		fs.mkdirSync(dir, { recursive: true });
 		fs.appendFileSync(path.join(dir, "main.log"), `[${stamp}] ${line}\n`);
-	} catch {
-		/* best effort */
-	}
+	} catch {}
 }
 
 function startServer(port) {
 	return new Promise((resolve, _reject) => {
 		const child = spawn(
 			process.execPath,
-			// Only the macOS backend needs this: Next's native title setter
-			// otherwise checks this Node-mode process in as a foreground app.
+			// On macOS, Next's native title setter otherwise registers this Node-mode process as a foreground app.
 			process.platform === "darwin"
 				? ["--require", path.join(process.resourcesPath, "server-title-guard.cjs"), serverEntry()]
 				: [serverEntry()],
@@ -271,11 +195,8 @@ function startServer(port) {
 					ELECTRON_RUN_AS_NODE: "1",
 					NODE_ENV: "production",
 					PORT: String(port),
-					HOSTNAME: "127.0.0.1", // the server defaults to 0.0.0.0 — never
+					HOSTNAME: "127.0.0.1" /* The Next standalone server listens on 0.0.0.0 unless HOSTNAME is set. */,
 					LANNA_DATA_DIR: DATA_DIR(),
-					// The auth/keys store — the child reads AND writes this file itself
-					// (no env injection anymore: a spawn-time copy would shadow every
-					// settings-page key change until restart; env wins over file).
 					LANNA_AUTH_FILE: AUTH_FILE(),
 					LANNA_DESKTOP_SERVER: "1",
 					LANNA_DESKTOP_API_SECRET: desktopAPISecret,
@@ -313,16 +234,12 @@ function forceKillProcessTreeSync(pid) {
 	if (process.platform === "win32") {
 		try {
 			spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
-		} catch {
-			// Process tree already gone.
-		}
+		} catch {}
 		return;
 	}
 	try {
 		process.kill(pid, "SIGKILL");
-	} catch {
-		// Process already gone.
-	}
+	} catch {}
 }
 
 function runCleanupHooks() {
@@ -333,9 +250,7 @@ function runCleanupHooks() {
 	for (const cleanup of cleanupHooks) {
 		try {
 			cleanup();
-		} catch {
-			// Best-effort shutdown cleanup.
-		}
+		} catch {}
 	}
 }
 
@@ -354,9 +269,7 @@ function killServer({ forceSync = false } = {}) {
 		serverKillPromise = null;
 		try {
 			child.kill("SIGKILL");
-		} catch {
-			// Process already exited.
-		}
+		} catch {}
 		forceKillProcessTreeSync(pid);
 		return Promise.resolve();
 	}
@@ -383,9 +296,7 @@ function killServer({ forceSync = false } = {}) {
 			serverKillTimer = null;
 			try {
 				child.kill("SIGKILL");
-			} catch {
-				// Process already exited.
-			}
+			} catch {}
 			forceKillProcessTreeSync(pid);
 			finish();
 		}, 2500);
@@ -394,38 +305,22 @@ function killServer({ forceSync = false } = {}) {
 	return serverKillPromise;
 }
 
-/** Security posture (all defaults asserted explicitly; the guards are the
- *  checklist's own recommendations for localhost-app shells):
- *  - deny-by-default permission handler allowing only our loopback origin
- *    (groundwork for the mic/STT milestone — Electron auto-approves by
- *    default, we do not);
- *  - will-navigate pinned to the app origin; window.open always denied —
- *    external links go to the real browser via shell.openExternal. */
+// Electron approves permission requests automatically by default.
 function createWindow(url) {
 	const win = new BrowserWindow({
 		width: 1440,
 		height: 900,
 		title: PRODUCT_NAME,
 		...(DEV_ICON ? { icon: DEV_ICON } : {}),
-		// Merged chrome (owner, 2026-09-17): the system title bar is gone;
-		// the app's own 60px header bands ARE the title bar. The traffic
-		// lights float over the sidebar's Lanna wordmark band, vertically
-		// Aligned to the PHASE PILL's drawn box, not the band's geometric
-		// center (owner ask, 2026-09-17): macOS centers each 12px circle at
-		// y+6.75, and the pill box center measures 29.25 in the running app
-		// (band 0–59.5, pill box 19–39.5) — y 22.5 lands the circles at
-		// 29.25, exactly on the pill. Wordmark gutter: components/sidebar.tsx.
-		// Dragging comes from the renderer's .lanna-drag bands (app/globals.css).
+		// macOS centers each 12 px traffic-light circle at y+6.75 from the trafficLightPosition y.
 		...(process.platform === "darwin"
 			? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 22.5 } }
 			: {
 					titleBarStyle: "hidden",
-					// Native min/max/close on the right, at the OS's compact default
-					// height. Do not force the zoom-invariant native overlay to match
-					// the renderer's 60 CSS px bar: zooming out would cover its border.
-					// The renderer reserves the actual width via env(titlebar-area-*).
+					// Electron's titleBarOverlay is zoom-invariant: its size does not scale with the page zoom factor.
+					// The window controls area is exposed to CSS as env(titlebar-area-*).
 					titleBarOverlay: { ...(savedNight() ? CHROME.night : CHROME.day) },
-					// Keep the custom bar alone; Alt reveals the native menu.
+					// Electron's autoHideMenuBar hides the menu bar unless Alt is pressed.
 					autoHideMenuBar: true,
 				}),
 		webPreferences: {
@@ -435,21 +330,10 @@ function createWindow(url) {
 			backgroundThrottling: false,
 			preload: path.join(__dirname, "preload.cjs"),
 		},
-		// Live-resize + first-paint flash (owner, 2026-09-17): during a resize
-		// the native window surface changes size before Chromium's compositor
-		// has a frame at the new size, and the gap shows the window's NATIVE
-		// background — Electron's default is white, glaring on a dark app.
-		// The app background (white, or #101214 once the page reports Night) fills the lag instead. `show: false` +
-		// ready-to-show is the same treatment for first paint: the window
-		// appears only once the page has actually rendered.
+		// During a live resize the native window background shows until Chromium paints; Electron's default is white.
+		// show: false with ready-to-show waits for the first paint of the page.
 		backgroundColor: (savedNight() ? CHROME.night : CHROME.day).color,
 		show: false,
-		// Narrow-window behavior (owner, 2026-09-17): 640px is the floor —
-		// below it even a wrapped chrome row gets cramped and the chat header
-		// (lights gutter 92 + toggle + title) runs out of room. The sidebar
-		// auto-closes below 928 = 640 + 288 (sidebar) in the renderer
-		// (components/sidebar.tsx, SIDEBAR_AUTOCLOSE); its "lanna:expand-window"
-		// IPC widens the window back to that threshold.
 		minWidth: 640,
 		minHeight: 600,
 	});
@@ -457,17 +341,9 @@ function createWindow(url) {
 	trustedAppWindows.add(win);
 	win.once("closed", () => trustedAppWindows.delete(win));
 	const allowedOrigin = () => new URL(url).origin;
-	// Deny-by-default; the ONLY grants are media (mic/STT groundwork) and
-	// clipboard-sanitized-write — the copy affordances in the transcript
-	// (md-blocks copy corners) call navigator.clipboard.writeText(), which
-	// Chromium only honors with that permission (chrome-melt tweaks wave,
-	// 2026-09-19; before this grant every copy silently rejected). Still
-	// loopback-origin only — Electron's default is auto-approve-everything,
-	// and we do not ship that.
-	// "local-fonts": the appearance section's reading-font picker (2026-09-26).
-	// "notifications": reminder alerts. Without it Chromium resolves
-	// Notification.requestPermission() as "denied" with no prompt, so the
-	// desktop app could never reach the granted state.
+	// Electron's default permission handler approves every request; this handler denies all but the listed ones.
+	// Chromium rejects navigator.clipboard.writeText unless clipboard-sanitized-write is granted.
+	// Without the notifications grant, Chromium resolves Notification.requestPermission() as denied, with no prompt.
 	const allowedPermissions = new Set(["media", "clipboard-sanitized-write", "local-fonts", "notifications"]);
 	const fromOwnOrigin = (origin, permission) => origin === allowedOrigin() && allowedPermissions.has(permission);
 	session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
@@ -491,11 +367,7 @@ function createWindow(url) {
 	attachContextMenu(win, allowedOrigin, { Menu, clipboard, shell });
 
 	void win.loadURL(url);
-	// Zoom truth reaches the renderer for EVERY load (reload, nav): the
-	// renderer's --lanna-zoom must never go stale. The fallback catcher below
-	// covers ⌘= / layout variants the menu's ⌘Plus may not claim — menu-
-	// claimed keys never reach before-input-event, so exactly one of the
-	// two applies any given zoom keypress.
+	// Keys claimed by a menu accelerator never reach webContents before-input-event.
 	win.webContents.on("did-finish-load", () => {
 		win.webContents.send("lanna:zoom", win.webContents.getZoomFactor());
 	});
@@ -512,76 +384,29 @@ function createWindow(url) {
 	return win;
 }
 
-/* ── Zoom (owner round 7, 2026-10-05): ⌘±/⌘0 as an OWNED ladder ──────────
- * The stock zoomIn/zoomOut roles change zoomLevel silently — the renderer
- * never learns the factor, and the native traffic lights (physical-fixed,
- * hiddenInset) drift out of relation to the scaled chrome: the graph
- * button rides away from them zoomed in, content slides under them
- * zoomed out. Here zoom is explicit: a factor ladder, applied through
- * setZoomFactor, and broadcast to the renderer ("lanna:zoom" — it publishes
- * --lanna-zoom so gutter lengths can divide by it and stay PHYSICAL-
- * constant). The traffic lights themselves stay at their construction
- * position ({x:16, y:22.5} — Electron 44 has NO runtime setter, only
- * the BrowserWindow option), which is HIG-correct anyway: native lights
- * hug the window corner while the web chrome compensates around them.
- * Vertical note: at large factors the taller bands' content centers
- * drift below the fixed lights — accepted (the alternative, moving the
- * lights, is impossible without rebuilding the window). */
+// Electron's stock zoomIn and zoomOut roles change zoomLevel without any event to the page.
+// Electron 44 has no runtime setter for trafficLightPosition; it is set only as a BrowserWindow option.
 const ZOOM_LADDER = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
-/* ── Auto-update (Wave C, owner 2026-10-10: silent download + restart ─────
- * banner; checks at startup + every 24h) ─────────────────────────────────
- *
- * Feed: GitHub Releases (electron-builder.yml publish → app-update.yml,
- * baked + signed into the bundle). macOS needs the app signed (it is —
- * Developer ID) and updates ride the zip target (Squirrel.Mac); blockmaps
- * give differential downloads for free. Windows uses NSIS; Linux uses
- * AppImage or DebUpdater (6.8.9 supports deb; installation can request
- * administrator permission via the package manager — owner 2026-10-11).
- *
- * Hard rules:
- *  - DEV NEVER UPDATES: !app.isPackaged skips the updater entirely — the
- *    dev world runs `next dev` and has no signed bundle.
- *  - THE UPDATER CAN NEVER TAKE THE APP DOWN: every event and check is
- *    caught and logged (feed down, disk full, bad signature — all just
- *    log lines; the app keeps working, update or no update).
- *  - LANNA_UPDATE_FEED (env): overrides the baked GitHub feed with a generic
- *    local server — the pre-release verification drill (serve
- *    latest-mac.yml + zip + blockmap from any localhost HTTP dir and
- *    watch a real installed copy find/download/restart). Test-only seam.
- *
- * Install path: the downloaded update applies on quit (autoInstallOnAppQuit
- * — Squirrel.Mac stages natively and swaps on relaunch). The renderer
- * banner asks for an immediate restart via "lanna:update-install"; we kill
- * the child server FIRST — deterministic ordering: the server lives
- * inside the .app bundle Squirrel is about to replace (extraResources),
- * and before-quit alone would race the swap. */
+// electron-updater on macOS needs a signed app and updates ride the zip target (Squirrel.Mac).
+// Blockmaps give differential downloads; a deb install can request administrator permission.
+// Squirrel.Mac stages the download and swaps the app bundle when the app relaunches.
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
-let autoUpdater = null; // electron-updater's, packaged builds only
-// Observational only: this snapshot NEVER gates a check, download or install.
-// The revision lets late subscribers reject an older in-flight IPC snapshot.
+let autoUpdater = null;
 let updateState = { status: "idle", version: null, revision: 0 };
 
 function reportUpdateStatus(status, version = null) {
 	try {
-		// A later check/error must not hide an update already staged for quit.
 		if (updateState.status === "downloaded" && status !== "downloaded") return;
 		updateState = { status, version: typeof version === "string" ? version : null, revision: updateState.revision + 1 };
 		for (const win of BrowserWindow.getAllWindows()) {
 			try {
 				win.webContents.send("lanna:update-status", updateState);
-			} catch {
-				/* window mid-teardown — snapshot retrieval covers a later load */
-			}
+			} catch {}
 		}
-	} catch {
-		/* Status reporting must never interrupt the updater. */
-	}
+	} catch {}
 }
 
-/** Read the SAME data directory passed to the packaged server. Only an
- * explicit false opts out; absent/corrupt/unreadable settings keep updates ON.
- * Re-read for each automatic check so saving the toggle needs no restart. */
 function automaticUpdatesEnabled() {
 	try {
 		const settings = JSON.parse(fs.readFileSync(path.join(DATA_DIR(), "settings.json"), "utf8"));
@@ -597,13 +422,10 @@ function checkForUpdates({ manual = false } = {}) {
 		log("auto-update: automatic check skipped (turned off in Settings)");
 		return;
 	}
-	// Do not gate on display state: a stale spinner/error must never disable
-	// future background checks. electron-updater owns its in-flight work.
 	autoUpdater
 		.checkForUpdates()
 		.then((result) => {
-			// A declined check (e.g. an unsupported package) establishes no
-			// latest-version claim. Real results arrive through updater events.
+			// electron-updater's checkForUpdates resolves with null when it declines to check, e.g. an unsupported package.
 			if (!result) reportUpdateStatus("idle");
 		})
 		.catch((err) => {
@@ -616,9 +438,7 @@ function installUpdateNow() {
 	runCleanupHooks();
 	try {
 		void killServer({ forceSync: true });
-	} catch {
-		// Server already exited.
-	}
+	} catch {}
 	autoUpdater?.quitAndInstall();
 }
 
@@ -642,12 +462,10 @@ function setupAutoUpdater() {
 	}
 	autoUpdater.autoDownload = true;
 	autoUpdater.autoInstallOnAppQuit = true;
-	// Route every updater log line through the shell's own log (userData/
-	// logs/main.log) — feed failures must be diagnosable after the fact.
 	autoUpdater.logger = {
 		info: (m) => log(`updater: ${m}`),
 		warn: (m) => log(`updater warn: ${m}`),
-		debug: (_m) => {}, // too chatty for the persistent log
+		debug: (_m) => {},
 		error: (m) => log(`updater error: ${m}`),
 	};
 	autoUpdater.on("checking-for-update", () => reportUpdateStatus("checking"));
@@ -663,8 +481,6 @@ function setupAutoUpdater() {
 	});
 }
 
-/** One result surface for manual checks. Preload buffers the navigation
- * request until React subscribes, including when all macOS windows closed. */
 function checkForUpdatesFromMenu() {
 	try {
 		const win = BrowserWindow.getAllWindows()[0] ?? reopenWindow?.();
@@ -674,16 +490,12 @@ function checkForUpdatesFromMenu() {
 			const openSettings = () => {
 				try {
 					win.webContents.send("lanna:open-settings", "general");
-				} catch {
-					/* window closed */
-				}
+				} catch {}
 			};
 			if (win.webContents.isLoadingMainFrame()) win.webContents.once("did-finish-load", openSettings);
 			else openSettings();
 		}
-	} catch {
-		/* Navigation failure must not prevent the manual check. */
-	}
+	} catch {}
 	checkForUpdates({ manual: true });
 }
 
@@ -697,20 +509,19 @@ function zoomStep(win, dir) {
 }
 
 function applyZoom(win, factor) {
-	factor = Math.min(2, Math.max(0.75, factor)); // ladder clamps; ⌘0 = 1
+	factor = Math.min(2, Math.max(0.75, factor));
 	win.webContents.setZoomFactor(factor);
 	win.webContents.send("lanna:zoom", factor);
 }
 
-/** macOS needs an application menu with the Edit roles — without one,
- *  Cmd+C/V/A do nothing in the renderer. Everything else stays minimal. */
+// macOS needs an application menu with the Edit roles.
+// Without it, Cmd+C, Cmd+V and Cmd+A do nothing in the renderer.
 function installMenu() {
 	const template = [
 		{
 			label: app.name,
 			submenu: [
 				{ role: "about" },
-				// Manual checks report their result in Settings → General.
 				{ label: "Check for Updates…", click: () => checkForUpdatesFromMenu() },
 				{ type: "separator" },
 				{ role: "hide" },
@@ -737,10 +548,7 @@ function installMenu() {
 				{ role: "reload" },
 				{ role: "toggleDevTools" },
 				{ type: "separator" },
-				// OWNED zoom (see applyZoom): the roles change zoomLevel
-				// silently; these broadcast the factor and re-seat the
-				// traffic lights. The renderer's --lanna-zoom depends on
-				// hearing every change.
+				// Electron's zoomIn and zoomOut roles change zoomLevel without any event to the page.
 				{
 					label: "Actual Size",
 					accelerator: "CommandOrControl+0",
@@ -801,22 +609,14 @@ async function main() {
 	await app.whenReady();
 	if (DEV_ICON && process.platform === "darwin") app.dock?.setIcon(DEV_ICON);
 
-	// Embedded YouTube (the Watch task) refuses to play when the user agent
-	// names the app or Electron ("An error occurred. Please try again
-	// later." with a Playback ID, seen 2026-10-28): the player is served a
-	// build for a browser it does not recognize. Present as the Chrome we
-	// are; nothing else keys off these tokens.
+	// Embedded YouTube refuses playback when the user agent names Electron or the app.
 	app.userAgentFallback = app.userAgentFallback.replace(/ (Lanna|lanna|Electron)\/\S+/g, "");
 
-	// Dev mode: point at a running `next dev` server (LANNA_DEV_URL) — no
-	// spawn, no packaging, full HMR. The rest of this shell still applies
-	// (guards, menu, single instance).
 	const devUrl = process.env.LANNA_DEV_URL;
 	const url = devUrl ?? `http://127.0.0.1:${await serverPort()}`;
 	if (!devUrl) {
 		desktopAPISecret = randomBytes(32).toString("hex");
 		const ownedOrigin = new URL(url).origin;
-		// All URLs, not only /api: remove the header again on external redirects.
 		session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ["<all_urls>"] }, (details, callback) => {
 			callback({ requestHeaders: desktopAPIHeaders(details, ownedOrigin, desktopAPISecret, [...trustedAppWindows]) });
 		});
@@ -833,10 +633,6 @@ async function main() {
 
 	installMenu();
 
-	// Auto-update (Wave C): wire the updater before the window so the
-	// banner channel is live from first paint; the first check and the 24h
-	// interval fire after it below. setupAutoUpdater's contract: failures
-	// are log lines — this can never block boot.
 	setupAutoUpdater();
 	ipcMain.on("lanna:update-install", () => installUpdateNow());
 	ipcMain.handle("lanna:update:get", (event) => {
@@ -856,8 +652,6 @@ async function main() {
 		checkForUpdates({ manual: true });
 	});
 
-	// Settings → Storage: the HTTP cache is the only thing the app clears
-	// (electron/storage-ipc.cjs). Same sender check as the handlers above.
 	registerStorageIPC(ipcMain, {
 		session,
 		trusted: (event) =>
@@ -865,8 +659,7 @@ async function main() {
 			trustedSender(event, new URL(url).origin, BrowserWindow),
 	});
 
-	// Settings → Appearance → Reading font: the installed families, asked of the OS
-	// here because the renderer's queryLocalFonts is empty in Electron 44 (electron/fonts-ipc.cjs).
+	// Electron 44's renderer queryLocalFonts resolves with an empty list even when permission is granted.
 	const fontsIPC = registerFontsIPC(ipcMain, {
 		trusted: (event) =>
 			trustedAppWindows.has(BrowserWindow.fromWebContents(event.sender)) &&
@@ -874,8 +667,6 @@ async function main() {
 	});
 	if (fontsIPC?.killPendingFontProcesses) cleanupHooks.push(fontsIPC.killPendingFontProcesses);
 
-	// Watch → picks: the learner's YouTube history, recommendations and
-	// subscriptions, read through a signed-in session of its own (electron/youtube.cjs).
 	registerYouTubeIPC(ipcMain, {
 		trusted: (event) =>
 			trustedAppWindows.has(BrowserWindow.fromWebContents(event.sender)) &&
@@ -884,8 +675,6 @@ async function main() {
 		BrowserWindow,
 	});
 
-	// Reminder alerts → the OS notification: raised here, not in the renderer
-	// (electron/notifications-ipc.cjs).
 	registerNotificationsIPC(ipcMain, {
 		trusted: (event) =>
 			trustedAppWindows.has(BrowserWindow.fromWebContents(event.sender)) &&
@@ -906,13 +695,7 @@ async function main() {
 	});
 	cleanupHooks.push(alarmIPC.releaseAwakeBlocker);
 
-	// Sidebar-at-narrow-window (owner, 2026-09-17): the renderer auto-closes
-	// the sidebar below SIDEBAR_AUTOCLOSE (928px); opening it again at that
-	// width asks the window to widen instead — the layout never has to
-	// accommodate a narrow window + open sidebar. Top-left stays fixed, the
-	// window grows right. No-op when already wide.
-	// The renderer's first paint can race did-finish-load — it asks for
-	// the current factor itself (mirrors "lanna:zoom" pushes).
+	// A renderer's first paint can run before did-finish-load, so it asks for the zoom factor itself.
 	ipcMain.handle(
 		"lanna:zoom:get",
 		(event) => BrowserWindow.fromWebContents(event.sender)?.webContents.getZoomFactor() ?? 1,
@@ -923,7 +706,7 @@ async function main() {
 		const c = night === true ? CHROME.night : CHROME.day;
 		saveNight(night === true);
 		win.setBackgroundColor(c.color);
-		// Only the Windows and Linux frames have an overlay to recolor.
+		// titleBarOverlay exists only on Windows and Linux; macOS has no overlay to recolor.
 		if (process.platform !== "darwin") win.setTitleBarOverlay?.({ ...c });
 	});
 	ipcMain.on("lanna:expand-window", (event) => {
@@ -941,8 +724,6 @@ async function main() {
 	});
 	createWindow(url);
 	log(`window open: ${url}`);
-	// Startup + 24h checks stay main-owned and read the current preference.
-	// No renderer subscription is required; late loads retrieve the snapshot.
 	if (autoUpdater) {
 		checkForUpdates();
 		updateCheckTimer = setInterval(() => checkForUpdates(), UPDATE_CHECK_INTERVAL_MS);

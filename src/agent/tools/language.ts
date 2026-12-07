@@ -9,26 +9,7 @@ import { serverExecute } from "../tool-execute.ts";
 import { referenceDir } from "../language-reference.ts";
 import { formatEntry, loadLexicon, lookupWord, slovakLookup } from "../lexicon.ts";
 
-/**
- * The language tools — composed into all three agents
- * (prober, teacher, practice):
- *
- * - lookup_word: the bundled dictionary (agent/lexicon.ts) as ground truth
- *   for forms, gender and examples. Always present when the active profile
- *   has a lexicon.
- * - check_russian / check_estonian (in those courses): the same certain-rule
- *   checker for Russian (core/russian-check.ts) and Estonian
- *   (core/estonian-check.ts).
- * - check_slovak / slovak_reference (Slovak only): the rules a program can
- *   check for certain (core/slovak-check.ts), and the slovak-language skill's
- *   chapters (docs/research/slovak-accuracy-eval.md says why).
- * - add_to_review / review_status: the spaced-review deck, through a seam
- *   the composition root injects (the agent layer never imports the
- *   store). Absent seam (tests) = absent tools.
- */
-
 export interface ReviewSeam {
-	/** Queue words by lexicon slug; returns the slugs actually added. */
 	enqueue(slugs: string[]): string[];
 	digest(): string;
 }
@@ -101,7 +82,6 @@ function checkTool(language: keyof typeof CHECK_DESCRIPTIONS): AgentTool<ReturnT
 	};
 }
 
-/** The slovak-language skill's references (.claude/skills/slovak-language, from slovak.wiki). */
 const REFERENCE_DIR = referenceDir("slovak")!;
 
 const REFERENCES: Record<string, string> = {
@@ -244,7 +224,6 @@ function reviewStatusTool(seam: ReviewSeam): AgentTool<typeof statusInput> {
 	};
 }
 
-/** The language tool set for one agent. */
 export function languageTools(review?: ReviewSeam): Record<string, AgentTool<any>> {
 	const tools: Record<string, AgentTool<any>> = {};
 	if (loadLexicon()) tools.lookup_word = lookupWordTool;

@@ -1,16 +1,3 @@
-/**
- * Placement checks on disk (2026-10-28):
- *
- *   placement/<id>.json      the whole check: every ladder item with the
- *                            learner's answer and verdict, the model's
- *                            judgements of typed misses, the Socratic turns,
- *                            the vocabulary ticks and estimate, the outcome,
- *                            and the usage (cost)
- *   placement/index.jsonl    one line per finished check
- *
- * Written whole after every step, so a crash loses one answer at most.
- */
-
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { LessonItem, RepVerdict, UnitId } from "../core/lesson.ts";
@@ -23,21 +10,15 @@ import { appendJsonlText, readJsonFile, readJsonlFile, writeFileAtomic } from ".
 export interface Judgement {
 	accepted: boolean;
 	note: string;
-	/** An earlier miss of this check that this one repeats, as the learner typed it. */
 	repeat?: string;
 }
 
 export interface PlacementItemRecord {
 	item: LessonItem;
-	/** The ladder rung the item was asked for. A union unit (cases-mix,
-	 *  verbs-mix) hands out items of its member units, so `item.unit` can
-	 *  differ: the answer is scored on the rung. */
 	rung: UnitId;
 	at: string;
 	given?: string;
-	/** The verdict that counted (after the model's judgement, when asked). */
 	verdict?: RepVerdict;
-	/** The client's string verdict was "wrong" and the model was asked. */
 	judged?: Judgement;
 	ms?: number;
 }

@@ -100,8 +100,6 @@ function codeClause(row: number, line: string, tag: string): ReferenceClause | n
 	return { row, head: "", headWords: NO_WORDS, text: `${frame}: ${gloss.join(" ")}`, words: frameWords([frame], tag) };
 }
 
-/** A reference chapter as units whose clauses can be set side by side: a table,
- *  a code block of "frame  gloss" lines, or one prose line, each cut at semicolons. */
 export function referenceUnits(markdown: string, chapter: string, tag = "sk-SK"): ReferenceUnit[] {
 	const units: ReferenceUnit[] = [];
 	let table: ReferenceClause[] | null = null;
@@ -147,8 +145,6 @@ export interface AspectPair {
 const aspectOfLabel = (label: string): "pf" | "ipf" | undefined =>
 	/^(ipf|imperfective)\b/i.test(label) ? "ipf" : /^(pf|perfective)\b/i.test(label) ? "pf" : undefined;
 
-/** The aspect pairs listed in tables whose columns are labeled perfective and
- *  imperfective, each cell read as one verb (with its sa or si). */
 export function referenceAspectPairs(markdown: string): AspectPair[] {
 	const pairs: AspectPair[] = [];
 	let labels: Array<"pf" | "ipf" | undefined> | null = null;
@@ -199,8 +195,6 @@ export function aspectPairOf<P extends AspectPair>(
 	);
 }
 
-/** The passage of the reference that best sets the two words side by side, cut
- *  down to the clauses that name one of them; undefined when none does. */
 export function referenceContrast(
 	units: readonly ReferenceUnit[],
 	a: string,

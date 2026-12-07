@@ -1,14 +1,4 @@
-/**
- * Markup that goes into the page through `innerHTML` as inline SVG: the
- * Mermaid renderer's output in chat and in the focus overlay. The renderer
- * escapes labels today; this keeps a chart from running script or loading
- * from another host if a renderer update ever stops doing so.
- *
- * Elements outside the drawing set are dropped with everything inside them;
- * event handlers, links that leave the document and CSS that loads a resource
- * are dropped from the elements kept. Text outside a tag has its `<` escaped,
- * so every tag the browser parses is one this function wrote.
- */
+// Inline SVG inserted with innerHTML can run script through event handlers and load resources through links and CSS.
 
 const DRAWING_ELEMENTS = new Set(
 	[
@@ -79,7 +69,7 @@ function decodeEntities(value: string): string {
 	});
 }
 
-/** What the browser compares once entities, CSS escapes, whitespace and control characters are gone. */
+// Browsers decode HTML entities and CSS escapes, and ignore whitespace and control characters, before they interpret a value.
 function normalized(value: string): string {
 	return decodeEntities(value)
 		.replace(/\\([\da-f]{1,6})\s?/gi, (_whole, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16) || 0xfffd))
@@ -88,7 +78,6 @@ function normalized(value: string): string {
 		.toLowerCase();
 }
 
-/** CSS that fetches something or runs script; `url(#id)` points inside the document and stays. */
 function cssLoadsResource(css: string): boolean {
 	const flat = normalized(css).replace(/\/\*[\s\S]*?\*\//g, "");
 	if (/@import|expression\(|javascript:|vbscript:|-moz-binding|behavior:/.test(flat)) return true;

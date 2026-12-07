@@ -1,37 +1,11 @@
-/**
- * The search engines' server composition (search port + model slots wave,
- * 2026-09-20; Context added 2026-11-09): the Context + Tavily + Brave adapters
- * behind the core port (core/search.ts) + the live-engine resolution the
- * settings UI and the agent-layer tool both read.
- *
- * Owner decisions baked in:
- *  - NO default engine: an engine is live iff its key is present (auth
- *    store or env — env wins, keyed via server/keys.ts keyValue).
- *  - Setting a key is ALL the user does — auto-detection: explicit
- *    agent.search.engine pins the preference (when multiple keys are present
- *    the preference order is Context → Tavily → Brave); without a pin, whichever
- *    engine has a key is the engine.
- *  - An explicit choice does NOT silently fall back to the other engine:
- *    engine pinned but its key missing = honestly unavailable (reason
- *    says so) — no guessing what the user meant.
- *
- * The adapters are injected dependencies (fetch-shaped) so the agent-layer
- * tool depends on the PORT only and tests never touch the network.
- */
-
 import type { SearchEngineId, SearchHit, SearchProvider, SearchStatus } from "../core/search.ts";
 import { keyValue } from "./keys.ts";
 import { effectiveSettings } from "./stores.ts";
 
-/** The wire-callable shape the adapters close over (tests inject a stub). */
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
-/** Tavily: POST https://api.tavily.com/search — Bearer auth in the
- *  Authorization header (the current documented scheme; the legacy
- *  api_key-in-body form is retired), query + max_results (0–20) in the
- *  JSON body. VERIFIED against docs.tavily.com's OpenAPI, 2026-09-20:
- *  response {results: [{title, url, content, score, …}]}, errors
- *  {detail: {error}}. */
+// Tavily search: POST https://api.tavily.com/search with Bearer auth in the Authorization header.
+// Tavily errors come as {detail: {error}}; the api_key-in-body form is retired.
 export function tavilyProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
 	return {
 		id: "tavily",
@@ -47,15 +21,12 @@ export function tavilyProvider(apiKey: string, fetchFn: FetchLike = fetch): Sear
 			});
 			if (!resp.ok) {
 				const body = await resp.text();
-				// Their error body is {detail: {error: "…"}} — surface the
-				// message when present, else the raw slice.
+				// The search API error body is {detail: {error: "..."}}.
 				let detail = body.slice(0, 200);
 				try {
 					const parsed = JSON.parse(body) as { detail?: { error?: string } };
 					if (parsed.detail?.error) detail = parsed.detail.error.slice(0, 200);
-				} catch {
-					/* keep the raw slice */
-				}
+				} catch {}
 				throw new Error(`Tavily search API ${resp.status}: ${detail}`);
 			}
 			const data = (await resp.json()) as {
@@ -72,10 +43,8 @@ export function tavilyProvider(apiKey: string, fetchFn: FetchLike = fetch): Sear
 	};
 }
 
-/** Brave: GET https://api.search.brave.com/res/v1/web/search with the
- *  key in the X-Subscription-Token header. VERIFIED against Brave's
- *  dashboard docs, 2026-09-20: count max 20; response
- *  {web: {results: [{title, url, description, …}]}}. */
+// Brave search: GET https://api.search.brave.com/res/v1/web/search with the key in the X-Subscription-Token header.
+// Brave caps count at 20.
 export function braveProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
 	return {
 		id: "brave",
@@ -108,10 +77,7 @@ export function braveProvider(apiKey: string, fetchFn: FetchLike = fetch): Searc
 	};
 }
 
-/** Context: POST https://api.context.dev/v1/web/search — Bearer auth in the
- *  Authorization header, query + numResults in the JSON body.
- *  Response: {results: [{title, url, description, highlights?: string[] | {highlights: string[]}}]},
- *  Errors: {message, error_code}. */
+// Context search: POST https://api.context.dev/v1/web/search with Bearer auth and numResults in the JSON body.
 export function contextProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
 	return {
 		id: "context",
@@ -132,9 +98,7 @@ export function contextProvider(apiKey: string, fetchFn: FetchLike = fetch): Sea
 					const parsed = JSON.parse(body) as { message?: string; error?: string; error_code?: string };
 					if (parsed.message) detail = parsed.message.slice(0, 200);
 					else if (parsed.error) detail = parsed.error.slice(0, 200);
-				} catch {
-					/* keep raw slice */
-				}
+				} catch {}
 				throw new Error(`Context search API ${resp.status}: ${detail}`);
 			}
 			const data = (await resp.json()) as {
@@ -163,29 +127,20 @@ export function contextProvider(apiKey: string, fetchFn: FetchLike = fetch): Sea
 	};
 }
 
-/** The engines this wave ships, in PREFERENCE order (both keys present,
- *  no explicit pin → the first live engine wins; owner decision: Context
- *  first — agent-native search API with highlights, then Tavily, then Brave). */
 const ENGINE_ORDER: ReadonlyArray<{ id: SearchEngineId; label: string; envVar: string }> = [
 	{ id: "context", label: "Context", envVar: "CONTEXT_API_KEY" },
 	{ id: "tavily", label: "Tavily", envVar: "TAVILY_API_KEY" },
 	{ id: "brave", label: "Brave", envVar: "BRAVE_API_KEY" },
 ];
 
-/** The engine's key (env-or-file; env wins) — null when the engine is
- *  not keyed, which by owner decision means NOT LIVE. */
 function engineKey(id: SearchEngineId): string | null {
 	const envVar = ENGINE_ORDER.find((e) => e.id === id)?.envVar;
 	const value = envVar ? keyValue(envVar) : undefined;
 	return value ? value : null;
 }
 
-/** Resolve the search state PURELY from the given pins (testable): the
- *  explicit engine (if pinned) wins but must be keyed; absent pin → first
- *  keyed engine in preference order. Never throws. */
 export function resolveSearchEngineFor(
 	pinned: SearchEngineId | undefined,
-	/** Per-engine live keys (absent engine = absent property is fine). */
 	keys: Partial<Record<SearchEngineId, string | undefined>>,
 ): SearchStatus & { key: string | null } {
 	const pinnedKey = pinned ? (keys[pinned] ?? null) : null;
@@ -213,9 +168,6 @@ export function resolveSearchEngineFor(
 	};
 }
 
-/** The live search state (the honest availability signal): reads the
- *  settings record's pin + the auth store fresh each call, so a key saved
- *  mid-session activates on the next check (no restart). */
 export function searchStatus(): SearchStatus {
 	const { available, engine, reason } = resolveSearchEngineFor(effectiveSettings().agent.search?.engine, {
 		context: engineKey("context") ?? undefined,
@@ -225,9 +177,6 @@ export function searchStatus(): SearchStatus {
 	return { available, engine, reason };
 }
 
-/** The LIVE adapter, or null when unavailable. Composed fresh each call —
- *  the tool layer (Teacher stream) calls this once per search, so key
- *  rotations take effect immediately. */
 export function searchProvider(): SearchProvider | null {
 	const resolved = resolveSearchEngineFor(effectiveSettings().agent.search?.engine, {
 		context: engineKey("context") ?? undefined,

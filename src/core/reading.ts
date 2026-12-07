@@ -1,64 +1,19 @@
-/**
- * Reading (2026-10-28; Xurify: "do we have a reading
- * part/task in our app? Where we could read a story or whatnot?") — the
- * pure model behind the Read task: graded stories at the learner's level,
- * every word tappable for its meaning and form, every sentence spoken, a
- * light comprehension check, and the words looked up flowing into the
- * review deck. Browser-safe: types, the tokenizer, the grading, the
- * length and coverage rules. The generation and the lexicon lookups live
- * in src/server/reading.ts; the files in src/store/stories.ts.
- *
- * Why this shape (the research the Read task is built on):
- *   - Extensive reading works when the text is EASY: about 95–98% of the
- *     running words known (Hu & Nation 2000; Nation 2006). Below that the
- *     learner decodes instead of reads and picks up nothing incidentally.
- *     So the story is written against the learner's own known words, the
- *     coverage is measured after generation (COVERAGE_FLOOR), and a text
- *     that misses is written again with a tighter brief.
- *   - New words stick with repeated meetings in context (Webb 2007 puts
- *     the useful range at ~10). Each episode brings at most a few new
- *     words, uses each several times, and sends them to the spaced deck,
- *     where the next meetings are scheduled.
- *   - A gloss on demand (tap the word) keeps the eyes on the text (Ko
- *     2012: glossed reading beats dictionary look-up for both
- *     comprehension and retention). The gloss is the lexicon's (the same
- *     slovak.wiki forms the lessons grade against), never the model's
- *     guess, when the word is in the dictionary.
- *   - Reading while listening (sentence audio, Play all) lifts
- *     comprehension and reading fluency for learners whose decoding is
- *     slower than their listening (Chang & Millett 2015).
- *   - The comprehension check is light and meaning-only: three questions
- *     in Slovak, tapped. Grading grammar in a reading check teaches
- *     learners to avoid reading.
- */
+// Extensive reading works at about 95-98% of running words known (Hu & Nation 2000; Nation 2006).
+// New words stick with repeated meetings in context; the useful range is about ten (Webb 2007).
+// Glossed reading beats dictionary look-up for comprehension and retention (Ko 2012).
 
 import type { Cefr } from "./curriculum.ts";
 import { isCoverMotif, type CoverMotif } from "./cover.ts";
 
-// ─── The story record ───────────────────────────────────────────────────────
-
-/** One piece of a sentence as rendered: a word (tappable, glossed when
- *  the dictionary knows it) or the space/punctuation between words. */
 export interface StoryToken {
-	/** The exact text, as in the sentence. */
 	text: string;
-	/** True for a word; false for whitespace and punctuation. */
 	word: boolean;
-	/** Dictionary match (src/core/review.ts LexiconEntry.slug), when any. */
 	slug?: string;
-	/** The dictionary form ("kávu" → "káva"). */
 	lemma?: string;
-	/** English meaning, from the dictionary (or the story's own gloss for a
-	 *  word the dictionary lacks). */
 	gloss?: string;
-	/** Part of speech / category ("Nouns", "Verbs", …) and gender. */
 	cat?: string;
 	gender?: string;
-	/** A word the learner has not met (not in the deck, not in a unit done,
-	 *  not in the common words at this level): the i+1 of the episode. */
 	fresh?: boolean;
-	/** Counted as known only because the learner's level is expected to know
-	 *  it (Watch, and Read's word card): not in the deck, not in a finished unit. */
 	assumed?: boolean;
 }
 
@@ -70,8 +25,6 @@ export interface StorySentence {
 	startsParagraph?: boolean;
 }
 
-/** A person in the story. The voice is a TTS voice id chosen when the
- *  story is kept (src/server/voices.ts), stable for a recurring name. */
 export interface StoryCharacter {
 	name: string;
 	gender: "f" | "m";
@@ -79,12 +32,8 @@ export interface StoryCharacter {
 	voice?: string;
 }
 
-// ─── Genres ─────────────────────────────────────────────────────────────────
-
-/** What kinds of text the shelf holds. Martin is the running series; the
- *  rest are stand-alone pieces so a learner meets the text types the CEFR
- *  describes for the level (messages and dialogues at A1, diary and
- *  tales at A2, news and interviews at B1, opinion and history at B2). */
+// Text types the CEFR describes by level: messages and dialogues at A1, diary and tales at A2,
+// news and interviews at B1, opinion and history at B2.
 export type StoryGenre =
 	| "robo"
 	| "dialogue"
@@ -190,15 +139,12 @@ const STORY_GENRES: readonly GenreInfo[] = [
 	{ id: "own", label: "Your reading", from: "A1", brief: "" },
 ];
 
-/** The names a genre's label and brief are filled with. */
 interface StoryNames {
-	/** The running series, from the language's story bible. */
 	series: string;
 	language: string;
 	country: string;
 }
 
-/** Without a language at hand (a label in a list), the words stay general. */
 const PLAIN_NAMES: StoryNames = { series: "The story", language: "local", country: "the country" };
 
 export function genreInfo(id: string, names: StoryNames = PLAIN_NAMES): GenreInfo {
@@ -217,17 +163,10 @@ function genresAt(level: Cefr): GenreInfo[] {
 	return STORY_GENRES.filter((g) => g.id !== "own" && levelIndex(g.from) <= levelIndex(level));
 }
 
-/** What a comprehension question asks for. The kinds grow with the
- *  level (QUESTION_PLAN): a beginner is asked what happened; an
- *  intermediate reader is asked why, what a word meant here and what a
- *  sentence said in other words; an advanced one what was implied and
- *  how someone felt. */
 export type StoryQuestionKind = "recall" | "inference" | "vocab" | "paraphrase" | "attitude";
 
 const STORY_QUESTION_KINDS: readonly StoryQuestionKind[] = ["recall", "inference", "vocab", "paraphrase", "attitude"];
 
-/** How each kind is shown over the question, and what the model is told
- *  to write. */
 export const QUESTION_KIND_INFO: Readonly<Record<StoryQuestionKind, { label: string; brief: string }>> = {
 	recall: {
 		label: "What happened?",
@@ -255,8 +194,6 @@ export const QUESTION_KIND_INFO: Readonly<Record<StoryQuestionKind, { label: str
 	},
 };
 
-/** The questions an episode gets at each level: how many, how many
- *  options each, and of which kinds in order. */
 export const QUESTION_PLAN: Readonly<
 	Record<Cefr, { count: number; options: number; kinds: readonly StoryQuestionKind[] }>
 > = {
@@ -267,10 +204,8 @@ export const QUESTION_PLAN: Readonly<
 	C1: { count: 5, options: 4, kinds: ["inference", "attitude", "paraphrase", "vocab", "inference"] },
 };
 
-/** The most questions an episode can carry. */
 const MAX_QUESTIONS = 5;
 
-/** One comprehension question in Slovak: three or four options, one right. */
 export interface StoryQuestion {
 	q: string;
 	options: string[];
@@ -279,16 +214,12 @@ export interface StoryQuestion {
 }
 
 export interface StoryWord {
-	/** The lemma as the dictionary (or the model) writes it. */
 	lemma: string;
 	gloss: string;
 	slug?: string;
 }
 
-/** What the generation cost: the same accounting shape as a chat turn,
- *  priced at read time by the usage report. */
 export interface StoryUsage {
-	/** "provider:id" */
 	model: string;
 	steps: Array<{
 		inputTokens: number | undefined;
@@ -359,9 +290,6 @@ export interface StoryRecord {
 	shippedHash?: string;
 }
 
-/** How the reader speaks a sentence: a cast member's line in their own
- *  voice as dialogue, everything else in the narrator's voice. The audio
- *  cache is keyed on this voice, so a clip made ahead of time must use it. */
 export function storySpeech(
 	story: Pick<StoryRecord, "cast" | "narratorVoice">,
 	s: Pick<StorySentence, "who">,
@@ -371,7 +299,6 @@ export function storySpeech(
 	return { voice: story.narratorVoice, style: "narration" };
 }
 
-/** A batch making ElevenLabs audio for every story (src/server/story-audio.ts). */
 export interface StoryAudioJob {
 	total: number;
 	done: number;
@@ -379,14 +306,12 @@ export interface StoryAudioJob {
 	chars: number;
 	startedAt: string;
 	finishedAt?: string;
-	/** The first failure's message, so a wrong key or an empty balance is said. */
 	error?: string;
 }
 
 export interface StoryAudioStatus {
 	hasKey: boolean;
 	stories: number;
-	/** Stories whose every sentence already has an ElevenLabs clip. */
 	storiesReady: number;
 	sentences: number;
 	chars: number;
@@ -458,19 +383,10 @@ export interface PickReason {
 	line: string;
 }
 
-// ─── The shelf ──────────────────────────────────────────────────────────────
-
-/** How many unread stories the shelf keeps ready at the learner's own
- *  level and at the levels either side of it. */
 const SHELF_OWN = 3;
 const SHELF_NEAR = 1;
-/** The most stories written in one day for the shelf (the spend guard). */
 export const SHELF_DAILY_CAP = 8;
 
-/** Which (level, genre) to write next so the shelf stays stocked: the
- *  learner's level first until it holds SHELF_OWN unread stories, then one
- *  at the level below and one above; genres rotate so no level holds two
- *  unread stories of one kind, and series episodes stay in the mix. */
 export function shelfNeeds(
 	level: Cefr,
 	unread: readonly { level: Cefr; genre?: StoryGenre }[],
@@ -488,8 +404,6 @@ export function shelfNeeds(
 			const pool = genresAt(w.level)
 				.map((g) => g.id)
 				.filter((g) => !taken.has(g));
-			// Martin first when the level has no episode waiting, then the
-			// genre read least recently.
 			const pick =
 				pool.includes("robo") && !taken.has("robo")
 					? "robo"
@@ -507,10 +421,6 @@ function lastSeen(genre: StoryGenre, recent: readonly StoryGenre[]): number {
 	return i < 0 ? -1 : recent.length - i;
 }
 
-/** Share of a kept story's words the learner knows NOW (the known set
- *  grows; a story written for a level stays what it is). Words the story
- *  teaches on purpose count as known, as do names, numbers and grammar
- *  words. */
 export function storyCoverage(story: Pick<StoryRecord, "sentences" | "newWords">, known: ReadonlySet<string>): number {
 	const taught = new Set(story.newWords.map((w) => w.slug).filter((x): x is string => !!x));
 	const words = wordTokens(story.sentences);
@@ -526,23 +436,14 @@ export function storyCoverage(story: Pick<StoryRecord, "sentences" | "newWords">
 interface PickInput {
 	level: Cefr;
 	known: ReadonlySet<string>;
-	/** Genres of the last readings, newest last. */
 	recentGenres: readonly StoryGenre[];
-	/** Topics of the last readings, newest last. */
 	recentTopics: readonly string[];
-	/** The chapter the learner is working in (the arc's story step):
-	 *  its unread episodes come first, publication order (written order). */
 	chapter?: string;
 }
 
-/** The plain score a story gets from the picker (coverage and level fit,
- *  variety against the last few readings, the series bonus). Shared by the
- *  normal best-fit pick and the chapter preference, which keeps the reason
- *  honest while returning the chapter's episode whatever its score. */
 function fitScore(story: StoryRecord, input: PickInput): PickReason {
 	const genre = story.genre ?? "robo";
 	const coverage = storyCoverage(story, input.known);
-	// 0.96 is the sweet spot; each 0.01 away costs 0.08, so 0.92 → 0.68 and 0.88 → 0.36.
 	const fit = Math.max(0, 1 - Math.abs(coverage - 0.96) * 8);
 	const dist = Math.abs(levelIndex(story.level) - levelIndex(input.level));
 	const levelScore = dist === 0 ? 1 : dist === 1 ? 0.7 : 0.3;
@@ -713,11 +614,6 @@ export function pickStory(
 	return best;
 }
 
-// ─── Level rules ────────────────────────────────────────────────────────────
-
-/** Sentences per episode by level. One assigned episode a day is graded
- *  reading; extensive reading (Nakanishi 2015; Jeon & Day 2016) means reading
- *  a great deal, easy and chosen for pleasure, which this does not measure. */
 export const STORY_LENGTH: Record<Cefr, { min: number; max: number }> = {
 	A1: { min: 20, max: 25 },
 	A2: { min: 22, max: 28 },
@@ -726,33 +622,18 @@ export const STORY_LENGTH: Record<Cefr, { min: number; max: number }> = {
 	C1: { min: 30, max: 40 },
 };
 
-/** New words an episode may bring in on purpose, by level. */
 export const NEW_WORDS_MAX: Record<Cefr, number> = { A1: 3, A2: 4, B1: 5, B2: 6, C1: 8 };
 
-/** How far down each part of speech's frequency list a written text may
- *  reach and still count as "common at this level" (Read, Listen, Speed).
- *  The rank is WITHIN a part of speech, so A1 = 500 means 500 verbs, 500
- *  nouns and so on: about 2,000 words. That is a tolerance for texts the
- *  model writes at the level, not a claim about what the learner knows; the
- *  claim is `creditedWords` (src/core/milestones.ts). */
 export const KNOWN_RANK: Record<Cefr, number> = { A1: 500, A2: 1000, B1: 2000, B2: 3000, C1: 5000 };
 
-/** Below this share of known running words the draft is written again. */
-export const COVERAGE_FLOOR = 0.92; // ─── XP ─────────────────────────────────────────────────────────────────────
+export const COVERAGE_FLOOR = 0.92;
 
-/** A finished reading earns XP for the text read and the questions right;
- *  a reread earns the questions only (the words are not new work). */
 export function readXp(sentences: number, correct: number, reread: boolean): number {
 	return (reread ? 0 : sentences * 2) + correct * 5;
 }
 
-// ─── Tokenizing ─────────────────────────────────────────────────────────────
-
-/** Letters, digits, and the inner apostrophe/hyphen of a word. */
 const WORD = /[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu;
 
-/** Split a sentence into words and the pieces between them, keeping every
- *  character so the tokens join back to the sentence exactly. */
 export function tokenize(sentence: string): Array<{ text: string; word: boolean }> {
 	const out: Array<{ text: string; word: boolean }> = [];
 	let at = 0;
@@ -770,11 +651,6 @@ function wordTokens(sentences: readonly { tokens: readonly StoryToken[] }[]): St
 	return sentences.flatMap((s) => s.tokens.filter((t) => t.word));
 }
 
-/** Grammar words the slovak.wiki lexicon has no entry for: declined
- *  pronouns, the reflexive particle, a few prepositions, conjunctions and
- *  adverbs. Keyed by the lowercase form as written; each is [lemma, gloss].
- *  They are read as known at every level: a learner meets "sa" and "jeho"
- *  in the first week, and a text is not harder for using them. */
 export const GRAMMAR_WORDS: Readonly<Record<string, readonly [string, string]>> = {
 	ono: ["ono", "it"],
 	ony: ["ony", "they (things, women)"],
@@ -1030,15 +906,11 @@ export const GRAMMAR_WORDS: Readonly<Record<string, readonly [string, string]>> 
 	horami: ["hora", "through/with the mountains"],
 };
 
-/** The grammar word a form is, if the table has it. */
 export function grammarWord(form: string): { lemma: string; gloss: string } | undefined {
 	const hit = GRAMMAR_WORDS[form.toLocaleLowerCase()];
 	return hit ? { lemma: hit[0], gloss: hit[1] } : undefined;
 }
 
-/** Share of word tokens the learner can read: known words, plus the
- *  words the episode introduces on purpose (glossed, repeated, queued —
- *  the i+1). What is left are stray unknowns, the ones the floor limits. */
 export function knownCoverage(
 	sentences: readonly { tokens: readonly StoryToken[] }[],
 	introduced: readonly StoryWord[] = [],
@@ -1055,9 +927,6 @@ export function knownCoverage(
 	);
 }
 
-// ─── The model's answer ─────────────────────────────────────────────────────
-
-/** The JSON the generator asks the model for. */
 export interface StoryDraft {
 	title: string;
 	topic: string;
@@ -1069,10 +938,6 @@ export interface StoryDraft {
 	recap: string;
 }
 
-/** The usable questions in a model's list: a question with two to four
- *  options and a valid answer index (a number, or the right option's text);
- *  a known `kind` is kept. Anything else is dropped, never fatal. Shared
- *  by the Read task's draft and the Watch task's questions. */
 export function questionsFrom(raw: unknown): StoryQuestion[] {
 	const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 	if (!Array.isArray(raw)) return [];
@@ -1096,9 +961,6 @@ export function questionsFrom(raw: unknown): StoryQuestion[] {
 		.filter((q): q is StoryQuestion => q !== null);
 }
 
-/** Pull the draft out of the model's text: the first {...} block, fences
- *  and prose around it ignored. Throws on anything that is not a usable
- *  story, so the caller can redo the draft. */
 export function parseStoryDraft(text: string): StoryDraft {
 	const start = text.indexOf("{");
 	const end = text.lastIndexOf("}");
@@ -1168,8 +1030,6 @@ export function parseStoryDraft(text: string): StoryDraft {
 	};
 }
 
-// ─── Grading the check ──────────────────────────────────────────────────────
-
 export function gradeAnswers(
 	questions: readonly StoryQuestion[],
 	answers: readonly number[],
@@ -1181,7 +1041,6 @@ export function gradeAnswers(
 	return { correct, total: questions.length };
 }
 
-/** "ep-003-robo-na-trhu" */
 export function storyId(episode: number, title: string): string {
 	const slug = title
 		.normalize("NFD")

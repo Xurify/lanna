@@ -126,8 +126,6 @@ export function keepChapterStory(id: string, now = new Date()): Promise<StoryRec
 	return job;
 }
 
-/** Every story shipped for the active language, kept in the library, so a
- *  new install opens Read with them on the shelf instead of an empty page. */
 export async function keepChapterStories(now = new Date()): Promise<void> {
 	for (const { id } of chapterStoriesFor(activeProfile())) await keepChapterStory(id, now);
 }

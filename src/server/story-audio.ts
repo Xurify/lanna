@@ -1,12 +1,3 @@
-/**
- * ElevenLabs audio for every story on the shelf, made ahead of time. The
- * reader asks /api/tts for each sentence with the voice `storySpeech`
- * picks; this makes the same clips in one go, so a story plays at once and
- * never falls back to Edge. The plan counts the characters first, so the
- * cost is known before anything is spent; one batch runs at a time and
- * reports its progress (GET /api/read/audio, `npm run audio:stories`).
- */
-
 import { emit } from "../core/events.ts";
 import { processWide } from "../core/process-wide.ts";
 import { languageByCode } from "../core/language.ts";
@@ -27,10 +18,6 @@ import {
 	ttsVoice,
 } from "./tts.ts";
 
-/** A kept story whose cast speaks in voices the ElevenLabs account no
- *  longer lists (the retired premade set) gets voices it does list; a cast
- *  member whose voice still works keeps it, so their clips stay. Returns
- *  how many stories changed. Does nothing when the voice list cannot be read. */
 export async function revoiceStories(): Promise<number> {
 	const available = await availableVoiceIds();
 	if (!available) return 0;
@@ -53,7 +40,6 @@ export async function revoiceStories(): Promise<number> {
 
 interface StoryAudioPlan extends RegenPlan {
 	stories: number;
-	/** Stories whose every sentence already has an ElevenLabs clip. */
 	storiesReady: number;
 }
 
@@ -211,8 +197,6 @@ export async function storyAudioStatusAsync(): Promise<StoryAudioStatus> {
 
 export class StoryAudioError extends Error {}
 
-/** Start making every missing clip in the background; the returned promise
- *  settles when the batch is done (the script waits on it, the route does not). */
 export function startStoryAudio(
 	opts: { maxChars?: number; concurrency?: number; onClip?: (item: RegenItem, ok: boolean) => void } = {},
 ): Promise<StoryAudioJob> {

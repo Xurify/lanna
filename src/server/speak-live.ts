@@ -1,15 +1,5 @@
-/**
- * Live speaking (2026-11-17) — behind /speak/live and /api/speak/live.
- * A full-duplex call with the tutor on one of two engines, both with the
- * learner's own key. Phonic-1: POST /v1/auth/session_token with a bearer key
- * returns { session_token, expires_at }, and the browser opens
- * wss://api.phonic.ai/v1/sts/ws?session_token=… (docs.phonic.ai). OpenAI:
- * POST /v1/realtime/client_secrets returns an ek_ client secret the browser
- * posts its SDP offer with to /v1/realtime/calls (GA Realtime API). The key
- * never reaches the browser, the prompt and the tools are built here, and the
- * talk's transcript and timing are read back at the end
- * (src/server/speaking-analysis.ts).
- */
+// Phonic: POST /v1/auth/session_token with a bearer key returns session_token and expires_at (docs.phonic.ai).
+// OpenAI: POST /v1/realtime/client_secrets returns an ek_ client secret for the GA Realtime API.
 
 import { briefParts, SPEAK_SCENES, type SpeakScene } from "../core/speak.ts";
 import { islandReadiness, type Island } from "../core/islands.ts";
@@ -86,8 +76,6 @@ export function livePage(now = new Date()): LivePageData {
 	};
 }
 
-// ─── The prompt ─────────────────────────────────────────────────────────────
-
 function liveSystem(): string {
 	const lang = activeLanguage();
 	return `You are a ${lang.english} conversation partner on a live voice call with one learner. You hear them speak and they hear you. This is a real conversation, not a lesson: you are the other person in the situation, and you keep it going.
@@ -127,8 +115,6 @@ function sceneBrief(scene: SpeakScene): string {
 	const { role, situation } = briefParts(scene.brief);
 	return `The scene: you are ${role}${situation ? `; ${situation}` : ""}.\nThe learner's task: ${scene.task}\n\nOpen the scene in character with one short line, then let them answer.`;
 }
-
-// ─── The call ───────────────────────────────────────────────────────────────
 
 async function mintPhonic(): Promise<{ token: string; url: string }> {
 	const key = keyValue("PHONIC_API_KEY");

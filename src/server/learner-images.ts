@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { PATHS } from "../../config.ts";
 
-/** Next buffers at most this much of a request (next.config.ts proxyClientMaxBodySize). */
+// Next.js buffers a proxied request body only up to its proxyClientMaxBodySize limit.
 export const LEARNER_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
 interface SavedLearnerImage {

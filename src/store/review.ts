@@ -128,9 +128,7 @@ function scanLogSummary(
 				if (entry.knownRemoved) {
 					knownRemovals.set(entry.knownRemoved.slug, { ...entry.knownRemoved, at: entry.reviewedAt });
 				}
-			} catch {
-				// Ignore malformed JSONL lines to match readLog semantics.
-			}
+			} catch {}
 		}
 		searchFrom = lineEnd + 1;
 	}
@@ -154,9 +152,7 @@ function scanLogSummary(
 				break;
 			}
 			recentReversed.push(entry);
-		} catch {
-			// Ignore malformed JSONL lines to match readLog semantics.
-		}
+		} catch {}
 	}
 
 	recentReversed.reverse();

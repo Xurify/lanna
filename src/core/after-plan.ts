@@ -1,16 +1,3 @@
-/**
- * What Today offers once the day's plan is done (2026-11-07).
- *
- * The plan holds about 35 to 45 minutes, but a goal can be up to 600. The
- * time beyond the plan used to go to "One more lesson", which is
- * deliberate study, already the strand furthest over Nation's quarter
- * (decision P2). Input is the strand that scales with time: it stays
- * easy at the word level, costs no model call once a video is prepared,
- * and is what the milestones page's speed gap needs. So the step after the
- * plan is a video that waits, else ten more Listen sentences, and the
- * lesson stays one tap away as the second choice.
- */
-
 interface AfterPlanVideo {
 	id: string;
 	title: string;
@@ -26,9 +13,7 @@ export interface AfterPlanStep {
 }
 
 export interface AfterPlan {
-	/** The one step Today draws, and the one Enter starts. */
 	step: AfterPlanStep;
-	/** With no video waiting: the page that finds one at the learner's level. */
 	find: string | null;
 }
 

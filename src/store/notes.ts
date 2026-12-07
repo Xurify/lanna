@@ -1,11 +1,3 @@
-/**
- * Notes (2026-11-17): the active profile's data/profiles/<language>/notes.json,
- * one entry per note (src/core/notes.ts); notes-trash.jsonl, every note as it
- * was when it was deleted; link-previews.json, the card shown for each link
- * ever added or mentioned, by its address; and notes-images/, the pictures and icons of the
- * pages a note links to, named by a hash of their bytes.
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";

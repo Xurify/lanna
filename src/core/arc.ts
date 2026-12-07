@@ -1,22 +1,12 @@
-/**
- * The chapter arc (2026-10-30): the seven steps every chapter
- * goes through, in the same order. Phase 1 says which units already provide
- * each step, computed from the map (allChapters() and curriculumUnits()), so no unit
- * list is copied here. A step with no unit is "not yet". Tutor units stay
- * outside the seven steps. Pure and browser-safe.
- */
-
 import { allChapters, curriculumUnit } from "./curriculum.ts";
 import type { Strand } from "./strands.ts";
 
 type ArcStepId = "story" | "words" | "forms" | "pairs" | "scene" | "sound" | "exam";
 
-/** "all": the exam draws on every strand. */
 type ArcStrand = Strand | "all";
 
 interface ArcStep {
 	id: ArcStepId;
-	/** The Slovak name the step is known by (Príbeh, Slová…). */
 	slovak: string;
 	english: string;
 	strand: ArcStrand;
@@ -34,14 +24,9 @@ const ARC_STEPS: ArcStep[] = [
 
 interface ChapterArcStep {
 	step: ArcStep;
-	/** The units that provide the step, in chapter order; empty while "not yet". */
 	units: string[];
 }
 
-/** A chapter's seven steps. Words: its word units. Forms: its first grammar
- *  drill. Pairs: its Dvojičky units. Scene: its goal unit, whose scene it
- *  opens. Story: its chapter stories. Sound: its sound units. Exam has no unit yet. Undefined for an unknown
- *  chapter. */
 export function chapterArc(chapterId: string): ChapterArcStep[] | undefined {
 	const chapter = allChapters().find((c) => c.id === chapterId);
 	if (!chapter) return undefined;

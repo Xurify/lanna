@@ -1,7 +1,5 @@
 import { foldDiacritics, normalizeAnswer } from "./language.ts";
 
-/** The order of the six rows in the lexicon's `declension` lists, as the
- *  slovak.wiki export writes them (scripts/export-slovakwiki-lexicon.mjs). */
 export const DECLENSION_CASES = ["nominative", "genitive", "dative", "accusative", "locative", "instrumental"] as const;
 
 export type CaseName = (typeof DECLENSION_CASES)[number];

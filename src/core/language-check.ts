@@ -9,7 +9,6 @@ import {
 	type SlovakLookup,
 } from "./slovak-check.ts";
 
-/** One certain-rule hit, whichever language's checker found it. */
 interface CheckIssue {
 	rule: string;
 	found: string;
@@ -29,7 +28,6 @@ export function hasChecker(language: string): language is CheckedLanguage {
 	return (CHECKED_LANGUAGES as readonly string[]).includes(language);
 }
 
-/** The deterministic checker for a course language, or null when it has none. */
 export function checkText(language: string, text: string, lookup?: SlovakLookup): TextCheck | null {
 	if (language === "slovak") return checkSlovak(text, lookup);
 	if (language === "russian") return checkRussian(text);
@@ -39,7 +37,6 @@ export function checkText(language: string, text: string, lookup?: SlovakLookup)
 
 export const checkNote: (check: TextCheck) => string | null = checkerNote;
 
-/** One line per issue, for places that show a single problem (drill vetting, reading audits). */
 export function issueLine(issue: CheckIssue): string {
 	return `${issue.found}${issue.fix ? ` → ${issue.fix}` : ""}: ${issue.why}`;
 }
@@ -50,12 +47,6 @@ const CONTRAST_MARK: Record<Exclude<CheckedLanguage, "slovak">, RegExp> = {
 };
 const LOCALE: Record<CheckedLanguage, string> = { slovak: "sk", russian: "ru", estonian: "et" };
 
-/**
- * The tutor's own reply, checked before it is committed: the Slovak rules
- * of `ownReplyNote` for any checked language. A hit the learner wrote is a
- * quote, and one set against its fix in a sentence that marks it wrong is a
- * contrast; neither is the tutor's slip.
- */
 export function ownReplyNoteFor(
 	language: string,
 	reply: string,

@@ -1,17 +1,13 @@
-/**
- * DeepL text translation, used by word lookup when DEEPL_API_KEY is set.
- * Returns null on any failure (no key, bad key 403, quota 456, timeout,
- * unsupported language) so the caller falls through to its next tier.
- */
+// DeepL answers 403 for a bad key and 456 when the quota is used up.
 
 import { keyValue } from "./keys.ts";
 
-/** DeepL routes Free keys (suffix ":fx") to a separate host; a Free key sent to the Pro host gets 403. */
+// DeepL routes Free keys (suffix ":fx") to a separate host; a Free key sent to the Pro host gets 403.
 export function deeplEndpoint(key: string): string {
 	return key.trim().endsWith(":fx") ? "https://api-free.deepl.com/v2/translate" : "https://api.deepl.com/v2/translate";
 }
 
-/** DeepL rejects plain "EN" as a target and wants a regional variant. */
+// DeepL rejects plain "EN" as a target and wants a regional variant.
 const DEEPL_TARGET = "EN-US";
 
 export async function deeplTranslate(text: string, sourceCode: string, timeoutMs = 2500): Promise<string | null> {

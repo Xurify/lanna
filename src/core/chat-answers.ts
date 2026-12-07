@@ -8,7 +8,6 @@ export interface ChatAnswer {
 	expected: string;
 	focus: string;
 	hinted: boolean;
-	/** The course unit the question tested, when it tested one (a UnitId). */
 	unit?: string;
 }
 
@@ -33,8 +32,6 @@ export function closesChatReply(content: readonly ReplyBlock[]): boolean {
 	);
 }
 
-/** Whether the reply since the learner's last message has any text yet: a pose
- *  or grade on its own would leave the learner looking at an empty reply. */
 export function turnHasReplyText(messages: ReadonlyArray<{ role: string; content?: unknown }>): boolean {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const message = messages[i]!;

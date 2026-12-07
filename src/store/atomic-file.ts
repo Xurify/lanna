@@ -43,7 +43,6 @@ export function retryWhileBusy<T>(operation: () => T): T {
 	}
 }
 
-/** Unique per write, also across worker threads, which share one process.pid. */
 function tempPathFor(file: string): string {
 	state.tempCounter += 1;
 	return `${file}.${process.pid}.${state.tempCounter}.${randomBytes(4).toString("hex")}.tmp`;
@@ -57,8 +56,6 @@ interface AtomicWriteOptions {
 	mode?: number;
 }
 
-/** Write a whole file so a reader sees the old bytes or the new ones, never a torn mix, and a crash
- *  or a laptop sleep mid-write leaves the old file in place. Returns the stat of what was written. */
 export function writeFileAtomic(
 	file: string,
 	data: string | Uint8Array,
@@ -85,7 +82,6 @@ export function writeFileAtomic(
 	}
 }
 
-/** Like writeFileAtomic, but fails with EEXIST instead of replacing a file that is already there. */
 export function writeFileAtomicNew(file: string, data: string | Uint8Array): void {
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	const temp = tempPathFor(file);
@@ -113,8 +109,6 @@ export function writeFileAtomicNew(file: string, data: string | Uint8Array): voi
 
 const NEWLINE = 0x0a;
 
-/** Append whole lines to a JSONL file. A line torn by an earlier crash is closed with a newline first,
- *  so it stays one broken line instead of swallowing the line appended after it. */
 export function appendJsonlText(file: string, lines: string): { before: number; written: Buffer } {
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	const descriptor = retryWhileBusy(() => fs.openSync(file, "a+"));
@@ -141,10 +135,7 @@ function stripBom(text: string): string {
 
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
 
-/** Read a file as text, or null when it is not there. Any other failure after the busy retries throws:
- *  answering "empty" for a file that is only locked would let the next write replace the learner's history.
- *  Bytes that are not UTF-8 read as U+FFFD, and the next write would make that loss permanent, so the
- *  original bytes are kept as a `.corrupt.<time>` copy first. */
+// Node reads bytes that are not valid UTF-8 as U+FFFD replacement characters.
 export function readTextIfPresent(file: string): string | null {
 	let bytes: Buffer;
 	try {
@@ -161,7 +152,6 @@ export function readTextIfPresent(file: string): string | null {
 	}
 }
 
-/** Keep a copy of a file that no longer parses, once per version, before anything can write over it. */
 export function preserveCorrupt(file: string): string | null {
 	let stat: fs.BigIntStats;
 	let bytes: Buffer;
@@ -183,9 +173,7 @@ export function preserveCorrupt(file: string): string | null {
 			const existing = path.join(directory, name);
 			if (fs.readFileSync(existing).equals(bytes)) return existing;
 		}
-	} catch {
-		// An unreadable folder only means no earlier copy can be reused.
-	}
+	} catch {}
 	const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 	for (let attempt = 0; attempt < 100; attempt++) {
 		const target = path.join(directory, `${prefix}${stamp}${attempt ? `-${attempt}` : ""}`);
@@ -200,8 +188,6 @@ export function preserveCorrupt(file: string): string | null {
 	return null;
 }
 
-/** A JSON file's parsed value, the fallback when it is missing, and the fallback plus a kept
- *  `.corrupt.<time>` copy when it does not parse. */
 export function readJsonFile<T>(file: string, parse: (value: unknown) => T, fallback: () => T): T {
 	const text = readTextIfPresent(file);
 	if (text === null) return fallback();
@@ -213,7 +199,6 @@ export function readJsonFile<T>(file: string, parse: (value: unknown) => T, fall
 	}
 }
 
-/** The parsed lines of a JSONL file; broken lines (a crash mid-append) are skipped. */
 export function readJsonlFile<T>(file: string): T[] {
 	const text = readTextIfPresent(file);
 	if (text === null) return [];
@@ -223,9 +208,7 @@ export function readJsonlFile<T>(file: string): T[] {
 		if (!trimmed) continue;
 		try {
 			entries.push(JSON.parse(trimmed) as T);
-		} catch {
-			// A torn line from an interrupted append.
-		}
+		} catch {}
 	}
 	return entries;
 }

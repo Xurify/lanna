@@ -1,18 +1,7 @@
 "use strict";
 
-/*
- * Reminder alerts → the OS notification (desktop). Raised in the main process
- * because the renderer's own Notification API is unusable in this shell: the
- * permission check grants "notifications", but Chromium still reports
- * Notification.permission as "denied" and the constructor fires an error
- * instead of showing one (measured with Electron 45 on Windows). Electron's
- * main-process Notification does show.
- *
- * `trusted(event)` gates the channel: only the app's own window may raise one
- * (electron/main.cjs passes the same check the other lanna:* handlers use). A
- * click focuses the window and reports the id back, so the renderer opens the
- * reminder the notification was about.
- */
+// In a renderer, Chromium reports Notification.permission as denied even after the notifications grant.
+// Electron's main-process Notification shows the OS notification (measured with Electron 45 on Windows).
 function registerNotificationsIPC(ipcMain, { trusted, BrowserWindow, Notification, icon }) {
 	ipcMain.handle("lanna:notify", (event, payload) => {
 		if (!trusted(event)) throw new Error("Untrusted desktop request.");

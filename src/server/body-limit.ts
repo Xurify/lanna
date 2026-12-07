@@ -1,4 +1,3 @@
-/** The most a request body may hold, by what the route takes. */
 export const BODY_LIMITS = {
 	json: 256 * 1024,
 	prompt: 512 * 1024,
@@ -17,11 +16,6 @@ export function tooLargeResponse(maxBytes: number): Response {
 	);
 }
 
-/**
- * A 413 when the request announces a body over `maxBytes`, else null. This
- * reads only the Content-Length header, so a chunked body that announces no
- * length passes it: `readBoundedBody` is the check that counts the bytes.
- */
 export function bodyTooLarge(request: Request, maxBytes: number): Response | null {
 	const announced = request.headers.get("content-length");
 	if (announced === null) return null;
@@ -30,10 +24,6 @@ export function bodyTooLarge(request: Request, maxBytes: number): Response | nul
 	return tooLargeResponse(maxBytes);
 }
 
-/**
- * The request body, read chunk by chunk and abandoned as soon as it passes
- * `maxBytes`: "too-large" then, whatever Content-Length said or left out.
- */
 export async function readBoundedBody(request: Request, maxBytes: number): Promise<Uint8Array | "too-large"> {
 	if (bodyTooLarge(request, maxBytes)) return "too-large";
 	if (!request.body) return new Uint8Array(0);
