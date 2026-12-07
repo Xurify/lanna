@@ -15,6 +15,7 @@
  */
 
 import { shuffle } from "./lesson.ts";
+import { meaningKey } from "./meaning-key.ts";
 
 /** Jaccard overlap below which a neighbor is just another sentence. */
 export const MIN_CLOSE = 0.3;
@@ -90,7 +91,9 @@ interface OptionChoice {
  * The right meaning plus `count - 1` wrong ones. Cached near-misses first,
  * then close neighbors (a random few of the closest, so a repeat differs),
  * then the length-matched pool to fill. `close` tells the caller whether a
- * model near-miss is still worth asking for.
+ * model near-miss is still worth asking for. `sameAs` holds the sentence's
+ * other translations in the dictionary: each is right too, so none is
+ * offered as a wrong one.
  */
 export function chooseOptions(
 	own: string,
@@ -99,9 +102,10 @@ export function chooseOptions(
 	fallback: readonly string[],
 	rand: () => number,
 	count = 3,
+	sameAs: readonly string[] = [],
 ): OptionChoice {
-	const key = (s: string) => s.trim().toLowerCase();
-	const seen = new Set([key(own)]);
+	const key = meaningKey;
+	const seen = new Set([key(own), ...sameAs.map(key)]);
 	const picked: string[] = [];
 	const take = (list: readonly string[]) => {
 		for (const s of list) {

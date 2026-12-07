@@ -12,6 +12,7 @@
 
 export type LanguageId = string;
 
+import { isOtherMarkForm } from "./mark-forms.ts";
 import { isVariantMatch, knownVariants } from "./variants.ts";
 export { isVariantMatch, knownVariants };
 
@@ -310,15 +311,50 @@ export function foldDiacritics(text: string): string {
 		.normalize("NFC");
 }
 
+/** Letters a Latin keyboard types in place of the Cyrillic ones they look
+ *  like; only swapped inside a word that already has Cyrillic in it. */
+const LATIN_LOOKALIKES: Readonly<Record<string, string>> = {
+	a: "а",
+	c: "с",
+	e: "е",
+	o: "о",
+	p: "р",
+	x: "х",
+	y: "у",
+	k: "к",
+};
+
+const isRussian = (tag: string) => tag === "ru" || tag.startsWith("ru-");
+const writesApostropheForCaron = (tag: string) => /^(sk|cs)\b/.test(tag);
+
 /** Lowercase, trim, collapse whitespace, drop sentence punctuation at the
- *  ends — what an answer box should not be graded on. */
+ *  ends and before a space (a cloze with two gaps arrives as "zase, prší"),
+ *  drop characters a paste brings along unseen (zero-width space U+200B,
+ *  word joiner U+2060, byte-order mark U+FEFF, soft hyphen U+00AD), and the
+ *  stress marks (U+0301, U+0300) a Russian dictionary prints over a vowel.
+ *  In Russian, ё is written as е in most print, so the two are one letter
+ *  here. What an answer box should not be graded on. */
 export function normalizeAnswer(text: string, tag = "sk-SK"): string {
-	return text
+	const s = text
 		.normalize("NFC")
+		.replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, "")
+		.replace(/[\u0300\u0301]/g, "")
 		.toLocaleLowerCase(tag)
 		.replace(/\s+/g, " ")
 		.trim()
-		.replace(/^[\s"'„“”«»(¿¡]+|[\s"'„“”«».,!?;:)…]+$/gu, "");
+		.replace(/^[\s"'‘’‚„“”«»‹›(¿¡]+|[\s"'‘’‚„“”«»‹›.,!?;:)…]+$/gu, "")
+		.replace(/[.,!?;:…]+(?= )/gu, "")
+		.replace(/\S*\p{Script=Cyrillic}\S*/gu, (word) => word.replace(/[aceopxyk]/g, (ch) => LATIN_LOOKALIKES[ch]!));
+	return isRussian(tag) ? s.replace(/ё/g, "е") : s;
+}
+
+/** The letters of an answer without its marks, for the "accents" verdict.
+ *  Russian has no marks left once normalized: й is its own letter (мой is
+ *  not мои). Slovak and Czech keyboards without a caron are typed d' t' l' n'. */
+function answerFold(normalized: string, tag: string): string {
+	if (isRussian(tag)) return normalized;
+	const plain = writesApostropheForCaron(tag) ? normalized.replace(/([dtln])['’]/g, "$1") : normalized;
+	return foldDiacritics(plain);
 }
 
 /**
@@ -342,21 +378,17 @@ export function compareAnswer(
 	tag = "sk-SK",
 	alternatives: readonly string[] = [],
 ): AnswerVerdict {
-	const e = normalizeAnswer(expected, tag);
 	const g = normalizeAnswer(given, tag);
 	if (!g) return "wrong";
-	if (e === g) return "exact";
-	if (foldDiacritics(e) === foldDiacritics(g)) return "accents";
-
-	const allAlts = [...alternatives, ...knownVariants(expected, tag)];
-	for (const alt of allAlts) {
-		const a = normalizeAnswer(alt, tag);
-		if (!a) continue;
-		if (a === g) return "exact";
-		if (foldDiacritics(a) === foldDiacritics(g)) return "accents";
-	}
-
-	return "wrong";
+	const accepted = [expected, ...alternatives, ...knownVariants(expected, tag)]
+		.map((a) => normalizeAnswer(a, tag))
+		.filter(Boolean);
+	if (accepted.includes(g)) return "exact";
+	const folded = answerFold(g, tag);
+	// The marks are a slip only when they do not spell another form of the
+	// same word: mestá typed as mesta is the genitive, not the plural.
+	const slip = accepted.some((a) => answerFold(a, tag) === folded && !isOtherMarkForm(a, g, tag));
+	return slip ? "accents" : "wrong";
 }
 
 /** The positions (in the expected string) whose letter the learner got
