@@ -91,6 +91,7 @@ export * from "./pairs.ts";
 export * from "./sounds.ts";
 export * from "./curriculum.ts";
 export * from "./chapter-stories.ts";
+export * from "./clip-trim.ts";
 export * from "./color-words.ts";
 export * from "./word-pictures.ts";
 export * from "./word-card.ts";
