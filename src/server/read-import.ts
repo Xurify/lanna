@@ -14,14 +14,8 @@ import {
 } from "../core/reading.ts";
 import { readingSourceStore, type ReadingSource } from "../store/reading-sources.ts";
 import { storyStore } from "../store/stories.ts";
-import {
-	kickSourceParts,
-	knownWords,
-	sourcePart,
-	storyEngine,
-	writeFirstParts,
-	type GenerateOptions,
-} from "./reading.ts";
+import { kickSourceParts, knownWords, sourcePart, writeFirstParts, type GenerateOptions } from "./reading.ts";
+import { hasStoryModel } from "./story-engine.ts";
 
 export class ReadImportError extends Error {
 	constructor(message: string) {
@@ -245,7 +239,7 @@ export async function importReading(
 	input: AddSourceInput,
 	opts: GenerateOptions & { fetchPage?: FetchPage } = {},
 ): Promise<{ source: ReadingSource; story: StoryRecord }> {
-	if (!opts.engine && !storyEngine()) throw new Error("No model is configured. Pick one in Settings → AI models.");
+	if (!opts.engine && !hasStoryModel()) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const { fetchPage, ...generate } = opts;
 	const source = await addSource(input, { now: opts.now, fetchPage });
 	const part = firstUnreadPart(source);
@@ -267,7 +261,7 @@ export async function importLinks(
 	difficulty: ReadingDifficulty = "level",
 	opts: GenerateOptions & { fetchPage?: FetchPage } = {},
 ): Promise<LinksImport> {
-	if (!opts.engine && !storyEngine()) throw new Error("No model is configured. Pick one in Settings → AI models.");
+	if (!opts.engine && !hasStoryModel()) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const { fetchPage, ...generate } = opts;
 	const links = [...new Set(urls.map((url) => url.trim()).filter(Boolean))].slice(0, MAX_LINKS_PER_ADD);
 	const added: string[] = [];

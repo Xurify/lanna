@@ -9,8 +9,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { PATHS } from "../../config.ts";
+import { activeProfile, PATHS } from "../../config.ts";
 import { loadLexicon, lookupWord, type Lexicon } from "../agent/lexicon.ts";
+import { processWide } from "../core/process-wide.ts";
 import { foldDiacritics, referenceLink, type LanguageInfo } from "../core/language.ts";
 import { activeLanguage } from "./active-language.ts";
 import { deeplTranslate } from "./deepl.ts";
@@ -32,7 +33,7 @@ import {
 } from "../core/saved-phrases.ts";
 import { slovakFormCells } from "../core/slovak-form-note.ts";
 import { compareMatches, matchWord, type WordSearchMatch } from "../core/word-search.ts";
-import { entryLemma, exampleText, type LexiconEntry, type ReviewCard } from "../core/review.ts";
+import { entryLemma, exampleText, type LexiconEntry } from "../core/review.ts";
 
 function activeLang(): LanguageInfo {
 	return activeLanguage();
@@ -911,21 +912,46 @@ interface WordBankResult {
 
 const RANK = { start: 1, contains: 2, form: 3, meaning: 4, example: 5 } as const;
 
-export function getWordBank(query: WordBankQuery = {}, now = new Date()): WordBankResult {
-	const lexicon = loadLexicon();
-	const cards = reviewStore.readCards();
-	const favoritesSet = new Set(savedPhraseStore.readFavorites());
-	const savedPhrases = savedPhraseStore.readPhrases();
-	const knownSet = knownWordStore.slugs();
+interface DefaultWordBankCacheEntry {
+	stamp: string;
+	validUntilMs: number;
+	items: WordBankItem[];
+	summary: WordBankSummary;
+}
 
-	// Map cards by lemma/slug for instant lookup
-	const cardBySlug = new Map<string, ReviewCard>();
-	for (const card of Object.values(cards)) {
-		if (!cardBySlug.has(card.slug)) {
-			cardBySlug.set(card.slug, card);
+const defaultWordBankCache = processWide("server.wordBank.default", () => new Map<string, DefaultWordBankCacheEntry>());
+
+export function getWordBank(query: WordBankQuery = {}, now = new Date()): WordBankResult {
+	const profile = activeProfile();
+	const lexicon = loadLexicon();
+	const cardsSnapshot = reviewStore.readCardsSnapshot();
+	const favoritesSnapshot = savedPhraseStore.readFavoritesSnapshot();
+	const phrasesSnapshot = savedPhraseStore.readPhrasesSnapshot();
+	const knownSnapshot = knownWordStore.readSnapshot();
+
+	const searchText = query.search?.trim();
+	const posFilter = query.pos?.trim().toLowerCase();
+	const isUnfiltered = !searchText && (!posFilter || posFilter === "all") && (!query.status || query.status === "all");
+	const offset = query.offset ?? 0;
+	const limit = query.limit ?? 50;
+	const nowMs = now.getTime();
+	const stamp = `${cardsSnapshot.generation}:${favoritesSnapshot.generation}:${phrasesSnapshot.generation}:${knownSnapshot.generation}`;
+
+	if (isUnfiltered) {
+		const cached = defaultWordBankCache.get(profile);
+		if (cached && cached.stamp === stamp && nowMs < cached.validUntilMs) {
+			return {
+				items: cached.items.slice(offset, offset + limit),
+				total: cached.items.length,
+				summary: cached.summary,
+			};
 		}
 	}
 
+	const favoritesSet = favoritesSnapshot.set;
+	const savedPhrases = phrasesSnapshot.phrases;
+	const knownSet = knownSnapshot.slugSet;
+	const bySlug = cardsSnapshot.bySlug;
 	const entries = lexicon?.entries ?? [];
 	const items: WordBankItem[] = [];
 
@@ -935,12 +961,10 @@ export function getWordBank(query: WordBankQuery = {}, now = new Date()): WordBa
 	let wordsKnown = 0;
 	let totalRetentionSum = 0;
 	let cardsReviewedCount = 0;
-
-	const searchText = query.search?.trim();
-	const posFilter = query.pos?.trim().toLowerCase();
+	let nextDueBoundaryMs = nowMs + 60_000;
 
 	for (const entry of entries) {
-		const card = cardBySlug.get(entry.slug);
+		const card = bySlug.get(entry.slug)?.[0];
 		const favorite = favoritesSet.has(entry.slug);
 		const known = knownSet.has(entry.slug);
 		const inDeck = !!card;
@@ -951,6 +975,7 @@ export function getWordBank(query: WordBankQuery = {}, now = new Date()): WordBa
 		let reps = 0;
 		let lapses = 0;
 		let due: string | undefined;
+		let dueMs = NaN;
 		let lastReviewed: string | undefined;
 
 		if (card) {
@@ -962,28 +987,29 @@ export function getWordBank(query: WordBankQuery = {}, now = new Date()): WordBa
 			retention = calculateRetention(card);
 			state = classifyWordState(card);
 
-			if (state === "mastered") wordsMastered++;
-			else if (state === "learning" && !known) wordsLearning++;
+			if (state === "mastered") wordsMastered += 1;
+			else if (state === "learning" && !known) wordsLearning += 1;
 
-			if (card.due && new Date(card.due).getTime() <= now.getTime()) {
-				wordsDue++;
+			if (card.due) {
+				dueMs = Date.parse(card.due);
+				if (dueMs <= nowMs) wordsDue += 1;
+				else if (dueMs < nextDueBoundaryMs) nextDueBoundaryMs = dueMs;
 			}
 
 			if (reps > 0) {
 				totalRetentionSum += retention;
-				cardsReviewedCount++;
+				cardsReviewedCount += 1;
 			}
 		}
 
-		// Apply filters
-		if (known || state === "mastered") wordsKnown++;
+		if (known || state === "mastered") wordsKnown += 1;
 		if (query.status === "favorite" && !favorite) continue;
 		if (query.status === "known" && !known && state !== "mastered") continue;
 		if (query.status === "mastered" && state !== "mastered") continue;
 		if (query.status === "learning" && (state !== "learning" || known)) continue;
 		if (query.status === "new" && state !== "new") continue;
 		if (query.status === "unseen" && state !== "unseen") continue;
-		if (query.status === "due" && (!due || new Date(due).getTime() > now.getTime())) continue;
+		if (query.status === "due" && (!due || dueMs > nowMs)) continue;
 
 		if (posFilter && posFilter !== "all") {
 			const entryPos = (entry.pos ?? entry.cat ?? "").toLowerCase();
@@ -996,12 +1022,14 @@ export function getWordBank(query: WordBankQuery = {}, now = new Date()): WordBa
 				lemma: entryLemma(entry),
 				gloss: entry.en,
 				forms: entry.forms,
-				examples: (entry.examples ?? []).filter((e) => !e.rejected).map((e) => ({ sk: exampleText(e), en: e.en })),
+				examples: (entry.examples ?? [])
+					.filter((example) => !example.rejected)
+					.map((example) => ({ sk: exampleText(example), en: example.en })),
 			});
 			if (!match) continue;
 		}
 
-		const firstExample = entry.examples?.find((e) => !e.rejected);
+		const firstExample = entry.examples?.find((example) => !example.rejected);
 		const example = firstExample ? { sk: exampleText(firstExample), en: firstExample.en } : undefined;
 
 		items.push({
@@ -1027,26 +1055,19 @@ export function getWordBank(query: WordBankQuery = {}, now = new Date()): WordBa
 		});
 	}
 
-	// Sort logic:
-	// 1. Favorites and cards in deck come first if no explicit query
-	// 2. Otherwise sort by frequency rank (lower rank = commoner)
-	items.sort((a, b) => {
-		// A search is ranked by how well it matched, then by frequency; with no search, your own words first.
-		if (a.match && b.match)
+	items.sort((left, right) => {
+		if (left.match && right.match) {
 			return compareMatches(
-				{ match: { ...a.match, rank: RANK[a.match.kind] }, rank: a.rank },
-				{ match: { ...b.match, rank: RANK[b.match.kind] }, rank: b.rank },
+				{ match: { ...left.match, rank: RANK[left.match.kind] }, rank: left.rank },
+				{ match: { ...right.match, rank: RANK[right.match.kind] }, rank: right.rank },
 			);
-		if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
-		if (a.inDeck !== b.inDeck) return a.inDeck ? -1 : 1;
-		const rankA = a.rank ?? 99999;
-		const rankB = b.rank ?? 99999;
-		return rankA - rankB;
+		}
+		if (left.favorite !== right.favorite) return left.favorite ? -1 : 1;
+		if (left.inDeck !== right.inDeck) return left.inDeck ? -1 : 1;
+		const rankLeft = left.rank ?? 99999;
+		const rankRight = right.rank ?? 99999;
+		return rankLeft - rankRight;
 	});
-
-	const offset = query.offset ?? 0;
-	const limit = query.limit ?? 50;
-	const paginated = items.slice(offset, offset + limit);
 
 	const summary: WordBankSummary = {
 		totalWords: entries.length,
@@ -1059,8 +1080,12 @@ export function getWordBank(query: WordBankQuery = {}, now = new Date()): WordBa
 		averageRetention: cardsReviewedCount > 0 ? Math.round(totalRetentionSum / cardsReviewedCount) : 0,
 	};
 
+	if (isUnfiltered) {
+		defaultWordBankCache.set(profile, { stamp, validUntilMs: nextDueBoundaryMs, items, summary });
+	}
+
 	return {
-		items: paginated,
+		items: items.slice(offset, offset + limit),
 		total: items.length,
 		summary,
 	};

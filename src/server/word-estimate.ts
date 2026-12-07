@@ -1,4 +1,6 @@
-import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import { activeProfile } from "../../config.ts";
+import { fastLower, loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import { processWide } from "../core/process-wide.ts";
 import type { PiEngine } from "../agent/models.ts";
 import { curriculumState, type Cefr } from "../core/curriculum.ts";
 import { retrievability } from "../core/fsrs.ts";
@@ -56,36 +58,68 @@ interface Gathered {
 const daysBetween = (from: string | undefined, now: Date) =>
 	from ? Math.max(0, (now.getTime() - Date.parse(from)) / DAY_MS) : 0;
 
+const checkableCache = processWide(
+	"server.wordEstimate.checkable",
+	() => new WeakMap<Lexicon, Map<string, Set<string>>>(),
+);
+const estimateReportCache = processWide(
+	"server.wordEstimate.report",
+	() => new Map<string, { stamp: string; report: WordEstimateReport }>(),
+);
+
+function checkableSlugsFor(lexicon: Lexicon, tag: string): ReadonlySet<string> {
+	let byTag = checkableCache.get(lexicon);
+	if (!byTag) {
+		byTag = new Map();
+		checkableCache.set(lexicon, byTag);
+	}
+	let cached = byTag.get(tag);
+	if (!cached) {
+		cached = new Set<string>();
+		for (const entry of lexicon.entries) {
+			if (isCheckable(entry, tag)) cached.add(entry.slug);
+		}
+		byTag.set(tag, cached);
+	}
+	return cached;
+}
+
 function gather(now: Date): Gathered | null {
 	const lexicon = loadLexicon();
 	if (!lexicon) return null;
 	const uses = usesInTheDictionarySentences(lexicon);
-	const ranked = frequencyOrder(lexicon).map((slug, i) => ({ slug, rank: i + 1, uses: uses.get(slug) ?? 0 }));
-	const rankOf = new Map(ranked.map((w) => [w.slug, w.rank]));
+	const order = frequencyOrder(lexicon);
+	const ranked = order.map((slug, index) => ({ slug, rank: index + 1, uses: uses.get(slug) ?? 0 }));
+	const rankOf = new Map(ranked.map((word) => [word.slug, word.rank]));
 	const evidence = new Map<string, WordEvidence>();
 	const evidenceOf = (slug: string) => {
-		let e = evidence.get(slug);
-		if (!e) evidence.set(slug, (e = {}));
-		return e;
+		let entry = evidence.get(slug);
+		if (!entry) evidence.set(slug, (entry = {}));
+		return entry;
 	};
-	for (const card of Object.values(reviewStore.readCards())) {
+	for (const card of reviewStore.readCardsSnapshot().list) {
 		if (card.suspended || card.reps === 0 || !card.memory) continue;
 		const recall = retrievability(daysBetween(card.lastReview, now), card.memory.stability);
-		const e = evidenceOf(card.slug);
-		e.reviewRecall = Math.max(e.reviewRecall ?? 0, recall);
+		const entry = evidenceOf(card.slug);
+		entry.reviewRecall = Math.max(entry.reviewRecall ?? 0, recall);
 	}
-	for (const slug of knownWordStore.slugs()) evidenceOf(slug).marked = true;
+	for (const slug of knownWordStore.slugSet()) evidenceOf(slug).marked = true;
 	const answers: CheckAnswer[] = [];
-	for (const a of wordCheckStore.answers()) {
-		const rank = rankOf.get(a.slug);
-		if (rank === undefined || !a.verdict || a.verdict === "unchecked") continue;
-		const answer = { slug: a.slug, rank, known: a.verdict === "known", ageDays: daysBetween(a.at, now) };
+	for (const answerRecord of wordCheckStore.answersSnapshot().entries) {
+		const rank = rankOf.get(answerRecord.slug);
+		if (rank === undefined || !answerRecord.verdict || answerRecord.verdict === "unchecked") continue;
+		const answer = {
+			slug: answerRecord.slug,
+			rank,
+			known: answerRecord.verdict === "known",
+			ageDays: daysBetween(answerRecord.at, now),
+		};
 		answers.push(answer);
-		evidenceOf(a.slug).check = { known: answer.known, ageDays: answer.ageDays };
+		evidenceOf(answerRecord.slug).check = { known: answer.known, ageDays: answer.ageDays };
 	}
-	const p = progressStore.read();
-	const goal = p.goal ?? defaultGoal();
-	const state = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
+	const progress = progressStore.readSnapshot().record;
+	const goal = progress.goal ?? defaultGoal();
+	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
 	const priorSize = creditedWords(goal.vocabulary, state.level, state.levelProgress);
 	return {
 		lexicon,
@@ -101,35 +135,56 @@ function gather(now: Date): Gathered | null {
 function isCheckable(entry: LexiconEntry, tag: string): boolean {
 	const lemma = entryLemma(entry);
 	if (entry.cat === "Places" || lemma.length < 2 || meaningsInGloss(entry.en).length === 0) return false;
-	if (lemma.charAt(0) !== lemma.charAt(0).toLocaleLowerCase(tag)) return false;
+	if (lemma.charAt(0) !== fastLower(lemma.charAt(0), tag)) return false;
 	return !grammarWord(lemma) && !isGrim(lemma) && !isGrim(entry.en);
 }
 
-function untestedCheckableWords(g: Gathered, alsoSkip: ReadonlySet<string>): RankedWord[] {
+function untestedCheckableWords(gathered: Gathered, alsoSkip: ReadonlySet<string>): RankedWord[] {
 	const tag = activeLanguage().tag;
-	const inDeck = new Set(Object.values(reviewStore.readCards()).map((c) => c.slug));
-	const unplaced = wordsWithNoPlaceInTheFrequencyOrder(g.lexicon);
-	return g.ranked.filter(
-		(w) =>
-			!g.evidence.has(w.slug) &&
-			!inDeck.has(w.slug) &&
-			!alsoSkip.has(w.slug) &&
-			!unplaced.has(w.slug) &&
-			isCheckable(g.lexicon.bySlug.get(w.slug)!, tag),
+	const inDeck = reviewStore.readCardsSnapshot().bySlug;
+	const unplaced = wordsWithNoPlaceInTheFrequencyOrder(gathered.lexicon);
+	const checkable = checkableSlugsFor(gathered.lexicon, tag);
+	return gathered.ranked.filter(
+		(word) =>
+			!gathered.evidence.has(word.slug) &&
+			!inDeck.has(word.slug) &&
+			!alsoSkip.has(word.slug) &&
+			!unplaced.has(word.slug) &&
+			checkable.has(word.slug),
 	);
 }
 
-const rangeOf = (e: WordEstimate): EstimateRange => ({ total: e.total, low: e.low, high: e.high });
+const rangeOf = (estimate: WordEstimate): EstimateRange => ({
+	total: estimate.total,
+	low: estimate.low,
+	high: estimate.high,
+});
 
 export function wordEstimateReport(now = new Date()): WordEstimateReport {
-	const g = gather(now);
-	const sessions = wordCheckStore.sessions();
-	const history = Object.entries(wordCheckStore.history())
-		.sort(([a], [b]) => a.localeCompare(b))
+	const profile = activeProfile();
+	const day = dayKey(now);
+	const cacheKey = `${profile}|${day}`;
+	const stamp = [
+		reviewStore.readCardsSnapshot().generation,
+		knownWordStore.readSnapshot().generation,
+		progressStore.readSnapshot().generation,
+		wordCheckStore.answersSnapshot().generation,
+		wordCheckStore.sessionsSnapshot().generation,
+		wordCheckStore.historySnapshot().generation,
+	].join(":");
+	const cached = estimateReportCache.get(cacheKey);
+	if (cached && cached.stamp === stamp) {
+		return cached.report;
+	}
+
+	const gathered = gather(now);
+	const sessions = wordCheckStore.sessionsSnapshot().entries;
+	const history = Object.entries(wordCheckStore.historySnapshot().days)
+		.sort(([left], [right]) => left.localeCompare(right))
 		.slice(-HISTORY_DAYS_SHOWN)
-		.map(([day, d]) => ({ day, total: d.total }));
-	if (!g)
-		return {
+		.map(([dayValue, entry]) => ({ day: dayValue, total: entry.total }));
+	if (!gathered) {
+		const emptyReport: WordEstimateReport = {
 			estimate: null,
 			measured: false,
 			answersForASteadyEstimate: 0,
@@ -139,19 +194,24 @@ export function wordEstimateReport(now = new Date()): WordEstimateReport {
 			wordsLeftToCheck: 0,
 			checkLength: CHECK_LENGTH,
 		};
-	const estimate = estimateWords(g.ranked, g.evidence, g.curve);
+		estimateReportCache.set(cacheKey, { stamp, report: emptyReport });
+		return emptyReport;
+	}
+	const estimate = estimateWords(gathered.ranked, gathered.evidence, gathered.curve);
 	const lastCheckAt = sessions.at(-1)?.endedAt;
-	return {
+	const report: WordEstimateReport = {
 		estimate,
 		measured: estimate.answers >= ANSWERS_FOR_A_MEASURED_ESTIMATE,
-		answersForASteadyEstimate: answersForASteadyEstimate(g.ranked.length),
-		level: g.level,
+		answersForASteadyEstimate: answersForASteadyEstimate(gathered.ranked.length),
+		level: gathered.level,
 		checks: sessions.length,
 		...(lastCheckAt ? { lastCheckAt } : {}),
 		history,
-		wordsLeftToCheck: untestedCheckableWords(g, new Set()).length,
+		wordsLeftToCheck: untestedCheckableWords(gathered, new Set()).length,
 		checkLength: CHECK_LENGTH,
 	};
+	estimateReportCache.set(cacheKey, { stamp, report });
+	return report;
 }
 
 export function recordEstimateDay(now = new Date(), tz?: number): WordEstimateReport {

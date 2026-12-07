@@ -7,7 +7,7 @@
 
 import { activeProfile } from "../../config.ts";
 import { processWide } from "../core/process-wide.ts";
-import { loadLexicon } from "../agent/lexicon.ts";
+import { fastLower, loadLexicon } from "../agent/lexicon.ts";
 import { compareAnswer, foldDiacritics } from "../core/language.ts";
 import { activeLanguage } from "./active-language.ts";
 import { nextDue, previewIntervals, review, type Rating } from "../core/fsrs.ts";
@@ -58,6 +58,37 @@ const INFLECTING_CATEGORIES = new Set(["Nouns", "Verbs", "Adjectives"]);
 const tag = () => activeLanguage().tag;
 
 const orderedByProfile = processWide("review.ordered", () => new Map<string, LexiconEntry[]>());
+const orderedByCatByProfile = processWide("review.orderedByCat", () => new Map<string, Map<string, LexiconEntry[]>>());
+const dueMsCache = processWide("review.dueMs", () => new WeakMap<ReviewCard, number>());
+const stabilityCache = processWide(
+	"review.stabilityBySlug",
+	() => new Map<string, { generation: number; map: Map<string, number> }>(),
+);
+const reviewStatusCache = processWide(
+	"review.statusCache",
+	() =>
+		new Map<
+			string,
+			{
+				cardsGeneration: number;
+				logGeneration: number;
+				metaGeneration: number;
+				knownGeneration: number;
+				nextDueBoundaryMs: number;
+				status: ReviewStatus;
+			}
+		>(),
+);
+
+function dueMsOf(card: ReviewCard): number {
+	let parsed = dueMsCache.get(card);
+	if (parsed === undefined) {
+		parsed = Date.parse(card.due);
+		dueMsCache.set(card, parsed);
+	}
+	return parsed;
+}
+
 function orderedLexicon(): LexiconEntry[] {
 	const profile = activeProfile();
 	const hit = orderedByProfile.get(profile);
@@ -66,6 +97,21 @@ function orderedLexicon(): LexiconEntry[] {
 	const list = lexicon ? [...lexicon.entries].sort(lexiconOrder) : [];
 	orderedByProfile.set(profile, list);
 	return list;
+}
+
+function orderedCategoryPool(category: string | undefined): LexiconEntry[] {
+	const profile = activeProfile();
+	let byCategory = orderedByCatByProfile.get(profile);
+	if (!byCategory) {
+		byCategory = new Map();
+		for (const entry of orderedLexicon()) {
+			const bucket = byCategory.get(entry.cat);
+			if (bucket) bucket.push(entry);
+			else byCategory.set(entry.cat, [entry]);
+		}
+		orderedByCatByProfile.set(profile, byCategory);
+	}
+	return category ? (byCategory.get(category) ?? []) : [];
 }
 
 /** Parse the lexicon and sort the deck order now, so the first card does not pay for it. */
@@ -155,48 +201,52 @@ interface ReviewStatus {
 function distractors(card: ReviewCard): string[] {
 	const lexicon = loadLexicon();
 	const entry = lexicon?.bySlug.get(card.slug);
-	const pool = orderedLexicon().filter((e) => e.slug !== card.slug && e.cat === entry?.cat);
-	// Neighbors in frequency: plausible, not trivially wrong.
-	const at = Math.max(
-		0,
-		pool.findIndex((e) => (e.rank ?? 1e9) >= (entry?.rank ?? 0)),
-	);
-	const window = pool.slice(Math.max(0, at - 40), at + 40);
-	const seen = new Set([card.answer.toLocaleLowerCase(tag())]);
+	const langTag = tag();
+	const categoryPool = orderedCategoryPool(entry?.cat);
+	const targetRank = entry?.rank ?? 0;
+	let at = categoryPool.length;
+	for (let index = 0; index < categoryPool.length; index++) {
+		if ((categoryPool[index]!.rank ?? 1e9) >= targetRank) {
+			at = index;
+			break;
+		}
+	}
+	const window = categoryPool.slice(Math.max(0, at - 40), at + 41).filter((candidate) => candidate.slug !== card.slug);
+	const seen = new Set([fastLower(card.answer, langTag)]);
 	const picks: string[] = [];
-	const capital = card.answer.charAt(0) === card.answer.charAt(0).toLocaleUpperCase(tag());
-	// The best wrong answers are the word's own other forms (hovorím next to
-	// hovoríš, hovorí, hovoria): the choice is the ending, which is the point.
-	// A form that differs only by accents is a typo, not a wrong answer.
-	const folded = new Set([foldDiacritics(card.answer).toLocaleLowerCase(tag())]);
+	const capital = card.answer.charAt(0) === card.answer.charAt(0).toLocaleUpperCase(langTag);
+	const folded = new Set([foldDiacritics(fastLower(card.answer, langTag))]);
 	const own = [
 		...new Set([...(entry?.forms ?? []), ...(entry?.declension?.singular ?? []), ...(entry?.declension?.plural ?? [])]),
 	];
-	for (const f of own.sort((x, y) => hash(x + card.id) - hash(y + card.id))) {
-		const k = f.toLocaleLowerCase(tag());
-		const fk = foldDiacritics(k);
-		if (!f.trim() || /\s/.test(f) || seen.has(k) || folded.has(fk)) continue;
-		seen.add(k);
-		folded.add(fk);
-		picks.push(capital ? f.charAt(0).toLocaleUpperCase(tag()) + f.slice(1) : k);
+	for (const form of own.sort((left, right) => hash(left + card.id) - hash(right + card.id))) {
+		const lowered = fastLower(form, langTag);
+		const foldedKey = foldDiacritics(lowered);
+		if (!form.trim() || /\s/.test(form) || seen.has(lowered) || folded.has(foldedKey)) continue;
+		seen.add(lowered);
+		folded.add(foldedKey);
+		picks.push(capital ? form.charAt(0).toLocaleUpperCase(langTag) + form.slice(1) : lowered);
 		if (picks.length === 3) break;
 	}
-	// Prefer forms with the same ending as the answer (same case/person).
-	const ending = card.answer.slice(-2).toLocaleLowerCase(tag());
+	const ending = fastLower(card.answer.slice(-2), langTag);
 	const scored = window
-		.flatMap((e) => e.examples.filter((x) => x.cloze && !x.rejected).map((x) => x.cloze!.answer))
-		.map((a) => ({ a, s: a.toLocaleLowerCase(tag()).endsWith(ending) ? 0 : 1 }))
-		.sort((x, y) => x.s - y.s || hash(x.a + card.id) - hash(y.a + card.id));
-	for (const { a } of scored) {
+		.flatMap((candidate) =>
+			candidate.examples
+				.filter((example) => example.cloze && !example.rejected)
+				.map((example) => example.cloze!.answer),
+		)
+		.map((answer) => ({ answer, score: fastLower(answer, langTag).endsWith(ending) ? 0 : 1 }))
+		.sort((left, right) => left.score - right.score || hash(left.answer + card.id) - hash(right.answer + card.id));
+	for (const { answer } of scored) {
 		if (picks.length >= 3) break;
-		const k = a.toLocaleLowerCase(tag());
-		if (seen.has(k)) continue;
-		seen.add(k);
-		picks.push(capital ? a.charAt(0).toLocaleUpperCase(tag()) + a.slice(1) : a.toLocaleLowerCase(tag()));
+		const lowered = fastLower(answer, langTag);
+		if (seen.has(lowered)) continue;
+		seen.add(lowered);
+		picks.push(capital ? answer.charAt(0).toLocaleUpperCase(langTag) + answer.slice(1) : lowered);
 		if (picks.length === 3) break;
 	}
 	const options = [card.answer, ...picks];
-	return options.sort((x, y) => hash(x + card.id) - hash(y + card.id));
+	return options.sort((left, right) => hash(left + card.id) - hash(right + card.id));
 }
 
 function hash(s: string): number {
@@ -205,39 +255,76 @@ function hash(s: string): number {
 	return h >>> 0;
 }
 
-/** What the learner knows of each word. The deck is the evidence: a word with a card counts by its strongest card's stability, and a card not yet past learning counts as nothing. A word with no card counts as assumed when the learner's level, lessons or own marking say it is known. */
-function wordStrength(cards: Record<string, ReviewCard>): WordStrength {
+function stabilityMapFor(cards: Readonly<Record<string, ReviewCard>>, generation?: number): Map<string, number> {
+	const profile = activeProfile();
+	if (generation !== undefined) {
+		const cached = stabilityCache.get(profile);
+		if (cached && cached.generation === generation) return cached.map;
+	}
 	const stabilityBySlug = new Map<string, number>();
-	for (const c of Object.values(cards))
-		if (!c.suspended)
-			stabilityBySlug.set(
-				c.slug,
-				Math.max(stabilityBySlug.get(c.slug) ?? 0, c.state === "review" ? (c.memory?.stability ?? 0) : 0),
-			);
+	for (const card of Object.values(cards)) {
+		if (!card.suspended) {
+			const stability = card.state === "review" ? (card.memory?.stability ?? 0) : 0;
+			const previous = stabilityBySlug.get(card.slug) ?? 0;
+			if (stability > previous || !stabilityBySlug.has(card.slug)) {
+				stabilityBySlug.set(card.slug, Math.max(previous, stability));
+			}
+		}
+	}
+	if (generation !== undefined) {
+		stabilityCache.set(profile, { generation, map: stabilityBySlug });
+	}
+	return stabilityBySlug;
+}
+
+function wordStrength(cards: Readonly<Record<string, ReviewCard>>, cardsGeneration?: number): WordStrength {
+	const stabilityBySlug = stabilityMapFor(cards, cardsGeneration);
 	const lexicon = loadLexicon();
 	const assumed = knownWords(lexicon).known;
+	const langTag = tag();
 	return (word) => {
-		const entries = lexicon?.byForm.get(word.toLocaleLowerCase(tag())) ?? [];
-		const tested = entries.filter((e) => stabilityBySlug.has(e.slug));
-		if (tested.length > 0) return Math.max(...tested.map((e) => stabilityBySlug.get(e.slug)!));
-		return entries.some((e) => assumed.has(e.slug)) ? ASSUMED_KNOWN : undefined;
+		const entries = lexicon?.byForm.get(fastLower(word, langTag)) ?? [];
+		let maxStability = -1;
+		for (const entry of entries) {
+			const stability = stabilityBySlug.get(entry.slug);
+			if (stability !== undefined && stability > maxStability) maxStability = stability;
+		}
+		if (maxStability >= 0) return maxStability;
+		return entries.some((entry) => assumed.has(entry.slug)) ? ASSUMED_KNOWN : undefined;
 	};
 }
 
-/** Spans as a request carried them: pairs of whole numbers, or undefined. Whether they fit the sentence is `blankAtSpans`' check. */
 export function spansOf(raw: unknown): Span[] | undefined {
 	if (!Array.isArray(raw)) return undefined;
 	const spans = raw.filter(
 		(pair): pair is Span =>
-			Array.isArray(pair) && pair.length === 2 && pair.every((n) => Number.isInteger(n) && n >= 0),
+			Array.isArray(pair) && pair.length === 2 && pair.every((value) => Number.isInteger(value) && value >= 0),
 	);
 	return spans.length === raw.length ? spans : undefined;
 }
 
-/** The card's blank: the spans the screen showed when they still fit the sentence, otherwise sized by the card's memory and filled with words the deck proves. */
-export function blankOf(card: ReviewCard, spans?: readonly Span[], cards = reviewStore.readCards()): Blank {
+export function blankOf(
+	card: ReviewCard,
+	spans?: readonly Span[],
+	cards?: Readonly<Record<string, ReviewCard>>,
+	cardsGeneration?: number,
+): Blank {
 	const shown = card.state === "new" ? undefined : blankAtSpans(card, spans);
-	return shown ?? blankAround(card, blankSizeFor(card), hash(`${card.id}:${card.reps}`), wordStrength(cards));
+	if (shown) return shown;
+	const blankWords = blankSizeFor(card);
+	if (blankWords <= 1) {
+		const own: Span = [card.at, card.at + card.answer.length];
+		return blankFromSpans(card.sentence, [own], 0);
+	}
+	const snapshot = cards ? undefined : reviewStore.readCardsSnapshot();
+	const effectiveCards = cards ?? snapshot!.cards;
+	const effectiveGeneration = cards ? cardsGeneration : snapshot!.generation;
+	return blankAround(
+		card,
+		blankWords,
+		hash(`${card.id}:${card.reps}`),
+		wordStrength(effectiveCards, effectiveGeneration),
+	);
 }
 
 /** The blank an answer in the log was given to. A line logged before spans were kept, or one whose sentence has changed since, shows the card's word alone. */
@@ -256,7 +343,8 @@ function prompt(
 	card: ReviewCard,
 	now: Date,
 	settings: ReviewSettings,
-	cards: Record<string, ReviewCard>,
+	cards: Readonly<Record<string, ReviewCard>>,
+	cardsGeneration?: number,
 ): ReviewPrompt {
 	const elapsed = card.lastReview ? (now.getTime() - Date.parse(card.lastReview)) / DAY_MS : 0;
 	const entry = loadLexicon()?.bySlug.get(card.slug);
@@ -265,7 +353,7 @@ function prompt(
 		: null;
 	const form = entry && unit ? describeForm(entry, card.answer, unit) : undefined;
 	const sentenceSource = entry?.examples[Number(card.id.split("#")[1])]?.src;
-	const blank = blankOf(card, undefined, cards);
+	const blank = blankOf(card, undefined, cards, cardsGeneration);
 	return {
 		card,
 		pieces: blank.pieces,
@@ -283,26 +371,24 @@ function prompt(
 	};
 }
 
-/** Reviews logged on a local day. The log is chronological, so walk back from the newest line and
- *  stop two days short of now (no time zone is further off than 14 hours): the whole log is not scanned. */
 function reviewedOn(
 	today: string,
 	now: Date,
-	deck: Record<string, ReviewCard>,
+	deck: Readonly<Record<string, ReviewCard>>,
+	log: readonly ReviewLogEntry[],
 	tzOffset?: number,
 ): { answers: number; cards: Set<string>; lines: AnsweredLine[] } {
-	const log = reviewStore.readLog();
 	const floor = now.getTime() - 2 * DAY_MS;
 	let answers = 0;
 	const cards = new Set<string>();
 	const lines: AnsweredLine[] = [];
-	for (let i = log.length - 1; i >= 0; i--) {
-		const entry = log[i]!;
+	for (let index = log.length - 1; index >= 0; index--) {
+		const entry = log[index]!;
 		const at = Date.parse(entry.reviewedAt ?? "");
 		if (Number.isNaN(at)) continue;
 		if (at < floor) break;
 		if (dayKey(new Date(at), tzOffset) !== today) continue;
-		answers++;
+		answers += 1;
 		cards.add(entry.cardId);
 		const card = deck[entry.cardId];
 		if (card && lines.length < ANSWERED_LINES) {
@@ -323,67 +409,137 @@ function reviewedOn(
 }
 
 export function reviewStatus(now = new Date(), tzOffset?: number, opts: { mint?: boolean } = {}): ReviewStatus {
-	const cards = reviewStore.readCards();
-	const meta = reviewStore.readMeta();
+	const profile = activeProfile();
 	const today = dayKey(now, tzOffset);
-	const introduced = meta.introduced[today] ?? 0;
-	const list = Object.values(cards);
-	const due = dueCards(list, now);
-	const answeredToday = reviewedOn(today, now, cards, tzOffset);
-	const endOfDay = Date.parse(`${today}T00:00:00Z`) + (tzOffset ?? now.getTimezoneOffset()) * 60_000 + DAY_MS;
-	const reviewedToday = answeredToday.answers;
-	const marked = knownWordStore.slugs();
-	const removals = new Map<string, { slug: string; lemma: string; at: string }>();
-	for (const entry of reviewStore.readLog()) {
-		if (entry.knownRemoved && !marked.has(entry.knownRemoved.slug))
-			removals.set(entry.knownRemoved.slug, { ...entry.knownRemoved, at: entry.reviewedAt });
+	const cardsSnapshot = reviewStore.readCardsSnapshot();
+	const metaSnapshot = reviewStore.readMetaSnapshot();
+	const logSnapshot = reviewStore.readLogSummarySnapshot(now.getTime() - 2 * DAY_MS);
+	const knownSnapshot = knownWordStore.readSnapshot();
+	const nowMs = now.getTime();
+	const tzKey = tzOffset === undefined ? "local" : String(tzOffset);
+	const cacheKey = `${profile}|${today}|${tzKey}|${opts.mint !== false ? "mint" : "peek"}`;
+	const cached = reviewStatusCache.get(cacheKey);
+	if (
+		cached &&
+		cached.cardsGeneration === cardsSnapshot.generation &&
+		cached.logGeneration === logSnapshot.generation &&
+		cached.metaGeneration === metaSnapshot.generation &&
+		cached.knownGeneration === knownSnapshot.generation &&
+		nowMs < cached.nextDueBoundaryMs
+	) {
+		return cached.status;
 	}
-	let next: ReviewCard | undefined = due[0];
-	// Pending new cards first-come: a card minted but not yet answered.
-	if (!next) next = list.find((c) => c.state === "new" && !c.suspended);
-	if (!next && opts.mint !== false && introduced < meta.settings.newPerDay) {
-		const minted = mintNext(cards, now);
-		if (minted) {
-			cards[minted.id] = minted;
-			reviewStore.writeCards(cards);
-			meta.introduced[today] = introduced + 1;
-			reviewStore.writeMeta(meta);
-			next = minted;
+
+	const cards = cardsSnapshot.cards;
+	const meta = metaSnapshot.meta;
+	const introduced = meta.introduced[today] ?? 0;
+	const list = cardsSnapshot.list;
+	const due: ReviewCard[] = [];
+	let nextDueBoundaryMs = Infinity;
+	let pendingNew = 0;
+	let firstPendingNew: ReviewCard | undefined;
+	for (const card of list) {
+		if (card.suspended) continue;
+		if (card.state === "new") {
+			pendingNew += 1;
+			if (!firstPendingNew) firstPendingNew = card;
+			continue;
+		}
+		const dueAt = dueMsOf(card);
+		if (dueAt <= nowMs) {
+			due.push(card);
+		} else if (dueAt < nextDueBoundaryMs) {
+			nextDueBoundaryMs = dueAt;
 		}
 	}
-	return {
-		profile: activeProfile(),
+	due.sort((left, right) =>
+		left.state === right.state ? dueMsOf(left) - dueMsOf(right) : left.state === "learning" ? -1 : 1,
+	);
+
+	const answeredToday = reviewedOn(today, now, cards, logSnapshot.recentEntries, tzOffset);
+	const endOfDay = Date.parse(`${today}T00:00:00Z`) + (tzOffset ?? now.getTimezoneOffset()) * 60_000 + DAY_MS;
+	const reviewedToday = answeredToday.answers;
+	const marked = knownSnapshot.slugSet;
+	const knownRemovals: Array<{ slug: string; lemma: string; at: string }> = [];
+	for (const [slug, removal] of logSnapshot.knownRemovals) {
+		if (!marked.has(slug)) knownRemovals.push(removal);
+	}
+
+	let next: ReviewCard | undefined = due[0] ?? firstPendingNew;
+	let finalCards: Readonly<Record<string, ReviewCard>> = cards;
+	let finalCardsGeneration = cardsSnapshot.generation;
+	let finalMeta = meta;
+	let finalTotal = list.length;
+
+	if (!next && opts.mint !== false && introduced < meta.settings.newPerDay) {
+		const mutableCards = reviewStore.readCards();
+		const minted = mintNext(mutableCards, now);
+		if (minted) {
+			mutableCards[minted.id] = minted;
+			reviewStore.writeCards(mutableCards);
+			const nextMeta = reviewStore.readMeta();
+			nextMeta.introduced[today] = introduced + 1;
+			reviewStore.writeMeta(nextMeta);
+			next = minted;
+			pendingNew += 1;
+			finalTotal += 1;
+			const updatedCards = reviewStore.readCardsSnapshot();
+			finalCards = updatedCards.cards;
+			finalCardsGeneration = updatedCards.generation;
+			finalMeta = nextMeta;
+		}
+	}
+
+	let dueReviewCount = 0;
+	let learningCount = 0;
+	let dueUntouched = 0;
+	for (const card of due) {
+		if (card.state === "review") dueReviewCount += 1;
+		else if (card.state === "learning") learningCount += 1;
+		if (!answeredToday.cards.has(card.id)) dueUntouched += 1;
+	}
+	let dueLater = 0;
+	for (const card of list) {
+		if (card.suspended || card.state === "new" || answeredToday.cards.has(card.id)) continue;
+		const dueAt = dueMsOf(card);
+		if (dueAt > nowMs && dueAt < endOfDay) dueLater += 1;
+	}
+
+	const status: ReviewStatus = {
+		profile,
 		available: orderedLexicon().length > 0,
 		counts: {
-			due: due.filter((c) => c.state === "review").length,
-			learning: due.filter((c) => c.state === "learning").length,
-			newToday: meta.introduced[today] ?? 0,
-			newLeft: Math.max(0, meta.settings.newPerDay - (meta.introduced[today] ?? 0)),
-			total: list.length,
+			due: dueReviewCount,
+			learning: learningCount,
+			newToday: finalMeta.introduced[today] ?? 0,
+			newLeft: Math.max(0, finalMeta.settings.newPerDay - (finalMeta.introduced[today] ?? 0)),
+			total: finalTotal,
 			reviewedToday,
-			// Distinct cards, not answers: a card answered three times today is one card, so the day's bar does not grow every time one comes back.
 			cardsToday: answeredToday.cards.size,
-			dueUntouched: due.filter((c) => !answeredToday.cards.has(c.id)).length,
-			// New cards that already exist and have not been answered (minted just now, or put in the deck by a lesson, Listen or Read), which the daily budget does not count.
-			pendingNew: Object.values(cards).filter((c) => c.state === "new" && !c.suspended).length,
-			// Cards not seen today that fall due before the local day ends: the day's work that has not come due yet.
-			dueLater: list.filter(
-				(c) =>
-					!c.suspended &&
-					c.state !== "new" &&
-					!answeredToday.cards.has(c.id) &&
-					Date.parse(c.due) > now.getTime() &&
-					Date.parse(c.due) < endOfDay,
-			).length,
+			dueUntouched,
+			pendingNew,
+			dueLater,
 		},
-		settings: meta.settings,
-		next: next ? prompt(next, now, meta.settings, cards) : null,
+		settings: finalMeta.settings,
+		next: next ? prompt(next, now, finalMeta.settings, finalCards, finalCardsGeneration) : null,
 		answered: answeredToday.lines,
-		knownRemovals: [...removals.values()],
+		knownRemovals,
 		leeches: activeHardWords({ tz: tzOffset })
 			.slice(0, 10)
 			.map(({ id, slug, lemma, gloss, lapses, wrongs }) => ({ id, slug, lemma, gloss, lapses, wrongs })),
 	};
+
+	if (finalCardsGeneration === cardsSnapshot.generation) {
+		reviewStatusCache.set(cacheKey, {
+			cardsGeneration: cardsSnapshot.generation,
+			logGeneration: logSnapshot.generation,
+			metaGeneration: metaSnapshot.generation,
+			knownGeneration: knownSnapshot.generation,
+			nextDueBoundaryMs: Math.min(nextDueBoundaryMs, nowMs + 60_000),
+			status,
+		});
+	}
+	return status;
 }
 
 interface ReviewAnswer {
@@ -403,11 +559,11 @@ interface ReviewOutcome {
 }
 
 export function answerReview(input: ReviewAnswer, now = new Date()): ReviewOutcome {
-	const cards = reviewStore.readCards();
-	const card = cards[input.cardId];
+	const cardsSnapshot = reviewStore.readCardsSnapshot();
+	const card = cardsSnapshot.cards[input.cardId];
 	if (!card) throw new Error(`unknown card ${input.cardId}`);
-	const meta = reviewStore.readMeta();
-	const blank = blankOf(card, input.spans, cards);
+	const meta = reviewStore.readMetaSnapshot().meta;
+	const blank = blankOf(card, input.spans, cardsSnapshot.cards, cardsSnapshot.generation);
 	const verdict = compareAnswer(blank.answer, input.given, tag());
 	const word = targetWordOf(blank, input.given);
 	const wordVerdict = blank.words > 1 ? compareAnswer(card.answer, word, tag()) : verdict;
@@ -427,8 +583,7 @@ export function answerReview(input: ReviewAnswer, now = new Date()): ReviewOutco
 		lapses: card.lapses + (rating === 1 && card.state === "review" ? 1 : 0),
 		lastReview: now.toISOString(),
 	};
-	cards[card.id] = updated;
-	reviewStore.writeCards(cards);
+	const nextSnapshot = reviewStore.updateCard(updated);
 	noteWeakForm(updated, rating, now, wordVerdict === "wrong");
 	noteReviewMixup(card, word, wordVerdict, input.hints, now);
 	const form = noteFirstTry(card, input, word, wordVerdict);
@@ -445,15 +600,16 @@ export function answerReview(input: ReviewAnswer, now = new Date()): ReviewOutco
 		...(blank.words > 1 ? { words: blank.words, spans: blank.spans } : {}),
 		...form,
 	};
-	const markedAt = knownWordStore.read().words[card.slug]?.at;
+	const markedAt = knownWordStore.readSnapshot().file.words[card.slug]?.at;
 	if (
 		markedAt &&
 		wordVerdict === "wrong" &&
 		!input.hints &&
 		!input.picked &&
-		shouldUnmarkKnownWord(Object.values(cards), [...reviewStore.readLog(), entry], card.slug, markedAt, now, tag())
-	)
+		shouldUnmarkKnownWord(nextSnapshot.list, [...reviewStore.readLog(), entry], card.slug, markedAt, now, tag())
+	) {
 		entry.knownRemoved = { slug: card.slug, lemma: card.lemma };
+	}
 	reviewStore.appendLog(entry);
 	if (entry.knownRemoved) knownWordStore.set(card.slug, card.lemma, false, now);
 	return { verdict, rating, card: updated };
@@ -643,18 +799,20 @@ function noteWeakForm(card: ReviewCard, rating: Rating, now: Date, formMissed = 
 		: null;
 	if (!unit || unit === "words") return;
 	try {
-		const p = progressStore.read();
-		let weak = p.weak ?? {};
+		const snapshot = progressStore.readSnapshot().record;
+		const existingWeak = snapshot.weak ?? {};
 		const miss = formMissed;
-		weak = tallyWeak(weak, unit, miss ? 0 : 1, miss ? 1 : 0, now).weak;
-		if (miss && !weak[unit] && card.lapses >= WEAK_REVIEW_LAPSES)
+		let weak = tallyWeak(existingWeak, unit, miss ? 0 : 1, miss ? 1 : 0, now).weak;
+		if (miss && !weak[unit] && card.lapses >= WEAK_REVIEW_LAPSES) {
 			weak = flagWeak(weak, unit, "review", `${card.lemma} missed repeatedly (${card.answer}, ×${card.lapses})`, now);
-		if (weak !== (p.weak ?? {})) {
-			p.weak = weak;
-			progressStore.write(p);
 		}
-	} catch (err) {
-		console.warn("[review] could not update the weak spots:", err instanceof Error ? err.message : err);
+		if (weak !== existingWeak) {
+			const progress = progressStore.read();
+			progress.weak = weak;
+			progressStore.write(progress);
+		}
+	} catch (error) {
+		console.warn("[review] could not update the weak spots:", error instanceof Error ? error.message : error);
 	}
 }
 
