@@ -61,23 +61,43 @@ export function recordVoiceUsage(entry: Omit<VoiceUsageEntry, "at"> & { at?: str
 	}
 }
 
+function parseVoiceUsageLines(raw: string): VoiceUsageEntry[] {
+	return raw.split("\n").flatMap((line) => {
+		if (!line.trim()) return [];
+		try {
+			const entry = JSON.parse(line) as VoiceUsageEntry;
+			return VOICE_SERVICES.includes(entry.service) ? [entry] : [];
+		} catch {
+			return [];
+		}
+	});
+}
+
 export function readVoiceUsage(): VoiceUsageEntry[] {
 	const file = LEDGER();
 	try {
 		startLedger(file);
-		return fs
-			.readFileSync(file, "utf-8")
-			.split("\n")
-			.flatMap((line) => {
-				if (!line.trim()) return [];
-				try {
-					const entry = JSON.parse(line) as VoiceUsageEntry;
-					return VOICE_SERVICES.includes(entry.service) ? [entry] : [];
-				} catch {
-					return [];
-				}
-			});
+		return parseVoiceUsageLines(fs.readFileSync(file, "utf-8"));
 	} catch {
+		return [];
+	}
+}
+
+export async function readVoiceUsageAsync(): Promise<VoiceUsageEntry[]> {
+	const file = LEDGER();
+	try {
+		const raw = await fs.promises.readFile(file, "utf-8");
+		return parseVoiceUsageLines(raw);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+			try {
+				startLedger(file);
+				const raw = await fs.promises.readFile(file, "utf-8");
+				return parseVoiceUsageLines(raw);
+			} catch {
+				return [];
+			}
+		}
 		return [];
 	}
 }

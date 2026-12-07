@@ -419,20 +419,27 @@ function readJson<T>(file: string): T | null {
 	}
 }
 
-function writeJson(file: string, value: unknown): void {
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	const tmp = `${file}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(value), "utf-8");
-	fs.renameSync(tmp, file);
+async function readJsonAsync<T>(file: string): Promise<T | null> {
+	try {
+		return JSON.parse(await fs.promises.readFile(file, "utf-8")) as T;
+	} catch {
+		return null;
+	}
 }
 
-/** A step that runs once: its result is kept in build/<name>.json. */
+async function writeJsonAsync(file: string, value: unknown): Promise<void> {
+	await fs.promises.mkdir(path.dirname(file), { recursive: true });
+	const tmp = `${file}.tmp`;
+	await fs.promises.writeFile(tmp, JSON.stringify(value), "utf-8");
+	await fs.promises.rename(tmp, file);
+}
+
 async function cached<T>(id: string, name: string, run: () => Promise<T>): Promise<T> {
 	const file = path.join(buildDir(id), `${name}.json`);
-	const kept = readJson<{ value: T }>(file);
+	const kept = await readJsonAsync<{ value: T }>(file);
 	if (kept) return kept.value;
 	const value = await run();
-	writeJson(file, { value });
+	await writeJsonAsync(file, { value });
 	return value;
 }
 
@@ -691,7 +698,7 @@ async function drafted<T>(
 	check: (raw: unknown) => { value: T; problems: string[] } | null,
 ): Promise<T> {
 	const file = path.join(buildDir(id), `${name}-draft.json`);
-	const kept = readJson<{ value?: T }>(file);
+	const kept = await readJsonAsync<{ value?: T }>(file);
 	if (kept?.value) return kept.value;
 	const calls: Array<DraftCall & { createdAt: string }> = [];
 	let prompt = first.prompt;
@@ -707,13 +714,12 @@ async function drafted<T>(
 			createdAt: new Date().toISOString(),
 		});
 		if (cut) {
-			// Cut short, not wrong: the same question with twice the room.
 			cap = caps.second;
 			continue;
 		}
 		const result = check(jsonOf(text));
 		if (result) {
-			writeJson(file, {
+			await writeJsonAsync(file, {
 				value: result.value,
 				problems: result.problems,
 				calls,
@@ -725,7 +731,12 @@ async function drafted<T>(
 		}
 		prompt = `${first.prompt}\n\nYour last answer could not be used: it was not valid JSON in the shape above, or too little of it held up against the dictionary. Write it again, complete.`;
 	}
-	writeJson(file, { calls, model: calls[0]!.model, usage: mergeUsage(calls), createdAt: calls[0]!.createdAt });
+	await writeJsonAsync(file, {
+		calls,
+		model: calls[0]!.model,
+		usage: mergeUsage(calls),
+		createdAt: calls[0]!.createdAt,
+	});
 	throw new SourceError(
 		`The model's ${name === "world" ? "story world" : "course"} failed the dictionary check twice. Try again; the downloads are kept.`,
 	);
@@ -735,8 +746,8 @@ function mergeUsage(calls: ReadonlyArray<{ usage: StoryUsage }>): StoryUsage {
 	return { model: calls[0]!.usage.model, steps: calls.flatMap((c) => c.usage.steps) };
 }
 
-function shippedJson<T>(id: string, name: string): T | null {
-	return readJson<T>(path.join(ROOT, "curriculum", id, name));
+function shippedJson<T>(id: string, name: string): Promise<T | null> {
+	return readJsonAsync<T>(path.join(ROOT, "curriculum", id, name));
 }
 
 async function writeLexicon(
@@ -746,26 +757,25 @@ async function writeLexicon(
 	words: readonly BuildWord[],
 	signal: AbortSignal,
 ) {
-	const written = shippedJson<Course>(lang.id, "course.json");
-	const themeWords = new Set(written?.units.flatMap((u) => u.lemmas ?? []) ?? []);
-	const bad = new Set((written?.badSentences ?? []).map((b) => b.id));
-	sentences = sentences.filter((s) => !bad.has(s.id));
+	const written = await shippedJson<Course>(lang.id, "course.json");
+	const themeWords = new Set(written?.units.flatMap((unit) => unit.lemmas ?? []) ?? []);
+	const bad = new Set((written?.badSentences ?? []).map((entry) => entry.id));
+	sentences = sentences.filter((sentence) => !bad.has(sentence.id));
 	const merged = mergeHomographs(words, lang.tag);
 	const ranked = rankWords(merged, freq, lang.tag, WORD_LIMIT, themeWords);
 	const collector = new ExampleCollector(ranked, lang.tag, undefined, {
 		names: namesIn(sentences, lang.tag),
 		outside: merged,
 	});
-	// About 5 µs a sentence: 50 between yields is a quarter of a millisecond.
-	for (let i = 0; i < sentences.length; i++) {
-		collector.add(sentences[i]!);
-		if (i % 50 === 49) {
+	for (let index = 0; index < sentences.length; index++) {
+		collector.add(sentences[index]!);
+		if (index % 50 === 49) {
 			if (signal.aborted) throw new Error("aborted");
 			await yieldNow();
 		}
 	}
 	const entries = toLexiconEntries(ranked, collector.examples, lang.tag);
-	writeJson(path.join(dirOf(lang.id), "lexicon.json"), {
+	await writeJsonAsync(path.join(dirOf(lang.id), "lexicon.json"), {
 		source: "Wiktionary (kaikki.org), Tatoeba, FrequencyWords (OpenSubtitles 2018)",
 		license:
 			"Words and glosses: Wiktionary, CC BY-SA 4.0. Example sentences: Tatoeba, CC BY 2.0 FR. Frequency: FrequencyWords, CC BY-SA 4.0.",
@@ -778,25 +788,26 @@ async function writeLexicon(
 export async function rebuildLexicon(id: string): Promise<{ words: number; examples: number }> {
 	const lang = catalogLanguage(id);
 	if (!lang) throw new Error(`${id} is not in the language catalog`);
-	const sentences = readJson<{ value: TatoebaSentence[] }>(path.join(buildDir(id), "sentences.json"))?.value;
-	const freqWords = readJson<{ value: string[] }>(path.join(buildDir(id), "frequency.json"))?.value;
-	const words = readJson<{ value: BuildWord[] }>(path.join(buildDir(id), "words-v2.json"))?.value;
+	const sentences = (await readJsonAsync<{ value: TatoebaSentence[] }>(path.join(buildDir(id), "sentences.json")))
+		?.value;
+	const freqWords = (await readJsonAsync<{ value: string[] }>(path.join(buildDir(id), "frequency.json")))?.value;
+	const words = (await readJsonAsync<{ value: BuildWord[] }>(path.join(buildDir(id), "words-v2.json")))?.value;
 	if (!sentences || !freqWords || !words)
 		throw new Error(`${id} has no kept downloads under ${buildDir(id)}; add it from the app instead`);
 	const entries = await writeLexicon(
 		lang,
 		sentences,
-		new Map(freqWords.map((w, i) => [w, i + 1])),
+		new Map(freqWords.map((word, index) => [word, index + 1])),
 		words,
 		new AbortController().signal,
 	);
-	const written = shippedJson<Course>(id, "course.json");
+	const written = await shippedJson<Course>(id, "course.json");
 	if (written) {
-		const sceneIds = SPEAK_SCENES.map((x) => x.id);
+		const sceneIds = SPEAK_SCENES.map((scene) => scene.id);
 		const built = checkCourse(written, id, entries, lang.tag, sceneIds);
-		if (built) writeJson(path.join(dirOf(id), "course.json"), built.course);
+		if (built) await writeJsonAsync(path.join(dirOf(id), "course.json"), built.course);
 	}
-	return { words: entries.length, examples: entries.reduce((n, e) => n + e.examples.length, 0) };
+	return { words: entries.length, examples: entries.reduce((total, entry) => total + entry.examples.length, 0) };
 }
 
 async function addLanguage(lang: CatalogLanguage, signal: AbortSignal, deps: AddDeps): Promise<string | undefined> {
@@ -808,16 +819,15 @@ async function addLanguage(lang: CatalogLanguage, signal: AbortSignal, deps: Add
 	const sentences = await cached(id, "sentences", () => tatoebaSentences(get, lang, signal, step));
 	step("Downloading the word frequency list", true);
 	const freqWords = await cached(id, "frequency", () => frequency(get, lang, sentences, signal));
-	const freq = new Map(freqWords.map((w, i) => [w, i + 1]));
-	// v2 keeps each form's grammar tags; a words cache from before them is read again.
+	const freq = new Map(freqWords.map((word, index) => [word, index + 1]));
 	const words = await cached(id, "words-v2", () => wiktionary(get, lang, new Set(freqWords), signal, step));
 
 	step("Matching sentences to words", true);
 	const entries = await writeLexicon(lang, sentences, freq, words, signal);
-	fs.writeFileSync(path.join(dirOf(id), "prompt.md"), languagePrompt(lang), "utf-8");
+	await fs.promises.writeFile(path.join(dirOf(id), "prompt.md"), languagePrompt(lang), "utf-8");
 
-	const sceneIds = SPEAK_SCENES.map((x) => x.id);
-	const written = shippedJson<Course>(id, "course.json");
+	const sceneIds = SPEAK_SCENES.map((scene) => scene.id);
+	const written = await shippedJson<Course>(id, "course.json");
 	const writer = deps.slot ?? "strong";
 	let course: Course;
 	if (written) {
@@ -860,9 +870,9 @@ async function addLanguage(lang: CatalogLanguage, signal: AbortSignal, deps: Add
 			},
 		);
 	}
-	writeJson(path.join(dirOf(id), "course.json"), course);
+	await writeJsonAsync(path.join(dirOf(id), "course.json"), course);
 
-	if (!written && writer !== "dictionary" && !shippedJson(id, "world.json")) {
+	if (!written && writer !== "dictionary" && !(await shippedJson(id, "world.json"))) {
 		const ask = deps.ask ?? askOn(writer);
 		step("Writing the story world", true);
 		const world = await drafted(
@@ -875,24 +885,24 @@ async function addLanguage(lang: CatalogLanguage, signal: AbortSignal, deps: Add
 				lang.english,
 				countryOf(lang),
 				course.chapters,
-				PURPOSES.map((p) => p.id).filter((p) => p !== "other"),
+				PURPOSES.map((purpose) => purpose.id).filter((purposeId) => purposeId !== "other"),
 				sceneIds,
 			),
 			(raw) => {
-				const w = checkWorld(raw, id, course.chapters, sceneIds);
-				return w ? { value: w, problems: [] } : null;
+				const checkedWorld = checkWorld(raw, id, course.chapters, sceneIds);
+				return checkedWorld ? { value: checkedWorld, problems: [] } : null;
 			},
 		);
-		writeJson(path.join(dirOf(id), "world.json"), world);
+		await writeJsonAsync(path.join(dirOf(id), "world.json"), world);
 	}
 	const note: string | undefined =
 		!written && writer === "dictionary"
 			? "Built from the dictionary: plain rules, no word themes, no story world."
 			: undefined;
 
-	const withExamples = entries.filter((e) => e.examples.length > 0).length;
+	const withExamples = entries.filter((entry) => entry.examples.length > 0).length;
 	step("Saving", true);
-	writeJson(path.join(dirOf(id), "language.json"), {
+	await writeJsonAsync(path.join(dirOf(id), "language.json"), {
 		id,
 		tag: lang.tag,
 		code: lang.code,

@@ -73,7 +73,7 @@ const { registerAlarmIPC } = require("./alarm-ipc.cjs");
 const { attachContextMenu } = require("./context-menu.cjs");
 const { adoptFormerUserData } = require("./former-user-data.cjs");
 const { randomBytes } = require("node:crypto");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
@@ -150,7 +150,11 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 let serverProcess = null;
-// Per-launch request capability, never OAuth tokens and never renderer state.
+let serverKillTimer = null;
+let serverKillPromise = null;
+let updateCheckTimer = null;
+let shuttingDown = false;
+const cleanupHooks = [];
 let desktopAPISecret = null;
 let reopenWindow = null;
 const trustedAppWindows = new Set();
@@ -290,24 +294,104 @@ function startServer(port) {
 		child.stderr.on("data", fwd);
 		child.on("exit", (code, signal) => {
 			log(`server exited (code=${code} signal=${signal})`);
-			serverProcess = null;
+			clearServerKillTimer();
+			if (serverProcess === child) serverProcess = null;
 		});
 		resolve(child);
 	});
 }
 
-function killServer() {
-	if (!serverProcess) return;
+function clearServerKillTimer() {
+	if (serverKillTimer !== null) {
+		clearTimeout(serverKillTimer);
+		serverKillTimer = null;
+	}
+}
+
+function forceKillProcessTreeSync(pid) {
+	if (!pid) return;
+	if (process.platform === "win32") {
+		try {
+			spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+		} catch {
+			// Process tree already gone.
+		}
+		return;
+	}
+	try {
+		process.kill(pid, "SIGKILL");
+	} catch {
+		// Process already gone.
+	}
+}
+
+function runCleanupHooks() {
+	if (updateCheckTimer !== null) {
+		clearInterval(updateCheckTimer);
+		updateCheckTimer = null;
+	}
+	for (const cleanup of cleanupHooks) {
+		try {
+			cleanup();
+		} catch {
+			// Best-effort shutdown cleanup.
+		}
+	}
+}
+
+function killServer({ forceSync = false } = {}) {
+	if (!serverProcess) return Promise.resolve();
 	const child = serverProcess;
-	serverProcess = null;
-	child.kill("SIGTERM");
-	setTimeout(() => {
+	const pid = child.pid;
+	if (child.exitCode !== null || child.signalCode !== null) {
+		clearServerKillTimer();
+		serverProcess = null;
+		return Promise.resolve();
+	}
+	if (forceSync) {
+		clearServerKillTimer();
+		serverProcess = null;
+		serverKillPromise = null;
 		try {
 			child.kill("SIGKILL");
 		} catch {
-			/* already gone */
+			// Process already exited.
 		}
-	}, 3000);
+		forceKillProcessTreeSync(pid);
+		return Promise.resolve();
+	}
+	if (serverKillPromise) return serverKillPromise;
+
+	serverKillPromise = new Promise((resolve) => {
+		let settled = false;
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			clearServerKillTimer();
+			if (serverProcess === child) serverProcess = null;
+			serverKillPromise = null;
+			resolve();
+		};
+		child.once("exit", finish);
+		try {
+			child.kill("SIGTERM");
+		} catch {
+			finish();
+			return;
+		}
+		serverKillTimer = setTimeout(() => {
+			serverKillTimer = null;
+			try {
+				child.kill("SIGKILL");
+			} catch {
+				// Process already exited.
+			}
+			forceKillProcessTreeSync(pid);
+			finish();
+		}, 2500);
+		serverKillTimer.unref?.();
+	});
+	return serverKillPromise;
 }
 
 /** Security posture (all defaults asserted explicitly; the guards are the
@@ -529,11 +613,11 @@ function checkForUpdates({ manual = false } = {}) {
 }
 
 function installUpdateNow() {
-	// Kill the server BEFORE the quit-and-install (see block comment).
+	runCleanupHooks();
 	try {
-		killServer();
+		void killServer({ forceSync: true });
 	} catch {
-		/* already dead */
+		// Server already exited.
 	}
 	autoUpdater?.quitAndInstall();
 }
@@ -687,10 +771,32 @@ async function main() {
 		if (process.platform !== "darwin") app.quit();
 	});
 
-	// The child must not outlive us — cover every quit path.
-	app.on("before-quit", killServer);
-	process.on("exit", killServer);
-	process.on("SIGHUP", killServer);
+	app.on("before-quit", (event) => {
+		runCleanupHooks();
+		if (!serverProcess || shuttingDown) return;
+		shuttingDown = true;
+		event.preventDefault();
+		void killServer().finally(() => app.quit());
+	});
+	app.on("will-quit", () => {
+		runCleanupHooks();
+		void killServer({ forceSync: true });
+	});
+	process.on("exit", () => {
+		runCleanupHooks();
+		void killServer({ forceSync: true });
+	});
+	for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+		process.on(signal, () => {
+			runCleanupHooks();
+			if (shuttingDown) {
+				void killServer({ forceSync: true });
+				process.exit(0);
+			}
+			shuttingDown = true;
+			void killServer().finally(() => app.quit());
+		});
+	}
 
 	await app.whenReady();
 	if (DEV_ICON && process.platform === "darwin") app.dock?.setIcon(DEV_ICON);
@@ -761,11 +867,12 @@ async function main() {
 
 	// Settings → Appearance → Reading font: the installed families, asked of the OS
 	// here because the renderer's queryLocalFonts is empty in Electron 44 (electron/fonts-ipc.cjs).
-	registerFontsIPC(ipcMain, {
+	const fontsIPC = registerFontsIPC(ipcMain, {
 		trusted: (event) =>
 			trustedAppWindows.has(BrowserWindow.fromWebContents(event.sender)) &&
 			trustedSender(event, new URL(url).origin, BrowserWindow),
 	});
+	if (fontsIPC?.killPendingFontProcesses) cleanupHooks.push(fontsIPC.killPendingFontProcesses);
 
 	// Watch → picks: the learner's YouTube history, recommendations and
 	// subscriptions, read through a signed-in session of its own (electron/youtube.cjs).
@@ -797,7 +904,7 @@ async function main() {
 		app,
 		icon: nativeImage.createFromPath(TOAST_ICON_FILE),
 	});
-	app.on("before-quit", alarmIPC.releaseAwakeBlocker);
+	cleanupHooks.push(alarmIPC.releaseAwakeBlocker);
 
 	// Sidebar-at-narrow-window (owner, 2026-09-17): the renderer auto-closes
 	// the sidebar below SIDEBAR_AUTOCLOSE (928px); opening it again at that
@@ -838,6 +945,7 @@ async function main() {
 	// No renderer subscription is required; late loads retrieve the snapshot.
 	if (autoUpdater) {
 		checkForUpdates();
-		setInterval(() => checkForUpdates(), UPDATE_CHECK_INTERVAL_MS);
+		updateCheckTimer = setInterval(() => checkForUpdates(), UPDATE_CHECK_INTERVAL_MS);
+		updateCheckTimer.unref?.();
 	}
 }

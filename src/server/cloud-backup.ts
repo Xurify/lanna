@@ -43,6 +43,22 @@ export function leftOut(): string[] {
 	return LEFT_OUT.map((rule) => `${rule.path} (${rule.why})`);
 }
 
+async function hashBackupFile(filePath: string): Promise<{ size: number; md5: string }> {
+	const stat = await fs.promises.stat(filePath);
+	if (stat.size <= 256 * 1024) {
+		const data = await fs.promises.readFile(filePath);
+		return { size: data.length, md5: createHash("md5").update(data).digest("hex") };
+	}
+	const hash = createHash("md5");
+	await new Promise<void>((resolve, reject) => {
+		const stream = fs.createReadStream(filePath);
+		stream.on("data", (chunk) => hash.update(chunk));
+		stream.once("end", resolve);
+		stream.once("error", reject);
+	});
+	return { size: stat.size, md5: hash.digest("hex") };
+}
+
 export async function localFiles(root: string): Promise<BackupFile[]> {
 	const files: BackupFile[] = [];
 	const walk = async (dir: string): Promise<void> => {
@@ -52,12 +68,16 @@ export async function localFiles(root: string): Promise<BackupFile[]> {
 			if (entry.isDirectory()) {
 				if (backedUp(`${relative}/`)) await walk(absolute);
 			} else if (entry.isFile() && backedUp(relative)) {
-				const data = await fs.promises.readFile(absolute);
-				files.push({ path: relative, size: data.length, md5: createHash("md5").update(data).digest("hex") });
+				const hashed = await hashBackupFile(absolute);
+				files.push({ path: relative, size: hashed.size, md5: hashed.md5 });
 			}
 		}
 	};
-	if (fs.existsSync(root)) await walk(root);
+	const exists = await fs.promises
+		.access(root)
+		.then(() => true)
+		.catch(() => false);
+	if (exists) await walk(root);
 	return files.sort((a, b) => a.path.localeCompare(b.path));
 }
 
@@ -116,7 +136,8 @@ export async function push(
 	done: (file: BackupFile) => void,
 ): Promise<string[]> {
 	return inParallel(files, async (file) => {
-		await bucket.put(file.path, fs.readFileSync(path.join(root, file.path)));
+		const data = await fs.promises.readFile(path.join(root, file.path));
+		await bucket.put(file.path, data);
 		done(file);
 	});
 }
@@ -130,8 +151,8 @@ export async function pull(
 	return inParallel(files, async (file) => {
 		const target = path.join(root, mediaBackupPath(file.path));
 		const data = await bucket.get(file.path);
-		fs.mkdirSync(path.dirname(target), { recursive: true });
-		fs.writeFileSync(target, data, { flag: "wx" });
+		await fs.promises.mkdir(path.dirname(target), { recursive: true });
+		await fs.promises.writeFile(target, data, { flag: "wx" });
 		done(file);
 	});
 }

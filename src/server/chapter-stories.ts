@@ -6,7 +6,7 @@ import { chapterStoriesFor } from "../core/chapter-stories.ts";
 import { allChapters, STAGES } from "../core/curriculum.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { StoryDraft, StoryRecord, StorySentence, StoryWord } from "../core/reading.ts";
-import { sameStat, statFile, type FileStatSignature } from "../store/file-cache.ts";
+import { sameStat, type FileStatSignature } from "../store/file-cache.ts";
 import { storyStore } from "../store/stories.ts";
 import { assembleStory, knownWords } from "./reading.ts";
 import { availableVoiceIds } from "./voices.ts";
@@ -89,14 +89,19 @@ const shippedCache = processWide(
 	() => new Map<string, { stat: FileStatSignature; value: ShippedFile }>(),
 );
 
-function readShipped(id: string): ShippedFile | null {
+async function readShipped(id: string): Promise<ShippedFile | null> {
 	try {
 		const filePath = curriculumFile(activeProfile(), `stories/${id}.json`);
-		const currentStat = statFile(filePath);
-		if (!currentStat) return null;
+		const rawStat = await fs.promises.stat(filePath, { bigint: true }).catch(() => null);
+		if (!rawStat) return null;
+		const currentStat: FileStatSignature = {
+			mtimeNs: rawStat.mtimeNs,
+			ctimeNs: rawStat.ctimeNs,
+			size: rawStat.size,
+		};
 		const cached = shippedCache.get(filePath);
 		if (cached && sameStat(cached.stat, currentStat)) return cached.value;
-		const text = fs.readFileSync(filePath, "utf-8");
+		const text = await fs.promises.readFile(filePath, "utf-8");
 		const value: ShippedFile = {
 			draft: JSON.parse(text) as ShippedStory,
 			hash: createHash("sha256").update(text).digest("hex"),
@@ -128,7 +133,7 @@ export async function keepChapterStories(now = new Date()): Promise<void> {
 
 async function writeChapterStory(id: string, now: Date): Promise<StoryRecord | null> {
 	const kept = storyStore.get(id);
-	const shipped = chapterStoriesFor(activeProfile()).some((s) => s.id === id) ? readShipped(id) : null;
+	const shipped = chapterStoriesFor(activeProfile()).some((story) => story.id === id) ? await readShipped(id) : null;
 	if (kept && (!shipped || kept.shippedHash === shipped.hash)) return kept;
 	if (!shipped) return null;
 	const { draft, hash } = shipped;

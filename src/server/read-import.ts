@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { safeFetch } from "../agent/safe-fetch.ts";
+import { emit } from "../core/events.ts";
 import {
 	MAX_LINKS_PER_ADD,
 	MAX_SOURCE_WORDS,
@@ -226,6 +227,7 @@ export async function addSource(
 		...(limited.truncated ? { truncated: true } : {}),
 	};
 	readingSourceStore.put(source);
+	emit("reading-changed", { sourceId: source.id });
 	return source;
 }
 
@@ -288,4 +290,5 @@ export async function importLinks(
 
 export function removeSource(id: string, now = new Date()): void {
 	readingSourceStore.setRemoved(id, now.toISOString());
+	emit("reading-changed", { sourceId: id });
 }

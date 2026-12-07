@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useServerPushSync } from "@/components/server-events";
+import { useSettingsSaved } from "@/components/settings-signal";
 import { shouldTriggerNudge, type ScheduledNudge, type NotificationSettings } from "@/src/core";
 import { publishReminderSchedule } from "./notification-store.ts";
 
@@ -17,6 +19,7 @@ interface ScheduleData {
 }
 
 const INITIAL_SCHEDULE_DELAY_MS = 3_000;
+const VISIBILITY_REFRESH_MIN_GAP_MS = 60_000;
 
 function getTodayKey(): string {
 	return new Date().toISOString().slice(0, 10);
@@ -52,6 +55,8 @@ export function ReminderScheduler() {
 	const [bannerNudge, setBannerNudge] = useState<ScheduledNudge | null>(null);
 	const dataRef = useRef<ScheduleData | null>(null);
 	dataRef.current = data;
+	const controllerRef = useRef<AbortController | null>(null);
+	const lastFetchAtRef = useRef(0);
 
 	useEffect(() => {
 		const onBanner = (event: Event) => {
@@ -63,18 +68,23 @@ export function ReminderScheduler() {
 	}, []);
 
 	const refreshSchedule = useCallback(async () => {
+		controllerRef.current?.abort();
+		const controller = new AbortController();
+		controllerRef.current = controller;
+		lastFetchAtRef.current = Date.now();
 		try {
 			const timezoneOffset = new Date().getTimezoneOffset();
 			const response = await fetch(`/api/reminders/schedule?tz=${timezoneOffset}`, {
 				cache: "no-store",
+				signal: controller.signal,
 			});
-			if (response.ok) {
+			if (response.ok && !controller.signal.aborted) {
 				const json = (await response.json()) as ScheduleData;
 				publishReminderSchedule(json.schedule);
 				setData(json);
 			}
 		} catch {
-			// Offline resilience.
+			// Offline resilience or abort on unmount.
 		}
 	}, []);
 
@@ -84,22 +94,35 @@ export function ReminderScheduler() {
 		}, INITIAL_SCHEDULE_DELAY_MS);
 
 		const onVisibilityChange = () => {
-			if (document.visibilityState === "visible") {
+			if (
+				document.visibilityState === "visible" &&
+				Date.now() - lastFetchAtRef.current >= VISIBILITY_REFRESH_MIN_GAP_MS
+			) {
 				void refreshSchedule();
 			}
 		};
 		document.addEventListener("visibilitychange", onVisibilityChange);
 
-		const interval = window.setInterval(() => void refreshSchedule(), 15 * 60 * 1000);
-
 		return () => {
 			window.clearTimeout(initialTimer);
+			controllerRef.current?.abort();
 			document.removeEventListener("visibilitychange", onVisibilityChange);
-			window.clearInterval(interval);
 		};
 	}, [refreshSchedule]);
 
+	useServerPushSync("reminders-changed", () => void refreshSchedule(), {
+		active: false,
+		debounceMs: 300,
+		resyncWhenIdle: false,
+	});
+
+	useSettingsSaved((section) => {
+		if (section === "notifications") void refreshSchedule();
+	});
+
+	const hasActiveReminders = Boolean(data?.settings.enabled && data.schedule.length > 0);
 	useEffect(() => {
+		if (!hasActiveReminders) return;
 		const timer = window.setInterval(() => {
 			const current = dataRef.current;
 			if (!current || !current.settings.enabled) return;
@@ -128,10 +151,10 @@ export function ReminderScheduler() {
 					});
 				});
 			}
-		}, 30000);
+		}, 30_000);
 
 		return () => window.clearInterval(timer);
-	}, []);
+	}, [hasActiveReminders]);
 
 	return bannerNudge ? <ReminderBanner initialNudge={bannerNudge} onDismiss={() => setBannerNudge(null)} /> : null;
 }

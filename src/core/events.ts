@@ -47,13 +47,15 @@ export interface ServerEvents {
 	 *  the chat; the client mirrors it by disabling the composer/dock
 	 *  submit. */
 	"compaction-changed": { chatId: string; running: boolean };
+	"reading-changed": { storyId?: string; sourceId?: string };
+	"story-audio-changed": Record<string, never>;
+	"backup-changed": Record<string, never>;
+	"access-changed": Record<string, never>;
+	"reminders-changed": Record<string, never>;
 }
 
 export type ServerEventType = keyof ServerEvents;
 
-/** The vocabulary's runtime names — the client wires one listener per
- *  name (types are erased; this list is the single source of truth for
- *  what the SSE channel can carry). */
 export const SERVER_EVENT_TYPES = [
 	"turn-started",
 	"turn-settled",
@@ -62,12 +64,16 @@ export const SERVER_EVENT_TYPES = [
 	"subscriptions-changed",
 	"record-changed",
 	"compaction-changed",
+	"reading-changed",
+	"story-audio-changed",
+	"backup-changed",
+	"access-changed",
+	"reminders-changed",
 ] as const satisfies readonly ServerEventType[];
 
-/** One notification: the type discriminates the payload. */
-export type ServerEvent<K extends ServerEventType = ServerEventType> = {
-	type: K;
-} & ServerEvents[K];
+export type ServerEvent<K extends ServerEventType = ServerEventType> = K extends ServerEventType
+	? { type: K } & ServerEvents[K]
+	: never;
 
 type ServerEventListener = (event: ServerEvent) => void;
 

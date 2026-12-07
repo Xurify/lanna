@@ -467,9 +467,9 @@ async function piper(request: TtsRequest, lang: LanguageInfo): Promise<Spoken | 
 		child.stdin.end(request.text);
 	});
 	try {
-		return { data: fs.readFileSync(outputFile) };
+		return { data: await fs.promises.readFile(outputFile) };
 	} finally {
-		fs.rmSync(outputFile, { force: true });
+		await fs.promises.rm(outputFile, { force: true });
 	}
 }
 

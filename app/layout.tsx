@@ -140,6 +140,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 							</ActivityProvider>
 						</SidebarProvider>
 					</AppearanceProvider>
+					<ReminderScheduler />
 				</ServerEventsProvider>
 				<ThemeSync />
 				<InstantNavigation />
@@ -147,7 +148,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 				<OriginStamp />
 				<OutboxFlush langCode={langCode} />
 				<UpdateBanner />
-				<ReminderScheduler />
 				<AlarmRuntime initialAlarm={initialAlarm} />
 			</body>
 		</html>

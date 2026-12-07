@@ -66,4 +66,27 @@ describe("installed fonts", () => {
 			/fonts: \{\s*list: \(\) => ipcRenderer\.invoke\("lanna:fonts:list"\)/,
 		);
 	});
+
+	it("terminates any in-flight font lookup process on quit", async () => {
+		let killedSignal: string | null = null;
+		const pendingCallbacks: Array<(error: Error | null, stdout: string) => void> = [];
+		const run = (
+			_file: string,
+			_args: string[],
+			_options: object,
+			callback: (error: Error | null, stdout: string) => void,
+		) => {
+			pendingCallbacks.push(callback);
+			return {
+				kill(signal?: string) {
+					killedSignal = signal ?? "SIGTERM";
+				},
+			};
+		};
+		const pending = fonts.listInstalledFonts({ platform: "linux", run });
+		fonts.killPendingFontProcesses();
+		assert.equal(killedSignal, "SIGTERM");
+		pendingCallbacks[0]?.(new Error("killed"), "");
+		assert.deepEqual(await pending, []);
+	});
 });

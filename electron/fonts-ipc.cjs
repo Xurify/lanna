@@ -53,22 +53,40 @@ function parseFontList(stdout) {
 }
 
 let cached = null;
+const activeChildren = new Set();
 
-/** The installed families, once per run. `run` is a test seam. */
 function listInstalledFonts({ platform = process.platform, run = execFile } = {}) {
 	if (cached) return cached;
 	const command = COMMANDS[platform] ?? COMMANDS.linux;
 	const read = new Promise((resolve) => {
-		run(command.file, command.args, { timeout: 15_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }, (err, stdout) =>
-			resolve(err ? [] : parseFontList(stdout)),
+		let child = null;
+		child = run(
+			command.file,
+			command.args,
+			{ timeout: 15_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
+			(error, stdout) => {
+				if (child) activeChildren.delete(child);
+				resolve(error ? [] : parseFontList(stdout));
+			},
 		);
+		if (child && typeof child.kill === "function") activeChildren.add(child);
 	});
 	cached = read;
-	// A failed or empty read is tried again next time instead of staying empty until a restart.
 	void read.then((families) => {
 		if (families.length === 0 && cached === read) cached = null;
 	});
 	return cached;
+}
+
+function killPendingFontProcesses() {
+	for (const child of [...activeChildren]) {
+		activeChildren.delete(child);
+		try {
+			child.kill("SIGTERM");
+		} catch {
+			// Helper already exited.
+		}
+	}
 }
 
 function registerFontsIPC(ipcMain, { trusted }) {
@@ -76,11 +94,12 @@ function registerFontsIPC(ipcMain, { trusted }) {
 		if (!trusted(event)) throw new Error("Untrusted desktop request.");
 		return listInstalledFonts();
 	});
+	return { killPendingFontProcesses };
 }
 
-/** Test seam: forget the kept list. */
 function resetFontCache() {
+	killPendingFontProcesses();
 	cached = null;
 }
 
-module.exports = { registerFontsIPC, listInstalledFonts, parseFontList, resetFontCache };
+module.exports = { registerFontsIPC, listInstalledFonts, parseFontList, resetFontCache, killPendingFontProcesses };

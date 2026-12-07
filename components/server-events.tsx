@@ -27,96 +27,141 @@
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { SERVER_EVENT_TYPES, type ServerEventType, type ServerEvents } from "@/src/core";
 
-/** The minimal source surface the provider consumes — EventSource behind
- *  this in production, fakes in tests. */
+export const ACTIVE_JOB_FALLBACK_MS = 30_000;
+
 export interface NotifySource {
 	close(): void;
-	onOpen(cb: () => void): void;
-	onEvent(name: string, cb: (data: string) => void): void;
+	onOpen(callback: () => void): void;
+	onEvent(name: string, callback: (data: string) => void): void;
 }
 
 function openEventsChannel(): NotifySource {
-	const es = new EventSource("/api/events");
+	const eventSource = new EventSource("/api/events");
+	const listeners: Array<{ name: string; listener: EventListener }> = [];
 	return {
-		close: () => es.close(),
-		onOpen: (cb) => {
-			es.onopen = () => cb();
+		close: () => {
+			eventSource.onopen = null;
+			for (const entry of listeners) eventSource.removeEventListener(entry.name, entry.listener);
+			listeners.length = 0;
+			eventSource.close();
 		},
-		onEvent: (name, cb) => {
-			es.addEventListener(name, (ev) => cb((ev as MessageEvent).data));
+		onOpen: (callback) => {
+			eventSource.onopen = () => callback();
+		},
+		onEvent: (name, callback) => {
+			const listener: EventListener = (event) => callback((event as MessageEvent).data);
+			listeners.push({ name, listener });
+			eventSource.addEventListener(name, listener);
 		},
 	};
 }
 
-/** The per-window fan-out: typed subscriptions over one source. Listener
- *  errors are isolated per the bus's law (one bad consumer never breaks
- *  the window), and dispatch iterates a snapshot (an unsubscribe during
- *  dispatch is safe). */
 export function createNotifyHub() {
 	const byType = new Map<string, Set<(data: never) => void>>();
 	const resyncs = new Set<() => void>();
 	return {
-		subscribe<K extends ServerEventType>(type: K, cb: (payload: ServerEvents[K]) => void) {
+		subscribe<K extends ServerEventType>(type: K, callback: (payload: ServerEvents[K]) => void) {
 			const set = byType.get(type) ?? new Set<(data: never) => void>();
 			byType.set(type, set);
-			const slot = cb as unknown as (data: never) => void;
+			const slot = callback as unknown as (data: never) => void;
 			set.add(slot);
 			return () => set.delete(slot);
 		},
-		/** Resync callbacks: fired on the source's every (re)open — "you may
-		 *  have missed events while disconnected; refetch". A consumer that
-		 *  mounts while ALREADY open gets no fire (it missed nothing by
-		 *  birth); its own mount fetch is its initial truth. */
-		onResync(cb: () => void) {
-			resyncs.add(cb);
-			return () => resyncs.delete(cb);
+		onResync(callback: () => void) {
+			resyncs.add(callback);
+			return () => resyncs.delete(callback);
 		},
-		/** One named frame arrived: parse, fan out. Unparseable frames are
-		 *  dropped loudly — the channel's payloads are tiny and schemaless,
-		 *  a bad frame must never half-fire. */
 		dispatch(name: string, raw: string) {
 			const set = byType.get(name);
 			if (!set) return;
 			let payload: unknown;
 			try {
 				payload = JSON.parse(raw);
-			} catch (err) {
-				console.error(`[events] unparseable frame for ${name}:`, err);
+			} catch (error) {
+				console.error(`[events] unparseable frame for ${name}:`, error);
 				return;
 			}
-			for (const cb of [...set]) {
+			for (const callback of [...set]) {
 				try {
-					(cb as unknown as (data: unknown) => void)(payload);
-				} catch (err) {
-					console.error(`[events] ${name} handler failed:`, err);
+					(callback as unknown as (data: unknown) => void)(payload);
+				} catch (error) {
+					console.error(`[events] ${name} handler failed:`, error);
 				}
 			}
 		},
 		fireOpen() {
-			for (const cb of [...resyncs]) {
+			for (const callback of [...resyncs]) {
 				try {
-					cb();
-				} catch (err) {
-					console.error("[events] resync handler failed:", err);
+					callback();
+				} catch (error) {
+					console.error("[events] resync handler failed:", error);
 				}
 			}
 		},
 	};
 }
 
-/** Wire one source into a hub — the provider's ENTIRE effect body, factored
- *  out so the wiring is testable without React. Returns the disconnect. */
 export function wireSource(source: NotifySource, hub: ReturnType<typeof createNotifyHub>): () => void {
 	for (const name of SERVER_EVENT_TYPES) source.onEvent(name, (raw) => hub.dispatch(name, raw));
 	source.onOpen(() => hub.fireOpen());
 	return () => source.close();
 }
 
-// ── the React glue ──────────────────────────────────────────────────────────
+export function wireVisibilityFallback(options: {
+	active: boolean;
+	intervalMs?: number;
+	onTick: () => void;
+}): () => void {
+	if (!options.active || typeof window === "undefined" || typeof document === "undefined") return () => {};
+	const intervalMs = options.intervalMs ?? ACTIVE_JOB_FALLBACK_MS;
+	let disposed = false;
+	let timer: number | null = null;
+	let lastTickAt = Date.now();
+
+	const clearPending = () => {
+		if (timer !== null) {
+			window.clearTimeout(timer);
+			timer = null;
+		}
+	};
+
+	const scheduleNext = () => {
+		clearPending();
+		if (disposed || document.visibilityState === "hidden") return;
+		timer = window.setTimeout(() => {
+			timer = null;
+			if (disposed || document.visibilityState === "hidden") return;
+			lastTickAt = Date.now();
+			options.onTick();
+			scheduleNext();
+		}, intervalMs);
+	};
+
+	const onVisibilityChange = () => {
+		if (disposed) return;
+		if (document.visibilityState === "hidden") {
+			clearPending();
+			return;
+		}
+		if (Date.now() - lastTickAt >= 1000) {
+			lastTickAt = Date.now();
+			options.onTick();
+		}
+		scheduleNext();
+	};
+
+	document.addEventListener("visibilitychange", onVisibilityChange);
+	scheduleNext();
+
+	return () => {
+		disposed = true;
+		clearPending();
+		document.removeEventListener("visibilitychange", onVisibilityChange);
+	};
+}
 
 const EventsContext = createContext<ReturnType<typeof createNotifyHub> | null>(null);
 
-/** Transport adapters may also be mounted in isolation with an injected bridge. */
 export function useNotifyHub() {
 	return useContext(EventsContext);
 }
@@ -127,34 +172,77 @@ export function ServerEventsProvider({ children, connect }: { children: ReactNod
 	return <EventsContext.Provider value={hub}>{children}</EventsContext.Provider>;
 }
 
-/** Subscribe to one event type for this component's lifetime. The callback
- *  is a latest-ref: pass inline closures freely — the freshest render's
- *  closure runs, so state captured at the last completed render is safe to
- *  read (the provider re-stores it every render). */
-export function useServerEvent<K extends ServerEventType>(type: K, cb: (payload: ServerEvents[K]) => void): void {
+export function useServerEvent<K extends ServerEventType>(type: K, callback: (payload: ServerEvents[K]) => void): void {
 	const hub = useContext(EventsContext);
 	if (!hub) throw new Error("useServerEvent requires <ServerEventsProvider>");
-	const cbRef = useRef(cb);
-	cbRef.current = cb;
+	const callbackRef = useRef(callback);
+	callbackRef.current = callback;
 	useEffect(() => {
-		const off = hub.subscribe(type, (payload) => cbRef.current(payload));
+		const off = hub.subscribe(type, (payload) => callbackRef.current(payload));
 		return () => {
 			off();
 		};
 	}, [hub, type]);
 }
 
-/** Refetch truth on every (re)connect of the window's channel — the
- *  self-heal seam for EventSource reconnects and dev-server restarts. */
-export function useServerResync(cb: () => void): void {
+export function useServerResync(callback: () => void): void {
 	const hub = useContext(EventsContext);
 	if (!hub) throw new Error("useServerResync requires <ServerEventsProvider>");
-	const cbRef = useRef(cb);
-	cbRef.current = cb;
+	const callbackRef = useRef(callback);
+	callbackRef.current = callback;
 	useEffect(() => {
-		const off = hub.onResync(() => cbRef.current());
+		const off = hub.onResync(() => callbackRef.current());
 		return () => {
 			off();
 		};
 	}, [hub]);
+}
+
+export function useServerPushSync<K extends ServerEventType>(
+	type: K,
+	onRefresh: () => void,
+	options: { active?: boolean; debounceMs?: number; fallbackMs?: number; resyncWhenIdle?: boolean } = {},
+): void {
+	const hub = useNotifyHub();
+	const active = options.active ?? false;
+	const debounceMs = options.debounceMs ?? 150;
+	const fallbackMs = options.fallbackMs ?? ACTIVE_JOB_FALLBACK_MS;
+	const resyncWhenIdle = options.resyncWhenIdle ?? true;
+	const refreshRef = useRef(onRefresh);
+	refreshRef.current = onRefresh;
+	const activeRef = useRef(active);
+	activeRef.current = active;
+
+	useEffect(() => {
+		if (!hub) return;
+		let debounceTimer: number | null = null;
+		const scheduleRefresh = () => {
+			if (debounceMs <= 0) {
+				refreshRef.current();
+				return;
+			}
+			if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+			debounceTimer = window.setTimeout(() => {
+				debounceTimer = null;
+				refreshRef.current();
+			}, debounceMs);
+		};
+		const offEvent = hub.subscribe(type, scheduleRefresh);
+		const offResync = hub.onResync(() => {
+			if (resyncWhenIdle || activeRef.current) scheduleRefresh();
+		});
+		return () => {
+			if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+			offEvent();
+			offResync();
+		};
+	}, [hub, type, debounceMs, resyncWhenIdle]);
+
+	useEffect(() => {
+		return wireVisibilityFallback({
+			active,
+			intervalMs: fallbackMs,
+			onTick: () => refreshRef.current(),
+		});
+	}, [active, fallbackMs]);
 }
