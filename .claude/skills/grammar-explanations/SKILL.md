@@ -11,7 +11,7 @@ Use it twice: once **before** you write (sources, scope), once **after** (the ch
 
 ## 1. Source every form and rule
 
-- Order of sources: the case page on slovak.wiki (`/grammar/cases/<case>`, source in the slovak.wiki repo `src/lib/catalog/reference/cases.ts`), then the paradigm tables of English Wikipedia "Slovak declension", then the JÚĽŠ norm. Never write a form or a rule from memory.
+- Order of sources: the case page on slovak.wiki (`/grammar/cases/<case>`, source in the slovak.wiki repo, `slovak.wiki:src/lib/catalog/reference/cases.ts`), then the paradigm tables of English Wikipedia "Slovak declension", then the JÚĽŠ norm. Never write a form or a rule from memory.
 - A claim only a weaker source gives is written, and the pull request's description says which source and that slovak.wiki does not have it. A claim with no source is not written.
 - When the wiki and the app disagree, one of them is wrong: fix the wiki (it is the owner's site) on its own branch, or say so.
 - Say in the answer what you did not verify. "Checked" means a page was read, not that it is probably right.

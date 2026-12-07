@@ -110,10 +110,10 @@ The exam is a required gate, but it can't block anyone until we trust it. So it 
 
 ### Phase 8: calendar and immersion labels
 
-- `src/core/calendar.ts` (pure): date to seasonal item. Easter is computed with the standard algorithm. The dates come from decision 5.
+- A new pure module, `calendar.ts` in `src/core/`: date to seasonal item. Easter is computed with the standard algorithm. The dates come from decision 5.
 - `curriculum/slovak/calendar.json`: one short episode and a few words per date.
 - `components/today.tsx`: one "Dnes" card when a date is near. `components/ui/learn-buttons.ts`: Slovak labels at A2 and above, with the meaning shown until the learner has seen each label a few times (E4a).
-- Tests in `tests/calendar.test.ts`: Easter dates for several years, and the date windows.
+- Tests in a new `calendar.test.ts` in `tests/`: Easter dates for several years, and the date windows.
 
 ### Quick wins (any time, one PR each)
 

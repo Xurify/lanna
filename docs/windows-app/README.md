@@ -24,7 +24,7 @@ The installer is per-user and needs no administrator rights. It is unsigned, so 
 
 ## Build the installer
 
-GitHub Actions does not run on this repository, so the Windows installer is built on this PC. Run these from Git Bash in a clean checkout of `main`:
+Release installers are built by GitHub Actions (`.github/workflows/release.yml`) when a version is tagged. To build the Windows installer on this PC instead, run these from Git Bash in a clean checkout of `main`:
 
 ```sh
 npm ci
@@ -42,7 +42,7 @@ Output in `dist\`:
 
 The `bun run build` step takes a few minutes. The last electron-builder step takes about 5 minutes, and it sits on `building block map` for a while before it finishes. Wait for `dist\latest.yml` to appear before you move on.
 
-Before publishing, also run the project gates: `bun run typecheck`, `bun run lint`, `bun run fmt:check`, and `bun run test` (with `NODE_ENV=test` and `LANNA_DATA_DIR` set to a scratch folder).
+Before publishing, also run the project gates: `bun run verify:all` and `bun run test` (with `NODE_ENV=test` and `LANNA_DATA_DIR` set to a scratch folder).
 
 ## Publish a release
 
