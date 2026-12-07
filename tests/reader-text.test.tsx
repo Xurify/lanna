@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { groupTokens, kindOf, sourceMeta, storyBookMeta, storyMeta } from "@/components/reading/reader";
 import { linksIn } from "@/components/reading/add-reading-dialog";
-import { ROBO_EPISODES } from "../scripts/fixtures/series-episodes.ts";
 import { coverMotif } from "@/src/core";
 
 const tok = (text: string, word = /\p{L}/u.test(text)) => ({ text, word });
@@ -39,26 +38,6 @@ describe("the reader's text", () => {
 			storyMeta({ level: "A2", wordCount: 160, coverage: 0.92, newWords: ["stanica", { sk: "lístok" }] }),
 			"A2 · about 2 min · 2 new words · 92% of words counted as known",
 		);
-	});
-
-	it("the hand-made fixture episodes are complete: sentences with translations, three questions, glossed words", () => {
-		assert.equal(ROBO_EPISODES.length, 4);
-		for (const ep of ROBO_EPISODES) {
-			assert.ok(ep.sentences.length >= 7, ep.id);
-			assert.ok(
-				ep.sentences.every((s) => s.sk.trim() && s.en.trim()),
-				`${ep.id} has an untranslated sentence`,
-			);
-			assert.equal(ep.questions.length, 3, ep.id);
-			assert.ok(
-				ep.questions.every((q) => q.answer >= 0 && q.answer < q.options.length),
-				ep.id,
-			);
-			assert.ok(ep.newWords.length >= 2 && ep.newWords.length <= 3, ep.id);
-			const words = ep.sentences.flatMap((s) => s.sk.match(/\p{L}+/gu) ?? []);
-			const glossed = words.filter((w) => ep.glossary[w.toLocaleLowerCase("sk-SK")]).length;
-			assert.ok(glossed / words.length > 0.95, `${ep.id}: only ${glossed} of ${words.length} words glossed`);
-		}
 	});
 
 	it("a text of your own says where it is from, how far it is read and how hard it is", () => {

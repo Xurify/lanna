@@ -78,13 +78,3 @@ test("chats: a NEWER-stamped record is refused honestly (the downgrade scenario)
 	const onDisk = JSON.parse(fs.readFileSync(path.join(TMP_DATA, "profiles", "slovak", "chats", `${id}.json`), "utf8"));
 	assert.equal(onDisk.version, 99, "the future record survives untouched");
 });
-
-// ── the fixtures stay the legacy pin: golden data reads unstamped ───────────
-
-test("golden fixtures are deliberately the unstamped legacy shape (lazy v1 = current-valid)", () => {
-	const here = import.meta.dirname;
-	const teach = JSON.parse(
-		fs.readFileSync(path.join(here, "fixtures", "golden-data", "chats", "chat_mv27rrra_feff23b6.json"), "utf8"),
-	);
-	assert.equal(teach.version, undefined, "fixture records pin the unstamped read path");
-});

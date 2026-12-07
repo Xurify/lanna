@@ -4,8 +4,9 @@
  * through it.
  */
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import type { ScheduledNudge } from "../src/core/index.ts";
+import { patchGlobals } from "./helpers/globals.ts";
 
 const instances: FakeNotification[] = [];
 const assigned: string[] = [];
@@ -25,7 +26,7 @@ class FakeNotification {
 	close(): void {}
 }
 
-Object.assign(globalThis, {
+const restoreGlobals = patchGlobals({
 	Notification: FakeNotification,
 	window: {
 		Notification: FakeNotification,
@@ -33,6 +34,7 @@ Object.assign(globalThis, {
 		location: { assign: (href: string) => assigned.push(href) },
 	},
 });
+after(() => restoreGlobals());
 
 const dispatcher = await import("../components/notifications/notification-dispatcher.ts");
 

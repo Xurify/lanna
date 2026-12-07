@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { after, beforeEach, test } from "node:test";
 import { setSoundOn, setVolume, volume } from "../components/lesson/sound.ts";
 import { prefetchSpeech, setSpeed, slowRate, speak, stopSpeaking } from "../components/speech.tsx";
+import { patchGlobals } from "./helpers/globals.ts";
 
 // The sound switch is one switch for every page: when it is off, nothing
 // plays, a clip still loading is dropped, and a clip already playing stops.
@@ -29,15 +30,6 @@ let voiceCalls = 0;
 let holdVoice = false;
 let releases: Array<() => void> = [];
 
-Object.defineProperty(globalThis, "localStorage", {
-	configurable: true,
-	value: {
-		getItem: (k: string) => store.get(k) ?? null,
-		setItem: (k: string, v: string) => void store.set(k, v),
-		removeItem: (k: string) => void store.delete(k),
-	},
-});
-
 class FakeAudioElement implements FakeAudio {
 	src: string;
 	playbackRate = 1;
@@ -63,18 +55,33 @@ class FakeAudioElement implements FakeAudio {
 		loads.push(this.src);
 	}
 }
-Object.defineProperty(globalThis, "Audio", { configurable: true, value: FakeAudioElement });
+
+const originalCreateObjectURL = URL.createObjectURL;
+const originalRevokeObjectURL = URL.revokeObjectURL;
+const restoreGlobals = patchGlobals({
+	localStorage: {
+		getItem: (key: string) => store.get(key) ?? null,
+		setItem: (key: string, value: string) => void store.set(key, value),
+		removeItem: (key: string) => void store.delete(key),
+	},
+	Audio: FakeAudioElement,
+	fetch: (async (input: string | URL | Request) => {
+		const url = String(input);
+		if (url.startsWith("/api/profile")) return new Response(JSON.stringify({ active: "slovak" }));
+		fetchedUrls.push(url);
+		voiceCalls++;
+		if (holdVoice) await new Promise<void>((resolve) => releases.push(resolve));
+		return new Response(new Blob(["mp3"]), { status: 200 });
+	}) as typeof fetch,
+});
 URL.createObjectURL = () => "blob:test";
 URL.revokeObjectURL = (url: string) => void revoked.push(`${url} while the element held "${made.at(-1)?.src ?? ""}"`);
-
-globalThis.fetch = (async (input: string | URL | Request) => {
-	const url = String(input);
-	if (url.startsWith("/api/profile")) return new Response(JSON.stringify({ active: "slovak" }));
-	fetchedUrls.push(url);
-	voiceCalls++;
-	if (holdVoice) await new Promise<void>((resolve) => releases.push(resolve));
-	return new Response(new Blob(["mp3"]), { status: 200 });
-}) as typeof fetch;
+after(() => {
+	stopSpeaking();
+	URL.createObjectURL = originalCreateObjectURL;
+	URL.revokeObjectURL = originalRevokeObjectURL;
+	restoreGlobals();
+});
 
 async function waitFor(check: () => boolean): Promise<void> {
 	for (let i = 0; i < 200 && !check(); i++) await new Promise((r) => setTimeout(r, 0));
