@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld("lanna", {
 	},
 	notifications: {
 		notify: (payload) => ipcRenderer.invoke("lanna:notify", payload),
+		dismissHidden: (hidden) => ipcRenderer.invoke("lanna:notifications:dismiss-hidden", hidden),
 		onOpen: (cb) => {
 			const listener = (_event, id) => cb(id);
 			ipcRenderer.on("lanna:notification-open", listener);

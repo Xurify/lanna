@@ -69,7 +69,15 @@ function Placeholder() {
 	);
 }
 
-export function LearnerSection({ onClose, children }: { onClose: () => void; children?: React.ReactNode }) {
+export function LearnerSection({
+	onClose,
+	children,
+	focusGoals = false,
+}: {
+	onClose: () => void;
+	children?: React.ReactNode;
+	focusGoals?: boolean;
+}) {
 	const target = useActiveLanguage();
 	const router = useRouter();
 	const [state, setState] = useState<Langs | null>(last?.state ?? null);
@@ -80,6 +88,14 @@ export function LearnerSection({ onClose, children }: { onClose: () => void; chi
 	const edited = useRef(false);
 	const hidden = useHiddenLanguages();
 	const [revealHidden, setRevealHidden] = useState(false);
+	const goalsRef = useRef<HTMLDivElement>(null);
+	const ready = !!goals && !!state;
+
+	useEffect(() => {
+		if (!focusGoals || !ready) return;
+		goalsRef.current?.focus({ preventScroll: true });
+		goalsRef.current?.scrollIntoView({ block: "start" });
+	}, [focusGoals, ready]);
 
 	useEffect(() => {
 		let gone = false;
@@ -167,6 +183,7 @@ export function LearnerSection({ onClose, children }: { onClose: () => void; chi
 			setGoals(draft);
 			setDraft(null);
 			setStatus("saved");
+			router.refresh();
 		} catch {
 			setStatus("error");
 		}
@@ -396,93 +413,95 @@ export function LearnerSection({ onClose, children }: { onClose: () => void; chi
 						Regenerate on it.
 					</p>
 				</SettingsGroup>
-				<SettingsGroup
-					label="Study goals"
-					hint="How much you want to study. The XP that counts as a day done follows from it."
-					testid="learner-goals"
-				>
-					<div className={cn("flex flex-col gap-4 rounded-lg bg-well px-4 py-3.5", dirty && "ring-1 ring-teal-line")}>
-						<div className="flex items-center justify-between gap-2" data-testid="goal-level">
-							<span className="font-ui text-sm font-medium text-foreground">Target level</span>
-							{dirty && (
-								<span
-									className="rounded-md bg-teal-wash px-2 py-0.5 font-ui text-xs font-medium text-teal-2"
-									data-testid="goal-unsaved"
+				<div ref={goalsRef} tabIndex={-1} role="group" aria-label="Study goals" className="scroll-mt-12">
+					<SettingsGroup
+						label="Study goals"
+						hint="How much you want to study. The XP that counts as a day done follows from it."
+						testid="learner-goals"
+					>
+						<div className={cn("flex flex-col gap-4 rounded-lg bg-well px-4 py-3.5", dirty && "ring-1 ring-teal-line")}>
+							<div className="flex items-center justify-between gap-2" data-testid="goal-level">
+								<span className="font-ui text-sm font-medium text-foreground">Target level</span>
+								{dirty && (
+									<span
+										className="rounded-md bg-teal-wash px-2 py-0.5 font-ui text-xs font-medium text-teal-2"
+										data-testid="goal-unsaved"
+									>
+										Unsaved edits
+									</span>
+								)}
+							</div>
+							<div className="flex flex-col gap-1.5">
+								<Chips
+									items={CEFR_ORDER.map((l) => ({ id: l, title: l }))}
+									value={shown.level}
+									onPick={(level) => edit({ ...shown, level })}
+									label="Target level"
+									testid="goal-level-chips"
+								/>
+							</div>
+							<div className="flex flex-col gap-1.5" data-testid="goal-minutes">
+								<span className="font-ui text-sm font-medium text-foreground">Minutes a day</span>
+								<NumberPicker
+									value={shown.minutesPerDay}
+									onChange={(minutesPerDay) => edit({ ...shown, minutesPerDay })}
+									quick={MINUTE_CHOICES}
+									min={5}
+									max={MAX_MINUTES}
+									step={5}
+									unit="min"
+									label="Minutes a day"
+									testid="goal-minutes-picker"
+								/>
+							</div>
+							<div className="flex flex-col gap-1.5" data-testid="goal-days">
+								<span className="font-ui text-sm font-medium text-foreground">Days a week</span>
+								<Chips
+									items={[1, 2, 3, 4, 5, 6, 7].map((d) => ({ id: d, title: String(d) }))}
+									value={shown.daysPerWeek}
+									onPick={(daysPerWeek) => edit({ ...shown, daysPerWeek })}
+									label="Days a week"
+									testid="goal-days-chips"
+								/>
+							</div>
+							<p className="text-xs leading-relaxed text-muted-foreground" data-testid="goal-xp">
+								A day counts as done at <b className="q-num font-semibold text-foreground">{dayXp} XP</b>:{" "}
+								{shown.minutesPerDay} min at {shown.xpPerHour === null ? "a typical pace of" : "your pace of about"}{" "}
+								{shown.xpPerHour ?? DEFAULT_XP_PER_HOUR} XP an hour
+								{shown.xpPerHour === null ? ", until an hour of your study has been measured" : ""}.
+							</p>
+							<div className="flex items-center gap-2" data-testid="goal-actions">
+								<button
+									type="button"
+									onClick={() => void saveGoals()}
+									disabled={!dirty || status === "saving"}
+									className={cn(PRIMARY, SMALL)}
+									data-testid="goal-save"
 								>
-									Unsaved edits
+									Save goals
+								</button>
+								<button
+									type="button"
+									onClick={() => {
+										setDraft(null);
+										if (status === "error") setStatus("idle");
+									}}
+									disabled={!dirty}
+									className={cn(SECONDARY, SMALL)}
+									data-testid="goal-discard"
+								>
+									Discard
+								</button>
+								<span
+									className={cn("text-xs font-medium", dirty ? "text-teal-2" : "text-muted-foreground")}
+									aria-live="polite"
+								>
+									{dirty ? "Unsaved edits — click Save goals to apply" : ""}
 								</span>
-							)}
+							</div>
 						</div>
-						<div className="flex flex-col gap-1.5">
-							<Chips
-								items={CEFR_ORDER.map((l) => ({ id: l, title: l }))}
-								value={shown.level}
-								onPick={(level) => edit({ ...shown, level })}
-								label="Target level"
-								testid="goal-level-chips"
-							/>
-						</div>
-						<div className="flex flex-col gap-1.5" data-testid="goal-minutes">
-							<span className="font-ui text-sm font-medium text-foreground">Minutes a day</span>
-							<NumberPicker
-								value={shown.minutesPerDay}
-								onChange={(minutesPerDay) => edit({ ...shown, minutesPerDay })}
-								quick={MINUTE_CHOICES}
-								min={5}
-								max={MAX_MINUTES}
-								step={5}
-								unit="min"
-								label="Minutes a day"
-								testid="goal-minutes-picker"
-							/>
-						</div>
-						<div className="flex flex-col gap-1.5" data-testid="goal-days">
-							<span className="font-ui text-sm font-medium text-foreground">Days a week</span>
-							<Chips
-								items={[1, 2, 3, 4, 5, 6, 7].map((d) => ({ id: d, title: String(d) }))}
-								value={shown.daysPerWeek}
-								onPick={(daysPerWeek) => edit({ ...shown, daysPerWeek })}
-								label="Days a week"
-								testid="goal-days-chips"
-							/>
-						</div>
-						<p className="text-xs leading-relaxed text-muted-foreground" data-testid="goal-xp">
-							A day counts as done at <b className="q-num font-semibold text-foreground">{dayXp} XP</b>:{" "}
-							{shown.minutesPerDay} min at {shown.xpPerHour === null ? "a typical pace of" : "your pace of about"}{" "}
-							{shown.xpPerHour ?? DEFAULT_XP_PER_HOUR} XP an hour
-							{shown.xpPerHour === null ? ", until an hour of your study has been measured" : ""}.
-						</p>
-						<div className="flex items-center gap-2" data-testid="goal-actions">
-							<button
-								type="button"
-								onClick={() => void saveGoals()}
-								disabled={!dirty || status === "saving"}
-								className={cn(PRIMARY, SMALL)}
-								data-testid="goal-save"
-							>
-								Save goals
-							</button>
-							<button
-								type="button"
-								onClick={() => {
-									setDraft(null);
-									if (status === "error") setStatus("idle");
-								}}
-								disabled={!dirty}
-								className={cn(SECONDARY, SMALL)}
-								data-testid="goal-discard"
-							>
-								Discard
-							</button>
-							<span
-								className={cn("text-xs font-medium", dirty ? "text-teal-2" : "text-muted-foreground")}
-								aria-live="polite"
-							>
-								{dirty ? "Unsaved edits — click Save goals to apply" : ""}
-							</span>
-						</div>
-					</div>
-				</SettingsGroup>
+					</SettingsGroup>
+				</div>
 				<SettingsGroup label="Purpose and starting level" testid="learner-goal">
 					<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-1">
 						<span className="min-w-0 flex-1 font-prose text-(length:--lanna-prose-size)">

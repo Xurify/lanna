@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FlagIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CapLabel } from "@/components/ui/cap-label";
@@ -84,6 +85,7 @@ export function EndScreen({
 	retrying: boolean;
 	onRetrySave: () => void;
 }) {
+	const router = useRouter();
 	const [nudgeDismissed, setNudgeDismissed] = useState(false);
 	const { correct, xp, perfect } = score;
 	const firstGo = reps.filter((r) => !r.item.again);
@@ -112,20 +114,23 @@ export function EndScreen({
 	const pairs = new Set(reps.map((r) => r.item.pair?.id).filter(Boolean)).size;
 	const wasDone = here ? unitDone(here.lessons - 1, here.accuracy) : false;
 	const nextUnit = recorded ? (recorded.summary.units.find((u) => u.id === recorded.summary.next) ?? null) : null;
-	const goOn = () => onNext(recorded?.summary.next ?? unit);
-	const canGoOn = !!recorded || failed;
 	const waiting = !recorded && !failed;
+	const plan = recorded?.summary.plan;
+	const task = plan?.tasks.find((t) => !t.done);
+	const goOn = () => {
+		if (plan) {
+			const href = task?.href ?? "/";
+			if (href === window.location.pathname + window.location.search) onAgain();
+			else router.push(href);
+		} else if (mode === "blitz" || focus) onAgain();
+		else onNext(recorded?.summary.next ?? unit);
+	};
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Enter" || endEnterBlocked(e)) return;
-			if (mode === "blitz" || focus) {
-				e.preventDefault();
-				onAgain();
-			} else if (canGoOn) {
-				e.preventDefault();
-				goOn();
-			}
+			if (e.key !== "Enter" || waiting || endEnterBlocked(e)) return;
+			e.preventDefault();
+			goOn();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
@@ -157,7 +162,7 @@ export function EndScreen({
 				: focus === "personal"
 					? "Built from your own mistakes"
 					: here
-						? whereLine(here, nextUnit)
+						? whereLine(here, plan ? null : nextUnit)
 						: recorded
 							? unitInfo(unit).title
 							: "";
@@ -168,36 +173,47 @@ export function EndScreen({
 	const split = missed.length > 0;
 	const toGoal = recorded ? Math.max(0, recorded.summary.dailyGoal - recorded.summary.todayXp) : 0;
 	const queued = recorded?.queued.length ?? 0;
-	const enterHint = mode === "blitz" ? "to go again" : focus ? "for another round" : "for the next lesson";
-	const nextLabel = nextLessonLabel(mode, focus, unit, nextUnit, warmup);
+	const enterHint = plan && !task?.href ? "for Today" : "to continue";
+	const nextLabel = waiting
+		? "Saving…"
+		: plan
+			? task?.href
+				? `Next · ${task.title}`
+				: "Back to Today"
+			: nextLessonLabel(mode, focus, unit, nextUnit, warmup);
 
 	return (
 		<TaskEnd
 			testId="lesson-end"
 			wide={split}
 			hint={
-				failed && !recorded ? <NotSaved onRetry={onRetrySave} busy={retrying} /> : <EnterHint>{enterHint}</EnterHint>
+				failed && !recorded ? (
+					<NotSaved onRetry={onRetrySave} busy={retrying} />
+				) : waiting ? null : (
+					<EnterHint>{enterHint}</EnterHint>
+				)
 			}
 			actions={
 				<>
-					<Link href="/" className={SECONDARY}>
-						Today
-					</Link>
-					{mode === "blitz" || focus ? (
-						<button type="button" onClick={onAgain} className={PRIMARY} data-testid="lesson-next">
-							{nextLabel}
-						</button>
-					) : (
-						<button
-							type="button"
-							disabled={!canGoOn}
-							onClick={goOn}
-							className={cn(PRIMARY, "max-w-full whitespace-nowrap")}
-							data-testid="lesson-next"
-						>
-							<span className="truncate">{nextLabel}</span>
+					{(!plan || task?.href) && (
+						<Link href="/" className={QUIET}>
+							Today
+						</Link>
+					)}
+					{plan && (
+						<button type="button" onClick={onAgain} className={SECONDARY} data-testid="lesson-again">
+							{mode === "blitz" || focus ? "Go again" : "Repeat lesson"}
 						</button>
 					)}
+					<button
+						type="button"
+						disabled={waiting}
+						onClick={goOn}
+						className={cn(PRIMARY, "max-w-full whitespace-nowrap")}
+						data-testid="lesson-next"
+					>
+						<span className="truncate">{nextLabel}</span>
+					</button>
 				</>
 			}
 		>
@@ -285,7 +301,7 @@ export function EndScreen({
 							<Stat label="Best" value={String(Math.max(recorded?.summary.bestBlitz ?? 0, correct))} />
 						)}
 						<Stat
-							label="Today's goal"
+							label="Daily XP target"
 							value={recorded ? (goalMet ? "Reached" : `${toGoal} XP to go`) : failed ? "Not counted yet" : null}
 							ink={failed && !recorded ? "text-ink-3" : goalMet ? "text-teal-2" : "text-foreground"}
 							icon={

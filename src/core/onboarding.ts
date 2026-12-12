@@ -11,7 +11,7 @@ import {
 import { lessonLanguage, lessonsHaveBridges, unitInfo, type LessonItem, type UnitId } from "./lesson.ts";
 import { perCourse, type Course } from "./course.ts";
 import { entryLemma, exampleText } from "./review.ts";
-import { slipLine } from "./grammar.ts";
+import { firstTryScore, slipLine } from "./grammar.ts";
 import type { FirstTally } from "./first-try.ts";
 import { weakSpotList, weakSpotsLine, type WeakRecord } from "./weak-spots.ts";
 import { mixupList, mixupsLine, type MixupRecord } from "./mixups.ts";
@@ -855,12 +855,12 @@ export function measuredWeak(
 	u: { title: string; reps: number; accuracy: number | null },
 	tally: FirstTally | undefined,
 ): MeasuredWeak | null {
-	if (tally && tally.reps >= 6) {
-		const accuracy = tally.right / tally.reps;
+	const { accuracy, right, accents } = firstTryScore(tally);
+	if (tally && tally.reps >= 6 && accuracy !== null) {
 		const slips = slipLine(tally.slips);
 		return {
 			accuracy,
-			text: `${u.title} ${Math.round(accuracy * 100)}% on first tries (${tally.right} of ${tally.reps} right${slips ? `; wrong: ${slips}` : ""})`,
+			text: `${u.title} ${Math.round(accuracy * 100)}% on first tries (${right} of ${tally.reps} right${accents ? `, ${accents} missed only accents` : ""}${slips ? `; wrong: ${slips}` : ""})`,
 		};
 	}
 	if (u.reps >= 6 && u.accuracy !== null)

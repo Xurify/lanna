@@ -17,7 +17,7 @@ export function TodayLineRow({ line }: { line: LineState }) {
 			<QIcon name="ear" className={cn("shrink-0", row.tone === "open" ? "text-teal" : "text-ink-3")} />
 			<span className="min-w-0 flex-1">
 				<span className="block text-[15px] font-[550] tracking-[-0.006em] text-foreground">Today&apos;s line</span>
-				<span className="block truncate text-[13px] text-ink-3">{row.line}</span>
+				<span className="block text-[13px] leading-snug text-ink-3">{row.line}</span>
 			</span>
 			<span className={cn("q-pill shrink-0", row.tone !== "open" && "grey")}>{row.pill}</span>
 			{row.tone !== "none" && <QIcon name="chev" className="shrink-0 text-ink-4" />}

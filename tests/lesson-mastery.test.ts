@@ -12,7 +12,7 @@ delete process.env.LANNA_PROFILE;
 const { computeFlowNudge, computeLessonMastery } = await import("../src/core/lesson-mastery.ts");
 const { buildLesson } = await import("../src/core/lesson.ts");
 const { loadLexicon } = await import("../src/agent/lexicon.ts");
-const { lessonFor, recordLesson, adjustPractice, progressSummary } = await import("../src/server/lesson.ts");
+const { lessonFor, recordLesson, completeRecall, progressSummary } = await import("../src/server/lesson.ts");
 const { progressStore } = await import("../src/store/progress.ts");
 
 after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
@@ -215,5 +215,5 @@ test("previews only outstanding sentences and retires the next day check", () =>
 	const result = recordLesson({ mode: "lesson", unit: "loc", reps, tz: 0 }, when);
 	assert.equal(result.summary.recallTomorrow, 1);
 	assert.equal(progressSummary(0, next).recallToday?.[0]?.lemma, reps[0]?.detail.answer);
-	assert.equal(adjustPractice("recall", 0, next).recallToday, undefined);
+	assert.equal(completeRecall(0, next).recallToday, undefined);
 });

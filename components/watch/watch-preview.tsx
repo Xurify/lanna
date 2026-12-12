@@ -116,6 +116,7 @@ export function Preview({
 	});
 	const tone = band.band === "comfortable" || band.band === "stretch" ? "text-teal-2" : "text-miss";
 	const prepLead = kind !== "none" && (band.band === "hard" || band.band === "too-hard") && !prep.record && canFind;
+	const wordsLead = kind !== "none" && band.band === "too-hard" && !canFind && video.preTeach.length > 0;
 	const sectionsVisible = watched || !!sections.record || sectionsRequested;
 
 	useEffect(() => {
@@ -216,18 +217,24 @@ export function Preview({
 							</div>
 
 							<div className="flex shrink-0 flex-wrap items-center gap-2">
-								{prepLead ? (
+								{prepLead || wordsLead ? (
 									<>
-										<button
-											type="button"
-											disabled={prep.busy || !canFind}
-											onClick={() => void prep.make(false)}
-											className={cn(PRIMARY, "h-10 px-4")}
-											data-testid="watch-prep-make"
-										>
-											{prep.busy && <LoaderCircleIcon className="size-4 animate-spin" />}
-											<CapLabel>{prep.busy ? "Getting ready…" : "Get ready"}</CapLabel>
-										</button>
+										{wordsLead ? (
+											<a href="#watch-key-words" className={cn(PRIMARY, "h-10 px-4")}>
+												Review key words
+											</a>
+										) : (
+											<button
+												type="button"
+												disabled={prep.busy || !canFind}
+												onClick={() => void prep.make(false)}
+												className={cn(PRIMARY, "h-10 px-4")}
+												data-testid="watch-prep-make"
+											>
+												{prep.busy && <LoaderCircleIcon className="size-4 animate-spin" />}
+												<CapLabel>{prep.busy ? "Getting ready…" : "Get ready"}</CapLabel>
+											</button>
+										)}
 										<button
 											type="button"
 											onClick={() => onStart(mode)}
@@ -333,7 +340,7 @@ export function Preview({
 					</div>
 
 					{video.preTeach.length > 0 && (
-						<section className="mt-7" data-testid="watch-preteach">
+						<section id="watch-key-words" className="mt-7" data-testid="watch-preteach">
 							<div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
 								<h2 className="font-ui text-sm font-[600] text-foreground">Key words</h2>
 								<p className="font-prose text-[13px] text-ink-3" role="status">

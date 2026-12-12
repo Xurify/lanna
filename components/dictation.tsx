@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
+import { useModelCatalog } from "@/components/model-catalog-hook";
 import { useSettingsDialog } from "@/components/settings/settings-context";
 import { CapLabel } from "@/components/ui/cap-label";
 import { Hint } from "@/components/ui/hint";
@@ -51,7 +52,7 @@ async function mintFreshToken(): Promise<string> {
 
 const WARM_TOKEN_TTL_MS = 3 * 60_000;
 
-type WarmMinter = { mint: () => Promise<string>; refresh: () => void };
+type WarmMinter = { mint: () => Promise<string>; refresh: (ready: boolean) => void };
 
 export function createWarmMinter(
 	mint: () => Promise<string>,
@@ -70,9 +71,9 @@ export function createWarmMinter(
 			}
 			return warm.p;
 		},
-		refresh: () => {
+		refresh: (ready) => {
 			warm = null;
-			m.mint().catch(() => {});
+			if (ready) m.mint().catch(() => {});
 		},
 	};
 	return m;
@@ -131,10 +132,15 @@ type Dictation = {
 	stop: () => void;
 	finish: () => Promise<void>;
 	cancel: () => void;
-	clearError: () => void;
+	needsSetup: boolean;
 };
 
 export function useDictation({ append }: { append: (text: string) => void }): Dictation {
+	const { catalog } = useModelCatalog();
+	const { open: openSettings } = useSettingsDialog();
+	const ready = catalog?.dictationReady;
+	const readyRef = useRef(ready);
+	readyRef.current = ready;
 	const [phase, setPhase] = useState<DictationPhase>("idle");
 	const [error, setError] = useState<string | null>(null);
 	const levelRef = useRef(0);
@@ -199,7 +205,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 		}
 		setPhase("idle");
 		for (const waiter of waitersRef.current.splice(0)) waiter();
-		warmTokens.refresh();
+		warmTokens.refresh(readyRef.current === true);
 	}, [flush]);
 
 	const openSocket = useCallback(
@@ -389,14 +395,19 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 		};
 	}, [finish]);
 
+	const needsSetup = ready === false || error === DICTATION_KEYLESS;
 	const toggle = useCallback(() => {
-		if (phase === "idle") void start();
+		if (phase === "idle" && needsSetup) {
+			setError(null);
+			openSettings("keys", DEEPGRAM_KEY_ID);
+		} else if (phase === "idle") void start();
 		else if (phase === "recording" || phase === "connecting") stop();
-	}, [phase, start, stop]);
+	}, [phase, needsSetup, openSettings, start, stop]);
 
 	useEffect(() => {
-		warmTokens.refresh();
-	}, []);
+		if (ready) void warmTokens.mint().catch(() => {});
+		else warmTokens.refresh(false);
+	}, [ready]);
 	useEffect(() => {
 		window.addEventListener("lanna:kbd-toggle-dictation", toggle);
 		return () => window.removeEventListener("lanna:kbd-toggle-dictation", toggle);
@@ -415,14 +426,13 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 		stop,
 		finish,
 		cancel,
-		clearError: () => setError(null),
+		needsSetup,
 	};
 }
 
 export function DictationBar({ dictation, compact = false }: { dictation: Dictation; compact?: boolean }) {
-	const { phase, error, levelRef, toggle, active, clearError } = dictation;
-	const { open: openSettings } = useSettingsDialog();
-	const keyless = error === DICTATION_KEYLESS;
+	const { phase, error, levelRef, toggle, active, needsSetup } = dictation;
+	const label = needsSetup ? "Set up dictation" : (error ?? "Dictate");
 	const [levels, setLevels] = useState<number[]>(() => new Array(METER_CELLS).fill(0));
 	const [cellCount, setCellCount] = useState(METER_CELLS);
 	const meterRef = useRef<HTMLDivElement | null>(null);
@@ -456,18 +466,11 @@ export function DictationBar({ dictation, compact = false }: { dictation: Dictat
 
 	if (!active) {
 		return (
-			<Hint label={error ?? "Dictate"} action={error ? undefined : "toggle-dictation"} side="top">
+			<Hint label={needsSetup ? DICTATION_KEYLESS : label} action={error ? undefined : "toggle-dictation"} side="top">
 				<button
 					type="button"
-					onClick={() => {
-						if (keyless) {
-							clearError();
-							openSettings("keys", DEEPGRAM_KEY_ID);
-						} else {
-							toggle();
-						}
-					}}
-					aria-label={error ? `Dictation failed: ${error}` : "Start dictation"}
+					onClick={toggle}
+					aria-label={needsSetup ? label : error ? `Dictation failed: ${error}` : "Start dictation"}
 					data-testid="dictation-toggle"
 					className={
 						compact
@@ -477,9 +480,7 @@ export function DictationBar({ dictation, compact = false }: { dictation: Dictat
 				>
 					<MicIcon className={compact ? "size-4" : "size-3.5"} />
 					{(!compact || error) && (
-						<span className="cap-center max-w-full overflow-x-clip text-ellipsis whitespace-nowrap">
-							{error ?? "Dictate"}
-						</span>
+						<span className="cap-center max-w-full overflow-x-clip text-ellipsis whitespace-nowrap">{label}</span>
 					)}
 				</button>
 			</Hint>

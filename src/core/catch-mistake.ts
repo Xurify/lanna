@@ -68,6 +68,7 @@ export interface CatchResult {
 export interface CatchNext {
 	view: CatchView | null;
 	reason?: string;
+	retryable?: boolean;
 }
 
 interface CatchDraft {

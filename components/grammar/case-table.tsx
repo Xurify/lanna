@@ -28,9 +28,9 @@ export function CaseTable({ rows }: { rows: CaseTableRow[] }) {
 				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Grammar</h1>
 				<p className="q-line dim mt-2 max-w-2xl">
 					Every case of {lang?.english ?? "the language"}, in the singular and the plural. A cell with a percentage or{" "}
-					<span className="font-semibold text-foreground">not tried</span> opens its lesson; the percentage is how often
-					you were right on the first try, with no help. A grey cell says why it has no lesson. Point at a cell to read
-					its rule.
+					<span className="font-semibold text-foreground">not tried</span> opens its lesson. The percentage shows how
+					often your first answer was exact, including accents, without help. A grey cell says why it has no lesson.
+					Point at a cell to read its rule.
 				</p>
 
 				{rows.length === 0 ? (
@@ -122,12 +122,12 @@ function CellRecord({ cell }: { cell: CaseTableCell }) {
 		<div className="mt-3 flex flex-col gap-1 text-sm text-ink-3">
 			{cell.reps > 0 ? (
 				<p>
-					First tries: {cell.right} of {cell.reps} right
-					{cell.accents > 0 ? `, ${cell.accents} with only an accent missing` : ""}.
+					Exact on the first try · {cell.right} of {cell.reps}
 				</p>
 			) : (
 				<p>No first tries here yet.</p>
 			)}
+			{cell.accents > 0 && <p>Accent-only misses · {cell.accents}</p>}
 			{wrong && <p>Wrong on the first try: {wrong}.</p>}
 			{cell.unit && (
 				<p className="mt-1">
@@ -184,7 +184,7 @@ function Cell({
 					selected ? "bg-teal-wash shadow-[inset_0_0_0_1.5px_var(--q-teal)]" : "bg-card shadow-raise hover:bg-well",
 				)}
 				data-testid={testId}
-				title={cell.reps > 0 ? `${cell.right} of ${cell.reps} right on the first try` : "No first tries yet"}
+				title={cell.reps > 0 ? `${cell.right} of ${cell.reps} exact on the first try` : "No first tries yet"}
 				onMouseEnter={() => onSelect(cell)}
 				onFocus={() => onSelect(cell)}
 				onClick={(event) => {

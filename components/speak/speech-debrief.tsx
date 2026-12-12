@@ -262,11 +262,11 @@ export function SpeechDebriefView({
 							<>
 								{wpm} words a minute{" "}
 								<span className="text-[19px] font-[450] tracking-[-0.012em] text-ink-3">
-									· {clockOf(activeSec)} out loud
+									· {clockOf(activeSec)} of practice
 								</span>
 							</>
 						) : (
-							`${clockOf(activeSec)} said out loud`
+							`${clockOf(activeSec)} of practice`
 						)}
 					</h1>
 					{xp > 0 && (
@@ -275,6 +275,7 @@ export function SpeechDebriefView({
 						</span>
 					)}
 				</div>
+				<p className="mt-1 text-sm text-ink-2">Pronunciation unscored</p>
 			</div>
 
 			{delta && (
@@ -323,7 +324,7 @@ export function SpeechDebriefView({
 					)}
 				>
 					<div className="flex flex-col gap-0.5 px-[18px] py-3.5">
-						<span className="font-ui text-xs text-ink-3">Talking time</span>
+						<span className="font-ui text-xs text-ink-3">{flow ? "Talking time" : "Practice time"}</span>
 						<span className="font-ui text-[18px] font-semibold tracking-[-0.015em] tabular-nums text-foreground">
 							{talkingPct !== null ? `${talkingPct}%` : clockOf(activeSec)}
 						</span>

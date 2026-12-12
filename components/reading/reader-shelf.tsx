@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/components/speech";
 import { StoryAudioControl } from "@/components/reading/story-audio";
 import { BookList, NextUp, type BookGroup, type ListBook, type ListSlot } from "@/components/reading/book-list";
-import { genreInfo, type LibraryEntry, type ReadingState } from "@/src/core";
+import { genreInfo, readingSupport, type LibraryEntry, type ReadingState } from "@/src/core";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { kindOf, COLUMN, sourceMeta } from "./reader-shared";
 
@@ -32,10 +32,13 @@ const LEVEL_NAME: Record<string, string> = {
 };
 const readMinutes = (words: number) => Math.max(1, Math.round(words / 80));
 
-export function storyBookMeta(s: Pick<LibraryEntry, "wordCount" | "coverage" | "lastScore">): string {
+export function storyBookMeta(
+	s: Pick<LibraryEntry, "wordCount" | "coverage" | "lastScore"> & { reads?: number },
+): string {
 	const parts = [`about ${readMinutes(s.wordCount)} min`];
 	if (s.coverage > 0) parts.push(`${Math.round(s.coverage * 100)}% counted as known`);
-	if (s.lastScore) parts.push(`${s.lastScore.correct} of ${s.lastScore.total} right`);
+	if (s.lastScore?.total) parts.push(`${s.lastScore.correct} of ${s.lastScore.total} right`);
+	if (s.lastScore && s.reads) parts.push(readingSupport(s.lastScore.lookups, s.reads > 1));
 	return parts.join(" · ");
 }
 

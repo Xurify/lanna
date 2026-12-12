@@ -12,6 +12,7 @@ import {
 	type Span,
 	type UnitId,
 } from "../core/index.ts";
+import { progressStore } from "../store/progress.ts";
 import { reviewStore } from "../store/review.ts";
 import { activeLanguage } from "./active-language.ts";
 import { activeHardWords } from "./hard-words.ts";
@@ -95,10 +96,9 @@ interface AlarmCompleteInput {
 }
 
 function resolveAlarmProfile(languageId?: string): LanguageProfile {
-	if (languageId && shownProfiles().includes(languageId)) {
-		return languageId as LanguageProfile;
-	}
-	return activeProfile();
+	const profile = languageId ?? activeProfile();
+	if (!shownProfiles().includes(profile)) throw new Error("Alarm language is unavailable.");
+	return profile;
 }
 
 function collectItemsForProfile(
@@ -232,12 +232,22 @@ function interleaveBuckets<T>(buckets: readonly (readonly T[])[], limit: number)
 	return result;
 }
 
-export function alarmDrillFor(options: { count: number; tz?: number; now?: Date }): AlarmDrillPayload {
+export function alarmDrillFor(options: {
+	count: number;
+	tz?: number;
+	now?: Date;
+	hidden?: readonly string[];
+}): AlarmDrillPayload {
 	const now = options.now ?? new Date();
 	const poolSize = Math.min(30, Math.max(options.count * 3, 15));
-	const profiles = shownProfiles();
 	const active = activeProfile();
-	const ordered = [active, ...profiles.filter((profile) => profile !== active)];
+	const ordered = shownProfiles()
+		.filter(
+			(profile) =>
+				!options.hidden?.includes(profile) &&
+				withProfile(profile, () => Boolean(progressStore.readSnapshot().record.goal?.onboardedAt)),
+		)
+		.sort((a, b) => Number(b === active) - Number(a === active));
 	const perProfileCap = Math.max(8, Math.ceil(poolSize / Math.max(1, ordered.length)) + 2);
 
 	const languages: Record<string, LanguageInfo> = {};
@@ -245,7 +255,7 @@ export function alarmDrillFor(options: { count: number; tz?: number; now?: Date 
 	const blitzBuckets: AlarmDrillItem[][] = [];
 
 	for (const profile of ordered) {
-		const collected = collectItemsForProfile(profile as LanguageProfile, perProfileCap, now, options.tz);
+		const collected = collectItemsForProfile(profile, perProfileCap, now, options.tz);
 		if (collected.reviewItems.length === 0 && collected.blitzItems.length === 0) continue;
 		languages[profile] = collected.language;
 		if (collected.reviewItems.length > 0) reviewBuckets.push(collected.reviewItems);
@@ -257,16 +267,16 @@ export function alarmDrillFor(options: { count: number; tz?: number; now?: Date 
 	const items = [...reviewSelected, ...blitzSelected];
 
 	const representedLanguages = [...new Set(items.map((item) => item.languageId))];
-	const primaryProfile = representedLanguages[0] ?? active;
-	const primaryLanguage = languages[primaryProfile] ?? withProfile(active, activeLanguage);
+	const primaryProfile = representedLanguages[0] ?? "";
+	const primaryLanguage = languages[primaryProfile];
 	const mixedLanguages = representedLanguages.length > 1;
 
 	return {
 		languageId: mixedLanguages ? "all" : primaryProfile,
-		languageName: mixedLanguages ? "your languages" : primaryLanguage.english,
-		languageEndonym: mixedLanguages ? "All languages" : primaryLanguage.endonym,
-		languageCode: primaryLanguage.code,
-		languageTag: primaryLanguage.tag,
+		languageName: mixedLanguages ? "your languages" : (primaryLanguage?.english ?? ""),
+		languageEndonym: mixedLanguages ? "All languages" : (primaryLanguage?.endonym ?? ""),
+		languageCode: primaryLanguage?.code ?? "",
+		languageTag: primaryLanguage?.tag ?? "",
 		mixedLanguages,
 		languages,
 		items,

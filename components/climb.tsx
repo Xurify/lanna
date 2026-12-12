@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronDownIcon, MapIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -253,6 +253,7 @@ function summitSign(stage: Stage, goal: string): string {
 }
 
 interface ClimbProps {
+	selectedStage?: Stage["id"];
 	view?: "chapters" | "mountain";
 	state: CurriculumState | null;
 	next?: string;
@@ -267,6 +268,7 @@ interface ClimbProps {
 }
 
 export function Climb({
+	selectedStage,
 	state,
 	next,
 	view = "chapters",
@@ -280,13 +282,11 @@ export function Climb({
 	onScene,
 }: ClimbProps) {
 	const weakBy = new Map((weak ?? []).map((w) => [w.unit as string, w]));
-	const currentRef = useRef<HTMLElement>(null);
-	useEffect(() => {
-		if (mode === "full") currentRef.current?.scrollIntoView({ block: "center" });
-	}, [mode]);
+
 	if (!state) return <ClimbSkeleton compact={mode === "compact"} view={view} />;
 	const currentStage = STAGES.find((s) => s.level === state.level) ?? STAGES[0]!;
-	const stages: Stage[] = mode === "compact" ? [currentStage] : [...STAGES];
+	const stages: Stage[] =
+		mode === "compact" ? [currentStage] : STAGES.filter((s) => !selectedStage || s.id === selectedStage);
 	const chapterUnits = (ch: ChapterState) => (
 		<ol className="flex flex-col gap-0.5" data-testid={`climb-units-${ch.id}`}>
 			{ch.units.map((u) => (
@@ -332,7 +332,7 @@ export function Climb({
 					return (
 						<section
 							key={stage.id}
-							ref={current ? currentRef : undefined}
+
 							className="grid grid-cols-[minmax(0,1fr)] gap-6 @3xl:grid-cols-[19.5rem_minmax(0,1fr)]"
 							data-testid={`stage-${stage.id}`}
 							aria-labelledby={`stage-${stage.id}-title`}
@@ -385,7 +385,7 @@ export function Climb({
 				return (
 					<section
 						key={stage.id}
-						ref={current ? currentRef : undefined}
+
 						data-testid={`stage-${stage.id}`}
 						aria-labelledby={`stage-${stage.id}-title`}
 					>
@@ -467,6 +467,7 @@ function ChapterCard({
 				<span className="min-w-0 flex-1">
 					<span className={cn("block text-sm font-semibold", ch.open || ch.done ? "text-foreground" : "text-ink-4")}>
 						{ch.title}
+						{current && !ch.done && <span className="ml-2 text-xs text-teal-2">You’re here</span>}
 					</span>
 					<span className="block truncate text-xs text-ink-3">{sub}</span>
 				</span>

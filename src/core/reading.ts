@@ -354,7 +354,15 @@ export interface ReadLogEntry {
 export interface LibraryEntry extends StoryIndexEntry {
 	reads: number;
 	lastReadAt?: string;
-	lastScore?: { correct: number; total: number };
+	lastScore?: { correct: number; total: number; lookups?: number };
+}
+
+export function readingSupport(lookups: number | undefined, reread: boolean | undefined): string {
+	if (lookups === undefined) return reread ? "Reread" : "First read";
+	const count = `${lookups} ${lookups === 1 ? "lookup" : "lookups"}`;
+	if (reread === undefined) return lookups ? `Assisted · ${count}` : count;
+	if (reread) return `${lookups ? "Assisted reread" : "Reread"} · ${count}`;
+	return `${lookups ? "Assisted" : "Independent"} first read · ${count}`;
 }
 
 export interface ReadingState {

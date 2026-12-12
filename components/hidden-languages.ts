@@ -7,7 +7,7 @@ const NONE: readonly string[] = [];
 const listeners = new Set<() => void>();
 let cached: { raw: string | null; ids: readonly string[] } = { raw: null, ids: NONE };
 
-function read(): readonly string[] {
+export function readHiddenLanguages(): readonly string[] {
 	let raw: string | null;
 	try {
 		raw = localStorage.getItem(KEY);
@@ -27,7 +27,7 @@ function read(): readonly string[] {
 }
 
 export function setLanguageHidden(id: string, hidden: boolean): void {
-	const rest = read().filter((other) => other !== id);
+	const rest = readHiddenLanguages().filter((other) => other !== id);
 	try {
 		localStorage.setItem(KEY, JSON.stringify(hidden ? [...rest, id] : rest));
 	} catch {
@@ -36,17 +36,26 @@ export function setLanguageHidden(id: string, hidden: boolean): void {
 	for (const l of listeners) l();
 }
 
-function subscribe(cb: () => void): () => void {
+export function deviceLanguageQuery(params: Record<string, string>, hidden = readHiddenLanguages()): URLSearchParams {
+	const query = new URLSearchParams(params);
+	for (const id of hidden) query.append("hidden", id);
+	return query;
+}
+
+export function subscribeHiddenLanguages(cb: () => void): () => void {
 	listeners.add(cb);
-	window.addEventListener("storage", cb);
+	const onStorage = (event: StorageEvent) => {
+		if (event.key === KEY || event.key === null) cb();
+	};
+	window.addEventListener("storage", onStorage);
 	return () => {
 		listeners.delete(cb);
-		window.removeEventListener("storage", cb);
+		window.removeEventListener("storage", onStorage);
 	};
 }
 
 export function useHiddenLanguages(): readonly string[] {
-	return useSyncExternalStore(subscribe, read, () => NONE);
+	return useSyncExternalStore(subscribeHiddenLanguages, readHiddenLanguages, () => NONE);
 }
 
 export function shownLanguages<T extends { id: string }>(

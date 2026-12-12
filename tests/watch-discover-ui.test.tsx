@@ -3,11 +3,12 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CreatorsPanel } from "../components/watch/creators-panel.tsx";
 import { YouTubeSection, type Discover } from "../components/watch/discover.tsx";
+import { Shelf } from "../components/watch/shelf.tsx";
 import { resolveShelfTab, tabFromSearch } from "../components/watch/shelf-tab.ts";
 import { wireDiscoverSync } from "../components/watch/use-discover.ts";
 import { createNotifyHub } from "../components/server-events.tsx";
 import { TranslationBanner } from "../components/watch/watch-preview.tsx";
-import type { DiscoverStateView, VideoRecord } from "../src/core";
+import type { DiscoverStateView, VideoLibraryEntry, VideoRecord } from "../src/core";
 
 function makeDiscover(overrides: Partial<DiscoverStateView> = {}): Discover {
 	const state: DiscoverStateView = {
@@ -220,6 +221,50 @@ describe("wireDiscoverSync SSE push and active-job fallback", () => {
 		hub.fireOpen();
 		assert.equal(reloads, 1);
 		stop();
+	});
+});
+
+describe("Media recommendations", () => {
+	const clip: VideoLibraryEntry = {
+		id: "skVid000001",
+		title: "New clip",
+		level: "A2",
+		createdAt: "2026-12-01T10:00:00Z",
+		lang: "sk",
+		trackLang: "sk",
+		coverage: 0.45,
+		durationSec: 30,
+		wordCount: 42,
+		segments: 4,
+		preTeach: [],
+		source: "captions",
+		model: "test",
+		watches: 0,
+	};
+	const render = (library: VideoLibraryEntry[], canPrepare = true) =>
+		renderToStaticMarkup(
+			<Shelf
+				state={{ library, canPrepare, canTranscribe: false, watchedToday: 0, translateInto: "en", preparing: [] }}
+				running={[]}
+				initialTab="picks"
+				discover={makeDiscover()}
+				onOpen={() => {}}
+				onPrepare={() => {}}
+				onDelete={() => {}}
+			/>,
+		);
+	it("offers preparation or an easier clip without removing the original", () => {
+		assert.match(render([clip]), /Get ready for this clip/);
+		assert.match(
+			render([{ ...clip, id: "skVid000002", coverage: 0.98 }, clip]),
+			/Try an easier clip.*Get ready for this clip/,
+		);
+		assert.match(render([clip], false), /Try easier listening.*Open clip anyway/);
+		assert.match(render([{ ...clip, preTeach: ["word"] }], false), /Review key words/);
+	});
+	it("leaves playback first for comfortable and unmeasured clips", () => {
+		assert.match(render([{ ...clip, coverage: 0.95 }]), /Start watching/);
+		assert.match(render([{ ...clip, trackLang: "en" }]), /Start watching/);
 	});
 });
 

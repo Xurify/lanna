@@ -69,6 +69,34 @@ describe("the log of a day", () => {
 		assert.equal(log.entries[0]!.line, "10 of 12 right, 3 min");
 	});
 
+	it("reading scores separate lookups and rereads across days without duplicating the episode count", () => {
+		const day = "2026-11-02";
+		const story = { day, storyId: "a", at: day + "T07:00:00Z", correct: 2, total: 3, tapped: ["word"] };
+		const log = buildDayLog(
+			day,
+			input({
+				reads: [
+					{ ...story, day: "2026-11-01", at: "2026-11-01T07:00:00Z" },
+					{ ...story, tapped: [] },
+					{ ...story, storyId: "b", at: day + "T08:00:00Z" },
+					{ ...story, storyId: "c", at: day + "T09:00:00Z", tapped: [] },
+				],
+				storyTitles: new Map([["a", "The trip"]]),
+				record: { reads: 3 },
+			}),
+		);
+		assert.equal(log.entries[0]!.title, "Read · The trip");
+		assert.deepEqual(
+			log.entries.map((e) => e.line),
+			[
+				"2 of 3 right · Reread · 0 lookups",
+				"2 of 3 right · Assisted first read · 1 lookup",
+				"2 of 3 right · Independent first read · 0 lookups",
+			],
+		);
+		assert.deepEqual(log.also, []);
+	});
+
 	it("a grammar lesson writes its rule once; a words lesson writes none; another day and the placement drill stay off", () => {
 		const log = buildDayLog(
 			"2026-11-02",

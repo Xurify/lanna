@@ -59,6 +59,28 @@ test("a stored log that is missing, broken or the wrong shape reads as empty", (
 test("a notification opens its link, its task, or nothing", () => {
 	assert.equal(nudgeTarget(nudge("09:00", { href: "/review", taskKind: "words" })), "/review");
 	assert.equal(nudgeTarget(nudge("09:00", { taskKind: "listen" })), "/listen");
-	assert.equal(nudgeTarget(nudge("09:00", { taskKind: "word bank" })), "/#task-word%20bank");
+	assert.equal(nudgeTarget(nudge("09:00", { taskKind: "word bank" })), null);
+	assert.equal(nudgeTarget(nudge("09:00", { taskKind: "review" })), "/review");
 	assert.equal(nudgeTarget(nudge("09:00")), null);
+});
+
+test("planned destinations keep query and fragment, unsafe stored destinations never open", () => {
+	for (const href of [
+		"/listen?count=5",
+		"/review?limit=8&mode=baseline",
+		"/lesson?unit=words#start",
+		"/watch?id=a%2Fb",
+	]) {
+		assert.equal(nudgeTarget({ href }), href);
+	}
+	for (const href of [
+		"//example.org",
+		"https://example.org",
+		"javascript:alert(1)",
+		"/\\host",
+		"/\n/host",
+		" /review",
+	]) {
+		assert.equal(nudgeTarget({ href, taskKind: "listen" }), null);
+	}
 });

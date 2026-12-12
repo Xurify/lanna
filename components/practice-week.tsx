@@ -29,7 +29,7 @@ function date(day: PracticeDay, weekday = false) {
 	return d.toLocaleDateString("en-US", weekday ? { weekday: "short" } : { month: "short", day: "numeric" });
 }
 
-export function PracticeWeek({ history, overview = false }: { history: PracticeDay[]; overview?: boolean }) {
+export function PracticeWeek({ history }: { history: PracticeDay[] }) {
 	const week = history.slice(-7);
 	const previous = history.slice(-14, -7);
 	const [choice, setChoice] = useState<Measure | null>(null);
@@ -45,14 +45,7 @@ export function PracticeWeek({ history, overview = false }: { history: PracticeD
 	const height = (value: number) => (value > 0 ? Math.min(100, Math.max(4, (value / ceiling) * 100)) + "%" : "2px");
 	return (
 		<section className="mt-6" aria-label="Practice over the last seven days" data-testid="practice-week">
-			<h2 className="q-sh">
-				Last 7 days
-				{overview && (
-					<Link href="/progress" className="order-3 py-2 -my-2 text-teal-2 hover:underline">
-						View progress
-					</Link>
-				)}
-			</h2>
+			<h2 className="q-sh">Last 7 days</h2>
 			<div className="q-card px-4 pt-4 pb-3.5 sm:px-5">
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<div aria-live="polite" aria-atomic="true">
@@ -70,7 +63,7 @@ export function PracticeWeek({ history, overview = false }: { history: PracticeD
 							)}
 						</p>
 					</div>
-					<div role="group" aria-label="Measure" className="flex rounded-[10px] bg-well p-1 max-sm:w-full">
+					<div role="group" aria-label="Measure" className="q-segc grid grid-cols-3 max-sm:w-full">
 						{measures.map(({ id, title }) => (
 							<button
 								type="button"
@@ -80,7 +73,6 @@ export function PracticeWeek({ history, overview = false }: { history: PracticeD
 									setChoice(id);
 									setSelected(null);
 								}}
-								className="lanna-press min-h-8 flex-1 rounded-[7px] px-3 text-[13px] font-[550] text-ink-3 hover:text-foreground aria-pressed:bg-teal-wash aria-pressed:text-teal-2 pointer-coarse:min-h-11"
 							>
 								{title}
 							</button>

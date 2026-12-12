@@ -36,6 +36,10 @@ class FakeNotification {
 		if (event === "click") this.click = cb;
 		return this;
 	}
+	closed = false;
+	close(): void {
+		this.closed = true;
+	}
 	show(): void {}
 }
 
@@ -80,6 +84,20 @@ describe("registerNotificationsIPC", () => {
 		assert.deepEqual(sends, [["lanna:notification-open", "n1"]]);
 	});
 
+	it("closes hidden notifications for the requesting window and ignores their clicks", async () => {
+		const { call, sender, sends, handlers } = mainProcess();
+		await call({ sender }, { id: "one", languageId: "slovak" });
+		await call({ sender }, { id: "two", languageId: "estonian" });
+		const dismiss = handlers.get("lanna:notifications:dismiss-hidden")!;
+		dismiss({ sender: {} }, ["slovak"]);
+		assert.equal(FakeNotification.shown[0]!.closed, false);
+		dismiss({ sender }, ["slovak"]);
+		assert.equal(FakeNotification.shown[0]!.closed, true);
+		assert.equal(FakeNotification.shown[1]!.closed, false);
+		FakeNotification.shown[0]!.click!();
+		assert.deepEqual(sends, []);
+	});
+
 	it("leaves the picture off when the shell has none to hand it", async () => {
 		const { call, sender } = mainProcess();
 		await call({ sender }, { id: "n1", title: "t", body: "b" });
@@ -107,7 +125,11 @@ describe("registerNotificationsIPC", () => {
 describe("preload notifications bridge", () => {
 	it("forwards notify and onOpen to exactly the notify and click channels", async () => {
 		let bridge!: {
-			notifications: { notify(payload: Payload): Promise<boolean>; onOpen(cb: (id: string) => void): () => void };
+			notifications: {
+				notify(payload: Payload): Promise<boolean>;
+				dismissHidden(hidden: string[]): Promise<void>;
+				onOpen(cb: (id: string) => void): () => void;
+			};
 		};
 		const invoked: string[] = [];
 		const heard: string[] = [];
@@ -130,8 +152,9 @@ describe("preload notifications bridge", () => {
 			}),
 		});
 		await bridge.notifications.notify({ id: "n1", title: "t", body: "b" });
+		await bridge.notifications.dismissHidden(["slovak"]);
 		bridge.notifications.onOpen(() => {});
-		assert.deepEqual(invoked, ["lanna:notify"]);
+		assert.deepEqual(invoked, ["lanna:notify", "lanna:notifications:dismiss-hidden"]);
 		assert.ok(heard.includes("lanna:notification-open"));
 	});
 });

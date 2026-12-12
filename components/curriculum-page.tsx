@@ -2,9 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
-import { TodayLink } from "@/components/today-link";
+import { LearningNav } from "@/components/learning-nav";
 import { usePathname, useRouter } from "next/navigation";
-import { SidebarToggle } from "@/components/sidebar";
+
 import { SettingsLink } from "@/components/settings/settings-link";
 import { useStrongKeyless, useZeroKeys } from "@/components/setup-cta";
 
@@ -13,9 +13,10 @@ const SetupDialog = dynamic(() => import("@/components/setup-dialog").then((modu
 });
 import { Climb } from "@/components/climb";
 import { CLIMB_VIEWS, saveClimbView, type ClimbView } from "@/lib/climb-view";
-import { cn } from "@/lib/utils";
 import { startTutorChat } from "@/components/lesson/tutor";
 import {
+	STAGES,
+	type StageId,
 	curriculumUnit,
 	purposeGoals,
 	speakScene,
@@ -46,6 +47,9 @@ export function CurriculumPage({
 }) {
 	const router = useRouter();
 	const pathname = usePathname();
+	const current = state?.chapters.find((ch) => ch.id === state.current);
+	const [selected, setSelected] = useState<StageId | null>(null);
+	const stage = selected ?? current?.stage ?? STAGES[0]!.id;
 	const [view, setView] = useState<ClimbView>(initialView);
 	const tabs = useRef<Record<string, HTMLButtonElement | null>>({});
 	const choose = (next: ClimbView) => {
@@ -114,42 +118,76 @@ export function CurriculumPage({
 
 	return (
 		<div className="relative min-h-dvh bg-background">
-			<div className="lanna-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
-			<header className="sticky top-0 z-10 flex items-center gap-2 bg-background px-3 py-2">
-				<SidebarToggle />
-			</header>
-			<main className="mx-auto w-full max-w-5xl px-5 pb-16 @container" data-testid="curriculum">
-				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">
-					Curriculum
-				</h1>
-				<p className="q-line dim mt-2 max-w-2xl">
-					Your climb to {goal.level}. {state ? `${state.done} of ${state.total} units done. ` : ""}
-					Each level is a stretch of the climb, and each chapter a stop on it. A chapter opens when the one before is
-					nearly done. One lesson you ace finishes its unit.
-				</p>
-				<div role="tablist" aria-label="How to read the climb" className="q-segc mt-6" data-testid="climb-views">
-					{CLIMB_VIEWS.map((v, i) => (
-						<button
-							key={v.id}
-							ref={(el) => {
-								tabs.current[v.id] = el;
-							}}
-							type="button"
-							role="tab"
-							id={`climb-tab-${v.id}`}
-							aria-selected={view === v.id}
-							aria-controls="climb-panel"
-							tabIndex={view === v.id ? 0 : -1}
-							className={cn("min-w-24", view === v.id && "on")}
-							onClick={() => choose(v.id)}
-							onKeyDown={(e) => onTabKey(e, i)}
-							data-testid={`climb-view-${v.id}`}
-						>
-							{v.label}
-						</button>
-					))}
+			<LearningNav />
+			<main className="learning-column pt-5 pb-16 sm:pt-6 @container" data-testid="curriculum">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] sm:text-[34px]">Your path</h1>
+					<div
+						role="tablist"
+						aria-label="How to read the climb"
+						className="q-segc grid grid-cols-2"
+						data-testid="climb-views"
+					>
+						{CLIMB_VIEWS.map((v, i) => (
+							<button
+								key={v.id}
+								ref={(el) => {
+									tabs.current[v.id] = el;
+								}}
+								type="button"
+								role="tab"
+								id={`climb-tab-${v.id}`}
+								aria-selected={view === v.id}
+								aria-controls="climb-panel"
+								tabIndex={view === v.id ? 0 : -1}
+
+								onClick={() => choose(v.id)}
+								onKeyDown={(e) => onTabKey(e, i)}
+								data-testid={`climb-view-${v.id}`}
+							>
+								{v.label}
+							</button>
+						))}
+					</div>
 				</div>
+				{state && (
+					<>
+						<p className="mt-2 text-sm text-ink-2">
+							{current ? current.stage.toUpperCase() + " · " + current.title + " · " : ""}
+							{state.done} of {state.total} required units · Goal {goal.level}
+						</p>
+						<nav aria-label="Course stages" className="mt-4 grid grid-cols-4 gap-2">
+							{STAGES.map((s) => {
+								const chapters = state.chapters.filter((ch) => ch.stage === s.id);
+								const done = chapters.reduce((n, ch) => n + ch.doneCount, 0),
+									total = chapters.reduce((n, ch) => n + ch.total, 0);
+								return (
+									<button
+										key={s.id}
+										type="button"
+										aria-pressed={stage === s.id}
+										disabled={!total}
+										onClick={() => setSelected(s.id)}
+										className="min-h-14 rounded-lg px-2.5 py-2 text-center text-sm text-ink-2 sm:px-3 sm:text-left hover:bg-well aria-pressed:bg-well aria-pressed:text-teal-2"
+									>
+										<b>{s.level}</b>
+										<span className="ml-1 @max-2xl:sr-only">{s.title}</span>
+										<span className="sr-only">
+											{done} of {total} units
+										</span>
+										<span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--q-line-2)]">
+											<span
+												className="block h-full rounded-full bg-teal"
+												style={{ width: (total ? (done / total) * 100 : 0) + "%" }}
+											/>
+										</span>
+									</button>
+								);
+							})}
+						</nav>
+					</>
+				)}
+
 				{tutorError && (
 					<p role="alert" className="mt-4 font-prose text-sm text-miss" data-testid="curriculum-tutor-error">
 						{tutorError}{" "}
@@ -161,6 +199,7 @@ export function CurriculumPage({
 				)}
 				<div className="mt-6" role="tabpanel" id="climb-panel" aria-labelledby={`climb-tab-${view}`}>
 					<Climb
+						selectedStage={stage}
 						view={view}
 						state={state}
 						next={next}

@@ -79,7 +79,7 @@ describe("a tutor unit's session", () => {
 describe("Today", () => {
 	const now = new Date("2026-10-28T10:00:00Z");
 
-	it("shows yesterday's unfinished tasks first, checks the ledger, and counts only what the plan offers", () => {
+	it("keeps unfinished tasks near the front after the daily focus and checks the ledger", () => {
 		const p = progressStore.read();
 		for (const k of Object.keys(p.days)) if (k < "2026-10-26") delete p.days[k]; // the earlier tests' days
 		p.days["2026-10-27"] = {
@@ -104,7 +104,7 @@ describe("Today", () => {
 		assert.equal(from("read"), "2026-10-27");
 		assert.equal(from("fluency"), "2026-10-27");
 		assert.equal(from("listen"), undefined, "the ledger says it was done");
-		assert.ok(s.plan.tasks[0]!.from, "carried tasks lead");
+		assert.equal(s.plan.tasks.slice(0, 3).filter((task) => task.from).length, 2);
 		assert.equal(s.backlog, 2);
 	});
 

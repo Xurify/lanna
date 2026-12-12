@@ -1,4 +1,4 @@
-import type { StampState, UnitId } from "@/src/core";
+import type { DailyPlan, StampState, UnitId } from "@/src/core";
 import { adoptFormerStorage } from "@/components/former-storage";
 
 export interface Recorded {
@@ -6,6 +6,7 @@ export interface Recorded {
 	newBest?: number;
 	newStamps?: StampState[];
 	summary: {
+		plan?: DailyPlan;
 		recallTomorrow?: number;
 		streak: { days: number; activeToday: boolean };
 		todayXp: number;

@@ -20,6 +20,7 @@ import {
 	type LanguageInfo,
 	type Span,
 } from "@/src/core";
+import { deviceLanguageQuery, readHiddenLanguages, useHiddenLanguages } from "@/components/hidden-languages";
 import { cn } from "@/lib/utils";
 import { CapLabel } from "@/components/ui/cap-label";
 import { CountryFlag } from "@/components/ui/country-flag";
@@ -105,7 +106,10 @@ export function AlarmOverlay({
 	const [alarmRinging, setAlarmRinging] = useState(true);
 	const [idleRemaining, setIdleRemaining] = useState<number>(idleReRingSeconds);
 
-	const [drill, setDrill] = useState<DrillResponse | null>(null);
+	const hidden = useHiddenLanguages();
+	const [pool, setPool] = useState<{ hidden: readonly string[]; drill: DrillResponse } | null>(null);
+	const drill = pool?.hidden === hidden ? pool.drill : null;
+	const drillRequest = useRef<AbortController | null>(null);
 	const [loadingDrill, setLoadingDrill] = useState(true);
 	const [drillError, setDrillError] = useState<string | null>(null);
 
@@ -128,6 +132,7 @@ export function AlarmOverlay({
 	const completionClientIdRef = useRef<string>(`alarm-${session.triggeredAt}-${alarm.id}`);
 	const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 	const autoAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const finishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const completedRef = useRef<boolean>(false);
 
 	const currentItem = useMemo(() => {
@@ -141,30 +146,50 @@ export function AlarmOverlay({
 	}, [drill, currentItem]);
 
 	const loadDrill = useCallback(async () => {
+		drillRequest.current?.abort();
+		const controller = new AbortController();
+		drillRequest.current = controller;
+		if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
 		setLoadingDrill(true);
+		setFeedback(null);
+		setAnswerText("");
+		setItemIndex(0);
+		stopSpeaking();
+		itemStartedAtRef.current = Date.now();
 		setDrillError(null);
 		try {
 			const timezoneOffset = new Date().getTimezoneOffset();
-			const query = new URLSearchParams({
-				count: String(targetCorrect),
-				tz: String(timezoneOffset),
+			const query = deviceLanguageQuery(
+				{
+					count: String(targetCorrect),
+					tz: String(timezoneOffset),
+				},
+				hidden,
+			);
+			const response = await fetch(`/api/alarm/drill?${query}`, {
+				cache: "no-store",
+				signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
 			});
-			const response = await fetch(`/api/alarm/drill?${query.toString()}`, { cache: "no-store" });
 			if (!response.ok) throw new Error("Could not load wake-up drill items");
 			const data = (await response.json()) as DrillResponse;
+			if (controller.signal.aborted || hidden !== readHiddenLanguages()) return;
 			if (!data.items || data.items.length === 0) {
-				throw new Error("No drill sentences available yet");
+				throw new Error("No drill sentences available. Set up or show a language on this device.");
 			}
-			setDrill(data);
+			setPool({ hidden, drill: data });
 		} catch (error) {
-			setDrillError(error instanceof Error ? error.message : "Could not load wake-up drill");
+			if (!controller.signal.aborted)
+				setDrillError(error instanceof Error ? error.message : "Could not load wake-up drill");
 		} finally {
-			setLoadingDrill(false);
+			if (!controller.signal.aborted) setLoadingDrill(false);
 		}
-	}, [targetCorrect]);
+	}, [targetCorrect, hidden]);
 
 	useEffect(() => {
-		void loadDrill();
+		if (!completedRef.current) void loadDrill();
+		return () => {
+			drillRequest.current?.abort();
+		};
 	}, [loadDrill]);
 
 	useEffect(() => {
@@ -184,6 +209,7 @@ export function AlarmOverlay({
 			stopAlarmSound();
 			stopSpeaking();
 			if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
+			if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
 			if (holdIntervalRef.current) clearInterval(holdIntervalRef.current);
 		};
 	}, [alarm.tone, alarm.gradualRamp]);
@@ -290,9 +316,10 @@ export function AlarmOverlay({
 
 	const handleSubmitAnswer = async (event?: React.FormEvent) => {
 		event?.preventDefault();
-		if (phase !== "drilling" || !currentItem || submitting) return;
+		if (phase !== "drilling" || !currentItem || submitting || hidden !== readHiddenLanguages()) return;
 
 		if (feedback) {
+			if (finishTimerRef.current) return;
 			advanceToNextItem();
 			return;
 		}
@@ -330,6 +357,7 @@ export function AlarmOverlay({
 				accepted: boolean;
 			};
 
+			if (hidden !== readHiddenLanguages() || completedRef.current) return;
 			if (!testMode && currentItem.source === "blitz") {
 				blitzRepsRef.current.push({
 					itemId: currentItem.id,
@@ -361,7 +389,7 @@ export function AlarmOverlay({
 				else sfx.almost();
 
 				if (nextCorrect >= targetCorrect) {
-					autoAdvanceTimerRef.current = setTimeout(() => {
+					finishTimerRef.current = setTimeout(() => {
 						void finishAlarm(false);
 					}, 650);
 				} else {
@@ -550,6 +578,9 @@ export function AlarmOverlay({
 								<div>
 									<button type="button" onClick={() => void loadDrill()} className="q-btn sec">
 										<CapLabel>Try again</CapLabel>
+									</button>
+									<button type="button" onClick={() => void finishAlarm(true)} className="q-btn sec">
+										<CapLabel>Stop alarm</CapLabel>
 									</button>
 								</div>
 							</div>

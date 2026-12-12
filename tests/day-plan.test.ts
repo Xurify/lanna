@@ -63,7 +63,7 @@ fs.writeFileSync(
 
 const config = await import("../config.ts");
 const { languageDay, setLanguageMinutes } = await import("../src/server/day-plan.ts");
-const { dismissReturnRamp, setGoal } = await import("../src/server/lesson.ts");
+const { setGoal } = await import("../src/server/lesson.ts");
 const { minutesFromShares, sharesFromMinutes } = await import("../src/core/day-plan.ts");
 
 describe("splitting the day", () => {
@@ -93,7 +93,17 @@ describe("splitting the day", () => {
 			russian: 42,
 			estonian: 24,
 		});
-		assert.deepEqual(minutesFromShares(20, { a: 95, b: 5 }), { a: 19, b: 5 });
+		assert.deepEqual(minutesFromShares(20, { a: 95, b: 5 }), { a: 15, b: 5 });
+		assert.deepEqual(minutesFromShares(15, { a: 70, b: 15, c: 15 }), { a: 5, b: 5, c: 5 });
+		assert.throws(() => minutesFromShares(14, { a: 70, b: 15, c: 15 }), RangeError);
+		for (let n = 15; n <= 600; n++) {
+			const split = Object.values(minutesFromShares(n, { a: 70, b: 15, c: 15 }));
+			assert.equal(
+				split.reduce((sum, v) => sum + v, 0),
+				n,
+			);
+			assert.ok(split.every((v) => v >= 5 && Number.isInteger(v)));
+		}
 		assert.deepEqual(minutesFromShares(100, { a: 60, b: 60 }), { a: 50, b: 50 });
 	});
 });
@@ -117,9 +127,6 @@ describe("the day across languages", () => {
 			],
 		);
 		assert.equal(day.minutes, 90);
-		const czOnDayOne = day.languages.find((l) => l.id === "czech")!;
-		assert.equal(czOnDayOne.ramp?.reason, "start");
-		config.withProfile("czech", () => dismissReturnRamp());
 		const cz = languageDay().languages.find((l) => l.id === "czech")!;
 		assert.ok(cz.setUp && cz.tasks.some((t) => t.id === "lesson"), "the Czech plan has a lesson");
 		assert.equal(config.activeProfile(), "slovak", "nothing switched");
@@ -128,6 +135,16 @@ describe("the day across languages", () => {
 			fs.existsSync(path.join(dir, "profiles", "czech", "progress.json")),
 			"the Czech plan was kept in the Czech folder",
 		);
+	});
+
+	test("today only expires at local midnight and never changes permanent goals", () => {
+		const now = new Date("2026-12-07T02:00:00Z");
+		const day = setLanguageMinutes({ slovak: 5, czech: 10 }, 300, now, "today");
+		assert.equal(day.minutes, 15);
+		assert.equal(day.languages.find((l) => l.id === "slovak")?.goalMinutes, 60);
+		assert.equal(languageDay(300, new Date("2026-12-07T04:59:00Z")).minutes, 15);
+		assert.equal(languageDay(300, new Date("2026-12-07T05:00:00Z")).minutes, 90);
+		assert.equal(setLanguageMinutes({ slovak: 5, czech: 10 }, 300, now, "reset").minutes, 90);
 	});
 
 	test("splitting the day writes each language's minutes a day", () => {

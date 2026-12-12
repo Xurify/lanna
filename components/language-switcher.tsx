@@ -19,12 +19,9 @@ import {
 	PlusIcon,
 	RepeatIcon,
 	SunIcon,
-	CircleAlertIcon,
 	ClapperboardIcon,
 	NotebookPenIcon,
-	FlagIcon,
 	HeadphonesIcon,
-	HistoryIcon,
 	type LucideIcon,
 	TableIcon,
 	XIcon,
@@ -324,7 +321,8 @@ export function LanguageSwitcher({
 
 	const activeNav = navItemFor(pathname);
 	const [pressed, setPressed] = useState<{ id: NavId; from: string } | null>(null);
-	const lit = pressed && pressed.from === pathname ? pressed.id : activeNav?.id;
+	const current = activeNav?.id;
+	const lit = pressed && pressed.from === pathname ? pressed.id : current;
 	useEffect(() => {
 		setPressed(null);
 	}, [pathname]);
@@ -467,54 +465,58 @@ export function LanguageSwitcher({
 					{languages.note}
 				</p>
 			)}
-			<nav className="flex flex-col gap-3" aria-label="Main">
-				{NAV.map((group) => (
-					<div
-						key={group.id}
-						className="flex flex-col gap-0.5"
-						role={group.label ? "group" : undefined}
-						aria-label={group.label ?? undefined}
-						data-testid={`nav-group-${group.id}`}
-					>
-						{group.id === "trial" && <div className="mb-2 border-t border-border/40" />}
-						{group.label && <p className="px-2.5 pb-0.5 pt-1 text-xs font-bold text-muted-foreground">{group.label}</p>}
-						{group.items.map((item) => {
-							const Icon = NAV_ICONS[item.id];
-							return (
-								<NavItem
-									key={item.id}
-									href={item.href}
-									testid={`${item.id}-door`}
-									active={lit === item.id}
-									accent="sun"
-									onPress={() => setPressed({ id: item.id, from: pathname })}
-									icon={<Icon className="size-[18px]" />}
-								>
-									{item.label}
-									{item.badge && (
-										<span
-											className="ml-auto rounded-full border border-teal/30 bg-teal-wash px-1.5 py-0.5 text-[10px] font-semibold text-teal tabular-nums"
-											data-testid={`${item.id}-badge`}
-										>
-											{item.badge}
-										</span>
-									)}
-									{item.id === "review" && counts && (reviewDue > 0 || reviewNew > 0) && (
-										<span
-											className={cn(
-												"ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-												reviewDue > 0 ? "bg-sun text-sun-ink" : "bg-accent text-foreground",
-											)}
-											data-testid="review-badge"
-										>
-											{reviewDue > 0 ? reviewDue : `${reviewNew} new`}
-										</span>
-									)}
-								</NavItem>
-							);
-						})}
-					</div>
-				))}
+			<nav className="flex flex-col gap-1" aria-label="Main">
+				{NAV.map((group) => {
+					const links = (
+						<div key={group.id} className="flex flex-col gap-0.5" data-testid={`nav-group-${group.id}`}>
+							{group.items.map((item) => {
+								const Icon = NAV_ICONS[item.id];
+								return (
+									<NavItem
+										key={item.id}
+										href={item.href}
+										testid={`${item.id}-door`}
+										active={lit === item.id}
+										accent="sun"
+										onPress={() => setPressed({ id: item.id, from: pathname })}
+										icon={<Icon className="size-[18px]" />}
+									>
+										{item.label}
+										{item.badge && (
+											<span
+												className="ml-auto rounded-full border border-teal/30 bg-teal-wash px-1.5 py-0.5 text-[10px] font-semibold text-teal tabular-nums"
+												data-testid={`${item.id}-badge`}
+											>
+												{item.badge}
+											</span>
+										)}
+										{item.id === "review" && counts && (reviewDue > 0 || reviewNew > 0) && (
+											<span
+												className={cn(
+													"ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+													reviewDue > 0 ? "bg-sun text-sun-ink" : "bg-accent text-foreground",
+												)}
+												data-testid="review-badge"
+											>
+												{reviewDue > 0 ? reviewDue : `${reviewNew} new`}
+											</span>
+										)}
+									</NavItem>
+								);
+							})}
+						</div>
+					);
+					if (!group.label) return links;
+					return (
+						<details key={group.id} className="group" open={group.items.some((item) => item.id === current)}>
+							<summary className="flex min-h-9 cursor-pointer list-none items-center justify-between rounded-lg px-2.5 text-sm font-semibold text-ink-2 hover:bg-accent pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+								<CapLabel>{group.label}</CapLabel>
+								<ChevronDownIcon aria-hidden className="size-4 -rotate-90 group-open:rotate-0" />
+							</summary>
+							{links}
+						</details>
+					);
+				})}
 			</nav>
 		</div>
 	);
@@ -535,9 +537,6 @@ const NAV_ICONS: Record<NavId, LucideIcon> = {
 	grammar: TableIcon,
 	notes: NotebookPenIcon,
 	progress: ChartNoAxesColumnIcon,
-	milestones: FlagIcon,
-	mistakes: CircleAlertIcon,
-	log: HistoryIcon,
 };
 
 function NavItem({
@@ -591,7 +590,7 @@ function NavItem({
 			}}
 			aria-current={active ? "page" : undefined}
 			className={cn(
-				"relative flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold transition-colors",
+				"relative flex h-8 pointer-coarse:h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold transition-colors",
 				active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
 			)}
 		>

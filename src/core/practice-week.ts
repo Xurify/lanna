@@ -63,6 +63,7 @@ const focusStrands: Partial<Record<TaskKind, Strand>> = {
 	speak: "output",
 	fluency: "fluency",
 	lesson: "form",
+	strengthen: "form",
 };
 
 const focusReasons: Record<Strand, string> = {
@@ -95,34 +96,39 @@ function practiced(task: PlanTask, yesterday: StrandDay) {
 	}
 }
 
-export function varyPractice(
+export function practiceFocus(
 	tasks: PlanTask[],
 	priorDays: readonly StrandDay[],
 	dayOfYear: number,
-	due: number,
+	availableMinutes: number,
 	story?: string,
-): PlanTask[] {
+): PlanTask | undefined {
 	const balance = strandBalance(priorDays);
-	if (!balance.total) return tasks;
-	const choices = tasks.filter(
-		(task) => focusStrands[task.id] && task.via !== "tutor" && (task.id !== "read" || story),
-	);
-	if (!choices.length) return tasks;
+	if (!balance.total) return undefined;
 	const yesterday = priorDays.at(-1)!;
-	const fresh = choices.filter((task) => !practiced(task, yesterday));
-	const pool = fresh.length ? fresh : choices;
-	const behind = pool.filter((task) => focusStrands[task.id] === balance.behind);
-	const candidates = behind.length ? behind : pool;
-	const focus = candidates[dayOfYear % candidates.length]!;
-	const priority = (task: PlanTask) => {
-		if (task.id === "review" && due > 0) return 0;
-		if (task.from) return task === focus ? 1 : 2;
-		return task === focus ? 3 : 4;
-	};
-	const ordered = [...tasks].sort((a, b) => priority(a) - priority(b));
-	return ordered.map((task) =>
-		task === focus && !task.from && behind.length && balance.behind
-			? { ...task, reason: focusReasons[balance.behind] }
-			: task,
+	const choices = tasks.filter(
+		(t) => focusStrands[t.id] && t.minutes <= availableMinutes && (t.id !== "read" || story),
 	);
+	const repair = choices.find((t) => t.id === "strengthen");
+	if (repair && (!yesterday.lessons || dayOfYear % 3 === 0)) {
+		return { ...repair, reason: "A recent mistake is ready for another try." };
+	}
+	const fresh = choices.filter((t) => !practiced(t, yesterday));
+	const pool = fresh.length ? fresh : choices;
+	const least = Math.min(...pool.map((t) => balance.minutes[focusStrands[t.id]!]));
+	const tied = pool.filter((t) => balance.minutes[focusStrands[t.id]!] === least);
+	if (!tied.length) return undefined;
+	const focus = tied[dayOfYear % tied.length]!;
+	const strand = focusStrands[focus.id]!;
+	const reason =
+		strand === balance.behind
+			? focusReasons[strand]
+			: focus.id === "lesson"
+				? "Continue your current chapter."
+				: focus.id === "strengthen"
+					? "Try a recent mistake again."
+					: fresh.length && choices.some((t) => practiced(t, yesterday))
+						? "A change from yesterday’s practice."
+						: undefined;
+	return { ...focus, reason };
 }

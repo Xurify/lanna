@@ -1,4 +1,5 @@
 import { allUnits } from "./lesson.ts";
+import { readingSupport, type ReadLogEntry } from "./reading.ts";
 import { strandParts, type StrandDay } from "./strands.ts";
 import type { Strand } from "./strands.ts";
 
@@ -60,6 +61,8 @@ export interface DayLog {
 
 interface DayLogInput {
 	lessons: readonly DayLogLesson[];
+	reads?: readonly Pick<ReadLogEntry, "storyId" | "at" | "day" | "correct" | "total" | "tapped" | "ms">[];
+	storyTitles?: ReadonlyMap<string, string>;
 	reviews: readonly DayLogReview[];
 	cards: readonly DayLogCard[];
 	record?:
@@ -128,6 +131,28 @@ export function buildDayLog(day: string, input: DayLogInput): DayLog {
 	const mistakes: DayLog["mistakes"] = [];
 	const met = new Set<string>();
 
+	const seenStories = new Set<string>();
+	let readings = 0;
+	for (const read of input.reads ?? []) {
+		const reread = seenStories.has(read.storyId);
+		seenStories.add(read.storyId);
+		if (read.day !== day) continue;
+		readings++;
+		const title = input.storyTitles?.get(read.storyId);
+		const parts = [
+			read.total ? `${read.correct} of ${read.total} right` : "",
+			readingSupport(read.tapped?.length, reread),
+			read.ms === undefined ? "" : `${minutesLabel(read.ms)} elapsed`,
+		];
+		entries.push({
+			at: read.at,
+			time: localTime(read.at, tz),
+			kind: "read",
+			title: title ? `Read · ${title}` : "Read",
+			line: parts.filter(Boolean).join(" · "),
+		});
+	}
+
 	for (const e of lessons) {
 		const time = localTime(e.at, tz);
 		const info = allUnits().find((u) => u.id === e.unit);
@@ -195,7 +220,7 @@ export function buildDayLog(day: string, input: DayLogInput): DayLog {
 	const total = parts.minutes.input + parts.minutes.output + parts.minutes.form + parts.minutes.fluency;
 	const rec = input.record;
 	const also = [
-		counted(rec?.reads, "episode read", "episodes read"),
+		counted(Math.max(0, (rec?.reads ?? 0) - readings), "episode read", "episodes read"),
 		counted(rec?.watches, "video watched", "videos watched"),
 		counted(rec?.stories, "story told", "stories told"),
 		counted(rec?.talks, "talk in writing", "talks in writing"),

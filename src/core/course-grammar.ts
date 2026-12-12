@@ -1,6 +1,7 @@
 import { CASE_NUMBERS, CASE_TAGS, unitCaseCells, type CaseNumber, type Course, type CourseCase } from "./course.ts";
 import type { FirstTally, FirstTryStats } from "./first-try.ts";
 import type { FormSlip } from "./form-slip.ts";
+import { firstTryScore } from "./grammar.ts";
 
 export interface CaseTableCell {
 	case: string;
@@ -72,10 +73,7 @@ export function caseTable(course: Course, stats: Readonly<Record<string, FirstTr
 				unit: unit?.id ?? null,
 				noDrill: unit ? null : (row.noDrill?.[number] ?? NO_LESSON_YET),
 				tutor: row.tutor && tutorTitle ? { id: row.tutor, title: tutorTitle } : null,
-				accuracy: tally && tally.reps > 0 ? tally.right / tally.reps : null,
-				reps: tally?.reps ?? 0,
-				right: tally?.right ?? 0,
-				accents: tally?.accents ?? 0,
+				...firstTryScore(tally),
 				slips: tally?.slips ?? {},
 			};
 		}),

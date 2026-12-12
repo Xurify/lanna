@@ -10,6 +10,7 @@ import {
 	type LoggedNotification,
 	type ScheduledNudge,
 } from "@/src/core";
+import { readHiddenLanguages, subscribeHiddenLanguages } from "@/components/hidden-languages";
 import { switchLanguage } from "@/components/switch-language";
 
 const LOG_KEY = "lanna:notification-log";
@@ -37,7 +38,17 @@ function announce(): void {
 	for (const listener of listeners) listener();
 }
 
+export function isVisibleReminder(nudge: ScheduledNudge): boolean {
+	if (nudge.source !== "scheduled" && nudge.source !== "smart_trend") return false;
+	if (nudge.id === "test-alert") return !nudge.taskKind;
+	const hidden = readHiddenLanguages();
+	if (!hidden.length) return true;
+	if (!nudge.languageId || hidden.includes(nudge.languageId)) return false;
+	return Boolean(nudge.href) || !/^nudge-(sched|smart)-/.test(nudge.id);
+}
+
 export function recordNotification(nudge: ScheduledNudge): void {
+	if (!isVisibleReminder(nudge)) return;
 	try {
 		localStorage.setItem(LOG_KEY, JSON.stringify(appendNotification(readLog(), nudge, Date.now())));
 	} catch {
@@ -59,19 +70,26 @@ let reminderSchedule: readonly ScheduledNudge[] = [];
 
 export function publishReminderSchedule(schedule: readonly ScheduledNudge[]): void {
 	reminderSchedule = schedule;
+	announce();
 }
 
 export function readUpcomingReminders(now: Date): ScheduledNudge[] {
-	return upcomingNudges(reminderSchedule, now);
+	return upcomingNudges(reminderSchedule, now).filter(isVisibleReminder);
 }
 
 export function readNotificationLog(): LoggedNotification[] {
-	return readLog();
+	return readLog().filter(({ nudge }) => isVisibleReminder(nudge));
 }
 
 export function subscribeToNotifications(listener: () => void): () => void {
 	listeners.add(listener);
-	return () => listeners.delete(listener);
+	const unsubscribe = subscribeHiddenLanguages(listener);
+	window.addEventListener("storage", listener);
+	return () => {
+		unsubscribe();
+		listeners.delete(listener);
+		window.removeEventListener("storage", listener);
+	};
 }
 
 export function useNotificationLog(): { log: LoggedNotification[]; unread: number } {
@@ -79,16 +97,11 @@ export function useNotificationLog(): { log: LoggedNotification[]; unread: numbe
 
 	useEffect(() => {
 		const sync = () => {
-			const log = readLog();
+			const log = readNotificationLog();
 			setState({ log, unread: unreadNotifications(log, readSeenAt()) });
 		};
 		sync();
-		listeners.add(sync);
-		window.addEventListener("storage", sync);
-		return () => {
-			listeners.delete(sync);
-			window.removeEventListener("storage", sync);
-		};
+		return subscribeToNotifications(sync);
 	}, []);
 
 	return state;
@@ -96,11 +109,9 @@ export function useNotificationLog(): { log: LoggedNotification[]; unread: numbe
 
 export function openNudge(nudge: ScheduledNudge): void {
 	const target = nudgeTarget(nudge);
-	if (!target) return;
+	if (!target || !isVisibleReminder(nudge)) return;
 	if (nudge.languageId) {
-		switchLanguage(nudge.languageId, nudge.languageName ?? nudge.languageId, target).catch(() =>
-			window.location.assign(target),
-		);
+		void switchLanguage(nudge.languageId, nudge.languageName ?? nudge.languageId, target).catch(() => {});
 		return;
 	}
 	window.location.assign(target);

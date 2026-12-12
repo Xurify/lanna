@@ -35,6 +35,7 @@ import {
 	CheckCircle2Icon,
 	AlertCircleIcon,
 } from "lucide-react";
+import { deviceLanguageQuery, useHiddenLanguages } from "@/components/hidden-languages";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { CapLabel } from "@/components/ui/cap-label";
 import { ClipTrimmer } from "./clip-trimmer.tsx";
@@ -68,22 +69,31 @@ export function NotificationsSection({
 	const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
 	const [customSound, setCustomSound] = useState<CustomSoundInfo | null>(null);
 	const [pendingFile, setPendingFile] = useState<File | null>(null);
-	const [insights, setInsights] = useState<StudyTrendInsights | null>(null);
+	const hidden = useHiddenLanguages();
+	const [history, setHistory] = useState<{ hidden: readonly string[]; trends: StudyTrendInsights } | null>(null);
+	const insights = history?.hidden === hidden ? history.trends : null;
 	const [testSent, setTestSent] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	useEffect(() => {
 		setPermission(getDesktopNotificationPermission());
 		void getCustomSoundInfo().then(setCustomSound);
+	}, []);
 
-		const tz = new Date().getTimezoneOffset();
-		fetch(`/api/reminders/schedule?tz=${tz}`)
+	useEffect(() => {
+		const controller = new AbortController();
+		const query = deviceLanguageQuery({ tz: String(new Date().getTimezoneOffset()) }, hidden);
+		fetch(`/api/reminders/schedule?${query}`, {
+			cache: "no-store",
+			signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+		})
 			.then((res) => (res.ok ? res.json() : null))
 			.then((data) => {
-				if (data?.trends) setInsights(data.trends);
+				if (data?.trends && !controller.signal.aborted) setHistory({ hidden, trends: data.trends });
 			})
 			.catch(() => {});
-	}, []);
+		return () => controller.abort();
+	}, [hidden]);
 
 	const update = (patch: Partial<NotificationSettings>) => {
 		const next: NotificationSettings = { ...current, ...patch };
@@ -151,10 +161,8 @@ export function NotificationsSection({
 				id: "test-alert",
 				time: normalizeTimeString(new Date().toTimeString().slice(0, 5)),
 				source: "scheduled",
-				taskKind: "blitz",
-				taskTitle: "Spaced Blitz Review",
-				title: "Daily Goal Alert (Test)",
-				message: "15 minutes needed today. A quick session will keep your streak alive!",
+				title: "Test reminder",
+				message: "This is how your practice reminders will appear.",
 			},
 			soundPreset: current.soundPreset,
 			systemNotification: current.systemNotification,
@@ -166,7 +174,7 @@ export function NotificationsSection({
 	return (
 		<SettingsSection
 			title="Notifications"
-			hint="Nudge your daily practice, analyze focus patterns, and stay on track with your goals."
+			hint="Choose when and how to get practice reminders."
 			testid="notifications-section"
 		>
 			<SettingsGroup label="Wake-up alarm">
@@ -191,7 +199,7 @@ export function NotificationsSection({
 				<SettingsRow
 					label="Daily goal reminders"
 					stack={false}
-					hint="Alert you throughout the day so you never fall behind on your learning goal."
+					hint="Reminders stop when you reach your minutes or finish all your tasks."
 				>
 					<Toggle
 						label="Daily goal reminders"
@@ -270,13 +278,13 @@ export function NotificationsSection({
 
 			<SettingsGroup label="Smart scheduling">
 				<SettingsRow
-					label="Smart auto-nudges"
+					label="Extra reminders"
 					stack={false}
-					hint="Analyze your past session history to automatically alert you at your habitual study hours."
+					hint="Add up to two reminders at your usual practice times, even when you haven’t picked any times below."
 					dimmed={!current.enabled}
 				>
 					<Toggle
-						label="Smart auto-nudges"
+						label="Extra reminders"
 						checked={current.smartAutoNudge}
 						disabled={!current.enabled}
 						onChange={(smartAutoNudge) => update({ smartAutoNudge })}
@@ -287,7 +295,7 @@ export function NotificationsSection({
 				<SettingsRow
 					label="Auto-schedule daily tasks"
 					stack={false}
-					hint="Intelligently pairs pending plan tasks to your focus windows (morning words, afternoon lessons, evening review)."
+					hint="Choose a task by time of day. Turn this off to use the first unfinished task."
 					dimmed={!current.enabled}
 				>
 					<Toggle
@@ -303,11 +311,11 @@ export function NotificationsSection({
 					<div className="rounded-lg border border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground flex items-start gap-2.5">
 						<SparklesIcon className="h-4 w-4 text-primary shrink-0 mt-0.5" />
 						<div>
-							<strong className="font-semibold text-foreground">Habit Trends: </strong>
+							<strong className="font-semibold text-foreground">Study times. </strong>
 							{insights.summary}
 							{insights.suggestedTimes.length > 0 && (
 								<div className="mt-1 flex items-center gap-1.5 flex-wrap">
-									<span>Optimal focus windows:</span>
+									<span>Usual times</span>
 									{insights.suggestedTimes.map((st) => (
 										<span
 											key={st}
@@ -321,21 +329,6 @@ export function NotificationsSection({
 						</div>
 					</div>
 				)}
-
-				<SettingsRow
-					label="AI personalized coaching"
-					stack={false}
-					hint="Generate context-rich motivational nudges tailored to your current streak and pending practice items."
-					dimmed={!current.enabled}
-				>
-					<Toggle
-						label="AI personalized coaching"
-						checked={current.aiAssisted}
-						disabled={!current.enabled}
-						onChange={(aiAssisted) => update({ aiAssisted })}
-						testid="toggle-ai-assisted"
-					/>
-				</SettingsRow>
 			</SettingsGroup>
 
 			<SettingsGroup
@@ -363,7 +356,7 @@ export function NotificationsSection({
 						))}
 						{current.times.length === 0 && (
 							<span className="text-xs text-muted-foreground italic">
-								No custom times scheduled (smart auto-nudges will still schedule peaks)
+								{current.enabled && current.smartAutoNudge ? "Only extra reminders are on." : "No times scheduled."}
 							</span>
 						)}
 					</div>
@@ -371,19 +364,20 @@ export function NotificationsSection({
 					<div className="flex items-center gap-2 pt-2 border-t border-border/50">
 						<input
 							type="time"
+							aria-label="New reminder time"
 							value={newTime}
 							onChange={(e) => setNewTime(e.target.value)}
 							disabled={!current.enabled}
-							className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+							className="min-h-9 rounded-md border border-border bg-card px-2.5 py-1 text-sm pointer-coarse:min-h-11 font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
 						/>
 						<button
 							type="button"
 							onClick={handleAddTime}
 							disabled={!current.enabled}
-							className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-well transition-colors disabled:opacity-50"
+							className="q-btn sec min-h-9 pointer-coarse:min-h-11"
 						>
 							<PlusIcon className="h-3 w-3" />
-							<span>Add Time</span>
+							<CapLabel>Add time</CapLabel>
 						</button>
 						{timeError && <span className="text-xs text-destructive">{timeError}</span>}
 					</div>
@@ -473,10 +467,10 @@ export function NotificationsSection({
 					type="button"
 					onClick={handleTestAlert}
 					disabled={!current.enabled}
-					className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-well shadow-sm transition-colors disabled:opacity-50"
+					className="q-btn sec min-h-9 pointer-coarse:min-h-11"
 				>
 					{testSent ? <CheckCircle2Icon className="h-4 w-4 text-teal" /> : <SendIcon className="h-4 w-4" />}
-					<span>{testSent ? "Test Alert Sent!" : "Send Test Reminder Alert"}</span>
+					<CapLabel>{testSent ? "Test sent" : "Send test reminder"}</CapLabel>
 				</button>
 			</div>
 		</SettingsSection>
