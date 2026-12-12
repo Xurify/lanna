@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { HistoryIcon, SlidersHorizontalIcon } from "lucide-react";
@@ -38,13 +38,11 @@ import { WhereYouAre } from "@/components/where-you-are";
 import { OutsideListening, type OutsideListeningState } from "@/components/outside-listening";
 import { useActiveLanguage } from "@/components/speech";
 import { choosable, DayPath, type PlanStep as Step } from "@/components/day-path";
+import { DaySplit } from "@/components/day-split";
 import { InlineWarmupCheck } from "./target-ladder";
 import { ReturnRampCard } from "@/components/return-ramp-card";
 
 const SetupDialog = dynamic(() => import("@/components/setup-dialog").then((module) => module.SetupDialog), {
-	ssr: false,
-});
-const DaySplit = dynamic(() => import("@/components/day-split").then((module) => module.DaySplit), {
 	ssr: false,
 });
 const ChooseVideo = dynamic(() => import("@/components/watch/choose-video").then((module) => module.ChooseVideo), {
@@ -151,7 +149,12 @@ export function Today({
 	const [loadedDay, setDay] = useState<LanguageDay | null>(initialDay);
 	const hiddenLanguages = useHiddenLanguages();
 	const day = loadedDay && shownDay(loadedDay, hiddenLanguages);
-	const [splitting, setSplitting] = useState(false);
+	const splitButton = useRef<HTMLButtonElement>(null);
+	const [split, setSplit] = useState({ open: false, session: 0 });
+	const closeSplit = () => {
+		setSplit((previous) => ({ ...previous, open: false }));
+		splitButton.current?.focus({ preventScroll: true });
+	};
 	const [switchNote, setSwitchNote] = useState<string | null>(null);
 	const [failed, setFailed] = useState(false);
 	const [dayLog, setDayLog] = useState<DayLog | null>(initialDayLog);
@@ -378,10 +381,12 @@ export function Today({
 								{multi && (
 									<button
 										type="button"
-										onClick={() => setSplitting((v) => !v)}
-										aria-expanded={splitting}
+										ref={splitButton}
+										onClick={() => (split.open ? closeSplit() : setSplit({ open: true, session: split.session + 1 }))}
+										aria-controls="today-split"
+										aria-expanded={split.open}
 										data-testid="day-split-open"
-										className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-line px-3 text-[13px] font-medium text-ink-2 hover:bg-well pointer-coarse:min-h-11 @max-sm:size-11 @max-sm:px-0"
+										className="lanna-press inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-line px-3 text-[13px] font-medium text-ink-2 hover:bg-well aria-expanded:bg-well aria-expanded:text-teal-2 pointer-coarse:min-h-11 @max-sm:size-11 @max-sm:px-0"
 									>
 										<SlidersHorizontalIcon className="size-4" />
 										<CapLabel className="@max-sm:sr-only">Split the day</CapLabel>
@@ -409,10 +414,15 @@ export function Today({
 									</div>
 									<div className="mt-2.5 flex gap-1.5" aria-hidden="true">
 										{steps.map((step, index) => (
-											<span
-												key={step.key}
-												className={cn("h-1.5 flex-1 rounded-full", index < done ? "bg-teal" : "bg-[var(--q-line-2)]")}
-											/>
+											<span key={step.key} className="day-segment h-1.5 flex-1 rounded-full bg-[var(--q-line-2)]">
+												<span
+													className={cn(
+														"block h-full origin-left rounded-full bg-teal",
+														index < done ? "scale-x-100" : "scale-x-0",
+													)}
+													data-latest={index === done - 1 || undefined}
+												/>
+											</span>
 										))}
 									</div>
 								</div>
@@ -435,16 +445,23 @@ export function Today({
 							aria-label="Today's plan"
 						>
 							<h2 className="sr-only">Today’s plan</h2>
-							{multi && splitting && (
-								<DaySplit
-									day={day!}
-									onCancel={() => setSplitting(false)}
-									onSaved={(next) => {
-										setDay(next);
-										setSplitting(false);
-										load();
-									}}
-								/>
+							{multi && (
+								<div id="today-split" className="day-fold" inert={!split.open}>
+									<div>
+										{split.session > 0 && (
+											<DaySplit
+												key={split.session}
+												day={day!}
+												onCancel={closeSplit}
+												onSaved={(next) => {
+													setDay(next);
+													closeSplit();
+													load();
+												}}
+											/>
+										)}
+									</div>
+								</div>
 							)}
 							{switchNote && (
 								<p
@@ -500,7 +517,7 @@ export function Today({
 						)}
 
 						{(chapter || line?.item || recalled || Boolean(s?.recallToday?.length)) && (
-							<section className="mt-7" aria-label="Current language">
+							<section className="mt-7 q-rise" style={{ animationDelay: "60ms" }} aria-label="Current language">
 								<h2 className="text-[19px] font-semibold tracking-tight">Your {lang?.english ?? "practice"}</h2>
 								{recalled && (
 									<p className="mt-2 text-sm text-ink-2">
@@ -508,9 +525,9 @@ export function Today({
 									</p>
 								)}
 
-								{chapter && <ChapterProgress chapter={chapter} />}
+								{chapter && <ChapterProgress chapter={chapter} showTrail />}
 								{line?.item && (
-									<div className="mt-3 q-rise" data-testid="today-line">
+									<div className="mt-3" data-testid="today-line">
 										<TodayLineRow line={line} />
 									</div>
 								)}
@@ -536,9 +553,10 @@ export function Today({
 						)}
 						<div className="mt-6 @min-[60rem]:hidden">{overview}</div>
 						<WhereYouAre stage={stage} scene={soonest} />
-						<details className="mt-4 border-t border-line pt-3">
-							<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
+						<details className="day-details mt-4 border-t border-line pt-3">
+							<summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[16px] font-semibold hover:text-teal-2">
 								More practice and today’s log
+								<QIcon name="chev" className="day-caret" />
 							</summary>
 							{s && (
 								<section
@@ -727,7 +745,7 @@ function UpNext({
 }) {
 	const w = words(task);
 	return (
-		<article className="px-4 py-5 @lg:px-5 @lg:py-6" data-testid={`plan-next-${task.id}`} aria-label="Up next">
+		<article className="day-next px-4 py-5 @lg:px-5 @lg:py-6" data-testid={`plan-next-${task.id}`} aria-label="Up next">
 			<div className="flex items-center gap-3 text-sm font-medium text-ink-2">
 				{language ? (
 					<>
@@ -737,7 +755,10 @@ function UpNext({
 				) : (
 					<QIcon name={taskIcon(task)} />
 				)}
-				<CapLabel className="text-[13px]">{baselineReview ? "Baseline review" : taskLabel(task)}</CapLabel>
+				<span className="h-3 w-px bg-[var(--q-line-2)]" aria-hidden="true" />
+				<CapLabel className="text-[13px] font-medium text-teal-2">
+					{baselineReview ? "Baseline review" : taskLabel(task)}
+				</CapLabel>
 			</div>
 			<div className="mt-3 grid items-center gap-4 @lg:grid-cols-[1fr_auto] @lg:gap-6">
 				<div className="min-w-0">

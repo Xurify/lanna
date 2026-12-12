@@ -55,7 +55,7 @@ function TaskRow({
 				disabled={busy}
 				onClick={choose ?? (() => onStart(step))}
 				aria-haspopup={choose ? "dialog" : undefined}
-				className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-well @lg:px-5"
+				className="day-task flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-well @lg:px-5"
 			>
 				<span className="grid w-6 shrink-0 place-items-center text-ink-2">
 					<QIcon name={step.done ? "check" : step.task ? taskIcon(step.task) : "flag"} />
@@ -69,6 +69,14 @@ function TaskRow({
 				{step.done && <span className="sr-only">Done</span>}
 			</button>
 		</li>
+	);
+}
+
+function TaskList({ id, open, children }: { id: string; open: boolean; children: React.ReactNode }) {
+	return (
+		<div id={id} className="day-fold" inert={!open}>
+			<ol className="divide-y divide-line">{children}</ol>
+		</div>
 	);
 }
 
@@ -96,7 +104,7 @@ export function DayPath({
 	const ordered = active ? [active, ...stops.filter((stop) => stop !== active)] : stops;
 
 	return (
-		<div className="q-card divide-y divide-line" data-testid="plan-tasks">
+		<div className="day-tasks q-card divide-y divide-line" data-testid="plan-tasks">
 			{ordered.map((stop) => {
 				if (!stop.steps.length) return null;
 				const id = stop.lang?.id ?? "plan";
@@ -107,8 +115,10 @@ export function DayPath({
 				const remaining = pending.reduce((sum, step) => sum + step.minutes, 0);
 				const later = pending.filter((step) => step !== up);
 				const more = current && later.length > 1;
-				const showCompleted = !current || doneShown[id];
-				const visible = more && !unfolded[id] ? later.slice(0, 1) : later;
+				const showCompleted = Boolean(doneShown[id]);
+				const row = (step: PlanStep) => (
+					<TaskRow key={step.key} step={step} busy={busy} onStart={onStart} onChooseVideo={onChooseVideo} />
+				);
 				const listId = `plan-path-${id}`;
 				return (
 					<section
@@ -123,7 +133,7 @@ export function DayPath({
 									aria-expanded={open}
 									aria-controls={listId}
 									onClick={() => setUnfolded((u) => ({ ...u, [id]: !u[id] }))}
-									className="flex min-h-14 w-full items-center gap-3 rounded-lg px-4 py-3 text-left hover:bg-well @lg:px-5"
+									className="day-language flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left hover:bg-well @lg:px-5"
 								>
 									<CountryFlag lang={id} />
 									<CapLabel className="text-[15px] font-semibold">{stop.lang.english}</CapLabel>
@@ -133,31 +143,24 @@ export function DayPath({
 									<CapLabel className="q-num ml-auto whitespace-nowrap text-[13px] text-ink-2">
 										{pending.length ? `${remaining} min` : "Done"}
 									</CapLabel>
-									<QIcon
-										name="chev"
-										className={cn(
-											"shrink-0 text-ink-2 motion-safe:transition-transform",
-											open ? "-rotate-90" : "rotate-90",
-										)}
-									/>
+									<QIcon name="chev" className="day-caret shrink-0 text-ink-2" />
 								</button>
 							</h3>
 						)}
-						<ol id={listId} hidden={!open} className="divide-y divide-line">
+						<TaskList id={listId} open={open}>
 							{current && up && (
 								<li data-testid={`plan-${up.key}`} data-next="true">
 									{renderNext(up)}
 								</li>
 							)}
-							{visible.map((step) => (
-								<TaskRow key={step.key} step={step} busy={busy} onStart={onStart} onChooseVideo={onChooseVideo} />
-							))}
+							{(more ? later.slice(0, 1) : later).map(row)}
 							{more && (
 								<li>
 									<button
 										type="button"
 										className="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium text-teal-2 hover:bg-well"
 										aria-expanded={Boolean(unfolded[id])}
+										aria-controls={listId + "-later"}
 										onClick={() => setUnfolded((u) => ({ ...u, [id]: !u[id] }))}
 									>
 										<CapLabel>
@@ -165,15 +168,19 @@ export function DayPath({
 												? "Hide later tasks"
 												: `Show ${later.length - 1} more ${later.length === 2 ? "task" : "tasks"}`}
 										</CapLabel>
-										<QIcon name="chev" className={unfolded[id] ? "-rotate-90" : "rotate-90"} />
+										<QIcon name="chev" className="day-caret" />
 									</button>
+									<TaskList id={listId + "-later"} open={Boolean(unfolded[id])}>
+										{later.slice(1).map(row)}
+									</TaskList>
 								</li>
 							)}
 							{current && completed.length > 0 && (
 								<li>
 									<button
 										type="button"
-										aria-expanded={Boolean(doneShown[id])}
+										aria-expanded={showCompleted}
+										aria-controls={listId + "-done"}
 										onClick={() => setDoneShown((d) => ({ ...d, [id]: !d[id] }))}
 										className="flex min-h-11 w-full items-center gap-3 px-4 text-[13px] font-medium text-ink-2 hover:bg-well @lg:px-5"
 									>
@@ -181,13 +188,15 @@ export function DayPath({
 											<QIcon name="check" />
 										</span>
 										<CapLabel>{completed.length} completed</CapLabel>
-										<QIcon name="chev" className={cn("ml-auto", showCompleted && "rotate-90")} />
+										<QIcon name="chev" className="day-caret ml-auto" />
 									</button>
+									<TaskList id={listId + "-done"} open={showCompleted}>
+										{completed.map(row)}
+									</TaskList>
 								</li>
 							)}
-							{showCompleted &&
-								completed.map((step) => <TaskRow key={step.key} step={step} busy={busy} onStart={onStart} />)}
-						</ol>
+							{!current && completed.map(row)}
+						</TaskList>
 					</section>
 				);
 			})}

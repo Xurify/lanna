@@ -29,7 +29,11 @@ export function ReturnRampCard({
 			: `${ramp.todayMinutes} min today, building to ${ramp.goalMinutes} min.`;
 
 	return (
-		<details className="group mt-2 text-sm text-ink-2" data-testid="return-ramp-card" open={Boolean(ramp.adjustment)}>
+		<details
+			className="day-details mt-2 text-sm text-ink-2"
+			data-testid="return-ramp-card"
+			open={Boolean(ramp.adjustment)}
+		>
 			<summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-[13px] hover:text-foreground">
 				<QIcon name="chart" className="shrink-0" />
 				<CapLabel className="font-medium">
@@ -39,7 +43,7 @@ export function ReturnRampCard({
 				<CapLabel className="ml-auto">
 					Day {ramp.day} of {ramp.totalDays}
 				</CapLabel>
-				<QIcon name="chev" className="shrink-0 motion-safe:transition-transform group-open:rotate-90" />
+				<QIcon name="chev" className="day-caret shrink-0" />
 			</summary>
 			<div className="rounded-lg bg-well p-4">
 				<p className="text-sm leading-snug">{subline}</p>

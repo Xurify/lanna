@@ -57,7 +57,8 @@ describe("Today's task list", () => {
 		const html = render([group("Slovak", ["review", "listen", "lesson", "read"], 1)]);
 		assert.match(html, /<strong>slovak-listen<\/strong>/);
 		assert.match(html, /plan-slovak-lesson/);
-		assert.doesNotMatch(html, /plan-slovak-read|plan-slovak-review/);
+		assert.match(html, /id="plan-path-plan-later"[^>]+inert[^>]*>.*plan-slovak-read/);
+		assert.match(html, /id="plan-path-plan-done"[^>]+inert[^>]*>.*plan-slovak-review/);
 		assert.match(html, /Show 1 more task/);
 	});
 
