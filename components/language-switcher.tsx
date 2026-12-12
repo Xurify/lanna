@@ -28,13 +28,14 @@ import {
 	ZapIcon,
 } from "lucide-react";
 import { CapLabel, withCapLabels } from "@/components/ui/cap-label";
-import { NAV, navItemFor, type NavId } from "@/lib/nav";
+import { isNavGroupOpen, NAV, navItemFor, saveNavGroups, type NavGroupOpenState, type NavId } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { sharedJson } from "@/lib/shared-fetch";
 import { useActivity, type FeedTask } from "@/components/activity-dock";
 import { useLanguageActions, type ProfileEntry, type ProfileInfo } from "@/components/language-actions";
+import { useSidebar } from "@/components/sidebar";
 import { belongsToLayoutAccent, catalogLanguage } from "@/src/core";
 import { shownLanguages, useHiddenLanguages } from "@/components/hidden-languages";
 
@@ -319,6 +320,8 @@ export function LanguageSwitcher({
 		languages.choose(id);
 	};
 
+	const { defaultNavGroups } = useSidebar();
+	const [groupOpen, setGroupOpen] = useState<NavGroupOpenState>(defaultNavGroups);
 	const activeNav = navItemFor(pathname);
 	const [pressed, setPressed] = useState<{ id: NavId; from: string } | null>(null);
 	const current = activeNav?.id;
@@ -507,9 +510,20 @@ export function LanguageSwitcher({
 						</div>
 					);
 					if (!group.label) return links;
+					const groupIsOpen = isNavGroupOpen(group, current, groupOpen);
 					return (
-						<details key={group.id} className="group" open={group.items.some((item) => item.id === current)}>
-							<summary className="flex min-h-9 cursor-pointer list-none items-center justify-between rounded-lg px-2.5 text-sm font-semibold text-ink-2 hover:bg-accent pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+						<details key={group.id} className="group" open={groupIsOpen}>
+							<summary
+								onClick={(event) => {
+									event.preventDefault();
+									setGroupOpen((previous) => {
+										const next = { ...previous, [group.id]: !isNavGroupOpen(group, current, previous) };
+										saveNavGroups(next);
+										return next;
+									});
+								}}
+								className="flex min-h-9 cursor-pointer list-none items-center justify-between rounded-lg px-2.5 text-sm font-semibold text-ink-2 hover:bg-accent pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden"
+							>
 								<CapLabel>{group.label}</CapLabel>
 								<ChevronDownIcon aria-hidden className="size-4 -rotate-90 group-open:rotate-0" />
 							</summary>

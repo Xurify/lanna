@@ -5,6 +5,7 @@ import { Fira_Sans, Geist, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "./press.css";
 import { AppShell, SidebarProvider } from "@/components/sidebar";
+import { NAV_GROUPS_COOKIE, parseNavGroups } from "@/lib/nav";
 import { CHATS_HEIGHT_COOKIE, SIDEBAR_MAX, SIDEBAR_WIDTH_COOKIE } from "@/lib/sidebar-size";
 import { appearanceVars, resolveAppearance } from "@/lib/appearance-vars";
 import { activeLanguage, activeProfile, profileStatus, readSettingsRecord } from "@/src/server";
@@ -77,6 +78,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	const sidebarCollapsed = jar.get("lanna-sidebar")?.value === "collapsed";
 	const sidebarWidth = Number(jar.get(SIDEBAR_WIDTH_COOKIE)?.value) || SIDEBAR_MAX;
 	const chatsHeight = Number(jar.get(CHATS_HEIGHT_COOKIE)?.value) || 0;
+	const navGroups = parseNavGroups(jar.get(NAV_GROUPS_COOKIE)?.value);
 	let appearance: AppearanceSettings | undefined;
 	let initialAlarm: unknown = null;
 	try {
@@ -123,6 +125,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 							defaultCollapsed={sidebarCollapsed}
 							defaultWidth={sidebarWidth}
 							defaultChatsHeight={chatsHeight}
+							defaultNavGroups={navGroups}
 							initialProfile={initialProfile}
 						>
 							<ActivityProvider>
