@@ -1,4 +1,4 @@
-import type { ChatVerdict } from "./chat-answers.ts";
+import { completedChatRecord, type ChatVerdict } from "./chat-answers.ts";
 import { REPLIES_AFTER_AN_ANSWER, REPLIES_TO_A_QUESTION } from "./chat-replies.ts";
 
 export interface AnswerGrade {
@@ -15,7 +15,7 @@ interface AnswerMark {
 	label: string;
 }
 
-type Part = { type: string; text?: string; input?: unknown };
+type Part = { type: string; text?: string; input?: unknown; state?: string };
 type Line = { role: string; parts: readonly Part[] };
 
 const REQUESTS: ReadonlySet<string> = new Set([...REPLIES_TO_A_QUESTION, ...REPLIES_AFTER_AN_ANSWER]);
@@ -31,6 +31,7 @@ export function learnerLines(messages: readonly Line[]): Map<number, LearnerLine
 	for (const [index, message] of messages.entries()) {
 		if (message.role === "assistant") {
 			for (const part of message.parts) {
+				if (!completedChatRecord(part)) continue;
 				if (part.type === "tool-pose") questionOpen = true;
 				if (part.type !== "tool-grade") continue;
 				const input = part.input as { verdict?: ChatVerdict; hinted?: boolean } | undefined;

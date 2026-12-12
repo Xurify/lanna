@@ -57,6 +57,13 @@ function claudeEngine(): PiEngine {
 describe("the chat agent's prompt", () => {
 	const prompt = composeInstructions("chat");
 
+	it("keeps comparisons on the requested pair and treats confusion as clarification", () => {
+		assert.match(prompt, /compare the exact expressions in context and stop unless the learner asks for practice/);
+		assert.match(prompt, /test that same pair in a new context/);
+		assert.match(prompt, /Treat “What\?” as a request to clarify the original point/);
+		assert.doesNotMatch(prompt, /End with one verified question/);
+	});
+
 	it("leaves out the document formatting, the lesson base and the question mechanics", () => {
 		assert.ok(!prompt.includes("documents, not chat messages"));
 		assert.ok(!prompt.includes("# The agent\n"));
@@ -158,7 +165,31 @@ describe("the model-only checker note", () => {
 });
 
 describe("the chat's score", () => {
-	const turn = (parts: Array<{ type: string; input?: unknown }>) => ({ role: "assistant", parts });
+	const turn = (parts: Array<{ type: string; input?: unknown; state?: string }>) => ({ role: "assistant", parts });
+	const learner = { role: "user", parts: [{ type: "text", text: "answer" }] };
+	it("ignores rejected, unfinished and unanswered questions, including a clarification", async () => {
+		const { questionOpen, learnerLines } = await import("../src/core/index.ts");
+		const rejected = turn(Array.from({ length: 4 }, () => ({ type: "tool-pose", state: "output-error" })));
+		const history = [learner, rejected, turn([{ type: "tool-pose", state: "input-streaming" }])];
+		assert.equal(questionOpen(history), false);
+		assert.equal(learnerLines([...history, learner]).get(3)?.kind, "ask");
+		const pose = turn([{ type: "tool-pose", state: "output-available" }]);
+		const clarification = { role: "user", parts: [{ type: "text", text: "What?" }] };
+		const chat = [...history, clarification, pose];
+		assert.equal(chatScore(chat).asked, 0);
+		const grade = { type: "tool-grade", input: { verdict: "right" } };
+		assert.equal(chatScore([...chat, turn([grade])]).asked, 0);
+		for (const state of ["input-streaming", "input-available", "output-error"]) {
+			const pending = [...chat, learner, turn([{ ...grade, state }])];
+			assert.equal(chatScore(pending).asked, 0);
+			assert.equal(questionOpen(pending), true);
+		}
+		assert.deepEqual(chatScore([...chat, learner, turn([{ ...grade, state: "output-available" }]), pose]), {
+			asked: 1,
+			firstTryRight: 1,
+			misses: [],
+		});
+	});
 	it("counts the first grade after each pose, and names the missed focus once", () => {
 		const score = chatScore([
 			turn([{ type: "tool-pose", input: { focus: "feminine this" } }, { type: "text" }]),
@@ -166,8 +197,10 @@ describe("the chat's score", () => {
 			turn([{ type: "tool-grade", input: { verdict: "wrong", focus: "feminine this" } }]),
 			turn([{ type: "tool-grade", input: { verdict: "right", focus: "feminine this" } }]),
 			turn([{ type: "tool-pose", input: { focus: "neuter this" } }]),
+			learner,
 			turn([{ type: "tool-grade", input: { verdict: "slip", focus: "neuter this" } }]),
 			turn([{ type: "tool-pose", input: { focus: "masculine this" } }]),
+			learner,
 			turn([{ type: "tool-grade", input: { verdict: "right", focus: "masculine this", hinted: true } }]),
 		]);
 		assert.deepEqual(score, { asked: 3, firstTryRight: 1, misses: ["feminine this", "masculine this"] });
