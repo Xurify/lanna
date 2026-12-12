@@ -164,6 +164,11 @@ async function navClick(page, base, from, route) {
 	await stableAfter(page, 200);
 	const sel = `[data-testid="${route.door}"]`;
 	await page.waitForSelector(sel);
+	await page.$eval(sel, (link) => {
+		const group = link.closest("details");
+		if (group) group.open = true;
+	});
+	await page.waitForSelector(sel, { visible: true });
 	await page.evaluate(() => {
 		window.__lh.acts.length = 0;
 	});

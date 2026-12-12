@@ -12,18 +12,20 @@ export interface NotificationSettings {
 	inAppBanner: boolean;
 	systemNotification: boolean;
 	smartAutoNudge: boolean;
+	extraTimesOptIn?: boolean;
 	autoScheduleTasks: boolean;
 	aiAssisted: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_SETTINGS: Required<NotificationSettings> = {
 	enabled: true,
-	times: ["09:00", "18:30"],
+	times: [],
 	soundPreset: "chime",
 	customSoundName: "",
 	inAppBanner: true,
 	systemNotification: true,
-	smartAutoNudge: true,
+	smartAutoNudge: false,
+	extraTimesOptIn: false,
 	autoScheduleTasks: true,
 	aiAssisted: false,
 };
@@ -75,14 +77,6 @@ export function normalizeTimeString(time: string): string {
 	return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-function parseHourMinute(time: string): { hour: number; minute: number } {
-	const [h, m] = time.split(":").map(Number);
-	return {
-		hour: h !== undefined && Number.isFinite(h) ? Math.min(Math.max(h, 0), 23) : 9,
-		minute: m !== undefined && Number.isFinite(m) ? Math.min(Math.max(m, 0), 59) : 0,
-	};
-}
-
 export function analyzeStudyTrends(
 	days: Array<{ entries?: Array<{ time?: string }>; sessions?: Array<{ time?: string }> } | DayLog>,
 ): StudyTrendInsights {
@@ -118,8 +112,7 @@ export function analyzeStudyTrends(
 	let summary = "";
 
 	if (totalSessions < 3) {
-		suggestedTimes = ["09:00", "18:30"];
-		summary = "No recent practice history. We'll start with 09:00 morning and 18:30 evening reminders.";
+		summary = "After three practice sessions, you’ll see your usual study times here.";
 	} else {
 		const peaks: number[] = [];
 		for (const h of rankedHours) {
@@ -149,6 +142,7 @@ export interface PlanTaskItem {
 	id: string;
 	title: string;
 	kind?: string;
+	href?: string;
 	done?: boolean;
 }
 
@@ -187,150 +181,56 @@ export function buildDailyNudges(options: {
 	const { settings } = options;
 	if (!settings.enabled) return [];
 
-	const rawLanguages = options.languages ?? [];
-	const isMulti = rawLanguages.length > 0;
+	const languages = options.languages
+		?.filter(
+			(language) =>
+				language.setUp && language.practiced < language.minutes && language.tasks?.some((task) => !task.done),
+		)
+		.sort((a, b) => b.minutes - b.practiced - (a.minutes - a.practiced));
+	if (languages?.length === 0) return [];
+	if (
+		!languages &&
+		((options.todayMinutes ?? 0) >= (options.dailyGoal ?? 20) || !options.tasks?.some((task) => !task.done))
+	)
+		return [];
 
-	const dailyGoal = isMulti ? rawLanguages.reduce((n, l) => n + l.minutes, 0) : (options.dailyGoal ?? 20);
-
-	const todayMinutes = isMulti ? rawLanguages.reduce((n, l) => n + l.practiced, 0) : (options.todayMinutes ?? 0);
-
-	if (todayMinutes >= dailyGoal) return [];
-
-	const remainingMinutes = Math.max(0, dailyGoal - todayMinutes);
-
-	const unmetLanguages = isMulti
-		? rawLanguages
-				.filter((l) => (l.setUp ?? true) && l.practiced < l.minutes)
-				.sort((a, b) => b.minutes - b.practiced - (a.minutes - a.practiced))
-		: [];
-
-	const fallbackTasks = options.tasks ?? [];
-	const fallbackLangName = options.languageName ?? "your language";
-
-	const trends = options.trends ?? analyzeStudyTrends([]);
-	const timeMap = new Map<string, ScheduledNudge>();
-
-	let slotIdx = 0;
-
-	for (const t of settings.times) {
-		if (isValidTimeString(t)) {
-			const norm = normalizeTimeString(t);
-			const { hour } = parseHourMinute(norm);
-
-			const lang = unmetLanguages.length > 0 ? unmetLanguages[slotIdx % unmetLanguages.length]! : null;
-			slotIdx++;
-
-			const langTasks = lang?.tasks ?? fallbackTasks;
-			const task = settings.autoScheduleTasks ? pickNextOptimalTask(langTasks, hour) : langTasks.find((tk) => !tk.done);
-			const langRemaining = lang ? Math.max(0, lang.minutes - lang.practiced) : remainingMinutes;
-
-			const title = lang
-				? unmetLanguages.length > 1
-					? `[${lang.endonym}] ${langRemaining} min left (${remainingMinutes}m total)`
-					: `Daily Goal: ${remainingMinutes} min left`
-				: remainingMinutes > 0
-					? `Daily Goal: ${remainingMinutes} min left`
-					: "Time for Practice";
-
-			const message = lang
-				? task
-					? `Up next in ${lang.english}: ${task.title}. (${lang.practiced} of ${lang.minutes} min done)`
-					: `Spend ${langRemaining} minutes with ${lang.english} to maintain your daily streak!`
-				: task
-					? `Up next: ${task.title}. Keep your daily learning streak alive!`
-					: `Spend a few minutes with ${fallbackLangName} to maintain your momentum.`;
-
-			timeMap.set(norm, {
-				id: `nudge-sched-${norm}`,
-				time: norm,
-				source: "scheduled",
-				languageId: lang?.id,
-				languageName: lang?.endonym ?? lang?.english,
-				taskKind: task?.kind ?? task?.id,
-				taskTitle: task?.title,
-				title,
-				message,
-			});
+	const slots = new Map<string, ScheduledNudge["source"]>();
+	for (const time of settings.times) {
+		if (isValidTimeString(time)) slots.set(normalizeTimeString(time), "scheduled");
+	}
+	if (settings.smartAutoNudge && options.trends && options.trends.totalSessions >= 3) {
+		for (const time of options.trends.suggestedTimes) {
+			if (!isValidTimeString(time)) continue;
+			const normalized = normalizeTimeString(time);
+			if (!slots.has(normalized)) slots.set(normalized, "smart_trend");
 		}
 	}
 
-	if (settings.smartAutoNudge && trends.suggestedTimes.length > 0) {
-		for (const st of trends.suggestedTimes) {
-			const norm = normalizeTimeString(st);
-			if (!timeMap.has(norm)) {
-				const { hour } = parseHourMinute(norm);
-
-				const lang = unmetLanguages.length > 0 ? unmetLanguages[slotIdx % unmetLanguages.length]! : null;
-				slotIdx++;
-
-				const langTasks = lang?.tasks ?? fallbackTasks;
-				const task = settings.autoScheduleTasks
-					? pickNextOptimalTask(langTasks, hour)
-					: langTasks.find((tk) => !tk.done);
-				const langName = lang?.endonym ?? lang?.english ?? fallbackLangName;
-
-				const title = lang ? `Best time for ${lang.english}` : `Best time for ${fallbackLangName}`;
-
-				const message = task
-					? `Your peak study window is now! Perfect time for ${task.title}${lang ? ` (${lang.english})` : ""}.`
-					: `You usually make great progress at this hour. Ready for a quick session?`;
-
-				timeMap.set(norm, {
-					id: `nudge-smart-${norm}`,
-					time: norm,
-					source: "smart_trend",
-					languageId: lang?.id,
-					languageName: langName,
-					taskKind: task?.kind ?? task?.id,
-					taskTitle: task?.title,
-					title,
-					message,
-				});
-			}
-		}
-	}
-
-	if (remainingMinutes > 0) {
-		const deadlineTime = "20:30";
-		const hasEvening = Array.from(timeMap.keys()).some((k) => {
-			const h = Number(k.split(":")[0]);
-			return h >= 20 && h <= 21;
+	return [...slots]
+		.sort(([a], [b]) => a.localeCompare(b))
+		.flatMap(([time, source], index) => {
+			const language = languages?.[index % languages.length];
+			const tasks = language?.tasks ?? options.tasks ?? [];
+			const task = settings.autoScheduleTasks
+				? pickNextOptimalTask(tasks, Number(time.slice(0, 2)))
+				: tasks.find((item) => !item.done);
+			if (!task) return [];
+			const name = language?.english ?? options.languageName;
+			return [
+				{
+					id: `nudge-${source === "scheduled" ? "sched" : "smart"}-${time}`,
+					time,
+					source,
+					languageId: language?.id,
+					languageName: language?.endonym ?? name,
+					taskKind: task.kind ?? task.id,
+					taskTitle: task.title,
+					href: task.href,
+					title: name ? `${name} practice` : "Practice reminder",
+					message: `Up next: ${task.title}`,
+				},
+			];
 		});
-
-		if (!hasEvening) {
-			if (unmetLanguages.length > 1) {
-				const breakdown = unmetLanguages.map((l) => `${l.endonym} (${l.minutes - l.practiced}m)`).join(", ");
-				timeMap.set(deadlineTime, {
-					id: `nudge-deadline-${deadlineTime}`,
-					time: deadlineTime,
-					source: "deadline_warning",
-					title: `Goal Alert: ${remainingMinutes} min needed across ${unmetLanguages.length} languages`,
-					message: `Finish today's goals before midnight! Remaining: ${breakdown}.`,
-					urgent: true,
-				});
-			} else {
-				const singleLang = unmetLanguages[0];
-				const lastTask = (singleLang?.tasks ?? fallbackTasks).find((tk) => !tk.done);
-				const langDisplayName = singleLang?.endonym ?? fallbackLangName;
-				timeMap.set(deadlineTime, {
-					id: `nudge-deadline-${deadlineTime}`,
-					time: deadlineTime,
-					source: "deadline_warning",
-					languageId: singleLang?.id,
-					languageName: langDisplayName,
-					taskKind: lastTask?.kind ?? lastTask?.id,
-					taskTitle: lastTask?.title,
-					title: `Goal Alert: ${remainingMinutes} min needed today`,
-					message: lastTask
-						? `Finish ${lastTask.title} before midnight to complete your daily goal!`
-						: `You have ${remainingMinutes} minutes left to protect your goal. Dive in before the day ends!`,
-					urgent: true,
-				});
-			}
-		}
-	}
-
-	return Array.from(timeMap.values()).sort((a, b) => a.time.localeCompare(b.time));
 }
 
 export function shouldTriggerNudge(options: {

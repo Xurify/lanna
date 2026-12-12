@@ -1249,7 +1249,10 @@ export function library(): LibraryEntry[] {
 				...story,
 				reads: stats?.count ?? 0,
 				...(stats
-					? { lastReadAt: stats.last.at, lastScore: { correct: stats.last.correct, total: stats.last.total } }
+					? {
+							lastReadAt: stats.last.at,
+							lastScore: { correct: stats.last.correct, total: stats.last.total, lookups: stats.last.tapped?.length },
+						}
 					: {}),
 			};
 		});

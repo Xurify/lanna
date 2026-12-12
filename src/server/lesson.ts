@@ -70,14 +70,11 @@ import {
 } from "../core/onboarding.ts";
 import { strandBalance, type StrandBalance } from "../core/strands.ts";
 import type { TrajectoryDay, TrajectoryInput } from "../core/trajectory.ts";
-import { carriedTasks, doneInLedger, RECENT_DAYS, type DayPlanSnapshot } from "../core/carry-over.ts";
+import { HISTORY_DAYS, practiceHistory, type PracticeDay } from "../core/practice-week.ts";
+import { STALE_PLAN_DAYS, carriedTasks, doneInLedger, RECENT_DAYS, type DayPlanSnapshot } from "../core/carry-over.ts";
 import { isoAddDays, isoDaysBetween } from "../core/dated-scene.ts";
-import {
-	RAMP_GAP_THRESHOLD_DAYS,
-	resolveReturnRamp,
-	type ReturnRampRecord,
-	type ReturnRampView,
-} from "../core/return-ramp.ts";
+import { sttEngine } from "./stt-engine.ts";
+import { aiStatus } from "./ai-status.ts";
 import { appendLessonLog, type LessonLogRep } from "../store/corpus.ts";
 import {
 	clearWeak,
@@ -523,7 +520,7 @@ export interface ProgressSummary {
 	review: { due: number; newLeft: number; total: number; available: boolean };
 	curriculum: CurriculumState;
 	plan: DailyPlan;
-	returnRamp?: ReturnRampView | null;
+	sessionMinutes: number;
 	recallToday?: import("../core/target-ladder.ts").TargetLadderWarmupWord[];
 	recallTomorrow?: number;
 	afterPlan: AfterPlan;
@@ -531,6 +528,7 @@ export interface ProgressSummary {
 	projection: Projection;
 	balance: StrandBalance;
 	trajectory: TrajectoryInput;
+	practice: PracticeDay[];
 	weakSpots: WeakSpotSummary[];
 	mixups: MixupSummary[];
 	exams: Record<string, ExamSummary>;
@@ -636,7 +634,7 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 	const nowMs = now.getTime();
 	const progressSnapshot = progressStore.readSnapshot();
 	const cardsSnapshot = reviewStore.readCardsSnapshot();
-	const logSnapshot = reviewStore.readLogSummarySnapshot(nowMs - 2 * 86_400_000);
+	const logSnapshot = reviewStore.readLogSummarySnapshot(nowMs - HISTORY_DAYS * 86_400_000);
 	const metaSnapshot = reviewStore.readMetaSnapshot();
 	const knownSnapshot = knownWordStore.readSnapshot();
 	const storyReadsSnapshot = storyStore.readsSnapshot();
@@ -646,7 +644,9 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 	const analysisSnapshot = analysisStore.readSnapshot();
 
 	const cacheKey = `${profile}|${key}|${tz ?? "local"}`;
+	const solo = !aiStatus().ready || !sttEngine();
 	const stamp = [
+		solo,
 		progressSnapshot.generation,
 		cardsSnapshot.generation,
 		logSnapshot.generation,
@@ -713,7 +713,7 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 	const reviewState = reviewStatus(now, tz, { mint: false });
 	const review = {
 		due: reviewState.counts.due + reviewState.counts.learning,
-		newLeft: reviewState.counts.newLeft,
+		newLeft: reviewState.counts.newLeft + reviewState.counts.pendingNew,
 		total: reviewState.counts.total,
 		available: reviewState.available,
 	};
@@ -733,28 +733,11 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 			});
 		}
 	}
-	const rawCarried = carriedTasks(earlier, key, new Set(), { maxMissedDays: Infinity });
-	const snapshotCarried = carriedTasks(earlier, key, new Set());
 	const priorActiveDays = [...active].filter((day) => day < key).sort();
 	const lastActiveDay = priorActiveDays.at(-1) ?? null;
 	const missedDays = lastActiveDay ? Math.max(0, isoDaysBetween(lastActiveDay, key) - 1) : 0;
-	const todayLoggedMinutes = Math.round(todayEntry?.minutes ?? 0);
-	const rampEligible = Boolean(goal.onboardedAt) || priorActiveDays.length > 0;
-	const initialRamp = rampEligible
-		? resolveReturnRamp({
-				stored: record.returnRamp,
-				activeDays: active,
-				today: key,
-				goalMinutes: goal.minutesPerDay,
-				todayMinutes: todayLoggedMinutes,
-				todayPlanDone: false,
-				clearedCarryOver: 0,
-			})
-		: { nextRecord: record.returnRamp, view: null };
-	const clearAllCarryOver =
-		missedDays >= RAMP_GAP_THRESHOLD_DAYS || (initialRamp.view?.reason === "return" && initialRamp.view.day === 1);
-	const carried = clearAllCarryOver ? [] : snapshotCarried;
-	const clearedCarryOver = Math.max(0, rawCarried.length - carried.length);
+	const carried = missedDays >= STALE_PLAN_DAYS ? [] : carriedTasks(earlier, key, new Set());
+	const sessionMinutes = todayEntry?.sessionMinutes ?? goal.minutesPerDay;
 	const plan = dailyPlan({
 		state: curriculum,
 		evidence: record.units,
@@ -775,10 +758,15 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 			fasts: todayEntry?.fasts ?? 0,
 		},
 		review,
-		minutesPerDay: goal.minutesPerDay,
+		minutesPerDay: sessionMinutes,
+		solo,
 		next,
 		lessonUnit: pinnedLesson,
 		dayOfYear: dayOfYearOf(key),
+		priorDays: Array.from(
+			{ length: DAYS_IN_WEEK },
+			(_, i) => record.days[dayKey(new Date(nowMs - (DAYS_IN_WEEK - i) * 86_400_000), tz)] ?? {},
+		),
 		scenes: purposeScenes(goal.purposes ?? []),
 		weak: weakSpotList(record.weak).map((weakSpot) => weakSpot.unit),
 		mixups: mixupList(record.mixups)
@@ -790,25 +778,12 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		watch: pendingWatch(key),
 		story: planStoryTitle(key),
 		carried: carried.map((item) => ({ id: item.id, from: item.from })),
-		...(initialRamp.view ? { ramp: { day: initialRamp.view.day, minutes: initialRamp.view.todayMinutes } } : {}),
 	});
-	const todayPlanDone = plan.total > 0 && plan.done >= plan.total;
-	const resolvedRamp = rampEligible
-		? resolveReturnRamp({
-				stored: record.returnRamp,
-				activeDays: active,
-				today: key,
-				goalMinutes: goal.minutesPerDay,
-				todayMinutes: todayLoggedMinutes,
-				todayPlanDone,
-				accuracy: todayEntry?.lessonAccuracy,
-				clearedCarryOver,
-			})
-		: { nextRecord: record.returnRamp, view: null };
-	if (JSON.stringify(record.returnRamp) !== JSON.stringify(resolvedRamp.nextRecord)) {
-		const mutable = ensureMutable();
-		if (resolvedRamp.nextRecord === undefined) delete mutable.returnRamp;
-		else mutable.returnRamp = resolvedRamp.nextRecord;
+	const todayMinutes = Math.round(todayEntry?.minutes ?? 0);
+	if (todayMinutes >= sessionMinutes) {
+		plan.tasks = plan.tasks.filter((task) => task.done);
+		plan.total = plan.tasks.length;
+		plan.minutes = plan.tasks.reduce((sum, task) => sum + task.minutes, 0);
 	}
 	const snapshot = plan.tasks.map((task) => ({ id: task.id, title: task.title, done: task.done }));
 	if (JSON.stringify(todayEntry?.planned) !== JSON.stringify(snapshot)) {
@@ -833,7 +808,7 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		if (!card.suspended) wordsNow += 1;
 	}
 	const hoursNow = Math.round(hoursDone(curriculum) * 100) / 100;
-	const unitsNow = curriculum.chapters.reduce((count, chapter) => count + chapter.doneCount, 0);
+	const unitsNow = curriculum.done;
 	const currentToday = record.days[key];
 	if (
 		currentToday?.hoursDone !== hoursNow ||
@@ -900,7 +875,7 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		review,
 		curriculum,
 		plan,
-		returnRamp: resolvedRamp.view,
+		sessionMinutes,
 		recallToday: todayEntry?.recallDone ? undefined : record.days[isoAddDays(key, -1)]?.recall,
 		recallTomorrow: todayEntry?.recall?.length,
 		afterPlan: afterPlan({
@@ -917,6 +892,16 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 			now,
 		}),
 		balance,
+		practice: practiceHistory(
+			trajectoryDays.slice(-HISTORY_DAYS).map((day) => ({
+				day: day.day,
+				minutes: day.minutes,
+				lessons: record.days[day.day]?.lessons ?? 0,
+			})),
+			logSnapshot.recentEntries,
+			tz,
+			cardsSnapshot.cards,
+		),
 		trajectory: {
 			days: trajectoryDays,
 			hoursDone: hoursNow,
@@ -938,7 +923,7 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 			dailyAverage: Math.round(loggedRecent / RECENT_DAYS),
 		},
 		backlog,
-		todayMinutes: Math.round(record.days[key]?.minutes ?? 0),
+		todayMinutes,
 		wordsKnown: log.wordsKnown,
 		stamps: stamps.report,
 		log,
@@ -955,35 +940,21 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 	return summary;
 }
 
-export function adjustPractice(action: "advance" | "repeat" | "recall", tz?: number, now = new Date()) {
+export function completeRecall(tz?: number, now = new Date()) {
 	const summary = progressSummary(tz, now);
+	if (!summary.recallToday?.length) return summary;
 	const p = progressStore.read();
-	const key = today(tz, now);
-	if (action === "recall" && summary.recallToday?.length) dayOf(p, key).recallDone = true;
-	else if (p.returnRamp && summary.returnRamp?.adjustment === action) {
-		const record = p.returnRamp;
-		record.completedDays = record.completedDays.filter((d) => d !== key);
-		if (action === "advance") {
-			record.extraSteps = (record.extraSteps ?? 0) + 1;
-			record.advancedDay = key;
-		} else record.repeatDay = key;
-	} else return summary;
+	dayOf(p, today(tz, now)).recallDone = true;
 	progressStore.write(p);
 	return progressSummary(tz, now);
 }
 
-export function dismissReturnRamp(tz?: number, now = new Date()): ProgressSummary {
+export function setSessionMinutes(minutes: number | null, tz?: number, now = new Date()) {
 	const p = progressStore.read();
-	const key = dayKey(now, tz);
-	const base: ReturnRampRecord = p.returnRamp ?? {
-		reason: "start",
-		startedDay: key,
-		gapDays: 0,
-		completedDays: [],
-	};
-	p.returnRamp = { ...base, dismissedDay: key };
+	const day = dayOf(p, today(tz, now));
+	if (minutes === null) delete day.sessionMinutes;
+	else day.sessionMinutes = Math.max(5, Math.min(MAX_MINUTES, Math.round(minutes)));
 	progressStore.write(p);
-	return progressSummary(tz, now);
 }
 
 export function setGoal(

@@ -1,5 +1,7 @@
 import { allUnits, unitDone, isUnitId, unitInfo, type UnitId } from "./lesson.ts";
 import { LISTEN_MINUTES } from "./listen.ts";
+import { readingFirst, practiceFocus } from "./practice-week.ts";
+import type { StrandDay } from "./strands.ts";
 import { perCourse, type Course } from "./course.ts";
 import { chapterStoriesFor } from "./chapter-stories.ts";
 import { getSoundsForLanguage } from "./sounds.ts";
@@ -830,7 +832,7 @@ function unitProgressOf(
 	return { done, progress };
 }
 
-function countsTowardChapter(u: CurriculumUnit): boolean {
+export function countsTowardChapter(u: Pick<CurriculumUnit, "kind">): boolean {
 	return u.kind !== "goal" && u.kind !== "story" && u.kind !== "sound";
 }
 
@@ -913,8 +915,8 @@ export function curriculumState(
 		}
 		const chapterDone = doneCount >= countable;
 		if (inTarget) {
-			total += ch.units.length;
-			done += units.filter((u) => u.status === "done" || u.status === "skipped").length;
+			total += countable;
+			done += doneCount;
 		}
 		if (open && !chapterDone && !current && !skippedChapter) current = ch.id;
 		chapters.push({
@@ -1036,6 +1038,7 @@ export type TaskKind =
 
 export interface PlanTask {
 	id: TaskKind;
+	reason?: string;
 	title: string;
 	line: string;
 	minutes: number;
@@ -1079,6 +1082,7 @@ interface PlanInput {
 	next: UnitId;
 	lessonUnit?: UnitId;
 	dayOfYear: number;
+	priorDays?: readonly StrandDay[];
 	scenes?: string[];
 	weak?: UnitId[];
 	mixups?: Array<[string, string]>;
@@ -1096,7 +1100,7 @@ interface PlanInput {
 	reread?: boolean;
 	story?: string;
 	carried?: Array<{ id: string; from: string }>;
-	ramp?: { day: number; minutes: number };
+	solo?: boolean;
 }
 
 const BUDGET_ORDER: Record<TaskKind, number> = {
@@ -1130,44 +1134,42 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	const lessonsBeforeToday = (id: string) => (evidence[id]?.lessons ?? 0) - (day.units[id] ?? 0);
 	const tasks: PlanTask[] = [];
 
-	const isDayOne = input.ramp?.day === 1;
-
+	const budget = Math.max(5, Math.round(input.minutesPerDay));
 	if (review.available && (review.due > 0 || day.reviews > 0 || review.newLeft > 0)) {
-		const minutes = isDayOne
-			? 3
-			: Math.max(2, Math.min(10, Math.ceil((review.due + Math.min(review.newLeft, 10)) / 4)));
-		const standardDone = review.due === 0 && (day.reviews > 0 || review.newLeft === 0);
-		const done = isDayOne ? standardDone || day.reviews >= 8 : standardDone;
+		const available = day.reviews + review.due + review.newLeft;
+		const minutes = Math.max(2, Math.min(10, Math.floor(budget / 3), Math.ceil(available / 4)));
+		const limit = Math.min(available, minutes * 4);
+		const remaining = Math.max(0, limit - day.reviews);
+		const done = remaining === 0 || (!review.due && !review.newLeft);
+		const due = Math.min(review.due, remaining);
 		tasks.push({
 			id: "review",
 			title: "Review",
-			line:
-				isDayOne && review.due > 8
-					? "8 overdue cards — your strongest words first, rebuild the baseline before anything new"
-					: review.due > 0
-						? `${review.due} card${review.due === 1 ? "" : "s"} due — recall them before anything new`
-						: review.newLeft > 0 && !done
-							? `${review.newLeft} new word${review.newLeft === 1 ? "" : "s"} waiting`
-							: "All caught up",
+			line: done
+				? "Review complete"
+				: due > 0
+					? (due === review.due ? String(due) : due + " of " + review.due) +
+						" due " +
+						(review.due === 1 ? "card" : "cards") +
+						" — try each from memory"
+					: remaining + " new " + (remaining === 1 ? "word" : "words") + " waiting",
 			minutes,
 			done,
-			href: isDayOne ? "/review?limit=8&mode=baseline" : "/review",
+			href: "/review?limit=" + limit,
 		});
 	}
 
+	const brief = budget < 9;
 	tasks.push({
 		id: "listen",
 		title: "Listen",
-		line: isDayOne
-			? (day.listens ?? 0) > 0
-				? "Five sentences heard and typed"
-				: "Five sentences you can follow — warm up the ear, hear each, then type what you caught"
-			: (day.listens ?? 0) > 0
-				? "Ten sentences heard and typed"
-				: "Ten sentences you can follow — hear each, then type what you heard",
-		minutes: isDayOne ? 2 : TASK_MINUTES.listen,
+		line:
+			(day.listens ?? 0) > 0
+				? "Listening complete"
+				: (brief ? "Five" : "Ten") + " sentences you can follow — hear each, then type what you heard",
+		minutes: brief ? 2 : TASK_MINUTES.listen,
 		done: (day.listens ?? 0) > 0,
-		href: isDayOne ? "/listen?count=5" : "/listen",
+		href: brief ? "/listen?count=5" : "/listen",
 	});
 
 	const activeNext = input.lessonUnit && (day.units[input.lessonUnit] ?? 0) > 0 ? input.lessonUnit : input.next;
@@ -1325,7 +1327,16 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	const scenes = [...new Set([chapterScene, ...(input.scenes ?? [])].filter((s): s is string => !!s))];
 	const scene = scenes.length ? scenes[input.dayOfYear % scenes.length] : undefined;
 	const speakDone = (day.speaks ?? 0) + (tutorUnit ? day.tutors : 0) > 0;
-	if (tutorUnit) {
+	if (input.solo || budget < 9) {
+		tasks.push({
+			id: "speak",
+			title: "Speak",
+			line: "One minute out loud — describe a familiar topic in your own words",
+			minutes: 2,
+			done: speakDone,
+			href: "/speak/self-talk",
+		});
+	} else if (tutorUnit) {
 		const tutorClean = bareUnitTitle(tutorUnit.title);
 		tasks.push({
 			id: "speak",
@@ -1335,6 +1346,7 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 			done: speakDone,
 			unit: tutorUnit.id,
 			via: "tutor",
+			href: "/curriculum?view=chapters#unit-" + encodeURIComponent(tutorUnit.id),
 		});
 	} else if (scene) {
 		tasks.push({
@@ -1384,59 +1396,43 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 				},
 	);
 
-	const budget = Math.max(5, input.ramp ? input.ramp.minutes : input.minutesPerDay);
+	const prior = input.priorDays ?? [];
+	const reviewMinutes = tasks.find((t) => t.id === "review")?.minutes ?? 0;
+	const focus = practiceFocus(tasks, prior, input.dayOfYear, budget - reviewMinutes, input.story);
+	const order =
+		readingFirst(prior, input.dayOfYear) && input.story
+			? { ...BUDGET_ORDER, read: BUDGET_ORDER.listen, listen: BUDGET_ORDER.read }
+			: BUDGET_ORDER;
+	const rank = (task: PlanTask) => {
+		if (task.done) return -4;
+		if (task.id === "review") return -3;
+		if (task.id === "watch" && input.watch?.chosen) return -2;
+		if (task.id === focus?.id) return -1;
+		return order[task.id];
+	};
 	const keep = new Set<TaskKind>();
-	if (isDayOne) {
-		const hasReview = tasks.some((task) => task.id === "review");
-		if (hasReview) keep.add("review");
-		keep.add("listen");
-		if (!hasReview && budget >= TASK_MINUTES.listen + TASK_MINUTES.lesson) {
-			keep.add("lesson");
-		}
-	} else {
-		const primaryAllowed: ReadonlySet<TaskKind> | null =
-			input.ramp?.day === 2
-				? new Set<TaskKind>(["review", "listen", "lesson", "read", "watch"])
-				: input.ramp?.day === 3
-					? new Set<TaskKind>(["review", "listen", "lesson", "read", "watch", "strengthen", "words", "blitz"])
-					: null;
-		const sorted = [...tasks].sort((left, right) => BUDGET_ORDER[left.id] - BUDGET_ORDER[right.id]);
-		let used = 0;
-		for (const task of sorted) {
-			if (primaryAllowed && !primaryAllowed.has(task.id)) continue;
-			if (task.id === "watch" && input.watch?.chosen === true) {
-				keep.add(task.id);
-				continue;
-			}
-			const must = task.id === "review" || task.id === "lesson";
-			if (must || used + task.minutes <= budget || task.done) {
-				keep.add(task.id);
-				used += task.minutes;
-			}
-		}
-		if (primaryAllowed) {
-			for (const task of sorted) {
-				if (keep.has(task.id)) continue;
-				if (task.id === "watch" && input.watch?.chosen === true) {
-					keep.add(task.id);
-					continue;
-				}
-				if (used + task.minutes <= budget || task.done) {
-					keep.add(task.id);
-					used += task.minutes;
-				}
-			}
-		}
+	let remaining = budget;
+	for (const task of [...tasks].sort((x, y) => rank(x) - rank(y))) {
+		if (task.minutes > remaining) continue;
+		keep.add(task.id);
+		remaining -= task.minutes;
 	}
-	const kept = tasks.filter((t) => keep.has(t.id));
-	const carried = new Map((input.carried ?? []).map((c) => [c.id, c.from]));
-	const marked = kept.map((t) => (carried.has(t.id) && !t.done ? { ...t, from: carried.get(t.id) } : t));
-	const ordered = [...marked.filter((t) => t.from), ...marked.filter((t) => !t.from)];
+	const carried = new Map((input.carried ?? []).map((item) => [item.id, item.from]));
+	const selected = tasks.filter((task) => keep.has(task.id));
+	const priority = (task: PlanTask) =>
+		task.id === focus?.id ? 0 : carried.has(task.id) && !task.done ? 1 : task.id === "review" ? 2 : 3;
+	const ordered = selected
+		.sort((x, y) => priority(x) - priority(y))
+		.map((task) => {
+			const from = carried.get(task.id);
+			const item = task.id === focus?.id ? focus : task;
+			return from && !task.done ? { ...item, from } : item;
+		});
 	return {
-		minutes: kept.reduce((n, t) => n + t.minutes, 0),
+		minutes: budget - remaining,
 		tasks: ordered,
-		done: kept.filter((t) => t.done).length,
-		total: kept.length,
+		done: ordered.filter((t) => t.done).length,
+		total: ordered.length,
 	};
 }
 

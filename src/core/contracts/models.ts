@@ -35,6 +35,7 @@ export interface ModelCatalogResponse {
 	rolePins: RolePins;
 	slots: SlotPins;
 	providers: CatalogProvider[];
+	dictationReady?: boolean;
 }
 
 export interface CatalogProvider {

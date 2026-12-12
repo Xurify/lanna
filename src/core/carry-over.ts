@@ -1,5 +1,6 @@
 import { isoDaysBetween } from "./dated-scene.ts";
-import { RAMP_GAP_THRESHOLD_DAYS } from "./return-ramp.ts";
+
+export const STALE_PLAN_DAYS = 2;
 
 export const RECENT_DAYS = 7;
 
@@ -66,7 +67,7 @@ export function carriedTasks(
 	doneToday: ReadonlySet<string>,
 	opts?: { maxMissedDays?: number },
 ): CarriedTask[] {
-	const maxMissedDays = opts?.maxMissedDays ?? RAMP_GAP_THRESHOLD_DAYS;
+	const maxMissedDays = opts?.maxMissedDays ?? STALE_PLAN_DAYS;
 	if (Number.isFinite(maxMissedDays) && missedDaysBefore(days, today) >= maxMissedDays) {
 		return [];
 	}

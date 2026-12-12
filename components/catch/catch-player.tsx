@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { readOrigin } from "@/components/origin";
@@ -24,7 +25,6 @@ export function CatchPlayer() {
 	const [typed, setTyped] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [started, setStarted] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 
 	useEffect(() => {
@@ -32,7 +32,7 @@ export function CatchPlayer() {
 	}, [tap, result]);
 
 	const load = useCallback(async () => {
-		setStarted(true);
+		setNext(null);
 		setBusy(true);
 		setError(null);
 		setResult(null);
@@ -123,28 +123,11 @@ export function CatchPlayer() {
 					className="mt-6 flex min-h-[16rem] flex-col rounded-xl bg-card p-5 shadow-[0_0_0_1px_var(--q-line-2)]"
 					aria-live="polite"
 				>
-					{!started && (
-						<button
-							type="button"
-							onClick={() => void load()}
-							className={`${BUTTON} bg-primary text-primary-foreground self-start`}
-						>
-							Show a text
-						</button>
-					)}
-					{started && !next && <p className="font-ui text-sm text-muted-foreground">Getting a text…</p>}
-
+					{!next && <p className="font-ui text-sm text-muted-foreground">Getting a text…</p>}
 					{next && !next.view && (
 						<div className="flex flex-col gap-3">
 							<p className="font-ui text-sm text-foreground">{error ?? next.reason}</p>
-							<button
-								type="button"
-								onClick={() => void load()}
-								disabled={busy}
-								className={`${BUTTON} bg-card text-foreground shadow-[0_0_0_1px_var(--q-line-2)] self-start`}
-							>
-								Try again
-							</button>
+							<CatchNextAction retryable={!!error || !!next.retryable} onRetry={load} />
 						</div>
 					)}
 
@@ -243,6 +226,18 @@ export function CatchPlayer() {
 				<SourcesNote feature="mixups" className="mt-6" />
 			</div>
 		</div>
+	);
+}
+
+export function CatchNextAction({ retryable, onRetry }: { retryable: boolean; onRetry: () => void }) {
+	return retryable ? (
+		<button type="button" onClick={onRetry} className="q-btn sec self-start">
+			Try again
+		</button>
+	) : (
+		<Link href="/review" className="q-btn primary self-start">
+			Go to Review
+		</Link>
 	);
 }
 

@@ -34,6 +34,17 @@ function qwenModel() {
 }
 
 describe("model catalog federation and key detection", () => {
+	it("checks dictation separately from model provider credentials", () => {
+		const restore = patchEnv({ DEEPGRAM_API_KEY: undefined });
+		try {
+			assert.equal(modelCatalog().dictationReady, false);
+			process.env.DEEPGRAM_API_KEY = "test-key-for-dictation";
+			assert.equal(modelCatalog().dictationReady, true);
+		} finally {
+			restore();
+		}
+	});
+
 	it("federates only keyed providers and lists keyless providers for discovery", () => {
 		const { models, providers, slots } = modelCatalog();
 		assert.ok(models.length > 300);

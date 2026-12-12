@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { patchEnv } from "./helpers/globals.ts";
 import {
 	isValidTimeString,
 	normalizeTimeString,
@@ -38,8 +42,8 @@ test("study trends analysis with empty or sparse history", () => {
 
 	assert.equal(trends.totalSessions, 0);
 	assert.equal(trends.peakHour, null);
-	assert.deepEqual(trends.suggestedTimes, ["09:00", "18:30"]);
-	assert.ok(trends.summary.includes("No recent practice history"));
+	assert.deepEqual(trends.suggestedTimes, []);
+	assert.ok(!trends.summary.includes("09:00"));
 });
 
 test("study trends analysis extracts peak hours and habit clusters", () => {
@@ -126,7 +130,7 @@ test("buildDailyNudges returns empty when goal is already completed", () => {
 	assert.equal(nudges.length, 0);
 });
 
-test("buildDailyNudges generates scheduled, smart trend, and deadline alerts", () => {
+test("buildDailyNudges only adds extra reminders when enabled and supported by practice history", () => {
 	const settings: NotificationSettings = {
 		...DEFAULT_NOTIFICATION_SETTINGS,
 		enabled: true,
@@ -157,12 +161,20 @@ test("buildDailyNudges generates scheduled, smart trend, and deadline alerts", (
 		tasks,
 	});
 
-	// Should have scheduled (10:00), smart trend (15:00), and evening deadline warning (20:30)
+	const explicitOnly = { ...settings, smartAutoNudge: false };
+	assert.deepEqual(
+		buildDailyNudges({ settings: explicitOnly, tasks, trends }).map((item) => item.time),
+		["10:00"],
+	);
+	assert.deepEqual(
+		buildDailyNudges({ settings, tasks, trends: analyzeStudyTrends([]) }).map((item) => item.time),
+		["10:00"],
+	);
+	assert.deepEqual(buildDailyNudges({ settings: DEFAULT_NOTIFICATION_SETTINGS, tasks, trends }), []);
+	assert.equal(nudges.length, 2);
 	assert.ok(nudges.some((n) => n.time === "10:00" && n.source === "scheduled"));
 	assert.ok(nudges.some((n) => n.time === "15:00" && n.source === "smart_trend"));
-	assert.ok(nudges.some((n) => n.source === "deadline_warning" && n.urgent === true));
 
-	// First task assigned to morning nudge
 	const morningNudge = nudges.find((n) => n.time === "10:00");
 	assert.ok(morningNudge?.taskTitle);
 });
@@ -243,6 +255,7 @@ test("sanitizeUserSettings handles notifications section strictly", () => {
 	assert.equal(sanitized.notifications.soundPreset, "bell");
 	assert.equal(sanitized.notifications.customSoundName, "my-chime.wav");
 	assert.equal(sanitized.notifications.systemNotification, false);
+	assert.equal(sanitized.notifications.smartAutoNudge, false);
 	assert.equal(sanitized.notifications.aiAssisted, true);
 
 	// Invalid sound preset falls back to default "chime"
@@ -258,6 +271,10 @@ test("sanitizeUserSettings handles notifications section strictly", () => {
 test("parseNotificationSettingsBody accepts valid partial and full bodies", async () => {
 	const { parseNotificationSettingsBody } = await import("../src/server/settings-body.ts");
 
+	const partial = parseNotificationSettingsBody({ enabled: true });
+	assert.ok(partial.ok);
+	assert.equal(partial.settings.smartAutoNudge, false);
+	assert.deepEqual(partial.settings.times, []);
 	const res = parseNotificationSettingsBody({
 		enabled: true,
 		times: ["07:30", "21:00"],
@@ -276,6 +293,7 @@ test("parseNotificationSettingsBody accepts valid partial and full bodies", asyn
 		assert.deepEqual(res.settings.times, ["07:30", "21:00"]);
 		assert.equal(res.settings.soundPreset, "harp");
 		assert.equal(res.settings.customSoundName, "harp.mp3");
+		assert.equal(sanitizeUserSettings({ notifications: res.settings })?.notifications?.smartAutoNudge, true);
 	}
 
 	// Invalid input format returns { ok: false, error: ... }
@@ -336,29 +354,108 @@ test("buildDailyNudges handles multi-language day split across all languages", (
 		languages,
 	});
 
-	// Should generate scheduled slots + evening deadline warning
-	assert.ok(nudges.length >= 3);
-
-	// The slots should distribute across the unmet languages
+	assert.equal(nudges.length, 3);
 	const languageIds = nudges.map((n) => n.languageId).filter(Boolean);
 	assert.ok(languageIds.includes("slovak"));
 	assert.ok(languageIds.includes("estonian"));
 	assert.ok(languageIds.includes("russian"));
 
-	// Deadline alert at 20:30 should break down all unmet languages
-	const deadlineNudge = nudges.find((n) => n.source === "deadline_warning");
-	assert.ok(deadlineNudge);
-	assert.ok(deadlineNudge.urgent);
-	assert.match(deadlineNudge.title, /209 min needed across 3 languages/);
-	assert.match(deadlineNudge.message, /Slovenčina \(89m\)/);
-	assert.match(deadlineNudge.message, /Eesti \(61m\)/);
-	assert.match(deadlineNudge.message, /Русский \(59m\)/);
-
-	// If all languages complete their goals, nudges are completely suppressed (unless study tasks remain)
 	const completedLanguages = languages.map((l) => ({ ...l, practiced: l.minutes }));
 	const completedNudges = buildDailyNudges({
 		settings,
 		languages: completedLanguages,
 	});
 	assert.equal(completedNudges.length, 0);
+});
+
+test("each configured language stops at its own minutes or final task, including an empty plan", () => {
+	const settings = { ...DEFAULT_NOTIFICATION_SETTINGS, times: ["20:30", "9:00", "09:00"] };
+	const task = { id: "review", title: "Review", href: "/review?limit=8&mode=baseline", done: false };
+	const language = {
+		id: "slovak",
+		english: "Slovak",
+		endonym: "Slovenčina",
+		setUp: true,
+		minutes: 15,
+		practiced: 1,
+		tasks: [task],
+	};
+	const skipped = [
+		{ ...language, setUp: false },
+		{ ...language, practiced: 100 },
+		{ ...language, tasks: [{ ...task, done: true }] },
+		{ ...language, tasks: [] },
+	];
+	assert.deepEqual(buildDailyNudges({ settings, languages: [], tasks: [task] }), []);
+	assert.deepEqual(buildDailyNudges({ settings, languages: skipped, tasks: [task] }), []);
+	assert.deepEqual(buildDailyNudges({ settings, tasks: [{ ...task, done: true }] }), []);
+	const remaining = { ...language, id: "estonian", english: "Estonian", endonym: "Eesti" };
+	const schedule = buildDailyNudges({ settings, languages: [...skipped, remaining] });
+	assert.deepEqual(
+		schedule.map((nudge) => nudge.time),
+		["09:00", "20:30"],
+	);
+	for (const nudge of schedule) {
+		assert.equal(nudge.languageId, "estonian");
+		assert.equal(nudge.href, task.href);
+		assert.equal(nudge.source, "scheduled");
+		assert.doesNotMatch(nudge.title + nudge.message, /streak|midnight|deadline|slovak/i);
+	}
+});
+
+test("extra reminders retain the selected task’s full destination", () => {
+	const settings = { ...DEFAULT_NOTIFICATION_SETTINGS, smartAutoNudge: true, times: [] };
+	const trends = analyzeStudyTrends([{ entries: Array.from({ length: 3 }, () => ({ time: "19:30" })) }]);
+	const tasks = [{ id: "listen", title: "Listen", href: "/listen?count=5" }];
+	const schedule = buildDailyNudges({ settings, trends, tasks });
+	assert.deepEqual(
+		schedule.map((nudge) => nudge.href),
+		["/listen?count=5"],
+	);
+});
+
+test("the schedule endpoint scopes history, totals and plans to the device and refreshes after practice", async () => {
+	const root = mkdtempSync(path.join(tmpdir(), "lanna-reminders-"));
+	const restore = patchEnv({ LANNA_DATA_DIR: root, LANNA_PROFILE: "slovak" });
+	try {
+		const { GET } = await import("../app/api/reminders/schedule/route.ts");
+		const { writeSettings } = await import("../src/store/settings.ts");
+		const { setGoal, recordActiveTime } = await import("../src/server/lesson.ts");
+		const { subscribe } = await import("../src/core/events.ts");
+		const fetchPlan = async (params = "") => {
+			const response = await GET(new Request(`http://localhost/api/reminders/schedule?tz=0${params}`));
+			assert.equal(response.status, 200);
+			return response.json();
+		};
+		writeSettings({ notifications: { times: ["08:30"] } });
+		assert.deepEqual((await fetchPlan()).schedule, []);
+		setGoal({ minutesPerDay: 5, onboarded: true }, 0);
+		const visible = await fetchPlan();
+		assert.deepEqual(
+			visible.schedule.map((item: { time: string }) => item.time),
+			["08:30"],
+		);
+		assert.equal(visible.schedule[0].languageId, "slovak");
+		const hidden = await fetchPlan("&hidden=slovak");
+		assert.deepEqual(hidden.languages, []);
+		assert.deepEqual(hidden.schedule, []);
+		assert.equal(hidden.dailyGoal, 0);
+		assert.equal(hidden.todayMinutes, 0);
+		assert.equal(hidden.trends.totalSessions, 0);
+		assert.doesNotMatch(JSON.stringify(hidden), /slovak|slovenčina/i);
+		let changed = false;
+		const off = subscribe((event) => {
+			if (event.type === "reminders-changed") changed = true;
+		});
+		try {
+			recordActiveTime("review", 300_000, 0);
+		} finally {
+			off();
+		}
+		assert.ok(changed);
+		assert.deepEqual((await fetchPlan()).schedule, []);
+	} finally {
+		restore();
+		rmSync(root, { recursive: true, force: true });
+	}
 });

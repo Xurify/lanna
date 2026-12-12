@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CapLabel } from "@/components/ui/cap-label";
 import { cn } from "@/lib/utils";
 
 // A native select's popup is drawn by the browser and cannot be styled.
@@ -37,6 +38,7 @@ export function ChoiceMenu({
 			if (e.key === "Escape") {
 				e.stopPropagation();
 				setOpen(false);
+				root.current?.querySelector("button")?.focus();
 			}
 		};
 		document.addEventListener("pointerdown", away);
@@ -65,7 +67,9 @@ export function ChoiceMenu({
 							: "h-10 w-full justify-between bg-card px-3 text-sm font-medium text-foreground ring-1 ring-line-2 hover:bg-well pointer-coarse:min-h-11",
 				)}
 			>
-				<span className="truncate">{current?.label}</span>
+				<span className="truncate">
+					<CapLabel className="block">{current?.label}</CapLabel>
+				</span>
 				<ChevronDownIcon
 					className={cn("size-4 shrink-0 text-ink-3 transition-transform duration-150 ease-out", open && "rotate-180")}
 					strokeWidth={1.6}
@@ -87,13 +91,14 @@ export function ChoiceMenu({
 								onClick={() => {
 									onChange(o.value);
 									setOpen(false);
+									root.current?.querySelector("button")?.focus();
 								}}
 								className={cn(
-									"flex w-full items-center justify-between gap-3 whitespace-nowrap rounded-md px-3 py-2 text-left font-ui text-sm hover:bg-well",
+									"flex w-full items-center justify-between gap-3 whitespace-nowrap rounded-md px-3 py-2 text-left font-ui text-sm hover:bg-well pointer-coarse:min-h-11",
 									o.value === value ? "font-semibold text-teal-2" : "text-ink-2",
 								)}
 							>
-								{o.label}
+								<CapLabel>{o.label}</CapLabel>
 								{o.value === value && <CheckIcon className="size-4" strokeWidth={2} />}
 							</button>
 						</li>

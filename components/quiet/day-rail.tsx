@@ -13,8 +13,8 @@ import type {
 	ExamSummary,
 	MixupSummary,
 	PlanTask,
+	PracticeDay,
 	Projection,
-	ReturnRampView,
 	StampState,
 	StrandBalance,
 	TrailLog,
@@ -53,7 +53,7 @@ export interface Summary {
 	review: { due: number; newLeft: number; total: number; available: boolean };
 	curriculum: CurriculumState;
 	plan: Plan;
-	returnRamp?: ReturnRampView | null;
+	sessionMinutes?: number;
 	recallToday?: import("@/src/core").TargetLadderWarmupWord[];
 	recallTomorrow?: number;
 	afterPlan?: AfterPlan;
@@ -61,6 +61,7 @@ export interface Summary {
 	projection: Projection;
 	balance?: StrandBalance;
 	trajectory?: TrajectoryInput;
+	practice?: PracticeDay[];
 	weakSpots?: WeakSpotSummary[];
 	mixups?: MixupSummary[];
 	exams?: Record<string, ExamSummary>;
@@ -126,37 +127,40 @@ export function useDaySummary(initial: Summary | null = null) {
 	}, [initial]);
 	return { s, failed, load };
 }
-export function todayDate(): string {
-	return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+export function todayDate(format: "short" | "long" = "long"): string {
+	return new Date().toLocaleDateString("en-US", { weekday: format, month: format, day: "numeric" });
 }
 
-export function DayRail({ s }: { s: Summary | null }) {
+export function DayRail({ s, overview }: { s: Summary | null; overview?: React.ReactNode }) {
 	const settings = useSettingsDialog();
 	const lang = useActiveLanguage();
 	const date = todayDate();
 	return (
-		<div className="hidden min-h-0 @6xl:block">
+		<div className={overview ? "hidden min-h-0 @min-[60rem]:block" : "hidden min-h-0 @6xl:block"}>
 			<aside className="q-rail h-full" aria-label="Your progress">
 				<div className="q-rail-in overflow-y-auto">
-					<div className="q-brand">
-						<span className="q-mark">
-							<QPie frac={0.7} size={14} className="mk" />
-						</span>
-						<b>Lanna</b>
-						<small>{lang?.english}</small>
-						<button type="button" className="gear" aria-label="Settings" onClick={() => settings.open()}>
-							<QIcon name="gear" className="size-4" />
-						</button>
-					</div>
+					{overview ?? (
+						<>
+							<div className="q-brand">
+								<span className="q-mark">
+									<QPie frac={0.7} size={14} className="mk" />
+								</span>
+								<b>Lanna</b>
+								<small>{lang?.english}</small>
+								<button type="button" className="gear" aria-label="Settings" onClick={() => settings.open()}>
+									<QIcon name="gear" className="size-4" />
+								</button>
+							</div>
 
-					<div className="q-r-today">
-						<h2>Progress</h2>
-						<p className="first-letter:uppercase" lang={lang?.code}>
-							{date}
-						</p>
-					</div>
-
-					<div className="mt-3">
+							<div className="q-r-today">
+								<h2>Progress</h2>
+								<p className="first-letter:uppercase" lang={lang?.code}>
+									{date}
+								</p>
+							</div>
+						</>
+					)}
+					<div className={overview ? "" : "mt-3"}>
 						{s ? (
 							<ProgressPanel data={chartData(s)} />
 						) : (
@@ -169,15 +173,6 @@ export function DayRail({ s }: { s: Summary | null }) {
 							<QIcon name="flag" />
 							<p data-testid="goal-plan">{goalLine(s)}</p>
 						</div>
-					)}
-					{s?.returnRamp && (
-						<p className="mt-3 text-[12.5px] leading-snug text-ink-3" data-testid="rail-return-ramp">
-							{s.returnRamp.adjustment === "held"
-								? "You chose to repeat this step next time."
-								: s.returnRamp.todayDone
-									? "Today’s step is done."
-									: `Step ${s.returnRamp.day} of ${s.returnRamp.totalDays} · Aim for ${s.returnRamp.todayMinutes} min today.`}
-						</p>
 					)}
 				</div>
 			</aside>

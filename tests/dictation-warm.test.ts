@@ -1,13 +1,3 @@
-/**
- * Unit tests — the dictation warm-token cache (mitigation D, owner
- * 2026-09-27: components/dictation.tsx createWarmMinter).
- *
- * The click path takes the cached promise instead of a remote mint, so
- * the cache's behavior IS the felt start latency: one mint per warm
- * window, honest re-mint on failure, TTL so a stale token is never
- * served, and refresh() warming the next run in the background.
- */
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createWarmMinter, deepgramUrl } from "../components/dictation.tsx";
@@ -80,13 +70,25 @@ describe("warm-token cache (mitigation D, owner 2026-09-27)", () => {
 			60_000,
 		);
 		assert.equal(await m.mint(), "t1");
-		m.refresh(); // the run-end background warm
+		m.refresh(true);
 		assert.equal(mints, 2);
 		assert.equal(await m.mint(), "t2"); // served from the refresh cache
 		assert.equal(mints, 2); // no third mint
 	});
 
-	it("refresh() swallows failure — a keyless page just doesn't warm", async () => {
+	it("does not request tokens without a provider and clears a previously valid token", async () => {
+		let mints = 0;
+		const m = createWarmMinter(async () => String(++mints));
+		m.refresh(false);
+		assert.equal(mints, 0);
+		m.refresh(true);
+		assert.equal(await m.mint(), "1");
+		m.refresh(false);
+		assert.equal(mints, 1);
+		assert.equal(await m.mint(), "2");
+	});
+
+	it("swallows background mint failures", async () => {
 		let mints = 0;
 		const m = createWarmMinter(
 			async () => {
@@ -96,7 +98,7 @@ describe("warm-token cache (mitigation D, owner 2026-09-27)", () => {
 			() => 1000,
 			60_000,
 		);
-		m.refresh(); // must not reject (unhandled rejection would be a bug)
+		m.refresh(true);
 		await new Promise((r) => setTimeout(r, 0)); // let the background mint settle
 		assert.equal(mints, 1);
 	});

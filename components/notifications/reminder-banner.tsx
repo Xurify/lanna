@@ -1,48 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { BellIcon, SparklesIcon, XIcon, ArrowRightIcon } from "lucide-react";
-import type { ScheduledNudge } from "@/src/core";
+import { nudgeTarget, type ScheduledNudge } from "@/src/core";
 import { CountryFlag } from "@/components/ui/country-flag";
-import { subscribeToBannerAlerts } from "./notification-dispatcher.ts";
 import { openNudge } from "./notification-store.ts";
 
 export function ReminderBanner({
-	initialNudge = null,
+	initialNudge: activeNudge,
 	onDismiss,
 }: {
-	initialNudge?: ScheduledNudge | null;
-	onDismiss?: () => void;
+	initialNudge: ScheduledNudge;
+	onDismiss: () => void;
 }) {
-	const [activeNudge, setActiveNudge] = useState<ScheduledNudge | null>(initialNudge);
-
 	useEffect(() => {
-		if (initialNudge) setActiveNudge(initialNudge);
-	}, [initialNudge]);
-
-	useEffect(() => {
-		const unsubscribe = subscribeToBannerAlerts((nudge) => {
-			setActiveNudge(nudge);
-		});
-		return unsubscribe;
-	}, []);
-
-	useEffect(() => {
-		if (!activeNudge) return;
-		const timer = setTimeout(() => {
-			setActiveNudge(null);
-			onDismiss?.();
-		}, 10000);
+		const timer = setTimeout(onDismiss, 10000);
 		return () => clearTimeout(timer);
 	}, [activeNudge, onDismiss]);
-
-	if (!activeNudge) return null;
 
 	const isSmart = activeNudge.source === "smart_trend";
 	const isUrgent = activeNudge.urgent;
 
 	const handleAction = () => {
-		setActiveNudge(null);
+		onDismiss();
 		openNudge(activeNudge);
 	};
 
@@ -70,7 +50,7 @@ export function ReminderBanner({
 					</div>
 					<button
 						type="button"
-						onClick={() => setActiveNudge(null)}
+						onClick={onDismiss}
 						className="rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
 						aria-label="Dismiss notification"
 					>
@@ -78,7 +58,7 @@ export function ReminderBanner({
 					</button>
 				</div>
 				<p className="mt-1 text-xs text-muted-foreground leading-relaxed">{activeNudge.message}</p>
-				{activeNudge.taskTitle && (
+				{activeNudge.taskTitle && nudgeTarget(activeNudge) && (
 					<div className="mt-2.5">
 						<button
 							type="button"

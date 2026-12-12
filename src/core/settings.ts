@@ -358,8 +358,8 @@ function sanitizeNotifications(raw: Record<string, unknown>): NotificationSettin
 			typeof raw.systemNotification === "boolean"
 				? raw.systemNotification
 				: DEFAULT_NOTIFICATION_SETTINGS.systemNotification,
-		smartAutoNudge:
-			typeof raw.smartAutoNudge === "boolean" ? raw.smartAutoNudge : DEFAULT_NOTIFICATION_SETTINGS.smartAutoNudge,
+		smartAutoNudge: raw.smartAutoNudge === true && raw.extraTimesOptIn === true,
+		extraTimesOptIn: raw.extraTimesOptIn === true,
 		autoScheduleTasks:
 			typeof raw.autoScheduleTasks === "boolean"
 				? raw.autoScheduleTasks

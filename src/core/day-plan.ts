@@ -1,5 +1,4 @@
 import type { PlanTask } from "./curriculum.ts";
-import type { ReturnRampView } from "./return-ramp.ts";
 
 export interface DayLanguage {
 	id: string;
@@ -10,7 +9,7 @@ export interface DayLanguage {
 	practiced: number;
 	setUp: boolean;
 	tasks: PlanTask[];
-	ramp?: ReturnRampView | null;
+	goalMinutes?: number;
 }
 
 export interface LanguageDay {
@@ -19,7 +18,7 @@ export interface LanguageDay {
 	languages: DayLanguage[];
 }
 
-const MIN_LANGUAGE_MINUTES = 5;
+export const MIN_LANGUAGE_MINUTES = 5;
 
 export function sharesFromMinutes(languages: ReadonlyArray<{ id: string; minutes: number }>): Record<string, number> {
 	const total = languages.reduce((n, l) => n + l.minutes, 0);
@@ -36,12 +35,34 @@ export function sharesFromMinutes(languages: ReadonlyArray<{ id: string; minutes
 }
 
 export function minutesFromShares(total: number, shares: Record<string, number>): Record<string, number> {
-	const ids = Object.keys(shares);
-	const sum = ids.reduce((n, id) => n + (shares[id] ?? 0), 0);
-	return Object.fromEntries(
-		ids.map((id) => [
+	const entries = Object.entries(shares);
+	if (!entries.length) return {};
+	if (!Number.isSafeInteger(total) || total < MIN_LANGUAGE_MINUTES * entries.length)
+		throw new RangeError("Allow at least five minutes per language.");
+	const minutes: Record<string, number> = {};
+	let available = total;
+	let pool = entries.map(([id, share]) => ({ id, weight: Number.isFinite(share) ? Math.max(0, share) : 0 }));
+	while (pool.length) {
+		const sum = pool.reduce((n, x) => n + x.weight, 0);
+		const targets = pool.map(({ id, weight }) => ({
 			id,
-			Math.max(MIN_LANGUAGE_MINUTES, Math.round(sum > 0 ? (total * (shares[id] ?? 0)) / sum : total / ids.length)),
-		]),
-	);
+			exact: sum > 0 ? (available * weight) / sum : available / pool.length,
+		}));
+		const small = targets.filter((t) => t.exact < MIN_LANGUAGE_MINUTES);
+		if (small.length) {
+			for (const t of small) {
+				minutes[t.id] = MIN_LANGUAGE_MINUTES;
+				available -= MIN_LANGUAGE_MINUTES;
+			}
+			pool = pool.filter((t) => !small.some((x) => x.id === t.id));
+			continue;
+		}
+		for (const { id, exact } of targets) {
+			minutes[id] = Math.floor(exact);
+			available -= Math.floor(exact);
+		}
+		for (const { id } of targets.sort((x, y) => (y.exact % 1) - (x.exact % 1)).slice(0, available)) minutes[id]!++;
+		break;
+	}
+	return minutes;
 }

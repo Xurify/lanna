@@ -71,7 +71,7 @@ async function makeNext(opts: CatchOptions): Promise<CatchNext> {
 		maxTurns: 1,
 	});
 	const draft = parseCatchDraft(text);
-	if (!draft) return { view: null, reason: "The model did not answer in the shape asked for. Try again." };
+	if (!draft) return { view: null, retryable: true, reason: "The generated text could not be read." };
 	const built = buildCatchItem({
 		id: randomUUID(),
 		now: opts.now ?? new Date(),
@@ -81,7 +81,7 @@ async function makeNext(opts: CatchOptions): Promise<CatchNext> {
 		lexicon,
 		pairs,
 	});
-	if ("reason" in built) return { view: null, reason: `The item was not kept (${built.reason}). Try again.` };
+	if ("reason" in built) return { view: null, retryable: true, reason: `The item was not kept (${built.reason}).` };
 	catchStore.add(built.item);
 	return { view: viewOf(built.item) };
 }

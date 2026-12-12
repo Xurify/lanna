@@ -16,7 +16,8 @@ import {
 	type ReadingDraft,
 } from "@/components/reading/add-reading-dialog";
 import { genreInfo, gradeAnswers, readXp, type ReadingState, type StoryRecord, type WritingProgress } from "@/src/core";
-import { keepSession, onSessionSaved, RefusedError, sendSession, type PendingSession } from "@/components/session-save";
+import { keepSession } from "@/components/session-save";
+import { useSessionSave } from "@/components/use-session-save";
 import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
 import { type Outcome, COLUMN, Frame, TopBar } from "./reader-shared";
 import { Text } from "./reader-text";
@@ -45,12 +46,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 	const openedFromShelfRef = useRef(false);
 	const [tapped, setTapped] = useState<string[]>([]);
 	const [answers, setAnswers] = useState<number[]>([]);
-	const [outcome, setOutcome] = useState<Outcome | null>(null);
 	const [practiceMs, setPracticeMs] = useState<number | null>(null);
-	const [saving, setSaving] = useState(false);
-	const [saveFailed, setSaveFailed] = useState(false);
-	const [saveRefused, setSaveRefused] = useState(false);
-	const lastSave = useRef<PendingSession | null>(null);
 	const startedAt = useRef(Date.now());
 	const activeTime = useActiveTime("read", "passive", {
 		active: stage === "reading" || stage === "questions",
@@ -67,6 +63,8 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 		} catch {}
 	}, []);
 	useEffect(() => () => loadControllerRef.current?.abort(), []);
+
+	const { outcome, save, retrySave, resetSave, saving, saveFailed, saveRefused } = useSessionSave<Outcome>(load);
 
 	const goToShelf = useCallback(() => {
 		openedFromShelfRef.current = false;
@@ -104,7 +102,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 				setStory(body);
 				setTapped([]);
 				setAnswers([]);
-				setOutcome(null);
+				resetSave();
 				startedAt.current = Date.now();
 				activeTime.restart();
 				setStage("reading");
@@ -118,7 +116,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 				setStage("error");
 			}
 		},
-		[load, activeTime],
+		[load, activeTime, resetSave],
 	);
 
 	const next = useCallback(() => requestStory("next"), [requestStory]);
@@ -155,7 +153,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 				setStory(loadedStory);
 				setTapped([]);
 				setAnswers([]);
-				setOutcome(null);
+				resetSave();
 				startedAt.current = Date.now();
 				activeTime.restart();
 				setStage("reading");
@@ -174,7 +172,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 		setStory(opened);
 		setTapped([]);
 		setAnswers([]);
-		setOutcome(null);
+		resetSave();
 		startedAt.current = Date.now();
 		activeTime.restart();
 		setStage("reading");
@@ -288,70 +286,30 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 		else void requestStory(last.action, last.topic);
 	};
 
-	const finish = useCallback(
-		async (all: number[]) => {
-			if (!story || saving) return;
-			setSaving(true);
-			setSaveFailed(false);
-			setSaveRefused(false);
-			setStage("end");
-			sfx.done();
-			const activeMs = activeTime.finish();
-			setPracticeMs(activeMs);
-			try {
-				lastSave.current = keepSession(lang?.code ?? "sk", "/api/read", {
-					action: "finish",
-					storyId: story.id,
-					answers: all,
-					tapped,
-					ms: Date.now() - startedAt.current,
-					activeMs,
-					tz: new Date().getTimezoneOffset(),
-				});
-				setOutcome(await sendSession<Outcome>(lastSave.current));
-				void load();
-			} catch (err) {
-				setSaveFailed(true);
-				setSaveRefused(err instanceof RefusedError);
-				const g = gradeAnswers(story.questions, all);
-				setOutcome({
-					xp: readXp(story.sentences.length, g.correct, false),
-					...g,
-					queued: [],
-					reread: false,
-				});
-			} finally {
-				setSaving(false);
-			}
-		},
-		[story, saving, tapped, load, activeTime, lang],
-	);
-
-	const retrySave = async () => {
-		if (!lastSave.current || saving) return;
-		setSaving(true);
-		try {
-			setOutcome(await sendSession<Outcome>(lastSave.current));
-			setSaveFailed(false);
-			setSaveRefused(false);
-			void load();
-		} catch (err) {
-			setSaveFailed(true);
-			setSaveRefused(err instanceof RefusedError);
-		} finally {
-			setSaving(false);
-		}
-	};
-
-	useEffect(() => {
-		const session = lastSave.current;
-		if (!saveFailed || saveRefused || !session) return;
-		return onSessionSaved(session.id, (saved) => {
-			setOutcome(saved as Outcome);
-			setSaveFailed(false);
-			void load();
+	const finish = (all: number[]) => {
+		if (!story || saving) return;
+		setStage("end");
+		sfx.done();
+		const activeMs = activeTime.finish();
+		setPracticeMs(activeMs);
+		const session = keepSession(lang?.code ?? "sk", "/api/read", {
+			action: "finish",
+			storyId: story.id,
+			answers: all,
+			tapped,
+			ms: Date.now() - startedAt.current,
+			activeMs,
+			tz: new Date().getTimezoneOffset(),
 		});
-	}, [saveFailed, saveRefused, load]);
+		const graded = gradeAnswers(story.questions, all);
+		const reread = !!state?.library.some((s) => s.id === story.id && s.reads > 0);
+		save(session, {
+			...graded,
+			xp: readXp(story.sentences.length, graded.correct, reread),
+			queued: [],
+			reread,
+		});
+	};
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
@@ -463,7 +421,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 					onAnswer={(i) => {
 						const all = [...answers, i];
 						setAnswers(all);
-						if (all.length >= story.questions.length) void finish(all);
+						if (all.length >= story.questions.length) finish(all);
 					}}
 				/>
 			</Frame>
@@ -482,7 +440,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 					saving={saving}
 					failed={saveFailed}
 					refused={saveRefused}
-					onRetrySave={() => void retrySave()}
+					onRetrySave={retrySave}
 					onAgain={() => open(story.id)}
 					onNext={() => void next()}
 					onOpenPart={openPart}
@@ -501,7 +459,7 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 				story={story}
 				tapped={tapped}
 				onTap={onTap}
-				onDone={() => (story.questions.length ? setStage("questions") : void finish([]))}
+				onDone={() => (story.questions.length ? setStage("questions") : finish([]))}
 				onLibrary={() => {
 					if (new URLSearchParams(window.location.search).has("id")) router.push("/read");
 					else goToShelf();

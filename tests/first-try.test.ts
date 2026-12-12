@@ -42,7 +42,8 @@ test("a tally steps by verdict; a wrong one without a slip counts as other", () 
 	t = addFirstTry(t, "wrong", "base");
 	t = addFirstTry(t, "wrong");
 	assert.deepEqual(t, { reps: 4, right: 2, accents: 1, slips: { base: 1, other: 1 } });
-	assert.equal(firstTryAccuracy(t), 0.5);
+	assert.equal(firstTryAccuracy(t), 0.25);
+	assert.equal(firstTryAccuracy(addFirstTry(emptyTally(), "accents")), 0);
 });
 
 test("a spoken slip counts apart: no reps beside it, so no accuracy", () => {

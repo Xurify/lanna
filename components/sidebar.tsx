@@ -305,7 +305,7 @@ export function SidebarToggle() {
 	return (
 		<span
 			className={cn(
-				"sidebar-motion lanna-no-drag relative flex h-9 shrink-0 overflow-hidden pointer-coarse:overflow-visible duration-200",
+				"sidebar-motion lanna-no-drag relative flex h-9 shrink-0 items-center justify-center overflow-hidden pointer-coarse:overflow-visible duration-200",
 				"w-0 -mr-3",
 				drawer
 					? "max-md:w-0 max-md:-mr-3 touch-narrow:w-0 touch-narrow:-mr-3"

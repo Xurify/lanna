@@ -3,19 +3,12 @@
 
 import type { ScheduledNudge, NotificationSoundPreset } from "@/src/core";
 import { playReminderSound } from "./reminder-sound.ts";
-import { openNudge, recordNotification } from "./notification-store.ts";
-
-type BannerAlertHandler = (nudge: ScheduledNudge) => void;
-
-const bannerHandlers = new Set<BannerAlertHandler>();
-
-export function subscribeToBannerAlerts(handler: BannerAlertHandler): () => void {
-	bannerHandlers.add(handler);
-	return () => bannerHandlers.delete(handler);
-}
+import { isVisibleReminder, openNudge, readNotificationLog, recordNotification } from "./notification-store.ts";
+import { readHiddenLanguages } from "@/components/hidden-languages";
 
 interface DesktopNotifications {
-	notify: (payload: { id: string; title: string; body: string }) => Promise<boolean>;
+	notify: (payload: { id: string; title: string; body: string; languageId?: string }) => Promise<boolean>;
+	dismissHidden?: (hidden: readonly string[]) => Promise<void>;
 	onOpen?: (cb: (id: string) => void) => () => void;
 }
 
@@ -47,11 +40,29 @@ export async function requestDesktopNotificationPermission(): Promise<Notificati
 const pendingDesktopNudges = new Map<string, ScheduledNudge>();
 let desktopClicksBound = false;
 
-function bindDesktopClicks(desktop: DesktopNotifications): void {
-	if (desktopClicksBound || !desktop.onOpen) return;
+const browserAlerts = new Map<Notification, ScheduledNudge>();
+
+export function dismissHiddenAlerts(): void {
+	for (const [notification, nudge] of browserAlerts) {
+		if (!isVisibleReminder(nudge)) {
+			notification.close();
+			browserAlerts.delete(notification);
+		}
+	}
+	for (const [id, nudge] of pendingDesktopNudges) {
+		if (!isVisibleReminder(nudge)) pendingDesktopNudges.delete(id);
+	}
+	void desktopNotifications()
+		?.dismissHidden?.(readHiddenLanguages())
+		.catch(() => {});
+}
+
+export function bindDesktopClicks(): void {
+	const desktop = desktopNotifications();
+	if (!desktop || desktopClicksBound || !desktop.onOpen) return;
 	desktopClicksBound = true;
 	desktop.onOpen((id) => {
-		const nudge = pendingDesktopNudges.get(id);
+		const nudge = pendingDesktopNudges.get(id) ?? readNotificationLog().find((entry) => entry.nudge.id === id)?.nudge;
 		if (!nudge) return;
 		pendingDesktopNudges.delete(id);
 		openNudge(nudge);
@@ -69,21 +80,12 @@ interface DispatchAlertOptions {
 export async function dispatchReminderAlert(options: DispatchAlertOptions): Promise<void> {
 	const { nudge, soundPreset = "chime", systemNotification = true, inAppBanner = true, onActionClick } = options;
 
+	if (!isVisibleReminder(nudge)) return;
 	recordNotification(nudge);
 
-	try {
-		await playReminderSound(soundPreset);
-	} catch {}
-
-	if (inAppBanner) {
-		if (typeof window !== "undefined") {
-			window.dispatchEvent(new CustomEvent("lanna:reminder-banner", { detail: nudge }));
-		}
-		for (const handler of bannerHandlers) {
-			try {
-				handler(nudge);
-			} catch {}
-		}
+	void playReminderSound(soundPreset).catch(() => {});
+	if (inAppBanner && typeof window !== "undefined") {
+		window.dispatchEvent(new CustomEvent("lanna:reminder-banner", { detail: nudge }));
 	}
 
 	if (!systemNotification) return;
@@ -91,8 +93,13 @@ export async function dispatchReminderAlert(options: DispatchAlertOptions): Prom
 	const desktop = desktopNotifications();
 	if (desktop) {
 		pendingDesktopNudges.set(nudge.id, nudge);
-		bindDesktopClicks(desktop);
-		await desktop.notify({ id: nudge.id, title: nudge.title, body: nudge.message });
+		bindDesktopClicks();
+		await desktop.notify({
+			id: nudge.id,
+			title: nudge.title,
+			body: nudge.message,
+			...(nudge.languageId && { languageId: nudge.languageId }),
+		});
 		return;
 	}
 
@@ -104,7 +111,10 @@ export async function dispatchReminderAlert(options: DispatchAlertOptions): Prom
 				tag: nudge.id,
 				silent: true,
 			});
+			browserAlerts.set(notification, nudge);
+			notification.onclose = () => browserAlerts.delete(notification);
 			notification.onclick = () => {
+				if (!isVisibleReminder(nudge)) return;
 				window.focus();
 				notification.close();
 				if (onActionClick) onActionClick();

@@ -22,7 +22,7 @@ function estimate(title: string, overrides: Partial<MilestoneEstimate> = {}): Mi
 test("stageSentence reflects binding constraint, estimated speed, and empty/reached states", () => {
 	const speedBound = stageSentence([estimate("A casual vlog")]);
 	assert.equal(speedBound.binding, "speed");
-	assert.deepEqual(speedBound.words, { have: 900, need: 1800, estimated: false });
+	assert.deepEqual(speedBound.words, { have: 900, need: 1800, estimated: true });
 	assert.deepEqual(speedBound.speed, { have: 40, need: 100, estimated: false });
 
 	const estimatedSpeed = stageSentence([

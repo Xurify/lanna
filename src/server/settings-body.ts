@@ -325,7 +325,8 @@ export function parseNotificationSettingsBody(body: unknown): SettingsBodyResult
 		soundPreset: "chime",
 		inAppBanner: typeof raw.inAppBanner === "boolean" ? raw.inAppBanner : true,
 		systemNotification: typeof raw.systemNotification === "boolean" ? raw.systemNotification : true,
-		smartAutoNudge: typeof raw.smartAutoNudge === "boolean" ? raw.smartAutoNudge : true,
+		smartAutoNudge: raw.smartAutoNudge === true,
+		extraTimesOptIn: raw.smartAutoNudge === true,
 		autoScheduleTasks: typeof raw.autoScheduleTasks === "boolean" ? raw.autoScheduleTasks : true,
 		aiAssisted: typeof raw.aiAssisted === "boolean" ? raw.aiAssisted : false,
 	};
@@ -339,8 +340,6 @@ export function parseNotificationSettingsBody(body: unknown): SettingsBodyResult
 			}
 			settings.times.push(normalizeTimeString(t));
 		}
-	} else {
-		settings.times = ["09:00", "18:30"];
 	}
 	if (raw.soundPreset !== undefined) {
 		if (

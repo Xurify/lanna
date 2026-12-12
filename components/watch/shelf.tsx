@@ -101,6 +101,10 @@ export function Shelf({
 	const picks = discover.state?.picks ?? [];
 
 	const upNextVideo = library.find((v) => v.watches === 0) ?? null;
+	const easier =
+		upNextVideo && coverageKind(upNextVideo) !== "none" && coverageBand(upNextVideo.coverage).band === "too-hard"
+			? library.find((v) => coverageKind(v) !== "none" && atLevel(v))
+			: undefined;
 	const upNextPick = upNextVideo ? null : (picks.find(atLevel) ?? null);
 	const shownPicks = picks.length - (upNextPick ? 1 : 0);
 
@@ -189,7 +193,15 @@ export function Shelf({
 						</ul>
 					)}
 
-					{upNextVideo && <UpNext video={upNextVideo} lang={upNextVideo.lang} onOpen={() => onOpen(upNextVideo.id)} />}
+					{upNextVideo && (
+						<UpNext
+							video={upNextVideo}
+							lang={upNextVideo.lang}
+							canPrepare={canPrepare}
+							onOpen={() => onOpen(upNextVideo.id)}
+							onEasier={easier ? () => onOpen(easier.id) : undefined}
+						/>
+					)}
 					{upNextPick && (
 						<UpNext
 							pick={upNextPick}
@@ -391,7 +403,7 @@ function LinkField({
 }
 
 type UpNextProps = { lang?: string } & (
-	| { video: VideoLibraryEntry; onOpen: () => void; pick?: never }
+	| { video: VideoLibraryEntry; onOpen: () => void; canPrepare: boolean; onEasier?: () => void; pick?: never }
 	| { pick: PickedVideo; name: string; canPrepare: boolean; onPrepare: () => void; onCut: () => void; video?: never }
 );
 
@@ -405,6 +417,9 @@ function UpNext(props: UpNextProps) {
 	const coverage = v ? (coverageKind(v) === "none" ? undefined : v.coverage) : p!.coverage;
 	const about = !!v && coverageKind(v) === "estimated";
 	const band = coverage !== undefined ? coverageBand(coverage) : null;
+	const tooHard = band?.band === "too-hard";
+	const prepareFirst = tooHard && v && (props.canPrepare || v.preTeach.length > 0);
+	const offerAlternative = tooHard && v && (!!props.onEasier || !prepareFirst);
 	return (
 		<section
 			className="q-card mt-6 flex flex-col overflow-hidden @2xl:flex-row"
@@ -440,7 +455,7 @@ function UpNext(props: UpNextProps) {
 			</div>
 			<div className="flex min-w-0 flex-1 flex-col justify-center gap-3 p-5">
 				<p className="font-ui text-[13px] font-[600] text-teal-2">
-					{v ? (v.watches === 0 ? "Ready to watch" : "Up next") : "Best pick for you"}
+					{tooHard ? "Too hard for now" : v ? "Ready to watch" : "Best pick for you"}
 				</p>
 				<h2
 					className="line-clamp-2 font-ui text-[22px] font-[600] leading-snug tracking-[-0.015em] text-foreground"
@@ -478,15 +493,36 @@ function UpNext(props: UpNextProps) {
 				</p>
 				{band && <p className="max-w-xl font-prose text-[13px] leading-snug text-ink-3">{band.line}</p>}
 				<div className="mt-1 flex flex-wrap items-center gap-2">
+					{offerAlternative &&
+						(props.onEasier ? (
+							<button type="button" onClick={props.onEasier} className={cn(PRIMARY, "h-11 rounded-xl px-5")}>
+								Try an easier clip
+							</button>
+						) : (
+							<Link href="/listen" className={cn(PRIMARY, "h-11 rounded-xl px-5")}>
+								Try easier listening
+							</Link>
+						))}
 					{v ? (
 						<button
 							type="button"
 							onClick={props.onOpen}
-							className={cn(PRIMARY, "h-11 rounded-xl px-6")}
+							className={cn(offerAlternative ? "q-btn sec" : PRIMARY, "h-11 rounded-xl px-6")}
 							data-testid="watch-up-next-start"
 						>
-							<PlayIcon className="size-4 translate-x-[0.5px] fill-current" />
-							<CapLabel>{isSpotifyId(v.id) ? "Start playing" : "Start watching"}</CapLabel>
+							{prepareFirst ? (
+								<>
+									<BookOpenIcon className="size-4" aria-hidden />
+									<CapLabel>{props.canPrepare ? "Get ready for this clip" : "Review key words"}</CapLabel>
+								</>
+							) : (
+								<>
+									<PlayIcon className="size-4 translate-x-[0.5px] fill-current" />
+									<CapLabel>
+										{tooHard ? "Open clip anyway" : isSpotifyId(v.id) ? "Start playing" : "Start watching"}
+									</CapLabel>
+								</>
+							)}
 						</button>
 					) : (
 						<>

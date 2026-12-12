@@ -46,6 +46,7 @@ export function onSessionSaved(id: string, listener: (outcome: unknown) => void)
 	listeners.set(id, set);
 	return () => {
 		set.delete(listener);
+		if (set.size === 0) listeners.delete(id);
 	};
 }
 

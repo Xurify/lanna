@@ -195,10 +195,10 @@ test("the profile block says what the tutor must not ask, and is null on a fresh
 test("measuredWeak: first tries once there are six, lesson answers labeled as the fallback, else nothing", () => {
 	const unit = { title: "Genitive", reps: 20, accuracy: 0.9 };
 	const m = measuredWeak(unit, { reps: 6, right: 2, accents: 1, slips: { base: 3, "same-word": 1 } })!;
-	assert.equal(m.accuracy, 2 / 6);
+	assert.equal(m.accuracy, 1 / 6);
 	assert.equal(
 		m.text,
-		"Genitive 33% on first tries (2 of 6 right; wrong: dictionary form, no ending (3) · wrong ending (1))",
+		"Genitive 17% on first tries (1 of 6 right, 1 missed only accents; wrong: dictionary form, no ending (3) · wrong ending (1))",
 	);
 	assert.deepEqual(
 		measuredWeak(unit, { reps: 3, right: 3, accents: 0, slips: {} }),
@@ -307,9 +307,7 @@ test("the server round trip: the wizard's PUT and the drill's POST land in progr
 	assert.ok(rec.units["present"]?.placed);
 	assert.equal(rec.units["present"]?.lessons, 0);
 	assert.equal(rec.xp, progressStore.read().xp, "no XP for a measurement");
-	const { dismissReturnRamp } = await import("../src/server/lesson.ts");
-	const unRamped = dismissReturnRamp(0, placementNow);
-	assert.ok(unRamped.plan.tasks.some((t) => t.id === "speak"));
+	assert.ok(r.summary.plan.tasks.some((t) => t.id === "speak"));
 	const again = recordPlacement(
 		{
 			outcome: placementOutcome(tierReps("a2", 8), { from: 2 }),

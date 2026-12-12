@@ -43,7 +43,22 @@ export function parseNotificationLog(raw: string | null): LoggedNotification[] {
 }
 
 export function nudgeTarget(nudge: Pick<ScheduledNudge, "href" | "taskKind">): string | null {
-	if (nudge.href) return nudge.href;
-	if (!nudge.taskKind) return null;
-	return nudge.taskKind === "listen" ? "/listen" : `/#task-${encodeURIComponent(nudge.taskKind)}`;
+	if (nudge.href) {
+		if (typeof nudge.href !== "string" || !/^\/(?!\/)/.test(nudge.href) || /[\\\p{Cc}]/u.test(nudge.href)) return null;
+		return nudge.href;
+	}
+	if (typeof nudge.taskKind !== "string" || !nudge.taskKind) return null;
+	const links = new Map([
+		["listen", "/listen"],
+		["review", "/review"],
+		["lesson", "/lesson"],
+		["read", "/read"],
+		["speak", "/speak"],
+		["watch", "/watch"],
+		["words", "/words"],
+		["fluency", "/speed"],
+		["strengthen", "/mistakes"],
+		["blitz", "/lesson?mode=blitz"],
+	]);
+	return links.get(nudge.taskKind) ?? null;
 }

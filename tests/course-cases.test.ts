@@ -224,8 +224,8 @@ describe("the case table of a course", () => {
 
 	test("rows are the course's cases; a cell opens the lesson that drills only it before a lesson that mixes it, and counts the first tries of both", () => {
 		const rows = caseTable(course, {
-			in: { first: { reps: 4, right: 3, accents: 0, slips: {} } },
-			inner: { byForm: { "inessive singular": { reps: 2, right: 1, accents: 0, slips: {} } } },
+			in: { first: { reps: 4, right: 3, accents: 1, slips: {} } },
+			inner: { byForm: { "inessive singular": { reps: 2, right: 1, accents: 1, slips: {} } } },
 		});
 		assert.deepEqual(
 			rows.map((r) => r.tag),
@@ -239,7 +239,9 @@ describe("the case table of a course", () => {
 		const [inSg, inPl] = rows[1]!.cells;
 		assert.equal(inSg!.unit, "in");
 		assert.equal(inSg!.reps, 6);
-		assert.equal(inSg!.right, 4);
+		assert.equal(inSg!.right, 2);
+		assert.equal(inSg!.accents, 2);
+		assert.equal(inSg!.accuracy, 2 / 6);
 		assert.equal(inPl!.unit, null);
 		assert.equal(inPl!.tutor?.title, "Places");
 	});
