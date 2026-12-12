@@ -13,6 +13,7 @@ import type {
 	ExamSummary,
 	MixupSummary,
 	PlanTask,
+	PracticeDay,
 	Projection,
 	ReturnRampView,
 	StampState,
@@ -59,6 +60,7 @@ export interface Summary {
 	projection: Projection;
 	balance?: StrandBalance;
 	trajectory?: TrajectoryInput;
+	practice?: PracticeDay[];
 	weakSpots?: WeakSpotSummary[];
 	mixups?: MixupSummary[];
 	exams?: Record<string, ExamSummary>;

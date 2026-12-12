@@ -1,5 +1,7 @@
 import { allUnits, unitDone, isUnitId, unitInfo, type UnitId } from "./lesson.ts";
 import { LISTEN_MINUTES } from "./listen.ts";
+import { readingFirst, varyPractice } from "./practice-week.ts";
+import type { StrandDay } from "./strands.ts";
 import { perCourse, type Course } from "./course.ts";
 import { chapterStoriesFor } from "./chapter-stories.ts";
 import { getSoundsForLanguage } from "./sounds.ts";
@@ -830,7 +832,7 @@ function unitProgressOf(
 	return { done, progress };
 }
 
-function countsTowardChapter(u: CurriculumUnit): boolean {
+export function countsTowardChapter(u: Pick<CurriculumUnit, "kind">): boolean {
 	return u.kind !== "goal" && u.kind !== "story" && u.kind !== "sound";
 }
 
@@ -1036,6 +1038,7 @@ export type TaskKind =
 
 export interface PlanTask {
 	id: TaskKind;
+	reason?: string;
 	title: string;
 	line: string;
 	minutes: number;
@@ -1079,6 +1082,7 @@ interface PlanInput {
 	next: UnitId;
 	lessonUnit?: UnitId;
 	dayOfYear: number;
+	priorDays?: readonly StrandDay[];
 	scenes?: string[];
 	weak?: UnitId[];
 	mixups?: Array<[string, string]>;
@@ -1400,7 +1404,11 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 				: input.ramp?.day === 3
 					? new Set<TaskKind>(["review", "listen", "lesson", "read", "watch", "strengthen", "words", "blitz"])
 					: null;
-		const sorted = [...tasks].sort((left, right) => BUDGET_ORDER[left.id] - BUDGET_ORDER[right.id]);
+		const order =
+			!input.ramp && input.story && input.priorDays && readingFirst(input.priorDays, input.dayOfYear)
+				? { ...BUDGET_ORDER, read: BUDGET_ORDER.listen, listen: BUDGET_ORDER.read }
+				: BUDGET_ORDER;
+		const sorted = [...tasks].sort((left, right) => order[left.id] - order[right.id]);
 		let used = 0;
 		for (const task of sorted) {
 			if (primaryAllowed && !primaryAllowed.has(task.id)) continue;
@@ -1434,7 +1442,10 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	const ordered = [...marked.filter((t) => t.from), ...marked.filter((t) => !t.from)];
 	return {
 		minutes: kept.reduce((n, t) => n + t.minutes, 0),
-		tasks: ordered,
+		tasks:
+			input.priorDays && !input.ramp
+				? varyPractice(ordered, input.priorDays, input.dayOfYear, review.due, input.story)
+				: ordered,
 		done: kept.filter((t) => t.done).length,
 		total: kept.length,
 	};

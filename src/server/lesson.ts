@@ -70,6 +70,7 @@ import {
 } from "../core/onboarding.ts";
 import { strandBalance, type StrandBalance } from "../core/strands.ts";
 import type { TrajectoryDay, TrajectoryInput } from "../core/trajectory.ts";
+import { HISTORY_DAYS, practiceHistory, type PracticeDay } from "../core/practice-week.ts";
 import { carriedTasks, doneInLedger, RECENT_DAYS, type DayPlanSnapshot } from "../core/carry-over.ts";
 import { isoDaysBetween } from "../core/dated-scene.ts";
 import {
@@ -514,6 +515,7 @@ export interface ProgressSummary {
 	projection: Projection;
 	balance: StrandBalance;
 	trajectory: TrajectoryInput;
+	practice: PracticeDay[];
 	weakSpots: WeakSpotSummary[];
 	mixups: MixupSummary[];
 	exams: Record<string, ExamSummary>;
@@ -619,7 +621,7 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 	const nowMs = now.getTime();
 	const progressSnapshot = progressStore.readSnapshot();
 	const cardsSnapshot = reviewStore.readCardsSnapshot();
-	const logSnapshot = reviewStore.readLogSummarySnapshot(nowMs - 2 * 86_400_000);
+	const logSnapshot = reviewStore.readLogSummarySnapshot(nowMs - HISTORY_DAYS * 86_400_000);
 	const metaSnapshot = reviewStore.readMetaSnapshot();
 	const knownSnapshot = knownWordStore.readSnapshot();
 	const storyReadsSnapshot = storyStore.readsSnapshot();
@@ -762,6 +764,10 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		next,
 		lessonUnit: pinnedLesson,
 		dayOfYear: dayOfYearOf(key),
+		priorDays: Array.from(
+			{ length: DAYS_IN_WEEK },
+			(_, i) => record.days[dayKey(new Date(nowMs - (DAYS_IN_WEEK - i) * 86_400_000), tz)] ?? {},
+		),
 		scenes: purposeScenes(goal.purposes ?? []),
 		weak: weakSpotList(record.weak).map((weakSpot) => weakSpot.unit),
 		mixups: mixupList(record.mixups)
@@ -897,6 +903,16 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 			now,
 		}),
 		balance,
+		practice: practiceHistory(
+			trajectoryDays.slice(-HISTORY_DAYS).map((day) => ({
+				day: day.day,
+				minutes: day.minutes,
+				lessons: record.days[day.day]?.lessons ?? 0,
+			})),
+			logSnapshot.recentEntries,
+			tz,
+			cardsSnapshot.cards,
+		),
 		trajectory: {
 			days: trajectoryDays,
 			hoursDone: hoursNow,
