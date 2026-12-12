@@ -1,4 +1,5 @@
 "use client";
+import { saveSpeakPractice } from "@/components/speak/ladder-progress";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -231,6 +232,8 @@ export function SpeakPlayer({
 			});
 			setPracticeMs(activeMs);
 			setOutcome(o);
+			if (o.session.turns.some((turn) => turn.role === "learner"))
+				void saveSpeakPractice("/speak/tutor?scene=" + o.session.scene);
 			setSession(o.session);
 			setPhase("done");
 		} catch (err) {

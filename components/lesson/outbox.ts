@@ -6,6 +6,7 @@ export interface Recorded {
 	newBest?: number;
 	newStamps?: StampState[];
 	summary: {
+		recallTomorrow?: number;
 		streak: { days: number; activeToday: boolean };
 		todayXp: number;
 		dailyGoal: number;

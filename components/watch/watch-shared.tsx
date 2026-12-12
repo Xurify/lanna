@@ -23,6 +23,7 @@ export interface Outcome {
 	missed: number;
 	queued: string[];
 	rewatch: boolean;
+	comparison?: { before: number; after: number; total: number };
 	summary: { todayXp: number; dailyGoal: number; streak: { days: number } };
 }
 

@@ -1,4 +1,5 @@
 "use client";
+import { saveSpeakPractice } from "@/components/speak/ladder-progress";
 
 import { EmptyState } from "@/components/quiet/empty-state";
 import { CapLabel } from "@/components/ui/cap-label";
@@ -664,6 +665,7 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 			if (response.status >= 400 && response.status < 500) setRefused(true);
 			if (!response.ok) throw new Error("Could not save this round.");
 			setOutcome((await response.json()) as FastOutcome);
+			if (all.length) void saveSpeakPractice("/speed?mode=fast");
 		} catch (failure) {
 			setError(failure instanceof Error ? failure.message : "Could not save this round.");
 		} finally {

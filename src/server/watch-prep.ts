@@ -207,7 +207,7 @@ export function recordPrep(
 		input,
 		{
 			toListen: !isForeign(video) && video.source.kind !== "auto-captions",
-			rungDay: (existing) => (existing?.completedDays[1] ? 2 : 1),
+			rungDay: () => 2,
 			rungNote: (right, total) => `${right}/${total} Get ready keys right`,
 		},
 		now,
