@@ -112,9 +112,11 @@ function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[])
 		// In pi, steeringMode "all" delivers every queued message at one turn boundary.
 		steeringMode: "all",
 		// pi's convertToLlm contract requires that it never throws.
-		convertToLlm: opts.noteLearnerText
-			? (messages) => withLearnerNotes(toLlmMessages(messages), opts.noteLearnerText!)
-			: toLlmMessages,
+		convertToLlm: (messages) => {
+			const transcript = toLlmMessages(messages);
+			const annotated = opts.noteLearnerText ? withLearnerNotes(transcript, opts.noteLearnerText) : transcript;
+			return recoverMissingReply(annotated);
+		},
 	});
 	if (opts.onUsage) {
 		agent.subscribe((event: AgentEvent) => {
@@ -125,6 +127,26 @@ function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[])
 		});
 	}
 	return agent;
+}
+
+function recoverMissingReply(messages: Message[]): Message[] {
+	for (let i = messages.length - 1; i >= 0; i--) {
+		const message = messages[i]!;
+		if (message.role === "user") break;
+		if (message.role !== "toolResult" || message.toolName !== "pose" || !message.isError) continue;
+		if (!textOf(message.content).includes(REPLY_FIRST)) continue;
+		return [
+			...messages,
+			{
+				role: "system",
+				content:
+					"The learner saw no reply or question. Answer their original request in full now. Skip the quiz this turn.",
+				toolsRemoved: [{ name: "pose" }],
+				timestamp: message.timestamp,
+			},
+		];
+	}
+	return messages;
 }
 
 function ownReplyMarker(slip: string): LannaMarkerMessage {
