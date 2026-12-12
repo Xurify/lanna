@@ -13,6 +13,8 @@ import { Slider } from "@/components/ui/slider";
 import { Timeline } from "@/components/milestones/milestones-page";
 import { WeakSpots } from "@/components/daily-plan";
 import { StampBook } from "@/components/stamp";
+import { PracticeWeek } from "@/components/practice-week";
+import { ChapterProgress } from "@/components/chapter-progress";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { LevelProgress, StrandBars, StreakCalendar, WeekXpChart } from "@/components/quiet/charts";
 import type { ChartData } from "@/components/quiet/chart-data";
@@ -29,7 +31,9 @@ import {
 	purposePhrase,
 	shiftLine,
 	withPlan,
+	type ChapterState,
 	type LearnerGoal,
+	type PracticeDay,
 	type WeakSpotSummary,
 } from "@/src/core";
 import type { LearnerFacts, MilestoneEstimate, StampState, TrailLog } from "@/src/core";
@@ -60,6 +64,8 @@ const H2 = "text-[13px] font-semibold text-ink-2";
 
 export function PlanPage({
 	goal,
+	practice,
+	chapter,
 	report,
 	weak,
 	stamps = null,
@@ -67,6 +73,8 @@ export function PlanPage({
 	charts = null,
 }: {
 	goal: LearnerGoal;
+	practice: PracticeDay[];
+	chapter?: ChapterState;
 	report: PlanReport | null;
 	weak: WeakSpotSummary[];
 	stamps?: StampState[] | null;
@@ -161,11 +169,12 @@ export function PlanPage({
 			<main className="mx-auto w-full max-w-3xl px-5 pb-20" data-testid="plan">
 				<TodayLink />
 				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Progress</h1>
-				<p className="q-line dim mt-1">Your goal, your pace, and when the hours add up to it.</p>
+				{chapter && <ChapterProgress chapter={chapter} />}
+				<PracticeWeek history={practice} />
 
 				{charts && (
 					<section className="mt-6" data-testid="plan-charts" aria-label="This week">
-						<h2 className="q-sh">This week</h2>
+						<h2 className="q-sh">Practice habits</h2>
 						<div className="grid gap-3 sm:grid-cols-2">
 							<WeekXpChart data={charts} className="sm:col-span-2" />
 							<LevelProgress data={charts} className="!mt-0 self-start" />

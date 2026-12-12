@@ -91,6 +91,7 @@ export * from "./listen.ts";
 export * from "./active-time.ts";
 export * from "./strands.ts";
 export * from "./trajectory.ts";
+export type { PracticeDay } from "./practice-week.ts";
 export * from "./speak-script.ts";
 export * from "./speak.ts";
 export * from "./fluency.ts";

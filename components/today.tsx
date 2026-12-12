@@ -8,6 +8,8 @@ import { HistoryIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { QIcon, QPie } from "@/components/quiet/icon";
 import { CapLabel } from "@/components/ui/cap-label";
+import { ChapterProgress } from "@/components/chapter-progress";
+import { PracticeWeek } from "@/components/practice-week";
 import { ProgressPanel } from "@/components/quiet/charts";
 import { chartData } from "@/components/quiet/chart-data";
 import { EntryRow } from "@/components/log/day-log-view";
@@ -276,7 +278,15 @@ export function Today({
 	};
 	const watchTask = tasks.find((t) => t.id === "watch") ?? null;
 	const date = todayDate();
-	const toGoal = s ? Math.max(0, s.dailyGoal - s.todayXp) : 0;
+	const chapter = s?.curriculum.chapters.find((chapter) => chapter.id === s.curriculum.current);
+	const practiced = multi ? day!.practiced : (s?.todayMinutes ?? 0);
+	const goal = multi
+		? day!.languages.reduce((n, language) => n + (language.ramp?.todayMinutes ?? language.minutes), 0)
+		: (s?.returnRamp?.todayMinutes ?? s?.goal.minutesPerDay ?? 0);
+	const today = s?.practice?.at(-1);
+	const recalled = today && today.recalled > 0 ? today : null;
+	const title = multi ? "Today’s plan" : `${lang?.english ?? "Practice"} today`;
+	const recallHeadline = recalled && !multi && Boolean(up);
 	const streak = s?.streak.days ?? 0;
 
 	const weakGroups = weakSpotGroups(s?.weakSpots ?? []);
@@ -290,58 +300,70 @@ export function Today({
 					data-testid="today-topbar"
 				>
 					<SidebarToggle />
-					<QPie frac={s && s.dailyGoal > 0 ? s.todayXp / s.dailyGoal : 0} size={28} />
-					<div className="flex min-w-0 flex-1 flex-col leading-[1.2]">
-						<b className="q-num whitespace-nowrap text-[15px] font-semibold tracking-[-0.01em]">
-							{s?.todayXp ?? 0} <span className="text-[13px] font-[450] text-ink-3">/ {s?.dailyGoal ?? 50} XP</span>
-						</b>
-						<small className="block truncate text-xs text-ink-3">
-							{s ? (toGoal > 0 ? `${toGoal} XP to today's goal` : "Today's goal is met") : " "}
-						</small>
+					<QPie frac={goal > 0 ? practiced / goal : 0} size={28} />
+					<div className="min-w-0 flex-1 text-[14px] font-semibold">
+						{practiced} <span className="font-normal text-ink-2">/ {goal} min today</span>
 					</div>
-					<div
-						className="ml-auto flex shrink-0 items-center rounded-[9px] bg-well-2 p-0.5"
-						aria-label={`${streak} days in a row, level ${s?.level.level ?? 1}`}
+					<Link
+						href="/progress"
+						className="inline-flex min-h-11 items-center gap-1 text-[13px] font-[550] text-teal-2 hover:underline"
 					>
-						<span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] font-[550] text-ink-2">
-							<i className="size-[9px] rounded-[3px] bg-teal" aria-hidden="true" />
-							{streak} {streak === 1 ? "day" : "days"}
-						</span>
-						<span className="inline-flex h-7 items-center whitespace-nowrap rounded-r-[7px] px-2.5 text-[13px] font-[550] text-ink-2 shadow-[inset_1px_0_0_var(--q-line-2)] @max-sm:hidden">
-							Level {s?.level.level ?? 1}
-						</span>
-					</div>
+						<CapLabel>Progress</CapLabel>
+						<QIcon name="chev" />
+					</Link>
 				</header>
 
 				<main className="flex min-h-0 flex-col">
 					<div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] px-4 pt-4 @6xl:px-0 @6xl:pt-8">
 						<div className="mx-auto w-full max-w-[720px] pb-8">
 							<header className="q-rise">
-								<p className="q-date first-letter:uppercase">{date}</p>
-								<h1 className="q-hello @max-6xl:!mt-1 @max-6xl:!text-[29px] @max-6xl:!leading-[1.12]">
-									{greeting()}.{" "}
-									{streak > 0 && (
+								<div className="q-date flex items-center justify-between gap-2">
+									<span>{date}</span>
+									<span className="ml-auto hidden @6xl:inline">
+										{practiced} / {goal} min today
+									</span>
+									{streak > 0 && <span>{streak}-day streak</span>}
+								</div>
+								<h1 className="q-hello @max-6xl:!text-[29px]">
+									{!s ? (
+										greeting()
+									) : !up ? (
+										"Plan complete"
+									) : recallHeadline ? (
 										<>
-											<br className="@6xl:hidden" />
-											<em lang="en">Day {streak} in a row.</em>
+											<em>
+												{recalled.recalled} of {recalled.attempts}
+											</em>{" "}
+											from memory
 										</>
+									) : (
+										title
 									)}
 								</h1>
-								{s && (
-									<p className="q-line dim @max-6xl:!text-[16px]" style={{ marginTop: 8 }} data-testid="plan-summary">
-										{total > 0 && done >= total ? (
-											`All ${total} tasks are done today.`
-										) : (
-											<>
-												{total} tasks
-												<span className="@max-6xl:hidden">
-													{multi ? ` in ${day!.languages.length} languages` : ""} today
-												</span>
-												, {done} done, about {left} <span className="@max-6xl:hidden">minutes</span>
-												<span className="@6xl:hidden">min</span> left.
-											</>
-										)}
+								{recalled && (
+									<p className="mt-1 text-[14px] leading-5 text-ink-2">
+										{recallHeadline
+											? `${lang?.english ?? "Review"} · First try without hints, at least 24 hours since your last review of each card.`
+											: `${lang?.english ?? "Review"} · You recalled ${recalled.recalled} of ${recalled.attempts} cards without help after at least a day.`}
 									</p>
+								)}
+								{s && total > 0 && (
+									<div className="mt-3" data-testid="plan-summary">
+										<div className="flex items-center justify-between gap-2 text-[14px] text-ink-2">
+											<span>
+												{done} of {total} tasks done{multi ? ` · ${day!.languages.length} languages` : ""}
+											</span>
+											<span>{left ? `About ${left} min left` : `${practiced} min logged`}</span>
+										</div>
+										<div className="mt-2 flex gap-1.5" aria-hidden="true">
+											{steps.map((step, index) => (
+												<span
+													key={step.key}
+													className={cn("h-1.5 flex-1 rounded-full", index < done ? "bg-teal" : "bg-well-2")}
+												/>
+											))}
+										</div>
+									</div>
 								)}
 							</header>
 
@@ -355,12 +377,6 @@ export function Today({
 								</p>
 							)}
 
-							{line && (
-								<div className="mt-5 q-rise" style={{ animationDelay: "15ms" }} data-testid="today-line">
-									<TodayLineRow line={line} />
-								</div>
-							)}
-
 							<section
 								className="mt-6 q-rise @max-6xl:mt-5"
 								style={{ animationDelay: "20ms" }}
@@ -369,7 +385,7 @@ export function Today({
 							>
 								<h2 className="q-sh">
 									<QIcon name="arrow" />
-									Today&apos;s plan
+									{up ? "Up next" : "Today’s tasks"}
 									{multi && (
 										<button
 											type="button"
@@ -413,13 +429,8 @@ export function Today({
 								)}
 								{!s && <PlanSkeleton />}
 								{s?.returnRamp && <ReturnRampCard ramp={s.returnRamp} busy={rampBusy} onDismiss={dismissRamp} />}
-								{s && total === 0 && (
-									<AllDone
-										minutes={s.plan.minutes}
-										goal={s.pace?.goalMinutes ?? s.goal.minutesPerDay}
-										next={s.next}
-										after={s.afterPlan}
-									/>
+								{s && !up && (
+									<AllDone minutes={practiced} goal={goal} next={s.next} after={s.afterPlan} className="mb-3" />
 								)}
 								{s && total > 0 && (
 									<DayPath
@@ -432,26 +443,6 @@ export function Today({
 										onChooseVideo={() => setChoosingVideo(true)}
 									/>
 								)}
-								{s &&
-									total > 0 &&
-									done >= total &&
-									(groups ? (
-										<AllDone
-											minutes={day!.practiced}
-											goal={day!.minutes}
-											next={s.next}
-											after={s.afterPlan}
-											className="mt-2"
-										/>
-									) : (
-										<AllDone
-											minutes={s.plan.minutes}
-											goal={s.pace?.goalMinutes ?? s.goal.minutesPerDay}
-											next={s.next}
-											after={s.afterPlan}
-											className="mt-2"
-										/>
-									))}
 							</section>
 
 							{choosingVideo && (
@@ -462,6 +453,13 @@ export function Today({
 								/>
 							)}
 
+							{chapter && <ChapterProgress chapter={chapter} />}
+							{line && (
+								<div className="mt-4 q-rise" data-testid="today-line">
+									<TodayLineRow line={line} />
+								</div>
+							)}
+							{s?.practice && <PracticeWeek history={s.practice} overview />}
 							<WhereYouAre stage={stage} scene={soonest} />
 
 							{s && (
@@ -681,6 +679,7 @@ function UpNext({
 								: w.rest}
 						</p>
 					)}
+					{task.reason && <p className="q-rv-meta">{task.reason}</p>}
 					{meta && <p className="q-rv-meta">{meta}</p>}
 					{onChooseVideo && (
 						<p className="q-rv-meta">
@@ -716,14 +715,10 @@ function UpNext({
 
 function reviewMeta(s: Summary): React.ReactNode {
 	if (s.returnRamp?.day === 1 && s.review.due > 8) {
-		return <>Type it, don&apos;t pick it. 8 of {s.review.due} due now; the rest waits for Day 2.</>;
+		return <>Start with 8 of {s.review.due} due cards. The rest can wait until tomorrow.</>;
 	}
-	const known = s.wordsKnown ?? 0;
-	return (
-		<>
-			Type it, don&apos;t pick it. <b>{s.review.due} due</b>, {known} {known === 1 ? "word" : "words"} you can recall.
-		</>
-	);
+	if (s.review.due === 0) return "Try typing each answer before looking at the choices.";
+	return "Try each card from memory before asking for a hint.";
 }
 
 function AllDone({
@@ -744,10 +739,10 @@ function AllDone({
 		<article className={cn("q-card", className)} data-testid="plan-complete">
 			<div className="q-rv-body @max-xl:block">
 				<div className="min-w-0">
-					<h3 className="@max-xl:text-[19px]">All done for today.</h3>
+					<h3 className="@max-xl:text-[19px]">You can stop here.</h3>
 					<p className="q-rv-tease" style={{ fontSize: 15 }}>
-						That is {minutes} of your {goal} min goal.
-						{step && minutes < goal ? " More time goes to listening, so drills stay about a quarter of your week." : ""}
+						You logged {minutes} of your {goal} min goal.
+						{step && minutes < goal ? " If you have time, try listening next." : ""}
 					</p>
 					{step && (
 						<p className="q-rv-meta" data-testid="after-plan">

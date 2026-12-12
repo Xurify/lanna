@@ -18,6 +18,8 @@ export default function PlanRoute() {
 	return (
 		<PlanPage
 			goal={summary.goal}
+			practice={summary.practice}
+			chapter={summary.curriculum.chapters.find((chapter) => chapter.id === summary.curriculum.current)}
 			report={report}
 			weak={summary.weakSpots}
 			stamps={summary.stamps.all}
