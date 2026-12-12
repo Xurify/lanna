@@ -2,6 +2,7 @@ import { allUnits } from "../core/lesson.ts";
 import { dayKey } from "../core/review.ts";
 import { SKILL_DAYS, skillWeeks } from "../core/skill-progress.ts";
 import { readLessonLogSnapshot } from "../store/corpus.ts";
+import { progressStore } from "../store/progress.ts";
 import { reviewStore } from "../store/review.ts";
 import { speakStore } from "../store/speak.ts";
 import { storyStore } from "../store/stories.ts";
@@ -18,6 +19,7 @@ export function skillProgress(now: Date, tz: number) {
 		return result ? [{ day: dayKey(new Date(time), tz), clear: result.clear, lines: result.lines }] : [];
 	});
 	return skillWeeks(now, tz, {
+		days: progressStore.readSnapshot().record.days,
 		reviews: reviewStore.readLogSummarySnapshot(since).recentEntries,
 		lessons: readLessonLogSnapshot().entries,
 		grammarUnits: new Set(

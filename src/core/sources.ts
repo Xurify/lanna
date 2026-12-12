@@ -2162,13 +2162,13 @@ export const FEATURES: readonly Feature[] = [
 	},
 	{
 		id: "difficulty-ladder",
-		title: "Difficulty ladder and return ramp",
+		title: "Practice difficulty and session length",
 		route: "/",
 		evidence:
 			"Mental effort carries a subjective cost weighed against expected value (Westbrook & Braver 2015; Shenhav et al. 2017; Kool & Botvinick 2018). Direct mastery accomplishments are the strongest source of self-efficacy (Bandura 1977), and staying between overwhelm and boredom keeps engagement steady (Csikszentmihalyi 1990). Habit formation tolerates occasional missed days without erasing progress (Lally et al. 2010), and clean slates help people restart (Dai, Milkman & Riis 2014).",
 		limits:
-			"These frameworks come from cognitive neuroscience, motivation, and habit studies rather than randomized trials of a 5-day language app ramp. None of the specific day durations, rung curves, or the 50% and 90% nudge thresholds were tested experimentally here.",
-		ours: "The 5-day ramp curve from 5–10 minutes to full goal, clearing stale carry-over after two missed days, capping Day 1 Review at 8 cards and Listen at 5 sentences, the 5-day Watch and Speak ladders, and the <50% / >90% flow-zone nudges.",
+			"These studies do not establish ideal session lengths, practice sequences or thresholds for changing difficulty.",
+		ours: "Clearing stale tasks after two missed days, the optional short session, the Watch and Speak ladders, and the thresholds for recommending a harder or easier exercise.",
 		sources: [
 			"westbrook2015",
 			"shenhav2017",

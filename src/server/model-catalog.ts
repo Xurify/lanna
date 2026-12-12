@@ -152,6 +152,7 @@ export function modelCatalog(): ModelCatalogResponse {
 		rolePins: catalogRolePins(),
 		slots: catalogSlots(),
 		providers: catalogProviders(),
+		dictationReady: !!keyValue("DEEPGRAM_API_KEY"),
 	};
 }
 

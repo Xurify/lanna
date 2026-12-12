@@ -82,9 +82,9 @@ test("each cell's accuracy is its first tries right / tries, from its own gender
 		},
 	};
 	const atlas = grammarAtlas(units);
-	assert.equal(cell(atlas, "A", "fem").accuracy, 0.8);
+	assert.equal(cell(atlas, "A", "fem").accuracy, 0.7);
 	assert.equal(cell(atlas, "A", "fem").reps, 10);
-	assert.equal(cell(atlas, "A", "fem").right, 8);
+	assert.equal(cell(atlas, "A", "fem").right, 7);
 	assert.equal(cell(atlas, "A", "fem").accents, 1);
 	assert.deepEqual(cell(atlas, "A", "fem").slips, { "same-word": 2 });
 	assert.equal(cell(atlas, "G", "masc").accuracy, 0.25);
@@ -156,6 +156,7 @@ test("isAtlasGender and genderLabel validate and describe Atlas genders", () => 
 test("weakestGender finds the lowest accuracy gender meeting minimum reps", () => {
 	assert.equal(weakestGender(undefined), null);
 	assert.equal(weakestGender({}), null);
+	assert.equal(weakestGender({ masc: { reps: 3, right: 3, accents: 1, slips: {} } }), "masc");
 
 	const byGender = {
 		masc: { reps: 5, right: 5, accents: 0, slips: {} }, // 100%

@@ -57,7 +57,8 @@ import {
 } from "@/src/core";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { SheetProgressBar } from "@/components/words/sheet-progress";
-import { keepSession, onSessionSaved, RefusedError, sendSession, type PendingSession } from "@/components/session-save";
+import { keepSession } from "@/components/session-save";
+import { useSessionSave } from "@/components/use-session-save";
 
 interface Rep {
 	item: ListenItem;
@@ -141,29 +142,25 @@ export function ListenPlayer({
 	const [peeked, setPeeked] = useState(false);
 	const [draft, setDraft] = useState("");
 	const [replays, setReplays] = useState(0);
-	const [outcome, setOutcome] = useState<Outcome | null>(null);
 	const [practiceMs, setPracticeMs] = useState<number | null>(null);
-	const [saving, setSaving] = useState(false);
-	const [saveFailed, setSaveFailed] = useState(false);
-	const [saveRefused, setSaveRefused] = useState(false);
-	const lastSave = useRef<PendingSession | null>(null);
 	const startedAt = useRef(Date.now());
 	const activeTime = useActiveTime("listen", "passive");
 	const timing = useRef<{ shownAt: number; heardMs?: number; replays: number }>({ shownAt: Date.now(), replays: 0 });
 	const finishing = useRef(false);
 	const loadSeq = useRef(0);
+	const { outcome, save, retrySave, resetSave, saving, saveFailed, saveRefused } = useSessionSave<Outcome>();
 
 	const load = useCallback(async () => {
 		const seq = ++loadSeq.current;
+		resetSave();
 		setPlan(null);
 		setError(null);
 		setIndex(0);
 		setReps([]);
 		setCurrent(null);
 		setPeeked(false);
-		setOutcome(null);
-		setSaveFailed(false);
-		setSaveRefused(false);
+		setDraft("");
+		setPracticeMs(null);
 		finishing.current = false;
 		try {
 			const response = await fetch(
@@ -197,7 +194,7 @@ export function ListenPlayer({
 					: "Could not load sentences right now. Try again.",
 			);
 		}
-	}, [activeTime, sheet, count]);
+	}, [activeTime, sheet, count, resetSave]);
 
 	const hadInitial = useRef(initialPlan !== null);
 	useEffect(() => {
@@ -244,10 +241,9 @@ export function ListenPlayer({
 	};
 
 	const finish = useCallback(
-		async (all: Rep[]) => {
+		(all: Rep[]) => {
 			if (finishing.current) return;
 			finishing.current = true;
-			setSaving(true);
 			sfx.done();
 			const correct = understood(all);
 			const almost = almostCount(all);
@@ -258,84 +254,51 @@ export function ListenPlayer({
 				total: all.length,
 				queued: [],
 			};
-			setOutcome(tally);
 			const activeMs = activeTime.finish();
 			setPracticeMs(activeMs);
-			try {
-				const timed = {
-					ms: Date.now() - startedAt.current,
-					activeMs,
-					tz: new Date().getTimezoneOffset(),
-				};
-				lastSave.current = sheet
-					? keepSession(lang?.code ?? "sk", sheetListenUrl(sheet), {
-							reps: all.map((r) => ({
-								itemId: r.item.id,
-								given: r.given,
-								peeked: r.peeked,
-								replays: r.replays,
-								ms: r.ms,
-								heardMs: r.heardMs,
-							})),
-							section: sheet.section,
-							...timed,
-						})
-					: keepSession(lang?.code ?? "sk", "/api/listen", {
-							reps: all.map((r) => ({
-								itemId: r.item.id,
-								slug: r.item.slug,
-								lemma: r.item.lemma,
-								gloss: r.item.gloss,
-								sentence: r.item.sentence,
-								translation: r.item.translation,
-								given: r.given,
-								answer: "type",
-								verdict: r.verdict,
-								stretch: r.item.stretch.map((w) => w.slug).filter((s): s is string => !!s),
-								ms: r.ms,
-								heardMs: r.heardMs,
-								replays: r.replays,
-								peeked: r.peeked,
-								words: r.item.words,
-								stretchText: r.item.stretch.map((w) => w.text),
-							})),
-							...timed,
-						});
-				setOutcome(await sendSession<Outcome>(lastSave.current));
-			} catch (err) {
-				setSaveFailed(true);
-				setSaveRefused(err instanceof RefusedError);
-				setOutcome(tally);
-			} finally {
-				setSaving(false);
-			}
+			const timed = {
+				ms: Date.now() - startedAt.current,
+				activeMs,
+				tz: new Date().getTimezoneOffset(),
+			};
+			const session = sheet
+				? keepSession(lang?.code ?? "sk", sheetListenUrl(sheet), {
+						reps: all.map((r) => ({
+							itemId: r.item.id,
+							given: r.given,
+							peeked: r.peeked,
+							replays: r.replays,
+							ms: r.ms,
+							heardMs: r.heardMs,
+						})),
+						section: sheet.section,
+						...timed,
+					})
+				: keepSession(lang?.code ?? "sk", "/api/listen", {
+						reps: all.map((r) => ({
+							itemId: r.item.id,
+							slug: r.item.slug,
+							lemma: r.item.lemma,
+							gloss: r.item.gloss,
+							sentence: r.item.sentence,
+							translation: r.item.translation,
+							given: r.given,
+							answer: "type",
+							verdict: r.verdict,
+							stretch: r.item.stretch.map((w) => w.slug).filter((s): s is string => !!s),
+							ms: r.ms,
+							heardMs: r.heardMs,
+							replays: r.replays,
+							peeked: r.peeked,
+							words: r.item.words,
+							stretchText: r.item.stretch.map((w) => w.text),
+						})),
+						...timed,
+					});
+			save(session, tally);
 		},
-		[activeTime, lang, sheet],
+		[activeTime, lang, sheet, save],
 	);
-
-	const retrySave = async () => {
-		if (!lastSave.current || saving) return;
-		setSaving(true);
-		try {
-			setOutcome(await sendSession<Outcome>(lastSave.current));
-			setSaveFailed(false);
-			setSaveRefused(false);
-		} catch (err) {
-			setSaveFailed(true);
-			setSaveRefused(err instanceof RefusedError);
-		} finally {
-			setSaving(false);
-		}
-	};
-
-	useEffect(() => {
-		const session = lastSave.current;
-		if (!saveFailed || saveRefused || !session) return;
-		return onSessionSaved(session.id, (saved) => {
-			setOutcome(saved as Outcome);
-			setSaveFailed(false);
-		});
-	}, [saveFailed, saveRefused]);
 
 	const answerWith = (given: string, verdict: ListenVerdict) => {
 		if (!item || current) return;
@@ -372,7 +335,7 @@ export function ListenPlayer({
 		setCurrent(null);
 		setPeeked(false);
 		setDraft("");
-		if (index + 1 >= total) void finish(all);
+		if (index + 1 >= total) finish(all);
 		else setIndex((i) => i + 1);
 	};
 
@@ -514,7 +477,7 @@ export function ListenPlayer({
 					failed={saveFailed}
 					refused={saveRefused}
 					onAgain={() => void load()}
-					onRetrySave={() => void retrySave()}
+					onRetrySave={retrySave}
 				/>
 			</Frame>
 		);
@@ -846,7 +809,7 @@ function SheetEndScreen({
 				<>
 					<button type="button" onClick={onAgain} className={cn(SECONDARY, TOUCH_TALL)} data-testid="listen-again">
 						<RepeatIcon className="size-4" />
-						Ten more
+						<CapLabel>{reps.length} more</CapLabel>
 					</button>
 					<Link href={sheetHref(sheet)} className={cn(PRIMARY, TOUCH_TALL)} data-testid="listen-sheet">
 						Back to the cheatsheet
@@ -935,7 +898,7 @@ function DictionaryEndScreen({
 				<>
 					<button type="button" onClick={onAgain} className={cn(SECONDARY, TOUCH_TALL)} data-testid="listen-again">
 						<RepeatIcon className="size-4" />
-						Ten more
+						<CapLabel>{reps.length} more</CapLabel>
 					</button>
 					<Link href="/" className={cn(PRIMARY, TOUCH_TALL)} data-testid="listen-today">
 						Today

@@ -436,7 +436,7 @@ export function AlarmPage() {
 							</div>
 							<p className="max-w-[54ch] text-sm leading-relaxed text-ink-2">
 								Set a morning time and Lanna will ring until you type {DEFAULT_ALARM_REQUIRED_CORRECT} retrieval reps
-								drawn across the languages you are learning. Every rep counts toward your daily goal.
+								drawn from languages you’ve set up and haven’t hidden on this device.
 							</p>
 							{!editing && (
 								<button

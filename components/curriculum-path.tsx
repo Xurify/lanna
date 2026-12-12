@@ -471,6 +471,7 @@ export function UnitRow({
 					className="block truncate font-ui text-xs text-muted-foreground"
 					title={weak ? `Weak spot ${weak.line}` : undefined}
 				>
+					{(u.kind === "sound" || u.kind === "story") && "Optional · "}
 					{weak ? `Weak spot ${weak.line}` : unitLine(u, active)}
 				</span>
 			</span>
@@ -509,7 +510,8 @@ export function UnitRow({
 			type="button"
 			disabled={busy}
 			onClick={() => (u.kind === "goal" && u.scene ? onScene(u.scene, u) : onTutor(u))}
-			className={cn(cls, "disabled:opacity-60")}
+			id={`unit-${u.id}`}
+			className={cn(cls, "scroll-mt-12 target:bg-teal-wash disabled:opacity-60")}
 			data-testid={`unit-${u.id}`}
 		>
 			{body}

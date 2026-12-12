@@ -450,7 +450,7 @@ describe("an episode on a scripted engine", () => {
 		assert.equal(state.current, null, "nothing unread is left");
 		assert.equal(state.readToday, 1);
 		assert.equal(state.library[0]!.reads, 1);
-		assert.deepEqual(state.library[0]!.lastScore, { correct: 2, total: 3 });
+		assert.deepEqual(state.library[0]!.lastScore, { correct: 2, total: 3, lookups: 2 });
 	});
 
 	it("a draft under the coverage floor is written again, and the easier draft wins", async () => {

@@ -1,9 +1,9 @@
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { TimedActivity } from "../core/active-time.ts";
+import { emit } from "../core/events.ts";
 import type { FirstTryStats } from "../core/first-try.ts";
 import type { MixupRecord } from "../core/mixups.ts";
-import type { ReturnRampRecord } from "../core/return-ramp.ts";
 import {
 	LEARNER_FIELDS,
 	learnerFieldsOf,
@@ -18,6 +18,7 @@ import { readJsonCached, writeJsonAtomicCached } from "./file-cache.ts";
 import { readLearnerFieldsSnapshot, writeLearnerFields } from "./learner.ts";
 
 export interface DayRecord {
+	sessionMinutes?: number;
 	recall?: import("../core/target-ladder.ts").TargetLadderWarmupWord[];
 	recallDone?: boolean;
 	lessonAccuracy?: number;
@@ -77,7 +78,6 @@ export interface ProgressRecord {
 	goal?: GoalRecord;
 	weak?: WeakRecord;
 	mixups?: MixupRecord;
-	returnRamp?: ReturnRampRecord;
 	stamps?: Record<string, string>;
 	lessonAcks?: Array<{
 		id: string;
@@ -172,5 +172,6 @@ export const progressStore = {
 		const serialized = JSON.stringify(normalized);
 		writeJsonAtomicCached(file, serialized, structuredClone(normalized));
 		mergedCache.delete(file);
+		emit("reminders-changed", {});
 	},
 };

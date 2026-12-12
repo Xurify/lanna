@@ -12,10 +12,7 @@ export type NavId =
 	| "words"
 	| "grammar"
 	| "notes"
-	| "progress"
-	| "milestones"
-	| "mistakes"
-	| "log";
+	| "progress";
 
 interface NavItemDef {
 	id: NavId;
@@ -27,10 +24,16 @@ interface NavItemDef {
 }
 
 interface NavGroupDef {
-	id: "main" | "practice" | "understand" | "track" | "trial";
+	id: "main" | "practice" | "reference";
 	label: string | null;
 	items: readonly NavItemDef[];
 }
+
+export const PROGRESS_LINKS = [
+	{ href: "/log", label: "Log" },
+	{ href: "/milestones", label: "Milestones" },
+	{ href: "/mistakes", label: "Mistakes" },
+] as const;
 
 export const NAV: readonly NavGroupDef[] = [
 	{
@@ -45,7 +48,13 @@ export const NAV: readonly NavGroupDef[] = [
 				hint: "Your climb, level by level and chapter by chapter",
 				also: ["/exam"],
 			},
-			{ id: "progress", href: "/progress", label: "Progress", hint: "Skill results, practice history and goals" },
+			{
+				id: "progress",
+				href: "/progress",
+				label: "Progress",
+				hint: "Skill results, practice history and goals",
+				also: PROGRESS_LINKS.map((link) => link.href),
+			},
 			{
 				id: "ask",
 				href: "/chat/new",
@@ -75,26 +84,12 @@ export const NAV: readonly NavGroupDef[] = [
 		],
 	},
 	{
-		id: "understand",
-		label: "Understand",
+		id: "reference",
+		label: "Reference",
 		items: [
 			{ id: "words", href: "/words", label: "Words", hint: "Everything you have met" },
 			{ id: "grammar", href: "/grammar", label: "Grammar", hint: "Cases, genders, and your score on each" },
 			{ id: "notes", href: "/notes", label: "Notes", hint: "Write anything down, with links and videos" },
-		],
-	},
-	{
-		id: "track",
-		label: "Track",
-		items: [
-			{ id: "milestones", href: "/milestones", label: "Milestones", hint: "When you can handle real situations" },
-			{
-				id: "mistakes",
-				href: "/mistakes",
-				label: "Mistakes",
-				hint: "What goes wrong and whether it is getting better",
-			},
-			{ id: "log", href: "/log", label: "Log", hint: "What you did, day by day" },
 		],
 	},
 ];
@@ -111,5 +106,5 @@ export function navItemFor(pathname: string): NavItemDef | undefined {
 }
 
 export function rendersAhead(pathname: string): boolean {
-	return NAV_ITEMS.some((i) => i.href === pathname);
+	return NAV_ITEMS.some((i) => i.href === pathname) || PROGRESS_LINKS.some((link) => link.href === pathname);
 }

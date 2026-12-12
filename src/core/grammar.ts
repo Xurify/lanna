@@ -113,22 +113,25 @@ export interface AtlasCell {
 	spoken: Partial<Record<FormSlip, number>>;
 }
 
+export function firstTryScore(tally?: FirstTally) {
+	const reps = tally?.reps ?? 0;
+	const accents = tally?.accents ?? 0;
+	const right = Math.max(0, (tally?.right ?? 0) - accents);
+	return { reps, right, accents, accuracy: reps > 0 ? right / reps : null };
+}
+
 export function grammarAtlas(units: Readonly<Record<string, AtlasStats | undefined>>): AtlasCell[] {
 	const cells: AtlasCell[] = [];
 	for (const { case: row } of ATLAS_CASES) {
 		for (const { id: col } of ATLAS_GENDERS) {
 			const unit = atlasUnit(row, col);
 			const tally = unit ? units[unit]?.byGender?.[col] : undefined;
-			const accuracy = tally && tally.reps > 0 ? tally.right / tally.reps : null;
 			cells.push({
 				row,
 				col,
 				unit,
 				noDrill: unit ? null : (NO_DRILL[row]?.[col] ?? NOT_BUILT),
-				accuracy,
-				reps: tally?.reps ?? 0,
-				right: tally?.right ?? 0,
-				accents: tally?.accents ?? 0,
+				...firstTryScore(tally),
 				slips: tally?.slips ?? {},
 				spoken: tally?.spoken ?? {},
 			});
@@ -154,8 +157,8 @@ export function weakestGender(
 	for (const g of ["masc", "fem", "neut"] as const) {
 		const t = byGender[g];
 		if (t && t.reps >= minReps) {
-			const acc = t.right / t.reps;
-			if (acc < threshold) candidates.push({ gender: g, accuracy: acc, reps: t.reps });
+			const { accuracy } = firstTryScore(t);
+			if (accuracy !== null && accuracy < threshold) candidates.push({ gender: g, accuracy, reps: t.reps });
 		}
 	}
 	if (candidates.length === 0) return null;

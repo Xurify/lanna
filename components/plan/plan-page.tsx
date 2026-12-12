@@ -3,13 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { LearningNav } from "@/components/learning-nav";
-import { useRouter } from "next/navigation";
-import { CheckIcon, FlagIcon, LoaderCircleIcon } from "lucide-react";
+import { useSettingsDialog } from "@/components/settings/settings-context";
+import { PROGRESS_LINKS } from "@/lib/nav";
+import { FlagIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CapLabel } from "@/components/ui/cap-label";
 
 import { HoursSheet } from "@/components/hours-sheet";
-import { Slider } from "@/components/ui/slider";
 import { Timeline } from "@/components/milestones/milestones-page";
 import { WeakSpots } from "@/components/daily-plan";
 import { StampBook } from "@/components/stamp";
@@ -22,7 +21,6 @@ import { LevelProgress, StrandBars, StreakCalendar, WeekXpChart } from "@/compon
 import type { ChartData } from "@/components/quiet/chart-data";
 import {
 	DEFAULT_DAYS_PER_WEEK,
-	estimateMilestone,
 	GUIDED_HOURS,
 	knownLanguages,
 	LEVEL_CAN_DO,
@@ -31,8 +29,6 @@ import {
 	PACE_WINDOW_DAYS,
 	paceEta,
 	purposePhrase,
-	shiftLine,
-	withPlan,
 	type ChapterState,
 	type LearnerGoal,
 	type PracticeDay,
@@ -87,72 +83,30 @@ export function PlanPage({
 	log?: TrailLog | null;
 	charts?: ChartData | null;
 }) {
-	const router = useRouter();
-	const [savedMinutes, setSavedMinutes] = useState(goal.minutesPerDay);
-	const [savedDays, setSavedDays] = useState(goal.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK);
-	const [minutes, setMinutes] = useState(savedMinutes);
-	const [days, setDays] = useState(savedDays);
-	const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
+	const settings = useSettingsDialog();
+	const minutes = goal.minutesPerDay;
+	const days = goal.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK;
 	const [hoursOpen, setHoursOpen] = useState(false);
-
-	const updateMinutes = (nextMinutes: number) => {
-		setMinutes(nextMinutes);
-		setSaving("idle");
-	};
-	const updateDays = (nextDays: number) => {
-		setDays(nextDays);
-		setSaving("idle");
-	};
 
 	const facts = report?.facts ?? null;
 	const now = useMemo(() => new Date(report?.generatedAt ?? Date.now()), [report]);
 	const hoursDone = facts?.hoursDone ?? 0;
-	const dirty = minutes !== savedMinutes || days !== savedDays;
 
 	const dates = useMemo(
 		() => levelDates({ goal: goal.level, hoursDone, minutesPerDay: minutes, daysPerWeek: days, now }),
 		[goal.level, hoursDone, minutes, days, now],
 	);
-	const savedDates = useMemo(
-		() => levelDates({ goal: goal.level, hoursDone, minutesPerDay: savedMinutes, daysPerWeek: savedDays, now }),
-		[goal.level, hoursDone, savedMinutes, savedDays, now],
-	);
 	const target = dates[dates.length - 1]!;
-	const shift = dirty ? shiftLine(savedDates[savedDates.length - 1]!.days, target.days) : null;
 
-	const milestones = useMemo(() => {
-		if (!report) return [];
-		const f = withPlan(report.facts, minutes, days);
-		return report.milestones
-			.map((m) => estimateMilestone(m.def, f, { now }))
-			.sort((a, b) => (a.eta.daysPlanned ?? 1e9) - (b.eta.daysPlanned ?? 1e9));
-	}, [report, minutes, days, now]);
+	const milestones = useMemo(
+		() => [...(report?.milestones ?? [])].sort((a, b) => (a.eta.daysPlanned ?? 1e9) - (b.eta.daysPlanned ?? 1e9)),
+		[report],
+	);
 
 	const paceKnown = (facts?.paceDays ?? 0) >= MIN_PACE_DAYS;
 	const paceDate = facts
 		? paceEta(Math.max(0, GUIDED_HOURS[goal.level] - hoursDone), facts.paceMinutes, facts.paceDays, now)
 		: null;
-
-	const save = async () => {
-		const previousMinutes = savedMinutes;
-		const previousDays = savedDays;
-		setSavedMinutes(minutes);
-		setSavedDays(days);
-		setSaving("saved");
-		try {
-			const response = await fetch(`/api/progress?tz=${new Date().getTimezoneOffset()}`, {
-				method: "PUT",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ goal: { minutesPerDay: minutes, daysPerWeek: days } }),
-			});
-			if (!response.ok) throw new Error(String(response.status));
-			router.refresh();
-		} catch {
-			setSavedMinutes(previousMinutes);
-			setSavedDays(previousDays);
-			setSaving("error");
-		}
-	};
 
 	const purposes = (goal.purposes ?? [])
 		.map((p) =>
@@ -163,7 +117,6 @@ export function PlanPage({
 				: purposePhrase(p),
 		)
 		.join(", ");
-	const maxMinutes = Math.max(240, savedMinutes);
 	const topHours = GUIDED_HOURS[goal.level];
 
 	return (
@@ -172,6 +125,17 @@ export function PlanPage({
 			<main className="learning-column pt-5 pb-20 sm:pt-6" data-testid="plan">
 				<Skills key={language} weeks={skills} language={language} />
 				{chapter && <ChapterProgress chapter={chapter} />}
+				<nav aria-label="Progress details" className="mt-4 flex flex-wrap gap-x-5">
+					{PROGRESS_LINKS.map((link) => (
+						<Link
+							key={link.href}
+							href={link.href}
+							className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-2 underline decoration-line-2 underline-offset-4 hover:text-foreground"
+						>
+							{link.label}
+						</Link>
+					))}
+				</nav>
 				<details className="mt-4 border-t border-line pt-3">
 					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
 						Practice history, XP and streaks
@@ -201,9 +165,14 @@ export function PlanPage({
 						{purposes && <p className="mt-1 text-base text-foreground first-letter:uppercase">For {purposes}</p>}
 						<p className="mt-1 max-w-[60ch] text-sm text-ink-3">{LEVEL_CAN_DO[goal.level]}</p>
 						<div className="q-acts" style={{ marginTop: 14 }}>
-							<Link href="/start?edit=1" className="q-btn sec" data-testid="plan-change-goal">
-								Change goal
-							</Link>
+							<button
+								type="button"
+								onClick={() => settings.open("learner", "goals")}
+								className="q-btn sec"
+								data-testid="plan-change-goal"
+							>
+								Edit study goals
+							</button>
 							<Link href="/start?edit=1&check=1" className="q-btn sec" data-testid="plan-recheck">
 								Re-check my level
 							</Link>
@@ -229,98 +198,23 @@ export function PlanPage({
 									: "Set some minutes to see a date"}
 						</p>
 						<p className="mt-1 min-h-5 text-sm text-ink-3" aria-live="polite">
-							{shift ??
-								(dirty
-									? "About the same as your saved plan."
-									: `${hoursText(hoursDone)} of ~${topHours} guided hours done · at ${clock(savedMinutes)} × ${savedDays} days a week`)}
+							{hoursText(hoursDone)} of ~{topHours} guided hours done · {clock(minutes)} a day, {days}{" "}
+							{days === 1 ? "day" : "days"} a week
 						</p>
 						{facts && (
 							<p className="mt-2 text-sm font-semibold text-ink-2" data-testid="plan-gap">
-								You planned {clock(savedMinutes)} a day. The last {PACE_WINDOW_DAYS} days averaged{" "}
+								You planned {clock(minutes)} a day. The last {PACE_WINDOW_DAYS} days averaged{" "}
 								{clock(Math.round(facts.paceMinutes))} a day.
 							</p>
 						)}
 
-						<div className="mt-4 grid gap-x-10 gap-y-3 sm:grid-cols-2">
-							<Slider
-								header
-								value={minutes}
-								min={5}
-								max={maxMinutes}
-								step={5}
-								onChange={updateMinutes}
-								label="Minutes a day"
-								valueText={clock(minutes)}
-								ticks={[15, 30, 45, 60, 90, 120, 180, 240]}
-								testid="plan-minutes"
-								valueTestid="plan-minutes-value"
-							/>
-							<Slider
-								header
-								value={days}
-								min={1}
-								max={7}
-								step={1}
-								onChange={updateDays}
-								label="Days a week"
-								valueText={`${days} ${days === 1 ? "day" : "days"}`}
-								ticks
-								testid="plan-days"
-								valueTestid="plan-days-value"
-							/>
-						</div>
-
-						<div className="mt-3 flex min-h-10 flex-wrap items-center justify-between gap-3">
-							<p className="text-xs text-ink-3" data-testid="plan-real-pace">
-								{paceKnown
-									? paceDate
-										? `At your real pace (${facts!.paceMinutes} min a day over the last two weeks): ${monthOf(paceDate)}.`
-										: "At your real pace: no date yet."
-									: `At your real pace: not enough data yet (${facts?.paceDays ?? 0} of the ${MIN_PACE_DAYS} study days it needs, out of the last ${PACE_WINDOW_DAYS}).`}
-							</p>
-							{saving === "saved" ? (
-								<p
-									className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-2"
-									role="status"
-									aria-live="polite"
-									data-testid="plan-saved"
-								>
-									<CheckIcon className="size-3.5" aria-hidden="true" />
-									<CapLabel>Saved</CapLabel>
-								</p>
-							) : (
-								dirty && (
-									<div className="flex items-center gap-2">
-										<button
-											type="button"
-											onClick={() => {
-												setMinutes(savedMinutes);
-												setDays(savedDays);
-												setSaving("idle");
-											}}
-											className="text-xs font-semibold text-ink-3 underline underline-offset-2 hover:text-ink-2"
-										>
-											Reset
-										</button>
-										<button
-											type="button"
-											onClick={() => void save()}
-											disabled={saving === "saving"}
-											className="q-btn primary"
-											data-testid="plan-save"
-										>
-											{saving === "saving" && <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />}
-											Make this my plan
-										</button>
-									</div>
-								)
-							)}
-						</div>
-						{saving === "error" && (
-							<p className="text-xs text-miss" role="alert">
-								Couldn&apos;t save. Try again.
-							</p>
-						)}
+						<p className="mt-3 text-xs text-ink-3" data-testid="plan-real-pace">
+							{paceKnown
+								? paceDate
+									? `At your real pace (${facts!.paceMinutes} min a day over the last two weeks): ${monthOf(paceDate)}.`
+									: "At your real pace: no date yet."
+								: `At your real pace: not enough data yet (${facts?.paceDays ?? 0} of the ${MIN_PACE_DAYS} study days it needs, out of the last ${PACE_WINDOW_DAYS}).`}
+						</p>
 					</section>
 
 					{log && (

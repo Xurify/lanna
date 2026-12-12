@@ -4,8 +4,9 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useServerPushSync } from "@/components/server-events";
 import { useSettingsSaved } from "@/components/settings-signal";
-import { shouldTriggerNudge, type ScheduledNudge, type NotificationSettings } from "@/src/core";
-import { publishReminderSchedule } from "./notification-store.ts";
+import { deviceLanguageQuery, readHiddenLanguages, subscribeHiddenLanguages } from "@/components/hidden-languages";
+import { dayKey, shouldTriggerNudge, type ScheduledNudge, type NotificationSettings } from "@/src/core";
+import { isVisibleReminder, publishReminderSchedule } from "./notification-store.ts";
 
 const ReminderBanner = dynamic(() => import("./reminder-banner.tsx").then((module) => module.ReminderBanner), {
 	ssr: false,
@@ -19,18 +20,17 @@ interface ScheduleData {
 }
 
 const INITIAL_SCHEDULE_DELAY_MS = 3_000;
-const VISIBILITY_REFRESH_MIN_GAP_MS = 60_000;
+const RETRY_MS = 15_000;
 
-function getTodayKey(): string {
-	return new Date().toISOString().slice(0, 10);
-}
+let lastFired: { day: string; time: string } | null = null;
 
 function getFiredSlotKeys(): string[] {
 	if (typeof window === "undefined") return [];
 	try {
-		const key = `lanna:fired-nudges-${getTodayKey()}`;
+		const key = `lanna:fired-nudges-${dayKey(new Date())}`;
 		const raw = localStorage.getItem(key);
-		return raw ? (JSON.parse(raw) as string[]) : [];
+		const keys: unknown = raw && JSON.parse(raw);
+		return Array.isArray(keys) ? keys : [];
 	} catch {
 		return [];
 	}
@@ -39,7 +39,7 @@ function getFiredSlotKeys(): string[] {
 function recordFiredSlot(slotKey: string): void {
 	if (typeof window === "undefined") return;
 	try {
-		const storageKey = `lanna:fired-nudges-${getTodayKey()}`;
+		const storageKey = `lanna:fired-nudges-${dayKey(new Date())}`;
 		const current = getFiredSlotKeys();
 		if (!current.includes(slotKey)) {
 			current.push(slotKey);
@@ -50,109 +50,130 @@ function recordFiredSlot(slotKey: string): void {
 	}
 }
 
+function dueReminder(data: ScheduleData, now: Date): ScheduledNudge | null {
+	if (!data.settings.enabled || !data.schedule.length) return null;
+	const firedKeys = getFiredSlotKeys();
+	if (lastFired?.day === dayKey(now)) firedKeys.push(lastFired.time);
+	return shouldTriggerNudge({
+		nudges: data.schedule,
+		firedKeys,
+		now,
+		dailyGoal: data.dailyGoal,
+		todayMinutes: data.todayMinutes,
+	});
+}
+
 export function ReminderScheduler() {
-	const [data, setData] = useState<ScheduleData | null>(null);
 	const [bannerNudge, setBannerNudge] = useState<ScheduledNudge | null>(null);
-	const dataRef = useRef<ScheduleData | null>(null);
-	dataRef.current = data;
-	const controllerRef = useRef<AbortController | null>(null);
-	const lastFetchAtRef = useRef(0);
+	const dismiss = useCallback(() => setBannerNudge(null), []);
+	const cached = useRef<{ day: string; data: ScheduleData } | null>(null);
+	const pending = useRef<AbortController | null>(null);
+
+	const refreshSchedule = useCallback(async () => {
+		pending.current?.abort();
+		const controller = new AbortController();
+		pending.current = controller;
+		const now = new Date();
+		const day = dayKey(now);
+		const hidden = readHiddenLanguages();
+		const query = deviceLanguageQuery({ tz: String(now.getTimezoneOffset()), scheduleOnly: "1" }, hidden);
+		const stale = () => controller.signal.aborted || hidden !== readHiddenLanguages() || day !== dayKey(new Date());
+		try {
+			const response = await fetch(`/api/reminders/schedule?${query}`, {
+				cache: "no-store",
+				signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+			});
+			if (!response.ok) throw new Error("Could not load reminders");
+			const data = (await response.json()) as ScheduleData;
+			if (stale()) return;
+			cached.current = { day, data };
+			publishReminderSchedule(data.schedule);
+			setBannerNudge((current) =>
+				current &&
+				(current.id === "test-alert" ||
+					data.schedule.some(
+						(nudge) =>
+							`${day}-${nudge.id}` === current.id &&
+							nudge.languageId === current.languageId &&
+							nudge.href === current.href,
+					))
+					? current
+					: null,
+			);
+			if (!dueReminder(data, new Date())) return;
+
+			const { dispatchReminderAlert } = await import("./notification-dispatcher.ts");
+			if (stale()) return;
+			const nudge = dueReminder(data, new Date());
+			if (!nudge || !isVisibleReminder(nudge)) return;
+			lastFired = { day, time: nudge.time };
+			recordFiredSlot(nudge.time);
+			void dispatchReminderAlert({
+				nudge: { ...nudge, id: `${day}-${nudge.id}` },
+				soundPreset: data.settings.soundPreset,
+				systemNotification: data.settings.systemNotification,
+				inAppBanner: data.settings.inAppBanner,
+			}).catch(() => {});
+		} catch {
+			if (stale()) return;
+			cached.current = null;
+			setBannerNudge(null);
+			publishReminderSchedule([]);
+		} finally {
+			if (pending.current === controller) pending.current = null;
+		}
+	}, []);
 
 	useEffect(() => {
 		const onBanner = (event: Event) => {
 			const nudge = (event as CustomEvent<ScheduledNudge>).detail;
-			if (nudge) setBannerNudge(nudge);
+			if (nudge && isVisibleReminder(nudge)) setBannerNudge(nudge);
 		};
-		window.addEventListener("lanna:reminder-banner", onBanner);
-		return () => window.removeEventListener("lanna:reminder-banner", onBanner);
-	}, []);
-
-	const refreshSchedule = useCallback(async () => {
-		controllerRef.current?.abort();
-		const controller = new AbortController();
-		controllerRef.current = controller;
-		lastFetchAtRef.current = Date.now();
-		try {
-			const timezoneOffset = new Date().getTimezoneOffset();
-			const response = await fetch(`/api/reminders/schedule?tz=${timezoneOffset}`, {
-				cache: "no-store",
-				signal: controller.signal,
-			});
-			if (response.ok && !controller.signal.aborted) {
-				const json = (await response.json()) as ScheduleData;
-				publishReminderSchedule(json.schedule);
-				setData(json);
-			}
-		} catch {}
-	}, []);
-
-	useEffect(() => {
-		const initialTimer = window.setTimeout(() => {
-			void refreshSchedule();
-		}, INITIAL_SCHEDULE_DELAY_MS);
-
 		const onVisibilityChange = () => {
-			if (
-				document.visibilityState === "visible" &&
-				Date.now() - lastFetchAtRef.current >= VISIBILITY_REFRESH_MIN_GAP_MS
-			) {
-				void refreshSchedule();
-			}
+			if (document.visibilityState === "visible") void refreshSchedule();
 		};
+		const onHiddenChange = () => {
+			dismiss();
+			publishReminderSchedule([]);
+			void import("./notification-dispatcher.ts").then(({ dismissHiddenAlerts }) => dismissHiddenAlerts());
+			void refreshSchedule();
+		};
+		if (window.lanna?.notifications) {
+			void import("./notification-dispatcher.ts").then(({ bindDesktopClicks, dismissHiddenAlerts }) => {
+				bindDesktopClicks();
+				dismissHiddenAlerts();
+			});
+		}
+		const unsubscribe = subscribeHiddenLanguages(onHiddenChange);
+		const onPractice = () => void refreshSchedule();
+		window.addEventListener("lanna:review-changed", onPractice);
+		window.addEventListener("lanna:reminder-banner", onBanner);
 		document.addEventListener("visibilitychange", onVisibilityChange);
-
+		const initialTimer = window.setTimeout(() => {
+			if (!cached.current && !pending.current) void refreshSchedule();
+		}, INITIAL_SCHEDULE_DELAY_MS);
+		const timer = window.setInterval(() => {
+			if (pending.current) return;
+			const current = cached.current;
+			const now = new Date();
+			if (!current || current.day !== dayKey(now) || dueReminder(current.data, now)) void refreshSchedule();
+		}, RETRY_MS);
 		return () => {
+			unsubscribe();
 			window.clearTimeout(initialTimer);
-			controllerRef.current?.abort();
+			window.clearInterval(timer);
+			pending.current?.abort();
+			pending.current = null;
+			window.removeEventListener("lanna:review-changed", onPractice);
+			window.removeEventListener("lanna:reminder-banner", onBanner);
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 		};
-	}, [refreshSchedule]);
+	}, [dismiss, refreshSchedule]);
 
-	useServerPushSync("reminders-changed", () => void refreshSchedule(), {
-		active: false,
-		debounceMs: 300,
-		resyncWhenIdle: false,
-	});
-
+	useServerPushSync("reminders-changed", () => void refreshSchedule(), { debounceMs: 300 });
 	useSettingsSaved((section) => {
 		if (section === "notifications") void refreshSchedule();
 	});
 
-	const hasActiveReminders = Boolean(data?.settings.enabled && data.schedule.length > 0);
-	useEffect(() => {
-		if (!hasActiveReminders) return;
-		const timer = window.setInterval(() => {
-			const current = dataRef.current;
-			if (!current || !current.settings.enabled) return;
-
-			const firedKeys = getFiredSlotKeys();
-			const nudge = shouldTriggerNudge({
-				nudges: current.schedule,
-				firedKeys,
-				now: new Date(),
-				dailyGoal: current.dailyGoal,
-				todayMinutes: current.todayMinutes,
-			});
-
-			if (nudge) {
-				const slotKey = `${nudge.id}-${nudge.time}`;
-				recordFiredSlot(slotKey);
-				recordFiredSlot(nudge.time);
-
-				if (current.settings.inAppBanner) setBannerNudge(nudge);
-				void import("./notification-dispatcher.ts").then(({ dispatchReminderAlert }) => {
-					dispatchReminderAlert({
-						nudge,
-						soundPreset: current.settings.soundPreset,
-						systemNotification: current.settings.systemNotification,
-						inAppBanner: current.settings.inAppBanner,
-					});
-				});
-			}
-		}, 30_000);
-
-		return () => window.clearInterval(timer);
-	}, [hasActiveReminders]);
-
-	return bannerNudge ? <ReminderBanner initialNudge={bannerNudge} onDismiss={() => setBannerNudge(null)} /> : null;
+	return bannerNudge ? <ReminderBanner initialNudge={bannerNudge} onDismiss={dismiss} /> : null;
 }

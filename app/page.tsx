@@ -10,7 +10,6 @@ import {
 	progressSummary,
 	readSettingsRecord,
 	skillProgress,
-	stageNow,
 } from "@/src/server";
 import { slotsConfigured } from "@/src/core";
 
@@ -48,12 +47,6 @@ export default function HomePage() {
 	} catch {
 		line = null;
 	}
-	let stage = null;
-	try {
-		stage = stageNow();
-	} catch {
-		stage = null;
-	}
 	const timezoneOffset = new Date().getTimezoneOffset();
 	let skills = null;
 	try {
@@ -79,7 +72,6 @@ export default function HomePage() {
 			skills={skills}
 			initialDay={day}
 			initialLine={line}
-			initialStage={stage}
 			initialDated={dated}
 			initialDayLog={initialDayLog}
 			initialOutside={initialOutside}

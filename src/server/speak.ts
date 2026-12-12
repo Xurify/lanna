@@ -1,3 +1,6 @@
+import { sttEngine, sttScript, type SttEngine } from "./stt-engine.ts";
+export { sttEngine } from "./stt-engine.ts";
+import { aiStatus } from "./ai-status.ts";
 import type { VoiceFeature } from "../core/voice-usage.ts";
 import { recordVoiceUsage, wavSeconds } from "./voice-usage.ts";
 import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
@@ -169,18 +172,6 @@ async function ask(engine: PiEngine, systemPrompt: string, prompt: string, usage
 	return text;
 }
 
-type SttEngine = "elevenlabs" | "deepgram" | "groq";
-
-const sttScript = () => (process.env.NODE_ENV !== "production" ? process.env.LANNA_STT_SCRIPT : undefined);
-
-export function sttEngine(): SttEngine | null {
-	if (sttScript()) return "elevenlabs";
-	if (keyValue("ELEVENLABS_API_KEY")) return "elevenlabs";
-	if (keyValue("GROQ_API_KEY")) return "groq";
-	if (keyValue("DEEPGRAM_API_KEY")) return "deepgram";
-	return null;
-}
-
 export const STT_MAX_BYTES = 12 * 1024 * 1024;
 
 // ElevenLabs Scribe takes ISO 639-3 language_code values.
@@ -312,6 +303,16 @@ interface SpeakState {
 	pron: PronEngine | null;
 	unfinished: { id: string; scene: string; sceneTitle: string; turns: number } | null;
 	recent: SpeakIndexEntry[];
+}
+
+export function scoredChapterScene() {
+	try {
+		if (!aiStatus().ready || pronounceEngine() !== "azure") return;
+		const { canSpeak, stt, scenes } = speakState();
+		if (canSpeak && stt) return scenes.find((scene) => scene.why === "chapter");
+	} catch {
+		return;
+	}
 }
 
 export function speakState(): SpeakState {

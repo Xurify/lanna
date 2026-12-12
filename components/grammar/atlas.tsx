@@ -35,8 +35,8 @@ export function GrammarAtlas({ initial }: { initial: AtlasCell[] | null }) {
 				) : (
 					<>
 						<p className="q-line dim mt-2 max-w-2xl">
-							Each cell is one drill, and the percentage is how often you were right on the first try, with no help.
-							Point at a cell to read its rule and what went wrong, then click it to practice.{" "}
+							Each cell shows how often your first answer was exact, including accents, without help. Point at a cell to
+							read its rule and what went wrong, then click it to practice.{" "}
 							<span className="font-semibold text-foreground">Not tried</span> means the drill is there and you have not
 							done it. A grey cell with a reason in it, like{" "}
 							<span className="font-semibold text-foreground">dictionary form</span>, has no drill because the word does
@@ -110,10 +110,10 @@ function CellRecord({ cell }: { cell: AtlasCell }) {
 		<div className="mt-3 flex flex-col gap-1 text-sm text-ink-3">
 			{cell.reps > 0 && (
 				<p>
-					First tries: {cell.right} of {cell.reps} right
-					{cell.accents > 0 ? `, ${cell.accents} with only an accent missing` : ""}.
+					Exact on the first try · {cell.right} of {cell.reps}
 				</p>
 			)}
+			{cell.accents > 0 && <p>Accent-only misses · {cell.accents}</p>}
 			{wrong && <p>Wrong on the first try: {wrong}.</p>}
 			{spoken && <p>Said wrong in Speak: {spoken}.</p>}
 			{cell.unit && (
@@ -183,7 +183,7 @@ function Cell({ cell, selected, onSelect }: { cell: AtlasCell; selected: boolean
 					}
 					onSelect(cell);
 				}}
-				title={cell.reps > 0 ? `${cell.right} of ${cell.reps} right on the first try` : "No first tries yet"}
+				title={cell.reps > 0 ? `${cell.right} of ${cell.reps} exact on the first try` : "No first tries yet"}
 			>
 				{inner}
 				{cell.accuracy === null ? null : (

@@ -118,12 +118,19 @@ test("review detection is read-only; the third unassisted target miss corrects t
 	const { reviewStore } = await import("../src/store/review.ts");
 	const { knownWordStore } = await import("../src/store/known-words.ts");
 	const { answerReview, reviewStatus } = await import("../src/server/review.ts");
+	const { writingTargets } = await import("../src/server/writing.ts");
 	reviewStore.writeCards({ [card.id]: card });
 	knownWordStore.set(card.slug, card.lemma, true, new Date("2026-10-31T10:00:00Z"));
+	assert.deepEqual(reviewStatus(new Date(entry(1).reviewedAt), 0, { mint: false }).leeches, []);
+	assert.deepEqual(writingTargets(), []);
 	answerReview({ cardId: card.id, given: "", rating: 1 }, new Date(entry(1).reviewedAt));
 	answerReview({ cardId: card.id, given: "", rating: 1 }, new Date(entry(2).reviewedAt));
 	assert.equal(knownWordStore.has(card.slug), true);
 	assert.ok(reviewStatus(new Date(entry(3).reviewedAt), 0).leeches.some((word) => word.slug === card.slug));
+	assert.deepEqual(
+		writingTargets().map((word) => word.slug),
+		[card.slug],
+	);
 	assert.equal(knownWordStore.has(card.slug), true);
 	answerReview({ cardId: card.id, given: "", rating: 1 }, new Date(entry(3).reviewedAt));
 	assert.equal(knownWordStore.has(card.slug), false);

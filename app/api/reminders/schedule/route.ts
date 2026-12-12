@@ -1,9 +1,7 @@
 import { apiRoute, tzOf } from "@/src/server/api-route";
-import { shownProfiles } from "@/config";
 import { languageDay } from "@/src/server/day-plan";
 import { dayLogDays } from "@/src/server/daylog";
 import { withProfile } from "@/src/server/language";
-import { progressSummary } from "@/src/server/lesson";
 import { readSettingsRecord } from "@/src/server/route-stores";
 import {
 	analyzeStudyTrends,
@@ -24,7 +22,6 @@ export interface ReminderScheduleResponse {
 	schedule: ScheduledNudge[];
 	todayMinutes: number;
 	dailyGoal: number;
-	streak: number;
 	languages?: DayLanguage[];
 }
 
@@ -38,35 +35,30 @@ export const GET = apiRoute(async function GET(req: Request) {
 		...(settingsRecord?.notifications ?? {}),
 	};
 
-	const profiles = shownProfiles();
+	const query = new URL(req.url).searchParams;
+	const hidden = new Set(query.getAll("hidden"));
+	const scheduleOnly = query.get("scheduleOnly") === "1";
+	const hasSlots = settings.enabled && (settings.times.length > 0 || settings.smartAutoNudge);
+	const languages =
+		scheduleOnly && !hasSlots
+			? []
+			: languageDay(tz).languages.filter((language) => language.setUp && !hidden.has(language.id));
 	const allDays: DayLog[] = [];
-	for (const pid of profiles) {
-		const days = withProfile(pid, () => dayLogDays(todayIso, tz, 30));
-		allDays.push(...days);
+	if (settings.smartAutoNudge || !scheduleOnly) {
+		for (const { id } of languages) {
+			allDays.push(...withProfile(id, () => dayLogDays(todayIso, tz, 30)));
+		}
 	}
 	const trends = analyzeStudyTrends(allDays);
 
-	const dayPlan = languageDay(tz);
-	const activeSummary = progressSummary(tz);
-
-	const schedule = buildDailyNudges({
-		settings,
-		trends,
-		dailyGoal: dayPlan.minutes,
-		todayMinutes: dayPlan.practiced,
-		tasks: activeSummary.plan?.tasks ?? [],
-		languageName: dayPlan.languages.find((l) => l.running)?.english ?? "your language",
-		languages: dayPlan.languages,
-	});
-
+	const schedule = buildDailyNudges({ settings, trends, languages });
 	const response: ReminderScheduleResponse = {
 		settings,
 		trends,
 		schedule,
-		todayMinutes: dayPlan.practiced,
-		dailyGoal: dayPlan.minutes,
-		streak: activeSummary.streak?.days ?? 0,
-		languages: dayPlan.languages,
+		todayMinutes: languages.reduce((sum, language) => sum + Math.min(language.practiced, language.minutes), 0),
+		dailyGoal: languages.reduce((sum, language) => sum + language.minutes, 0),
+		languages,
 	};
 
 	return Response.json(response);

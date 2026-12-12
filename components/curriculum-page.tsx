@@ -154,7 +154,7 @@ export function CurriculumPage({
 					<>
 						<p className="mt-2 text-sm text-ink-2">
 							{current ? current.stage.toUpperCase() + " · " + current.title + " · " : ""}
-							{state.done} of {state.total} course units · Goal {goal.level}
+							{state.done} of {state.total} required units · Goal {goal.level}
 						</p>
 						<nav aria-label="Course stages" className="mt-4 grid grid-cols-4 gap-2">
 							{STAGES.map((s) => {

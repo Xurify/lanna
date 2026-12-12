@@ -109,6 +109,20 @@ test("a unit's own prerequisites lock it inside an open chapter", () => {
 	assert.match(modal.needs ?? "", /I, you, we/);
 });
 
+test("the course and its stages agree when every required unit is complete", () => {
+	const state = curriculumState({}, "B2");
+	const required = state.chapters.flatMap((ch) => ch.units.filter((u) => ["words", "drill", "tutor"].includes(u.kind)));
+	const evidence = Object.fromEntries(required.map((u) => [u.id, { lessons: 30, reps: 30, correct: 30 }]));
+	const complete = curriculumState(evidence, "B2");
+	assert.ok(complete.chapters.every((ch) => ch.done));
+	assert.equal(
+		complete.total,
+		complete.chapters.reduce((n, c) => n + c.total, 0),
+	);
+	assert.equal(complete.done, required.length);
+	assert.equal(complete.done, complete.total);
+});
+
 test("the target level bounds the count; hours and the projection move with progress", () => {
 	const fresh = curriculumState({}, "B1");
 	const toB2 = curriculumState({}, "B2");
@@ -154,9 +168,8 @@ test("the daily plan: review first, listen (input) before the lesson, strengthen
 		["review", "listen", "lesson", "strengthen", "words", "read", "speak", "fluency"],
 	);
 	assert.equal(plan.tasks[1]!.href, "/listen");
-	// Speak: the chapter's open tutor unit first; once that is held, a
-	// spoken scene (a link into /speak), never a text chat or a story.
 	assert.equal(plan.tasks[6]!.via, "tutor");
+	assert.equal(plan.tasks[6]!.href, "/curriculum?view=chapters#unit-" + plan.tasks[6]!.unit);
 	const held: Record<string, UnitEvidence> = { ...evidence };
 	for (const u of state.chapters.flatMap((c) => c.units))
 		if (u.kind === "tutor") held[u.id] = { lessons: 2, reps: 0, correct: 0 };

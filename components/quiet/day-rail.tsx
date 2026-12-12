@@ -15,7 +15,6 @@ import type {
 	PlanTask,
 	PracticeDay,
 	Projection,
-	ReturnRampView,
 	StampState,
 	StrandBalance,
 	TrailLog,
@@ -54,7 +53,7 @@ export interface Summary {
 	review: { due: number; newLeft: number; total: number; available: boolean };
 	curriculum: CurriculumState;
 	plan: Plan;
-	returnRamp?: ReturnRampView | null;
+	sessionMinutes?: number;
 	recallToday?: import("@/src/core").TargetLadderWarmupWord[];
 	recallTomorrow?: number;
 	afterPlan?: AfterPlan;
@@ -174,15 +173,6 @@ export function DayRail({ s, overview }: { s: Summary | null; overview?: React.R
 							<QIcon name="flag" />
 							<p data-testid="goal-plan">{goalLine(s)}</p>
 						</div>
-					)}
-					{s?.returnRamp && (
-						<p className="mt-3 text-[12.5px] leading-snug text-ink-3" data-testid="rail-return-ramp">
-							{s.returnRamp.adjustment === "held"
-								? "You chose to repeat this step next time."
-								: s.returnRamp.todayDone
-									? "Today’s step is done."
-									: `Step ${s.returnRamp.day} of ${s.returnRamp.totalDays} · Aim for ${s.returnRamp.todayMinutes} min today.`}
-						</p>
 					)}
 				</div>
 			</aside>

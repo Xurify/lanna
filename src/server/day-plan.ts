@@ -1,7 +1,7 @@
 import { activeProfile, shownProfiles, withProfile } from "../../config.ts";
 import type { DayLanguage, LanguageDay } from "../core/day-plan.ts";
 import { profileLanguage } from "./active-language.ts";
-import { progressSummary, setGoal } from "./lesson.ts";
+import { progressSummary, setGoal, setSessionMinutes } from "./lesson.ts";
 
 export function languageDay(tz?: number, now = new Date()): LanguageDay {
 	const running = activeProfile();
@@ -16,11 +16,11 @@ export function languageDay(tz?: number, now = new Date()): LanguageDay {
 				english: info.english,
 				endonym: info.endonym,
 				running: id === running,
-				minutes: s.goal.minutesPerDay,
+				minutes: s.sessionMinutes,
+				goalMinutes: s.goal.minutesPerDay,
 				practiced: s.todayMinutes,
 				setUp,
 				tasks: setUp ? s.plan.tasks : [],
-				ramp: setUp ? (s.returnRamp ?? null) : null,
 			},
 		];
 	});
@@ -32,11 +32,19 @@ export function languageDay(tz?: number, now = new Date()): LanguageDay {
 	};
 }
 
-export function setLanguageMinutes(minutes: Record<string, number>, tz?: number, now = new Date()): LanguageDay {
+export function setLanguageMinutes(
+	minutes: Record<string, number>,
+	tz?: number,
+	now = new Date(),
+	scope: "today" | "daily" | "reset" = "daily",
+): LanguageDay {
 	const listed = new Set(shownProfiles());
 	for (const [id, m] of Object.entries(minutes)) {
 		if (!listed.has(id) || typeof m !== "number" || !Number.isFinite(m)) continue;
-		withProfile(id, () => setGoal({ minutesPerDay: m }, tz, now));
+		withProfile(id, () => {
+			setSessionMinutes(scope === "today" ? m : null, tz, now);
+			if (scope === "daily") setGoal({ minutesPerDay: m }, tz, now);
+		});
 	}
 	return languageDay(tz, now);
 }

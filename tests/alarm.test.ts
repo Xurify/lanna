@@ -215,6 +215,17 @@ describe("wake-up alarm server drill and grading", () => {
 		process.env.LANNA_DATA_DIR = scratch;
 		try {
 			const { alarmDrillFor, answerAlarmDrillItem, completeAlarmDrill } = await import("../src/server/alarm.ts");
+			const { setGoal } = await import("../src/server/lesson.ts");
+			assert.deepEqual(alarmDrillFor({ count: 5 }).items, []);
+			setGoal({ minutesPerDay: 20, onboarded: true });
+			const { GET } = await import("../app/api/alarm/drill/route.ts");
+			const response = await GET(new Request("http://localhost/api/alarm/drill?count=5&hidden=slovak"));
+			assert.equal(response.status, 200);
+			const hidden = await response.json();
+			assert.deepEqual(hidden.items, []);
+			assert.deepEqual(hidden.languages, {});
+			assert.equal(hidden.reviewCount + hidden.blitzCount, 0);
+			assert.doesNotMatch(JSON.stringify(hidden), /slovak|slovenčina/i);
 			const payload = alarmDrillFor({ count: 5, tz: 0 });
 			assert.ok(payload.items.length >= 5, `expected at least 5 drill items, got ${payload.items.length}`);
 			assert.equal(payload.languageId, "slovak");

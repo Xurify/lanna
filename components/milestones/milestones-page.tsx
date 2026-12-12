@@ -439,7 +439,7 @@ function Evidence({ facts }: { facts: LearnerFacts }) {
 					value={facts.level}
 					line={`where the curriculum has you${facts.placed ? " (placement set the start; lessons move it)" : ""} · ${Math.round(facts.levelProgress * 100)}% through it`}
 				/>
-				<Fact label="Words" value={n(facts.vocabulary)} line={wordsLine(facts)} />
+				<Fact label="Estimated vocabulary" value={n(facts.vocabulary)} line={wordsLine(facts)} />
 				<Fact label="Speed" value={`${facts.speed.wpm} w/min`} line={speedLine} dim={facts.speed.basis === "level"} />
 				<Fact
 					label="Pace"
@@ -458,12 +458,9 @@ function Evidence({ facts }: { facts: LearnerFacts }) {
 			)}
 			{facts.listen.knownSentences.total >= 10 && (
 				<p className="mt-3 font-prose text-sm text-muted-foreground">
-					Of the {facts.listen.knownSentences.total} Listen sentences built only from words the app counts as known, you
-					understood {facts.listen.knownSentences.right} (
-					{pct(facts.listen.knownSentences.right / facts.listen.knownSentences.total)}).{" "}
-					{facts.listen.knownSentences.right / facts.listen.knownSentences.total < 0.75
-						? "The word count above is generous, then; the speed figure is the one to trust."
-						: "So the word count above holds up."}
+					You got {facts.listen.knownSentences.right} of {facts.listen.knownSentences.total} listening sentences exactly
+					right ({pct(facts.listen.knownSentences.right / facts.listen.knownSentences.total)}). These sentences use
+					words included in your vocabulary estimate.
 				</p>
 			)}
 		</section>

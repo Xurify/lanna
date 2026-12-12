@@ -92,6 +92,10 @@ describe("the reader's text", () => {
 			storyBookMeta({ wordCount: 40, coverage: 0, lastScore: { correct: 2, total: 3 } }),
 			"about 1 min · 2 of 3 right",
 		);
+		assert.equal(
+			storyBookMeta({ wordCount: 40, coverage: 0, reads: 2, lastScore: { correct: 3, total: 3, lookups: 1 } }),
+			"about 1 min · 3 of 3 right · Assisted reread · 1 lookup",
+		);
 	});
 
 	it("several links, one on each line, are told from one link and from a text", () => {

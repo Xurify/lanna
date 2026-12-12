@@ -510,7 +510,7 @@ function SettingsDialogBody({
 										hint="Your languages, your goals, and how the tutor explains and checks."
 										testid="section-learner"
 									>
-										<LearnerSection onClose={onClose} />
+										<LearnerSection onClose={onClose} focusGoals={initialRow === "goals"} />
 									</SettingsSection>
 								)}
 								{active === "data" && (

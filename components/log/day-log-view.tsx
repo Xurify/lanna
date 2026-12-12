@@ -12,6 +12,7 @@ const KIND_ICON: Record<string, QIconName> = {
 	mixups: "mix",
 	personal: "letter",
 	listen: "listen",
+	read: "read",
 	speak: "speak",
 	fluency: "fast",
 	review: "review",

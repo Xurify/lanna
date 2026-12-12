@@ -32,7 +32,7 @@ export function stageSentence(milestones: readonly MilestoneEstimate[]): StageVi
 	const title = `"${target.def.title}"`;
 	const estimated = target.speed.basis === "level";
 	const meters = {
-		words: { have: target.words.have, need: target.words.need, estimated: false },
+		words: { have: target.words.have, need: target.words.need, estimated: true },
 		speed: target.speed.need > 0 ? { have: target.speed.have, need: target.speed.need, estimated } : null,
 	};
 	if (target.binding === "speed") {
@@ -49,7 +49,7 @@ export function stageSentence(milestones: readonly MilestoneEstimate[]): StageVi
 	if (target.binding === "words") {
 		return {
 			title: target.def.title,
-			line: `Words limit ${title}: you know ${target.words.have} of the ${target.words.need} the speech needs.`,
+			line: `Words limit ${title}: estimated vocabulary ${target.words.have} of about ${target.words.need} words needed.`,
 			detail: target.words.toGo > 0 ? `${target.words.toGo} more to go.` : null,
 			binding: "words",
 			...meters,

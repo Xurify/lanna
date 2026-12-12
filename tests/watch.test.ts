@@ -428,14 +428,10 @@ test("dailyPlan: a waiting video is a Watch task; none when nothing waits", () =
 	const notPicked = dailyPlan({ ...tight, watch: long });
 	assert.ok(!notPicked.tasks.some((t) => t.id === "watch"), "a long video the plan chose is cut on a short day");
 	const picked = dailyPlan({ ...tight, watch: { ...long, chosen: true } });
+	assert.ok(picked.minutes <= tight.minutesPerDay);
 	assert.ok(
-		picked.tasks.some((t) => t.id === "watch"),
-		"a video the learner picked is kept",
-	);
-	assert.deepEqual(
-		picked.tasks.filter((t) => t.id !== "watch").map((t) => t.id),
-		notPicked.tasks.map((t) => t.id),
-		"and it does not push the other strands out",
+		!picked.tasks.some((t) => t.id === "watch"),
+		"a chosen video longer than today's budget stays on the shelf",
 	);
 });
 

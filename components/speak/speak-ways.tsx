@@ -548,7 +548,7 @@ export const SPEAK_WAYS: SpeakWay[] = [
 		id: "solo",
 		href: "/speak/self-talk",
 		title: "On your own",
-		line: "Talk about a topic for a few minutes, then hear it back with what to fix.",
+		line: "Pick a topic and speak at your own pace. Use the prompts if you get stuck.",
 		Sketch: SoloSketch,
 	},
 	{

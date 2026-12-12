@@ -509,9 +509,9 @@ export function PracticeTime({ ms, how }: { ms: number | null; how: string }) {
 			{ms === null ? (
 				<Pulse className="h-4 w-10" />
 			) : (
-				<span className="tabular-nums text-foreground">{practiceClock(ms)}</span>
+				<span className="cap-center tabular-nums text-foreground">{practiceClock(ms)}</span>
 			)}
-			<span>practice time</span>
+			<span className="cap-center">practice time</span>
 			<span className="sr-only">. {how}</span>
 		</p>
 	);

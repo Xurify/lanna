@@ -11,7 +11,7 @@ import { CapLabel } from "@/components/ui/cap-label";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { ChapterProgress } from "@/components/chapter-progress";
 import { LearningNav } from "@/components/learning-nav";
-import { SkillBar } from "@/components/plan/skill-bar";
+import { SkillBar, skillSummary } from "@/components/plan/skill-bar";
 import { EntryRow } from "@/components/log/day-log-view";
 import type { DayLog } from "@/src/core";
 import { DayRail, greeting, todayDate, taskLabel, words, type Summary } from "@/components/quiet/day-rail";
@@ -22,16 +22,7 @@ import { useSettingsDialog } from "@/components/settings/settings-context";
 import { startTutorChat } from "@/components/lesson/tutor";
 import { switchLanguage } from "@/components/switch-language";
 import { curriculumUnit, skillNames, skillPercent, tutorUnitPrompt, weakSpotGroups, type SkillWeek } from "@/src/core";
-import type {
-	AfterPlan,
-	DatedSceneView,
-	DayLanguage,
-	LanguageDay,
-	LineState,
-	PlanTask,
-	StageView,
-	UnitState,
-} from "@/src/core";
+import type { AfterPlan, DatedSceneView, DayLanguage, LanguageDay, LineState, PlanTask, UnitState } from "@/src/core";
 import { TodayLineRow } from "@/components/today-line-row";
 import { shownDay, useHiddenLanguages } from "@/components/hidden-languages";
 import { WhereYouAre } from "@/components/where-you-are";
@@ -40,7 +31,6 @@ import { useActiveLanguage } from "@/components/speech";
 import { choosable, DayPath, type PlanStep as Step } from "@/components/day-path";
 import { DaySplit } from "@/components/day-split";
 import { InlineWarmupCheck } from "./target-ladder";
-import { ReturnRampCard } from "@/components/return-ramp-card";
 
 const SetupDialog = dynamic(() => import("@/components/setup-dialog").then((module) => module.SetupDialog), {
 	ssr: false,
@@ -56,9 +46,10 @@ function bare(title: string): string {
 }
 
 function SkillOverview({ language, weeks }: { language?: string; weeks: SkillWeek[] | null }) {
-	const scores = weeks?.at(-1)?.scores;
+	const latest = weeks?.at(-1);
+	const scores = latest?.scores;
 	const prior = weeks?.at(-5)?.scores;
-	const hasAnswers = scores && skillNames.some((name) => scores[name].total > 0);
+	const hasAnswers = latest && skillNames.some((name) => skillSummary(latest, name));
 	const hasPrior = prior && skillNames.some((name) => prior[name].total > 0);
 	return (
 		<section data-testid="skill-overview" className="pt-1">
@@ -87,16 +78,20 @@ function SkillOverview({ language, weeks }: { language?: string; weeks: SkillWee
 					</div>
 					<ul className="my-2" aria-label="Successful attempts by skill">
 						{skillNames.map((name) => {
-							const score = scores[name],
+							const score = latest.scores[name],
 								value = skillPercent(score),
 								previous = prior ? skillPercent(prior[name]) : null;
 							return (
 								<li key={name} className="grid min-h-9 grid-cols-[5.5rem_1fr_auto] items-center gap-2.5 text-sm">
 									<span className="font-medium">{name}</span>
-									<SkillBar value={value} previous={previous} className="h-1.5" />
+									<SkillBar
+										value={value}
+										previous={previous}
+										className={cn("h-1.5", value === null && previous === null && "invisible")}
+									/>
 									<span className="q-num min-w-16 text-right text-[13px] text-ink-2">
 										{value === null ? (
-											"No data"
+											(skillSummary(latest, name) ?? "—")
 										) : (
 											<>
 												<b className="font-semibold text-foreground">{score.right}</b> / {score.total}
@@ -124,7 +119,6 @@ export function Today({
 	initialSummary = null,
 	initialDay = null,
 	initialLine = null,
-	initialStage = null,
 	initialDated = null,
 	initialDayLog = null,
 	initialOutside = null,
@@ -134,7 +128,6 @@ export function Today({
 	initialSummary?: Summary | null;
 	initialDay?: LanguageDay | null;
 	initialLine?: LineState | null;
-	initialStage?: StageView | null;
 	initialDated?: { next: DatedSceneView | null; awaitingOutcome: DatedSceneView[] } | null;
 	initialDayLog?: DayLog | null;
 	initialOutside?: OutsideListeningState | null;
@@ -142,7 +135,6 @@ export function Today({
 	const lang = useActiveLanguage();
 	const router = useRouter();
 	const line = initialLine;
-	const stage = initialStage;
 	const dated = initialDated;
 	const soonest = dated?.awaitingOutcome[0] ?? dated?.next ?? null;
 	const [s, setS] = useState<Summary | null>(initialSummary);
@@ -162,7 +154,7 @@ export function Today({
 	const [setupOpen, setSetupOpen] = useState(false);
 	const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
 	const [busy, setBusy] = useState(false);
-	const [rampBusy, setRampBusy] = useState(false);
+	const [recallBusy, setRecallBusy] = useState(false);
 	const [tutorError, setTutorError] = useState<string | null>(null);
 	const [choosingVideo, setChoosingVideo] = useState(false);
 	const zeroKeys = useZeroKeys();
@@ -231,7 +223,17 @@ export function Today({
 	}, [lessonUpNext]);
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (e.defaultPrevented || e.key !== "Enter" || busy || !enterable || !s || setupOpen || choosingVideo) return;
+			if (
+				e.defaultPrevented ||
+				e.key !== "Enter" ||
+				busy ||
+				!enterable ||
+				!s ||
+				setupOpen ||
+				split.open ||
+				choosingVideo
+			)
+				return;
 			if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
 			const t = e.target as HTMLElement | null;
 			if (
@@ -289,7 +291,7 @@ export function Today({
 			router.push(task.href ?? (task.unit ? `/speak/tutor?scene=${task.unit}` : "/speak"));
 	};
 	const open = (t: PlanTask) => {
-		if (t.href) router.push(t.href);
+		if (t.href && t.via !== "tutor") router.push(t.href);
 		else if (!(t.via === "tutor" && keyless)) speak(t);
 		else settings.open("keys");
 	};
@@ -312,37 +314,32 @@ export function Today({
 	const left = steps.filter((x) => !x.done).reduce((n, x) => n + x.minutes, 0);
 	const [recalling, setRecalling] = useState(false);
 	const [practiceError, setPracticeError] = useState(false);
-	const adjustPractice = useCallback(
-		(action: "dismiss" | "advance" | "repeat" | "recall") => {
-			setPracticeError(false);
-			setRampBusy(true);
-			void fetch(`/api/progress?tz=${new Date().getTimezoneOffset()}`, {
-				method: "PUT",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ returnRamp: action }),
+	const finishRecall = useCallback(() => {
+		setPracticeError(false);
+		setRecallBusy(true);
+		void fetch(`/api/progress?tz=${new Date().getTimezoneOffset()}`, {
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ recallDone: true }),
+		})
+			.then((response) => (response.ok ? (response.json() as Promise<Summary>) : null))
+			.then((next) => {
+				if (!next) throw Error();
+				setRecalling(false);
+				setS(next);
+				load();
 			})
-				.then((response) => (response.ok ? (response.json() as Promise<Summary>) : null))
-				.then((next) => {
-					if (!next) throw Error();
-					if (action === "recall") setRecalling(false);
-					setS(next);
-					load();
-				})
-				.catch(() => setPracticeError(true))
-				.finally(() => setRampBusy(false));
-		},
-		[load],
-	);
+			.catch(() => setPracticeError(true))
+			.finally(() => setRecallBusy(false));
+	}, [load]);
 
 	const renderNext = (x: Step) => {
 		const elsewhere = x.lang && !x.lang.running ? x.lang : null;
-		const isBaselineReview = Boolean(s?.returnRamp?.day === 1 && x.task?.id === "review" && !elsewhere);
 		return x.task ? (
 			<UpNext
 				task={x.task}
 				language={x.lang ?? lang}
 				busy={busy}
-				baselineReview={isBaselineReview}
 				enterable={enterable}
 				onOpen={() => start(x)}
 				onChooseVideo={choosable(x) ? () => setChoosingVideo(true) : undefined}
@@ -356,9 +353,7 @@ export function Today({
 	const date = todayDate();
 	const chapter = s?.curriculum.chapters.find((chapter) => chapter.id === s.curriculum.current);
 	const practiced = multi ? day!.practiced : (s?.todayMinutes ?? 0);
-	const goal = multi
-		? day!.languages.reduce((n, language) => n + (language.ramp?.todayMinutes ?? language.minutes), 0)
-		: (s?.returnRamp?.todayMinutes ?? s?.goal.minutesPerDay ?? 0);
+	const goal = multi ? day!.minutes : (s?.sessionMinutes ?? s?.goal.minutesPerDay ?? 0);
 	const today = s?.practice?.at(-1);
 	const recalled = today && today.recalled > 0 ? today : null;
 	const overview = <SkillOverview language={lang?.english} weeks={skills} />;
@@ -378,7 +373,7 @@ export function Today({
 									<div className="q-date">{date}</div>
 									<h1 className="q-hello @max-lg:!text-[28px]">{s && !up ? "Plan complete" : greeting() + "."}</h1>
 								</div>
-								{multi && (
+								{day && (
 									<button
 										type="button"
 										ref={splitButton}
@@ -389,7 +384,7 @@ export function Today({
 										className="lanna-press inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-line px-3 text-[13px] font-medium text-ink-2 hover:bg-well aria-expanded:bg-well aria-expanded:text-teal-2 pointer-coarse:min-h-11 @max-sm:size-11 @max-sm:px-0"
 									>
 										<SlidersHorizontalIcon className="size-4" />
-										<CapLabel className="@max-sm:sr-only">Split the day</CapLabel>
+										<CapLabel className="@max-sm:sr-only">{multi ? "Split the day" : "Session length"}</CapLabel>
 									</button>
 								)}
 							</div>
@@ -404,11 +399,7 @@ export function Today({
 											{multi && <span> · {day!.languages.length} languages</span>}
 										</span>
 										<span>
-											{practiced > 0 && left > 0 && (
-												<span className="@max-lg:hidden">
-													{practiced} of {goal} min logged ·{" "}
-												</span>
-											)}
+											{practiced > 0 && left > 0 && <span className="@max-lg:hidden">{practiced} min logged · </span>}
 											{left > 0 ? `About ${left} min left` : `${practiced} min logged`}
 										</span>
 									</div>
@@ -445,13 +436,13 @@ export function Today({
 							aria-label="Today's plan"
 						>
 							<h2 className="sr-only">Today’s plan</h2>
-							{multi && (
+							{day && (
 								<div id="today-split" className="day-fold" inert={!split.open}>
 									<div>
 										{split.session > 0 && (
 											<DaySplit
-												key={split.session}
-												day={day!}
+												key={split.session + ":" + day.languages.map((l) => l.id).join(",")}
+												day={day}
 												onCancel={closeSplit}
 												onSaved={(next) => {
 													setDay(next);
@@ -496,15 +487,6 @@ export function Today({
 									onChooseVideo={() => setChoosingVideo(true)}
 								/>
 							)}
-							{s?.returnRamp && (
-								<ReturnRampCard
-									ramp={s.returnRamp}
-									language={multi ? lang?.english : undefined}
-									busy={rampBusy}
-									onDismiss={() => adjustPractice("dismiss")}
-									onAdjust={adjustPractice}
-								/>
-							)}
 							{practiceError && <p role="alert">Couldn’t save that change. Try again.</p>}
 						</section>
 
@@ -521,7 +503,16 @@ export function Today({
 								<h2 className="text-[19px] font-semibold tracking-tight">Your {lang?.english ?? "practice"}</h2>
 								{recalled && (
 									<p className="mt-2 text-sm text-ink-2">
-										You recalled {recalled.recalled} of {recalled.attempts} cards without help after at least a day.
+										{recalled.recovered > 0 ? (
+											<>
+												You remembered {recalled.recovered} {recalled.recovered === 1 ? "word" : "words"} you missed
+												before{recalled.examples.length ? " · " + recalled.examples.join(" · ") : ""}.
+											</>
+										) : (
+											<>
+												You recalled {recalled.recalled} of {recalled.attempts} cards without help after at least a day.
+											</>
+										)}
 									</p>
 								)}
 
@@ -538,9 +529,9 @@ export function Today({
 										{recalling ? (
 											<InlineWarmupCheck
 												words={s.recallToday}
-												busy={rampBusy}
+												busy={recallBusy}
 												onCancel={() => setRecalling(false)}
-												onFinish={() => adjustPractice("recall")}
+												onFinish={finishRecall}
 											/>
 										) : (
 											<button type="button" className="q-btn ghost" onClick={() => setRecalling(true)}>
@@ -552,7 +543,7 @@ export function Today({
 							</section>
 						)}
 						<div className="mt-6 @min-[60rem]:hidden">{overview}</div>
-						<WhereYouAre stage={stage} scene={soonest} />
+						{soonest && <WhereYouAre stage={null} scene={soonest} />}
 						<details className="day-details mt-4 border-t border-line pt-3">
 							<summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[16px] font-semibold hover:text-teal-2">
 								More practice and today’s log
@@ -728,7 +719,6 @@ function UpNext({
 	task,
 	language,
 	busy,
-	baselineReview = false,
 	enterable,
 	onOpen,
 	onChooseVideo,
@@ -737,7 +727,6 @@ function UpNext({
 	task: PlanTask;
 	language: { id: string; english: string } | null;
 	busy: boolean;
-	baselineReview?: boolean;
 	enterable: boolean;
 	onOpen: () => void;
 	onChooseVideo?: () => void;
@@ -756,9 +745,7 @@ function UpNext({
 					<QIcon name={taskIcon(task)} />
 				)}
 				<span className="h-3 w-px bg-[var(--q-line-2)]" aria-hidden="true" />
-				<CapLabel className="text-[13px] font-medium text-teal-2">
-					{baselineReview ? "Baseline review" : taskLabel(task)}
-				</CapLabel>
+				<CapLabel className="text-[13px] font-medium text-teal-2">{taskLabel(task)}</CapLabel>
 			</div>
 			<div className="mt-3 grid items-center gap-4 @lg:grid-cols-[1fr_auto] @lg:gap-6">
 				<div className="min-w-0">
@@ -800,9 +787,6 @@ function UpNext({
 }
 
 function reviewMeta(s: Summary): React.ReactNode {
-	if (s.returnRamp?.day === 1 && s.review.due > 8) {
-		return <>Start with 8 of {s.review.due} due cards. The rest can wait until tomorrow.</>;
-	}
 	if (s.review.due === 0) return "Try typing each answer before looking at the choices.";
 	return "Try each card from memory before asking for a hint.";
 }
@@ -827,8 +811,8 @@ function AllDone({
 				<div className="min-w-0">
 					<h3 className="@max-xl:text-[19px]">You can stop here.</h3>
 					<p className="q-rv-tease" style={{ fontSize: 15 }}>
-						You logged {minutes} of your {goal} min goal.
-						{step && minutes < goal ? " If you have time, try listening next." : ""}
+						You logged {minutes} of {goal} min planned for today.
+						{step && minutes < goal ? " Here’s an optional extra." : ""}
 					</p>
 					{step && (
 						<p className="q-rv-meta" data-testid="after-plan">

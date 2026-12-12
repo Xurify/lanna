@@ -4,40 +4,33 @@ import { useState } from "react";
 import Link from "next/link";
 import { CapLabel } from "@/components/ui/cap-label";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
-import { SkillBar } from "./skill-bar";
 import { QIcon } from "@/components/quiet/icon";
 import { cn } from "@/lib/utils";
-import {
-	skillPercent as percent,
-	skillNames,
-	PRON_GOOD,
-	type Skill,
-	type SkillWeek,
-	type SkillScore,
-} from "@/src/core";
+import { count, quantity, time, skillSummary, SkillBar } from "./skill-bar";
+import { skillNames, PRON_GOOD, skillPercent, type Skill, type SkillWeek } from "@/src/core";
 
 const descriptions = {
 	Vocabulary: {
 		icon: "words",
 		label: "Delayed recall",
 		unit: "cards recalled",
-		note: "First review of each card that day, at least 24 hours since the last review. Only exact answers without hints or choices count as correct.",
+		note: "We count your first review of each card each day, at least 24 hours after its previous review. Only exact answers without hints or choices count as recalled.",
 		href: "/review",
 		action: "Review words",
 	},
 	Grammar: {
 		icon: "grammar",
-		label: "First answers",
-		unit: "forms correct",
-		note: "Exact first answers without help in grammar lessons. Repeated attempts and exercises where you revealed the answer first are left out.",
+		label: "Exact first answers",
+		unit: "forms correct on the first try",
+		note: "Only an exact first answer without help counts. We skip repeats and exercises where you revealed the answer before trying. Accent misses are part of the total.",
 		href: "/curriculum",
 		action: "Choose a lesson",
 	},
 	Listening: {
 		icon: "listen",
-		label: "First play",
-		unit: "meanings caught",
-		note: "A correct answer counts when you pick the meaning on the first play without seeing the transcript. Dictation and older attempts without playback details are left out.",
+		label: "First-play dictation",
+		unit: "dictations exact on the first play",
+		note: "Only exact dictations on the first play without help count as correct. The total includes all dictations with playback details. If you replayed and saw the transcript, we count that once, under help.",
 		href: "/listen",
 		action: "Practice listening",
 	},
@@ -45,18 +38,15 @@ const descriptions = {
 		icon: "speak",
 		label: "Pronunciation",
 		unit: "lines rated clear",
-		note:
-			"Only scored lines in completed Speak conversations count. A pronunciation score of " +
-			PRON_GOOD +
-			" or higher counts as clear. This measures pronunciation alone.",
-		href: "/speak",
-		action: "Practice speaking",
+		note: `Practice time includes all speaking modes. Only scored lines in finished tutor conversations count toward pronunciation. A score of ${PRON_GOOD} or higher counts as clear.`,
+		href: "/speak/self-talk",
+		action: "Practice solo",
 	},
 	Reading: {
 		icon: "read",
-		label: "Without lookups",
-		unit: "questions correct",
-		note: "Questions from your first reading of each story. Stories where you tapped a word for help are left out.",
+		label: "Independent reading",
+		unit: "questions correct without lookups",
+		note: "Independent reading means your first read of a story without looking up a word. First reads with lookups and all rereads have separate results.",
 		href: "/read",
 		action: "Choose a story",
 	},
@@ -65,21 +55,55 @@ const descriptions = {
 function date(day: string) {
 	return new Date(day + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
-function count(s: SkillScore) {
-	return s.total ? s.right + " of " + s.total : "No attempts";
+
+function results(week: SkillWeek, skill: Skill) {
+	const score = week.scores[skill];
+	const lines = score.total ? [`${count(score)} ${descriptions[skill].unit}`] : [];
+	const e = week.evidence;
+	if (!e) return lines;
+	if (skill === "Grammar" && e.grammarAccents) {
+		lines.push(`${quantity(e.grammarAccents, "answer")} with only accent errors`);
+	}
+	if (skill === "Listening") {
+		const { listeningAssisted, listeningReplayed, listeningMeaning } = e;
+		if (listeningAssisted.total) lines.push(`${count(listeningAssisted)} exact with help`);
+		if (listeningReplayed.total) lines.push(`${count(listeningReplayed)} exact after replay without help`);
+		if (listeningMeaning.total) lines.push(`${count(listeningMeaning)} meanings picked correctly on the first play`);
+	}
+	if (skill === "Speaking" && e.speakingMinutes) {
+		lines.push(`${time(e.speakingMinutes)} of speaking practice`);
+		if (!score.total) lines.push("No pronunciation scores");
+	}
+	if (skill === "Reading") {
+		if (e.firstReads) lines.push(quantity(e.firstReads, "independent first read"));
+		for (const [group, label] of [
+			[e.withLookups, "first read"],
+			[e.rereads, "reread"],
+		] as const) {
+			if (!group.reads) continue;
+			const reads = quantity(group.reads, label) + (group === e.withLookups ? " with lookups" : "");
+			lines.push(group.total ? `${reads} · ${count(group)} questions correct` : reads);
+		}
+	}
+	return lines;
 }
 
+const columns =
+	"grid grid-cols-[minmax(0,1.4fr)_1fr_1fr_14px] sm:grid-cols-[180px_1fr_90px_90px_14px] items-center gap-x-1 px-2 sm:gap-x-3 sm:px-3";
+
 export function Skills({ weeks, language }: { weeks: SkillWeek[]; language: string }) {
-	const [range, setRange] = useState(4);
 	const latest = weeks.at(-1)!;
-	const [skill, setSkill] = useState<Skill>(
-		() => skillNames.find((name) => latest.scores[name].total > 0) ?? "Vocabulary",
+	const lastActive = weeks.findLastIndex((week) => skillNames.some((name) => skillSummary(week, name)));
+	const anyResults = lastActive >= 0;
+	const [range, setRange] = useState(() =>
+		anyResults && weeks[lastActive] !== latest ? weeks.length - 1 - lastActive : 4,
 	);
 	const prior = weeks.at(-1 - range)!;
-	const anyResults = weeks.some((week) => skillNames.some((name) => week.scores[name].total > 0));
-	const info = descriptions[skill],
-		current = latest.scores[skill],
-		before = prior.scores[skill];
+	const [skill, setSkill] = useState<Skill>(
+		() => skillNames.find((name) => skillSummary(weeks[lastActive] ?? latest, name)) ?? "Vocabulary",
+	);
+	const info = descriptions[skill];
+	const tutor = skill === "Speaking" && latest.tutorHref;
 	return (
 		<section data-testid="skill-progress" aria-label="Skills">
 			<h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] sm:text-[34px]">Your {language}</h1>
@@ -94,21 +118,23 @@ export function Skills({ weeks, language }: { weeks: SkillWeek[]; language: stri
 							value={String(range)}
 							options={[
 								{ value: "1", label: "1 week ago" },
+								{ value: "2", label: "2 weeks ago" },
+								{ value: "3", label: "3 weeks ago" },
 								{ value: "4", label: "4 weeks ago" },
 							]}
 							onChange={(value) => setRange(Number(value))}
 							className="[&>button]:gap-1 [&>button]:text-sm [&>button]:text-teal-2"
 						/>
 					</div>
-					<div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-ink-2">
-						<span className="flex items-center gap-2">
-							<span className="size-2.5 rounded-full bg-teal" />
-							{date(latest.start)} – {date(latest.end)}
+					<div className={cn(columns, "mt-3 text-right text-[13px] text-ink-2")}>
+						<span className="text-left">Week ending</span>
+						<span className="hidden items-center gap-1.5 text-left sm:flex">
+							<span className="size-2 rounded-full bg-teal" />
+							Latest <span className="ml-2 h-3 w-0.5 bg-foreground" />
+							Earlier
 						</span>
-						<span className="flex items-center gap-2">
-							<span className="h-3 w-0.5 bg-foreground" />
-							{date(prior.start)} – {date(prior.end)}
-						</span>
+						<span>{date(latest.end)}</span>
+						<span>{date(prior.end)}</span>
 					</div>
 				</>
 			) : (
@@ -116,115 +142,105 @@ export function Skills({ weeks, language }: { weeks: SkillWeek[]; language: stri
 					Choose a skill to see how to get your first result. Lanna shows the last five weeks of practice here.
 				</p>
 			)}
-			<div className="mt-3 space-y-1">
-				{skillNames.map((name) => {
-					const item = descriptions[name],
-						score = latest.scores[name],
-						previous = prior.scores[name],
-						value = percent(score),
-						old = percent(previous);
-					const delta = value !== null && old !== null ? value - old : null;
-					return (
-						<button
-							type="button"
-							key={name}
-							aria-pressed={skill === name}
-							aria-controls="skill-evidence"
-							onClick={() => setSkill(name)}
-							className={cn(
-								"grid w-full grid-cols-[minmax(0,1fr)_auto_54px_15px] items-center gap-x-2 gap-y-2 rounded-xl px-3 py-3 text-left sm:grid-cols-[162px_1fr_60px_64px_18px] sm:gap-3",
-								skill === name ? "bg-well text-teal-2" : "hover:bg-well",
-							)}
-						>
-							<span>
-								<span className="flex items-center gap-2 font-semibold max-[370px]:text-sm">
-									<QIcon name={item.icon} />
-									<CapLabel>{name}</CapLabel>
-								</span>
-								<span className="ml-[26px] block text-[13px] text-ink-2 max-sm:hidden">{item.label}</span>
-							</span>
-							<SkillBar
-								value={value}
-								previous={old}
-								className={cn(
-									value === null && old === null && "invisible max-sm:hidden",
-									"col-span-full row-start-2 h-2.5 sm:col-span-1 sm:col-start-2 sm:row-start-1",
-								)}
-							/>
-							<span className="q-num text-right font-semibold">
-								{value === null ? <span className="text-[13px] font-normal text-ink-2">No data</span> : value + "%"}
-							</span>
-							<span className="q-num text-right text-[13px] text-ink-2">
-								{delta === null ? "—" : (delta > 0 ? "+" : "") + delta + " pts"}
-							</span>
-							<QIcon name="chev" className={skill === name ? "rotate-90" : ""} />
-							<span className="sr-only">
-								{count(score)} in the last 7 days, {count(previous)} earlier
-							</span>
-						</button>
-					);
-				})}
-			</div>
-			<div
-				id="skill-evidence"
-				aria-live="polite"
-				className="mt-4 grid gap-4 border-t border-line pt-5 sm:grid-cols-[1fr_232px]"
-			>
-				<div>
-					<h2 className="text-xl font-semibold leading-tight">
-						{current.total ? count(current) + " " + info.unit : skill + " · " + info.label}
-					</h2>
-					<p className="mt-1 text-sm text-ink-2">
-						{current.total ? "Last 7 days" : "No qualifying attempts in the last 7 days"} ·{" "}
-						{before.total ? count(before) + " earlier" : "No earlier result"}
-					</p>
-					<p className="mt-2 max-w-[54ch] font-prose text-[15px] leading-snug text-ink-2">{info.note}</p>
-					<Link
-						href={info.href}
-						className="mt-2 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-teal-2 hover:underline"
+			<div className="mt-1 space-y-1">
+				{skillNames.map((name) => (
+					<button
+						type="button"
+						key={name}
+						aria-pressed={skill === name}
+						aria-controls="skill-evidence"
+						onClick={() => setSkill(name)}
+						className={cn(
+							columns,
+							"w-full rounded-xl py-3 text-left",
+							skill === name ? "bg-well text-teal-2" : "hover:bg-well",
+						)}
 					>
-						<CapLabel>{info.action}</CapLabel>
-						<QIcon name="chev" />
-					</Link>
-				</div>
-				{weeks.slice(-range - 1).some((w) => w.scores[skill].total > 0) && (
-					<ol className="flex items-end gap-2 self-center" aria-label={skill + " results by week ending"}>
-						{weeks.slice(-range - 1).map((w) => {
-							const result = w.scores[skill],
-								pct = percent(result);
-							return (
-								<li
-									key={w.end}
-									className="flex flex-1 flex-col items-center gap-1 text-xs text-ink-2"
-									title={count(result)}
+						<span className={anyResults ? "" : "col-span-3 sm:col-span-4"}>
+							<span className="flex items-center gap-2 font-semibold max-[370px]:text-sm">
+								<QIcon name={descriptions[name].icon} className="max-[370px]:hidden" />
+								<CapLabel>{name}</CapLabel>
+							</span>
+							<span className="ml-[26px] block text-[13px] text-ink-2 max-sm:hidden">{descriptions[name].label}</span>
+						</span>
+						{anyResults && (
+							<SkillBar
+								className={cn(
+									"hidden h-1.5 sm:block",
+									!latest.scores[name].total && !prior.scores[name].total && "invisible",
+								)}
+								value={skillPercent(latest.scores[name])}
+								previous={skillPercent(prior.scores[name])}
+							/>
+						)}
+						{anyResults &&
+							[latest, prior].map((week) => (
+								<span
+									key={week.end}
+									className={cn("q-num text-right text-sm", week === latest ? "font-semibold" : "text-ink-2")}
 								>
-									<span className="sr-only">
-										Week ending {date(w.end)}, {count(result)}
-									</span>
-									<span aria-hidden>{pct === null ? "—" : pct + "%"}</span>
-									<span aria-hidden className="flex h-16 w-full max-w-10 items-end rounded-sm bg-well">
-										{pct !== null && (
+									<span className="sr-only">Week ending {date(week.end)}, </span>
+									{skillSummary(week, name) ?? "—"}
+								</span>
+							))}
+						<QIcon name="chev" className={skill === name ? "rotate-90" : ""} />
+					</button>
+				))}
+			</div>
+			<div id="skill-evidence" aria-live="polite" className="mt-4 border-t border-line pt-5">
+				<h2 className="text-xl font-semibold leading-tight">{info.label}</h2>
+				{anyResults && (
+					<dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+						{[latest, prior].map((week) => {
+							const lines = results(week, skill);
+							return (
+								<div key={week.end}>
+									<dt className="mb-1 text-[13px] text-ink-2">
+										{date(week.start)} – {date(week.end)}
+									</dt>
+									{lines.length ? lines.map((line) => <dd key={line}>{line}</dd>) : <dd>No result this week</dd>}
+								</div>
+							);
+						})}
+					</dl>
+				)}
+				{weeks.some((w) => w.scores[skill].total > 0) && (
+					<ol aria-label={skill + " by week ending"} className="mt-4 flex max-w-[28rem] gap-2">
+						{weeks.map((week) => {
+							const result = week.scores[skill],
+								value = skillPercent(result);
+							return (
+								<li key={week.end} className="flex min-w-0 flex-1 flex-col items-center gap-1 text-xs text-ink-2">
+									<span className="q-num">{value === null ? "—" : result.right + "/" + result.total}</span>
+									<span
+										aria-hidden
+										className={cn(
+											"flex h-12 w-full max-w-11 items-end rounded bg-well",
+											value === null && "opacity-40",
+										)}
+									>
+										{value !== null && (
 											<span
-												className={cn("w-full rounded-sm", w === latest ? "bg-teal" : "bg-ink-3")}
-												style={{ height: pct + "%" }}
+												className={cn("w-full rounded", week === latest ? "bg-teal" : "bg-ink-3")}
+												style={{ height: value + "%" }}
 											/>
 										)}
 									</span>
-									<span aria-hidden className="whitespace-nowrap">
-										{date(w.end)}
-									</span>
+									<span>{date(week.end)}</span>
 								</li>
 							);
 						})}
 					</ol>
 				)}
+				<p className="mt-3 max-w-[62ch] font-prose text-[15px] leading-snug text-ink-2">{info.note}</p>
+				<Link
+					href={tutor || info.href}
+					className="mt-2 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-teal-2 hover:underline"
+				>
+					<CapLabel>{tutor ? "Practice with the tutor" : info.action}</CapLabel>
+					<QIcon name="chev" />
+				</Link>
 			</div>
-			{anyResults && (
-				<p className="mt-1 text-[13px] leading-relaxed text-ink-2">
-					Results reflect the tasks you tried. Difficulty and sample size can change each week. Changes are in
-					percentage points.
-				</p>
-			)}
 		</section>
 	);
 }

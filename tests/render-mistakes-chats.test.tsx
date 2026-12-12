@@ -68,6 +68,7 @@ describe("From your chats on the Mistakes page", () => {
 	it("shows the units and topics missed in chats even with no lesson answers yet", () => {
 		const html = renderToStaticMarkup(<MistakesPage initial={report(answers)} />);
 		assert.ok(!html.includes('data-testid="mistakes-empty"'));
+		assert.doesNotMatch(html, /href="\/write"/);
 		assert.match(html, /data-testid="mistakes-chats"/);
 		assert.match(html, /3 graded answers in 2 chats: 1 right with no hint, 2 missed/);
 		assert.match(html, /Feminine accusative/);

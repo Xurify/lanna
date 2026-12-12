@@ -21,7 +21,7 @@ export function WeekXpChart({ data, className }: { data: ChartData; className?: 
 	return (
 		<figure className={cn("q-well", className)} aria-label="XP each day this week" data-testid="week-xp-chart">
 			<h4>
-				XP this week <small>goal {data.dailyGoal} a day</small>
+				XP this week <small>Daily target · {data.dailyGoal} XP</small>
 			</h4>
 			<div className="relative mt-4" style={{ height: H + 36 }}>
 				{data.dailyGoal > 0 && (
@@ -67,7 +67,7 @@ export function WeekXpChart({ data, className }: { data: ChartData; className?: 
 			<p className="mt-1 text-[12.5px] text-ink-3" data-testid="week-xp-summary">
 				{total === 0
 					? "No XP yet this week. A first lesson draws the first bar."
-					: `${total} XP in 7 days. ${reached} of 7 days reached the goal.`}
+					: `${total} XP in 7 days. You hit your XP target on ${reached} of 7 days.`}
 			</p>
 		</figure>
 	);
@@ -156,7 +156,7 @@ export function StreakCalendar({ data, className }: { data: ChartData; className
 			<p className="q-legend" aria-hidden="true">
 				<span>
 					<i className="bg-teal" />
-					goal met
+					XP or time target met
 				</span>
 				<span>
 					<i className="bg-teal-line" />
@@ -197,7 +197,7 @@ export function LevelProgress({ data, className }: { data: ChartData; className?
 					<b className="q-num">
 						{todayXp} <span>/ {dailyGoal} XP today</span>
 					</b>
-					<small>{toGoal > 0 ? `${toGoal} XP to today's goal` : "Today's goal is met"}</small>
+					<small>{toGoal > 0 ? `${toGoal} XP to go` : "Daily XP target met"}</small>
 				</div>
 			</div>
 			<div className="border-t border-border px-4 pb-3.5 pt-3">

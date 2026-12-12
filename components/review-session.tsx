@@ -698,7 +698,7 @@ export function ReviewSession({
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (!rawPrompt || baselineDone || belongsToLayoutAccent(event) || event.repeat) return;
+			if (!rawPrompt || blockDone || belongsToLayoutAccent(event) || event.repeat) return;
 			if (!verdict) {
 				const opt = picks ? rawPrompt?.options[Number(event.key) - 1] : undefined;
 				if (opt && !event.metaKey && !event.ctrlKey && !event.altKey) {
@@ -778,13 +778,13 @@ export function ReviewSession({
 
 	const counts = status?.counts;
 	const day = useDaySummary(initialSummary);
-	const done = counts?.cardsToday ?? 0;
+	const done = limit && !continueFull ? (counts?.reviewedToday ?? 0) : (counts?.cardsToday ?? 0);
 	const newLeft = counts ? counts.newLeft + counts.pendingNew : 0;
 	const left = counts ? counts.dueUntouched + newLeft : 0;
 	const later = counts?.dueLater ?? 0;
-	const baselineDone = Boolean(limit && !continueFull && status?.available && (sessionRated >= limit || done >= limit));
+	const blockDone = Boolean(limit && !continueFull && status?.available && (sessionRated >= limit || done >= limit));
 	const total = limit && !continueFull ? Math.min(limit, done + left + later) : done + left + later;
-	const prompt = baselineDone ? null : rawPrompt;
+	const prompt = blockDone ? null : rawPrompt;
 	const isNew = prompt?.card.state === "new";
 	const position = counts ? counts.newToday + 1 : 1;
 	const newTotal = counts ? counts.newToday + counts.newLeft : 0;
@@ -792,11 +792,11 @@ export function ReviewSession({
 	const helped = hint > 0 || picks;
 	const shownSuggested = Math.min(suggested, cap) as Rating;
 	const answered = status?.answered ?? [];
-	const caughtUp = !!status?.available && (!rawPrompt || baselineDone);
+	const caughtUp = !!status?.available && (!rawPrompt || blockDone);
 
 	useEffect(() => {
-		if (baselineDone) activeTime.finish();
-	}, [baselineDone, activeTime]);
+		if (blockDone) activeTime.finish();
+	}, [blockDone, activeTime]);
 
 	return (
 		<div className="@container h-dvh" data-own-scroll data-testid="review-session">
@@ -812,8 +812,8 @@ export function ReviewSession({
 						<small className="text-xs text-ink-3">
 							{day.s
 								? day.s.todayXp < day.s.dailyGoal
-									? `${day.s.dailyGoal - day.s.todayXp} to today's goal`
-									: "Today's goal is met"
+									? `${day.s.dailyGoal - day.s.todayXp} to your XP target`
+									: "XP target reached"
 								: " "}
 						</small>
 					</div>
@@ -958,16 +958,14 @@ export function ReviewSession({
 								</p>
 							)}
 
-							{baselineDone && (
-								<section className="lanna-fade pt-8 @xl:pt-12" data-testid="review-baseline-done">
+							{blockDone && (
+								<section className="lanna-fade pt-8 @xl:pt-12" data-testid="review-block-done">
 									<h1 className="text-[34px] leading-[44px] font-semibold tracking-[-0.032em] text-foreground @xl:text-[44px] @xl:leading-[60px]">
-										Baseline complete.
+										Review complete.
 									</h1>
 									<p className="q-line dim mt-3 max-w-lg" data-testid="review-left">
-										{limit} cards reviewed — your strongest words first.
-										{left > 0
-											? ` ${left} more wait for Day 2, or keep going now.`
-											: " Ready for the rest of today's plan."}
+										{limit} {limit === 1 ? "answer" : "answers"} today.{" "}
+										{left > 0 ? left + " more available if you want to continue." : "You’re caught up."}
 									</p>
 									<div className="mt-6 flex flex-wrap gap-2">
 										<Link href="/" className="q-btn primary !h-11">
@@ -987,7 +985,7 @@ export function ReviewSession({
 								</section>
 							)}
 
-							{caughtUp && !baselineDone && (
+							{caughtUp && !blockDone && (
 								<section className="lanna-fade pt-8 @xl:pt-12" data-testid="review-done">
 									<h1 className="text-[34px] leading-[44px] font-semibold tracking-[-0.032em] text-foreground @xl:text-[44px] @xl:leading-[60px]">
 										{done > 0 ? "All caught up." : "Nothing is due right now."}
@@ -1367,7 +1365,7 @@ export function ReviewSession({
 								/>
 							)}
 
-							{caughtUp && !baselineDone && status && lang && status.leeches.length > 0 && (
+							{caughtUp && !blockDone && status && lang && status.leeches.length > 0 && (
 								<section className="mt-12" data-testid="review-leeches">
 									<h2 className="q-sh">Words you keep missing</h2>
 									<p className="q-sub" style={{ marginTop: 0 }}>
@@ -1538,7 +1536,7 @@ export function ReviewSession({
 						</div>
 					)}
 
-					{caughtUp && !baselineDone && (
+					{caughtUp && !blockDone && (
 						<div className="shrink-0 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_var(--q-line)]">
 							<div className={cn(COLUMN, "flex min-h-20 flex-wrap items-center justify-end gap-2 py-4")}>
 								<Link href="/lesson" className="q-btn ghost">

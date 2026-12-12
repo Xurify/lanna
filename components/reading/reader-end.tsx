@@ -20,6 +20,7 @@ import {
 	cheersFor,
 	gradeAnswers,
 	languageByCode,
+	readingSupport,
 	type ReadingState,
 	type StoryRecord,
 	type StorySource,
@@ -96,6 +97,7 @@ export function End({
 	const graded = outcome ?? gradeAnswers(story.questions, answers);
 	const total = graded.total;
 	const reread = outcome?.reread ?? false;
+	const support = readingSupport(tapped.length, (saving || failed) && !reread ? undefined : outcome?.reread);
 	const cheers = cheersFor(lang?.code);
 	const cheer = cheers ? (total > 0 && graded.correct === total ? cheers.perfect : cheers.done) : null;
 	const notCounted = refused ? "Not counted" : "Not counted yet";
@@ -181,6 +183,14 @@ export function End({
 							{total ? "questions right" : "words read"}
 						</span>
 					</p>
+					<p className="mt-2 text-sm font-medium text-ink-2" data-testid="read-end-support">
+						{support}
+					</p>
+					{total > 0 && (reread || tapped.length > 0) && (
+						<p className="mt-1 font-prose text-sm text-ink-3">
+							Only first reads without lookups count toward your Reading score in Progress.
+						</p>
+					)}
 					<PracticeTime ms={practiceMs} how={PAGE_TIME_HOW} />
 					<Stats className="mt-7 max-w-none">
 						<Stat
