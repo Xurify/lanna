@@ -4,10 +4,11 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { HistoryIcon } from "lucide-react";
+import { HistoryIcon, SlidersHorizontalIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { QIcon } from "@/components/quiet/icon";
 import { CapLabel } from "@/components/ui/cap-label";
+import { CountryFlag } from "@/components/ui/country-flag";
 import { ChapterProgress } from "@/components/chapter-progress";
 import { LearningNav } from "@/components/learning-nav";
 import { SkillBar } from "@/components/plan/skill-bar";
@@ -227,15 +228,14 @@ export function Today({
 	}, [lessonUpNext]);
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Enter" || !enterable || !s || setupOpen || choosingVideo) return;
+			if (e.defaultPrevented || e.key !== "Enter" || busy || !enterable || !s || setupOpen || choosingVideo) return;
 			if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
 			const t = e.target as HTMLElement | null;
 			if (
 				t &&
 				(t.tagName === "INPUT" ||
 					t.tagName === "TEXTAREA" ||
-					t.tagName === "BUTTON" ||
-					t.tagName === "A" ||
+					t.closest("button, a, summary") ||
 					t.isContentEditable ||
 					t.getAttribute("role") === "button")
 			)
@@ -337,6 +337,7 @@ export function Today({
 		return x.task ? (
 			<UpNext
 				task={x.task}
+				language={x.lang ?? lang}
 				busy={busy}
 				baselineReview={isBaselineReview}
 				enterable={enterable}
@@ -369,45 +370,54 @@ export function Today({
 				<main className="min-w-0 overflow-y-auto [scrollbar-gutter:stable]">
 					<div className="mx-auto max-w-[768px] px-4 pt-5 pb-8 sm:px-6 sm:pt-8">
 						<header className="q-rise">
-							<div className="q-date flex flex-wrap items-center justify-between gap-2">
-								<span>{date}</span>
-								{s && (
-									<span className="q-num">
-										{practiced} / {goal} min today
-									</span>
+							<div className="flex items-center justify-between gap-3">
+								<div>
+									<div className="q-date">{date}</div>
+									<h1 className="q-hello @max-lg:!text-[28px]">{s && !up ? "Plan complete" : greeting() + "."}</h1>
+								</div>
+								{multi && (
+									<button
+										type="button"
+										onClick={() => setSplitting((v) => !v)}
+										aria-expanded={splitting}
+										data-testid="day-split-open"
+										className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-line px-3 text-[13px] font-medium text-ink-2 hover:bg-well pointer-coarse:min-h-11 @max-sm:size-11 @max-sm:px-0"
+									>
+										<SlidersHorizontalIcon className="size-4" />
+										<CapLabel className="@max-sm:sr-only">Split the day</CapLabel>
+									</button>
 								)}
 							</div>
-							<h1 className="q-hello @max-2xl:!text-[29px]">{s && !up ? "Plan complete" : greeting() + "."}</h1>
 							{s && total > 0 && (
-								<div className="mt-2" data-testid="plan-summary">
-									<p className="q-line dim">
-										{done} of {total} {total === 1 ? "task" : "tasks"} done
-										{multi ? ` across ${day!.languages.length} languages` : ""}
-										{left > 0 ? ` · About ${left} min left` : ""}
-									</p>
-									<div className="mt-3 flex gap-1.5" aria-hidden="true">
+								<div className="mt-5" data-testid="plan-summary">
+									<div className="q-num flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-ink-2">
+										<span>
+											<strong className="font-semibold text-foreground">
+												{done} of {total} {total === 1 ? "task" : "tasks"}
+											</strong>{" "}
+											done
+											{multi && <span> · {day!.languages.length} languages</span>}
+										</span>
+										<span>
+											{practiced > 0 && left > 0 && (
+												<span className="@max-lg:hidden">
+													{practiced} of {goal} min logged ·{" "}
+												</span>
+											)}
+											{left > 0 ? `About ${left} min left` : `${practiced} min logged`}
+										</span>
+									</div>
+									<div className="mt-2.5 flex gap-1.5" aria-hidden="true">
 										{steps.map((step, index) => (
 											<span
 												key={step.key}
-												className={cn("h-1 flex-1 rounded-full", index < done ? "bg-teal" : "bg-well-2")}
+												className={cn("h-1.5 flex-1 rounded-full", index < done ? "bg-teal" : "bg-[var(--q-line-2)]")}
 											/>
 										))}
 									</div>
 								</div>
 							)}
-							{recalled && (
-								<p className="mt-2 text-sm text-ink-2">
-									{lang?.english ?? "Review"} · You recalled {recalled.recalled} of {recalled.attempts} cards without
-									help after at least a day.
-								</p>
-							)}
 						</header>
-						{line?.item && (
-							<div className="mt-5 q-rise" data-testid="today-line">
-								<TodayLineRow line={line} />
-							</div>
-						)}
-
 						{failed && (
 							<p className="mt-6 rounded-lg bg-miss-soft px-4 py-3 text-[14px] text-foreground" role="alert">
 								Unable to load your progress. Check that Lanna is still running, then{" "}
@@ -424,21 +434,7 @@ export function Today({
 							data-testid="daily-plan"
 							aria-label="Today's plan"
 						>
-							<h2 className="q-sh">
-								<QIcon name="arrow" />
-								Today’s plan
-								{multi && (
-									<button
-										type="button"
-										onClick={() => setSplitting((v) => !v)}
-										aria-expanded={splitting}
-										data-testid="day-split-open"
-										className="q-btn ghost order-3 -my-1 bg-well text-[13px] text-ink-2 hover:bg-well-2"
-									>
-										Split the day
-									</button>
-								)}
-							</h2>
+							<h2 className="sr-only">Today’s plan</h2>
 							{multi && splitting && (
 								<DaySplit
 									day={day!}
@@ -469,32 +465,6 @@ export function Today({
 								</p>
 							)}
 							{!s && <PlanSkeleton />}
-							{s?.returnRamp && (
-								<ReturnRampCard
-									ramp={s.returnRamp}
-									busy={rampBusy}
-									onDismiss={() => adjustPractice("dismiss")}
-									onAdjust={adjustPractice}
-								/>
-							)}
-							{practiceError && <p role="alert">Couldn’t save that change. Try again.</p>}
-							{s?.recallToday?.length ? (
-								<section className="q-card mb-4 px-4 py-3">
-									<h3 className="font-semibold">Yesterday’s sentences</h3>
-									{recalling ? (
-										<InlineWarmupCheck
-											words={s.recallToday}
-											busy={rampBusy}
-											onCancel={() => setRecalling(false)}
-											onFinish={() => adjustPractice("recall")}
-										/>
-									) : (
-										<button type="button" className="q-btn ghost" onClick={() => setRecalling(true)}>
-											Try {s.recallToday.length} again without hints
-										</button>
-									)}
-								</section>
-							) : null}
 							{s && !up && (
 								<AllDone minutes={practiced} goal={goal} next={s.next} after={s.afterPlan} className="mb-3" />
 							)}
@@ -509,6 +479,16 @@ export function Today({
 									onChooseVideo={() => setChoosingVideo(true)}
 								/>
 							)}
+							{s?.returnRamp && (
+								<ReturnRampCard
+									ramp={s.returnRamp}
+									language={multi ? lang?.english : undefined}
+									busy={rampBusy}
+									onDismiss={() => adjustPractice("dismiss")}
+									onAdjust={adjustPractice}
+								/>
+							)}
+							{practiceError && <p role="alert">Couldn’t save that change. Try again.</p>}
 						</section>
 
 						{choosingVideo && (
@@ -519,7 +499,41 @@ export function Today({
 							/>
 						)}
 
-						{chapter && <ChapterProgress chapter={chapter} />}
+						{(chapter || line?.item || recalled || Boolean(s?.recallToday?.length)) && (
+							<section className="mt-7" aria-label="Current language">
+								<h2 className="text-[19px] font-semibold tracking-tight">Your {lang?.english ?? "practice"}</h2>
+								{recalled && (
+									<p className="mt-2 text-sm text-ink-2">
+										You recalled {recalled.recalled} of {recalled.attempts} cards without help after at least a day.
+									</p>
+								)}
+
+								{chapter && <ChapterProgress chapter={chapter} />}
+								{line?.item && (
+									<div className="mt-3 q-rise" data-testid="today-line">
+										<TodayLineRow line={line} />
+									</div>
+								)}
+
+								{s?.recallToday?.length ? (
+									<section className="q-card mt-3 px-4 py-3">
+										<h3 className="font-semibold">Yesterday’s sentences</h3>
+										{recalling ? (
+											<InlineWarmupCheck
+												words={s.recallToday}
+												busy={rampBusy}
+												onCancel={() => setRecalling(false)}
+												onFinish={() => adjustPractice("recall")}
+											/>
+										) : (
+											<button type="button" className="q-btn ghost" onClick={() => setRecalling(true)}>
+												Try {s.recallToday.length} again without hints
+											</button>
+										)}
+									</section>
+								) : null}
+							</section>
+						)}
 						<div className="mt-6 @min-[60rem]:hidden">{overview}</div>
 						<WhereYouAre stage={stage} scene={soonest} />
 						<details className="mt-4 border-t border-line pt-3">
@@ -657,7 +671,7 @@ export function Today({
 
 function SetupNext({ lang, busy, onOpen }: { lang: DayLanguage; busy: boolean; onOpen: () => void }) {
 	return (
-		<article className="q-card" data-testid={`plan-next-setup-${lang.id}`}>
+		<article className="py-1" data-testid={`plan-next-setup-${lang.id}`}>
 			<div className="q-card-head">
 				<QIcon name="flag" />
 				Setup
@@ -670,12 +684,7 @@ function SetupNext({ lang, busy, onOpen }: { lang: DayLanguage; busy: boolean; o
 						Why you are learning it, what you already know, your pace and a short level check. Opens in {lang.english}.
 					</p>
 				</div>
-				<button
-					type="button"
-					className="q-btn primary @max-xl:mt-3.5 @max-xl:h-11 @max-xl:w-full @max-xl:text-[15px]"
-					onClick={onOpen}
-					disabled={busy}
-				>
+				<button type="button" className="q-btn primary min-h-11 min-w-36" onClick={onOpen} disabled={busy}>
 					Start · {SETUP_MINUTES} min
 					<kbd className="q-kbd pointer-coarse:hidden">
 						<QIcon name="enter" />
@@ -699,6 +708,7 @@ function PlanSkeleton() {
 
 function UpNext({
 	task,
+	language,
 	busy,
 	baselineReview = false,
 	enterable,
@@ -707,6 +717,7 @@ function UpNext({
 	meta,
 }: {
 	task: PlanTask;
+	language: { id: string; english: string } | null;
 	busy: boolean;
 	baselineReview?: boolean;
 	enterable: boolean;
@@ -716,17 +727,23 @@ function UpNext({
 }) {
 	const w = words(task);
 	return (
-		<article className="q-card" data-testid={`plan-next-${task.id}`}>
-			<div className="q-card-head">
-				<QIcon name={taskIcon(task)} />
-				{baselineReview ? "Review · baseline" : taskLabel(task)}
-				<span className="mins q-num">{task.minutes} min</span>
+		<article className="px-4 py-5 @lg:px-5 @lg:py-6" data-testid={`plan-next-${task.id}`} aria-label="Up next">
+			<div className="flex items-center gap-3 text-sm font-medium text-ink-2">
+				{language ? (
+					<>
+						<CountryFlag lang={language.id} />
+						<CapLabel className="text-[15px] font-semibold text-foreground">{language.english}</CapLabel>
+					</>
+				) : (
+					<QIcon name={taskIcon(task)} />
+				)}
+				<CapLabel className="text-[13px]">{baselineReview ? "Baseline review" : taskLabel(task)}</CapLabel>
 			</div>
-			<div className="q-rv-body @max-xl:block">
+			<div className="mt-3 grid items-center gap-4 @lg:grid-cols-[1fr_auto] @lg:gap-6">
 				<div className="min-w-0">
-					<h3 className="@max-xl:text-[19px]">{w.primary}</h3>
+					<h3 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] @lg:text-[25px]">{w.primary}</h3>
 					{w.rest && (
-						<p className="q-rv-tease" style={{ fontSize: 15 }}>
+						<p className="mt-1.5 text-[15px] leading-snug text-ink-2">
 							{task.from
 								? `Left over from ${new Date(`${task.from}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })}. ${w.rest.charAt(0).toUpperCase()}${w.rest.slice(1)}`
 								: w.rest}
@@ -748,12 +765,7 @@ function UpNext({
 						</p>
 					)}
 				</div>
-				<button
-					type="button"
-					className="q-btn primary @max-xl:mt-3.5 @max-xl:h-11 @max-xl:w-full @max-xl:text-[15px]"
-					onClick={onOpen}
-					disabled={busy}
-				>
+				<button type="button" className="q-btn primary min-h-11 min-w-36" onClick={onOpen} disabled={busy}>
 					Start · {task.minutes} min
 					{enterable && (
 						<kbd className="q-kbd pointer-coarse:hidden">

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { QCheck } from "@/components/quiet/icon";
+import { QIcon } from "@/components/quiet/icon";
+import { CapLabel } from "@/components/ui/cap-label";
+import { taskIcon } from "@/components/quiet/task-icons";
 import { taskLabel, words } from "@/components/quiet/day-rail";
 import { CountryFlag } from "@/components/ui/country-flag";
 import type { DayLanguage, PlanTask } from "@/src/core";
@@ -24,12 +26,50 @@ function stepTitle(x: PlanStep): string {
 	return x.task ? words(x.task).primary : `Set up ${x.lang?.english ?? ""}`;
 }
 
+function activityPreview(pending: PlanStep[]) {
+	const labels = pending.slice(0, 2).map(({ task }) => (task ? taskLabel(task) : "Setup"));
+	if (pending.length > 2) labels.push(`+${pending.length - 2}`);
+	return labels.join(" · ");
+}
+
 export function choosable(x: PlanStep): boolean {
 	return x.task?.id === "watch" && !x.done && (!x.lang || x.lang.running);
 }
 
-function stepLabel(x: PlanStep): string {
-	return x.task ? taskLabel(x.task) : "Setup";
+function TaskRow({
+	step,
+	busy,
+	onStart,
+	onChooseVideo,
+}: {
+	step: PlanStep;
+	busy: boolean;
+	onStart: (step: PlanStep) => void;
+	onChooseVideo?: () => void;
+}) {
+	const choose = choosable(step) ? onChooseVideo : undefined;
+	return (
+		<li data-testid={`plan-${step.key}`}>
+			<button
+				type="button"
+				disabled={busy}
+				onClick={choose ?? (() => onStart(step))}
+				aria-haspopup={choose ? "dialog" : undefined}
+				className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-well @lg:px-5"
+			>
+				<span className="grid w-6 shrink-0 place-items-center text-ink-2">
+					<QIcon name={step.done ? "check" : step.task ? taskIcon(step.task) : "flag"} />
+				</span>
+				<CapLabel className={cn("min-w-0 flex-1 leading-snug", step.done && "text-ink-2 line-through")}>
+					{stepTitle(step)}
+				</CapLabel>
+				{step.task && <CapLabel className="text-[13px] text-ink-3 @max-lg:sr-only">{taskLabel(step.task)}</CapLabel>}
+				<CapLabel className="q-num min-w-12 text-right text-[13px] text-ink-2">{step.minutes} min</CapLabel>
+				<QIcon name="chev" className="shrink-0 text-ink-3" />
+				{step.done && <span className="sr-only">Done</span>}
+			</button>
+		</li>
+	);
 }
 
 export function DayPath({
@@ -52,133 +92,102 @@ export function DayPath({
 	const stops: Array<{ lang: DayLanguage | null; steps: PlanStep[] }> = groups ?? [{ lang: null, steps }];
 	const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
 	const [doneShown, setDoneShown] = useState<Record<string, boolean>>({});
+	const active = stops.find((stop) => up && stop.steps.includes(up));
+	const ordered = active ? [active, ...stops.filter((stop) => stop !== active)] : stops;
 
 	return (
-		<div data-testid="plan-tasks">
-			{stops.map((stop, i) => {
+		<div className="q-card divide-y divide-line" data-testid="plan-tasks">
+			{ordered.map((stop) => {
+				if (!stop.steps.length) return null;
 				const id = stop.lang?.id ?? "plan";
-				const holdsNext = up !== null && stop.steps.includes(up);
-				const foldable = stop.lang !== null && !holdsNext && !(stop.lang.running && !up);
-				const open = !foldable || Boolean(unfolded[id]);
-				const last = i === stops.length - 1;
-				const doneCount = stop.steps.filter((x) => x.done).length;
-				const minutesLeft = stop.steps.filter((x) => !x.done).reduce((n, x) => n + x.minutes, 0);
-				const later = holdsNext ? stop.steps.length - doneCount - 1 : 0;
+				const current = stop === active;
+				const open = !stop.lang || current || unfolded[id] === true;
+				const pending = stop.steps.filter((step) => !step.done);
+				const completed = stop.steps.filter((step) => step.done);
+				const remaining = pending.reduce((sum, step) => sum + step.minutes, 0);
+				const later = pending.filter((step) => step !== up);
+				const more = current && later.length > 1;
+				const showCompleted = !current || doneShown[id];
+				const visible = more && !unfolded[id] ? later.slice(0, 1) : later;
 				const listId = `plan-path-${id}`;
 				return (
 					<section
 						key={id}
-						className="relative pl-9"
 						data-testid={stop.lang ? `plan-lang-${stop.lang.id}` : undefined}
 						aria-label={stop.lang?.english}
 					>
-						<span
-							aria-hidden="true"
-							className={cn(
-								"absolute top-0 left-[11px] w-0.5 bg-[var(--q-line-2)]",
-								last && !open ? "h-4" : last ? "bottom-5" : "bottom-0",
+						{!current && stop.lang && (
+							<h3>
+								<button
+									type="button"
+									aria-expanded={open}
+									aria-controls={listId}
+									onClick={() => setUnfolded((u) => ({ ...u, [id]: !u[id] }))}
+									className="flex min-h-14 w-full items-center gap-3 rounded-lg px-4 py-3 text-left hover:bg-well @lg:px-5"
+								>
+									<CountryFlag lang={id} />
+									<CapLabel className="text-[15px] font-semibold">{stop.lang.english}</CapLabel>
+									{pending.length > 0 && (
+										<CapLabel className="text-[13px] leading-snug text-ink-2">{activityPreview(pending)}</CapLabel>
+									)}
+									<CapLabel className="q-num ml-auto whitespace-nowrap text-[13px] text-ink-2">
+										{pending.length ? `${remaining} min` : "Done"}
+									</CapLabel>
+									<QIcon
+										name="chev"
+										className={cn(
+											"shrink-0 text-ink-2 motion-safe:transition-transform",
+											open ? "-rotate-90" : "rotate-90",
+										)}
+									/>
+								</button>
+							</h3>
+						)}
+						<ol id={listId} hidden={!open} className="divide-y divide-line">
+							{current && up && (
+								<li data-testid={`plan-${up.key}`} data-next="true">
+									{renderNext(up)}
+								</li>
 							)}
-						/>
-						{stop.lang && (
-							<div className="relative mb-2 flex min-h-11 items-center gap-2.5">
-								<span className="absolute top-2.5 -left-9 grid size-6 place-items-center rounded-full bg-background shadow-[0_0_0_2px_var(--q-line-2)]">
-									<CountryFlag lang={stop.lang.id} className="size-4 rounded-full" />
-								</span>
-								<h3 className="cap-center text-[15px] font-semibold tracking-[-0.01em]">{stop.lang.english}</h3>
-								<span className="q-num cap-center min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap text-[12.5px] text-ink-3">
-									{doneCount} of {stop.steps.length} done · {minutesLeft} min left
-								</span>
-								{foldable && (
+							{visible.map((step) => (
+								<TaskRow key={step.key} step={step} busy={busy} onStart={onStart} onChooseVideo={onChooseVideo} />
+							))}
+							{more && (
+								<li>
 									<button
 										type="button"
-										aria-expanded={open}
-										aria-controls={listId}
+										className="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium text-teal-2 hover:bg-well"
+										aria-expanded={Boolean(unfolded[id])}
 										onClick={() => setUnfolded((u) => ({ ...u, [id]: !u[id] }))}
-										className="q-btn ghost ml-auto shrink-0 text-[13px] text-ink-2"
 									>
-										{open ? "Hide tasks" : "Show tasks"}
+										<CapLabel>
+											{unfolded[id]
+												? "Hide later tasks"
+												: `Show ${later.length - 1} more ${later.length === 2 ? "task" : "tasks"}`}
+										</CapLabel>
+										<QIcon name="chev" className={unfolded[id] ? "-rotate-90" : "rotate-90"} />
 									</button>
-								)}
-							</div>
-						)}
-						{open && (
-							<ol id={listId} className={cn(!last && "pb-5")}>
-								{doneCount > 0 && (
-									<li className="relative">
-										<span
-											aria-hidden="true"
-											className="absolute top-1/2 -translate-y-1/2 -left-[31px] grid size-3.5 place-items-center rounded-full bg-teal"
-										>
-											<QCheck className="size-2.5 [fill:none] [stroke:var(--q-on-teal)] [stroke-width:3]" />
+								</li>
+							)}
+							{current && completed.length > 0 && (
+								<li>
+									<button
+										type="button"
+										aria-expanded={Boolean(doneShown[id])}
+										onClick={() => setDoneShown((d) => ({ ...d, [id]: !d[id] }))}
+										className="flex min-h-11 w-full items-center gap-3 px-4 text-[13px] font-medium text-ink-2 hover:bg-well @lg:px-5"
+									>
+										<span className="grid w-6 place-items-center text-teal-2">
+											<QIcon name="check" />
 										</span>
-										<button
-											type="button"
-											aria-expanded={Boolean(doneShown[id])}
-											onClick={() => setDoneShown((d) => ({ ...d, [id]: !d[id] }))}
-											className="q-btn ghost -ml-3 gap-1.5 text-[13px] text-teal-2"
-										>
-											{doneCount} done
-											<span className="font-[450] text-ink-3">· {doneShown[id] ? "hide" : "show"}</span>
-										</button>
-									</li>
-								)}
-								{stop.steps
-									.filter((x) => (x.done ? doneShown[id] : x === up || later < 2 || unfolded[id]))
-									.map((x) =>
-										x === up ? (
-											<li key={x.key} className="relative my-2" data-testid={`plan-${x.key}`} data-next="true">
-												<span
-													aria-hidden="true"
-													className="absolute top-5 -left-[30px] size-3.5 rounded-full bg-teal shadow-[0_0_0_4px_var(--q-teal-wash)]"
-												/>
-												{renderNext(x)}
-											</li>
-										) : (
-											<li key={x.key} className="relative" data-testid={`plan-${x.key}`}>
-												<span
-													aria-hidden="true"
-													className={cn(
-														"absolute top-[15px] -left-[29px] size-2.5 rounded-full",
-														x.done ? "bg-teal" : "bg-background shadow-[inset_0_0_0_2px_var(--q-box)]",
-													)}
-												/>
-												<button
-													type="button"
-													disabled={busy}
-													onClick={() => (onChooseVideo && choosable(x) ? onChooseVideo() : onStart(x))}
-													aria-haspopup={onChooseVideo && choosable(x) ? "dialog" : undefined}
-													className="-ml-2 flex w-[calc(100%+8px)] items-baseline gap-3 rounded-lg px-2 py-2 text-left hover:bg-well pointer-coarse:py-3"
-												>
-													<span
-														className={cn(
-															"min-w-0 flex-1 truncate text-[14.5px]",
-															x.done ? "text-ink-3 line-through decoration-[var(--q-dash)]" : "text-foreground",
-														)}
-														title={stepTitle(x)}
-													>
-														{stepTitle(x)}
-													</span>
-													<span className="shrink-0 text-[12px] text-ink-3 @max-sm:hidden">{stepLabel(x)}</span>
-													<span className="q-num w-11 shrink-0 text-right text-[12px] text-ink-3">{x.minutes} min</span>
-													<span className="sr-only">{x.done ? "Done" : "To do"}</span>
-												</button>
-											</li>
-										),
-									)}
-								{later > 1 && (
-									<li>
-										<button
-											type="button"
-											className="q-btn ghost -ml-3 text-[13px] text-teal-2"
-											aria-expanded={Boolean(unfolded[id])}
-											onClick={() => setUnfolded((u) => ({ ...u, [id]: !u[id] }))}
-										>
-											{unfolded[id] ? "Hide later tasks" : "Show " + later + " more tasks"}
-										</button>
-									</li>
-								)}
-							</ol>
-						)}
+										<CapLabel>{completed.length} completed</CapLabel>
+										<QIcon name="chev" className={cn("ml-auto", showCompleted && "rotate-90")} />
+									</button>
+								</li>
+							)}
+							{showCompleted &&
+								completed.map((step) => <TaskRow key={step.key} step={step} busy={busy} onStart={onStart} />)}
+						</ol>
 					</section>
 				);
 			})}

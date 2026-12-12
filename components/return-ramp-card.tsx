@@ -7,19 +7,18 @@ import { cn } from "@/lib/utils";
 
 export function ReturnRampCard({
 	ramp,
+	language,
 	busy = false,
 	onDismiss,
 	onAdjust,
 }: {
 	ramp: ReturnRampView;
+	language?: string;
 	busy?: boolean;
 	onDismiss: () => void;
 	onAdjust: (action: "advance" | "repeat") => void;
 }) {
-	const heading =
-		ramp.reason === "return"
-			? `Back on the trail · Day ${ramp.day} of ${ramp.totalDays}`
-			: `Starting steady · Day ${ramp.day} of ${ramp.totalDays}`;
+	const pace = ramp.reason === "return" ? "Return plan" : "Starter plan";
 	const carryNote =
 		ramp.clearedCarryOver > 0
 			? ` · cleared ${ramp.clearedCarryOver} older ${ramp.clearedCarryOver === 1 ? "task" : "tasks"}`
@@ -30,53 +29,55 @@ export function ReturnRampCard({
 			: `${ramp.todayMinutes} min today, building to ${ramp.goalMinutes} min.`;
 
 	return (
-		<article className="q-card mb-4 px-[18px] py-3.5" data-testid="return-ramp-card">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">{heading}</h3>
+		<details className="group mt-2 text-sm text-ink-2" data-testid="return-ramp-card" open={Boolean(ramp.adjustment)}>
+			<summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-[13px] hover:text-foreground">
+				<QIcon name="chart" className="shrink-0" />
+				<CapLabel className="font-medium">
+					{language ? `${language} · ` : ""}
+					{pace}
+				</CapLabel>
+				<CapLabel className="ml-auto">
+					Day {ramp.day} of {ramp.totalDays}
+				</CapLabel>
+				<QIcon name="chev" className="shrink-0 motion-safe:transition-transform group-open:rotate-90" />
+			</summary>
+			<div className="rounded-lg bg-well p-4">
+				<p className="text-sm leading-snug">{subline}</p>
+				<ol className="mt-4 grid grid-cols-5 gap-1.5" aria-label="Five-day ramp">
+					{ramp.rungs.map((minutes, index) => (
+						<li
+							key={index}
+							aria-current={index + 1 === ramp.day ? "step" : undefined}
+							className={cn("q-num text-center text-[13px]", index + 1 === ramp.day && "font-semibold text-teal-2")}
+						>
+							<span
+								className={cn("mb-2 block h-1 rounded-full", index < ramp.day ? "bg-teal" : "bg-[var(--q-line-2)]")}
+							/>
+							{minutes} min
+						</li>
+					))}
+				</ol>
 				<button
 					type="button"
 					disabled={busy}
 					onClick={onDismiss}
 					data-testid="return-ramp-dismiss"
-					className="lanna-press inline-flex items-center text-[12.5px] font-[550] text-ink-3 underline decoration-[var(--q-dash)] underline-offset-2 hover:text-foreground disabled:opacity-50 pointer-coarse:-my-2.5 pointer-coarse:min-h-11"
+					className="mt-2 inline-flex min-h-10 items-center text-sm font-medium text-teal-2 hover:underline disabled:opacity-50 pointer-coarse:min-h-11"
 				>
 					Use full {ramp.goalMinutes} min plan
 				</button>
+				{ramp.adjustment === "held" && <p className="mt-2 text-sm">Same pace next time.</p>}
+				{ramp.adjustment === "repeat" && (
+					<button className="q-btn ghost mt-2" type="button" disabled={busy} onClick={() => onAdjust("repeat")}>
+						Repeat {ramp.todayMinutes} min next time
+					</button>
+				)}
+				{ramp.adjustment === "advance" && (
+					<button className="q-btn ghost mt-2" type="button" disabled={busy} onClick={() => onAdjust("advance")}>
+						Keep going to {ramp.rungs[ramp.day]} min today
+					</button>
+				)}
 			</div>
-			<p className="mt-1 text-[13.5px] leading-snug text-ink-2">{subline}</p>
-			<ol className="mt-3 grid grid-cols-5 gap-1.5" aria-label="Five-day ramp">
-				{ramp.rungs.map((minutes, index) => {
-					const step = index + 1;
-					const done = step < ramp.day || (step === ramp.day && ramp.todayDone);
-					const active = step === ramp.day && !ramp.todayDone;
-					return (
-						<li
-							key={step}
-							aria-current={step === ramp.day ? "step" : undefined}
-							className={cn(
-								"q-num flex h-8 items-center justify-center gap-1 rounded-[8px] border text-[12.5px]",
-								active && "border-teal bg-teal-wash font-semibold text-teal-2",
-								done && "border-[var(--q-teal-line)] bg-teal-wash/60 font-[550] text-teal-2",
-								!active && !done && "border-[var(--q-line)] bg-well text-ink-3",
-							)}
-						>
-							{done && <QIcon name="check" className="size-3 shrink-0" />}
-							<CapLabel>{minutes}m</CapLabel>
-						</li>
-					);
-				})}
-			</ol>
-			{ramp.adjustment === "held" && <p className="mt-2 text-sm">Same pace next time.</p>}
-			{ramp.adjustment === "repeat" && (
-				<button className="q-btn ghost mt-2" type="button" disabled={busy} onClick={() => onAdjust("repeat")}>
-					Repeat {ramp.todayMinutes} min next time
-				</button>
-			)}
-			{ramp.adjustment === "advance" && (
-				<button className="q-btn ghost mt-2" type="button" disabled={busy} onClick={() => onAdjust("advance")}>
-					Keep going to {ramp.rungs[ramp.day]} min today
-				</button>
-			)}
-		</article>
+		</details>
 	);
 }
