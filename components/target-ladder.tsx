@@ -22,7 +22,7 @@ interface TargetLadderProps {
 	initial?: TargetLadderView | null;
 	kind?: TargetLadderKind;
 	targetId?: string;
-	onAction?: (actionKind: TargetLadderActionKind, rung: TargetLadderRungView) => void;
+	onAction?: (actionKind: TargetLadderActionKind, rung: TargetLadderRungView, baseline: boolean) => void;
 	className?: string;
 }
 
@@ -36,7 +36,7 @@ function maskedExample(word: TargetLadderWarmupWord): string {
 	return word.example.replace(new RegExp(escaped, "i"), "_____");
 }
 
-function InlineWarmupCheck({
+export function InlineWarmupCheck({
 	words,
 	onFinish,
 	onCancel,
@@ -95,8 +95,10 @@ function InlineWarmupCheck({
 			<div className="mt-2 flex items-center gap-2">
 				<button
 					type="button"
+					disabled={!checked}
+					hidden={!checked}
 					onClick={() => void speak(current.lemma).catch(() => {})}
-					aria-label={`Play ${current.lemma}`}
+					aria-label="Play answer"
 					className="grid size-8 shrink-0 place-items-center rounded-md bg-card text-ink-2 hover:text-foreground"
 				>
 					<Volume2Icon className="size-4" strokeWidth={1.7} />
@@ -177,6 +179,7 @@ function InlineWarmupCheck({
 
 export function TargetLadder({ initial, kind, targetId, onAction, className }: TargetLadderProps) {
 	const router = useRouter();
+	const [error, setError] = useState(false);
 	const [ladder, setLadder] = useState<TargetLadderView | null>(initial ?? null);
 	const [warmupOpen, setWarmupOpen] = useState(false);
 	const [busy, setBusy] = useState(false);
@@ -186,40 +189,51 @@ export function TargetLadder({ initial, kind, targetId, onAction, className }: T
 	}, [initial]);
 
 	useEffect(() => {
-		if (initial !== undefined || !kind) return;
-		const params = new URLSearchParams({ kind, tz: String(new Date().getTimezoneOffset()) });
-		if (targetId) params.set("id", targetId);
-		void fetch(`/api/target-ladder?${params.toString()}`)
-			.then((response) => (response.ok ? (response.json() as Promise<{ ladder: TargetLadderView | null }>) : null))
-			.then((body) => {
-				if (body) setLadder(body.ladder);
-			})
-			.catch(() => {});
+		if (!kind) return;
+		let stale = false;
+		const refresh = () => {
+			const params = new URLSearchParams({ kind, tz: String(new Date().getTimezoneOffset()) });
+			if (targetId) params.set("id", targetId);
+			void fetch(`/api/target-ladder?${params.toString()}`)
+				.then((response) => (response.ok ? (response.json() as Promise<{ ladder: TargetLadderView | null }>) : null))
+				.then((body) => {
+					if (body && !stale) setLadder(body.ladder);
+				})
+				.catch(() => {});
+		};
+		refresh();
+		window.addEventListener("ladder-progress", refresh);
+		return () => {
+			stale = true;
+			window.removeEventListener("ladder-progress", refresh);
+		};
 	}, [initial, kind, targetId]);
 
 	if (!ladder) return null;
 
-	const completeRung = async (day: number, note?: string, missedWords?: string[]) => {
+	const completeRung = async (day: number, missedWords?: string[]) => {
+		setError(false);
 		setBusy(true);
 		try {
 			const response = await fetch("/api/target-ladder", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({
-					action: "complete",
+					action: missedWords ? "practice" : "skip",
+					practice: "inline-recall",
 					kind: ladder.kind,
 					targetId: ladder.targetId,
 					day,
-					note,
 					missedWords,
 					tz: new Date().getTimezoneOffset(),
 				}),
 			});
-			if (response.ok) {
-				const body = (await response.json()) as { ladder: TargetLadderView | null };
-				setLadder(body.ladder);
-				setWarmupOpen(false);
-			}
+			if (!response.ok) throw Error();
+			const body = (await response.json()) as { ladder: TargetLadderView | null };
+			setLadder(body.ladder);
+			setWarmupOpen(false);
+		} catch {
+			setError(true);
 		} finally {
 			setBusy(false);
 		}
@@ -231,11 +245,12 @@ export function TargetLadder({ initial, kind, targetId, onAction, className }: T
 			return;
 		}
 		if (onAction) {
-			onAction(rung.actionKind, rung);
+			onAction(rung.actionKind, rung, !!ladder.dayOneComprehension);
 			return;
 		}
 		if (rung.href) {
-			router.push(rung.href);
+			const params = new URLSearchParams({ ladder: ladder.targetId, step: String(rung.day) });
+			router.push(rung.href + (rung.href.includes("?") ? "&" : "?") + params);
 		}
 	};
 
@@ -248,7 +263,9 @@ export function TargetLadder({ initial, kind, targetId, onAction, className }: T
 					5-day ladder · {ladder.kind === "watch" ? "Watch" : "Speak"} target
 				</h2>
 				<span className="q-pill q-num">
-					{ladder.allDone ? "5 of 5 days complete" : `Day ${ladder.activeDay} of 5 · ${ladder.todayMinutes} min today`}
+					{ladder.allDone
+						? `${doneCount} practiced · ${5 - doneCount} skipped`
+						: `Day ${ladder.activeDay} of 5 · ${ladder.todayMinutes} min today`}
 				</span>
 			</div>
 			<p className="mt-1 text-[13.5px] text-ink-2">{ladder.title}</p>
@@ -267,11 +284,13 @@ export function TargetLadder({ initial, kind, targetId, onAction, className }: T
 					className="mt-2 rounded-[10px] border border-[var(--q-teal-line)] bg-teal-wash px-4 py-2.5 text-[13px] text-teal-2"
 					data-testid="target-ladder-comparison"
 				>
-					Day 1: {ladder.dayOneComprehension.right}/{ladder.dayOneComprehension.total} → Day 5:{" "}
-					{ladder.dayFiveComprehension.right}/{ladder.dayFiveComprehension.total}
+					Clips you marked understood on first listen · Day 1 {ladder.dayOneComprehension.right}/
+					{ladder.dayOneComprehension.total} → Day 5 {ladder.dayFiveComprehension.right}/
+					{ladder.dayFiveComprehension.total}
 				</div>
 			)}
 
+			{error && <p role="alert">Couldn’t save progress. Try again.</p>}
 			<ol className="relative mt-4 pl-9">
 				<span aria-hidden="true" className="absolute bottom-5 top-0 left-[11px] w-0.5 bg-[var(--q-line-2)]" />
 				{ladder.rungs.map((rung) => {
@@ -316,25 +335,27 @@ export function TargetLadder({ initial, kind, targetId, onAction, className }: T
 											>
 												<CapLabel>Start · {rung.minutes} min</CapLabel>
 											</button>
-											{rung.actionKind !== "inline-recall" && ladder.warmupWords.length > 0 && (
-												<button
-													type="button"
-													disabled={busy}
-													onClick={() => setWarmupOpen(true)}
-													className="q-btn sec"
-													data-testid="target-ladder-open-recap"
-												>
-													2-min recap ({ladder.warmupWords.length})
-												</button>
-											)}
+											{rung.actionKind !== "watch-sample" &&
+												rung.actionKind !== "inline-recall" &&
+												ladder.warmupWords.length > 0 && (
+													<button
+														type="button"
+														disabled={busy}
+														onClick={() => setWarmupOpen(true)}
+														className="q-btn sec"
+														data-testid="target-ladder-open-recap"
+													>
+														2-min recap ({ladder.warmupWords.length})
+													</button>
+												)}
 											<button
 												type="button"
 												disabled={busy}
-												onClick={() => void completeRung(rung.day, `Day ${rung.day} completed`)}
+												onClick={() => void completeRung(rung.day)}
 												className="q-btn ghost"
-												data-testid="target-ladder-mark-done"
+												data-testid="target-ladder-skip"
 											>
-												Mark rung done
+												Skip this step
 											</button>
 										</div>
 									)}
@@ -343,10 +364,9 @@ export function TargetLadder({ initial, kind, targetId, onAction, className }: T
 											words={ladder.warmupWords}
 											busy={busy}
 											onCancel={() => setWarmupOpen(false)}
-											onFinish={(right, missedWords) => {
-												const note = `${right}/${ladder.warmupWords.length} key words recalled`;
+											onFinish={(_right, missedWords) => {
 												if (rung.actionKind === "inline-recall") {
-													void completeRung(rung.day, note, missedWords);
+													void completeRung(rung.day, missedWords);
 												} else {
 													setWarmupOpen(false);
 												}

@@ -54,6 +54,7 @@ import { videoStore } from "../store/videos.ts";
 import { knownWordStore } from "../store/known-words.ts";
 import { watchRepStore } from "../store/watch-reps.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
+import { sampleScore } from "../core/target-ladder.ts";
 import { completeLadderRung } from "./target-ladder.ts";
 import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
 import { coverageKind } from "../core/watch.ts";
@@ -569,6 +570,7 @@ interface WatchResultInput {
 	videoId: string;
 	mode: WatchMode;
 	stats: SegmentStat[];
+	sample?: unknown;
 	answers: number[];
 	tapped: string[];
 	ms?: number;
@@ -585,6 +587,7 @@ interface WatchOutcome {
 	missed: number;
 	queued: string[];
 	rewatch: boolean;
+	comparison?: { before: number; after: number; total: number };
 	summary: ProgressSummary;
 }
 
@@ -653,6 +656,7 @@ export function recordWatch(input: WatchResultInput, now = new Date()): WatchOut
 	} catch (err) {
 		console.warn("[watch] could not queue the missed lines:", err instanceof Error ? err.message : err);
 	}
+	let comparison: WatchOutcome["comparison"];
 	const existingLadder = targetLadderStore.get("watch", video.id);
 	const kind = coverageKind({
 		lang: video.lang,
@@ -661,24 +665,55 @@ export function recordWatch(input: WatchResultInput, now = new Date()): WatchOut
 	});
 	if (existingLadder || (kind !== "none" && video.coverage < LADDER_COVERAGE_FLOOR)) {
 		const rungDay = input.mode === "flow" ? 5 : 4;
-		const compTotal = video.segments.length > 0 ? video.segments.length : total;
-		const compRight = video.segments.length > 0 ? gotFirst : correct;
-		completeLadderRung(
-			{
-				kind: "watch",
-				targetId: video.id,
-				day: rungDay,
-				note:
-					input.mode === "flow"
-						? `${correct}/${total} questions right straight through`
-						: `${gotFirst}/${video.segments.length} lines got first time`,
-				comprehension: { right: compRight, total: compTotal },
-				tz: input.tz,
-			},
-			now,
-		);
+		const sample = input.mode === "flow" ? sampleScore(video, input.sample) : null;
+		const baseline = existingLadder?.completedDays[1];
+		const practiced =
+			input.mode === "step"
+				? stats.length > 0
+				: (input.answers.length > 0 || (input.activeMs ?? 0) > 0) && (!baseline?.sampleKey || !!sample);
+		if (
+			practiced &&
+			sample &&
+			baseline?.sampleKey === sample.sampleKey &&
+			baseline.comprehension &&
+			existingLadder?.completedDays[4] &&
+			!existingLadder.completedDays[5]
+		) {
+			comparison = {
+				before: baseline.comprehension.right,
+				after: sample.comprehension.right,
+				total: sample.comprehension.total,
+			};
+		}
+
+		if (practiced)
+			completeLadderRung(
+				{
+					kind: "watch",
+					targetId: video.id,
+					day: rungDay,
+					note:
+						input.mode === "flow"
+							? `${correct}/${total} questions right straight through`
+							: `${gotFirst}/${video.segments.length} lines got first time`,
+					...(sample ?? {}),
+					tz: input.tz,
+				},
+				now,
+			);
 	}
-	return { xp, correct, total, gotFirst, gotAfter, missed, queued, rewatch, summary: progressSummary(input.tz, now) };
+	return {
+		...(comparison ? { comparison } : {}),
+		xp,
+		correct,
+		total,
+		gotFirst,
+		gotAfter,
+		missed,
+		queued,
+		rewatch,
+		summary: progressSummary(input.tz, now),
+	};
 }
 
 export function importVideoToRead(videoId: string, now = new Date()): StoryRecord {

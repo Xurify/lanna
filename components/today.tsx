@@ -36,6 +36,7 @@ import { WhereYouAre } from "@/components/where-you-are";
 import { OutsideListening, type OutsideListeningState } from "@/components/outside-listening";
 import { useActiveLanguage } from "@/components/speech";
 import { choosable, DayPath, type PlanStep as Step } from "@/components/day-path";
+import { InlineWarmupCheck } from "./target-ladder";
 import { ReturnRampCard } from "@/components/return-ramp-card";
 
 const SetupDialog = dynamic(() => import("@/components/setup-dialog").then((module) => module.SetupDialog), {
@@ -240,22 +241,29 @@ export function Today({
 	const done = steps.filter((x) => x.done).length;
 	const total = steps.length;
 	const left = steps.filter((x) => !x.done).reduce((n, x) => n + x.minutes, 0);
-	const dismissRamp = useCallback(() => {
-		setRampBusy(true);
-		void fetch(`/api/progress?tz=${new Date().getTimezoneOffset()}`, {
-			method: "PUT",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ returnRamp: "dismiss" }),
-		})
-			.then((response) => (response.ok ? (response.json() as Promise<Summary>) : null))
-			.then((next) => {
-				if (next) {
+	const [recalling, setRecalling] = useState(false);
+	const [practiceError, setPracticeError] = useState(false);
+	const adjustPractice = useCallback(
+		(action: "dismiss" | "advance" | "repeat" | "recall") => {
+			setPracticeError(false);
+			setRampBusy(true);
+			void fetch(`/api/progress?tz=${new Date().getTimezoneOffset()}`, {
+				method: "PUT",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ returnRamp: action }),
+			})
+				.then((response) => (response.ok ? (response.json() as Promise<Summary>) : null))
+				.then((next) => {
+					if (!next) throw Error();
+					if (action === "recall") setRecalling(false);
 					setS(next);
 					load();
-				}
-			})
-			.finally(() => setRampBusy(false));
-	}, [load]);
+				})
+				.catch(() => setPracticeError(true))
+				.finally(() => setRampBusy(false));
+		},
+		[load],
+	);
 
 	const renderNext = (x: Step) => {
 		const elsewhere = x.lang && !x.lang.running ? x.lang : null;
@@ -412,7 +420,32 @@ export function Today({
 									</p>
 								)}
 								{!s && <PlanSkeleton />}
-								{s?.returnRamp && <ReturnRampCard ramp={s.returnRamp} busy={rampBusy} onDismiss={dismissRamp} />}
+								{s?.returnRamp && (
+									<ReturnRampCard
+										ramp={s.returnRamp}
+										busy={rampBusy}
+										onDismiss={() => adjustPractice("dismiss")}
+										onAdjust={adjustPractice}
+									/>
+								)}
+								{practiceError && <p role="alert">Couldn’t save that change. Try again.</p>}
+								{s?.recallToday?.length ? (
+									<section className="q-card mb-4 px-4 py-3">
+										<h3 className="font-semibold">Yesterday’s sentences</h3>
+										{recalling ? (
+											<InlineWarmupCheck
+												words={s.recallToday}
+												busy={rampBusy}
+												onCancel={() => setRecalling(false)}
+												onFinish={() => adjustPractice("recall")}
+											/>
+										) : (
+											<button type="button" className="q-btn ghost" onClick={() => setRecalling(true)}>
+												Try {s.recallToday.length} again without hints
+											</button>
+										)}
+									</section>
+								) : null}
 								{s && total === 0 && (
 									<AllDone
 										minutes={s.plan.minutes}

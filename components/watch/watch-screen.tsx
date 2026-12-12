@@ -107,6 +107,7 @@ const fresh = (): LineState => ({
 });
 
 export function Screen({
+	sample = false,
 	video,
 	mode,
 	tapped,
@@ -118,6 +119,7 @@ export function Screen({
 	onReady,
 	onDeciding,
 }: {
+	sample?: boolean;
 	video: VideoRecord;
 	mode: WatchMode;
 	tapped: string[];
@@ -363,6 +365,7 @@ export function Screen({
 		}
 	}, [segs.length, goTo, onDone, statsOf]);
 
+	const canJudge = sample ? atEnd && !playerError : heard || atEnd || !!playerError;
 	const gotIt = useCallback(() => {
 		const l = lines.current.get(idxRef.current) ?? fresh();
 		if (l.got === "no") {
@@ -402,10 +405,10 @@ export function Screen({
 			} else if (event.key === "Enter" && mode === "step") {
 				if (onFocusedControl(event)) return;
 				event.preventDefault();
-				if (heard || atEnd || playerError) gotIt();
-			} else if (key === "n" && mode === "step") notYet();
-			else if (event.key === "ArrowLeft") goTo(idx - 1);
-			else if (event.key === "ArrowRight") {
+				if (canJudge) gotIt();
+			} else if (key === "n" && mode === "step" && (!sample || canJudge)) notYet();
+			else if (event.key === "ArrowLeft" && !sample) goTo(idx - 1);
+			else if (event.key === "ArrowRight" && !sample) {
 				if (mode === "step" && idx + 1 >= segs.length) onDone(statsOf());
 				else goTo(idx + 1);
 			}
@@ -415,9 +418,8 @@ export function Screen({
 	}, [
 		popover,
 		mode,
-		heard,
-		atEnd,
-		playerError,
+		canJudge,
+		sample,
 		idx,
 		segs.length,
 		togglePlay,
@@ -497,36 +499,40 @@ export function Screen({
 				progress={(idx + (atEnd ? 1 : 0)) / segs.length}
 				onShelf={onShelf}
 				right={
-					<div
-						className="flex items-center rounded-md bg-accent p-0.5 font-ui text-xs font-[600]"
-						role="group"
-						aria-label="Mode"
-					>
-						<button
-							type="button"
-							onClick={() => switchMode("step")}
-							aria-pressed={step}
-							className={cn(
-								"rounded-sm px-2 py-1 transition-colors",
-								step ? "bg-card text-foreground shadow-raise" : "text-muted-foreground hover:text-foreground",
-							)}
-							data-testid="watch-mode-step"
+					sample ? (
+						<span>First listen</span>
+					) : (
+						<div
+							className="flex items-center rounded-md bg-accent p-0.5 font-ui text-xs font-[600]"
+							role="group"
+							aria-label="Mode"
 						>
-							Line by line
-						</button>
-						<button
-							type="button"
-							onClick={() => switchMode("flow")}
-							aria-pressed={!step}
-							className={cn(
-								"rounded-sm px-2 py-1 transition-colors",
-								!step ? "bg-card text-foreground shadow-raise" : "text-muted-foreground hover:text-foreground",
-							)}
-							data-testid="watch-mode-flow"
-						>
-							Straight through
-						</button>
-					</div>
+							<button
+								type="button"
+								onClick={() => switchMode("step")}
+								aria-pressed={step}
+								className={cn(
+									"rounded-sm px-2 py-1 transition-colors",
+									step ? "bg-card text-foreground shadow-raise" : "text-muted-foreground hover:text-foreground",
+								)}
+								data-testid="watch-mode-step"
+							>
+								Line by line
+							</button>
+							<button
+								type="button"
+								onClick={() => switchMode("flow")}
+								aria-pressed={!step}
+								className={cn(
+									"rounded-sm px-2 py-1 transition-colors",
+									!step ? "bg-card text-foreground shadow-raise" : "text-muted-foreground hover:text-foreground",
+								)}
+								data-testid="watch-mode-flow"
+							>
+								Straight through
+							</button>
+						</div>
+					)
 				}
 			/>
 
@@ -564,7 +570,7 @@ export function Screen({
 						>
 							<p className="font-prose text-sm text-foreground">{playerError}</p>
 							<div className="flex flex-wrap items-center gap-2">
-								{step && (
+								{step && !sample && (
 									<button
 										type="button"
 										onClick={() => switchMode("flow")}
@@ -789,7 +795,7 @@ export function Screen({
 						<button
 							type="button"
 							onClick={() => goTo(idx - 1)}
-							disabled={idx === 0}
+							disabled={sample || idx === 0}
 							aria-label="Previous line"
 							className="flex size-12 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-30"
 							data-testid="watch-prev"
@@ -808,13 +814,20 @@ export function Screen({
 								</button>
 							) : (
 								<>
-									<button type="button" onClick={notYet} className={SECONDARY} data-testid="watch-notyet" title="N">
+									<button
+										type="button"
+										disabled={sample && !canJudge}
+										onClick={notYet}
+										className={SECONDARY}
+										data-testid="watch-notyet"
+										title="N"
+									>
 										Not yet
 									</button>
 									<button
 										type="button"
 										onClick={gotIt}
-										disabled={!heard && !atEnd && !playerError}
+										disabled={!canJudge}
 										className={PRIMARY}
 										data-testid="watch-gotit"
 										title="Enter · your own call, nothing checks it"
@@ -833,7 +846,7 @@ export function Screen({
 						)}
 						<button
 							type="button"
-							disabled={!step && idx + 1 >= segs.length}
+							disabled={sample || (!step && idx + 1 >= segs.length)}
 							onClick={() => (step && idx + 1 >= segs.length ? onDone(statsOf()) : goTo(idx + 1))}
 							aria-label="Next line"
 							className="flex size-12 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-30"

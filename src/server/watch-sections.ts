@@ -134,7 +134,7 @@ export function settleGapReps(
 		trackLang: video.source.trackLang,
 		estimated: video.coverageEstimated,
 	});
-	if (existingLadder || (kind !== "none" && video.coverage < LADDER_COVERAGE_FLOOR)) {
+	if (results.length > 0 && (existingLadder || (kind !== "none" && video.coverage < LADDER_COVERAGE_FLOOR))) {
 		completeLadderRung(
 			{
 				kind: "watch",

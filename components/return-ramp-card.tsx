@@ -5,18 +5,16 @@ import { QIcon } from "@/components/quiet/icon";
 import { CapLabel } from "@/components/ui/cap-label";
 import { cn } from "@/lib/utils";
 
-function weekdayLabel(isoDay: string): string {
-	return new Date(`${isoDay}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
-}
-
 export function ReturnRampCard({
 	ramp,
 	busy = false,
 	onDismiss,
+	onAdjust,
 }: {
 	ramp: ReturnRampView;
 	busy?: boolean;
 	onDismiss: () => void;
+	onAdjust: (action: "advance" | "repeat") => void;
 }) {
 	const heading =
 		ramp.reason === "return"
@@ -28,8 +26,8 @@ export function ReturnRampCard({
 			: "";
 	const subline =
 		ramp.reason === "return"
-			? `${ramp.gapDays} ${ramp.gapDays === 1 ? "day" : "days"} away${carryNote} · ${ramp.todayMinutes} min today, back to ${ramp.goalMinutes} min by ${weekdayLabel(ramp.fullByDay)}.`
-			: `${ramp.todayMinutes} min today, building to ${ramp.goalMinutes} min by ${weekdayLabel(ramp.fullByDay)}.`;
+			? `${ramp.gapDays} ${ramp.gapDays === 1 ? "day" : "days"} away${carryNote} · ${ramp.todayMinutes} min today, back to ${ramp.goalMinutes} min.`
+			: `${ramp.todayMinutes} min today, building to ${ramp.goalMinutes} min.`;
 
 	return (
 		<article className="q-card mb-4 px-[18px] py-3.5" data-testid="return-ramp-card">
@@ -68,6 +66,17 @@ export function ReturnRampCard({
 					);
 				})}
 			</ol>
+			{ramp.adjustment === "held" && <p className="mt-2 text-sm">Same pace next time.</p>}
+			{ramp.adjustment === "repeat" && (
+				<button className="q-btn ghost mt-2" type="button" disabled={busy} onClick={() => onAdjust("repeat")}>
+					Repeat {ramp.todayMinutes} min next time
+				</button>
+			)}
+			{ramp.adjustment === "advance" && (
+				<button className="q-btn ghost mt-2" type="button" disabled={busy} onClick={() => onAdjust("advance")}>
+					Keep going to {ramp.rungs[ramp.day]} min today
+				</button>
+			)}
 		</article>
 	);
 }

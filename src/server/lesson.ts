@@ -71,7 +71,7 @@ import {
 import { strandBalance, type StrandBalance } from "../core/strands.ts";
 import type { TrajectoryDay, TrajectoryInput } from "../core/trajectory.ts";
 import { carriedTasks, doneInLedger, RECENT_DAYS, type DayPlanSnapshot } from "../core/carry-over.ts";
-import { isoDaysBetween } from "../core/dated-scene.ts";
+import { isoAddDays, isoDaysBetween } from "../core/dated-scene.ts";
 import {
 	RAMP_GAP_THRESHOLD_DAYS,
 	resolveReturnRamp,
@@ -339,6 +339,21 @@ export function recordLesson(input: LessonResultInput, now = new Date()): Lesson
 			);
 		}
 	}
+	if (input.mode === "lesson" && !focused) {
+		const first = input.reps.filter((r) => !r.detail?.again);
+		if (first.length >= 6)
+			day.lessonAccuracy = first.filter((r) => r.verdict === "exact" && !r.assisted).length / first.length;
+		const recall = day.recall ?? [];
+		for (const r of input.reps) {
+			const { answer, sentence, translation } = r.detail ?? {};
+			if (!answer?.trim() || !sentence?.includes(answer) || !translation || r.kind === "meaning") continue;
+			const i = recall.findIndex((w) => w.example === sentence);
+			if (i >= 0) recall.splice(i, 1);
+			if (r.assisted || r.verdict !== "exact")
+				recall.unshift({ text: answer, lemma: answer, example: sentence, gloss: translation });
+		}
+		day.recall = recall.slice(0, 3);
+	}
 	day.reps += total;
 	day.xp += xp;
 	p.xp += xp;
@@ -509,6 +524,8 @@ export interface ProgressSummary {
 	curriculum: CurriculumState;
 	plan: DailyPlan;
 	returnRamp?: ReturnRampView | null;
+	recallToday?: import("../core/target-ladder.ts").TargetLadderWarmupWord[];
+	recallTomorrow?: number;
 	afterPlan: AfterPlan;
 	goal: GoalRecord;
 	projection: Projection;
@@ -784,6 +801,7 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 				goalMinutes: goal.minutesPerDay,
 				todayMinutes: todayLoggedMinutes,
 				todayPlanDone,
+				accuracy: todayEntry?.lessonAccuracy,
 				clearedCarryOver,
 			})
 		: { nextRecord: record.returnRamp, view: null };
@@ -883,6 +901,8 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		curriculum,
 		plan,
 		returnRamp: resolvedRamp.view,
+		recallToday: todayEntry?.recallDone ? undefined : record.days[isoAddDays(key, -1)]?.recall,
+		recallTomorrow: todayEntry?.recall?.length,
 		afterPlan: afterPlan({
 			video: unwatchedVideo(),
 			listensToday: todayEntry?.listens ?? 0,
@@ -933,6 +953,23 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		progressSummaryCache.set(cacheKey, { stamp, validUntilMs: nextDueBoundaryMs, summary });
 	}
 	return summary;
+}
+
+export function adjustPractice(action: "advance" | "repeat" | "recall", tz?: number, now = new Date()) {
+	const summary = progressSummary(tz, now);
+	const p = progressStore.read();
+	const key = today(tz, now);
+	if (action === "recall" && summary.recallToday?.length) dayOf(p, key).recallDone = true;
+	else if (p.returnRamp && summary.returnRamp?.adjustment === action) {
+		const record = p.returnRamp;
+		record.completedDays = record.completedDays.filter((d) => d !== key);
+		if (action === "advance") {
+			record.extraSteps = (record.extraSteps ?? 0) + 1;
+			record.advancedDay = key;
+		} else record.repeatDay = key;
+	} else return summary;
+	progressStore.write(p);
+	return progressSummary(tz, now);
 }
 
 export function dismissReturnRamp(tz?: number, now = new Date()): ProgressSummary {

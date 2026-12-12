@@ -54,6 +54,8 @@ export interface Summary {
 	curriculum: CurriculumState;
 	plan: Plan;
 	returnRamp?: ReturnRampView | null;
+	recallToday?: import("@/src/core").TargetLadderWarmupWord[];
+	recallTomorrow?: number;
 	afterPlan?: AfterPlan;
 	goal: Goal;
 	projection: Projection;
@@ -170,9 +172,11 @@ export function DayRail({ s }: { s: Summary | null }) {
 					)}
 					{s?.returnRamp && (
 						<p className="mt-3 text-[12.5px] leading-snug text-ink-3" data-testid="rail-return-ramp">
-							{s.returnRamp.day < s.returnRamp.totalDays
-								? `Day ${s.returnRamp.day} of ${s.returnRamp.totalDays}: finish ${s.returnRamp.todayMinutes} min today to unlock Day ${s.returnRamp.day + 1} (${s.returnRamp.rungs[s.returnRamp.day] ?? s.returnRamp.goalMinutes} min). Missing a few days does not undo what you built.`
-								: `Day ${s.returnRamp.totalDays} of ${s.returnRamp.totalDays}: back at your full ${s.returnRamp.goalMinutes} min pace.`}
+							{s.returnRamp.adjustment === "held"
+								? "You chose to repeat this step next time."
+								: s.returnRamp.todayDone
+									? "Today’s step is done."
+									: `Step ${s.returnRamp.day} of ${s.returnRamp.totalDays} · Aim for ${s.returnRamp.todayMinutes} min today.`}
 						</p>
 					)}
 				</div>
