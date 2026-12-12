@@ -13,7 +13,6 @@ const SetupDialog = dynamic(() => import("@/components/setup-dialog").then((modu
 });
 import { Climb } from "@/components/climb";
 import { CLIMB_VIEWS, saveClimbView, type ClimbView } from "@/lib/climb-view";
-import { cn } from "@/lib/utils";
 import { startTutorChat } from "@/components/lesson/tutor";
 import {
 	STAGES,
@@ -120,8 +119,37 @@ export function CurriculumPage({
 	return (
 		<div className="relative min-h-dvh bg-background">
 			<LearningNav />
-			<main className="mx-auto w-full max-w-5xl px-5 pb-16 @container" data-testid="curriculum">
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Your path</h1>
+			<main className="learning-column pt-5 pb-16 sm:pt-6 @container" data-testid="curriculum">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] sm:text-[34px]">Your path</h1>
+					<div
+						role="tablist"
+						aria-label="How to read the climb"
+						className="q-segc grid grid-cols-2"
+						data-testid="climb-views"
+					>
+						{CLIMB_VIEWS.map((v, i) => (
+							<button
+								key={v.id}
+								ref={(el) => {
+									tabs.current[v.id] = el;
+								}}
+								type="button"
+								role="tab"
+								id={`climb-tab-${v.id}`}
+								aria-selected={view === v.id}
+								aria-controls="climb-panel"
+								tabIndex={view === v.id ? 0 : -1}
+
+								onClick={() => choose(v.id)}
+								onKeyDown={(e) => onTabKey(e, i)}
+								data-testid={`climb-view-${v.id}`}
+							>
+								{v.label}
+							</button>
+						))}
+					</div>
+				</div>
 				{state && (
 					<>
 						<p className="mt-2 text-sm text-ink-2">
@@ -140,10 +168,10 @@ export function CurriculumPage({
 										aria-pressed={stage === s.id}
 										disabled={!total}
 										onClick={() => setSelected(s.id)}
-										className="rounded-lg px-2 py-2 text-left text-sm text-ink-2 hover:bg-well aria-pressed:bg-well aria-pressed:text-teal-2"
+										className="min-h-14 rounded-lg px-2.5 py-2 text-center text-sm text-ink-2 sm:px-3 sm:text-left hover:bg-well aria-pressed:bg-well aria-pressed:text-teal-2"
 									>
 										<b>{s.level}</b>
-										<span className="ml-1 max-sm:sr-only">{s.title}</span>
+										<span className="ml-1 @max-2xl:sr-only">{s.title}</span>
 										<span className="sr-only">
 											{done} of {total} units
 										</span>
@@ -159,28 +187,7 @@ export function CurriculumPage({
 						</nav>
 					</>
 				)}
-				<div role="tablist" aria-label="How to read the climb" className="q-segc mt-6" data-testid="climb-views">
-					{CLIMB_VIEWS.map((v, i) => (
-						<button
-							key={v.id}
-							ref={(el) => {
-								tabs.current[v.id] = el;
-							}}
-							type="button"
-							role="tab"
-							id={`climb-tab-${v.id}`}
-							aria-selected={view === v.id}
-							aria-controls="climb-panel"
-							tabIndex={view === v.id ? 0 : -1}
-							className={cn("min-w-24", view === v.id && "on")}
-							onClick={() => choose(v.id)}
-							onKeyDown={(e) => onTabKey(e, i)}
-							data-testid={`climb-view-${v.id}`}
-						>
-							{v.label}
-						</button>
-					))}
-				</div>
+
 				{tutorError && (
 					<p role="alert" className="mt-4 font-prose text-sm text-miss" data-testid="curriculum-tutor-error">
 						{tutorError}{" "}

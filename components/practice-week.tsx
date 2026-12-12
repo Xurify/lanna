@@ -63,7 +63,7 @@ export function PracticeWeek({ history }: { history: PracticeDay[] }) {
 							)}
 						</p>
 					</div>
-					<div role="group" aria-label="Measure" className="flex rounded-[10px] bg-well p-1 max-sm:w-full">
+					<div role="group" aria-label="Measure" className="q-segc grid grid-cols-3 max-sm:w-full">
 						{measures.map(({ id, title }) => (
 							<button
 								type="button"
@@ -73,7 +73,6 @@ export function PracticeWeek({ history }: { history: PracticeDay[] }) {
 									setChoice(id);
 									setSelected(null);
 								}}
-								className="lanna-press min-h-8 flex-1 rounded-[7px] px-3 text-[13px] font-[550] text-ink-3 hover:text-foreground aria-pressed:bg-teal-wash aria-pressed:text-teal-2 pointer-coarse:min-h-11"
 							>
 								{title}
 							</button>

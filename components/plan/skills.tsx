@@ -79,19 +79,13 @@ export function Skills({ weeks, language }: { weeks: SkillWeek[]; language: stri
 		current = latest.scores[skill],
 		before = prior.scores[skill];
 	return (
-		<section className="mt-5" data-testid="skill-progress" aria-label="Skills">
+		<section data-testid="skill-progress" aria-label="Skills">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] sm:text-[34px]">Your {language}</h1>
 				{anyResults && (
-					<div className="q-segc" role="group" aria-label="Compare with">
+					<div className="q-segc grid grid-cols-2" role="group" aria-label="Compare with">
 						{[1, 4].map((n) => (
-							<button
-								key={n}
-								type="button"
-								onClick={() => setRange(n)}
-								className={range === n ? "on" : ""}
-								aria-pressed={range === n}
-							>
+							<button key={n} type="button" onClick={() => setRange(n)} aria-pressed={range === n}>
 								{n === 1 ? "1 week" : "4 weeks"}
 							</button>
 						))}

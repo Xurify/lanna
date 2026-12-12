@@ -94,7 +94,7 @@ export function DayPath({
 										aria-expanded={open}
 										aria-controls={listId}
 										onClick={() => setUnfolded((u) => ({ ...u, [id]: !u[id] }))}
-										className="lanna-press ml-auto inline-flex h-7 shrink-0 items-center rounded-md px-2 text-[12.5px] font-[550] text-ink-2 hover:bg-well hover:text-foreground pointer-coarse:h-11"
+										className="q-btn ghost ml-auto shrink-0 text-[13px] text-ink-2"
 									>
 										{open ? "Hide tasks" : "Show tasks"}
 									</button>
@@ -107,7 +107,7 @@ export function DayPath({
 									<li className="relative">
 										<span
 											aria-hidden="true"
-											className="absolute top-[11px] -left-[31px] grid size-3.5 place-items-center rounded-full bg-teal"
+											className="absolute top-1/2 -translate-y-1/2 -left-[31px] grid size-3.5 place-items-center rounded-full bg-teal"
 										>
 											<QCheck className="size-2.5 [fill:none] [stroke:var(--q-on-teal)] [stroke-width:3]" />
 										</span>
@@ -115,7 +115,7 @@ export function DayPath({
 											type="button"
 											aria-expanded={Boolean(doneShown[id])}
 											onClick={() => setDoneShown((d) => ({ ...d, [id]: !d[id] }))}
-											className="lanna-press -ml-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-[550] text-teal-2 hover:bg-well pointer-coarse:py-3"
+											className="q-btn ghost -ml-3 gap-1.5 text-[13px] text-teal-2"
 										>
 											{doneCount} done
 											<span className="font-[450] text-ink-3">· {doneShown[id] ? "hide" : "show"}</span>
@@ -169,7 +169,7 @@ export function DayPath({
 									<li>
 										<button
 											type="button"
-											className="min-h-11 text-sm font-medium text-teal-2 hover:underline"
+											className="q-btn ghost -ml-3 text-[13px] text-teal-2"
 											aria-expanded={Boolean(unfolded[id])}
 											onClick={() => setUnfolded((u) => ({ ...u, [id]: !u[id] }))}
 										>

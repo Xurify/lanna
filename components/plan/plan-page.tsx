@@ -169,7 +169,7 @@ export function PlanPage({
 	return (
 		<div className="relative min-h-dvh bg-background">
 			<LearningNav />
-			<main className="mx-auto w-full max-w-3xl px-5 pb-20" data-testid="plan">
+			<main className="learning-column pt-5 pb-20 sm:pt-6" data-testid="plan">
 				<Skills key={language} weeks={skills} language={language} />
 				{chapter && <ChapterProgress chapter={chapter} />}
 				<details className="mt-4 border-t border-line pt-3">
