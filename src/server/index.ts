@@ -26,6 +26,7 @@ export * from "./review.ts";
 export * from "./writing.ts";
 export * from "./hard-words.ts";
 export * from "./lesson.ts";
+export { skillProgress } from "./skill-progress.ts";
 export * from "./session-acks.ts";
 export { languageDay } from "./day-plan.ts";
 export * from "./stamps.ts";

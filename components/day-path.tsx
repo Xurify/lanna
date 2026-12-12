@@ -63,6 +63,7 @@ export function DayPath({
 				const last = i === stops.length - 1;
 				const doneCount = stop.steps.filter((x) => x.done).length;
 				const minutesLeft = stop.steps.filter((x) => !x.done).reduce((n, x) => n + x.minutes, 0);
+				const later = holdsNext ? stop.steps.length - doneCount - 1 : 0;
 				const listId = `plan-path-${id}`;
 				return (
 					<section
@@ -122,7 +123,7 @@ export function DayPath({
 									</li>
 								)}
 								{stop.steps
-									.filter((x) => !x.done || doneShown[id])
+									.filter((x) => (x.done ? doneShown[id] : x === up || later < 2 || unfolded[id]))
 									.map((x) =>
 										x === up ? (
 											<li key={x.key} className="relative my-2" data-testid={`plan-${x.key}`} data-next="true">
@@ -164,6 +165,18 @@ export function DayPath({
 											</li>
 										),
 									)}
+								{later > 1 && (
+									<li>
+										<button
+											type="button"
+											className="min-h-11 text-sm font-medium text-teal-2 hover:underline"
+											aria-expanded={Boolean(unfolded[id])}
+											onClick={() => setUnfolded((u) => ({ ...u, [id]: !u[id] }))}
+										>
+											{unfolded[id] ? "Hide later tasks" : "Show " + later + " more tasks"}
+										</button>
+									</li>
+								)}
 							</ol>
 						)}
 					</section>

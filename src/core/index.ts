@@ -92,6 +92,7 @@ export * from "./active-time.ts";
 export * from "./strands.ts";
 export * from "./trajectory.ts";
 export type { PracticeDay } from "./practice-week.ts";
+export { skillNames, percent as skillPercent, type Skill, type SkillScore, type SkillWeek } from "./skill-progress.ts";
 export * from "./speak-script.ts";
 export * from "./speak.ts";
 export * from "./fluency.ts";

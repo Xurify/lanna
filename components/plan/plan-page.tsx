@@ -2,17 +2,19 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { TodayLink } from "@/components/today-link";
+import { LearningNav } from "@/components/learning-nav";
 import { useRouter } from "next/navigation";
 import { CheckIcon, FlagIcon, LoaderCircleIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CapLabel } from "@/components/ui/cap-label";
-import { SidebarToggle } from "@/components/sidebar";
+
 import { HoursSheet } from "@/components/hours-sheet";
 import { Slider } from "@/components/ui/slider";
 import { Timeline } from "@/components/milestones/milestones-page";
 import { WeakSpots } from "@/components/daily-plan";
 import { StampBook } from "@/components/stamp";
+import { Skills } from "@/components/plan/skills";
+import type { SkillWeek } from "@/src/core";
 import { PracticeWeek } from "@/components/practice-week";
 import { ChapterProgress } from "@/components/chapter-progress";
 import { SourcesNote } from "@/components/sources/sources-note";
@@ -63,6 +65,8 @@ const CARD = "q-card mt-5 p-5";
 const H2 = "text-[13px] font-semibold text-ink-2";
 
 export function PlanPage({
+	language,
+	skills,
 	goal,
 	practice,
 	chapter,
@@ -72,6 +76,8 @@ export function PlanPage({
 	log = null,
 	charts = null,
 }: {
+	language: string;
+	skills: SkillWeek[];
 	goal: LearnerGoal;
 	practice: PracticeDay[];
 	chapter?: ChapterState;
@@ -162,187 +168,191 @@ export function PlanPage({
 
 	return (
 		<div className="relative min-h-dvh bg-background">
-			<div className="lanna-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
-			<header className="sticky top-0 z-10 flex items-center gap-2 bg-background px-3 py-2">
-				<SidebarToggle />
-			</header>
+			<LearningNav />
 			<main className="mx-auto w-full max-w-3xl px-5 pb-20" data-testid="plan">
-				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Progress</h1>
+				<Skills key={language} weeks={skills} language={language} />
 				{chapter && <ChapterProgress chapter={chapter} />}
-				<PracticeWeek history={practice} />
+				<details className="mt-4 border-t border-line pt-3">
+					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
+						Practice history, XP and streaks
+					</summary>
+					<PracticeWeek history={practice} />
 
-				{charts && (
-					<section className="mt-6" data-testid="plan-charts" aria-label="This week">
-						<h2 className="q-sh">Practice habits</h2>
-						<div className="grid gap-3 sm:grid-cols-2">
-							<WeekXpChart data={charts} className="sm:col-span-2" />
-							<LevelProgress data={charts} className="!mt-0 self-start" />
-							<StreakCalendar data={charts} />
-							<StrandBars balance={charts.balance} className="sm:col-span-2" />
-							<SourcesNote feature="plan" className="sm:col-span-2" />
+					{charts && (
+						<section className="mt-6" data-testid="plan-charts" aria-label="This week">
+							<h2 className="q-sh">Practice habits</h2>
+							<div className="grid gap-3 sm:grid-cols-2">
+								<WeekXpChart data={charts} className="sm:col-span-2" />
+								<LevelProgress data={charts} className="!mt-0 self-start" />
+								<StreakCalendar data={charts} />
+								<StrandBars balance={charts.balance} className="sm:col-span-2" />
+								<SourcesNote feature="plan" className="sm:col-span-2" />
+							</div>
+						</section>
+					)}
+				</details>
+				<details className="mt-4 border-t border-line pt-3">
+					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
+						Goal, pace and study time
+					</summary>
+					<section className="mt-4" data-testid="plan-goal" aria-label="Your goal">
+						<h2 className="q-sh">Your goal</h2>
+						<p className="text-[28px] font-semibold leading-[1.15] tracking-[-0.022em] text-foreground">{goal.level}</p>
+						{purposes && <p className="mt-1 text-base text-foreground first-letter:uppercase">For {purposes}</p>}
+						<p className="mt-1 max-w-[60ch] text-sm text-ink-3">{LEVEL_CAN_DO[goal.level]}</p>
+						<div className="q-acts" style={{ marginTop: 14 }}>
+							<Link href="/start?edit=1" className="q-btn sec" data-testid="plan-change-goal">
+								Change goal
+							</Link>
+							<Link href="/start?edit=1&check=1" className="q-btn sec" data-testid="plan-recheck">
+								Re-check my level
+							</Link>
 						</div>
+						<p className="mt-3 text-xs text-ink-3">
+							{goal.placedAt
+								? `Last check: ${goal.placedLevel ?? "—"} on ${goal.placedAt.slice(0, 10)}.`
+								: "No level check yet. Guided hours are credited as you finish units."}
+						</p>
 					</section>
-				)}
 
-				<section className="mt-10" data-testid="plan-goal" aria-label="Your goal">
-					<h2 className="q-sh">Your goal</h2>
-					<p className="text-[28px] font-semibold leading-[1.15] tracking-[-0.022em] text-foreground">{goal.level}</p>
-					{purposes && <p className="mt-1 text-base text-foreground first-letter:uppercase">For {purposes}</p>}
-					<p className="mt-1 max-w-[60ch] text-sm text-ink-3">{LEVEL_CAN_DO[goal.level]}</p>
-					<div className="q-acts" style={{ marginTop: 14 }}>
-						<Link href="/start?edit=1" className="q-btn sec" data-testid="plan-change-goal">
-							Change goal
-						</Link>
-						<Link href="/start?edit=1&check=1" className="q-btn sec" data-testid="plan-recheck">
-							Re-check my level
-						</Link>
-					</div>
-					<p className="mt-3 text-xs text-ink-3">
-						{goal.placedAt
-							? `Last check: ${goal.placedLevel ?? "—"} on ${goal.placedAt.slice(0, 10)}.`
-							: "No level check yet. Guided hours are credited as you finish units."}
-					</p>
-				</section>
-
-				<section className="mt-10" data-testid="plan-pace" aria-label="Your pace">
-					<h2 className="q-sh">Your pace</h2>
-					<p
-						className="mt-2 text-3xl font-semibold tracking-[-0.028em] text-foreground"
-						aria-live="polite"
-						data-testid="plan-eta"
-					>
-						{target.days === 0
-							? `${goal.level} is within reach now`
-							: target.date
-								? `${goal.level} around ${monthOf(target.date)}`
-								: "Set some minutes to see a date"}
-					</p>
-					<p className="mt-1 min-h-5 text-sm text-ink-3" aria-live="polite">
-						{shift ??
-							(dirty
-								? "About the same as your saved plan."
-								: `${hoursText(hoursDone)} of ~${topHours} guided hours done · at ${clock(savedMinutes)} × ${savedDays} days a week`)}
-					</p>
-					{facts && (
-						<p className="mt-2 text-sm font-semibold text-ink-2" data-testid="plan-gap">
-							You planned {clock(savedMinutes)} a day. The last {PACE_WINDOW_DAYS} days averaged{" "}
-							{clock(Math.round(facts.paceMinutes))} a day.
+					<section className="mt-10" data-testid="plan-pace" aria-label="Your pace">
+						<h2 className="q-sh">Your pace</h2>
+						<p
+							className="mt-2 text-3xl font-semibold tracking-[-0.028em] text-foreground"
+							aria-live="polite"
+							data-testid="plan-eta"
+						>
+							{target.days === 0
+								? `${goal.level} is within reach now`
+								: target.date
+									? `${goal.level} around ${monthOf(target.date)}`
+									: "Set some minutes to see a date"}
 						</p>
-					)}
-
-					<div className="mt-4 grid gap-x-10 gap-y-3 sm:grid-cols-2">
-						<Slider
-							header
-							value={minutes}
-							min={5}
-							max={maxMinutes}
-							step={5}
-							onChange={updateMinutes}
-							label="Minutes a day"
-							valueText={clock(minutes)}
-							ticks={[15, 30, 45, 60, 90, 120, 180, 240]}
-							testid="plan-minutes"
-							valueTestid="plan-minutes-value"
-						/>
-						<Slider
-							header
-							value={days}
-							min={1}
-							max={7}
-							step={1}
-							onChange={updateDays}
-							label="Days a week"
-							valueText={`${days} ${days === 1 ? "day" : "days"}`}
-							ticks
-							testid="plan-days"
-							valueTestid="plan-days-value"
-						/>
-					</div>
-
-					<div className="mt-3 flex min-h-10 flex-wrap items-center justify-between gap-3">
-						<p className="text-xs text-ink-3" data-testid="plan-real-pace">
-							{paceKnown
-								? paceDate
-									? `At your real pace (${facts!.paceMinutes} min a day over the last two weeks): ${monthOf(paceDate)}.`
-									: "At your real pace: no date yet."
-								: `At your real pace: not enough data yet (${facts?.paceDays ?? 0} of the ${MIN_PACE_DAYS} study days it needs, out of the last ${PACE_WINDOW_DAYS}).`}
+						<p className="mt-1 min-h-5 text-sm text-ink-3" aria-live="polite">
+							{shift ??
+								(dirty
+									? "About the same as your saved plan."
+									: `${hoursText(hoursDone)} of ~${topHours} guided hours done · at ${clock(savedMinutes)} × ${savedDays} days a week`)}
 						</p>
-						{saving === "saved" ? (
-							<p
-								className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-2"
-								role="status"
-								aria-live="polite"
-								data-testid="plan-saved"
-							>
-								<CheckIcon className="size-3.5" aria-hidden="true" />
-								<CapLabel>Saved</CapLabel>
+						{facts && (
+							<p className="mt-2 text-sm font-semibold text-ink-2" data-testid="plan-gap">
+								You planned {clock(savedMinutes)} a day. The last {PACE_WINDOW_DAYS} days averaged{" "}
+								{clock(Math.round(facts.paceMinutes))} a day.
 							</p>
-						) : (
-							dirty && (
-								<div className="flex items-center gap-2">
-									<button
-										type="button"
-										onClick={() => {
-											setMinutes(savedMinutes);
-											setDays(savedDays);
-											setSaving("idle");
-										}}
-										className="text-xs font-semibold text-ink-3 underline underline-offset-2 hover:text-ink-2"
-									>
-										Reset
-									</button>
-									<button
-										type="button"
-										onClick={() => void save()}
-										disabled={saving === "saving"}
-										className="q-btn primary"
-										data-testid="plan-save"
-									>
-										{saving === "saving" && <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />}
-										Make this my plan
-									</button>
-								</div>
-							)
 						)}
-					</div>
-					{saving === "error" && (
-						<p className="text-xs text-miss" role="alert">
-							Couldn&apos;t save. Try again.
-						</p>
-					)}
-				</section>
 
-				{log && (
-					<section className={CARD} data-testid="plan-log" aria-label="Totals">
-						<h2 className={H2}>Totals</h2>
-						<dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-							{[
-								["Time studied", clock(log.minutes)],
-								["Guided hours credited", hoursText(log.hours)],
-								["Words you can recall", log.wordsKnown.toLocaleString("en-US")],
-								["Days practiced", String(log.daysActive)],
-								["Longest streak", `${log.longestStreak} ${log.longestStreak === 1 ? "day" : "days"}`],
-								["Lessons", log.lessons.toLocaleString("en-US")],
-								["Review answers", log.reviews.toLocaleString("en-US")],
-								["Stories read", String(log.stories)],
-								["Scenes said aloud", String(log.scenes)],
-							].map(([label, value]) => (
-								<div key={label}>
-									<dt className="text-xs text-ink-3">{label}</dt>
-									<dd className="q-num mt-0.5 text-xl font-semibold tracking-[-0.015em] text-foreground">{value}</dd>
-								</div>
-							))}
-						</dl>
-						<p className="mt-4 text-[12.5px] leading-relaxed text-ink-3" data-testid="plan-log-hours-note">
-							Time studied is the time measured while you were active. Guided hours are the curriculum&apos;s own count:
-							each level is worth a set number (A1 {GUIDED_HOURS.A1}, A2 {GUIDED_HOURS.A2}, B1 {GUIDED_HOURS.B1}, B2{" "}
-							{GUIDED_HOURS.B2}), and each unit you finish adds its share. The two differ on purpose, so guided hours
-							stay at 0 until your first unit is done.
-						</p>
+						<div className="mt-4 grid gap-x-10 gap-y-3 sm:grid-cols-2">
+							<Slider
+								header
+								value={minutes}
+								min={5}
+								max={maxMinutes}
+								step={5}
+								onChange={updateMinutes}
+								label="Minutes a day"
+								valueText={clock(minutes)}
+								ticks={[15, 30, 45, 60, 90, 120, 180, 240]}
+								testid="plan-minutes"
+								valueTestid="plan-minutes-value"
+							/>
+							<Slider
+								header
+								value={days}
+								min={1}
+								max={7}
+								step={1}
+								onChange={updateDays}
+								label="Days a week"
+								valueText={`${days} ${days === 1 ? "day" : "days"}`}
+								ticks
+								testid="plan-days"
+								valueTestid="plan-days-value"
+							/>
+						</div>
+
+						<div className="mt-3 flex min-h-10 flex-wrap items-center justify-between gap-3">
+							<p className="text-xs text-ink-3" data-testid="plan-real-pace">
+								{paceKnown
+									? paceDate
+										? `At your real pace (${facts!.paceMinutes} min a day over the last two weeks): ${monthOf(paceDate)}.`
+										: "At your real pace: no date yet."
+									: `At your real pace: not enough data yet (${facts?.paceDays ?? 0} of the ${MIN_PACE_DAYS} study days it needs, out of the last ${PACE_WINDOW_DAYS}).`}
+							</p>
+							{saving === "saved" ? (
+								<p
+									className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-2"
+									role="status"
+									aria-live="polite"
+									data-testid="plan-saved"
+								>
+									<CheckIcon className="size-3.5" aria-hidden="true" />
+									<CapLabel>Saved</CapLabel>
+								</p>
+							) : (
+								dirty && (
+									<div className="flex items-center gap-2">
+										<button
+											type="button"
+											onClick={() => {
+												setMinutes(savedMinutes);
+												setDays(savedDays);
+												setSaving("idle");
+											}}
+											className="text-xs font-semibold text-ink-3 underline underline-offset-2 hover:text-ink-2"
+										>
+											Reset
+										</button>
+										<button
+											type="button"
+											onClick={() => void save()}
+											disabled={saving === "saving"}
+											className="q-btn primary"
+											data-testid="plan-save"
+										>
+											{saving === "saving" && <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />}
+											Make this my plan
+										</button>
+									</div>
+								)
+							)}
+						</div>
+						{saving === "error" && (
+							<p className="text-xs text-miss" role="alert">
+								Couldn&apos;t save. Try again.
+							</p>
+						)}
 					</section>
-				)}
 
+					{log && (
+						<section className={CARD} data-testid="plan-log" aria-label="Totals">
+							<h2 className={H2}>Totals</h2>
+							<dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+								{[
+									["Time studied", clock(log.minutes)],
+									["Guided hours credited", hoursText(log.hours)],
+									["Words you can recall", log.wordsKnown.toLocaleString("en-US")],
+									["Days practiced", String(log.daysActive)],
+									["Longest streak", `${log.longestStreak} ${log.longestStreak === 1 ? "day" : "days"}`],
+									["Lessons", log.lessons.toLocaleString("en-US")],
+									["Review answers", log.reviews.toLocaleString("en-US")],
+									["Stories read", String(log.stories)],
+									["Scenes said aloud", String(log.scenes)],
+								].map(([label, value]) => (
+									<div key={label}>
+										<dt className="text-xs text-ink-3">{label}</dt>
+										<dd className="q-num mt-0.5 text-xl font-semibold tracking-[-0.015em] text-foreground">{value}</dd>
+									</div>
+								))}
+							</dl>
+							<p className="mt-4 text-[12.5px] leading-relaxed text-ink-3" data-testid="plan-log-hours-note">
+								Time studied is the time measured while you were active. Guided hours are the curriculum&apos;s own
+								count: each level is worth a set number (A1 {GUIDED_HOURS.A1}, A2 {GUIDED_HOURS.A2}, B1{" "}
+								{GUIDED_HOURS.B1}, B2 {GUIDED_HOURS.B2}), and each unit you finish adds its share. The two differ on
+								purpose, so guided hours stay at 0 until your first unit is done.
+							</p>
+						</section>
+					)}
+				</details>
 				{stamps && stamps.length > 0 && (
 					<section id="stamps" className={cn(CARD, "scroll-mt-20")} data-testid="plan-stamps" aria-label="Stamp book">
 						<h2 className={H2}>Stamp book</h2>
@@ -356,69 +366,73 @@ export function PlanPage({
 					</section>
 				)}
 
-				<section className={CARD} data-testid="plan-hours" aria-label="Hours to each level">
-					<div className="flex items-baseline justify-between gap-3">
-						<h2 className={H2}>Guided hours to each level</h2>
-						<button
-							type="button"
-							onClick={() => setHoursOpen(true)}
-							className="inline-flex items-center text-xs text-ink-3 underline underline-offset-2 hover:text-ink-2 pointer-coarse:-my-2.5 pointer-coarse:min-h-11"
-							data-testid="plan-hours-sheet"
-						>
-							How long does it take?
-						</button>
-					</div>
-					<ol className="mt-3 flex flex-col gap-2.5">
-						{dates.map((l) => {
-							const done = Math.min(1, hoursDone / l.hours);
-							const isGoal = l.level === goal.level;
-							return (
-								<li
-									key={l.level}
-									className="grid grid-cols-[2.25rem_1fr_auto] items-center gap-3"
-									title={`${l.level}: about ${l.hours} guided hours from zero. ${l.days === 0 ? "Reached." : l.date ? `At this pace, around ${monthOf(l.date)}.` : ""}`}
-								>
-									<span className={cn("text-sm font-semibold", isGoal ? "text-foreground" : "text-ink-3")}>
-										{l.level}
-									</span>
-									<span
-										className="relative h-2 overflow-hidden rounded-full bg-well-2"
-										style={{ width: `${Math.max(12, (l.hours / topHours) * 100)}%` }}
-									>
-										<span
-											className={cn("absolute inset-y-0 left-0 rounded-full", "bg-teal")}
-											style={{ width: `${done * 100}%` }}
-										/>
-									</span>
-									<span className="q-num text-xs text-ink-3">
-										{l.hours} h · {l.days === 0 ? "reached" : (monthOf(l.date) ?? "—")}
-									</span>
-								</li>
-							);
-						})}
-					</ol>
-					<p className="mt-3 text-xs text-ink-3">
-						<FlagIcon className="mr-1 inline size-3 align-[-1px] text-teal" strokeWidth={1.6} />
-						The filled part is the guided hours credited so far: {hoursText(hoursDone)} h.
-					</p>
-				</section>
-
-				{milestones.length > 0 && (
-					<section className={CARD} data-testid="plan-milestones" aria-label="When can I…?">
+				<details className="mt-4 border-t border-line pt-3">
+					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
+						Level estimates and milestones
+					</summary>
+					<section className={CARD} data-testid="plan-hours" aria-label="Hours to each level">
 						<div className="flex items-baseline justify-between gap-3">
-							<h2 className={H2}>When can I…?</h2>
-							<Link
-								href="/milestones"
+							<h2 className={H2}>Guided hours to each level</h2>
+							<button
+								type="button"
+								onClick={() => setHoursOpen(true)}
 								className="inline-flex items-center text-xs text-ink-3 underline underline-offset-2 hover:text-ink-2 pointer-coarse:-my-2.5 pointer-coarse:min-h-11"
-								data-testid="plan-milestones-link"
+								data-testid="plan-hours-sheet"
 							>
-								See details or add your own
-							</Link>
+								How long does it take?
+							</button>
 						</div>
-						<Timeline items={milestones} paceKnown={paceKnown} />
+						<ol className="mt-3 flex flex-col gap-2.5">
+							{dates.map((l) => {
+								const done = Math.min(1, hoursDone / l.hours);
+								const isGoal = l.level === goal.level;
+								return (
+									<li
+										key={l.level}
+										className="grid grid-cols-[2.25rem_1fr_auto] items-center gap-3"
+										title={`${l.level}: about ${l.hours} guided hours from zero. ${l.days === 0 ? "Reached." : l.date ? `At this pace, around ${monthOf(l.date)}.` : ""}`}
+									>
+										<span className={cn("text-sm font-semibold", isGoal ? "text-foreground" : "text-ink-3")}>
+											{l.level}
+										</span>
+										<span
+											className="relative h-2 overflow-hidden rounded-full bg-well-2"
+											style={{ width: `${Math.max(12, (l.hours / topHours) * 100)}%` }}
+										>
+											<span
+												className={cn("absolute inset-y-0 left-0 rounded-full", "bg-teal")}
+												style={{ width: `${done * 100}%` }}
+											/>
+										</span>
+										<span className="q-num text-xs text-ink-3">
+											{l.hours} h · {l.days === 0 ? "reached" : (monthOf(l.date) ?? "—")}
+										</span>
+									</li>
+								);
+							})}
+						</ol>
+						<p className="mt-3 text-xs text-ink-3">
+							<FlagIcon className="mr-1 inline size-3 align-[-1px] text-teal" strokeWidth={1.6} />
+							The filled part is the guided hours credited so far: {hoursText(hoursDone)} h.
+						</p>
 					</section>
-				)}
 
+					{milestones.length > 0 && (
+						<section className={CARD} data-testid="plan-milestones" aria-label="When can I…?">
+							<div className="flex items-baseline justify-between gap-3">
+								<h2 className={H2}>When can I…?</h2>
+								<Link
+									href="/milestones"
+									className="inline-flex items-center text-xs text-ink-3 underline underline-offset-2 hover:text-ink-2 pointer-coarse:-my-2.5 pointer-coarse:min-h-11"
+									data-testid="plan-milestones-link"
+								>
+									See details or add your own
+								</Link>
+							</div>
+							<Timeline items={milestones} paceKnown={paceKnown} />
+						</section>
+					)}
+				</details>
 				{weak.length > 0 && (
 					<section
 						className={cn(CARD, "[&>div]:mt-0 [&>div]:border-t-0 [&>div]:pt-0")}

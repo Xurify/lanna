@@ -174,7 +174,8 @@ export function SidebarProvider({
 	const setChatsHeight = useCallback((px: number) => setChatsHeightState(clampChatsHeight(px)), []);
 	const [collapsed, setCollapsed] = useState(defaultCollapsed);
 	const pathname = usePathname();
-	const forcedFolded = isTaskRoute(pathname);
+	const forcedFolded =
+		pathname === "/" || pathname === "/curriculum" || pathname === "/progress" || isTaskRoute(pathname);
 	const [revealedOn, setRevealedOn] = useState<string | null>(null);
 	const [seenPath, setSeenPath] = useState(pathname);
 	if (seenPath !== pathname) {

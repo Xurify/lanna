@@ -6,17 +6,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { HistoryIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { QIcon, QPie } from "@/components/quiet/icon";
+import { QIcon } from "@/components/quiet/icon";
 import { CapLabel } from "@/components/ui/cap-label";
 import { ChapterProgress } from "@/components/chapter-progress";
-import { PracticeWeek } from "@/components/practice-week";
-import { ProgressPanel } from "@/components/quiet/charts";
-import { chartData } from "@/components/quiet/chart-data";
+import { LearningNav } from "@/components/learning-nav";
 import { EntryRow } from "@/components/log/day-log-view";
 import type { DayLog } from "@/src/core";
-import { DayRail, greeting, todayDate, taskLabel, words, type Summary } from "@/components/quiet/day-rail";
+import { greeting, todayDate, taskLabel, words, type Summary } from "@/components/quiet/day-rail";
 import { taskIcon } from "@/components/quiet/task-icons";
-import { SidebarToggle } from "@/components/sidebar";
+
 import { useStrongKeyless, useZeroKeys } from "@/components/setup-cta";
 import { useSettingsDialog } from "@/components/settings/settings-context";
 import { startTutorChat } from "@/components/lesson/tutor";
@@ -295,42 +293,24 @@ export function Today({
 	const recalled = today && today.recalled > 0 ? today : null;
 	const title = multi ? "Today’s plan" : `${lang?.english ?? "Practice"} today`;
 	const recallHeadline = recalled && !multi && Boolean(up);
-	const streak = s?.streak.days ?? 0;
 
 	const weakGroups = weakSpotGroups(s?.weakSpots ?? []);
 	const openMixups = (s?.mixups ?? []).filter((m) => m.status === "active");
 
 	return (
 		<div className="@container h-dvh" data-own-scroll data-testid="today">
-			<div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] @6xl:grid-cols-[minmax(0,1fr)_376px] @6xl:grid-rows-1">
-				<header
-					className="lanna-drag lanna-wco-gutter relative z-[2] flex h-[60px] items-center gap-2.5 bg-background px-4 shadow-[inset_0_-1px_0_var(--q-line)] @6xl:hidden"
-					data-testid="today-topbar"
-				>
-					<SidebarToggle />
-					<QPie frac={goal > 0 ? practiced / goal : 0} size={28} />
-					<div className="min-w-0 flex-1 text-[14px] font-semibold">
-						{practiced} <span className="font-normal text-ink-2">/ {goal} min today</span>
-					</div>
-					<Link
-						href="/progress"
-						className="inline-flex min-h-11 items-center gap-1 text-[13px] font-[550] text-teal-2 hover:underline"
-					>
-						<CapLabel>Progress</CapLabel>
-						<QIcon name="chev" />
-					</Link>
-				</header>
+			<div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
+				<LearningNav />
 
 				<main className="flex min-h-0 flex-col">
 					<div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] px-4 pt-4 @6xl:px-0 @6xl:pt-8">
 						<div className="mx-auto w-full max-w-[720px] pb-8">
 							<header className="q-rise">
-								<div className="q-date flex items-center justify-between gap-2">
+								<div className="q-date flex flex-wrap items-center justify-between gap-2">
 									<span>{date}</span>
-									<span className="ml-auto hidden @6xl:inline">
+									<span className="ml-auto">
 										{practiced} / {goal} min today
 									</span>
-									{streak > 0 && <span>{streak}-day streak</span>}
 								</div>
 								<h1 className="q-hello @max-6xl:!text-[29px]">
 									{!s ? (
@@ -487,135 +467,128 @@ export function Today({
 							)}
 
 							{chapter && <ChapterProgress chapter={chapter} />}
-							{line && (
-								<div className="mt-4 q-rise" data-testid="today-line">
-									<TodayLineRow line={line} />
-								</div>
-							)}
-							{s?.practice && <PracticeWeek history={s.practice} overview />}
-							<WhereYouAre stage={stage} scene={soonest} />
+							<details className="mt-4 border-t border-line pt-3">
+								<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
+									More practice and today’s log
+								</summary>
+								{line && (
+									<div className="mt-4 q-rise" data-testid="today-line">
+										<TodayLineRow line={line} />
+									</div>
+								)}
 
-							{s && (
-								<section
-									className="mt-6 q-rise @max-6xl:mt-5"
-									style={{ animationDelay: "40ms" }}
-									data-testid="today-so-far"
-									aria-label="Today so far"
-								>
-									<h2 className="q-sh">
-										<QIcon name="check" />
-										Today so far
-										<Link
-											href="/log"
-											data-testid="open-log"
-											className="lanna-press order-3 -my-1 inline-flex h-7 items-center gap-1.5 rounded-md bg-well px-2.5 text-[12.5px] font-[550] text-ink-2 hover:bg-well-2 hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:h-11"
-										>
-											<HistoryIcon className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-											<CapLabel>Open the log</CapLabel>
-										</Link>
-									</h2>
-									{dayLog && dayLog.entries.length > 0 ? (
-										<ol className="divide-y divide-[var(--q-line)]">
-											{dayLog.entries.slice(-4).map((e) => (
-												<EntryRow key={`${e.at}-${e.kind}-${e.title}`} e={e} />
-											))}
-										</ol>
-									) : (
-										<p className="text-[14px] text-ink-3">
-											{dayLog ? "Nothing finished yet today. Each finished task shows here with its time." : "\u00a0"}
+								<WhereYouAre stage={stage} scene={soonest} />
+
+								{s && (
+									<section
+										className="mt-6 q-rise @max-6xl:mt-5"
+										style={{ animationDelay: "40ms" }}
+										data-testid="today-so-far"
+										aria-label="Today so far"
+									>
+										<h2 className="q-sh">
+											<QIcon name="check" />
+											Today so far
+											<Link
+												href="/log"
+												data-testid="open-log"
+												className="lanna-press order-3 -my-1 inline-flex h-7 items-center gap-1.5 rounded-md bg-well px-2.5 text-[12.5px] font-[550] text-ink-2 hover:bg-well-2 hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:h-11"
+											>
+												<HistoryIcon className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+												<CapLabel>Open the log</CapLabel>
+											</Link>
+										</h2>
+										{dayLog && dayLog.entries.length > 0 ? (
+											<ol className="divide-y divide-[var(--q-line)]">
+												{dayLog.entries.slice(-4).map((e) => (
+													<EntryRow key={`${e.at}-${e.kind}-${e.title}`} e={e} />
+												))}
+											</ol>
+										) : (
+											<p className="text-[14px] text-ink-3">
+												{dayLog ? "Nothing finished yet today. Each finished task shows here with its time." : "\u00a0"}
+											</p>
+										)}
+									</section>
+								)}
+
+								{s && <OutsideListening initialState={initialOutside} />}
+
+								{weakGroups.length > 0 && (
+									<section
+										className="mt-6 q-rise @max-6xl:mt-5"
+										style={{ animationDelay: "55ms" }}
+										data-testid="weak-spots"
+									>
+										<h2 className="q-sh">
+											<QIcon name="chart" />
+											From your answers
+										</h2>
+										<p className="q-line">
+											Your weakest unit right now is the <b className="q-sk">{bare(weakGroups[0]!.title)}</b>.
 										</p>
-									)}
-								</section>
-							)}
-
-							{s && <OutsideListening initialState={initialOutside} />}
-
-							{weakGroups.length > 0 && (
-								<section
-									className="mt-6 q-rise @max-6xl:mt-5"
-									style={{ animationDelay: "55ms" }}
-									data-testid="weak-spots"
-								>
-									<h2 className="q-sh">
-										<QIcon name="chart" />
-										From your answers
-									</h2>
-									<p className="q-line">
-										Your weakest unit right now is the <b className="q-sk">{bare(weakGroups[0]!.title)}</b>.
-									</p>
-									{(weakGroups.length > 1 || openMixups.length > 0) && (
-										<p className="q-sub">
-											{weakGroups.length > 1 && (
-												<>
-													Also weak:{" "}
-													{weakGroups.slice(1, 3).map((g, i) => (
-														<span key={g.id}>
-															{i > 0 && ", "}
-															<b>{bare(g.title)}</b>
-														</span>
-													))}
-													.{" "}
-												</>
-											)}
-											{openMixups.length > 0 && (
-												<span data-testid="mixups">
-													You mix up{" "}
-													{openMixups.slice(0, 3).map((m, i, arr) => (
-														<span key={m.key}>
-															{i > 0 && (i === arr.length - 1 ? " and " : ", ")}
-															<span className="q-pair" lang={lang?.code}>
-																{m.words[0]}
-																<s>/</s>
-																{m.words[1]}
+										{(weakGroups.length > 1 || openMixups.length > 0) && (
+											<p className="q-sub">
+												{weakGroups.length > 1 && (
+													<>
+														Also weak:{" "}
+														{weakGroups.slice(1, 3).map((g, i) => (
+															<span key={g.id}>
+																{i > 0 && ", "}
+																<b>{bare(g.title)}</b>
 															</span>
-														</span>
-													))}
-													.
-												</span>
-											)}
-										</p>
-									)}
-									<div className="q-acts @max-xl:[&_.q-btn]:h-10" style={{ marginTop: 16 }}>
-										<Link
-											href={`/lesson?unit=${weakGroups[0]!.unit}`}
-											className="q-btn sec t"
-											data-testid={`weak-spot-${weakGroups[0]!.id}`}
-										>
-											<QIcon name="grammar" />
-											<span className="@max-xl:hidden">Lesson on the {bare(weakGroups[0]!.title)}</span>
-											<span className="@xl:hidden">
-												{bare(weakGroups[0]!.title).replace(/^./, (c) => c.toUpperCase())} lesson
-											</span>
-										</Link>
-										{openMixups.length > 0 && (
-											<Link href="/lesson?mode=mixups" className="q-btn sec" data-testid="mixups-practice">
-												<QIcon name="mix" />
-												<span>
-													Mix-ups<span className="@max-xl:hidden"> lesson</span>
+														))}
+														.{" "}
+													</>
+												)}
+												{openMixups.length > 0 && (
+													<span data-testid="mixups">
+														You mix up{" "}
+														{openMixups.slice(0, 3).map((m, i, arr) => (
+															<span key={m.key}>
+																{i > 0 && (i === arr.length - 1 ? " and " : ", ")}
+																<span className="q-pair" lang={lang?.code}>
+																	{m.words[0]}
+																	<s>/</s>
+																	{m.words[1]}
+																</span>
+															</span>
+														))}
+														.
+													</span>
+												)}
+											</p>
+										)}
+										<div className="q-acts @max-xl:[&_.q-btn]:h-10" style={{ marginTop: 16 }}>
+											<Link
+												href={`/lesson?unit=${weakGroups[0]!.unit}`}
+												className="q-btn sec t"
+												data-testid={`weak-spot-${weakGroups[0]!.id}`}
+											>
+												<QIcon name="grammar" />
+												<span className="@max-xl:hidden">Lesson on the {bare(weakGroups[0]!.title)}</span>
+												<span className="@xl:hidden">
+													{bare(weakGroups[0]!.title).replace(/^./, (c) => c.toUpperCase())} lesson
 												</span>
 											</Link>
-										)}
-										<Link href="/mistakes" className="q-btn ghost @max-xl:hidden">
-											Open Mistakes <QIcon name="chev" />
-										</Link>
-									</div>
-								</section>
-							)}
-
-							{s && (
-								<section className="mt-6 q-rise @6xl:hidden" style={{ animationDelay: "60ms" }} data-testid="week-card">
-									<h2 className="q-sh">
-										<QPie frac={s.level.span > 0 ? s.level.into / s.level.span : 0} size={14} />
-										Your progress
-									</h2>
-									<ProgressPanel data={chartData(s)} />
-								</section>
-							)}
+											{openMixups.length > 0 && (
+												<Link href="/lesson?mode=mixups" className="q-btn sec" data-testid="mixups-practice">
+													<QIcon name="mix" />
+													<span>
+														Mix-ups<span className="@max-xl:hidden"> lesson</span>
+													</span>
+												</Link>
+											)}
+											<Link href="/mistakes" className="q-btn ghost @max-xl:hidden">
+												Open Mistakes <QIcon name="chev" />
+											</Link>
+										</div>
+									</section>
+								)}
+							</details>
 						</div>
 					</div>
 				</main>
-
-				<DayRail s={s} />
 			</div>
 
 			{setupOpen && (
