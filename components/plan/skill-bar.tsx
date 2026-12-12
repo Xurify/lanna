@@ -45,8 +45,8 @@ export function SkillBar({
 			)}
 			{previous !== null && (
 				<span
-					className="absolute -inset-y-1 w-0.5 -translate-x-1/2 bg-foreground outline-1 outline-background motion-safe:transition-[left]"
-					style={{ left: previous + "%" }}
+					className="absolute -inset-y-1 w-0.5 -translate-x-1/2 bg-foreground outline-1 outline-background motion-safe:transition-[inset-inline-start] rtl:translate-x-1/2"
+					style={{ insetInlineStart: previous + "%" }}
 				/>
 			)}
 		</span>
