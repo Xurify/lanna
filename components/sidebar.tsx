@@ -26,6 +26,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import type { ProfileInfo } from "@/components/language-actions";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { JumpProvider } from "@/components/quiet/jump";
+import type { NavGroupOpenState } from "@/lib/nav";
 import { SIDEBAR_MAX, clampChatsHeight, clampSidebarWidth } from "@/lib/sidebar-size";
 import {
 	preloadSettingsDialog,
@@ -128,6 +129,7 @@ const SidebarContext = createContext<{
 	setWidth: (px: number) => void;
 	chatsHeight: number;
 	setChatsHeight: (px: number) => void;
+	defaultNavGroups: NavGroupOpenState;
 	initialProfile: ProfileInfo | null;
 }>({
 	open: false,
@@ -141,6 +143,7 @@ const SidebarContext = createContext<{
 	setWidth: () => {},
 	chatsHeight: 0,
 	setChatsHeight: () => {},
+	defaultNavGroups: {},
 	initialProfile: null,
 });
 
@@ -160,12 +163,14 @@ export function SidebarProvider({
 	defaultCollapsed = false,
 	defaultWidth = SIDEBAR_MAX,
 	defaultChatsHeight = 0,
+	defaultNavGroups = {},
 	initialProfile = null,
 }: {
 	children: React.ReactNode;
 	defaultCollapsed?: boolean;
 	defaultWidth?: number;
 	defaultChatsHeight?: number;
+	defaultNavGroups?: NavGroupOpenState;
 	initialProfile?: ProfileInfo | null;
 }) {
 	const [width, setWidthState] = useState(clampSidebarWidth(defaultWidth));
@@ -283,6 +288,7 @@ export function SidebarProvider({
 				setWidth,
 				chatsHeight,
 				setChatsHeight,
+				defaultNavGroups,
 				initialProfile,
 			}}
 		>

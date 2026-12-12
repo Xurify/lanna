@@ -23,8 +23,13 @@ interface NavItemDef {
 	badge?: string;
 }
 
+export type NavGroupId = "main" | "practice" | "reference";
+export type NavGroupOpenState = Partial<Record<NavGroupId, boolean>>;
+
+export const NAV_GROUPS_COOKIE = "lanna-nav-groups";
+
 interface NavGroupDef {
-	id: "main" | "practice" | "reference";
+	id: NavGroupId;
 	label: string | null;
 	items: readonly NavItemDef[];
 }
@@ -107,4 +112,40 @@ export function navItemFor(pathname: string): NavItemDef | undefined {
 
 export function rendersAhead(pathname: string): boolean {
 	return NAV_ITEMS.some((i) => i.href === pathname) || PROGRESS_LINKS.some((link) => link.href === pathname);
+}
+
+const COLLAPSIBLE_GROUPS: ReadonlySet<NavGroupId> = new Set(["practice", "reference"]);
+
+export function parseNavGroups(raw: string | undefined): NavGroupOpenState {
+	if (!raw) return {};
+	const state: NavGroupOpenState = {};
+	for (const part of raw.split(",")) {
+		const [id, value] = part.split(":");
+		if (!COLLAPSIBLE_GROUPS.has(id as NavGroupId)) continue;
+		if (value === "1") state[id as NavGroupId] = true;
+		else if (value === "0") state[id as NavGroupId] = false;
+	}
+	return state;
+}
+
+export function serializeNavGroups(state: NavGroupOpenState): string {
+	return (Object.entries(state) as [NavGroupId, boolean | undefined][])
+		.filter(([id, open]) => COLLAPSIBLE_GROUPS.has(id) && typeof open === "boolean")
+		.map(([id, open]) => `${id}:${open ? "1" : "0"}`)
+		.join(",");
+}
+
+export function isNavGroupOpen(
+	group: Pick<NavGroupDef, "id" | "items">,
+	current: NavId | undefined,
+	saved: NavGroupOpenState,
+): boolean {
+	return saved[group.id] ?? group.items.some((item) => item.id === current);
+}
+
+export function saveNavGroups(state: NavGroupOpenState): void {
+	try {
+		const value = serializeNavGroups(state);
+		document.cookie = `${NAV_GROUPS_COOKIE}=${value}; path=/; max-age=31536000; samesite=lax`;
+	} catch {}
 }

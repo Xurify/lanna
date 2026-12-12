@@ -4,7 +4,15 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { NAV, navItemFor, PROGRESS_LINKS, rendersAhead } from "../lib/nav.ts";
+import {
+	isNavGroupOpen,
+	NAV,
+	navItemFor,
+	parseNavGroups,
+	PROGRESS_LINKS,
+	rendersAhead,
+	serializeNavGroups,
+} from "../lib/nav.ts";
 import { FRESH_FOR_MS, NEXT_MAY_STILL_HOLD_MS, NEXT_REUSES_FOR_MS, createRenderAheadLog } from "../lib/render-ahead.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -122,5 +130,26 @@ describe("the render-ahead log", () => {
 		assert.equal(log.shouldRender("/progress", "/"), true);
 		t.pass(50);
 		assert.equal(log.arrive("/progress"), "refresh");
+	});
+});
+
+describe("sidebar nav group persistence", () => {
+	it("parses and serializes practice and reference open states while ignoring invalid entries", () => {
+		assert.deepEqual(parseNavGroups(undefined), {});
+		assert.deepEqual(parseNavGroups("practice:1,reference:0,main:1,bogus:x"), {
+			practice: true,
+			reference: false,
+		});
+		assert.equal(serializeNavGroups({ practice: true, reference: false }), "practice:1,reference:0");
+	});
+
+	it("falls back to the active route when a group has no saved preference and honors saved state otherwise", () => {
+		const practice = NAV.find((group) => group.id === "practice")!;
+		const reference = NAV.find((group) => group.id === "reference")!;
+		assert.equal(isNavGroupOpen(practice, "ask", {}), false);
+		assert.equal(isNavGroupOpen(practice, "read", {}), true);
+		assert.equal(isNavGroupOpen(practice, "ask", { practice: true }), true);
+		assert.equal(isNavGroupOpen(practice, "read", { practice: false }), false);
+		assert.equal(isNavGroupOpen(reference, "ask", { practice: false, reference: true }), true);
 	});
 });
