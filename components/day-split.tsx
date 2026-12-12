@@ -5,15 +5,18 @@ import { MinusIcon, PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { MIN_LANGUAGE_MINUTES, minutesFromShares, sharesFromMinutes, type LanguageDay } from "@/src/core";
+import type { PlanStep } from "@/components/day-path";
 
 const MAX_TOTAL = 600;
 
 export function DaySplit({
 	day,
+	steps,
 	onSaved,
 	onCancel,
 }: {
 	day: LanguageDay;
+	steps: readonly Pick<PlanStep, "done" | "minutes">[];
 	onSaved: (next: LanguageDay) => void;
 	onCancel: () => void;
 }) {
@@ -22,6 +25,7 @@ export function DaySplit({
 	const temporary = day.languages.some((l) => l.goalMinutes !== undefined && l.minutes !== l.goalMinutes);
 	const [total, setTotal] = useState(day.minutes);
 	const [permanent, setPermanent] = useState(false);
+	const timeLabel = permanent ? "Minutes a day" : "Time available";
 	const [initialShares] = useState(() => sharesFromMinutes(day.languages));
 	const [shares, setShares] = useState(initialShares);
 	const [busy, setBusy] = useState(false);
@@ -31,6 +35,10 @@ export function DaySplit({
 			? Object.fromEntries(day.languages.map((l) => [l.id, l.minutes]))
 			: minutesFromShares(total, shares);
 	const sum = Object.values(shares).reduce((n, v) => n + v, 0);
+	const pending = steps.filter((step) => !step.done);
+	const remaining = pending.reduce((sum, step) => sum + step.minutes, 0);
+	const done = steps.length - pending.length;
+	const taskCount = `${steps.length} ${steps.length === 1 ? "task" : "tasks"}`;
 
 	const save = async (scope: "today" | "daily" | "reset") => {
 		setBusy(true);
@@ -50,8 +58,19 @@ export function DaySplit({
 
 	return (
 		<div className="mb-4 rounded-[12px] bg-well p-4" data-testid="day-split">
+			{pending.length > 0 && (
+				<div
+					className="q-num mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line pb-3 text-sm"
+					data-testid="plan-summary"
+				>
+					<span className="font-medium">Current plan</span>
+					<span className="text-ink-2">
+						{done ? `${done} of ${taskCount} done` : taskCount} · about {remaining} min{done > 0 && " left"}
+					</span>
+				</div>
+			)}
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<p className="text-[14px] font-[550] text-foreground">{permanent ? "Minutes a day" : "Minutes today"}</p>
+				<p className="text-[14px] font-[550] text-foreground">{timeLabel}</p>
 				<Stepper
 					value={total}
 					onChange={setTotal}
@@ -59,7 +78,7 @@ export function DaySplit({
 					max={Math.max(day.minutes, MAX_TOTAL)}
 					step={5}
 					unit="min"
-					label={permanent ? "Minutes a day" : "Minutes today"}
+					label={timeLabel}
 					testid="day-split-total"
 				/>
 			</div>

@@ -127,8 +127,8 @@ export function useDaySummary(initial: Summary | null = null) {
 	}, [initial]);
 	return { s, failed, load };
 }
-export function todayDate(): string {
-	return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+export function todayDate(format: "short" | "long" = "long"): string {
+	return new Date().toLocaleDateString("en-US", { weekday: format, month: format, day: "numeric" });
 }
 
 export function DayRail({ s, overview }: { s: Summary | null; overview?: React.ReactNode }) {

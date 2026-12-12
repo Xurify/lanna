@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DayPath, type PlanStep } from "../components/day-path.tsx";
+import { DaySplit } from "../components/day-split.tsx";
 import type { DayLanguage, PlanTask } from "../src/core/index.ts";
 
 function group(english: string, ids: PlanTask["id"][], done = 0) {
@@ -67,5 +68,31 @@ describe("Today's task list", () => {
 		assert.doesNotMatch(html, /data-next|more tasks/);
 		assert.match(html, /aria-controls="plan-path-russian"/);
 		assert.match(html, /plan-estonian-review/);
+	});
+});
+
+describe("Today's plan in session controls", () => {
+	function split(steps: Pick<PlanStep, "done" | "minutes">[]) {
+		const day = { minutes: 90, practiced: 7, languages: [group("Slovak", []).lang] };
+		return renderToStaticMarkup(<DaySplit day={day} steps={steps} onCancel={() => {}} onSaved={() => {}} />);
+	}
+
+	it("keeps the task estimate separate from logged time and the available time", () => {
+		const steps = Array.from({ length: 22 }, (_, i) => ({ minutes: i === 0 ? 8 : 3, done: false }));
+		const html = split(steps);
+		assert.match(html, /22 tasks · about 71 min/);
+		assert.match(html, /Time available/);
+		assert.match(html, /90 min/);
+		assert.doesNotMatch(html, /0 of 22|tasks done/);
+		steps[0]!.done = true;
+		assert.match(split(steps), /1 of 22 tasks done · about 63 min left/);
+	});
+
+	it("uses the visible tasks and drops the estimate when the plan is finished", () => {
+		const steps = [{ minutes: 4, done: false }];
+		assert.match(split(steps), /1 task · about 4 min/);
+		steps[0]!.done = true;
+		assert.doesNotMatch(split(steps), /plan-summary|0 min left/);
+		assert.doesNotMatch(split([]), /plan-summary/);
 	});
 });

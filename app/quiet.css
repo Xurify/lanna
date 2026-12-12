@@ -803,14 +803,6 @@
 	.day-next .q-kbd {
 		transition: transform var(--dur-fast) var(--ease-out);
 	}
-	.day-segment > span {
-		transition: scale var(--dur-slow) var(--ease-out);
-	}
-	@starting-style {
-		.day-segment > [data-latest] {
-			scale: 0 1;
-		}
-	}
 	.chapter-location path {
 		animation: chapter-walk 520ms var(--ease-out) 80ms backwards;
 		transition: stroke-dashoffset var(--dur-slow) var(--ease-out);

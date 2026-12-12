@@ -309,9 +309,6 @@ export function Today({
 		else router.push("/start");
 	}
 
-	const done = steps.filter((x) => x.done).length;
-	const total = steps.length;
-	const left = steps.filter((x) => !x.done).reduce((n, x) => n + x.minutes, 0);
 	const [recalling, setRecalling] = useState(false);
 	const [practiceError, setPracticeError] = useState(false);
 	const finishRecall = useCallback(() => {
@@ -350,9 +347,9 @@ export function Today({
 		);
 	};
 	const watchTask = tasks.find((t) => t.id === "watch") ?? null;
-	const date = todayDate();
 	const chapter = s?.curriculum.chapters.find((chapter) => chapter.id === s.curriculum.current);
 	const practiced = multi ? day!.practiced : (s?.todayMinutes ?? 0);
+	const showPractice = s && up && practiced > 0;
 	const goal = multi ? day!.minutes : (s?.sessionMinutes ?? s?.goal.minutesPerDay ?? 0);
 	const today = s?.practice?.at(-1);
 	const recalled = today && today.recalled > 0 ? today : null;
@@ -370,7 +367,17 @@ export function Today({
 						<header className="q-rise">
 							<div className="flex items-center justify-between gap-3">
 								<div>
-									<div className="q-date">{date}</div>
+									<div className="q-date">
+										{showPractice ? (
+											<>
+												<span className="@max-lg:hidden">{todayDate()}</span>
+												<span className="@lg:hidden">{todayDate("short")}</span>
+												<span className="q-num whitespace-nowrap text-ink-2"> · {practiced} min logged</span>
+											</>
+										) : (
+											todayDate()
+										)}
+									</div>
 									<h1 className="q-hello @max-lg:!text-[28px]">{s && !up ? "Plan complete" : greeting() + "."}</h1>
 								</div>
 								{day && (
@@ -388,36 +395,6 @@ export function Today({
 									</button>
 								)}
 							</div>
-							{s && total > 0 && (
-								<div className="mt-5" data-testid="plan-summary">
-									<div className="q-num flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-ink-2">
-										<span>
-											<strong className="font-semibold text-foreground">
-												{done} of {total} {total === 1 ? "task" : "tasks"}
-											</strong>{" "}
-											done
-											{multi && <span> · {day!.languages.length} languages</span>}
-										</span>
-										<span>
-											{practiced > 0 && left > 0 && <span className="@max-lg:hidden">{practiced} min logged · </span>}
-											{left > 0 ? `About ${left} min left` : `${practiced} min logged`}
-										</span>
-									</div>
-									<div className="mt-2.5 flex gap-1.5" aria-hidden="true">
-										{steps.map((step, index) => (
-											<span key={step.key} className="day-segment h-1.5 flex-1 rounded-full bg-[var(--q-line-2)]">
-												<span
-													className={cn(
-														"block h-full origin-left rounded-full bg-teal",
-														index < done ? "scale-x-100" : "scale-x-0",
-													)}
-													data-latest={index === done - 1 || undefined}
-												/>
-											</span>
-										))}
-									</div>
-								</div>
-							)}
 						</header>
 						{failed && (
 							<p className="mt-6 rounded-lg bg-miss-soft px-4 py-3 text-[14px] text-foreground" role="alert">
@@ -443,6 +420,7 @@ export function Today({
 											<DaySplit
 												key={split.session + ":" + day.languages.map((l) => l.id).join(",")}
 												day={day}
+												steps={steps}
 												onCancel={closeSplit}
 												onSaved={(next) => {
 													setDay(next);
@@ -476,7 +454,7 @@ export function Today({
 							{s && !up && (
 								<AllDone minutes={practiced} goal={goal} next={s.next} after={s.afterPlan} className="mb-3" />
 							)}
-							{s && total > 0 && (
+							{s && steps.length > 0 && (
 								<DayPath
 									groups={groups}
 									steps={steps}
