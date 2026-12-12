@@ -10,16 +10,17 @@ import { QIcon } from "@/components/quiet/icon";
 import { CapLabel } from "@/components/ui/cap-label";
 import { ChapterProgress } from "@/components/chapter-progress";
 import { LearningNav } from "@/components/learning-nav";
+import { SkillBar } from "@/components/plan/skill-bar";
 import { EntryRow } from "@/components/log/day-log-view";
 import type { DayLog } from "@/src/core";
-import { greeting, todayDate, taskLabel, words, type Summary } from "@/components/quiet/day-rail";
+import { DayRail, greeting, todayDate, taskLabel, words, type Summary } from "@/components/quiet/day-rail";
 import { taskIcon } from "@/components/quiet/task-icons";
 
 import { useStrongKeyless, useZeroKeys } from "@/components/setup-cta";
 import { useSettingsDialog } from "@/components/settings/settings-context";
 import { startTutorChat } from "@/components/lesson/tutor";
 import { switchLanguage } from "@/components/switch-language";
-import { curriculumUnit, tutorUnitPrompt, weakSpotGroups } from "@/src/core";
+import { curriculumUnit, skillNames, skillPercent, tutorUnitPrompt, weakSpotGroups, type SkillWeek } from "@/src/core";
 import type {
 	AfterPlan,
 	DatedSceneView,
@@ -55,8 +56,72 @@ function bare(title: string): string {
 	return title.replace(/^(Grammar|Words|Tutor|Goal):\s*/, "");
 }
 
+function SkillOverview({ language, weeks }: { language?: string; weeks: SkillWeek[] | null }) {
+	const scores = weeks?.at(-1)?.scores;
+	const prior = weeks?.at(-5)?.scores;
+	const hasAnswers = scores && skillNames.some((name) => scores[name].total > 0);
+	const hasPrior = prior && skillNames.some((name) => prior[name].total > 0);
+	return (
+		<section data-testid="skill-overview" className="pt-1">
+			<div className="flex items-center justify-between gap-2">
+				<h2 className="text-[21px] font-semibold tracking-tight">{language} progress</h2>
+				<Link
+					href="/progress"
+					className="inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-teal-2 hover:underline pointer-coarse:min-h-11"
+				>
+					<CapLabel>Details</CapLabel>
+					<QIcon name="chev" />
+				</Link>
+			</div>
+			{hasAnswers ? (
+				<div className="mt-3">
+					<div className="flex items-center gap-5 text-[13px] text-ink-2">
+						<span className="flex items-center gap-2">
+							<span className="size-2 rounded-full bg-teal" />
+							Last 7 days
+						</span>
+						{hasPrior && (
+							<span className="flex items-center gap-2">
+								<span className="h-3 w-0.5 bg-foreground" />4 weeks ago
+							</span>
+						)}
+					</div>
+					<ul className="my-2" aria-label="Successful attempts by skill">
+						{skillNames.map((name) => {
+							const score = scores[name],
+								value = skillPercent(score),
+								previous = prior ? skillPercent(prior[name]) : null;
+							return (
+								<li key={name} className="grid min-h-9 grid-cols-[5.5rem_1fr_auto] items-center gap-2.5 text-sm">
+									<span className="font-medium">{name}</span>
+									<SkillBar value={value} previous={previous} className="h-1.5" />
+									<span className="q-num min-w-16 text-right text-[13px] text-ink-2">
+										{value === null ? (
+											"No data"
+										) : (
+											<>
+												<b className="font-semibold text-foreground">{score.right}</b> / {score.total}
+											</>
+										)}
+										{previous !== null && <span className="sr-only">, {previous}% four weeks ago</span>}
+									</span>
+								</li>
+							);
+						})}
+					</ul>
+				</div>
+			) : (
+				<p className="mt-2 mb-4 text-sm text-ink-2">
+					{scores ? "Your first scored practice this week will show up here." : "Weekly skill results are unavailable."}
+				</p>
+			)}
+		</section>
+	);
+}
+
 export function Today({
 	initialConfigured,
+	skills = null,
 	initialSummary = null,
 	initialDay = null,
 	initialLine = null,
@@ -66,6 +131,7 @@ export function Today({
 	initialOutside = null,
 }: {
 	initialConfigured: boolean;
+	skills?: SkillWeek[] | null;
 	initialSummary?: Summary | null;
 	initialDay?: LanguageDay | null;
 	initialLine?: LineState | null;
@@ -291,293 +357,286 @@ export function Today({
 		: (s?.returnRamp?.todayMinutes ?? s?.goal.minutesPerDay ?? 0);
 	const today = s?.practice?.at(-1);
 	const recalled = today && today.recalled > 0 ? today : null;
-	const title = multi ? "Today’s plan" : `${lang?.english ?? "Practice"} today`;
-	const recallHeadline = recalled && !multi && Boolean(up);
+	const overview = <SkillOverview language={lang?.english} weeks={skills} />;
 
 	const weakGroups = weakSpotGroups(s?.weakSpots ?? []);
 	const openMixups = (s?.mixups ?? []).filter((m) => m.status === "active");
 
 	return (
-		<div className="@container min-h-dvh" data-testid="today">
+		<div className="@container flex h-dvh flex-col" data-own-scroll data-testid="today">
 			<LearningNav />
-
-			<main className="learning-column pt-5 pb-8 sm:pt-6">
-				<header className="q-rise">
-					<div className="q-date flex flex-wrap items-center justify-between gap-2">
-						<span>{date}</span>
-						<span className="ml-auto">
-							{practiced} / {goal} min today
-						</span>
-					</div>
-					<h1 className="q-hello @max-6xl:!text-[29px]">
-						{!s ? (
-							greeting()
-						) : !up ? (
-							"Plan complete"
-						) : recallHeadline ? (
-							<>
-								<em>
-									{recalled.recalled} of {recalled.attempts}
-								</em>{" "}
-								from memory
-							</>
-						) : (
-							title
-						)}
-					</h1>
-					{recalled && (
-						<p className="mt-1 text-[14px] leading-5 text-ink-2">
-							{recallHeadline
-								? `${lang?.english ?? "Review"} · First try without hints, at least 24 hours since your last review of each card.`
-								: `${lang?.english ?? "Review"} · You recalled ${recalled.recalled} of ${recalled.attempts} cards without help after at least a day.`}
-						</p>
-					)}
-					{s && total > 0 && (
-						<div className="mt-3" data-testid="plan-summary">
-							<div className="flex items-center justify-between gap-2 text-[14px] text-ink-2">
-								<span>
-									{done} of {total} tasks done{multi ? ` · ${day!.languages.length} languages` : ""}
-								</span>
-								<span>{left ? `About ${left} min left` : `${practiced} min logged`}</span>
+			<div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] @min-[60rem]:grid-cols-[minmax(0,1fr)_clamp(320px,28cqi,376px)]">
+				<main className="min-w-0 overflow-y-auto [scrollbar-gutter:stable]">
+					<div className="mx-auto max-w-[768px] px-4 pt-5 pb-8 sm:px-6 sm:pt-8">
+						<header className="q-rise">
+							<div className="q-date flex flex-wrap items-center justify-between gap-2">
+								<span>{date}</span>
+								{s && (
+									<span className="q-num">
+										{practiced} / {goal} min today
+									</span>
+								)}
 							</div>
-							<div className="mt-2 flex gap-1.5" aria-hidden="true">
-								{steps.map((step, index) => (
-									<span
-										key={step.key}
-										className={cn("h-1.5 flex-1 rounded-full", index < done ? "bg-teal" : "bg-well-2")}
-									/>
-								))}
-							</div>
-						</div>
-					)}
-				</header>
-
-				{failed && (
-					<p className="mt-6 rounded-lg bg-miss-soft px-4 py-3 text-[14px] text-foreground" role="alert">
-						Unable to load your progress. Check that Lanna is still running, then{" "}
-						<button type="button" className="font-[550] underline underline-offset-2" onClick={load}>
-							try again
-						</button>
-						.
-					</p>
-				)}
-
-				<section
-					className="mt-6 q-rise @max-6xl:mt-5"
-					style={{ animationDelay: "20ms" }}
-					data-testid="daily-plan"
-					aria-label="Today's plan"
-				>
-					<h2 className="q-sh">
-						<QIcon name="arrow" />
-						{up ? "Up next" : "Today’s tasks"}
-						{multi && (
-							<button
-								type="button"
-								onClick={() => setSplitting((v) => !v)}
-								aria-expanded={splitting}
-								data-testid="day-split-open"
-								className="q-btn ghost order-3 -my-1 bg-well text-[13px] text-ink-2 hover:bg-well-2"
-							>
-								Split the day
-							</button>
-						)}
-					</h2>
-					{multi && splitting && (
-						<DaySplit
-							day={day!}
-							onCancel={() => setSplitting(false)}
-							onSaved={(next) => {
-								setDay(next);
-								setSplitting(false);
-								load();
-							}}
-						/>
-					)}
-					{switchNote && (
-						<p
-							className="mb-3 rounded-lg bg-miss-soft px-4 py-3 text-[14px] text-foreground"
-							role="alert"
-							data-testid="switch-note"
-						>
-							{switchNote}
-						</p>
-					)}
-					{tutorError && (
-						<p
-							className="mb-3 rounded-lg bg-miss-soft px-4 py-3 text-[14px] text-foreground"
-							role="alert"
-							data-testid="tutor-error"
-						>
-							{tutorError}
-						</p>
-					)}
-					{!s && <PlanSkeleton />}
-					{s?.returnRamp && (
-						<ReturnRampCard
-							ramp={s.returnRamp}
-							busy={rampBusy}
-							onDismiss={() => adjustPractice("dismiss")}
-							onAdjust={adjustPractice}
-						/>
-					)}
-					{practiceError && <p role="alert">Couldn’t save that change. Try again.</p>}
-					{s?.recallToday?.length ? (
-						<section className="q-card mb-4 px-4 py-3">
-							<h3 className="font-semibold">Yesterday’s sentences</h3>
-							{recalling ? (
-								<InlineWarmupCheck
-									words={s.recallToday}
-									busy={rampBusy}
-									onCancel={() => setRecalling(false)}
-									onFinish={() => adjustPractice("recall")}
-								/>
-							) : (
-								<button type="button" className="q-btn ghost" onClick={() => setRecalling(true)}>
-									Try {s.recallToday.length} again without hints
-								</button>
+							<h1 className="q-hello @max-2xl:!text-[29px]">{s && !up ? "Plan complete" : greeting() + "."}</h1>
+							{s && total > 0 && (
+								<div className="mt-2" data-testid="plan-summary">
+									<p className="q-line dim">
+										{done} of {total} {total === 1 ? "task" : "tasks"} done
+										{multi ? ` across ${day!.languages.length} languages` : ""}
+										{left > 0 ? ` · About ${left} min left` : ""}
+									</p>
+									<div className="mt-3 flex gap-1.5" aria-hidden="true">
+										{steps.map((step, index) => (
+											<span
+												key={step.key}
+												className={cn("h-1 flex-1 rounded-full", index < done ? "bg-teal" : "bg-well-2")}
+											/>
+										))}
+									</div>
+								</div>
 							)}
-						</section>
-					) : null}
-					{s && !up && <AllDone minutes={practiced} goal={goal} next={s.next} after={s.afterPlan} className="mb-3" />}
-					{s && total > 0 && (
-						<DayPath
-							groups={groups}
-							steps={steps}
-							up={up}
-							busy={busy}
-							onStart={start}
-							renderNext={renderNext}
-							onChooseVideo={() => setChoosingVideo(true)}
-						/>
-					)}
-				</section>
+							{recalled && (
+								<p className="mt-2 text-sm text-ink-2">
+									{lang?.english ?? "Review"} · You recalled {recalled.recalled} of {recalled.attempts} cards without
+									help after at least a day.
+								</p>
+							)}
+						</header>
+						{line?.item && (
+							<div className="mt-5 q-rise" data-testid="today-line">
+								<TodayLineRow line={line} />
+							</div>
+						)}
 
-				{choosingVideo && (
-					<ChooseVideo
-						current={watchTask?.href ? new URLSearchParams(watchTask.href.split("?")[1]).get("id") : null}
-						onClose={closeChooser}
-						onChosen={(id) => router.push(`/watch?id=${id}`)}
-					/>
-				)}
+						{failed && (
+							<p className="mt-6 rounded-lg bg-miss-soft px-4 py-3 text-[14px] text-foreground" role="alert">
+								Unable to load your progress. Check that Lanna is still running, then{" "}
+								<button type="button" className="font-[550] underline underline-offset-2" onClick={load}>
+									try again
+								</button>
+								.
+							</p>
+						)}
 
-				{chapter && <ChapterProgress chapter={chapter} />}
-				<details className="mt-4 border-t border-line pt-3">
-					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
-						More practice and today’s log
-					</summary>
-					{line && (
-						<div className="mt-4 q-rise" data-testid="today-line">
-							<TodayLineRow line={line} />
-						</div>
-					)}
-
-					<WhereYouAre stage={stage} scene={soonest} />
-
-					{s && (
 						<section
 							className="mt-6 q-rise @max-6xl:mt-5"
-							style={{ animationDelay: "40ms" }}
-							data-testid="today-so-far"
-							aria-label="Today so far"
+							style={{ animationDelay: "20ms" }}
+							data-testid="daily-plan"
+							aria-label="Today's plan"
 						>
 							<h2 className="q-sh">
-								<QIcon name="check" />
-								Today so far
-								<Link
-									href="/log"
-									data-testid="open-log"
-									className="q-btn ghost order-3 -my-1 bg-well text-[13px] text-ink-2 hover:bg-well-2"
-								>
-									<HistoryIcon className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-									<CapLabel>Open the log</CapLabel>
-								</Link>
-							</h2>
-							{dayLog && dayLog.entries.length > 0 ? (
-								<ol className="divide-y divide-[var(--q-line)]">
-									{dayLog.entries.slice(-4).map((e) => (
-										<EntryRow key={`${e.at}-${e.kind}-${e.title}`} e={e} />
-									))}
-								</ol>
-							) : (
-								<p className="text-[14px] text-ink-3">
-									{dayLog ? "Nothing finished yet today. Each finished task shows here with its time." : "\u00a0"}
-								</p>
-							)}
-						</section>
-					)}
-
-					{s && <OutsideListening initialState={initialOutside} />}
-
-					{weakGroups.length > 0 && (
-						<section className="mt-6 q-rise @max-6xl:mt-5" style={{ animationDelay: "55ms" }} data-testid="weak-spots">
-							<h2 className="q-sh">
-								<QIcon name="chart" />
-								From your answers
-							</h2>
-							<p className="q-line">
-								Your weakest unit right now is the <b className="q-sk">{bare(weakGroups[0]!.title)}</b>.
-							</p>
-							{(weakGroups.length > 1 || openMixups.length > 0) && (
-								<p className="q-sub">
-									{weakGroups.length > 1 && (
-										<>
-											Also weak:{" "}
-											{weakGroups.slice(1, 3).map((g, i) => (
-												<span key={g.id}>
-													{i > 0 && ", "}
-													<b>{bare(g.title)}</b>
-												</span>
-											))}
-											.{" "}
-										</>
-									)}
-									{openMixups.length > 0 && (
-										<span data-testid="mixups">
-											You mix up{" "}
-											{openMixups.slice(0, 3).map((m, i, arr) => (
-												<span key={m.key}>
-													{i > 0 && (i === arr.length - 1 ? " and " : ", ")}
-													<span className="q-pair" lang={lang?.code}>
-														{m.words[0]}
-														<s>/</s>
-														{m.words[1]}
-													</span>
-												</span>
-											))}
-											.
-										</span>
-									)}
-								</p>
-							)}
-							<div className="q-acts @max-xl:[&_.q-btn]:min-h-11" style={{ marginTop: 16 }}>
-								<Link
-									href={`/lesson?unit=${weakGroups[0]!.unit}`}
-									className="q-btn sec t"
-									data-testid={`weak-spot-${weakGroups[0]!.id}`}
-								>
-									<QIcon name="grammar" />
-									<span className="@max-xl:hidden">Lesson on the {bare(weakGroups[0]!.title)}</span>
-									<span className="@xl:hidden">
-										{bare(weakGroups[0]!.title).replace(/^./, (c) => c.toUpperCase())} lesson
-									</span>
-								</Link>
-								{openMixups.length > 0 && (
-									<Link href="/lesson?mode=mixups" className="q-btn sec" data-testid="mixups-practice">
-										<QIcon name="mix" />
-										<span>
-											Mix-ups<span className="@max-xl:hidden"> lesson</span>
-										</span>
-									</Link>
+								<QIcon name="arrow" />
+								Today’s plan
+								{multi && (
+									<button
+										type="button"
+										onClick={() => setSplitting((v) => !v)}
+										aria-expanded={splitting}
+										data-testid="day-split-open"
+										className="q-btn ghost order-3 -my-1 bg-well text-[13px] text-ink-2 hover:bg-well-2"
+									>
+										Split the day
+									</button>
 								)}
-								<Link href="/mistakes" className="q-btn ghost @max-xl:hidden">
-									Open Mistakes <QIcon name="chev" />
-								</Link>
-							</div>
+							</h2>
+							{multi && splitting && (
+								<DaySplit
+									day={day!}
+									onCancel={() => setSplitting(false)}
+									onSaved={(next) => {
+										setDay(next);
+										setSplitting(false);
+										load();
+									}}
+								/>
+							)}
+							{switchNote && (
+								<p
+									className="mb-3 rounded-lg bg-miss-soft px-4 py-3 text-[14px] text-foreground"
+									role="alert"
+									data-testid="switch-note"
+								>
+									{switchNote}
+								</p>
+							)}
+							{tutorError && (
+								<p
+									className="mb-3 rounded-lg bg-miss-soft px-4 py-3 text-[14px] text-foreground"
+									role="alert"
+									data-testid="tutor-error"
+								>
+									{tutorError}
+								</p>
+							)}
+							{!s && <PlanSkeleton />}
+							{s?.returnRamp && (
+								<ReturnRampCard
+									ramp={s.returnRamp}
+									busy={rampBusy}
+									onDismiss={() => adjustPractice("dismiss")}
+									onAdjust={adjustPractice}
+								/>
+							)}
+							{practiceError && <p role="alert">Couldn’t save that change. Try again.</p>}
+							{s?.recallToday?.length ? (
+								<section className="q-card mb-4 px-4 py-3">
+									<h3 className="font-semibold">Yesterday’s sentences</h3>
+									{recalling ? (
+										<InlineWarmupCheck
+											words={s.recallToday}
+											busy={rampBusy}
+											onCancel={() => setRecalling(false)}
+											onFinish={() => adjustPractice("recall")}
+										/>
+									) : (
+										<button type="button" className="q-btn ghost" onClick={() => setRecalling(true)}>
+											Try {s.recallToday.length} again without hints
+										</button>
+									)}
+								</section>
+							) : null}
+							{s && !up && (
+								<AllDone minutes={practiced} goal={goal} next={s.next} after={s.afterPlan} className="mb-3" />
+							)}
+							{s && total > 0 && (
+								<DayPath
+									groups={groups}
+									steps={steps}
+									up={up}
+									busy={busy}
+									onStart={start}
+									renderNext={renderNext}
+									onChooseVideo={() => setChoosingVideo(true)}
+								/>
+							)}
 						</section>
-					)}
-				</details>
-			</main>
+
+						{choosingVideo && (
+							<ChooseVideo
+								current={watchTask?.href ? new URLSearchParams(watchTask.href.split("?")[1]).get("id") : null}
+								onClose={closeChooser}
+								onChosen={(id) => router.push(`/watch?id=${id}`)}
+							/>
+						)}
+
+						{chapter && <ChapterProgress chapter={chapter} />}
+						<div className="mt-6 @min-[60rem]:hidden">{overview}</div>
+						<WhereYouAre stage={stage} scene={soonest} />
+						<details className="mt-4 border-t border-line pt-3">
+							<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
+								More practice and today’s log
+							</summary>
+							{s && (
+								<section
+									className="mt-6 q-rise @max-6xl:mt-5"
+									style={{ animationDelay: "40ms" }}
+									data-testid="today-so-far"
+									aria-label="Today so far"
+								>
+									<h2 className="q-sh">
+										<QIcon name="check" />
+										Today so far
+										<Link
+											href="/log"
+											data-testid="open-log"
+											className="q-btn ghost order-3 -my-1 bg-well text-[13px] text-ink-2 hover:bg-well-2"
+										>
+											<HistoryIcon className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+											<CapLabel>Open the log</CapLabel>
+										</Link>
+									</h2>
+									{dayLog && dayLog.entries.length > 0 ? (
+										<ol className="divide-y divide-[var(--q-line)]">
+											{dayLog.entries.slice(-4).map((e) => (
+												<EntryRow key={`${e.at}-${e.kind}-${e.title}`} e={e} />
+											))}
+										</ol>
+									) : (
+										<p className="text-[14px] text-ink-3">
+											{dayLog ? "Nothing finished yet today. Each finished task shows here with its time." : "\u00a0"}
+										</p>
+									)}
+								</section>
+							)}
+
+							{s && <OutsideListening initialState={initialOutside} />}
+
+							{weakGroups.length > 0 && (
+								<section
+									className="mt-6 q-rise @max-6xl:mt-5"
+									style={{ animationDelay: "55ms" }}
+									data-testid="weak-spots"
+								>
+									<h2 className="q-sh">
+										<QIcon name="chart" />
+										From your answers
+									</h2>
+									<p className="q-line">
+										Your weakest unit right now is the <b className="q-sk">{bare(weakGroups[0]!.title)}</b>.
+									</p>
+									{(weakGroups.length > 1 || openMixups.length > 0) && (
+										<p className="q-sub">
+											{weakGroups.length > 1 && (
+												<>
+													Also weak:{" "}
+													{weakGroups.slice(1, 3).map((g, i) => (
+														<span key={g.id}>
+															{i > 0 && ", "}
+															<b>{bare(g.title)}</b>
+														</span>
+													))}
+													.{" "}
+												</>
+											)}
+											{openMixups.length > 0 && (
+												<span data-testid="mixups">
+													You mix up{" "}
+													{openMixups.slice(0, 3).map((m, i, arr) => (
+														<span key={m.key}>
+															{i > 0 && (i === arr.length - 1 ? " and " : ", ")}
+															<span className="q-pair" lang={lang?.code}>
+																{m.words[0]}
+																<s>/</s>
+																{m.words[1]}
+															</span>
+														</span>
+													))}
+													.
+												</span>
+											)}
+										</p>
+									)}
+									<div className="q-acts @max-xl:[&_.q-btn]:min-h-11" style={{ marginTop: 16 }}>
+										<Link
+											href={`/lesson?unit=${weakGroups[0]!.unit}`}
+											className="q-btn sec t"
+											data-testid={`weak-spot-${weakGroups[0]!.id}`}
+										>
+											<QIcon name="grammar" />
+											<span className="@max-xl:hidden">Lesson on the {bare(weakGroups[0]!.title)}</span>
+											<span className="@xl:hidden">
+												{bare(weakGroups[0]!.title).replace(/^./, (c) => c.toUpperCase())} lesson
+											</span>
+										</Link>
+										{openMixups.length > 0 && (
+											<Link href="/lesson?mode=mixups" className="q-btn sec" data-testid="mixups-practice">
+												<QIcon name="mix" />
+												<span>
+													Mix-ups<span className="@max-xl:hidden"> lesson</span>
+												</span>
+											</Link>
+										)}
+										<Link href="/mistakes" className="q-btn ghost @max-xl:hidden">
+											Open Mistakes <QIcon name="chev" />
+										</Link>
+									</div>
+								</section>
+							)}
+						</details>
+					</div>
+				</main>
+				<DayRail s={s} overview={overview} />
+			</div>
 
 			{setupOpen && (
 				<SetupDialog

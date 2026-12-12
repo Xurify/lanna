@@ -39,18 +39,19 @@ export const NAV: readonly NavGroupDef[] = [
 		items: [
 			{ id: "today", href: "/", label: "Today", hint: "The plan for today" },
 			{
+				id: "curriculum",
+				href: "/curriculum",
+				label: "Path",
+				hint: "Your climb, level by level and chapter by chapter",
+				also: ["/exam"],
+			},
+			{ id: "progress", href: "/progress", label: "Progress", hint: "Skill results, practice history and goals" },
+			{
 				id: "ask",
 				href: "/chat/new",
 				label: "Ask",
 				hint: "Any question about the language, answered with a drawing",
 				also: ["/chat"],
-			},
-			{
-				id: "curriculum",
-				href: "/curriculum",
-				label: "Curriculum",
-				hint: "Your climb, level by level and chapter by chapter",
-				also: ["/exam"],
 			},
 			{ id: "review", href: "/review", label: "Review", hint: "Your word deck" },
 		],
@@ -86,7 +87,6 @@ export const NAV: readonly NavGroupDef[] = [
 		id: "track",
 		label: "Track",
 		items: [
-			{ id: "progress", href: "/progress", label: "Progress", hint: "Hours, stamps, the plan's pace" },
 			{ id: "milestones", href: "/milestones", label: "Milestones", hint: "When you can handle real situations" },
 			{
 				id: "mistakes",

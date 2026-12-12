@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CapLabel } from "@/components/ui/cap-label";
+import { ChoiceMenu } from "@/components/ui/choice-menu";
+import { SkillBar } from "./skill-bar";
 import { QIcon } from "@/components/quiet/icon";
 import { cn } from "@/lib/utils";
 import {
@@ -80,24 +82,25 @@ export function Skills({ weeks, language }: { weeks: SkillWeek[]; language: stri
 		before = prior.scores[skill];
 	return (
 		<section data-testid="skill-progress" aria-label="Skills">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] sm:text-[34px]">Your {language}</h1>
-				{anyResults && (
-					<div className="q-segc grid grid-cols-2" role="group" aria-label="Compare with">
-						{[1, 4].map((n) => (
-							<button key={n} type="button" onClick={() => setRange(n)} aria-pressed={range === n}>
-								{n === 1 ? "1 week" : "4 weeks"}
-							</button>
-						))}
-					</div>
-				)}
-			</div>
+			<h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] sm:text-[34px]">Your {language}</h1>
 			{anyResults ? (
 				<>
-					<p className="mt-2 text-sm text-ink-2">
-						Last 7 days compared with {range === 1 ? "one week" : "four weeks"} ago
-					</p>
-					<div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-ink-2">
+					<div className="mt-1 flex flex-wrap items-center text-sm text-ink-2">
+						<CapLabel>Last 7 days compared with</CapLabel>
+						<ChoiceMenu
+							quiet
+							align="end"
+							ariaLabel="Compare with"
+							value={String(range)}
+							options={[
+								{ value: "1", label: "1 week ago" },
+								{ value: "4", label: "4 weeks ago" },
+							]}
+							onChange={(value) => setRange(Number(value))}
+							className="[&>button]:gap-1 [&>button]:text-sm [&>button]:text-teal-2"
+						/>
+					</div>
+					<div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-ink-2">
 						<span className="flex items-center gap-2">
 							<span className="size-2.5 rounded-full bg-teal" />
 							{date(latest.start)} – {date(latest.end)}
@@ -140,26 +143,14 @@ export function Skills({ weeks, language }: { weeks: SkillWeek[]; language: stri
 								</span>
 								<span className="ml-[26px] block text-[13px] text-ink-2 max-sm:hidden">{item.label}</span>
 							</span>
-							<span
-								aria-hidden
+							<SkillBar
+								value={value}
+								previous={old}
 								className={cn(
 									value === null && old === null && "invisible max-sm:hidden",
-									"relative col-span-full row-start-2 h-2.5 rounded-full bg-[var(--q-line-2)] sm:col-span-1 sm:col-start-2 sm:row-start-1",
+									"col-span-full row-start-2 h-2.5 sm:col-span-1 sm:col-start-2 sm:row-start-1",
 								)}
-							>
-								{value !== null && (
-									<span
-										className="block h-full rounded-full bg-teal motion-safe:transition-[width]"
-										style={{ width: value + "%" }}
-									/>
-								)}
-								{old !== null && (
-									<span
-										className="absolute -top-1 h-[18px] w-0.5 -translate-x-1/2 bg-foreground outline-1 outline-background motion-safe:transition-[left]"
-										style={{ left: old + "%" }}
-									/>
-								)}
-							</span>
+							/>
 							<span className="q-num text-right font-semibold">
 								{value === null ? <span className="text-[13px] font-normal text-ink-2">No data</span> : value + "%"}
 							</span>

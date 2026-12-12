@@ -40,7 +40,7 @@ There is no decisions file and no changelog. Why something was built, what was c
 
 Every task is retrieval-first with graded, priced help; cache every model or TTS output to `data/` before calling an API; custom UI with no native widgets and no layout shift; full grammar words (accusative, not acc.); test with `NODE_ENV=test` and `LANNA_DATA_DIR` set to a scratch folder, never the real profile. Run `npm run typecheck`, `npm run lint` (`oxlint` + `eslint`), `npm run fmt:check` (`oxfmt`), and `npm test` before calling work done. A keydown handler on a typing field that calls `preventDefault()` lets a dead key (`key: "Dead"`) and IME composition through (`belongsToLayoutAccent`, `src/core/accent-keys.ts`): preventing them cancels the accent the learner's own keyboard layout is typing.
 
-- **Learning navigation**: Today, Path and Progress share the same content column. Keep tab widths and label positions fixed across selection states. Use the underline for page navigation and the shared segmented control for local view switches.
+- **Learning navigation**: Group Today, Path and Progress in the sidebar. Show their tab row only when the sidebar is folded or in a drawer. Keep the labels fixed across selection states.
 - **Typed fields**: never ship an unpadded input. Use `Input` or `Textarea` from `components/ui`, with a visible label. Bare `.q-field` inputs and textareas have safe padding and a 44 px minimum height; overrides must retain readable padding and a touch-sized target. Check computed padding at desktop and phone widths.
 - **Feature scope**: build the smallest complete learner task. Do not add adjacent drills, rewards, automation, or workflow tooling unless the task needs them.
 

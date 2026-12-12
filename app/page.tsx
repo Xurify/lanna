@@ -9,6 +9,7 @@ import {
 	prepareCorpus,
 	progressSummary,
 	readSettingsRecord,
+	skillProgress,
 	stageNow,
 } from "@/src/server";
 import { slotsConfigured } from "@/src/core";
@@ -54,6 +55,10 @@ export default function HomePage() {
 		stage = null;
 	}
 	const timezoneOffset = new Date().getTimezoneOffset();
+	let skills = null;
+	try {
+		skills = skillProgress(new Date(), timezoneOffset);
+	} catch {}
 	const todayIso = new Date(Date.now() - timezoneOffset * 60_000).toISOString().slice(0, 10);
 	let initialDayLog = null;
 	try {
@@ -71,6 +76,7 @@ export default function HomePage() {
 		<Today
 			initialConfigured={slotsConfigured(record?.models)}
 			initialSummary={summary}
+			skills={skills}
 			initialDay={day}
 			initialLine={line}
 			initialStage={stage}

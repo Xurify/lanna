@@ -132,33 +132,36 @@ export function todayDate(): string {
 	return new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 }
 
-export function DayRail({ s }: { s: Summary | null }) {
+export function DayRail({ s, overview }: { s: Summary | null; overview?: React.ReactNode }) {
 	const settings = useSettingsDialog();
 	const lang = useActiveLanguage();
 	const date = todayDate();
 	return (
-		<div className="hidden min-h-0 @6xl:block">
+		<div className={overview ? "hidden min-h-0 @min-[60rem]:block" : "hidden min-h-0 @6xl:block"}>
 			<aside className="q-rail h-full" aria-label="Your progress">
 				<div className="q-rail-in overflow-y-auto">
-					<div className="q-brand">
-						<span className="q-mark">
-							<QPie frac={0.7} size={14} className="mk" />
-						</span>
-						<b>Lanna</b>
-						<small>{lang?.english}</small>
-						<button type="button" className="gear" aria-label="Settings" onClick={() => settings.open()}>
-							<QIcon name="gear" className="size-4" />
-						</button>
-					</div>
+					{overview ?? (
+						<>
+							<div className="q-brand">
+								<span className="q-mark">
+									<QPie frac={0.7} size={14} className="mk" />
+								</span>
+								<b>Lanna</b>
+								<small>{lang?.english}</small>
+								<button type="button" className="gear" aria-label="Settings" onClick={() => settings.open()}>
+									<QIcon name="gear" className="size-4" />
+								</button>
+							</div>
 
-					<div className="q-r-today">
-						<h2>Progress</h2>
-						<p className="first-letter:uppercase" lang={lang?.code}>
-							{date}
-						</p>
-					</div>
-
-					<div className="mt-3">
+							<div className="q-r-today">
+								<h2>Progress</h2>
+								<p className="first-letter:uppercase" lang={lang?.code}>
+									{date}
+								</p>
+							</div>
+						</>
+					)}
+					<div className={overview ? "" : "mt-3"}>
 						{s ? (
 							<ProgressPanel data={chartData(s)} />
 						) : (
