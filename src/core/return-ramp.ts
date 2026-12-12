@@ -12,6 +12,9 @@ export interface ReturnRampRecord {
 	gapDays: number;
 	completedDays: string[];
 	dismissedDay?: string;
+	extraSteps?: number;
+	advancedDay?: string;
+	repeatDay?: string;
 }
 
 export interface ReturnRampView {
@@ -23,6 +26,7 @@ export interface ReturnRampView {
 	todayMinutes: number;
 	goalMinutes: number;
 	todayDone: boolean;
+	adjustment?: "repeat" | "advance" | "held";
 	completedPriorDays: number;
 	fullByDay: string;
 	clearedCarryOver: number;
@@ -66,6 +70,7 @@ export function resolveReturnRamp(input: {
 	goalMinutes: number;
 	todayMinutes: number;
 	todayPlanDone: boolean;
+	accuracy?: number;
 	clearedCarryOver: number;
 }): { nextRecord: ReturnRampRecord | undefined; view: ReturnRampView | null } {
 	const rungs = rampMinutes(input.goalMinutes);
@@ -90,6 +95,7 @@ export function resolveReturnRamp(input: {
 
 	if (lastActiveDay === null) {
 		record = {
+			...(record?.reason === "start" ? record : {}),
 			reason: "start",
 			startedDay: record?.reason === "start" ? record.startedDay : input.today,
 			gapDays: 0,
@@ -148,16 +154,32 @@ export function resolveReturnRamp(input: {
 	}
 
 	const priorCompleted = uniqueSortedDays(record.completedDays).filter((day) => day < input.today);
-	const completedPriorDays = priorCompleted.length;
+	const completedPriorDays = priorCompleted.length + (record.extraSteps ?? 0);
 	if (completedPriorDays >= RAMP_DAYS) {
 		return { nextRecord: undefined, view: null };
 	}
 	const day = Math.min(RAMP_DAYS, completedPriorDays + 1);
 	const todayTarget = rungs[day - 1]!;
 	const todayDone =
-		input.todayMinutes >= todayTarget || input.todayPlanDone || record.completedDays.includes(input.today);
-	const completedDays = todayDone ? uniqueSortedDays([...priorCompleted, input.today]) : priorCompleted;
+		input.todayMinutes >= todayTarget ||
+		(input.todayPlanDone && record.advancedDay !== input.today) ||
+		record.completedDays.includes(input.today);
+	const held = record.repeatDay === input.today;
+	const adjustment = held
+		? "held"
+		: !todayDone || record.advancedDay === input.today
+			? undefined
+			: input.accuracy !== undefined && input.accuracy < 0.5
+				? "repeat"
+				: day < RAMP_DAYS &&
+					  (input.accuracy === undefined ||
+							input.accuracy > 0.9 ||
+							(input.todayPlanDone && input.todayMinutes < todayTarget))
+					? "advance"
+					: undefined;
+	const completedDays = todayDone && !held ? uniqueSortedDays([...priorCompleted, input.today]) : priorCompleted;
 	const nextRecord: ReturnRampRecord = {
+		...record,
 		reason: record.reason,
 		startedDay: record.startedDay,
 		gapDays: record.gapDays,
@@ -174,6 +196,7 @@ export function resolveReturnRamp(input: {
 			todayMinutes: todayTarget,
 			goalMinutes,
 			todayDone,
+			adjustment,
 			completedPriorDays,
 			fullByDay: isoAddDays(input.today, RAMP_DAYS - day),
 			clearedCarryOver: input.clearedCarryOver,

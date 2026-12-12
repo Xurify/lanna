@@ -48,6 +48,32 @@ describe("rampMinutes", () => {
 });
 
 describe("resolveReturnRamp", () => {
+	test("offers a pace change from first tries and preserves the chosen step across a missed day", () => {
+		const today = "2026-11-30";
+		const input = {
+			today,
+			activeDays: [today],
+			goalMinutes: 35,
+			todayMinutes: 5,
+			todayPlanDone: true,
+			clearedCarryOver: 0,
+		};
+		const fresh = resolveReturnRamp({ ...input, accuracy: 0.95 });
+		assert.equal(fresh.view?.adjustment, "advance");
+		assert.equal(resolveReturnRamp({ ...input, accuracy: 0.4 }).view?.adjustment, "repeat");
+		assert.equal(resolveReturnRamp({ ...input, accuracy: 0.75 }).view?.adjustment, undefined);
+		assert.equal(resolveReturnRamp({ ...input, accuracy: 0.75, todayMinutes: 3 }).view?.adjustment, "advance");
+		const stored = { ...fresh.nextRecord!, completedDays: [], advancedDay: today, extraSteps: 1 };
+		const next = resolveReturnRamp({ ...input, stored });
+		assert.equal(next.view?.todayMinutes, 12);
+		assert.equal(next.view?.todayDone, false);
+		const later = { ...input, today: "2026-12-02", todayMinutes: 0, todayPlanDone: false };
+		assert.equal(resolveReturnRamp({ ...later, stored }).view?.day, 2);
+		assert.equal(
+			resolveReturnRamp({ ...later, stored: { ...fresh.nextRecord!, completedDays: [], repeatDay: today } }).view?.day,
+			1,
+		);
+	});
 	test("activates on fresh profile and respects dismissal", () => {
 		const fresh = resolveReturnRamp({
 			stored: undefined,

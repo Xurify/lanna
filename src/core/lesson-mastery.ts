@@ -22,13 +22,14 @@ interface RepairedForm {
 	answer: string;
 	after: string;
 	translation: string;
-	repairedOn: "second-try" | "comeback";
+	repairedOn: "comeback";
 }
 
 interface LessonMasteryProof {
 	total: number;
 	firstTryRight: number;
 	endRight: number;
+	assistedCount: number;
 	repaired: RepairedForm[];
 }
 
@@ -57,6 +58,7 @@ export function computeLessonMastery(reps: readonly MasteryRepInput[]): LessonMa
 	const total = firstGo.length;
 	let firstTryRight = 0;
 	let endRight = 0;
+	let assistedCount = 0;
 	const repaired: RepairedForm[] = [];
 	const seenSentences = new Set<string>();
 
@@ -66,9 +68,11 @@ export function computeLessonMastery(reps: readonly MasteryRepInput[]): LessonMa
 			endRight++;
 			continue;
 		}
-		const comebackRight = comebacks.find((back) => back.item.sentence === rep.item.sentence && isCleanRight(back));
-		const secondTryRight = Boolean(rep.assisted && rep.verdict !== "wrong");
-		if (!comebackRight && !secondTryRight) continue;
+		const back = comebacks.find((candidate) => candidate.item.id.replace(/~again$/, "") === rep.item.id);
+		if (!back || !isCleanRight(back)) {
+			if (rep.assisted || back?.assisted) assistedCount++;
+			continue;
+		}
 		endRight++;
 		if (seenSentences.has(rep.item.sentence)) continue;
 		seenSentences.add(rep.item.sentence);
@@ -79,11 +83,11 @@ export function computeLessonMastery(reps: readonly MasteryRepInput[]): LessonMa
 			answer: rep.item.answer,
 			after: rep.item.after,
 			translation: rep.item.translation,
-			repairedOn: comebackRight ? "comeback" : "second-try",
+			repairedOn: "comeback",
 		});
 	}
 
-	return { total, firstTryRight, endRight, repaired };
+	return { total, firstTryRight, endRight, assistedCount, repaired };
 }
 
 export function computeFlowNudge(input: {

@@ -50,6 +50,7 @@ export function Preview({
 	initialLadder,
 	onShelf,
 	onStart,
+	onSample,
 	onRegenerate,
 	onTranslate,
 	onVideo,
@@ -65,6 +66,7 @@ export function Preview({
 	translateInto: Lang;
 	onShelf: () => void;
 	onStart: (mode: WatchMode) => void;
+	onSample: (day: 1 | 5) => void;
 	onRegenerate: () => void;
 	onTranslate: () => void;
 	onVideo: (video: VideoRecord) => void;
@@ -309,7 +311,9 @@ export function Preview({
 							initial={initialLadder}
 							kind="watch"
 							targetId={video.id}
-							onAction={(actionKind) => {
+							onAction={(actionKind, _rung, baseline) => {
+								if (actionKind === "watch-sample") return onSample(1);
+								if (actionKind === "watch-flow" && baseline) return onSample(5);
 								if (actionKind === "watch-prep") {
 									document.getElementById("watch-prep")?.scrollIntoView({ behavior: "smooth", block: "start" });
 								} else if (actionKind === "watch-sections") {

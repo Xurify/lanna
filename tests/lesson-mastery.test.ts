@@ -12,7 +12,7 @@ delete process.env.LANNA_PROFILE;
 const { computeFlowNudge, computeLessonMastery } = await import("../src/core/lesson-mastery.ts");
 const { buildLesson } = await import("../src/core/lesson.ts");
 const { loadLexicon } = await import("../src/agent/lexicon.ts");
-const { lessonFor } = await import("../src/server/lesson.ts");
+const { lessonFor, recordLesson, adjustPractice, progressSummary } = await import("../src/server/lesson.ts");
 const { progressStore } = await import("../src/store/progress.ts");
 
 after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
@@ -43,7 +43,7 @@ function makeRep(
 }
 
 describe("computeLessonMastery", () => {
-	test("tracks first-try right, second-try repairs, and comeback repairs", () => {
+	test("keeps assisted answers separate from independent repairs", () => {
 		const repZero = makeRep(0, { verdict: "exact" });
 		const repOne = makeRep(1, { verdict: "exact", assisted: true });
 		const repTwo = makeRep(2, { verdict: "wrong" });
@@ -54,10 +54,12 @@ describe("computeLessonMastery", () => {
 		const proof = computeLessonMastery([repZero, repOne, repTwo, repThree, comebackTwo, comebackThree]);
 		assert.equal(proof.total, 4);
 		assert.equal(proof.firstTryRight, 1);
-		assert.equal(proof.endRight, 3);
-		assert.equal(proof.repaired.length, 2);
-		assert.equal(proof.repaired[0]?.repairedOn, "second-try");
-		assert.equal(proof.repaired[1]?.repairedOn, "comeback");
+		assert.equal(proof.endRight, 2);
+		assert.equal(proof.assistedCount, 1);
+		assert.deepEqual(
+			proof.repaired.map((r) => r.id),
+			["word#2"],
+		);
 	});
 });
 
@@ -195,4 +197,23 @@ describe("warm-up builder and stage override", () => {
 		assert.equal(serverStrong.stage, "strong");
 		assert.ok(serverStrong.items.every((item) => item.kind !== "choose" && item.kind !== "meaning"));
 	});
+});
+
+test("previews only outstanding sentences and retires the next day check", () => {
+	const when = new Date("2026-11-30T12:00:00Z");
+	const next = new Date("2026-12-01T12:00:00Z");
+	const reps = [makeRep(1, { assisted: true }), makeRep(2, { assisted: true }), makeRep(2, { again: true })].map(
+		(r) => ({
+			itemId: r.item.id,
+			kind: "type" as const,
+			slug: "sample",
+			detail: { ...r.item, sentence: r.item.before + r.item.answer + r.item.after },
+			verdict: r.verdict,
+			assisted: r.assisted,
+		}),
+	);
+	const result = recordLesson({ mode: "lesson", unit: "loc", reps, tz: 0 }, when);
+	assert.equal(result.summary.recallTomorrow, 1);
+	assert.equal(progressSummary(0, next).recallToday?.[0]?.lemma, reps[0]?.detail.answer);
+	assert.equal(adjustPractice("recall", 0, next).recallToday, undefined);
 });

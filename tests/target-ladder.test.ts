@@ -9,13 +9,19 @@ const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-target-ladder-"));
 process.env.LANNA_DATA_DIR = TMP_DATA;
 delete process.env.LANNA_PROFILE;
 
-const { buildSpeakLadderView, buildWatchLadderView, matchSpeakSceneForDated, targetLadderMinutes } =
-	await import("../src/core/target-ladder.ts");
+const {
+	listeningSample,
+	sampleScore,
+	buildSpeakLadderView,
+	buildWatchLadderView,
+	matchSpeakSceneForDated,
+	targetLadderMinutes,
+} = await import("../src/core/target-ladder.ts");
 const { videoStore } = await import("../src/store/videos.ts");
 const { milestoneStore } = await import("../src/store/milestones.ts");
 const { progressStore } = await import("../src/store/progress.ts");
 const { targetLadderStore } = await import("../src/store/target-ladders.ts");
-const { completeLadderRung, speakTargetLadder, upcomingSpeakTargetLadder, watchTargetLadder } =
+const { recordListeningBaseline, completeLadderRung, speakTargetLadder, upcomingSpeakTargetLadder, watchTargetLadder } =
 	await import("../src/server/target-ladder.ts");
 const { recordPrep } = await import("../src/server/watch-prep.ts");
 const { recordSection } = await import("../src/server/watch-sections.ts");
@@ -127,18 +133,14 @@ describe("Watch and Speak target ladders on server", () => {
 		assert.equal(initial.baselineCoverage, 0.85);
 		assert.equal(initial.rungs[4]?.minutes, 11);
 
-		const afterDayOne = completeLadderRung(
-			{
-				kind: "watch",
-				targetId: hardVideo.id,
-				day: 1,
-				note: "1/2 key words recalled",
-				missedWords: ["správa"],
-			},
-			new Date("2026-11-30T12:00:00Z"),
-		);
+		const key = listeningSample(hardVideo).key;
+		assert.equal(sampleScore(hardVideo, { key, answers: [] }), null);
+		assert.equal(sampleScore(hardVideo, { key: "different", answers: [true] }), null);
+		assert.equal(completeLadderRung({ kind: "watch", targetId: hardVideo.id, day: 5 })?.activeDay, 1);
+		const afterDayOne = recordListeningBaseline(hardVideo.id, { key, answers: [false] });
 		assert.equal(afterDayOne?.activeDay, 2);
-		assert.equal(afterDayOne?.warmupWords[0]?.lemma, "správa");
+		assert.deepEqual(afterDayOne?.dayOneComprehension, { right: 0, total: 1 });
+		assert.equal(recordListeningBaseline(hardVideo.id, { key, answers: [true] })?.dayOneComprehension?.right, 0);
 
 		videoStore.putPrep({
 			videoId: hardVideo.id,
@@ -150,7 +152,7 @@ describe("Watch and Speak target ladders on server", () => {
 			keys: [
 				{
 					at: 0,
-					token: 3,
+					token: 6,
 					span: 1,
 					text: "správy",
 					why: "news",
@@ -166,8 +168,10 @@ describe("Watch and Speak target ladders on server", () => {
 			linesShown: 1,
 			usage: { model: "test:faux", steps: [] },
 		});
+		recordPrep({ videoId: hardVideo.id, results: [{ id: "unknown", verdict: "exact", assisted: false }] });
+		assert.equal(watchTargetLadder(hardVideo.id)?.activeDay, 2);
 		recordPrep(
-			{ videoId: hardVideo.id, results: [{ id: "0:3", verdict: "exact", assisted: false }] },
+			{ videoId: hardVideo.id, results: [{ id: hardVideo.id + ":0:6:key", verdict: "exact", assisted: false }] },
 			new Date("2026-12-01T12:00:00Z"),
 		);
 		assert.equal(watchTargetLadder(hardVideo.id)?.activeDay, 3);
@@ -183,14 +187,18 @@ describe("Watch and Speak target ladders on server", () => {
 					from: 0,
 					to: 0,
 					why: "Key noun",
-					focus: [{ at: 0, token: 3, word: "správy", lemma: "správa", slug: "sprava", gloss: "news" }],
+					focus: [{ at: 0, token: 6, word: "správy", lemma: "správa", slug: "sprava", gloss: "news" }],
 				},
 			],
 			linesShown: 1,
 			usage: { model: "test:faux", steps: [] },
 		});
 		recordSection(
-			{ videoId: hardVideo.id, section: 0, results: [{ id: "0:3", verdict: "exact", assisted: false }] },
+			{
+				videoId: hardVideo.id,
+				section: 0,
+				results: [{ id: hardVideo.id + ":0:6", verdict: "exact", assisted: false }],
+			},
 			new Date("2026-12-02T12:00:00Z"),
 		);
 		assert.equal(watchTargetLadder(hardVideo.id)?.activeDay, 4);
@@ -211,6 +219,7 @@ describe("Watch and Speak target ladders on server", () => {
 			{
 				videoId: hardVideo.id,
 				mode: "flow",
+				sample: { key, answers: [true] },
 				stats: [{ i: 0, words: 4, sec: 4, replays: 0, slow: false, revealed: false, got: "first" }],
 				answers: [0],
 				tapped: [],
@@ -263,7 +272,11 @@ describe("Watch and Speak target ladders on server", () => {
 			now,
 		);
 		assert.equal(dayOneDone?.activeDay, 2);
-		assert.equal(speakTargetLadder("dated-family", 0, now)?.activeDay, 2);
+		const skipped = completeLadderRung({ kind: "speak", targetId: "dated-family", day: 2, skipped: true });
+		assert.equal(skipped?.activeDay, 3);
+		assert.equal(skipped?.rungs[1]?.status, "skipped");
+		assert.equal(skipped?.rungs.filter((r) => r.status === "done").length, 1);
+		assert.equal(speakTargetLadder("dated-family", 0, now)?.activeDay, 3);
 		assert.ok(
 			buildWatchLadderView({
 				video: makeVideo("viewonly001", 0.8),

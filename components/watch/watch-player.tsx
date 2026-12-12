@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useActivity } from "@/components/activity-dock";
 import { useNotifyHub } from "@/components/server-events";
@@ -15,6 +15,7 @@ const Check = dynamic(() => import("@/components/reading/check").then((module) =
 	ssr: false,
 });
 import {
+	listeningSample,
 	GAP_CAP_MS,
 	isTikTokId,
 	LINE_DECISION_CAP_MS,
@@ -71,6 +72,14 @@ export function WatchPlayer({
 	const discover = useDiscover(initialDiscover ?? null);
 	const [state, setState] = useServerValue<WatchState | null>(initial);
 	const [video, setVideo] = useState<VideoRecord | null>(initialVideo ?? null);
+	const [sampleDay, setSampleDay] = useState<1 | 5 | null>(null);
+	const [attempt, setAttempt] = useState(0);
+	const [sampleError, setSampleError] = useState(false);
+	const comparison = useRef<{ key: string; answers: boolean[] } | null>(null);
+	const clips = useMemo(
+		() => (video ? { ...video, segments: listeningSample(video).segments, questions: [] } : null),
+		[video],
+	);
 	const [stage, setStage] = useState<Stage>(initialVideo ? "preview" : "shelf");
 	const [error, setError] = useState<PrepareError | null>(null);
 	const [pending, setPending] = useState<string | null>(initialUrl ?? null);
@@ -410,7 +419,11 @@ export function WatchPlayer({
 	};
 
 	const start = useCallback(
-		(selectedMode: WatchMode) => {
+		(selectedMode: WatchMode, day: 1 | 5 | null = null) => {
+			setSampleError(false);
+			setSampleDay(day);
+			setAttempt((value) => value + 1);
+			comparison.current = null;
 			setMode(selectedMode);
 			setTapped([]);
 			setAnswers([]);
@@ -442,6 +455,7 @@ export function WatchPlayer({
 					videoId: video.id,
 					mode,
 					stats: segStats,
+					sample: comparison.current,
 					answers: all,
 					tapped,
 					ms: Date.now() - startedAt.current,
@@ -618,6 +632,7 @@ export function WatchPlayer({
 					translateInto={state?.translateInto ?? "en"}
 					onShelf={leave}
 					onStart={start}
+					onSample={(day) => start("step", day)}
 					onVideo={setVideo}
 					regenerating={
 						!!regen && regen.id === video.id && !regen.error
@@ -696,10 +711,56 @@ export function WatchPlayer({
 		);
 	}
 
+	const finishSample = async (lines: SegmentStat[]) => {
+		if (!clips || saving) return;
+		if (lines.length !== clips.segments.length) {
+			setSampleError(true);
+			return;
+		}
+		const sample = { key: listeningSample(video).key, answers: lines.map((line) => line.got === "first") };
+		if (sampleDay === 5) {
+			setSampleDay(null);
+			comparison.current = sample;
+			setMode("flow");
+			setSampleError(false);
+			return;
+		}
+		setSaving(true);
+		try {
+			const response = await fetch("/api/target-ladder", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					action: "baseline",
+					kind: "watch",
+					targetId: video.id,
+					sample,
+					tz: new Date().getTimezoneOffset(),
+				}),
+			});
+			if (!response.ok) throw Error();
+			setSampleDay(null);
+			setStage("preview");
+		} catch {
+			setSampleError(true);
+		} finally {
+			setSaving(false);
+		}
+	};
 	return (
 		<Frame strip={false}>
+			{sampleError && (
+				<p role="alert">
+					Check each clip and try saving again.{" "}
+					<button type="button" onClick={() => start("step", sampleDay)}>
+						Restart check
+					</button>
+				</p>
+			)}
 			<Screen
-				video={video}
+				key={sampleDay ? attempt : "full"}
+				sample={!!sampleDay}
+				video={sampleDay && clips ? clips : video}
 				mode={mode}
 				tapped={tapped}
 				onTap={onTap}
@@ -709,6 +770,7 @@ export function WatchPlayer({
 				onReady={setVideoReady}
 				onDeciding={setDeciding}
 				onDone={(segStats) => {
+					if (sampleDay) return void finishSample(segStats);
 					setStats(segStats);
 					if (video.questions.length) setStage("questions");
 					else void finish([], segStats);

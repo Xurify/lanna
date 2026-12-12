@@ -84,6 +84,13 @@ export function End({
 			<p className="q-line dim mt-2" lang={lang?.code}>
 				{video.title}
 			</p>
+			{outcome?.comparison && (
+				<p className="q-line mt-3">
+					On the same {outcome.comparison.total === 1 ? "clip" : "clips"}, you marked {outcome.comparison.before} of{" "}
+					{outcome.comparison.total} understood on first listen at the start and {outcome.comparison.after} of{" "}
+					{outcome.comparison.total} today.
+				</p>
+			)}
 			<PracticeTime
 				ms={practiceMs}
 				how="Counted while the video played, and while you answered with no pause over 90 seconds."

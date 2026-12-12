@@ -15,10 +15,12 @@ Three focused changes across Today, Watch/Speak, and Lesson End:
    - Day 1 focuses on a retrieval-first baseline: up to 8 strongest overdue Review cards (`/review?limit=8&mode=baseline`) and 5 Listen sentences (`/listen?count=5`). Days 2–5 progressively unlock lessons, reading/media, strengthening/words, and speaking/fluency. Every primary Start button shows its concrete duration (`Start · X min`). Dismissing the ramp restores the full daily plan immediately.
 2. **5-Day Target Ladder (`src/core/target-ladder.ts`, `components/target-ladder.tsx`):**
    - Videos below 93% known words (`LISTEN_FLOOR`) on Watch preview and upcoming dated Speak scenes on `/speak` get a 5-rung vertical ladder capped to the target's real length and the learner's daily goal.
-   - Watch progresses from key-word recall (Day 1), 2-minute recap + Get ready summary (Day 2), Study sections (Day 3), line-by-line hidden-caption run (Day 4), to straight-through viewing with Day 1 vs. Day 5 coverage and comprehension comparison (Day 5).
+   - Watch starts with up to three clips before preparation. The learner marks which clips they understood on the first listen. Step 5 repeats the check before the full video. Show both self-reports only when the clip times and text match. Familiarity with these clips limits what this says about listening elsewhere.
+   - A skipped step opens the next one and stays marked as skipped. Practice can continue on the same day.
    - Speak progresses from baseline key phrases / Self-talk (Day 1), scripted walkthrough (Day 2), Speed reps (Day 3), live Speak with self-repair prompts (Day 4), to a full live scene run (Day 5).
 3. **Within-Session Mastery Proof & Extreme-Only Flow-Zone Nudge (`src/core/lesson-mastery.ts`, `components/lesson/lesson-player.tsx`):**
-   - Lesson end cards show a concrete delta (`First try` vs. `End of lesson`) plus up to three repaired sentences with audio whenever missed forms were repaired on the second try or comeback.
+   - Lesson End separates clean first tries, later independent recall, assisted answers and remaining misses. Today offers up to three outstanding sentences from yesterday for another typed attempt.
+   - After a completed ramp step, a first-try rate below 50% offers a repeat. Otherwise learners can move ahead once that day if they finished early, exceeded 90%, or have no qualifying lesson. These thresholds and the six-item minimum are product choices. The learner’s daily goal stays unchanged.
    - Only at extremes (`< 50%` or `> 90%` first-try accuracy on lessons of at least 6 reps) does Lesson End offer a quiet adjustment: a 2-minute trigger-focused warm-up (`/lesson?unit=<id>&mode=warmup`) when too steep, or stepping up to `"strong"` (`/lesson?unit=<id>&stage=strong`) / 60s Blitz when too smooth. Normal 50%–90% sessions show no nudge.
 
 ## Mechanisms & Design Choices

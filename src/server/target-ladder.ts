@@ -4,6 +4,7 @@ import { SPEAK_SCENES } from "../core/speak.ts";
 import { scriptFor } from "../core/speak-script.ts";
 import {
 	buildSpeakLadderView,
+	sampleScore,
 	buildWatchLadderView,
 	LADDER_COVERAGE_FLOOR,
 	matchSpeakSceneForDated,
@@ -56,7 +57,7 @@ function watchWarmupWords(
 	}));
 	if (activeDay <= 1 || !record) return baseWords;
 	const priorMisses = record.completedDays[activeDay - 1]?.missedWords ?? [];
-	if (priorMisses.length === 0) return [];
+	if (priorMisses.length === 0) return activeDay === 2 ? baseWords : [];
 	const lexicon = loadLexicon();
 	const tag = activeLanguage().tag;
 	const out: TargetLadderWarmupWord[] = [];
@@ -183,28 +184,38 @@ export function completeLadderRung(
 		targetId: string;
 		day: number;
 		note?: string;
+		skipped?: boolean;
+		sampleKey?: string;
 		missedWords?: string[];
 		comprehension?: { right: number; total: number };
 		tz?: number;
 	},
 	now = new Date(),
 ): TargetLadderView | null {
-	const day = Math.round(input.day);
+	const day = input.day;
 	if (!Number.isInteger(day) || day < 1 || day > 5) return null;
 	let record = targetLadderStore.get(input.kind, input.targetId);
 	if (record?.dismissedAt) return null;
+	if (
+		record?.completedDays[day] ||
+		Array.from({ length: day - 1 }, (_, i) => i + 1).some((prior) => !record?.completedDays[prior])
+	)
+		return input.kind === "watch"
+			? watchTargetLadder(input.targetId, input.tz, now)
+			: speakTargetLadder(input.targetId, input.tz, now);
 	if (!record) {
 		if (input.kind === "watch") {
 			const video = videoStore.get(input.targetId);
 			if (!video) return null;
+			const baseline = liveWatchCoverage(video);
 			record = {
 				id: targetLadderKey("watch", input.targetId),
 				kind: "watch",
 				targetId: input.targetId,
 				title: video.title,
 				createdAt: now.toISOString(),
-				baselineCoverage: video.coverage,
-				baselineUnknownCount: video.unknownCount,
+				baselineCoverage: baseline.coverage,
+				baselineUnknownCount: baseline.unknownCount,
 				completedDays: {},
 			};
 		} else {
@@ -221,7 +232,10 @@ export function completeLadderRung(
 		}
 	}
 	const cleanMisses = input.missedWords?.filter((word) => word.trim().length > 0);
+	record = structuredClone(record);
 	record.completedDays[day] = {
+		...(input.skipped ? { skipped: true } : {}),
+		...(input.sampleKey ? { sampleKey: input.sampleKey } : {}),
 		at: now.toISOString(),
 		day: dayKey(now, input.tz),
 		...(input.note ? { note: input.note } : {}),
@@ -234,6 +248,19 @@ export function completeLadderRung(
 		: speakTargetLadder(input.targetId, input.tz, now);
 }
 
+export function recordListeningBaseline(targetId: string, sample: unknown, tz?: number) {
+	const video = videoStore.get(targetId);
+	const score = video && sampleScore(video, sample);
+	if (!score || !watchTargetLadder(targetId, tz)) return null;
+	return completeLadderRung({
+		kind: "watch",
+		day: 1,
+		targetId,
+		tz,
+		...score,
+		note: score.comprehension.right + "/" + score.comprehension.total + " understood on first listen",
+	});
+}
 export function dismissTargetLadder(kind: TargetLadderKind, targetId: string, now = new Date()): void {
 	const existing = targetLadderStore.get(kind, targetId);
 	const record: TargetLadderRecord = existing ?? {

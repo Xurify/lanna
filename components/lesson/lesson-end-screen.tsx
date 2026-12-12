@@ -316,59 +316,62 @@ export function EndScreen({
 							ink={failed && !recorded ? "text-ink-3" : undefined}
 						/>
 					</Stats>
-					{mode === "lesson" && mastery.repaired.length > 0 && (
-						<article className="q-card mt-6" data-testid="lesson-end-mastery">
-							<div className="q-card-head">
-								<span>{sessionMinutes ? `What changed in ${sessionMinutes} min` : "What changed in this lesson"}</span>
-								<span className="mins q-num font-[550] text-teal-2">
-									+{mastery.repaired.length} {mastery.repaired.length === 1 ? "form" : "forms"} repaired
-								</span>
-							</div>
-							<div className="px-[18px] py-4">
-								<div className="grid grid-cols-2 gap-3 text-[13.5px]">
-									<div>
-										<p className="text-ink-3">First try</p>
-										<p className="q-num mt-0.5 text-[18px] font-semibold text-foreground">
-											{mastery.firstTryRight} / {mastery.total}
-										</p>
-									</div>
-									<div>
-										<p className="text-ink-3">End of lesson</p>
-										<p className="q-num mt-0.5 text-[18px] font-semibold text-teal-2">
-											{mastery.endRight} / {mastery.total}
-										</p>
-									</div>
+					{mode === "lesson" &&
+						(mastery.repaired.length > 0 || mastery.assistedCount > 0 || !!recorded?.summary.recallTomorrow) && (
+							<article className="q-card mt-6" data-testid="lesson-end-mastery">
+								<div className="q-card-head">
+									<span>
+										{sessionMinutes ? `What changed in ${sessionMinutes} min` : "What changed in this lesson"}
+									</span>
 								</div>
-								<ul className="mt-4 divide-y divide-[var(--q-line)]">
-									{mastery.repaired.slice(0, 3).map((repairedItem) => (
-										<li key={repairedItem.id} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
-											<button
-												type="button"
-												onClick={() => void speak(repairedItem.sentence).catch(() => {})}
-												aria-label={`Play ${repairedItem.sentence}`}
-												className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-well text-ink-2 hover:text-foreground"
-											>
-												<Volume2Icon className="size-4" strokeWidth={1.7} />
-											</button>
-											<div className="min-w-0 flex-1">
-												<p className="text-[14.5px] leading-snug text-ink-2" lang={lessonLanguage()}>
-													{repairedItem.before}
-													<b className="font-semibold text-foreground underline decoration-teal decoration-2 underline-offset-4">
-														{repairedItem.answer}
-													</b>
-													{repairedItem.after}
-												</p>
-												<p className="mt-0.5 text-[12.5px] text-ink-3" data-no-word-lookup="true">
-													{repairedItem.translation}
-												</p>
-											</div>
-											<span className="q-pill shrink-0">Repaired</span>
-										</li>
-									))}
-								</ul>
-							</div>
-						</article>
-					)}
+								<div className="px-[18px] py-4 text-[14px]">
+									<p>
+										Correct on the first try · {mastery.firstTryRight} of {mastery.total}
+									</p>
+									<p>Recalled later without help · {mastery.endRight - mastery.firstTryRight}</p>
+									<p>Completed with help · {mastery.assistedCount}</p>
+									{mastery.total > mastery.endRight + mastery.assistedCount && (
+										<p>Still practicing · {mastery.total - mastery.endRight - mastery.assistedCount}</p>
+									)}
+									{recorded?.summary.recallTomorrow ? (
+										<p className="mt-3 font-semibold">
+											Tomorrow’s first task · Try{" "}
+											{recorded.summary.recallTomorrow === 1
+												? "one sentence"
+												: recorded.summary.recallTomorrow + " sentences"}{" "}
+											again without hints.
+										</p>
+									) : null}
+									<ul className="mt-4 divide-y divide-[var(--q-line)]">
+										{mastery.repaired.slice(0, 3).map((repairedItem) => (
+											<li key={repairedItem.id} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
+												<button
+													type="button"
+													onClick={() => void speak(repairedItem.sentence).catch(() => {})}
+													aria-label={`Play ${repairedItem.sentence}`}
+													className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-well text-ink-2 hover:text-foreground"
+												>
+													<Volume2Icon className="size-4" strokeWidth={1.7} />
+												</button>
+												<div className="min-w-0 flex-1">
+													<p className="text-[14.5px] leading-snug text-ink-2" lang={lessonLanguage()}>
+														{repairedItem.before}
+														<b className="font-semibold text-foreground underline decoration-teal decoration-2 underline-offset-4">
+															{repairedItem.answer}
+														</b>
+														{repairedItem.after}
+													</p>
+													<p className="mt-0.5 text-[12.5px] text-ink-3" data-no-word-lookup="true">
+														{repairedItem.translation}
+													</p>
+												</div>
+												<span className="q-pill shrink-0">Repaired</span>
+											</li>
+										))}
+									</ul>
+								</div>
+							</article>
+						)}
 					{flowNudge && !nudgeDismissed && (
 						<div className="q-well mt-4" data-testid="lesson-end-flow-nudge">
 							<h4 className="text-[14px] font-semibold text-foreground">

@@ -4,6 +4,7 @@ import type { VideoRecord } from "./watch.ts";
 export type TargetLadderKind = "watch" | "speak";
 
 export type TargetLadderActionKind =
+	| "watch-sample"
 	| "inline-recall"
 	| "watch-prep"
 	| "watch-sections"
@@ -24,6 +25,8 @@ export interface TargetLadderWarmupWord {
 
 export interface TargetLadderCompletion {
 	at: string;
+	skipped?: boolean;
+	sampleKey?: string;
 	day: string;
 	note?: string;
 	missedWords?: string[];
@@ -47,7 +50,7 @@ export interface TargetLadderRungView {
 	title: string;
 	subtitle: string;
 	minutes: number;
-	status: "done" | "active" | "upcoming";
+	status: "done" | "skipped" | "active" | "upcoming";
 	completedNote?: string;
 	actionLabel: string;
 	actionKind: TargetLadderActionKind;
@@ -74,6 +77,24 @@ export interface TargetLadderView {
 	rungs: TargetLadderRungView[];
 }
 
+export function listeningSample(video: Pick<VideoRecord, "segments">) {
+	const segments = video.segments.slice(0, 3);
+	return { segments, key: JSON.stringify(segments.map((s) => [s.start, s.end, s.sk])) };
+}
+export function sampleScore(video: Pick<VideoRecord, "segments">, sample: unknown) {
+	const { segments, key } = listeningSample(video);
+	if (!sample || typeof sample !== "object" || !("key" in sample) || sample.key !== key || !("answers" in sample))
+		return null;
+	const answers = sample.answers;
+	if (
+		!segments.length ||
+		!Array.isArray(answers) ||
+		answers.length !== segments.length ||
+		!answers.every((a) => typeof a === "boolean")
+	)
+		return null;
+	return { sampleKey: key, comprehension: { right: answers.filter(Boolean).length, total: answers.length } };
+}
 export const LADDER_COVERAGE_FLOOR = LISTEN_FLOOR;
 const SPEAK_SCENE_MINUTES = 6;
 
@@ -143,7 +164,8 @@ function statusOf(
 	day: number,
 	record: TargetLadderRecord | undefined,
 	activeDay: number,
-): "done" | "active" | "upcoming" {
+): "done" | "skipped" | "active" | "upcoming" {
+	if (record?.completedDays[day]?.skipped) return "skipped";
 	if (record?.completedDays[day]) return "done";
 	return day === activeDay ? "active" : "upcoming";
 }
@@ -175,7 +197,7 @@ export function buildWatchLadderView(input: {
 		.map((lemma) => defaultDayOneWords.find((word) => word.lemma === lemma))
 		.filter((word): word is TargetLadderWarmupWord => !!word);
 	const warmupWords = input.warmupWords ?? (activeDay === 1 ? defaultDayOneWords : missWords);
-	const hasWarmup = warmupWords.length > 0;
+
 	const definitions: Array<{
 		day: number;
 		title: string;
@@ -185,12 +207,10 @@ export function buildWatchLadderView(input: {
 	}> = [
 		{
 			day: 1,
-			title: "Meet key words in context",
-			subtitle: hasWarmup
-				? `Recall ${warmupWords.length} high-frequency words from this video before listening.`
-				: "Preview the words you have not studied yet.",
-			actionLabel: hasWarmup ? "Check key words" : "Open Get ready",
-			actionKind: hasWarmup ? "inline-recall" : "watch-prep",
+			title: "Listen before practice",
+			subtitle: "Listen to up to three short clips. Mark each one you understand on the first listen.",
+			actionLabel: "Listen to clips",
+			actionKind: "watch-sample",
 		},
 		{
 			day: 2,
@@ -221,8 +241,10 @@ export function buildWatchLadderView(input: {
 		},
 		{
 			day: 5,
-			title: "Watch straight through & measure the jump",
-			subtitle: "Run straight through from start to finish and compare comprehension against Day 1.",
+			title: "Watch straight through",
+			subtitle: record?.completedDays[1]?.sampleKey
+				? "Check the same clips again, then watch the whole video."
+				: "Watch the whole video without stopping.",
 			actionLabel: "Straight through",
 			actionKind: "watch-flow",
 		},
@@ -254,8 +276,12 @@ export function buildWatchLadderView(input: {
 		todayMinutes: rungsMinutes[activeDay - 1]!,
 		goalMinutes: input.goalMinutes,
 		warmupWords,
-		...(record?.completedDays[1]?.comprehension ? { dayOneComprehension: record.completedDays[1]!.comprehension } : {}),
-		...(record?.completedDays[5]?.comprehension
+		...(record?.completedDays[1]?.sampleKey && record.completedDays[1].comprehension
+			? { dayOneComprehension: record.completedDays[1]!.comprehension }
+			: {}),
+		...(record?.completedDays[5]?.sampleKey &&
+		record.completedDays[1]?.sampleKey === record.completedDays[5].sampleKey &&
+		record.completedDays[5]?.comprehension
 			? { dayFiveComprehension: record.completedDays[5]!.comprehension }
 			: {}),
 		rungs,

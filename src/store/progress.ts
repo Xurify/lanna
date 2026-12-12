@@ -18,6 +18,9 @@ import { readJsonCached, writeJsonAtomicCached } from "./file-cache.ts";
 import { readLearnerFieldsSnapshot, writeLearnerFields } from "./learner.ts";
 
 export interface DayRecord {
+	recall?: import("../core/target-ladder.ts").TargetLadderWarmupWord[];
+	recallDone?: boolean;
+	lessonAccuracy?: number;
 	xp: number;
 	lessons: number;
 	reps: number;

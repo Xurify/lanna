@@ -1,4 +1,5 @@
 "use client";
+import { saveSpeakPractice } from "@/components/speak/ladder-progress";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -42,6 +43,7 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 			setMiss(null);
 			if (turnIndex + 1 >= total) {
 				setDone(true);
+				void saveSpeakPractice("/speak/tutor?scene=" + script.scene + "&mode=script");
 			} else {
 				const next = script.turns[turnIndex + 1]!;
 				setSaid((prev) => [...prev, { role: "tutor", sk: tutorLineText(next.tutor) }]);

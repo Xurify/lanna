@@ -110,6 +110,7 @@ export function GapDrill({
 		setSaving(true);
 		try {
 			setOutcome(await onSave(answered, time.finish()));
+			window.dispatchEvent(new Event("ladder-progress"));
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 		} finally {

@@ -1,4 +1,5 @@
 "use client";
+import { saveSpeakPractice } from "@/components/speak/ladder-progress";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -234,6 +235,7 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 			};
 			if (!response.ok) throw new Error(data.message ?? `HTTP ${response.status}`);
 			const usedWords = data.usedWords ?? [];
+			if (seconds > 0) void saveSpeakPractice("/speak/self-talk");
 			const snapshot: PassSnapshot = {
 				wpm: data.wpm ?? 0,
 				talkingShare: flow.talkingShare,

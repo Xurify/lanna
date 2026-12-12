@@ -42,6 +42,7 @@ export const POST = apiRoute(async function POST(req: Request) {
 		videoId?: unknown;
 		mode?: unknown;
 		stats?: unknown;
+		sample?: unknown;
 		answers?: unknown;
 		tapped?: unknown;
 		ms?: unknown;
@@ -159,6 +160,7 @@ export const POST = apiRoute(async function POST(req: Request) {
 						videoId,
 						mode,
 						stats,
+						sample: body.sample,
 						answers,
 						tapped,
 						ms: typeof body.ms === "number" ? body.ms : undefined,
