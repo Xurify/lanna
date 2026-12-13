@@ -2,6 +2,7 @@
 
 // ElevenLabs, Deepgram and Azure pronunciation scoring accept 16 kHz mono PCM WAV.
 
+import { createAudioContext } from "@/components/audio-unlock";
 import type { PronScore } from "@/src/core";
 
 interface Recording {
@@ -52,7 +53,7 @@ export class Recorder {
 	}
 
 	async start(opts: RecorderOptions = {}): Promise<void> {
-		if (this.node) return;
+		if (this.node || this.ctx) return;
 		this.opts = opts;
 		this.frames = [];
 		this.spokeAt = null;
@@ -60,15 +61,31 @@ export class Recorder {
 		this.done = new Promise<Recording>((res) => {
 			this.resolve = res;
 		});
-		this.stream = await navigator.mediaDevices.getUserMedia({
-			audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-		});
+		// WebKit only unlocks an AudioContext created and resumed inside the tap, before any await.
+		const ctx = createAudioContext(RATE);
+		if (!ctx) {
+			this.teardown();
+			throw new Error("Audio capture is not supported in this browser.");
+		}
+		this.ctx = ctx;
+		if (ctx.state === "suspended") void ctx.resume().catch(() => {});
 		try {
-			const ctx = new AudioContext({ sampleRate: RATE });
-			this.ctx = ctx;
+			const stream = await navigator.mediaDevices.getUserMedia({
+				audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+			});
+			if (this.stopped) {
+				stream.getTracks().forEach((t) => t.stop());
+				this.teardown();
+				return;
+			}
+			this.stream = stream;
 			await ctx.audioWorklet.addModule("/worklets/pcm-capture.js");
+			if (this.stopped) {
+				this.teardown();
+				return;
+			}
 			if (ctx.state === "suspended") await ctx.resume();
-			const source = ctx.createMediaStreamSource(this.stream);
+			const source = ctx.createMediaStreamSource(stream);
 			this.source = source;
 			const node = new AudioWorkletNode(ctx, "pcm-capture");
 			this.node = node;
@@ -109,7 +126,7 @@ export class Recorder {
 	}
 
 	cancel(): void {
-		if (!this.node) return;
+		if (!this.node && !this.ctx && !this.done) return;
 		this.stopped = true;
 		this.done = null;
 		this.resolve = null;

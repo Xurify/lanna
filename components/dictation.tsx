@@ -7,6 +7,7 @@ import { useSettingsDialog } from "@/components/settings/settings-context";
 import { CapLabel } from "@/components/ui/cap-label";
 import { Hint } from "@/components/ui/hint";
 import { setDictationActive } from "@/components/dictation-active";
+import { createAudioContext } from "@/components/audio-unlock";
 import { useActiveLanguage } from "@/components/speech";
 import { reportVoiceUsage } from "@/components/voice-usage-report";
 
@@ -19,16 +20,16 @@ const DG_URL =
 	"wss://api.deepgram.com/v1/listen" +
 	"?model=nova-3" +
 	"&encoding=linear16" +
-	"&sample_rate=16000" +
 	"&channels=1" +
 	"&smart_format=true" +
 	"&punctuate=true" +
 	"&endpointing=300";
 
-const DG_BYTES_PER_SECOND = 16_000 * 2;
+const DG_RATE = 16_000;
 
-export function deepgramUrl(languageCode: string): string {
-	return `${DG_URL}&language=${encodeURIComponent(languageCode)}`;
+// WebKit may refuse the 16 kHz request, so the socket is told the rate the context really runs at.
+export function deepgramUrl(languageCode: string, sampleRate = DG_RATE): string {
+	return `${DG_URL}&sample_rate=${Math.round(sampleRate)}&language=${encodeURIComponent(languageCode)}`;
 }
 
 const METER_FLOOR_DB = -50;
@@ -86,7 +87,11 @@ let sharedCtx: AudioContext | null = null;
 let workletModule: Promise<void> | null = null;
 
 function ensureAudioGraph(): { ctx: AudioContext; module: Promise<void> } {
-	if (!sharedCtx) sharedCtx = new AudioContext({ sampleRate: 16000 });
+	if (!sharedCtx) {
+		const created = createAudioContext(DG_RATE);
+		if (!created) throw new Error("Microphone capture is not supported in this browser");
+		sharedCtx = created;
+	}
 	if (!workletModule) {
 		workletModule = sharedCtx.audioWorklet.addModule("/worklets/pcm-capture.js").catch((e: unknown) => {
 			workletModule = null;
@@ -177,7 +182,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 				service: "deepgram",
 				feature: "dictation",
 				model: "nova-3",
-				seconds: sentBytesRef.current / DG_BYTES_PER_SECOND,
+				seconds: sentBytesRef.current / ((sharedCtx?.sampleRate ?? DG_RATE) * 2),
 				streaming: true,
 				topic: bufferRef.current.join(" "),
 			});
@@ -211,7 +216,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 	const openSocket = useCallback(
 		(gen: number, token: string) => {
 			// Deepgram authenticates JWTs through the "bearer" WebSocket subprotocol; "token" is for raw API keys only.
-			const ws = new WebSocket(deepgramUrl(langCodeRef.current), ["bearer", token]);
+			const ws = new WebSocket(deepgramUrl(langCodeRef.current, sharedCtx?.sampleRate ?? DG_RATE), ["bearer", token]);
 			wsRef.current = ws;
 
 			ws.addEventListener("open", () => {
@@ -273,6 +278,16 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 		pendingRef.current = [];
 		const gen = ++genRef.current;
 
+		// WebKit unlocks the context only when it is created and resumed inside the tap, before any await.
+		let audioGraph: { ctx: AudioContext; module: Promise<void> };
+		try {
+			audioGraph = ensureAudioGraph();
+			if (audioGraph.ctx.state === "suspended") void audioGraph.ctx.resume().catch(() => {});
+		} catch (error) {
+			setError(error instanceof Error ? error.message : "Microphone unavailable");
+			cleanup();
+			return;
+		}
 		// 127.0.0.1 is a secure context, so getUserMedia works without TLS.
 		// macOS asks for microphone permission (TCC) on first use.
 		const tokenPromise = warmTokens.mint();
@@ -289,7 +304,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 			}
 			streamRef.current = stream;
 
-			const { ctx, module } = ensureAudioGraph();
+			const { ctx, module } = audioGraph;
 			await module;
 			if (ctx.state === "suspended") await ctx.resume();
 			if (gen !== genRef.current) return;

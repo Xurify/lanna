@@ -1,7 +1,8 @@
 "use client";
 
+import { createAudioContext, primeAudioElement } from "@/components/audio-unlock";
 import { encodeWav, transcribeClip } from "@/components/speak/recorder";
-import { openTransport, type Transport } from "@/components/speak/live-transports";
+import { openTransport, PHONIC_OUTPUT_RATE, type PreparedPlayback, type Transport } from "@/components/speak/live-transports";
 import { reportVoiceUsage } from "@/components/voice-usage-report";
 import { emptyRealtimeTokens } from "@/src/core";
 import { pcmChunks, type LiveCallInput, type LiveStart, type LiveToolEvent, type LiveTurn } from "@/src/core";
@@ -31,6 +32,7 @@ export class LiveCall {
 	private cb: LiveCallbacks;
 	private transport: Transport | null = null;
 	private mic: AudioContext | null = null;
+	private micRate = RATE;
 	private node: AudioWorkletNode | null = null;
 	private stream: MediaStream | null = null;
 	private carry: Int16Array | null = null;
@@ -69,36 +71,79 @@ export class LiveCall {
 		this.cb.onPhase("connecting");
 		this.t0 = Date.now();
 		this.startedAt = new Date().toISOString();
-		await this.openMic();
-		this.transport = openTransport(this.start, this.stream!, {
-			onLearnerStart: () => {
-				this.stopPlayback();
-				this.closeTutor();
-				this.openLearnerTurn();
-			},
-			onLearnerEnd: () => this.closeLearner(),
-			onLearnerText: (text) => this.attachLearnerText(text),
-			onTutorStart: () => this.openTutorTurn(),
-			onTutorText: (text) => this.appendTutor(text),
-			onTutorEnd: () => this.closeTutor(),
-			onTool: (name, params) => this.applyTool(name, params),
-			onNotice: (text) => this.cb.onNotice(text),
-			onClosed: () => {
-				if (this.finished) return;
-				void this.finish(this.turns.length > 0 ? "The call dropped." : "The call disconnected before starting.");
-			},
-			onConversation: (id) => {
-				this.conversationId = id;
-			},
-		});
-		await this.transport.start();
-		this.connectedAt = Date.now();
-		this.cb.onPhase("live");
+		// WebKit unlocks audio only for contexts and elements created inside the tap, before any await.
+		const micContext = createAudioContext(RATE);
+		if (!micContext) throw new Error("Audio capture is not supported in this browser.");
+		this.mic = micContext;
+		this.micRate = micContext.sampleRate || RATE;
+		if (micContext.state === "suspended") void micContext.resume().catch(() => {});
+		const prepared = this.preparePlayback();
+		try {
+			await this.openMic(micContext);
+			if (this.finished) {
+				this.releasePreparedPlayback(prepared);
+				return;
+			}
+			this.transport = openTransport(
+				this.start,
+				this.stream!,
+				{
+					onLearnerStart: () => {
+						this.stopPlayback();
+						this.closeTutor();
+						this.openLearnerTurn();
+					},
+					onLearnerEnd: () => this.closeLearner(),
+					onLearnerText: (text) => this.attachLearnerText(text),
+					onTutorStart: () => this.openTutorTurn(),
+					onTutorText: (text) => this.appendTutor(text),
+					onTutorEnd: () => this.closeTutor(),
+					onTool: (name, params) => this.applyTool(name, params),
+					onNotice: (text) => this.cb.onNotice(text),
+					onClosed: () => {
+						if (this.finished) return;
+						void this.finish(this.turns.length > 0 ? "The call dropped." : "The call disconnected before starting.");
+					},
+					onConversation: (id) => {
+						this.conversationId = id;
+					},
+				},
+				prepared,
+			);
+			await this.transport.start();
+			if (this.finished) return;
+			this.connectedAt = Date.now();
+			this.cb.onPhase("live");
+		} catch (error) {
+			if (!this.transport) this.releasePreparedPlayback(prepared);
+			throw error;
+		}
 	}
 
-	private async openMic(): Promise<void> {
+	private preparePlayback(): PreparedPlayback {
+		if (this.start.provider === "openai") {
+			if (typeof Audio === "undefined") return {};
+			const audio = new Audio();
+			primeAudioElement(audio);
+			return { audio };
+		}
+		const outputContext = createAudioContext(PHONIC_OUTPUT_RATE);
+		if (outputContext?.state === "suspended") void outputContext.resume().catch(() => {});
+		return outputContext ? { outputContext } : {};
+	}
+
+	private releasePreparedPlayback(prepared: PreparedPlayback): void {
+		if (prepared.outputContext) void prepared.outputContext.close().catch(() => undefined);
+		if (prepared.audio) {
+			prepared.audio.pause();
+			prepared.audio.removeAttribute("src");
+		}
+	}
+
+	private async openMic(context: AudioContext): Promise<void> {
+		let stream: MediaStream;
 		try {
-			this.stream = await navigator.mediaDevices.getUserMedia({
+			stream = await navigator.mediaDevices.getUserMedia({
 				audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
 			});
 		} catch (failure) {
@@ -115,11 +160,16 @@ export class LiveCall {
 			}
 			throw new Error("Could not open the microphone. Check your browser permissions and try again.");
 		}
-		const ctx = new AudioContext({ sampleRate: RATE });
-		this.mic = ctx;
+		if (this.finished) {
+			stream.getTracks().forEach((t) => t.stop());
+			return;
+		}
+		this.stream = stream;
+		const ctx = context;
 		await ctx.audioWorklet.addModule("/worklets/pcm-capture.js");
+		if (this.finished) return;
 		if (ctx.state === "suspended") await ctx.resume();
-		const source = ctx.createMediaStreamSource(this.stream);
+		const source = ctx.createMediaStreamSource(stream);
 		const node = new AudioWorkletNode(ctx, "pcm-capture");
 		this.node = node;
 		node.port.onmessage = (e: MessageEvent) => {
@@ -323,7 +373,7 @@ export class LiveCall {
 		let failed = false;
 		for (const turn of spoken) {
 			try {
-				const wav = encodeWav(turn.clip);
+				const wav = encodeWav(turn.clip, this.micRate);
 				const text = await transcribeClip(wav);
 				if (text) {
 					turn.text = text;

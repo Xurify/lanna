@@ -23,6 +23,7 @@ import { LanguageGoneNotice } from "@/components/language-gone-notice";
 import { InstantNavigation } from "@/components/instant-navigation";
 import { ReminderScheduler } from "@/components/notifications/reminder-scheduler";
 import { AlarmRuntime } from "@/components/alarm/alarm-runtime";
+import { AudioUnlock } from "@/components/audio-unlock-mount";
 
 // next/font accepts only literal option values, so an option cannot switch between dev and production.
 // The Next dev server does not preload fonts.
@@ -138,6 +139,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					<ReminderScheduler />
 				</ServerEventsProvider>
 				<ThemeSync />
+				<AudioUnlock />
 				<InstantNavigation />
 				<KeyboardFocusMode />
 				<OriginStamp />

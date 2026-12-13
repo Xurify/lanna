@@ -1,5 +1,7 @@
 "use client";
 
+import { createAudioContext } from "@/components/audio-unlock";
+
 const KEY = "lanna-sound";
 const VOLUME_KEY = "lanna-volume";
 const listeners = new Set<() => void>();
@@ -46,20 +48,20 @@ export function setVolume(v: number): void {
 
 export function warmSound(): void {
 	if (typeof window === "undefined" || ctx || !soundOn() || !navigator.userActivation?.hasBeenActive) return;
-	try {
-		ctx = new AudioContext();
-	} catch {}
+	ctx = createAudioContext();
+}
+
+export function unlockSound(): void {
+	if (typeof window === "undefined" || !soundOn()) return;
+	ctx ??= createAudioContext();
+	if (ctx?.state === "suspended") void ctx.resume().catch(() => {});
 }
 
 function audio(): AudioContext | null {
 	if (typeof window === "undefined" || !soundOn()) return null;
-	try {
-		ctx ??= new AudioContext();
-		if (ctx.state === "suspended") void ctx.resume();
-		return ctx;
-	} catch {
-		return null;
-	}
+	ctx ??= createAudioContext();
+	if (ctx?.state === "suspended") void ctx.resume().catch(() => {});
+	return ctx;
 }
 
 function tone(freq: number, start: number, dur: number, type: OscillatorType = "sine", gain = 0.08) {

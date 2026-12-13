@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import { CapLabel } from "@/components/ui/cap-label";
 import { IconSwap } from "@/components/ui/icon-swap";
 import { sharedJson } from "@/lib/shared-fetch";
-import { soundOn, subscribeSound, volume } from "@/components/lesson/sound";
+import { markAudioInline, SILENT_WAV_DATA_URI } from "@/components/audio-unlock";
+import { soundOn, subscribeSound, unlockSound, volume } from "@/components/lesson/sound";
 import { registerSpeechStopper, stopSpeaking } from "@/components/speech-control";
 import { LANGUAGES, isLanguageId, voiceLanguage, type LanguageInfo } from "@/src/core";
 
@@ -136,6 +137,38 @@ subscribeSound(() => {
 	if (playing) playing.audio.volume = Math.min(1, volume() * playing.gain);
 	if (!soundOn()) clearSpeechNotice();
 });
+
+// WebKit unlocks each HTMLAudioElement separately, and only inside a touch, click or keydown.
+// One element is unlocked from a gesture and reused when iOS refuses to play a clip on another.
+let unlockedAudio: HTMLAudioElement | null = null;
+let audioUnlocked = false;
+
+export function unlockSpeechAudio(): void {
+	unlockSound();
+	if (audioUnlocked || typeof Audio === "undefined") return;
+	unlockedAudio ??= new Audio();
+	const element = unlockedAudio;
+	markAudioInline(element);
+	if (playing?.audio === element) return;
+	element.src = SILENT_WAV_DATA_URI;
+	const attempt = element.play();
+	if (attempt && typeof attempt.then === "function") {
+		void attempt
+			.then(() => {
+				audioUnlocked = true;
+				if (element.src === SILENT_WAV_DATA_URI) element.pause();
+			})
+			.catch(() => {});
+	} else {
+		audioUnlocked = true;
+	}
+}
+
+export function resetSpeechAudioForTests(): void {
+	stopSpeaking();
+	unlockedAudio = null;
+	audioUnlocked = false;
+}
 
 let stopCurrent: (() => void) | null = null;
 let generation = 0;
@@ -562,10 +595,14 @@ function playClipEntry(entry: CachedClip, text: string, rate: number): Promise<v
 	if (entry.tier) setTtsTier(entry.tier);
 	const preloaded = takeWarmPreload(entry.url);
 	const objectUrl = preloaded ? preloaded.objectUrl : URL.createObjectURL(entry.blob);
-	const audio = preloaded ? preloaded.audio : new Audio(objectUrl);
-	audio.preload = "auto";
-	audio.volume = Math.min(1, volume() * entry.gain);
-	audio.playbackRate = rate;
+	let audio = preloaded ? preloaded.audio : new Audio(objectUrl);
+	const prepare = (element: HTMLAudioElement) => {
+		markAudioInline(element);
+		element.preload = "auto";
+		element.volume = Math.min(1, volume() * entry.gain);
+		element.playbackRate = rate;
+	};
+	prepare(audio);
 	if (!entry.gainMeasured) void ensureGain(entry);
 
 	return new Promise<void>((resolve) => {
@@ -584,17 +621,36 @@ function playClipEntry(entry: CachedClip, text: string, rate: number): Promise<v
 			stopped = true;
 			finish();
 		};
-		stopCurrent = stop;
-		playing = { audio, gain: entry.gain, url: entry.url };
-		setVoicing(text);
-		audio.onended = finish;
-		audio.onerror = (error) => {
-			if (!stopped) console.warn("[Speech] audio element error:", error);
-			finish();
+		const attach = (element: HTMLAudioElement) => {
+			playing = { audio: element, gain: entry.gain, url: entry.url };
+			element.onended = finish;
+			element.onerror = (error) => {
+				if (!stopped) console.warn("[Speech] audio element error:", error);
+				finish();
+			};
 		};
-		audio.play().catch((error) => {
+		const fail = (error: unknown) => {
 			if (!stopped) console.warn("[Speech] audio play rejected:", error);
 			finish();
+		};
+		stopCurrent = stop;
+		setVoicing(text);
+		attach(audio);
+		audio.play().catch((error: unknown) => {
+			if (settled) return;
+			const fallback = unlockedAudio;
+			const blocked = error instanceof DOMException && error.name === "NotAllowedError";
+			if (!blocked || !fallback || fallback === audio) return fail(error);
+			// iOS refused an element created outside a gesture: replay on the one unlocked from a tap.
+			audio.onended = null;
+			audio.onerror = null;
+			audio.removeAttribute("src");
+			audio.load();
+			audio = fallback;
+			prepare(audio);
+			audio.src = objectUrl;
+			attach(audio);
+			audio.play().catch(fail);
 		});
 	});
 }
