@@ -10,7 +10,8 @@ import { useState, useSyncExternalStore } from "react";
 import { LoaderCircleIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { sharedJson } from "@/lib/shared-fetch";
-import { soundOn, subscribeSound, volume } from "@/components/lesson/sound";
+import { markAudioInline, SILENT_WAV_DATA_URI } from "@/components/audio-unlock";
+import { soundOn, subscribeSound, unlockSound, volume } from "@/components/lesson/sound";
 import { LANGUAGES, isLanguageId, voiceLanguage, type LanguageInfo } from "@/src/core";
 
 // ─── The active language (fetched once per page load) ──────────────────────────
@@ -113,9 +114,43 @@ export function SpeedToggle({ className }: { className?: string }) {
 
 /** The clip now playing and its loudness factor, so a volume change is heard at once. */
 let playing: { audio: HTMLAudioElement; gain: number } | null = null;
+let unlockedAudio: HTMLAudioElement | null = null;
+let audioUnlocked = false;
 subscribeSound(() => {
 	if (playing) playing.audio.volume = Math.min(1, volume() * playing.gain);
 });
+
+// WebKit unlocks HTMLAudioElement per instance inside a user gesture (touchstart/click/keydown);
+// reusing that single element lets async TTS fetches and next-card autoplay play on iOS Safari.
+export function unlockSpeechAudio(): void {
+	unlockSound();
+	if (audioUnlocked || typeof Audio === "undefined") return;
+	if (!unlockedAudio) unlockedAudio = new Audio();
+	const element = unlockedAudio;
+	markAudioInline(element);
+	if (playing?.audio === element) {
+		audioUnlocked = true;
+		return;
+	}
+	element.src = SILENT_WAV_DATA_URI;
+	const attempt = element.play();
+	if (attempt && typeof attempt.then === "function") {
+		void attempt
+			.then(() => {
+				audioUnlocked = true;
+				if (element.src === SILENT_WAV_DATA_URI) element.pause();
+			})
+			.catch(() => {});
+	} else {
+		audioUnlocked = true;
+	}
+}
+
+export function resetSpeechAudioForTests(): void {
+	stopSpeaking();
+	unlockedAudio = null;
+	audioUnlocked = false;
+}
 
 /** The sound now playing, with a way to stop it that also settles the promise
  *  its caller awaits. */
@@ -263,6 +298,9 @@ function ttsUrl(code: string, text: string, options: SpeakOptions = {}): string 
 export async function speak(text: string, lang?: LanguageInfo, opts: SpeakOptions = {}): Promise<void> {
 	stopSpeaking();
 	if (!soundOn()) return;
+	if (typeof document !== "undefined" && !audioUnlocked && !unlockedAudio) {
+		unlockSpeechAudio();
+	}
 	const mine = generation;
 	const language = lang ?? (await activeLanguage());
 	const rate = opts.slow ? slowRate(currentSpeed()) : currentSpeed();
@@ -280,12 +318,23 @@ export async function speak(text: string, lang?: LanguageInfo, opts: SpeakOption
 	const gain = await clipGain(url, blob);
 	if (mine !== generation || !soundOn()) return;
 	const src = URL.createObjectURL(blob);
-	const audio = new Audio(src);
+	const audio = unlockedAudio ?? new Audio(src);
+	if (audio === unlockedAudio) {
+		audio.onended = null;
+		audio.onerror = null;
+		audio.src = src;
+	}
+	markAudioInline(audio);
 	audio.preload = "auto";
 	audio.volume = Math.min(1, volume() * gain);
 	audio.playbackRate = rate;
 	await new Promise<void>((resolve) => {
+		let settled = false;
 		const finish = () => {
+			if (settled) return;
+			settled = true;
+			audio.onended = null;
+			audio.onerror = null;
 			if (stopCurrent === stop) stopCurrent = null;
 			if (playing?.audio === audio) playing = null;
 			setVoicing(null);
@@ -295,6 +344,7 @@ export async function speak(text: string, lang?: LanguageInfo, opts: SpeakOption
 		let stopped = false;
 		const stop = () => {
 			stopped = true;
+			audio.onended = null;
 			audio.onerror = null;
 			audio.pause();
 			// Chromium logs ERR_FILE_NOT_FOUND for a blob URL revoked while the element is still fetching it; dropping the source first aborts that fetch.

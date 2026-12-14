@@ -72,7 +72,7 @@ export function PairForm({ next }: { next: string }) {
 							onChange={(event) => setName(event.target.value)}
 							placeholder="iPhone"
 							maxLength={40}
-							className="h-11 text-base focus-visible:ring-1"
+							className="h-11 text-[16px] md:text-[16px] focus-visible:ring-1"
 							data-testid="pair-name"
 						/>
 					</label>

@@ -6,6 +6,7 @@ import { useSettingsDialog } from "@/components/settings/settings-context";
 import { CapLabel } from "@/components/ui/cap-label";
 import { Hint } from "@/components/ui/hint";
 import { setDictationActive } from "@/components/dictation-active";
+import { createAudioContext } from "@/components/audio-unlock";
 import { useActiveLanguage } from "@/components/speech";
 
 /**
@@ -93,14 +94,13 @@ const DG_URL =
 	"wss://api.deepgram.com/v1/listen" +
 	"?model=nova-3" +
 	"&encoding=linear16" +
-	"&sample_rate=16000" +
 	"&channels=1" +
 	"&smart_format=true" +
 	"&punctuate=true" +
 	"&endpointing=300";
 
-export function deepgramUrl(languageCode: string): string {
-	return `${DG_URL}&language=${encodeURIComponent(languageCode)}`;
+export function deepgramUrl(languageCode: string, sampleRate = 16000): string {
+	return `${DG_URL}&sample_rate=${Math.round(sampleRate)}&language=${encodeURIComponent(languageCode)}`;
 }
 
 /** Meter tuning — the owner's tested values, see the file header. */
@@ -183,11 +183,15 @@ let sharedCtx: AudioContext | null = null;
 let workletModule: Promise<void> | null = null;
 
 function ensureAudioGraph(): { ctx: AudioContext; module: Promise<void> } {
-	if (!sharedCtx) sharedCtx = new AudioContext({ sampleRate: 16000 });
+	if (!sharedCtx) {
+		const created = createAudioContext(16000);
+		if (!created) throw new Error("Microphone capture is not supported in this browser");
+		sharedCtx = created;
+	}
 	if (!workletModule) {
-		workletModule = sharedCtx.audioWorklet.addModule("/worklets/pcm-capture.js").catch((e: unknown) => {
-			workletModule = null; // failed load: retry next run
-			throw e;
+		workletModule = sharedCtx.audioWorklet.addModule("/worklets/pcm-capture.js").catch((error: unknown) => {
+			workletModule = null;
+			throw error;
 		});
 	}
 	return { ctx: sharedCtx, module: workletModule };
@@ -358,7 +362,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 			// Minted JWTs authenticate via the "bearer" subprotocol — ["token",
 			// jwt] is rejected at the handshake (verified live; "token" is for
 			// raw API keys only, as in the owner's pi dictate extension).
-			const ws = new WebSocket(deepgramUrl(langCodeRef.current), ["bearer", token]);
+			const ws = new WebSocket(deepgramUrl(langCodeRef.current, sharedCtx?.sampleRate ?? 16000), ["bearer", token]);
 			wsRef.current = ws;
 
 			ws.addEventListener("open", () => {
@@ -426,14 +430,19 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 		pendingRef.current = []; // fresh run, fresh queue (mitigation A)
 		const gen = ++genRef.current;
 
-		// Mitigation D: the warm token (pre-minted at mount / after the last
-		// run) resolves ~instantly; a cold/keyless mint surfaces below. The
-		// mic is the long pole (macOS HAL + APM init) and gates everything —
-		// the token runs concurrently with it. 127.0.0.1 is a secure
-		// context, so getUserMedia works without TLS; macOS TCC prompts on
-		// first use.
+		// WebKit requires AudioContext creation and resume inside the synchronous tap gesture,
+		// before awaiting getUserMedia.
+		let audioGraph: { ctx: AudioContext; module: Promise<void> };
+		try {
+			audioGraph = ensureAudioGraph();
+			if (audioGraph.ctx.state === "suspended") void audioGraph.ctx.resume().catch(() => {});
+		} catch (error) {
+			setError(error instanceof Error ? error.message : "Microphone unavailable");
+			cleanup();
+			return;
+		}
 		const tokenPromise = warmTokens.mint();
-		tokenPromise.catch(() => {}); // surfaced below; no unhandled rejection
+		tokenPromise.catch(() => {});
 		const micPromise = navigator.mediaDevices.getUserMedia({
 			audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
 		});
@@ -446,9 +455,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 			}
 			streamRef.current = stream;
 
-			// Mitigation C: app-lifetime context + memoized worklet module —
-			// per-run costs (context creation, module fetch) are gone.
-			const { ctx, module } = ensureAudioGraph();
+			const { ctx, module } = audioGraph;
 			await module;
 			if (ctx.state === "suspended") await ctx.resume();
 			if (gen !== genRef.current) return;

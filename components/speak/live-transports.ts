@@ -1,5 +1,6 @@
 "use client";
 
+import { createAudioContext, markAudioInline } from "@/components/audio-unlock";
 import type { LiveStart } from "@/src/core";
 import { soundOn, subscribeSound, volume } from "@/components/lesson/sound";
 import { stopSpeaking } from "@/components/speech";
@@ -26,8 +27,20 @@ export interface Transport {
 	close(): void;
 }
 
-export function openTransport(start: LiveStart, mic: MediaStream, cb: TransportCallbacks): Transport {
-	return start.provider === "openai" ? new OpenAITransport(start, mic, cb) : new PhonicTransport(start, cb);
+export interface PreparedPlayback {
+	audio?: HTMLAudioElement;
+	outputContext?: AudioContext;
+}
+
+export function openTransport(
+	start: LiveStart,
+	mic: MediaStream,
+	cb: TransportCallbacks,
+	prepared: PreparedPlayback = {},
+): Transport {
+	return start.provider === "openai"
+		? new OpenAITransport(start, mic, cb, prepared.audio)
+		: new PhonicTransport(start, cb, prepared.outputContext);
 }
 
 function toInt16(raw: string): Int16Array {
@@ -71,7 +84,22 @@ class PhonicTransport implements Transport {
 	constructor(
 		private call: Extract<LiveStart, { provider: "phonic" }>,
 		private cb: TransportCallbacks,
-	) {}
+		preparedOutputContext?: AudioContext,
+	) {
+		if (preparedOutputContext) this.attachOutputContext(preparedOutputContext);
+	}
+
+	private attachOutputContext(context: AudioContext): void {
+		const gain = context.createGain();
+		const syncGain = () => {
+			gain.gain.value = soundOn() ? volume() : 0;
+		};
+		syncGain();
+		this.unsubscribeSound = subscribeSound(syncGain);
+		gain.connect(context.destination);
+		this.out = context;
+		this.gainNode = gain;
+	}
 
 	start(): Promise<void> {
 		stopSpeaking();
@@ -175,19 +203,12 @@ class PhonicTransport implements Transport {
 	private play(raw: string | undefined): void {
 		if (!raw) return;
 		if (!this.out) {
-			const context = new AudioContext();
-			const gain = context.createGain();
-			const syncGain = () => {
-				gain.gain.value = soundOn() ? volume() : 0;
-			};
-			syncGain();
-			this.unsubscribeSound = subscribeSound(syncGain);
-			gain.connect(context.destination);
-			this.out = context;
-			this.gainNode = gain;
+			const created = createAudioContext();
+			if (!created) return;
+			this.attachOutputContext(created);
 		}
-		const context = this.out;
-		if (context.state === "suspended") void context.resume();
+		const context = this.out!;
+		if (context.state === "suspended") void context.resume().catch(() => {});
 		const samples = toInt16(raw);
 		if (!samples.length) return;
 		const buffer = context.createBuffer(1, samples.length, 24_000);
@@ -255,13 +276,15 @@ class OpenAITransport implements Transport {
 		private call: Extract<LiveStart, { provider: "openai" }>,
 		private mic: MediaStream,
 		private cb: TransportCallbacks,
+		private preparedAudio?: HTMLAudioElement,
 	) {}
 
 	async start(): Promise<void> {
 		stopSpeaking();
 		const pc = new RTCPeerConnection();
 		this.pc = pc;
-		const audio = new Audio();
+		const audio = this.preparedAudio ?? new Audio();
+		markAudioInline(audio);
 		audio.autoplay = true;
 		this.audio = audio;
 		const syncSound = () => {

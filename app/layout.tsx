@@ -22,6 +22,7 @@ import { OutboxFlush } from "@/components/lesson/outbox-flush";
 import { LanguageGoneNotice } from "@/components/language-gone-notice";
 import { InstantNavigation } from "@/components/instant-navigation";
 import { ReminderScheduler } from "@/components/notifications/reminder-scheduler";
+import { AudioUnlock } from "@/components/audio-unlock-mount";
 
 // Quiet tool (2026-11-02): one family, Geist, for the chrome and the prose;
 // JetBrains Mono stays for code. latin-ext carries Slovak (ľ ĺ ŕ ť ď ô ä),
@@ -133,6 +134,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					</AppearanceProvider>
 				</ServerEventsProvider>
 				<ThemeSync />
+				<AudioUnlock />
 				<InstantNavigation />
 				<KeyboardFocusMode />
 				<OriginStamp />

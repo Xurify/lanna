@@ -33,7 +33,7 @@ RUN npm run build \
 	&& npx esbuild scripts/web-password.ts scripts/remote-code.ts --bundle --platform=node --format=esm --target=node22 --out-extension:.js=.mjs --outdir=/src/cli
 
 FROM ${NODE_IMAGE} AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends chromium ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends chromium ffmpeg ca-certificates \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& groupadd --gid 10001 lanna \
 	&& useradd --uid 10001 --gid 10001 --home-dir /home/lanna --create-home --shell /usr/sbin/nologin lanna \

@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { setSoundOn, setVolume, volume } from "../components/lesson/sound.ts";
-import { prefetchSpeech, setSpeed, slowRate, speak, stopSpeaking } from "../components/speech.tsx";
+import {
+	prefetchSpeech,
+	resetSpeechAudioForTests,
+	setSpeed,
+	slowRate,
+	speak,
+	stopSpeaking,
+	unlockSpeechAudio,
+} from "../components/speech.tsx";
 
 // The sound switch is one switch for every page: when it is off, nothing
 // plays, a clip still loading is dropped, and a clip already playing stops.
@@ -43,9 +51,11 @@ class FakeAudioElement implements FakeAudio {
 	playbackRate = 1;
 	volume = 1;
 	paused = false;
+	playsInline = false;
+	attributes = new Map<string, string>();
 	onended?: () => void;
 	onerror?: () => void;
-	constructor(src: string) {
+	constructor(src = "") {
 		this.src = src;
 		made.push(this);
 	}
@@ -56,8 +66,12 @@ class FakeAudioElement implements FakeAudio {
 	pause(): void {
 		this.paused = true;
 	}
+	setAttribute(name: string, value: string): void {
+		this.attributes.set(name, value);
+	}
 	removeAttribute(name: string): void {
 		if (name === "src") this.src = "";
+		this.attributes.delete(name);
 	}
 	load(): void {
 		loads.push(this.src);
@@ -82,6 +96,7 @@ async function waitFor(check: () => boolean): Promise<void> {
 }
 
 beforeEach(() => {
+	resetSpeechAudioForTests();
 	store.clear();
 	made.length = 0;
 	loads.length = 0;
@@ -199,4 +214,25 @@ test("prefetchSpeech forwards voice, gender, style, and prefer options", async (
 	assert.equal(params.get("text"), "Ahoj");
 	assert.equal(params.get("gender"), "male");
 	assert.equal(params.get("prefer"), "elevenlabs");
+});
+
+test("unlockSpeechAudio primes one inline Audio element and reuses it for subsequent speech", async () => {
+	setSoundOn(true);
+	unlockSpeechAudio();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.equal(made.length, 1);
+	assert.equal((made[0] as FakeAudioElement).playsInline, true);
+	assert.equal(made[0]!.paused, true);
+
+	const first = speak("Ahoj");
+	await waitFor(() => made[0]!.src === "blob:test" && !made[0]!.paused);
+	assert.equal(made.length, 1);
+	made[0]!.onended?.();
+	await first;
+
+	const second = speak("Dobrý deň");
+	await waitFor(() => made[0]!.src === "blob:test" && !made[0]!.paused);
+	assert.equal(made.length, 1);
+	stopSpeaking();
+	await second;
 });

@@ -33,7 +33,7 @@ const CONTENT_SECURITY_POLICY = [
 	`img-src 'self' data: blob: https://i.ytimg.com ${GOOGLE_AVATAR_HOSTS.map((host) => `https://${host}`).join(" ")}`,
 	"media-src 'self' blob: data:",
 	"font-src 'self' data:",
-	"connect-src 'self' wss://api.deepgram.com",
+	"connect-src 'self' wss://api.deepgram.com wss://api.phonic.ai https://api.openai.com",
 	"frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
 	"worker-src 'self' blob:",
 	"manifest-src 'self'",

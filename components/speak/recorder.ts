@@ -12,6 +12,7 @@
  * then to the scene with the line.
  */
 
+import { createAudioContext } from "@/components/audio-unlock";
 import type { PronScore } from "@/src/core";
 
 interface Recording {
@@ -73,38 +74,53 @@ export class Recorder {
 
 	/** Ask for the microphone and start. Throws when refused. */
 	async start(opts: RecorderOptions = {}): Promise<void> {
-		if (this.node) return;
+		if (this.node || this.ctx) return;
 		this.opts = opts;
 		this.frames = [];
 		this.spokeAt = null;
 		this.stopped = false;
-		this.done = new Promise<Recording>((res) => {
-			this.resolve = res;
+		this.done = new Promise<Recording>((resolve) => {
+			this.resolve = resolve;
 		});
-		this.stream = await navigator.mediaDevices.getUserMedia({
-			audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-		});
+		// WebKit requires AudioContext creation and resume inside the synchronous tap gesture,
+		// before awaiting getUserMedia.
+		const context = createAudioContext(RATE);
+		if (!context) {
+			this.teardown();
+			throw new Error("Audio capture is not supported in this browser.");
+		}
+		this.ctx = context;
+		if (context.state === "suspended") void context.resume().catch(() => {});
 		try {
-			// A context at the capture rate: the worklet's frames arrive as
-			// 16 kHz linear16, so nothing is resampled on the way in or out.
-			const ctx = new AudioContext({ sampleRate: RATE });
-			this.ctx = ctx;
-			await ctx.audioWorklet.addModule("/worklets/pcm-capture.js");
-			if (ctx.state === "suspended") await ctx.resume();
-			const source = ctx.createMediaStreamSource(this.stream);
+			const stream = await navigator.mediaDevices.getUserMedia({
+				audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+			});
+			if (this.stopped) {
+				stream.getTracks().forEach((track) => track.stop());
+				this.teardown();
+				return;
+			}
+			this.stream = stream;
+			await context.audioWorklet.addModule("/worklets/pcm-capture.js");
+			if (this.stopped) {
+				this.teardown();
+				return;
+			}
+			if (context.state === "suspended") await context.resume();
+			const source = context.createMediaStreamSource(stream);
 			this.source = source;
-			const node = new AudioWorkletNode(ctx, "pcm-capture");
+			const node = new AudioWorkletNode(context, "pcm-capture");
 			this.node = node;
-			node.port.onmessage = (e: MessageEvent) =>
-				this.onMessage(e.data as { type?: string; rms?: number; buffer?: ArrayBuffer });
+			node.port.onmessage = (event: MessageEvent) =>
+				this.onMessage(event.data as { type?: string; rms?: number; buffer?: ArrayBuffer });
 			source.connect(node);
 			// Pull the graph. The worklet writes no output, so this is silence.
-			node.connect(ctx.destination);
+			node.connect(context.destination);
 			this.startedAt = Date.now();
 			this.lastLoud = this.startedAt;
-		} catch (err) {
+		} catch (error) {
 			this.teardown();
-			throw err;
+			throw error;
 		}
 	}
 
@@ -135,7 +151,7 @@ export class Recorder {
 
 	/** Stop and throw the clip away. */
 	cancel(): void {
-		if (!this.node) return;
+		if (!this.node && !this.ctx && !this.done) return;
 		this.stopped = true;
 		this.done = null;
 		this.resolve = null;

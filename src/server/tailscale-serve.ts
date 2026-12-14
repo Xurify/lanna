@@ -125,17 +125,69 @@ async function runTailscale(args: string[]): Promise<CliResult> {
 	return { found: false };
 }
 
-export function serveUrl(text: string): string | null {
-	const match = text.match(/https:\/\/[^\s/]+\.ts\.net\/?/i);
+export type ServeEntry = {
+	url: string;
+	listenPort: number | null;
+	targetPort: number;
+};
+
+const SERVE_URL_PATTERN = /https:\/\/([^\s/:]+\.ts\.net)(?::(\d+))?(\/?)/i;
+const PROXY_PORT_PATTERN = /(?:127\.0\.0\.1|localhost|\[::1\]|0\.0\.0\.0):(\d+)(?!\d)/;
+
+export function parseServeEntries(text: string): ServeEntry[] {
+	const entries: ServeEntry[] = [];
+	let current: { url: string; listenPort: number | null } | null = null;
+	for (const line of text.split(/\r?\n/)) {
+		const urlMatch = line.match(SERVE_URL_PATTERN);
+		if (urlMatch) {
+			current = {
+				url: urlMatch[0],
+				listenPort: urlMatch[2] ? Number(urlMatch[2]) : null,
+			};
+			continue;
+		}
+		if (!current) continue;
+		const portMatch = line.match(PROXY_PORT_PATTERN);
+		if (portMatch) {
+			entries.push({
+				url: current.url,
+				listenPort: current.listenPort,
+				targetPort: Number(portMatch[1]),
+			});
+		}
+	}
+	return entries;
+}
+
+export function serveUrl(text: string, port?: number): string | null {
+	const entries = parseServeEntries(text);
+	if (port !== undefined) {
+		const exact = entries.find((entry) => entry.targetPort === port);
+		if (exact) return exact.url;
+	}
+	const defaultHttps = entries.find((entry) => entry.listenPort === null);
+	if (defaultHttps) return defaultHttps.url;
+	const match = text.match(SERVE_URL_PATTERN);
 	return match ? match[0] : null;
 }
 
-export function serveMappedPort(text: string): number | null {
-	const match = text.match(/(?:127\.0\.0\.1|localhost|\[::1\]|0\.0\.0\.0):(\d+)(?!\d)/);
+export function serveMappedPort(text: string, port?: number): number | null {
+	const entries = parseServeEntries(text);
+	if (entries.length > 0) {
+		if (port !== undefined) {
+			const exact = entries.find((entry) => entry.targetPort === port);
+			if (exact) return exact.targetPort;
+		}
+		const defaultHttps = entries.find((entry) => entry.listenPort === null);
+		return defaultHttps ? defaultHttps.targetPort : null;
+	}
+	const match = text.match(PROXY_PORT_PATTERN);
 	return match ? Number(match[1]) : null;
 }
 
 export function servesPort(text: string, port: number): boolean {
+	const entries = parseServeEntries(text);
+	if (entries.length > 0) return entries.some((entry) => entry.targetPort === port);
 	return serveMappedPort(text) === port;
 }
 
@@ -183,16 +235,21 @@ export async function serveState(port: number): Promise<ServeState> {
 		const notRunning = NOT_RUNNING_PATTERN.test(status.output);
 		return { installed: true, running: !notRunning, canOpen, serving: false, url: null, port: null, error: message };
 	}
-	const url = serveUrl(status.output);
-	const mappedPort = serveMappedPort(status.output);
-	const serving = url !== null && mappedPort === port;
+	const entries = parseServeEntries(status.output);
+	const exact = entries.find((entry) => entry.targetPort === port);
+	const defaultHttps = entries.find((entry) => entry.listenPort === null);
+	const fallbackUrl = entries.length === 0 ? serveUrl(status.output) : null;
+	const fallbackPort = entries.length === 0 ? serveMappedPort(status.output) : null;
+	const serving = exact !== undefined || (fallbackUrl !== null && fallbackPort === port);
+	const url = exact?.url ?? (serving ? fallbackUrl : null);
+	const mappedPort = exact?.targetPort ?? defaultHttps?.targetPort ?? (fallbackUrl ? fallbackPort : null);
 	return {
 		installed: true,
 		running: true,
 		canOpen,
 		serving,
-		url: serving ? url : null,
-		port: url ? mappedPort : null,
+		url,
+		port: mappedPort,
 		error: null,
 	};
 }
@@ -215,7 +272,7 @@ export async function startServe(port: number): Promise<ServeStart> {
 			installed: true,
 			running: true,
 			serving: true,
-			url: serveUrl(started.output) ?? state.url,
+			url: state.url ?? serveUrl(started.output, port),
 			error: null,
 		},
 	};

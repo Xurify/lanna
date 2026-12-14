@@ -58,7 +58,7 @@ It turns remote access off and signs every paired device out. It does not touch 
 - **"This address is not allowed."** The phone used an address other than your tailnet name. Use the `https://` address from `tailscale serve status`.
 - **"That code has expired."** A code lasts five minutes and works once. Make a new one.
 - **The Home Screen icon asks for a code again.** iOS may keep a Home Screen app's cookies apart from Safari's. This is not verified. Pair from the Home Screen icon if it asks.
-- **The installed (packaged) desktop app does not work here.** Its port changes on every start, and Serve keeps the port it was set up with. Use `bun run desktop:dev` (a fixed 3010) for now, or set up Serve again in Settings → Devices after each start; the screen shows when Serve still points at the old port. A fixed port for the installed app is a later step.
+- **The installed (packaged) desktop app points Serve at the wrong port.** It tries port `31551` first (or the port set under **Settings → Devices → Advanced**) and points Serve there when another program is not holding the old port. Check **Settings → Devices** or `tailscale serve status` if another tool also publishes a port on the same machine.
 - **The PC terminal says "Blocked cross-origin request to Next.js dev resource", and Pair does nothing on the phone.** The page never started, because Next refused its scripts from your tailnet name. Check that `.env.local` has `LANNA_TAILNET_HOST` set to that name (step 1), then restart `bun run desktop:dev`.
 
 ## What is checked, and what is not
