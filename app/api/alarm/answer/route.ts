@@ -36,6 +36,7 @@ export const POST = apiRoute(async function POST(request: Request) {
 			activeMs: finiteNumber(body.activeMs),
 			tz: timezoneOffset,
 			languageId: typeof body.languageId === "string" ? body.languageId : undefined,
+			hints: finiteNumber(body.hints, 0, 2),
 		});
 		return Response.json(outcome);
 	} catch (error) {

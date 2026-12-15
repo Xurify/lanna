@@ -62,6 +62,7 @@ interface AlarmAnswerInput {
 	activeMs?: number;
 	tz?: number;
 	languageId?: string;
+	hints?: number;
 	now?: Date;
 }
 
@@ -70,6 +71,7 @@ interface AlarmAnswerOutcome {
 	expected: string;
 	accepted: boolean;
 	recordedToReview: boolean;
+	rating?: number;
 }
 
 interface AlarmCompleteInput {
@@ -87,6 +89,7 @@ interface AlarmCompleteInput {
 		lemma?: string;
 		gloss?: string;
 		latencyMs?: number;
+		assisted?: boolean;
 	}[];
 	ms?: number;
 	activeMs?: number;
@@ -298,6 +301,7 @@ export function answerAlarmDrillItem(input: AlarmAnswerInput): AlarmAnswerOutcom
 					given: input.given,
 					ms: input.ms,
 					spans,
+					...(input.hints ? { hints: input.hints } : {}),
 				},
 				now,
 			);
@@ -308,6 +312,7 @@ export function answerAlarmDrillItem(input: AlarmAnswerInput): AlarmAnswerOutcom
 				expected,
 				accepted: outcome.verdict !== "wrong",
 				recordedToReview: true,
+				rating: outcome.rating,
 			};
 		}
 
@@ -346,6 +351,7 @@ export function completeAlarmDrill(input: AlarmCompleteInput): { recordedBlitzRe
 				slug: rep.slug,
 				kind: "type",
 				verdict: rep.verdict,
+				...(rep.assisted ? { assisted: true } : {}),
 				first: { given: rep.given ?? "", verdict: rep.verdict },
 				...(rep.latencyMs !== undefined ? { latencyMs: rep.latencyMs } : {}),
 				detail: {

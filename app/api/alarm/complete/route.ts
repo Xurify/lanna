@@ -46,6 +46,7 @@ export const POST = apiRoute(async function POST(request: Request) {
 				lemma: boundedString(record.lemma, 120),
 				gloss: boundedString(record.gloss, 200),
 				latencyMs: boundedNumber(record.latencyMs, 300_000),
+				assisted: record.assisted === true,
 			},
 		];
 	});
