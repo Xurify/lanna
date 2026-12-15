@@ -1101,7 +1101,7 @@ function NextWords({
 								title={`${w.cat} · #${w.rank} by frequency. ${isKnown ? "Counted as known. Tap to undo." : "Tap if you already know it."}`}
 								data-testid="milestone-next-word"
 								className={cn(
-									"flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-teal/40 pointer-coarse:min-h-11",
+									"flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-teal/40 q-hit",
 									isKnown
 										? "text-ink-2 shadow-[inset_0_0_0_1px_var(--q-line-2)] hover:bg-well"
 										: queued.has(w.slug)

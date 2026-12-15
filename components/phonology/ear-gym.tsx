@@ -700,7 +700,7 @@ function HearWord({ side, gender, langCode }: { side: Side; gender: "female" | "
 			type="button"
 			onClick={() => void speak(side.word, undefined, { gender, prefer: "elevenlabs" }).catch(() => {})}
 			aria-label={`Play ${side.word}`}
-			className={cn(SECONDARY, "h-10 gap-2.5 pointer-coarse:h-11")}
+			className={cn(SECONDARY, "h-10 gap-2.5")}
 		>
 			<Volume2Icon className="size-4 text-ink-3" strokeWidth={1.6} />
 			<span className="font-prose text-[16px] font-semibold" lang={langCode}>

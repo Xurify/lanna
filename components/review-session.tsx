@@ -239,7 +239,7 @@ function DeckSettings({ mode, onMode, className }: { mode: Mode; onMode: (m: Mod
 							type="button"
 							role="radio"
 							aria-checked={mode === m}
-							className={cn("!h-8 !px-3 !text-[13px] pointer-coarse:!h-10", mode === m && "on")}
+							className={cn("!h-8 !px-3 !text-[13px]", mode === m && "on")}
 							onClick={() => onMode(m)}
 							data-testid={`review-mode-${m}`}
 						>
@@ -1065,7 +1065,7 @@ export function ReviewSession({
 										<button
 											type="button"
 											onClick={() => void suspend()}
-											className="q-btn ghost -mr-2.5 ml-auto !h-8 !text-[13px] !font-[450] pointer-coarse:!h-11"
+											className="q-btn ghost -mr-2.5 ml-auto !h-8 !text-[13px] !font-[450]"
 											title="Never show this word again"
 											data-testid="review-suspend"
 										>

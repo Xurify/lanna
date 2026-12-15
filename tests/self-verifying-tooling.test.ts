@@ -230,13 +230,20 @@ describe("verify-ui layout flags", () => {
 	});
 
 	it("flags page buttons that grow on touch or lack a 44 px tap area", () => {
-		const hitArea = { position: "static", width: "auto", height: "auto" };
+		const hitArea = {
+			position: "static",
+			width: "auto",
+			height: "auto",
+			backgroundColor: "rgb(13, 103, 100)",
+			borderTopWidth: "0px",
+			boxShadow: "none",
+		};
 		const box = { left: 20, top: 100, right: 120, bottom: 136, width: 100, height: 36 };
 		const control = {
 			textContent: "Review",
 			getAttribute: () => null,
 			closest: () => null,
-			matches: (selector: string) => selector === ".q-btn",
+			matches: (selector: string) => selector.split(", ").includes(".q-btn"),
 			getBoundingClientRect: () => box,
 		};
 		const restore = patchGlobals({

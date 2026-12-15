@@ -137,6 +137,12 @@ export function measurePageLayout(routePath) {
 		const area = (side) => (hit.position === "absolute" ? parseFloat(hit[side]) || 0 : 0);
 		return [Math.max(box.width, area("width")), Math.max(box.height, area("height"))];
 	};
+	const drawsBox = (element) => {
+		const style = window.getComputedStyle(element);
+		return (
+			style.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(style.borderTopWidth) > 0 || style.boxShadow !== "none"
+		);
+	};
 	const lineCount = (element) => {
 		const range = document.createRange();
 		range.selectNodeContents(element);
@@ -199,7 +205,13 @@ export function measurePageLayout(routePath) {
 			const sizedOnEveryDevice =
 				control.matches(".wide, .q-hero-go") ||
 				/(^|\s)!?(min-)?h-(1[1-9]|[2-9]\d)(\s|$)/.test(control.getAttribute("class") ?? "");
-			if (control.matches(".q-btn") && !sizedOnEveryDevice && box.height > 40.5 && lineCount(control) <= 1) {
+			if (
+				control.matches(".q-btn, .q-hit") &&
+				drawsBox(control) &&
+				!sizedOnEveryDevice &&
+				box.height > 40.5 &&
+				lineCount(control) <= 1
+			) {
 				issues.push({
 					kind: "touch-thick",
 					message: `"${name}" grows to ${Math.round(box.height)} px on touch; keep 36 px and let the tap area reach 44`,

@@ -223,7 +223,7 @@ export function PhraseLoopPlayer({
 					</button>
 					<button
 						type="button"
-						className="lanna-press grid size-10 shrink-0 place-items-center rounded-full bg-teal text-primary-foreground hover:bg-teal-2 pointer-coarse:size-11"
+						className="lanna-press grid size-10 shrink-0 place-items-center rounded-full bg-teal text-primary-foreground hover:bg-teal-2 q-hit"
 						onClick={() => (playing ? pause() : start(index))}
 						aria-label={playing ? "Pause" : "Play"}
 						data-testid="phrase-loop-toggle"
