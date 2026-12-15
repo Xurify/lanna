@@ -123,8 +123,11 @@ function fakeCloudflare(names: string[]): {
 	const calls: Array<{ url: string; method: string; body: string }> = [];
 	const fetcher = async (url: string, init: RequestInit = {}): Promise<Response> => {
 		calls.push({ url, method: init.method ?? "GET", body: String(init.body ?? "") });
-		const result = url.endsWith("/accounts") ? [{ id: "acct" }] : names.map((name) => ({ name }));
-		return new Response(JSON.stringify({ result }), { status: 200 });
+		if (url.endsWith("/accounts")) return new Response(JSON.stringify({ result: [{ id: "acct" }] }), { status: 200 });
+		const asked = decodeURIComponent(url.split("/r2/buckets/")[1] ?? "");
+		if (init.method === undefined && asked && !names.includes(asked))
+			return new Response(JSON.stringify({ success: false, errors: [{ code: 10006 }] }), { status: 404 });
+		return new Response(JSON.stringify({ result: { name: asked } }), { status: 200 });
 	};
 	return { calls, fetcher: fetcher as unknown as typeof fetch };
 }

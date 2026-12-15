@@ -84,7 +84,7 @@ const SECTION_KEYWORDS: Record<SectionId, string> = {
 	general: "updates version dictionary word lookup",
 	devices: "phone ipad tailscale remote access pair",
 	data: "storage cache reset start over delete",
-	backup: "backup cloudflare r2 folder copy",
+	backup: "backup cloudflare r2 bucket s3 cloud sync upload restore folder copy",
 	sources: "credits licenses attribution",
 };
 

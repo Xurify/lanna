@@ -9,6 +9,7 @@ import {
 	formatBytes,
 	type BackupAuth,
 	type BackupCheck,
+	type BackupJob,
 	type BackupPlaceId,
 } from "@/src/core";
 import { SettingsGroup } from "./controls.tsx";
@@ -32,6 +33,7 @@ interface PlaceRowsProps {
 	auth: BackupAuth | null;
 	folderCheck: BackupCheck | null;
 	bucketCheck: BackupCheck | null;
+	job: BackupJob | null;
 	stateReady: boolean;
 	working: boolean;
 	busy: string | null;
@@ -80,17 +82,46 @@ function placeState(check: BackupCheck | null, looking: string): string {
 	}
 }
 
+function CopyProgress({ job }: { job: BackupJob }) {
+	const share = job.total > 0 ? job.done / job.total : 0;
+	const percent = Math.round(share * 100);
+	const verb = job.action === "upload" ? "Uploading" : "Bringing back";
+	const label =
+		job.total === 0 ? `${verb}…` : `${verb} ${job.done.toLocaleString()} of ${fileCount(job.total)} · ${percent}%`;
+	return (
+		<div className="flex flex-col gap-1.5" data-testid={`backup-progress-${job.place}`}>
+			<span className="font-ui text-xs tabular-nums text-foreground">{label}</span>
+			<span
+				className="h-1.5 overflow-hidden rounded-full bg-line-2"
+				role="progressbar"
+				aria-valuemin={0}
+				aria-valuemax={100}
+				aria-valuenow={percent}
+				aria-label={label}
+			>
+				<span
+					className="block h-full rounded-full bg-[var(--q-bar)] transition-[width] duration-300 ease-out motion-reduce:transition-none"
+					style={{ width: `${share * 100}%` }}
+				/>
+			</span>
+		</div>
+	);
+}
+
 function PlaceActions({
 	place,
 	check,
+	job,
 	working,
 	onCopy,
 }: {
 	place: BackupPlaceId;
 	check: BackupCheck | null;
+	job: BackupJob | null;
 	working: boolean;
 	onCopy: PlaceRowsProps["onCopy"];
 }) {
+	if (job && !job.finishedAt && job.place === place) return <CopyProgress job={job} />;
 	if (check === null || check.error) return null;
 	if (check.toUpload.files === 0 && check.toRestore.files === 0) return null;
 	return (
@@ -234,7 +265,7 @@ export function PlaceRows({ p }: { p: PlaceRowsProps }) {
 					<p className="text-xs leading-relaxed text-foreground" data-testid="backup-folder-state">
 						{placeState(p.folderCheck, "Looking in the folder…")}
 					</p>
-					<PlaceActions place="folder" check={p.folderCheck} working={p.working} onCopy={p.onCopy} />
+					<PlaceActions place="folder" check={p.folderCheck} job={p.job} working={p.working} onCopy={p.onCopy} />
 					<p className="text-xs leading-relaxed text-muted-foreground">{FOLDER_HINT}</p>
 				</>
 			)}
@@ -350,7 +381,7 @@ export function PlaceRows({ p }: { p: PlaceRowsProps }) {
 					<p className="font-ui text-xs leading-relaxed text-foreground" data-testid="backup-bucket-state">
 						{placeState(p.bucketCheck, "Reading the bucket…")}
 					</p>
-					<PlaceActions place="cloudflare" check={p.bucketCheck} working={p.working} onCopy={p.onCopy} />
+					<PlaceActions place="cloudflare" check={p.bucketCheck} job={p.job} working={p.working} onCopy={p.onCopy} />
 				</>
 			)}
 			{p.bucketOn && p.stateReady && p.auth === null && p.tokenOpen && (
