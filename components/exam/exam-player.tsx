@@ -27,7 +27,7 @@ import {
 import { KBD, PRIMARY, QUIET, SECONDARY } from "@/components/ui/learn-buttons";
 import { QIcon } from "@/components/quiet/icon";
 import { belongsToLayoutAccent, EXAM_PASS_MARK, scoreExam, type ExamDraw, type ExamScore } from "@/src/core";
-import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { speak, stopPageSpeech, useActiveLanguage } from "@/components/speech";
 import { useActiveTime } from "@/components/use-active-time";
 
 type Phase =
@@ -65,7 +65,7 @@ export function ExamPlayer({
 		else leave();
 	}, [phase.state, answers.length, leave]);
 
-	useEffect(() => () => stopSpeaking(), []);
+	useEffect(() => () => stopPageSpeech(), []);
 
 	const items = draw?.items ?? [];
 	const item = items[Math.min(index, items.length - 1)];

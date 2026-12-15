@@ -26,7 +26,7 @@ import {
 	endEnterBlocked,
 	onFocusedControl,
 } from "@/components/task-frame";
-import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { speak, stopPageSpeech, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { Recorder, micSupported, transcribeClip } from "@/components/speak/recorder";
 import {
 	SELF_TALK_CATEGORIES,
@@ -119,7 +119,7 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 		() => () => {
 			stopTimer(timer);
 			stopTimer(sampleTimer);
-			stopSpeaking();
+			stopPageSpeech();
 			recorder.current?.cancel();
 			revokeAudio();
 		},

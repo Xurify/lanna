@@ -17,7 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { IconSwap } from "@/components/ui/icon-swap";
 import { useActiveTime } from "@/components/use-active-time";
-import { SpeedToggle, speak, stopSpeaking, useActiveLanguage, useVoicing } from "@/components/speech";
+import { SpeedToggle, speak, stopPageSpeech, stopSpeaking, useActiveLanguage, useVoicing } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
 import {
 	ACTIVE_TIME_HOW,
@@ -379,7 +379,7 @@ export function SpeakPlayer({
 	useEffect(
 		() => () => {
 			if (endTimer.current !== null) window.clearTimeout(endTimer.current);
-			stopSpeaking();
+			stopPageSpeech();
 			recorder.current?.cancel();
 		},
 		[],

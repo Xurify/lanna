@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { readOrigin } from "@/components/origin";
 import { MicIcon, Volume2Icon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { speak, stopPageSpeech, useActiveLanguage } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
 import {
 	COLUMN,
@@ -84,7 +84,7 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 			const firstTurn = script.turns[0];
 			if (firstTurn) void speak(tutorLineText(firstTurn.tutor)).catch(() => {});
 		}
-		return () => stopSpeaking();
+		return () => stopPageSpeech();
 	}, [script]);
 
 	useEffect(() => {

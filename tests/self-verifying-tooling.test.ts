@@ -20,8 +20,9 @@ import {
 import { copyLanguageAssets, seedAddedLanguageProfiles } from "../scripts/sandbox-run.ts";
 import { seedWatchFixtures } from "../scripts/seed-watch.ts";
 import { extractMainChannels, extractPreloadChannels, verifyDesktopStatic } from "../scripts/verify-desktop.mjs";
-import { parseVerifyArgs } from "../scripts/verify-ui.mjs";
+import { measurePageLayout, parseVerifyArgs } from "../scripts/verify-ui.mjs";
 import { isStrictSubpath, isWithinDir } from "../src/core/path-safety.ts";
+import { patchGlobals } from "./helpers/globals.ts";
 
 const tempDirs: string[] = [];
 
@@ -165,6 +166,54 @@ describe("offline Watch and TikTok fixtures", () => {
 });
 
 describe("verify-ui layout flags", () => {
+	it("detects wrapped, clipped and undersized dialog actions and a player covering content", () => {
+		const box = { left: 20, top: 300, right: 120, bottom: 344, width: 100, height: 44 };
+		const save = { ...box, left: 130, right: 230 };
+		const button = (textContent: string, bounds: typeof box) => ({ textContent, getBoundingClientRect: () => bounds });
+		const row = {
+			getBoundingClientRect: () => box,
+			closest: () => ({ getBoundingClientRect: () => ({ left: 16, right: 304 }) }),
+			querySelectorAll: () => [button("Cancel", box), button("Save", save)],
+		};
+		const main = { bottom: 500 };
+		const lines = [{ top: 100, width: 50 }];
+		const segments = {
+			clientWidth: 240,
+			scrollWidth: 240,
+			querySelectorAll: () => [
+				{ clientWidth: 80, scrollWidth: 80, childElementCount: 0, textContent: "Not simplified" },
+			],
+		};
+		const restore = patchGlobals({
+			window: { innerWidth: 320, innerHeight: 600, matchMedia: () => ({ matches: true }) },
+			document: {
+				documentElement: { scrollWidth: 320 },
+				createRange: () => ({ selectNodeContents() {}, getClientRects: () => lines }),
+				querySelectorAll: (selector: string) => {
+					if (selector === "[data-dialog-actions]") return [row];
+					if (selector === '[role="dialog"] .q-segc') return [segments];
+					return [];
+				},
+				querySelector: (selector: string) => ({
+					getBoundingClientRect: () => (selector === "main" ? main : { top: 500 }),
+				}),
+			},
+		});
+		try {
+			assert.deepEqual(measurePageLayout("/start"), []);
+			Object.assign(save, { top: 350, right: 318, height: 32 });
+			lines.push({ top: 120, width: 65 });
+			segments.scrollWidth = 256;
+			main.bottom = 530;
+			assert.deepEqual(
+				measurePageLayout("/start").map(({ kind }) => kind),
+				["dialog-wrap", "dialog-clip", "dialog-target", "segment-overflow", "segment-label", "player-overlap"],
+			);
+		} finally {
+			restore();
+		}
+	});
+
 	it("parses --check-layout and --no-shots flags", () => {
 		const parsed = parseVerifyArgs([
 			"http://127.0.0.1:4100",

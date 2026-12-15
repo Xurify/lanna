@@ -5,7 +5,14 @@ import Link from "next/link";
 import { LanguagesIcon, PauseIcon, PlayIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconSwap } from "@/components/ui/icon-swap";
-import { prefetchSpeechQueue, speak, SpeechNotice, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import {
+	prefetchSpeechQueue,
+	speak,
+	SpeechNotice,
+	stopPageSpeech,
+	stopSpeaking,
+	useActiveLanguage,
+} from "@/components/speech";
 import { sfx, soundOn } from "@/components/lesson/sound";
 import { Word } from "@/components/reading/word";
 import { languageByCode, storySpeech, type StoryRecord, type StorySentence, type StoryToken } from "@/src/core";
@@ -112,7 +119,7 @@ export function Text({
 	useEffect(() => {
 		return () => {
 			stop.current = true;
-			stopSpeaking();
+			stopPageSpeech();
 		};
 	}, []);
 

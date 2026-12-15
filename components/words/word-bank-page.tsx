@@ -8,6 +8,7 @@ import { CapLabel } from "@/components/ui/cap-label";
 import { AddPhraseDialog, type PhraseDraft } from "@/components/words/add-phrase-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
 	BookOpenIcon,
 	CheckIcon,
@@ -40,26 +41,23 @@ export type WordsTab = "words" | "common" | "phrases" | "cheatsheets";
 const WORDS_TABS: WordsTab[] = ["words", "common", "phrases", "cheatsheets"];
 
 export function WordBankPage({
-	initialTab = "words",
-	initialSheet,
 	initialSearch,
 	initialWords = null,
 	initialEstimate = null,
 }: {
-	initialTab?: WordsTab;
-	initialSheet?: string;
 	initialSearch?: string;
 	initialWords?: { items: WordBankItem[]; total: number; summary: WordBankSummary } | null;
 	initialEstimate?: WordEstimateReport | null;
 }) {
 	const lang = useActiveLanguage();
-	const [activeTab, setActiveTabState] = useState<WordsTab>(initialTab);
+	const params = useSearchParams();
+	const sheet = params.get("sheet");
+	const activeTab = WORDS_TABS.find((tab) => tab === params.get("tab")) ?? (sheet ? "cheatsheets" : "words");
 	const [knownRevision, setKnownRevision] = useState(0);
 	const [wordsStale, setWordsStale] = useState(false);
 	const [sheetCount, setSheetCount] = useState<number | null>(null);
-	const [sheetOpen, setSheetOpen] = useState(initialTab === "cheatsheets" && !!initialSheet);
+	const sheetOpen = activeTab === "cheatsheets" && !!sheet;
 	const setActiveTab = (tab: WordsTab) => {
-		setActiveTabState(tab);
 		const url = new URL(window.location.href);
 		url.searchParams.delete("sheet");
 		url.searchParams.delete("search");
@@ -374,9 +372,7 @@ export function WordBankPage({
 					</>
 				)}
 
-				{activeTab === "cheatsheets" && (
-					<CheatsheetsTab initialSheet={initialSheet} onCount={setSheetCount} onOpenChange={setSheetOpen} />
-				)}
+				{activeTab === "cheatsheets" && <CheatsheetsTab openId={sheet} onCount={setSheetCount} />}
 
 				{activeTab === "common" && (
 					<CommonWords
@@ -710,7 +706,7 @@ function WordsTabButton({
 			onClick={onSelect}
 			data-testid={testid}
 			className={cn(
-				"flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-3 py-3 font-ui text-sm font-semibold transition-colors sm:px-5",
+				"flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap px-1.5 py-3 font-ui text-[13px] font-semibold transition-colors sm:px-5 sm:text-sm",
 				active
 					? "text-foreground shadow-[inset_0_-2px_0_var(--q-teal)]"
 					: "text-muted-foreground hover:text-foreground",

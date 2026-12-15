@@ -34,7 +34,7 @@ import {
 } from "@/components/task-frame";
 import { cn } from "@/lib/utils";
 import { useActiveTime } from "@/components/use-active-time";
-import { prefetchSpeechQueue, speak, SpeechNotice, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { prefetchSpeechQueue, speak, SpeechNotice, stopPageSpeech, useActiveLanguage } from "@/components/speech";
 import { sfx, soundOn } from "@/components/lesson/sound";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import {
@@ -207,7 +207,7 @@ export function ListenPlayer({
 
 	useEffect(() => {
 		return () => {
-			stopSpeaking();
+			stopPageSpeech();
 		};
 	}, []);
 
@@ -229,7 +229,7 @@ export function ListenPlayer({
 			})
 			.catch(() => {});
 		return () => {
-			stopSpeaking();
+			stopPageSpeech();
 		};
 	}, [item, current, outcome]);
 

@@ -1,11 +1,8 @@
-/**
- * The repeat player's order and timing, and the generated cheatsheet draft.
- */
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { draftFallbackTitle, draftUserPrompt, parseDraft } from "../src/core/cheatsheet-draft.ts";
-import { CheatsheetParseError, parseSheetText } from "../src/core/cheatsheets.ts";
+import { CheatsheetParseError, parseSheetText, searchSections } from "../src/core/cheatsheets.ts";
+import { registerSpeechStopper, stopPageSpeech, stopSpeaking } from "../components/speech-control.ts";
 import { loopItems, loopPasses, nextLoopIndex, repeatRoomMs } from "../src/core/phrase-loop.ts";
 
 describe("phrase loop", () => {
@@ -23,6 +20,38 @@ describe("phrase loop", () => {
 				["Café", 0, "kávu, prosím"],
 			],
 		);
+	});
+
+	it("keeps the original row number when returning to a filtered loop", () => {
+		const items = loopItems(sections, searchSections(sections, "thank"));
+		assert.equal(items.length, 1);
+		assert.equal(items[0]?.rowIndex, 1);
+		assert.equal(items[0]?.row, sections[0]?.rows[1]);
+	});
+
+	it("keeps loop audio during page cleanup but yields to other speech", () => {
+		let playing = true;
+		let stops = 0;
+		const removeAudio = registerSpeechStopper(() => stops++);
+		const removeLoop = registerSpeechStopper(
+			() => {
+				playing = false;
+			},
+			() => playing,
+		);
+		try {
+			stopPageSpeech();
+			assert.equal(playing, true);
+			assert.equal(stops, 0);
+			stopSpeaking();
+			assert.equal(playing, false);
+			assert.equal(stops, 1);
+			stopPageSpeech();
+			assert.equal(stops, 2);
+		} finally {
+			removeLoop();
+			removeAudio();
+		}
 	});
 
 	it("plays slow then normal, or normal only", () => {

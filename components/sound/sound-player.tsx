@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { readOrigin } from "@/components/origin";
-import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { speak, stopPageSpeech, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { micSupported, Recorder, scoreClip, transcribeClip } from "@/components/speak/recorder";
 import { PronChip } from "@/components/speak/pron";
 import { useActiveTime } from "@/components/use-active-time";
@@ -126,7 +126,7 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 	useEffect(() => {
 		return () => {
 			run.current++;
-			stopSpeaking();
+			stopPageSpeech();
 			recorder.current?.cancel();
 		};
 	}, []);
@@ -137,7 +137,7 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 	useEffect(() => {
 		if (phase !== "listen" || !word) return;
 		void speak(word).catch(() => undefined);
-		return () => stopSpeaking();
+		return () => stopPageSpeech();
 	}, [phase, word, item]);
 
 	useEffect(() => {

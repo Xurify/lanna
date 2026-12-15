@@ -18,10 +18,17 @@ import {
 	Volume2Icon,
 	XIcon,
 } from "lucide-react";
+import {
+	FormDialogHeader,
+	FormDialogFooter,
+	formDialogBackdrop,
+	formDialogBody,
+	formDialogPanel,
+} from "@/components/ui/form-dialog";
 import { EmptyState } from "@/components/quiet/empty-state";
-import { speak, useActiveLanguage } from "@/components/speech";
+import { speak, unlockSpeechAudio, useActiveLanguage } from "@/components/speech";
 import { SheetProgressBar } from "@/components/words/sheet-progress";
-import { PhraseLoopPlayer } from "@/components/words/phrase-loop-player";
+import { usePhraseLoop } from "@/components/words/phrase-loop-context";
 import { GenerateSheetDialog } from "@/components/words/generate-sheet-dialog";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { cn } from "@/lib/utils";
@@ -104,17 +111,8 @@ function SearchField({
 	);
 }
 
-export function CheatsheetsTab({
-	initialSheet,
-	onCount,
-	onOpenChange,
-}: {
-	initialSheet?: string;
-	onCount?: (n: number) => void;
-	onOpenChange?: (open: boolean) => void;
-}) {
+export function CheatsheetsTab({ openId, onCount }: { openId: string | null; onCount?: (n: number) => void }) {
 	const [sheets, setSheets] = useState<CheatsheetSummary[] | null>(null);
-	const [openId, setOpenId] = useState<string | null>(initialSheet ?? null);
 	const [creating, setCreating] = useState(false);
 	const [generating, setGenerating] = useState(false);
 	const [query, setQuery] = useState("");
@@ -148,25 +146,19 @@ export function CheatsheetsTab({
 		void load();
 	}, [load]);
 
-	const open = (id: string | null) => {
-		setOpenId(id);
-		setSheetInUrl(id);
-		onOpenChange?.(id !== null);
-	};
-
 	if (openId) {
 		return (
 			<CheatsheetView
 				key={openId}
 				id={openId}
-				onBack={() => open(null)}
+				onBack={() => setSheetInUrl(null)}
 				onChanged={() => void load()}
 				onMoved={(newId) => {
-					open(newId);
+					setSheetInUrl(newId);
 					void load();
 				}}
 				onRemoved={() => {
-					open(null);
+					setSheetInUrl(null);
 					void load();
 				}}
 			/>
@@ -219,7 +211,7 @@ export function CheatsheetsTab({
 							<li key={s.id}>
 								<button
 									type="button"
-									onClick={() => open(s.id)}
+									onClick={() => setSheetInUrl(s.id)}
 									className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-well"
 								>
 									<FileTextIcon className="size-4 shrink-0 text-ink-3" />
@@ -256,7 +248,7 @@ export function CheatsheetsTab({
 					onSaved={(sheet) => {
 						setCreating(false);
 						void load();
-						open(sheet.id);
+						setSheetInUrl(sheet.id);
 					}}
 				/>
 			)}
@@ -266,7 +258,7 @@ export function CheatsheetsTab({
 					onSaved={(sheet) => {
 						setGenerating(false);
 						void load();
-						open(sheet.id);
+						setSheetInUrl(sheet.id);
 					}}
 				/>
 			)}
@@ -722,10 +714,7 @@ function SheetDialog({
 		);
 
 	return (
-		<div
-			className="lanna-fade fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4"
-			onMouseDown={(e) => e.target === e.currentTarget && requestClose()}
-		>
+		<div className={formDialogBackdrop} onMouseDown={(e) => e.target === e.currentTarget && requestClose()}>
 			<form
 				ref={formRef}
 				onSubmit={submit}
@@ -738,28 +727,13 @@ function SheetDialog({
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="cheatsheet-dialog-title"
-				className="lanna-menu-in q-card flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden"
+				className={cn(formDialogPanel, "max-w-3xl")}
 				data-testid="cheatsheet-dialog"
 			>
-				<div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5 sm:px-6 sm:pt-6">
-					<h2 id="cheatsheet-dialog-title" className="truncate font-title text-xl font-semibold text-foreground">
-						{heading}
-					</h2>
-					<button
-						type="button"
-						onClick={requestClose}
-						aria-label="Close"
-						className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-well hover:text-foreground"
-					>
-						<XIcon className="size-5" />
-					</button>
-				</div>
-
-				<div
-					ref={bodyRef}
-					className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-6"
-					data-testid="cheatsheet-dialog-body"
-				>
+				<FormDialogHeader id="cheatsheet-dialog-title" onClose={requestClose}>
+					{heading}
+				</FormDialogHeader>
+				<div ref={bodyRef} className={cn(formDialogBody, "space-y-4")} data-testid="cheatsheet-dialog-body">
 					{mode.kind !== "add" && (
 						<label className="block">
 							<span className="font-ui text-xs font-semibold text-muted-foreground">Title</span>
@@ -899,48 +873,43 @@ function SheetDialog({
 					/>
 				</div>
 
-				<div
-					className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 px-5 py-3.5 sm:px-6"
-					data-testid="cheatsheet-dialog-footer"
+				<FormDialogFooter
+					testId="cheatsheet-dialog-footer"
+					status={
+						confirmClose ? (
+							<p>Discard your changes?</p>
+						) : (
+							<p aria-live="polite" data-testid="cheatsheet-preview">
+								{status}
+							</p>
+						)
+					}
 				>
 					{confirmClose ? (
 						<>
-							<p className="font-ui text-sm text-ink-2">Discard your changes?</p>
-							<div className="ml-auto flex items-center gap-2">
-								<button
-									type="button"
-									className="q-btn ghost"
-									onClick={() => setConfirmClose(false)}
-									data-testid="cheatsheet-keep-editing"
-								>
-									Keep editing
-								</button>
-								<button
-									type="button"
-									className="q-btn sec text-miss"
-									onClick={onClose}
-									data-testid="cheatsheet-discard"
-								>
-									Discard
-								</button>
-							</div>
+							<button
+								type="button"
+								className="q-btn ghost"
+								onClick={() => setConfirmClose(false)}
+								data-testid="cheatsheet-keep-editing"
+							>
+								Keep editing
+							</button>
+							<button type="button" className="q-btn sec text-miss" onClick={onClose} data-testid="cheatsheet-discard">
+								Discard
+							</button>
 						</>
 					) : (
 						<>
-							<p className="min-h-5 font-ui text-xs" aria-live="polite" data-testid="cheatsheet-preview">
-								{status}
-							</p>
-							<div className="ml-auto flex items-center gap-2">
-								<button type="button" className="q-btn sec" onClick={requestClose}>
-									Cancel
-								</button>
-								<button type="submit" className="q-btn primary" disabled={!canSave} data-testid="cheatsheet-save">
-									{saving ? "Saving…" : action}
-								</button>
-							</div>
+							<button type="button" className="q-btn sec" onClick={requestClose}>
+								Cancel
+							</button>
+							<button type="submit" className="q-btn primary" disabled={!canSave} data-testid="cheatsheet-save">
+								{saving ? "Saving…" : action}
+							</button>
 						</>
 					)}
-				</div>
+				</FormDialogFooter>
 			</form>
 		</div>
 	);
@@ -972,8 +941,12 @@ function CheatsheetView({
 	const [dialog, setDialog] = useState<DialogMode | null>(null);
 	const [jump, setJump] = useState("");
 	const [find, setFind] = useState("");
-	const [looping, setLooping] = useState(false);
-	const [loopCurrent, setLoopCurrent] = useState<string | null>(null);
+	const { queue, current, start, close } = usePhraseLoop();
+	const activeSheet = queue?.sheetId === id;
+	const currentRow =
+		activeSheet && current
+			? sheet?.sections.find((section) => section.id === current.sectionId)?.rows[current.rowIndex]
+			: undefined;
 
 	const load = useCallback(async () => {
 		const res = await fetch(`/api/cheatsheets/${encodeURIComponent(id)}`).catch(() => null);
@@ -1008,12 +981,16 @@ function CheatsheetView({
 		const res = await fetch(`/api/cheatsheets/${encodeURIComponent(id)}/to-repo`, { method: "POST" }).catch(() => null);
 		const data = (await res?.json().catch(() => ({}))) as { sheet?: Cheatsheet; message?: string } | undefined;
 		if (!res?.ok || !data?.sheet) return setMoveError(data?.message ?? "The sheet was not moved. Try again.");
+		if (activeSheet) close();
 		onMoved(data.sheet.id);
 	};
 
 	const remove = async () => {
 		const res = await fetch(`/api/cheatsheets/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
-		if (res?.ok) onRemoved();
+		if (res?.ok) {
+			if (activeSheet) close();
+			onRemoved();
+		}
 	};
 
 	const setMode = (next: boolean) => {
@@ -1022,7 +999,7 @@ function CheatsheetView({
 	};
 
 	const sections = useMemo(() => searchSections(sheet?.sections ?? [], find, lang?.tag), [sheet, find, lang?.tag]);
-	const loop = useMemo(() => loopItems(sections), [sections]);
+	const loop = useMemo(() => loopItems(sheet?.sections ?? [], sections), [sheet, sections]);
 
 	if (missing) {
 		return (
@@ -1164,8 +1141,18 @@ function CheatsheetView({
 									<button
 										type="button"
 										className={cn("q-btn", canListen ? "sec" : "primary")}
-										onClick={() => setLooping(true)}
-										disabled={looping}
+										onClick={() => {
+											unlockSpeechAudio();
+											start({
+												sheetId: id,
+												sheetTitle: sheet.title,
+												items: loop,
+												query: find.trim(),
+												tag: lang?.tag,
+												code: lang?.code,
+											});
+										}}
+										disabled={activeSheet && queue.query === find.trim()}
 										title={find.trim() ? "Plays the phrases that match your search" : undefined}
 										data-testid="phrase-loop-start"
 									>
@@ -1204,8 +1191,12 @@ function CheatsheetView({
 						</section>
 					)}
 
-					<div className="mt-7 flex flex-wrap items-center gap-2">
-						<div className="q-segc pointer-coarse:[&>button]:h-10" role="radiogroup" aria-label="Show the phrases">
+					<div className="mt-6 flex flex-wrap items-center gap-3">
+						<div
+							className="q-segc max-sm:w-full max-sm:[&>button]:flex-1 [&>button]:min-h-9 pointer-coarse:[&>button]:min-h-11"
+							role="radiogroup"
+							aria-label="Show the phrases"
+						>
 							<button
 								type="button"
 								role="radio"
@@ -1255,12 +1246,12 @@ function CheatsheetView({
 						</p>
 					)}
 
-					<div className="mt-7 space-y-7">
+					<div className="mt-6 space-y-6">
 						{sections.map((section) => (
 							<section
 								key={section.id}
 								id={`cs-${section.id}`}
-								className="scroll-mt-6 space-y-3 [contain-intrinsic-size:auto_900px] [content-visibility:auto]"
+								className="scroll-mt-6 grid gap-2 [contain-intrinsic-size:auto_900px] [content-visibility:auto]"
 							>
 								<h2 className="q-sh !mb-0">
 									{section.title}
@@ -1283,7 +1274,7 @@ function CheatsheetView({
 												row={row}
 												tag={lang?.tag}
 												hidden={cover && !shown.has(key)}
-												current={loopCurrent === key}
+												current={currentRow === row}
 												onReveal={() => setShown((prev) => new Set(prev).add(key))}
 											/>
 										);
@@ -1292,16 +1283,6 @@ function CheatsheetView({
 							</section>
 						))}
 					</div>
-					{looping && (
-						<PhraseLoopPlayer
-							items={loop}
-							sheetTitle={sheet.title}
-							tag={lang?.tag}
-							code={lang?.code}
-							onCurrent={setLoopCurrent}
-							onClose={() => setLooping(false)}
-						/>
-					)}
 				</>
 			)}
 
@@ -1310,6 +1291,7 @@ function CheatsheetView({
 					mode={dialog}
 					onClose={() => setDialog(null)}
 					onSaved={() => {
+						if (activeSheet) close();
 						setDialog(null);
 						setShown(new Set());
 						setReviewNote(null);
@@ -1339,11 +1321,11 @@ function CheatRowItem({
 		<li
 			aria-current={current || undefined}
 			className={cn(
-				"grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 px-4 py-3 transition-colors sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] sm:items-baseline",
+				"grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 px-3 py-3 [overflow-wrap:anywhere] transition-colors sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] sm:px-4",
 				current && "bg-teal-wash",
 			)}
 		>
-			<span className="row-span-2 pt-0.5 sm:row-span-1">
+			<span className="row-span-2 sm:row-span-1">
 				{hidden ? (
 					<span className="block size-8 pointer-coarse:size-11" aria-hidden="true" />
 				) : (

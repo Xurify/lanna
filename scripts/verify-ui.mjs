@@ -131,6 +131,57 @@ export function measurePageLayout(routePath) {
 		});
 	}
 
+	for (const row of document.querySelectorAll("[data-dialog-actions]")) {
+		const rect = row.getBoundingClientRect();
+		if (!rect.width || !rect.height) continue;
+		const dialog = row.closest('[role="dialog"]')?.getBoundingClientRect();
+		const buttons = [...row.querySelectorAll(":scope > button")].filter(
+			(button) => button.getBoundingClientRect().width,
+		);
+		const first = buttons[0]?.getBoundingClientRect();
+		for (const button of buttons) {
+			const box = button.getBoundingClientRect();
+			const name = button.textContent.trim();
+			if (first && Math.abs(box.top - first.top) > 1) {
+				issues.push({ kind: "dialog-wrap", message: `"${name}" wrapped below the other dialog actions` });
+			}
+			if (
+				box.left < (dialog?.left ?? 0) - 1 ||
+				box.right > (dialog?.right ?? window.innerWidth) + 1 ||
+				box.bottom > window.innerHeight + 1 ||
+				box.top < 0 ||
+				button.scrollWidth > button.clientWidth + 1
+			) {
+				issues.push({ kind: "dialog-clip", message: `"${name}" does not fit in the visible dialog` });
+			}
+			if (window.matchMedia("(pointer: coarse)").matches && (box.height < 43.5 || box.width < 43.5)) {
+				issues.push({ kind: "dialog-target", message: `"${name}" is smaller than 44 × 44 px on touch` });
+			}
+		}
+	}
+
+	for (const group of document.querySelectorAll('[role="dialog"] .q-segc')) {
+		if (!group.clientWidth) continue;
+		if (group.scrollWidth > group.clientWidth + 1) {
+			issues.push({ kind: "segment-overflow", message: "Dialog options extend beyond their row" });
+		}
+		for (const button of group.querySelectorAll("button")) {
+			if (!button.clientWidth) continue;
+			const range = document.createRange();
+			range.selectNodeContents(button);
+			const lines = new Set([...range.getClientRects()].filter((box) => box.width).map((box) => Math.round(box.top)));
+			if ((!button.childElementCount && lines.size > 1) || button.scrollWidth > button.clientWidth + 1) {
+				issues.push({ kind: "segment-label", message: `"${button.textContent.trim()}" wraps or clips in its segment` });
+			}
+		}
+	}
+
+	const player = document.querySelector('[data-testid="phrase-loop"]');
+	const main = document.querySelector("main");
+	if (player && main && main.getBoundingClientRect().bottom > player.getBoundingClientRect().top + 1) {
+		issues.push({ kind: "player-overlap", message: "The repeat player covers the scrolling page" });
+	}
+
 	const fields = document.querySelectorAll("input.q-field, textarea.q-field");
 	for (const field of fields) {
 		if (!(field instanceof HTMLElement)) continue;

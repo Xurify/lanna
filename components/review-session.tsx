@@ -28,7 +28,7 @@ import {
 	prefetchSpeechQueue,
 	speak,
 	SpeechNotice,
-	stopSpeaking,
+	stopPageSpeech,
 	useActiveLanguage,
 } from "@/components/speech";
 import { sfx, warmSound } from "@/components/lesson/sound";
@@ -613,7 +613,7 @@ export function ReviewSession({
 		}
 	};
 
-	useEffect(() => () => stopSpeaking(), []);
+	useEffect(() => () => stopPageSpeech(), []);
 	useEffect(() => onAskLeaving(() => (verdict ? rate(Math.min(suggested, cap) as Rating) : Promise.resolve())));
 
 	const askSentence = async () => {

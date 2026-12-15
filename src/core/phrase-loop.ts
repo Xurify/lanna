@@ -13,16 +13,17 @@ export interface LoopPass {
 	slow: boolean;
 }
 
-/** Kjellin's 600 to 800 ms between two readings of one line (docs/research/shadowing.md). */
+// Kjellin recommends 600 to 800 ms between readings (docs/research/shadowing.md).
 export const BETWEEN_PASSES_MS = 700;
 const REPEAT_ROOM_MIN_MS = 1500;
 const REPEAT_ROOM_MAX_MS = 8000;
 
-export function loopItems(sections: ReadonlyArray<CheatSection>): LoopItem[] {
+export function loopItems(sections: ReadonlyArray<CheatSection>, matches = sections): LoopItem[] {
+	const selected = matches === sections ? null : new Set(matches.flatMap((section) => section.rows));
 	return sections.flatMap((section) =>
 		section.rows
 			.map((row, rowIndex) => ({ sectionId: section.id, sectionTitle: section.title, rowIndex, row }))
-			.filter((item) => item.row.text.trim().length > 0),
+			.filter(({ row }) => row.text.trim().length > 0 && (!selected || selected.has(row))),
 	);
 }
 

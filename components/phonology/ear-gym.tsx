@@ -31,7 +31,7 @@ import {
 } from "@/components/task-frame";
 import { sfx } from "@/components/lesson/sound";
 import { SourcesNote } from "@/components/sources/sources-note";
-import { speak, stopSpeaking } from "@/components/speech";
+import { speak, stopPageSpeech } from "@/components/speech";
 import { useActiveTime } from "@/components/use-active-time";
 import { keepSession, onSessionSaved, RefusedError, sendSession, type PendingSession } from "@/components/session-save";
 import {
@@ -163,7 +163,7 @@ export function EarGym({
 			.finally(() => {
 				if (playSeq.current === seq) setPlaying(null);
 			});
-		return () => stopSpeaking();
+		return () => stopPageSpeech();
 	}, [view, trial, answered]);
 
 	const startRound = (next: FamilyChoice = family) => {

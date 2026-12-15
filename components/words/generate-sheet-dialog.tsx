@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { RefreshCwIcon, SparklesIcon, XIcon } from "lucide-react";
+import {
+	FormDialogHeader,
+	FormDialogFooter,
+	formDialogBackdrop,
+	formDialogBody,
+	formDialogPanel,
+} from "@/components/ui/form-dialog";
+import { RefreshCwIcon, SparklesIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveLanguage } from "@/components/speech";
@@ -98,32 +105,18 @@ export function GenerateSheetDialog({
 	const phrases = draft ? cheatsheetRowCount(draft) : 0;
 
 	return (
-		<div
-			className="lanna-fade fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4"
-			onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-		>
+		<div className={formDialogBackdrop} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
 			<div
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="generate-sheet-title"
-				className="lanna-menu-in q-card flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden"
+				className={formDialogPanel + " max-w-3xl"}
 				data-testid="generate-sheet-dialog"
 			>
-				<div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5 sm:px-6 sm:pt-6">
-					<h2 id="generate-sheet-title" className="truncate font-title text-xl font-semibold text-foreground">
-						{draft ? "Keep this cheatsheet?" : "Generate a cheatsheet"}
-					</h2>
-					<button
-						type="button"
-						onClick={onClose}
-						aria-label="Close"
-						className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-well hover:text-foreground pointer-coarse:size-11"
-					>
-						<XIcon className="size-5" />
-					</button>
-				</div>
-
-				<div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-6">
+				<FormDialogHeader id="generate-sheet-title" onClose={onClose}>
+					{draft ? "Keep this cheatsheet?" : "Generate a cheatsheet"}
+				</FormDialogHeader>
+				<div className={formDialogBody + " space-y-4"}>
 					{!draft ? (
 						<label className="block">
 							<span className="font-ui text-xs font-semibold text-muted-foreground">
@@ -209,65 +202,72 @@ export function GenerateSheetDialog({
 					)}
 				</div>
 
-				<div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 px-5 py-3.5 sm:px-6">
-					<p className="min-h-5 font-ui text-xs" aria-live="polite" data-testid="generate-sheet-status">
-						{error ? (
-							<span className="text-miss">{error}</span>
-						) : busy === "writing" ? (
-							<span className="text-ink-2">Writing the phrases… this takes up to a minute.</span>
-						) : null}
-					</p>
-					<div className="ml-auto flex flex-wrap items-center gap-2 pointer-coarse:[&>.q-btn]:min-h-11">
-						{draft ? (
-							<>
-								<button
-									type="button"
-									className="q-btn ghost text-miss"
-									onClick={onClose}
-									disabled={busy === "saving"}
-									data-testid="generate-sheet-discard"
-								>
-									Discard
-								</button>
-								<button
-									type="button"
-									className="q-btn sec"
-									onClick={() => void generate(true)}
-									disabled={busy !== null}
-									data-testid="generate-sheet-again"
-								>
-									<RefreshCwIcon className="size-4" />
-									{busy === "writing" ? "Writing…" : "Try again"}
-								</button>
-								<button
-									type="button"
-									className="q-btn primary"
-									onClick={() => void save()}
-									disabled={busy !== null}
-									data-testid="generate-sheet-save"
-								>
-									{busy === "saving" ? "Saving…" : "Save cheatsheet"}
-								</button>
-							</>
-						) : (
-							<>
-								<button type="button" className="q-btn sec" onClick={onClose}>
-									Cancel
-								</button>
-								<button
-									type="button"
-									className="q-btn primary"
-									onClick={() => void generate(false)}
-									disabled={!prompt.trim() || busy !== null}
-									data-testid="generate-sheet-go"
-								>
-									<SparklesIcon className="size-4" />
-									{busy === "writing" ? "Writing…" : "Generate"}
-								</button>
-							</>
-						)}
-					</div>
-				</div>
+				<FormDialogFooter
+					status={
+						<p aria-live="polite" data-testid="generate-sheet-status">
+							{error ? (
+								<span className="text-miss">{error}</span>
+							) : busy === "writing" ? (
+								<span className="text-ink-2">Writing the phrases… this takes up to a minute.</span>
+							) : null}
+						</p>
+					}
+				>
+					{draft ? (
+						<>
+							<button
+								type="button"
+								className="q-btn ghost -ml-3 mr-auto text-miss"
+								onClick={onClose}
+								disabled={busy === "saving"}
+								data-testid="generate-sheet-discard"
+							>
+								Discard
+							</button>
+							<button
+								type="button"
+								className="q-btn sec"
+								onClick={() => void generate(true)}
+								disabled={busy !== null}
+								data-testid="generate-sheet-again"
+							>
+								<RefreshCwIcon className="size-4 max-[360px]:hidden" />
+								{busy === "writing" ? "Writing…" : "Try again"}
+							</button>
+							<button
+								type="button"
+								className="q-btn primary"
+								onClick={() => void save()}
+								disabled={busy !== null}
+								data-testid="generate-sheet-save"
+							>
+								{busy === "saving" ? (
+									"Saving…"
+								) : (
+									<span>
+										Save<span className="max-sm:sr-only"> cheatsheet</span>
+									</span>
+								)}
+							</button>
+						</>
+					) : (
+						<>
+							<button type="button" className="q-btn sec" onClick={onClose}>
+								Cancel
+							</button>
+							<button
+								type="button"
+								className="q-btn primary"
+								onClick={() => void generate(false)}
+								disabled={!prompt.trim() || busy !== null}
+								data-testid="generate-sheet-go"
+							>
+								<SparklesIcon className="size-4" />
+								{busy === "writing" ? "Writing…" : "Generate"}
+							</button>
+						</>
+					)}
+				</FormDialogFooter>
 			</div>
 		</div>
 	);
