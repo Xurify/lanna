@@ -154,7 +154,11 @@ export function measurePageLayout(routePath) {
 			) {
 				issues.push({ kind: "dialog-clip", message: `"${name}" does not fit in the visible dialog` });
 			}
-			if (window.matchMedia("(pointer: coarse)").matches && (box.height < 43.5 || box.width < 43.5)) {
+			const hit = window.getComputedStyle(button, "::after");
+			const reach = (side) => (hit.position === "absolute" ? Math.max(0, -parseFloat(hit[side]) || 0) : 0);
+			const hitHeight = box.height + reach("top") + reach("bottom");
+			const hitWidth = box.width + reach("left") + reach("right");
+			if (window.matchMedia("(pointer: coarse)").matches && (hitHeight < 43.5 || hitWidth < 43.5)) {
 				issues.push({ kind: "dialog-target", message: `"${name}" is smaller than 44 × 44 px on touch` });
 			}
 		}

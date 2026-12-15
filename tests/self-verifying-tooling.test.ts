@@ -167,6 +167,7 @@ describe("offline Watch and TikTok fixtures", () => {
 
 describe("verify-ui layout flags", () => {
 	it("detects wrapped, clipped and undersized dialog actions and a player covering content", () => {
+		const hitArea = { position: "static", top: "auto", right: "auto", bottom: "auto", left: "auto" };
 		const box = { left: 20, top: 300, right: 120, bottom: 344, width: 100, height: 44 };
 		const save = { ...box, left: 130, right: 230 };
 		const button = (textContent: string, bounds: typeof box) => ({ textContent, getBoundingClientRect: () => bounds });
@@ -185,7 +186,12 @@ describe("verify-ui layout flags", () => {
 			],
 		};
 		const restore = patchGlobals({
-			window: { innerWidth: 320, innerHeight: 600, matchMedia: () => ({ matches: true }) },
+			window: {
+				innerWidth: 320,
+				innerHeight: 600,
+				matchMedia: () => ({ matches: true }),
+				getComputedStyle: () => hitArea,
+			},
 			document: {
 				documentElement: { scrollWidth: 320 },
 				createRange: () => ({ selectNodeContents() {}, getClientRects: () => lines }),
@@ -201,6 +207,15 @@ describe("verify-ui layout flags", () => {
 		});
 		try {
 			assert.deepEqual(measurePageLayout("/start"), []);
+			Object.assign(box, { bottom: 336, height: 36 });
+			assert.deepEqual(
+				measurePageLayout("/start").map(({ kind }) => kind),
+				["dialog-target"],
+			);
+			Object.assign(hitArea, { position: "absolute", top: "-4px", right: "-4px", bottom: "-4px", left: "-4px" });
+			assert.deepEqual(measurePageLayout("/start"), []);
+			Object.assign(hitArea, { position: "static" });
+			Object.assign(box, { bottom: 344, height: 44 });
 			Object.assign(save, { top: 350, right: 318, height: 32 });
 			lines.push({ top: 120, width: 65 });
 			segments.scrollWidth = 256;
