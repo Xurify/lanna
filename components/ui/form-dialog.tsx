@@ -37,7 +37,7 @@ export function FormDialogFooter({
 	testId?: string;
 }) {
 	return (
-		<div data-testid={testId} className="shrink-0 border-t border-border px-4 py-3 sm:px-6 sm:py-4">
+		<div data-testid={testId} className="shrink-0 px-4 pb-4 sm:px-6 sm:pb-5">
 			{status && (
 				<div className="mb-3 max-h-[20dvh] overflow-y-auto text-sm text-ink-2 [overflow-wrap:anywhere] has-[>:only-child:empty]:mb-0">
 					{status}
