@@ -1,34 +1,20 @@
-/**
- * GET /api/languages — the languages the app can add, and which are ready
- * or being added.
- * POST /api/languages {action: "add", id, slot?: "strong" | "cheap" | "dictionary"} — start adding one in the
- * background (src/server/language-add.ts). The task shows in the sidebar's
- * Background section and ends in a ready notice; GET /api/activity has it.
- * POST /api/languages {action: "remove", id} — take a language off the
- * list: an added one's words and grammar map are deleted, a built-in one is
- * hidden. The learner's progress in it stays. Adding a hidden built-in puts
- * it back.
- */
+import { apiRoute, readJsonBody, publicErrorMessage } from "@/src/server/api-route";
 import {
 	addEstimates,
-	BODY_LIMITS,
-	bodyTooLarge,
 	languageCatalog,
 	removeLanguage,
 	restoreLanguage,
 	startLanguageAdd,
-} from "@/src/server";
+} from "@/src/server/language-add";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	return Response.json({ languages: languageCatalog(), writers: addEstimates() });
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { action?: unknown; id?: unknown; slot?: unknown } | null;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as { action?: unknown; id?: unknown; slot?: unknown } | null;
 	if ((body?.action !== "add" && body?.action !== "remove") || typeof body.id !== "string") {
 		return Response.json({ message: 'body must be {action: "add" | "remove", id}' }, { status: 400 });
 	}
@@ -42,6 +28,6 @@ export async function POST(req: Request) {
 		const { taskId } = startLanguageAdd(body.id, { slot });
 		return Response.json({ ok: true, taskId });
 	} catch (err) {
-		return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 409 });
+		return Response.json({ message: publicErrorMessage(err) }, { status: 409 });
 	}
-}
+});

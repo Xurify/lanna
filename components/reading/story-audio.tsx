@@ -1,38 +1,40 @@
 "use client";
 
 import { CheckIcon, LoaderCircleIcon, Volume2Icon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
 import type { StoryAudioStatus } from "@/src/core";
 
-const POLL_MS = 2000;
+const number = (value: number) => value.toLocaleString("en");
+const dollars = (value: number) => `$${value.toFixed(2)}`;
 
-const number = (n: number) => n.toLocaleString("en");
-const dollars = (n: number) => `$${n.toFixed(2)}`;
-
-/** The Library's one button for ElevenLabs audio on every story: what is
- *  missing and what it costs, a confirm before anything is spent, then the
- *  batch's progress. Hidden with no ElevenLabs key. */
 export function StoryAudioControl() {
 	const [status, setStatus] = useState<StoryAudioStatus | null>(null);
 	const [confirming, setConfirming] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const controllerRef = useRef<AbortController | null>(null);
 
 	const load = useCallback(async () => {
-		const res = await fetch("/api/read/audio").catch(() => null);
-		if (res?.ok) setStatus((await res.json()) as StoryAudioStatus);
+		controllerRef.current?.abort();
+		const controller = new AbortController();
+		controllerRef.current = controller;
+		const response = await fetch("/api/read/audio", { signal: controller.signal }).catch(() => null);
+		if (response?.ok && !controller.signal.aborted) setStatus((await response.json()) as StoryAudioStatus);
 	}, []);
 
 	const running = !!status?.job && !status.job.finishedAt;
 
 	useEffect(() => {
 		void load();
+		return () => controllerRef.current?.abort();
 	}, [load]);
 
-	useEffect(() => {
-		if (!running) return;
-		const timer = setInterval(() => void load(), POLL_MS);
-		return () => clearInterval(timer);
-	}, [running, load]);
+	useServerPushSync("story-audio-changed", () => void load(), {
+		active: running,
+		debounceMs: 250,
+		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
+		resyncWhenIdle: false,
+	});
 
 	const start = async () => {
 		setConfirming(false);

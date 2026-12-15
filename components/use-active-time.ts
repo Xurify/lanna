@@ -1,34 +1,15 @@
 "use client";
 
-/**
- * Measured practice time for one task (src/core/active-time.ts): the clock
- * runs while the learner is active, and whatever is unsent when they leave
- * (the page closes, the route changes, a lesson is dropped) goes to
- * /api/progress/time. A finished session sends its own time with `finish()`,
- * so a flush and a finish never count the same seconds.
- *
- *   interactive  the time between actions, each gap capped
- *   passive      the time the tab is visible and focused (Watch, Read, Listen)
- */
-
 import { useEffect, useRef } from "react";
 import { createActiveClock, MIN_SEND_MS, type ActiveClock, type TimedActivity } from "@/src/core";
 
 interface ActiveTime {
-	/** The session is done: hand out the unsent active ms and stop counting
-	 *  (the end card is not practice) until `restart()`. */
 	finish(): number;
-	/** A new session or card begins: start from zero and count again. */
 	restart(): void;
 }
 
 interface ActiveTimeOptions {
-	/** `false` for a page that is only sometimes practice (the setup wizard
-	 *  around the level check): nothing counts until `restart()`. */
 	start?: boolean;
-	/** Passive mode: whether the screen is one of the task's practice stages.
-	 *  The clock runs only while true, so waiting for an episode to be written
-	 *  or reading the end card does not count. Default true. */
 	active?: boolean;
 }
 
@@ -66,7 +47,6 @@ export function useActiveTime(
 		},
 	});
 
-	// A change of stage (passive) is a change of engagement, not a flush.
 	const stage = opts.active !== false;
 	useEffect(() => {
 		if (mode === "passive" && !stopped.current) clock.current!.engage(visibleAndFocused() && stage);

@@ -1,17 +1,3 @@
-/**
- * My mistakes (2026-11-01): what the lesson log says about
- * where the learner goes wrong and whether it is getting better. Pure and
- * browser-safe: it reads the logged reps and the mix-up record and returns
- * plain numbers, no model call. The page (`/mistakes`) saves the result as
- * a snapshot with its time, and the optional guide is written from it.
- *
- * Only first tries count (src/core/first-try.ts: the answer before any cue
- * or peek, never the retry at the end of the lesson, never a meaning check
- * or a word bank), so a miss that came back right on the second try still
- * shows. A Mix-ups lesson is kept out of the unit figures: its reps are
- * pairs of words, picked because they were already missed.
- */
-
 import type { AiStatus } from "./ai-status.ts";
 import type { ChatAnalysis } from "./chat-analysis.ts";
 import type { ListenAnalysis } from "./listen-analysis.ts";
@@ -23,7 +9,6 @@ import { FORM_SLIPS, type FormSlip } from "./form-slip.ts";
 import { isUnitId, unitInfo } from "./lesson.ts";
 import { mixupList, type MixupRecord, type MixupSummary } from "./mixups.ts";
 
-/** The part of a logged lesson the analysis reads. */
 export interface LoggedLesson {
 	at: string;
 	mode: string;
@@ -33,7 +18,6 @@ export interface LoggedLesson {
 		slug: string;
 		lemma: string;
 		answer: string;
-		/** The sentence and what was given, for the wrong first tries the guide reads. */
 		sentence?: string;
 		again?: boolean;
 		first?: { given: string; verdict: "exact" | "accents" | "wrong"; peeked?: boolean };
@@ -49,23 +33,18 @@ export interface UnitTrend {
 	reps: number;
 	wrong: number;
 	accuracy: number;
-	/** The last TREND_DAYS days against the days before, when both have enough reps. */
 	recent: number | null;
 	earlier: number | null;
 	trend: Trend;
 	slips: Partial<Record<FormSlip, number>>;
-	/** Where the true first-try rate likely is (95% Wilson interval). Few
-	 *  answers give a wide range; absent in snapshots from before it was kept. */
 	low?: number;
 	high?: number;
-	/** The range lies under WEAK_BAR: weak with enough answers to say so. */
 	weak?: boolean;
 }
 
 export interface MissedWord {
 	lemma: string;
 	slug: string;
-	/** The form the sentences wanted, as last missed. */
 	answer: string;
 	misses: number;
 	reps: number;
@@ -73,7 +52,6 @@ export interface MissedWord {
 	lastAt: string;
 }
 
-/** One wrong first try, kept so the guide can read what was really written. */
 export interface WrongSample {
 	at: string;
 	unit: string;
@@ -84,19 +62,15 @@ export interface WrongSample {
 }
 
 export interface WeekPoint {
-	/** Monday of the week, YYYY-MM-DD. */
 	week: string;
 	reps: number;
 	accuracy: number;
 }
 
 export interface MistakeAnalysis {
-	/** When this was computed (ISO). */
 	at: string;
-	/** First tries counted, and how many were wrong. */
 	reps: number;
 	wrong: number;
-	/** The first and last day the counted reps cover. */
 	from: string | null;
 	to: string | null;
 	units: UnitTrend[];
@@ -104,83 +78,54 @@ export interface MistakeAnalysis {
 	words: MissedWord[];
 	weeks: WeekPoint[];
 	mixups: MixupSummary[];
-	/** The latest wrong first tries, newest first. Absent in snapshots from before it was kept. */
 	samples?: WrongSample[];
-	/** What the Listen task says about hearing (src/core/listen-analysis.ts). Absent in snapshots from before it was kept. */
 	listening?: ListenAnalysis;
 	chat?: ChatAnalysis;
 	hardwords?: number;
 	hardwordsSample?: string[];
 }
 
-/** The guide as saved: the model's reply, its structured read, and what it was written from. */
 export interface GuideRecord {
-	/** The model's reply as written; the page shows it when `data` could not be read from it. */
 	text: string;
-	/** The reply read as patterns, guesses and a plan (parseGuide). */
 	data?: GuideData | null;
-	/** The practice targets the lexicon backs, for the personal lesson. */
 	practice?: PersonalPractice | null;
-	/** When it was written (ISO). */
 	at: string;
-	/** Digest of the facts it was written from (guideFacts). */
 	digest: string;
-	/** "provider:id" of the model that wrote it. */
 	model: string;
 	usage: StoryUsage;
 }
 
-/** What the My mistakes page reads: the analysis, the guide if any, and whether AI is ready. */
 export interface MistakesReport {
 	analysis: MistakeAnalysis;
 	guide: GuideRecord | null;
-	/** The guide was written from the facts the analysis has now. */
 	guideCurrent: boolean;
-	/** The deep read of the listening (src/core/listen-guide.ts) and whether it was written from the facts the analysis has now. Absent in reports from before it existed. */
 	listenGuide?: ListenGuideRecord | null;
 	listenGuideCurrent?: boolean;
-	/** Whether a model can be called (a slot is set and its key is there). */
 	ai: AiStatus;
 }
 
 export const TREND_DAYS = 14;
-/** First tries each window needs before the two are compared at all. */
 export const TREND_MIN_REPS = 6;
-/** How far apart the two windows must be, in standard errors, to call it a
- *  trend: a two-proportion z-test at the 5% level. Below that the change is
- *  as likely to be chance as real, and it reads "steady". */
+// A z of 1.96 is the two-sided 5% critical value of the normal distribution.
 export const TREND_Z = 1.96;
-/** A unit is listed once it has this many first tries. */
 const UNIT_MIN_REPS = 3;
-/** A unit is called weak only when even the top of its likely range is
- *  under this (the lesson pass bar the weak spots use, 85%). */
 export const WEAK_BAR = 0.85;
-/** Below this many first tries the page shows a unit's range with its score. */
 export const RANGE_SHOWN_UNDER = 20;
-/** A word is listed among the most missed from its second miss: one miss is
- *  a slip; the review deck already has it. */
 const WORD_MIN_MISSES = 2;
-/** The guide is written only from enough evidence: patterns read from a
- *  handful of answers are guesses dressed as findings. */
 export const GUIDE_MIN_REPS = 30;
 export const GUIDE_MIN_WRONG = 5;
 const WORDS_SHOWN = 8;
 const WEEKS_SHOWN = 8;
-/** Wrong first tries kept for the guide. */
 export const SAMPLES_KEPT = 15;
 
 const DAY_MS = 86_400_000;
 
-/** Monday of the week a UTC instant is in. */
 function weekOf(at: number): string {
 	const d = new Date(at);
 	const back = (d.getUTCDay() + 6) % 7;
 	return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back)).toISOString().slice(0, 10);
 }
 
-/** The 95% Wilson score interval of right / n: where the true rate likely
- *  is. It stays inside 0..1 and is honest with few answers (5 of 8 is
- *  "somewhere between 31% and 86%", not "63%"). */
 export function wilson(right: number, n: number, z = 1.96): { low: number; high: number } {
 	if (n <= 0) return { low: 0, high: 1 };
 	const p = right / n;
@@ -191,8 +136,6 @@ export function wilson(right: number, n: number, z = 1.96): { low: number; high:
 	return { low: Math.max(0, (center - spread) / div), high: Math.min(1, (center + spread) / div) };
 }
 
-/** Better or worse only when the two windows differ by more than chance
- *  would (a two-proportion z-test); "new" when either has too few answers. */
 export function trendOf(recent: { reps: number; right: number }, earlier: { reps: number; right: number }): Trend {
 	if (recent.reps < TREND_MIN_REPS || earlier.reps < TREND_MIN_REPS) return "new";
 	const p1 = recent.right / recent.reps;
@@ -204,7 +147,6 @@ export function trendOf(recent: { reps: number; right: number }, earlier: { reps
 	return z >= TREND_Z ? "better" : z <= -TREND_Z ? "worse" : "steady";
 }
 
-/** Whether there is enough evidence to write the guide, and how far off. */
 export function guideReadiness(a: Pick<MistakeAnalysis, "reps" | "wrong" | "chat">): {
 	ready: boolean;
 	reps: number;
@@ -357,9 +299,6 @@ export function analyzeMistakes(
 	};
 }
 
-/** The facts the guide is written from, and what decides whether a saved
- *  guide is still current: the same facts give the same digest, so a guide
- *  is never paid for twice for the same evidence. */
 export function guideFacts(a: MistakeAnalysis): string {
 	const pct = (x: number) => `${Math.round(x * 100)}%`;
 	const lines: string[] = [
@@ -402,7 +341,6 @@ export function guideFacts(a: MistakeAnalysis): string {
 	return lines.join("\n");
 }
 
-/** A short stable digest of the facts (FNV-1a), for the guide's cache. */
 export function digest(text: string): string {
 	let h = 0x811c9dc5;
 	for (let i = 0; i < text.length; i++) {
@@ -412,26 +350,16 @@ export function digest(text: string): string {
 	return h.toString(16).padStart(8, "0");
 }
 
-/** What the guide says, as the model returns it (src/server/mistakes-guide.ts). */
 export interface GuideData {
-	/** What keeps going wrong: the pattern behind several misses. */
 	patterns: Array<{ title: string; evidence: string; why: string; fix: string }>;
-	/** What may trip the learner next: guesses, said as guesses. */
 	next: Array<{ what: string; why: string }>;
-	/** What to do this week, each tied to something the app can open. */
 	plan: Array<{ step: string; kind: "mixups" | "unit" | "review" | "other"; unit?: string }>;
-	/** What the personal lesson should drill, as the model named it; the
-	 *  server keeps only what the lexicon can back (src/server/personal.ts). */
 	practice?: { words: string[]; units: string[]; pairs: Array<[string, string]> };
 }
 
 const clip = (v: unknown, max: number): string =>
 	typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
 
-/** The guide's JSON from the model's text, or null when it is not one: a
- *  reply wrapped in prose or fences is cut to its outermost braces; every
- *  field is a bounded string and every list is capped, so a bad reply cannot
- *  fill the page. */
 export function parseGuide(text: string): GuideData | null {
 	const from = text.indexOf("{");
 	const to = text.lastIndexOf("}");

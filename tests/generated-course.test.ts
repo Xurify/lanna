@@ -6,10 +6,11 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { after, describe, test } from "node:test";
 import type { Course } from "../src/core/course.ts";
 import type { LexiconEntry } from "../src/core/review.ts";
 import type { UnitId } from "../src/core/lesson.ts";
+import { patchGlobals } from "./helpers/globals.ts";
 
 const COURSE: Course = {
 	language: "czech",
@@ -69,7 +70,8 @@ const COURSE: Course = {
 	],
 };
 
-(globalThis as Record<string, unknown>).__lhCourse = COURSE;
+const restoreCourse = patchGlobals({ __lhCourse: COURSE });
+after(() => restoreCourse());
 const lesson = await import("../src/core/lesson.ts");
 const curriculum = await import("../src/core/curriculum.ts");
 const onboarding = await import("../src/core/onboarding.ts");

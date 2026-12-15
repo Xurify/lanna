@@ -1,13 +1,5 @@
 import { Pulse } from "@/components/task-frame";
 
-/**
- * Shown the moment a tab is clicked. Every page is rendered on the server per
- * request (it reads the learner's files), so without this a click waits for
- * that render, with no change on screen and the URL not yet updated, which
- * feels like a dead button. With it, the route changes at once and the page
- * fills in. The shapes match the page header every screen starts with, so
- * little moves when the real page arrives.
- */
 export default function Loading() {
 	return (
 		<div className="min-h-dvh bg-background" aria-busy="true" aria-live="polite" data-testid="route-loading">

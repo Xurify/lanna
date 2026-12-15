@@ -46,7 +46,7 @@ export function isTurnRunning(status: SessionStatus): boolean {
 	return status === "submitted" || status === "streaming";
 }
 
-export function emptyRunningTurn(): RunningTurn {
+function emptyRunningTurn(): RunningTurn {
 	return {
 		executions: new Map(),
 		streamingIds: new Set(),

@@ -1,22 +1,8 @@
 "use client";
 
-/**
- * The climb (/curriculum): the path to the target level as a calm list.
- * Each CEFR stage is a section with a strip of its chapters (teal for done,
- * outlined for the one you are on, hairline for what is ahead, dashed for
- * what is still locked), and each chapter is a row that folds out to its
- * units. Compact mode shows only the stage you are on. The "mountain" view
- * (full mode only) reads the same data as a mountain per level beside the chapter
- * cards, highest level first.
- *
- * Pure render over the server's CurriculumState (src/core/curriculum.ts).
- * Starting a tutor unit or a scene is handed up, because those need a
- * configured model (the pages gate them with the setup dialog).
- */
-
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { ChevronDownIcon, ChevronRightIcon, MapIcon } from "lucide-react";
+import { ChevronDownIcon, MapIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ExamRow, UnitRow } from "@/components/curriculum-path";
 import { QCheck } from "@/components/quiet/icon";
@@ -37,7 +23,6 @@ type Mark = "done" | "next" | "ahead" | "locked";
 const markOf = (ch: ChapterState, current: boolean): Mark =>
 	ch.done ? "done" : current ? "next" : ch.open ? "ahead" : "locked";
 
-/** One chapter's mark: the teal check, a teal ring, a hairline ring, or a dashed one. */
 function ChapterMark({ mark, label }: { mark: Mark; label: string | number }) {
 	return (
 		<span
@@ -56,7 +41,6 @@ function ChapterMark({ mark, label }: { mark: Mark; label: string | number }) {
 	);
 }
 
-/** A stage's chapters as proportional segments, as the plan strip on Today. */
 function StageStrip({ chapters, currentId }: { chapters: ChapterState[]; currentId: string }) {
 	return (
 		<div className="q-strip" style={{ height: 10, marginTop: 0 }} aria-hidden="true">
@@ -82,7 +66,6 @@ const R = 13;
 const XL = 40;
 const XR = VW - 40;
 const nodeX = (i: number) => (i % 2 === 0 ? XL : XR);
-// The label knocks the trail out behind itself.
 const HALO = {
 	paintOrder: "stroke" as const,
 	stroke: "var(--q-card)",
@@ -90,7 +73,6 @@ const HALO = {
 	strokeLinejoin: "round" as const,
 };
 
-/** One level as a mountain: the chapters are stops on a dotted trail that zigzags up the slope, a flag at the top. Solid teal behind you, dotted ahead, the climber between stops by the units done in the chapter you are on. Names only; the descriptions are in the list beside it. */
 function ClimbMap({
 	stage,
 	chapters,
@@ -114,7 +96,6 @@ function ClimbMap({
 	const segs = (from: number, to: number) =>
 		trail.slice(from, to).reduce<string[]>((acc, p, i, arr) => (i > 0 ? [...acc, seg(arr[i - 1]!, p)] : acc), []);
 	const cur = currentIndex >= 0 ? chapters[currentIndex]! : undefined;
-	// The climber stands on the way from the current stop to the next, by the share of its units done.
 	const share = cur && cur.total > 0 ? Math.min(1, cur.doneCount / cur.total) : 0;
 	const from = trail[Math.max(reached, 0)]!;
 	const to = trail[Math.min(reached + 1, trail.length - 1)]!;
@@ -266,13 +247,13 @@ function ClimbMap({
 	);
 }
 
-/** The sign at the top of a level's trail: the level after it, or the goal. */
 function summitSign(stage: Stage, goal: string): string {
 	const next = STAGES[STAGES.findIndex((s) => s.id === stage.id) + 1];
 	return stage.level === goal || !next ? `${stage.level} · your goal` : `${next.level} · ${next.title}`;
 }
 
 interface ClimbProps {
+	selectedStage?: Stage["id"];
 	view?: "chapters" | "mountain";
 	state: CurriculumState | null;
 	next?: string;
@@ -287,6 +268,7 @@ interface ClimbProps {
 }
 
 export function Climb({
+	selectedStage,
 	state,
 	next,
 	view = "chapters",
@@ -300,14 +282,11 @@ export function Climb({
 	onScene,
 }: ClimbProps) {
 	const weakBy = new Map((weak ?? []).map((w) => [w.unit as string, w]));
-	const currentRef = useRef<HTMLElement>(null);
-	// The whole list is tall: open it where the learner stands.
-	useEffect(() => {
-		if (mode === "full") currentRef.current?.scrollIntoView({ block: "center" });
-	}, [mode]);
+
 	if (!state) return <ClimbSkeleton compact={mode === "compact"} view={view} />;
 	const currentStage = STAGES.find((s) => s.level === state.level) ?? STAGES[0]!;
-	const stages: Stage[] = mode === "compact" ? [currentStage] : [...STAGES];
+	const stages: Stage[] =
+		mode === "compact" ? [currentStage] : STAGES.filter((s) => !selectedStage || s.id === selectedStage);
 	const chapterUnits = (ch: ChapterState) => (
 		<ol className="flex flex-col gap-0.5" data-testid={`climb-units-${ch.id}`}>
 			{ch.units.map((u) => (
@@ -350,15 +329,11 @@ export function Climb({
 					const done = chapters.reduce((n, c) => n + c.doneCount, 0);
 					const total = chapters.reduce((n, c) => n + c.total, 0);
 					const current = stage.id === currentStage.id;
-					const reached = chapters.some((c) => c.open);
 					return (
 						<section
 							key={stage.id}
-							ref={current ? currentRef : undefined}
-							className={cn(
-								"grid grid-cols-[minmax(0,1fr)] gap-6 @3xl:grid-cols-[19.5rem_minmax(0,1fr)]",
-								!reached && "opacity-80",
-							)}
+
+							className="grid grid-cols-[minmax(0,1fr)] gap-6 @3xl:grid-cols-[19.5rem_minmax(0,1fr)]"
 							data-testid={`stage-${stage.id}`}
 							aria-labelledby={`stage-${stage.id}-title`}
 						>
@@ -406,13 +381,11 @@ export function Climb({
 				const done = chapters.reduce((n, c) => n + c.doneCount, 0);
 				const total = chapters.reduce((n, c) => n + c.total, 0);
 				const current = stage.id === currentStage.id;
-				const reached = chapters.some((c) => c.open);
 				const goal = stage.level === goalLevel;
 				return (
 					<section
 						key={stage.id}
-						ref={current ? currentRef : undefined}
-						className={cn(!reached && "opacity-80")}
+
 						data-testid={`stage-${stage.id}`}
 						aria-labelledby={`stage-${stage.id}-title`}
 					>
@@ -458,8 +431,6 @@ export function Climb({
 	);
 }
 
-/** A chapter's card: title, where it stands, its units behind a fold (open
- *  where the work is). */
 function ChapterCard({
 	chapter: ch,
 	index,
@@ -496,21 +467,30 @@ function ChapterCard({
 				<span className="min-w-0 flex-1">
 					<span className={cn("block text-sm font-semibold", ch.open || ch.done ? "text-foreground" : "text-ink-4")}>
 						{ch.title}
+						{current && !ch.done && <span className="ml-2 text-xs text-teal-2">You’re here</span>}
 					</span>
 					<span className="block truncate text-xs text-ink-3">{sub}</span>
 				</span>
-				{open ? (
-					<ChevronDownIcon className="size-4 shrink-0 text-ink-3" strokeWidth={1.6} />
-				) : (
-					<ChevronRightIcon className="size-4 shrink-0 text-ink-3" strokeWidth={1.6} />
-				)}
+				<ChevronDownIcon
+					className={cn("size-4 shrink-0 text-ink-3 transition-transform duration-150 ease-out", !open && "-rotate-90")}
+					strokeWidth={1.6}
+				/>
 			</button>
-			{open && <div className="px-2 pb-2">{children}</div>}
+			<div
+				className={cn(
+					"grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+					open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+				)}
+				inert={!open || undefined}
+			>
+				<div className="overflow-hidden">
+					<div className="px-2 pb-2">{children}</div>
+				</div>
+			</div>
 		</li>
 	);
 }
 
-/** The same shape while the state loads, so nothing jumps (CLS 0). */
 function ClimbSkeleton({ compact, view }: { compact: boolean; view: "chapters" | "mountain" }) {
 	if (!compact && view === "mountain") {
 		return (
@@ -520,8 +500,8 @@ function ClimbSkeleton({ compact, view }: { compact: boolean; view: "chapters" |
 				data-testid="climb-loading"
 				className="grid grid-cols-[minmax(0,1fr)] gap-6 @3xl:grid-cols-[19.5rem_minmax(0,1fr)]"
 			>
-				<div className="aspect-[312/392] w-full animate-pulse rounded-xl bg-well" />
-				<div className="h-96 w-full animate-pulse rounded-xl bg-well" />
+				<div className="aspect-[312/392] w-full animate-pulse rounded-xl bg-well motion-reduce:animate-none" />
+				<div className="h-96 w-full animate-pulse rounded-xl bg-well motion-reduce:animate-none" />
 			</div>
 		);
 	}

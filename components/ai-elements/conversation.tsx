@@ -69,20 +69,26 @@ export const ConversationScrollButton = ({ className, ...props }: ConversationSc
 	}, [scrollToBottom]);
 
 	return (
-		!isAtBottom && (
-			<Button
-				className={cn(
-					"absolute bottom-4 left-[50%] translate-x-[-50%] rounded-full dark:bg-background dark:hover:bg-muted",
-					className,
-				)}
-				onClick={handleScrollToBottom}
-				size="icon"
-				type="button"
-				variant="outline"
-				{...props}
-			>
-				<ArrowDownIcon className="size-4" />
-			</Button>
-		)
+		<div
+			className={cn(
+				"absolute bottom-4 left-1/2 -translate-x-1/2 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none",
+				isAtBottom ? "pointer-events-none translate-y-1.5 scale-95 opacity-0" : "translate-y-0 scale-100 opacity-100",
+				className,
+			)}
+			aria-hidden={isAtBottom || undefined}
+		>
+			{!isAtBottom && (
+				<Button
+					className="rounded-full dark:bg-background dark:hover:bg-muted"
+					onClick={handleScrollToBottom}
+					size="icon"
+					type="button"
+					variant="outline"
+					{...props}
+				>
+					<ArrowDownIcon className="size-4" />
+				</Button>
+			)}
+		</div>
 	);
 };

@@ -1,18 +1,17 @@
 "use client";
 
-/**
- * Pronunciation on screen (2026-10-28): the chip a spoken
- * line gets, and the "work on" block the end screens share (src/core/
- * pronounce.ts for the scores and the report).
- */
-
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDownIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SECONDARY, SMALL } from "@/components/ui/learn-buttons";
-import { SoundPictures } from "@/components/phonology/sound-pictures";
 import { speak, useActiveLanguage } from "@/components/speech";
+
+const SoundPictures = dynamic(
+	() => import("@/components/phonology/sound-pictures").then((module) => module.SoundPictures),
+	{ ssr: false },
+);
 import {
 	PRON_CLEAR,
 	PRON_GOOD,
@@ -35,7 +34,6 @@ function pronBg(overall: number): string {
 			: "bg-miss-soft text-miss";
 }
 
-/** "Clear · 92" with the weak words in the title. */
 export function PronChip({ score, big = false }: { score: PronScore; big?: boolean }) {
 	const weak = score.words.filter((w) => w.error === "omission" || w.error === "mispronunciation" || w.score < 60);
 	const title = [
@@ -61,7 +59,6 @@ export function PronChip({ score, big = false }: { score: PronScore; big?: boole
 	);
 }
 
-/** The sounds and words that keep scoring low, with articulatory diagnostics and drill links. */
 export function PronWorkOn({ report, className }: { report: PronReport | undefined; className?: string }) {
 	const lang = useActiveLanguage();
 	const [activeSound, setActiveSound] = useState<string | null>(null);
@@ -130,7 +127,7 @@ export function PronWorkOn({ report, className }: { report: PronReport | undefin
 											{chip}
 											<ChevronDownIcon
 												className={cn("size-3.5 text-ink-3 transition-transform", isExpanded && "rotate-180")}
-												strokeWidth={1.8}
+												strokeWidth={1.6}
 												aria-hidden="true"
 											/>
 										</button>
@@ -204,7 +201,7 @@ export function PronWorkOn({ report, className }: { report: PronReport | undefin
 								aria-label={`Play ${w.word}`}
 								className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
 							>
-								<Volume2Icon className="size-3.5" />
+								<Volume2Icon className="size-3.5" strokeWidth={1.6} />
 							</button>
 						</li>
 					))}

@@ -172,18 +172,26 @@ export function WordCheck() {
 	}, [id, result, answered, time, router]);
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (
+				belongsToLayoutAccent(event) ||
+				event.defaultPrevented ||
+				event.repeat ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.altKey
+			)
+				return;
+			if (event.key === "Escape") {
 				leave();
 				return;
 			}
 			if (result) {
-				if (e.key === "Enter" && !endEnterBlocked(e)) router.push(WORDS_HREF);
+				if (event.key === "Enter" && !endEnterBlocked(event)) router.push(WORDS_HREF);
 				return;
 			}
-			if (feedback && e.key === "Enter" && !onFocusedControl(e)) {
-				e.preventDefault();
+			if (feedback && event.key === "Enter" && !onFocusedControl(event)) {
+				event.preventDefault();
 				next();
 			}
 		};

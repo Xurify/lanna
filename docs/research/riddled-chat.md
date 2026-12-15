@@ -52,7 +52,7 @@ The order of items is variation theory (Marton 2015): a learner notices a featur
 | Two short paragraphs, glossed forms, one question | The chat's prompt (`src/agent/prompts/chat/10-chat.md`): about 90 words, plain prose with no headings or lists, every form followed by its meaning, at most one question. |
 | Change one thing at a time, fade the hints, come back to a miss | The same prompt, "Breaking a concept down". |
 | "Clear this better" → a new frame | "When the learner is lost": a grid, a drawing, a minimal pair, a bridge, or a smaller first piece, shorter than before. |
-| Drawings written in the reply, on the theme's colors | ` ```svg ` fences render in the page (`components/sketch-figure.tsx`) after an allowlist rebuild (`src/core/sketch.ts`): the same idea as theirs, in the Lanna ink look (a pen wobble filter, strokes that draw themselves on a new drawing, teal for the one thing that matters). The prompt is `src/agent/prompts/chat/20-drawing.md`. |
+| Drawings written in the reply, on the theme's colors | ` ```svg ` fences render in the page (`components/sketch-figure.tsx`) after an allowlist rebuild (`src/core/sketch.ts`): the same idea as theirs, in the Lanna ink look (a pen wobble filter, strokes that draw themselves on a new drawing, teal for the one thing that matters). The prompt is `src/agent/prompts/drawing/10-drawing.md`. |
 | Drawings in steps | `<g data-step data-caption>`, with Back, Next and a counter under the drawing. |
 | Asking for help in words | One-tap replies under the tutor's last message: Hint, I don't know, Explain it another way when a question is open; Quiz me, Explain it another way, Draw it otherwise. |
 

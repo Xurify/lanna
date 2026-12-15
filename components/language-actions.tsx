@@ -1,18 +1,18 @@
 "use client";
 
-/**
- * Switching, removing and adding target languages, shared by the sidebar's
- * language menu and Settings → Learning, so both ask the same questions and
- * restart the same way (components/switch-language.ts).
- */
-
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
-import { AddLanguageDialog } from "@/components/add-language-dialog";
 import { landingAfterSwitch, switchLanguage } from "@/components/switch-language";
+import { belongsToLayoutAccent } from "@/src/core";
+
+const AddLanguageDialog = dynamic(
+	() => import("@/components/add-language-dialog").then((module) => module.AddLanguageDialog),
+	{ ssr: false },
+);
 
 export interface ProfileEntry {
 	id: string;
@@ -20,7 +20,7 @@ export interface ProfileEntry {
 	endonym: string;
 	english: string;
 	lexicon: boolean;
-	seed: boolean;
+	seed?: boolean;
 	removable?: boolean;
 }
 
@@ -37,12 +37,10 @@ export function useLanguageActions({
 	onChanged: (next?: ProfileInfo) => void;
 }) {
 	const [removing, setRemoving] = useState<ProfileEntry | null>(null);
-	// The language the Add dialog opens on, or true for none.
 	const [adding, setAdding] = useState<string | boolean>(false);
 	const [note, setNote] = useState<string | null>(null);
 	const [switching, setSwitching] = useState<string | null>(null);
 
-	/** Pick a language: it runs at once and the page loads again in it. */
 	const choose = async (id: string) => {
 		if (!profile || id === profile.active || switching) return;
 		const entry = profile.profiles.find((p) => p.id === id);
@@ -84,7 +82,6 @@ export function useLanguageActions({
 
 	return {
 		choose: (id: string) => void choose(id),
-		/** The language being switched to while the page reloads. */
 		switching,
 		askRemove: (entry: ProfileEntry) => {
 			setNote(null);
@@ -176,11 +173,10 @@ function ConfirmDialog({
 	useEffect(() => {
 		const previous = document.activeElement as HTMLElement | null;
 		confirmRef.current?.focus();
-		// Capture phase: the Settings dialog under this one closes on Escape too, and one Escape should close only this.
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopImmediatePropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
 			cancelRef.current();
 		};
 		document.addEventListener("keydown", onKey, true);
@@ -192,17 +188,14 @@ function ConfirmDialog({
 
 	if (typeof document === "undefined") return null;
 	return createPortal(
-		<div
-			className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
-			{...dismiss}
-		>
+		<div className="lanna-fade fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" {...dismiss}>
 			<div
 				role="alertdialog"
 				aria-modal="true"
 				aria-labelledby={`${testid}-title`}
 				data-testid={testid}
 				onClick={(e) => e.stopPropagation()}
-				className="flex w-[28rem] max-w-full flex-col gap-4 rounded-xl bg-card p-6 shadow-raise-hi animate-in zoom-in-95 duration-150"
+				className="lanna-dialog-in flex w-[28rem] max-w-full flex-col gap-4 rounded-xl bg-card p-6 shadow-raise-hi"
 			>
 				<div className="flex items-center gap-3">
 					<div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/40">

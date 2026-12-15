@@ -1,0 +1,61 @@
+{
+	"scene": "cafe",
+	"turns": [
+		{
+			"tutor": { "text": "Здравствуйте! Что вам принести?", "en": "Hello! What can I bring you?" },
+			"options": [
+				{ "text": "Здравствуйте. Я хочу кофе, пожалуйста.", "correct": true, "lemmas": ["хотеть", "кофе", "пожалуйста"] },
+				{ "text": "Здравствуйте. Я хотеть кофе, пожалуйста.", "why": "Russian needs the conjugated verb here: 'хочу' (I want), not the infinitive 'хотеть'." },
+				{ "text": "Здравствуйте. Я хочешь кофе, пожалуйста.", "why": "'Хочешь' is you want; I want is 'хочу'." }
+			]
+		},
+		{
+			"tutor": { "text": "С молоком или без молока?", "en": "With milk or without milk?" },
+			"options": [
+				{ "text": "С молоком, пожалуйста.", "correct": true, "lemmas": ["молоко", "пожалуйста"] },
+				{ "text": "С молоко, пожалуйста.", "why": "'С' meaning with takes the instrumental: 'с молоком'." },
+				{ "text": "Без молоком, пожалуйста.", "why": "'Без' takes the genitive: 'без молока'." }
+			]
+		},
+		{
+			"tutor": { "text": "У нас есть шоколадный торт и яблочный пирог.", "en": "We have chocolate cake and apple pie." },
+			"options": [
+				{ "text": "Что вы посоветуете?", "correct": true, "lemmas": ["советовать"] },
+				{ "text": "Что ты посоветуешь?", "why": "To a waiter you say 'вы': 'Что вы посоветуете?'; 'ты' is for friends and family." },
+				{ "text": "Что вы посоветуешь?", "why": "With 'вы' the verb ends in -ете: 'посоветуете'." }
+			]
+		},
+		{
+			"tutor": { "text": "Торт очень вкусный. Попробуйте!", "en": "The cake is very good. Try it!" },
+			"options": [
+				{ "text": "Хорошо, дайте мне кусок торта.", "correct": true, "lemmas": ["дать", "кусок", "торт"] },
+				{ "text": "Хорошо, дайте мне кусок торт.", "why": "After 'кусок' (a piece of) the genitive follows: 'кусок торта'." },
+				{ "text": "Хорошо, дайте я кусок торта.", "why": "Give me takes the dative: 'дайте мне', not the nominative 'я'." }
+			]
+		},
+		{
+			"tutor": { "text": "Что-нибудь ещё?", "en": "Anything else?" },
+			"options": [
+				{ "text": "Нет, спасибо, это всё.", "correct": true, "lemmas": ["нет", "спасибо"] },
+				{ "text": "Нет, пожалуйста, это всё.", "why": "'Спасибо' is the thanks; 'пожалуйста' is please or you're welcome." },
+				{ "text": "Нет, спасибо, это весь.", "why": "'Весь' is masculine all and needs a noun; that is all is 'это всё'." }
+			]
+		},
+		{
+			"tutor": { "text": "С вас триста рублей.", "en": "That will be three hundred roubles." },
+			"options": [
+				{ "text": "Можно заплатить картой?", "correct": true, "lemmas": ["можно", "заплатить", "карта"] },
+				{ "text": "Можно заплатить карта?", "why": "Paying by card is the instrumental: 'картой', not the nominative 'карта'." },
+				{ "text": "Можно заплатить в карте?", "why": "By card is the bare instrumental 'картой'; 'в карте' means inside the card." }
+			]
+		},
+		{
+			"tutor": { "text": "Конечно. Вот ваш чек. До свидания!", "en": "Of course. Here is your receipt. Goodbye!" },
+			"options": [
+				{ "text": "Спасибо! До свидания!", "correct": true, "lemmas": ["спасибо", "свидание"] },
+				{ "text": "Спасибо! Здравствуйте!", "why": "On leaving you say 'до свидания'; 'здравствуйте' is the hello." },
+				{ "text": "Спасибо! Досвидания!", "why": "Goodbye is two words in Russian: 'до свидания'." }
+			]
+		}
+	]
+}

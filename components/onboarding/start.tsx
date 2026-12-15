@@ -1,27 +1,6 @@
 "use client";
 
-/**
- * Setup (onboarding, 2026-10-28) — the minute that replaces
- * the placement chat. Four short screens, every one skippable, no model
- * call anywhere:
- *
- *   1  What it is for        — can-do purposes that map onto the map's
- *                              goals and scenes; the target follows
- *   2  What you bring        — the languages you know and how well,
- *                              how much of the language already
- *   3  Time                  — minutes a day, days a week, and the date
- *                              that pace reaches the target
- *   4  Where you stand       — the placement drill (src/core/onboarding.ts
- *                              staircase), or "start at the beginning"
- *
- * The profile is written to progress.json after screen 3 (PUT
- * /api/progress {goal}), so skipping the drill loses nothing; the drill's
- * result (POST /api/placement) tests units out and picks the first
- * chapter. Everything the tutor later needs is in that record.
- * ?edit=1 reopens the same screens pre-filled, with a re-check option.
- */
-
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, CheckIcon, FlagIcon, LoaderCircleIcon, XIcon } from "lucide-react";
@@ -85,7 +64,6 @@ interface Draft {
 
 const COLUMN = "mx-auto w-full max-w-2xl px-6";
 
-/** When a language leaves the known list it leaves the explanation list too; English stands in for an empty one. */
 export function keepExplain(explain: readonly Lang[], languages: readonly Lang[]): Lang[] {
 	const kept = explain.filter((l) => l === "en" || languages.includes(l));
 	return kept.length ? kept : ["en"];
@@ -118,12 +96,12 @@ export function Start({
 	hoursDone,
 	onCheck = false,
 }: {
-	/** The language being learned (the running profile). */ target: { code: string; english: string };
+	target: { code: string; english: string };
 	goal: LearnerGoal | null;
 	edit: boolean;
 	hoursDone: number;
 	currentChapter: string;
-	/** Open on the check (the last screen), not the first. */ onCheck?: boolean;
+	onCheck?: boolean;
 }) {
 	const router = useRouter();
 	const [step, setStep] = useState<Step>(onCheck ? 4 : 1);
@@ -133,12 +111,11 @@ export function Start({
 	const [check, setCheck] = useState<CheckStart | null>(null);
 	const [stage, setStage] = useState<"ladder" | "edge" | "words">("ladder");
 	const [checkMs, setCheckMs] = useState(0);
-	// Only the level check is practice, not the setup form around it: the
-	// clock starts when the check loads and ends when it is saved.
 	const activeTime = useActiveTime("placement", "interactive", { start: false });
 	const [outcome, setOutcome] = useState<CheckResult | null>(null);
 	const [drilling, setDrilling] = useState(false);
 	const [hoursOpen, setHoursOpen] = useState(false);
+	const savingRef = useRef(false);
 
 	const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
 	const examLevel = d.examLevel ?? undefined;
@@ -149,15 +126,18 @@ export function Start({
 	const eta = etaFromScratch(level, d.minutes, d.days, hoursDone, new Date());
 	const tz = new Date().getTimezoneOffset();
 
-	// Enter moves on from the first three screens (not while typing).
 	useEffect(() => {
-		if (step === 4) return;
-		const onKey = (e: KeyboardEvent) => {
-			const t = e.target as HTMLElement | null;
-			// A focused control keeps its own Enter (a button clicks, a radio picks):
-			// the window must not also advance the wizard.
-			if (e.key !== "Enter" || (t && t.closest("input,select,textarea,button,[role=radio],[role=checkbox]"))) return;
-			e.preventDefault();
+		if (step === 4 || hoursOpen || saving) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (hoursOpen || saving || document.querySelector("[data-lanna-menu]")) return;
+			const targetElement = event.target as HTMLElement | null;
+			if (
+				event.key !== "Enter" ||
+				(targetElement && targetElement.closest("input,select,textarea,button,[role=radio],[role=checkbox]"))
+			) {
+				return;
+			}
+			event.preventDefault();
 			void next();
 		};
 		window.addEventListener("keydown", onKey);
@@ -166,10 +146,11 @@ export function Start({
 
 	const save = useCallback(
 		async (extra: Record<string, unknown> = {}) => {
+			savingRef.current = true;
 			setSaving(true);
 			setError(null);
 			try {
-				const res = await fetch(`/api/progress?tz=${tz}`, {
+				const response = await fetch(`/api/progress?tz=${tz}`, {
 					method: "PUT",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
@@ -188,12 +169,13 @@ export function Start({
 						},
 					}),
 				});
-				if (!res.ok) throw new Error(String(res.status));
+				if (!response.ok) throw new Error(String(response.status));
 				return true;
 			} catch {
 				setError("Couldn't save. Try again.");
 				return false;
 			} finally {
+				savingRef.current = false;
 				setSaving(false);
 			}
 		},
@@ -201,14 +183,13 @@ export function Start({
 	);
 
 	const next = async () => {
-		if (blocked) return;
+		if (blocked || saving || savingRef.current) return;
 		if (step < 3) return setStep((step + 1) as Step);
 		if (step === 3) {
 			if (await save()) setStep(4);
 		}
 	};
 	const skipAll = async () => {
-		// Skipping still records that setup was seen, with sane defaults.
 		if (
 			await fetch(`/api/progress?tz=${tz}`, {
 				method: "PUT",
@@ -238,7 +219,6 @@ export function Start({
 		}
 	};
 
-	/** The ladder is done: the tutor's questions at the edge come next. */
 	const ladderDone = useCallback((ms: number) => {
 		setCheckMs(ms);
 		setStage("edge");
@@ -267,7 +247,6 @@ export function Start({
 
 	const stageError = useCallback((msg: string) => setError(msg), []);
 
-	/** The Socratic follow-up: an Ask chat seeded with the misses. */
 	const goDeeper = () => {
 		const missed = outcome?.missed ?? [];
 		const lines = missed
@@ -315,8 +294,6 @@ export function Start({
 						<XIcon className="size-5" />
 					</Link>
 				) : (
-					// First run: Today sends a fresh profile here, so closing
-					// is the same as skipping (the record is stamped either way).
 					<button
 						type="button"
 						onClick={() => void skipAll()}
@@ -366,7 +343,7 @@ export function Start({
 										disabled={full}
 										onClick={() => set("purposes", on ? d.purposes.filter((x) => x !== p.id) : [...d.purposes, p.id])}
 										className={cn(
-											"flex items-start gap-3 rounded-2xl border-2 bg-card px-4 py-3.5 text-left transition-colors",
+											"lanna-press flex items-start gap-3 rounded-2xl border-2 bg-card px-4 py-3.5 text-left transition-colors",
 											on ? "border-go bg-go/10" : "border-border hover:border-foreground/40",
 											full && "opacity-50",
 										)}
@@ -629,15 +606,6 @@ export function Start({
 				)}
 
 				{step === 4 && outcome && <Result outcome={outcome} edit={edit} onDeeper={goDeeper} target={target.english} />}
-
-				{error && (
-					<p
-						className="mt-6 rounded-xl border border-miss/40 bg-miss-soft px-4 py-3 font-prose text-sm text-foreground"
-						role="alert"
-					>
-						{error}
-					</p>
-				)}
 			</main>
 
 			<HoursSheet
@@ -650,8 +618,18 @@ export function Start({
 				languages={d.languages}
 			/>
 
-			{step < 4 && (
-				<div className="border-t border-border">
+			{step < 4 ? (
+				<div className="sticky bottom-0 z-10 border-t border-border bg-background">
+					{error && (
+						<div className={cn(COLUMN, "pt-4")}>
+							<p
+								className="rounded-xl border border-miss/40 bg-miss-soft px-4 py-3 font-prose text-sm text-foreground"
+								role="alert"
+							>
+								{error}
+							</p>
+						</div>
+					)}
 					<div className={cn(COLUMN, "flex min-h-24 items-center justify-between gap-4 py-5")}>
 						<p className="font-prose text-sm text-muted-foreground">
 							{blocked
@@ -676,6 +654,17 @@ export function Start({
 						</button>
 					</div>
 				</div>
+			) : (
+				error && (
+					<div className={cn(COLUMN, "pb-6")}>
+						<p
+							className="rounded-xl border border-miss/40 bg-miss-soft px-4 py-3 font-prose text-sm text-foreground"
+							role="alert"
+						>
+							{error}
+						</p>
+					</div>
+				)
 			)}
 		</div>
 	);
@@ -723,7 +712,7 @@ function Choices<T extends string>({
 						aria-checked={on}
 						onClick={() => onPick(it.id)}
 						className={cn(
-							"flex items-center gap-3 rounded-2xl border-2 bg-card px-4 py-3 text-left transition-colors",
+							"lanna-press flex items-center gap-3 rounded-2xl border-2 bg-card px-4 py-3 text-left transition-colors",
 							on ? "border-go bg-go/10" : "border-border hover:border-foreground/40",
 						)}
 						data-testid={`choice-${it.id}`}
@@ -747,10 +736,6 @@ function Choices<T extends string>({
 	);
 }
 
-/** The check's result: the level with its evidence — the tiers, the
- *  tutor's reading of the edge, the words counted, what was tested out,
- *  what comes first in the plan — and the two ways on: the path, or the
- *  tutor for more. */
 interface CheckResult extends PlacementOutcome {
 	probe: { verdicts: ProbeVerdict[]; summary: string; skipped: boolean };
 	vocabulary: VocabEstimate | null;
@@ -772,7 +757,7 @@ function Result({
 	outcome: CheckResult;
 	edit: boolean;
 	onDeeper: () => void;
-	/** The language's English name. */ target: string;
+	target: string;
 }) {
 	const lang = useActiveLanguage();
 	const chapter = allChapters().find((c) => c.id === outcome.startChapter);

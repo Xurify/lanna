@@ -1,27 +1,8 @@
-/**
- * Sources (2026-11-06) — the research behind every task, in
- * one place the pages can link to. The rule (decision E63): a
- * feature that says it comes from research shows, on its own page, what
- * the research found, what it did not show, and which numbers are the
- * app's own choice. Nothing here is decoration; every entry is one the
- * feature's design or copy leans on.
- *
- * Honesty levels (`checked`):
- *   read   — the abstract was read against the claim made here.
- *   doi    — the DOI resolves (Crossref) to a record with this title and
- *            first author (scripts/check-sources.mjs); not read in full.
- *   listed — cited from our research notes or memory; no link, because
- *            there is no DOI we could confirm. Treat as unchecked.
- *
- * Pure data and lookups. Browser-safe.
- */
-
 export type SourceKind = "meta-analysis" | "experiment" | "study" | "review" | "theory" | "book" | "corpus";
 export type SourceChecked = "read" | "doi" | "listed";
 
 export interface Source {
 	id: string;
-	/** "Lambert, Kormos & Minn 2017" */
 	cite: string;
 	title: string;
 	venue: string;
@@ -29,7 +10,6 @@ export interface Source {
 	doi?: string;
 	kind: SourceKind;
 	checked: SourceChecked;
-	/** What it found, in a line, when we are sure of it. */
 	says?: string;
 }
 
@@ -46,7 +26,6 @@ const S = (
 ): Source => ({ id, cite, year, title, venue, kind, checked, ...(doi ? { doi } : {}), ...(says ? { says } : {}) });
 
 export const SOURCES: readonly Source[] = [
-	// Fluency
 	S(
 		"nation1989",
 		"Nation 1989",
@@ -162,7 +141,50 @@ export const SOURCES: readonly Source[] = [
 		"study",
 		"listed",
 	),
-	// Retrieval, spacing, difficulty
+	S(
+		"liu2012",
+		"Liu et al. 2012",
+		2012,
+		"Neural correlates of lyrical improvisation: an fMRI study of freestyle rap",
+		"Scientific Reports 2",
+		"study",
+		"listed",
+		"10.1038/srep00834",
+		"Improvised lyrical generation reduced dorsolateral prefrontal self-monitoring compared with reciting memorized lyrics.",
+	),
+	S(
+		"kormos2004",
+		"Kormos & Dénes 2004",
+		2004,
+		"Exploring measures and perceptions of fluency in the speech of second language learners",
+		"System 32(2)",
+		"study",
+		"listed",
+		"10.1016/j.system.2004.01.001",
+		"Speech rate and mean length of fluent runs between pauses correlated strongly with judged L2 fluency.",
+	),
+	S(
+		"dornyei1995",
+		"Dörnyei 1995",
+		1995,
+		"On the teachability of communication strategies",
+		"TESOL Quarterly 29(1)",
+		"experiment",
+		"doi",
+		"10.2307/3587805",
+		"Explicit training in fillers and circumlocution improved learners' spoken fluency and strategy use.",
+	),
+	S(
+		"nakatani2005",
+		"Nakatani 2005",
+		2005,
+		"The effects of awareness-raising training on oral communication strategy use",
+		"The Modern Language Journal 89(1)",
+		"experiment",
+		"doi",
+		"10.1111/j.0026-7902.2005.00266.x",
+		"Training oral communication strategies helped learners keep conversations moving when stuck on words.",
+	),
 	S(
 		"roediger2006",
 		"Roediger & Karpicke 2006",
@@ -420,7 +442,6 @@ export const SOURCES: readonly Source[] = [
 		"doi",
 		"10.1515/iral.1967.5.1-4.161",
 	),
-	// Input, reading, listening, watching
 	S(
 		"hu2000",
 		"Hu & Nation 2000",
@@ -637,7 +658,6 @@ export const SOURCES: readonly Source[] = [
 		"doi",
 		"10.1017/s0272263117000407",
 	),
-	// Before listening: topic preparation, advance organizers, pre-taught words
 	S(
 		"chang2006",
 		"Chang & Read 2006",
@@ -729,7 +749,6 @@ export const SOURCES: readonly Source[] = [
 		"doi",
 		"10.1017/s0272263197002040",
 	),
-	// Speaking and pronunciation
 	S(
 		"swain1985",
 		"Swain 1985",
@@ -780,7 +799,6 @@ export const SOURCES: readonly Source[] = [
 		"10.2307/3588486",
 		"Argues for intelligibility and comprehensibility, not a native accent, as the goal.",
 	),
-	// Phonological acquisition and perception
 	S(
 		"logan1991",
 		"Logan, Lively & Pisoni 1991",
@@ -869,7 +887,6 @@ export const SOURCES: readonly Source[] = [
 		"10.1017/s0025100310000162",
 		"A description of the sounds of standard Slovak: short and long vowels, diphthongs, syllabic r and l, and stress on the first syllable.",
 	),
-	// How sounds are made
 	S(
 		"pavlik2004",
 		"Pavlík 2004",
@@ -1013,7 +1030,6 @@ export const SOURCES: readonly Source[] = [
 		"10.21437/interspeech.2008-650",
 		"An animated side view of the mouth gave no gain over a view of the face from the front.",
 	),
-	// Placement and vocabulary size
 	S(
 		"meara1987",
 		"Meara & Buxton 1987",
@@ -1299,7 +1315,6 @@ export const SOURCES: readonly Source[] = [
 		"10.21832/9781853599361",
 		"Related languages give a learning head start; the book gives no hours.",
 	),
-	// Motivation, habit, framing
 	S(
 		"lally2010",
 		"Lally et al. 2010",
@@ -1575,7 +1590,6 @@ export const SOURCES: readonly Source[] = [
 		"doi",
 		"10.1037/0022-3514.83.5.1198",
 	),
-	// Listening outside the app
 	S(
 		"toro2005",
 		"Toro, Sinnett & Soto-Faraco 2005",
@@ -1642,21 +1656,99 @@ export const SOURCES: readonly Source[] = [
 		"10.1038/s41562-021-01117-5",
 		"Self-reported media time correlated with logged time at about r = 0.38, with errors in both directions.",
 	),
+	S(
+		"westbrook2015",
+		"Westbrook & Braver 2015",
+		2015,
+		"Cognitive effort: A neuroeconomic approach",
+		"Cognitive, Affective, & Behavioral Neuroscience 15(2)",
+		"review",
+		"doi",
+		"10.3758/s13415-015-0334-y",
+		"Cognitive effort carries a subjective cost that learners weigh against expected value.",
+	),
+	S(
+		"shenhav2017",
+		"Shenhav et al. 2017",
+		2017,
+		"Toward a rational and mechanistic account of mental effort",
+		"Annual Review of Neuroscience 40",
+		"review",
+		"doi",
+		"10.1146/annurev-neuro-072116-031526",
+	),
+	S(
+		"kool2018",
+		"Kool & Botvinick 2018",
+		2018,
+		"Mental labour",
+		"Nature Human Behaviour 2(12)",
+		"review",
+		"doi",
+		"10.1038/s41562-018-0401-9",
+	),
+	S(
+		"bandura1977",
+		"Bandura 1977",
+		1977,
+		"Self-efficacy: toward a unifying theory of behavioral change",
+		"Psychological Review 84(2)",
+		"theory",
+		"doi",
+		"10.1037/0033-295x.84.2.191",
+		"Performance accomplishments provide the strongest source of efficacy expectations.",
+	),
+	S(
+		"csikszentmihalyi1990",
+		"Csikszentmihalyi 1990",
+		1990,
+		"Flow: The Psychology of Optimal Experience",
+		"Harper & Row",
+		"book",
+		"listed",
+	),
+	S(
+		"wood1976",
+		"Wood, Bruner & Ross 1976",
+		1976,
+		"The role of tutoring in problem solving",
+		"Journal of Child Psychology and Psychiatry 17(2)",
+		"theory",
+		"doi",
+		"10.1111/j.1469-7610.1976.tb00381.x",
+		"Named scaffolding: a tutor takes over the parts a learner cannot yet do, then hands them back.",
+	),
+	S(
+		"vandepol2010",
+		"van de Pol, Volman & Beishuizen 2010",
+		2010,
+		"Scaffolding in teacher–student interaction: a decade of research",
+		"Educational Psychology Review 22(3)",
+		"review",
+		"doi",
+		"10.1007/s10648-010-9127-6",
+		"Across a decade of studies, scaffolding is help matched to the learner, faded, and handed over to them.",
+	),
+	S(
+		"kalyuga2003",
+		"Kalyuga, Ayres, Chandler & Sweller 2003",
+		2003,
+		"The expertise reversal effect",
+		"Educational Psychologist 38(1)",
+		"review",
+		"doi",
+		"10.1207/S15326985EP3801_4",
+		"Guidance that helps novices can slow down learners who no longer need it.",
+	),
 ];
-
-// ─── The features ───────────────────────────────────────────────────────────
 
 interface Feature {
 	id: string;
 	title: string;
 	route: string;
-	/** What the research found, in plain words. */
 	evidence: string;
-	/** What it did not show, or where the app goes past it. */
 	limits: string;
-	/** The numbers and rules that are the app's own choice. */
 	ours: string;
-	/** Source ids, most important first. */
 	sources: readonly string[];
 }
 
@@ -1809,6 +1901,38 @@ export const FEATURES: readonly Feature[] = [
 			"These are classroom studies with a human teacher and human listeners. The tutor is a model, and the clarity score is a machine's reading of one recording.",
 		ours: "The 70 points to count as clear and 85 for a very clear one, the scenes, and the XP.",
 		sources: ["swain1985", "lyster1997", "lyster2010", "derwing2005", "saito2017"],
+	},
+	{
+		id: "speak-freestyle",
+		title: "Freestyle",
+		route: "/speak/freestyle",
+		evidence:
+			"Fluency work builds speed on words you already own (Nation 2007). Repeating the same spoken task raises speech rate and smooths pausing (de Jong & Perfetti 2011; Lambert, Kormos & Minn 2017; Thai & Boers 2016). Speech rate and hesitation pauses track perceived L2 fluency (Kormos & Dénes 2004), training bridge chunks and strategies cuts freezes (Dörnyei 1995; Nakatani 2005), and neuroimaging of freestyle improvisation separates unmonitored generation from later revision (Liu et al. 2012).",
+		limits:
+			"Beat-backed or rhyme-paired L2 freestyling has not been shown in controlled trials to outperform plain timed monologues. Tighter time limits alone did not beat plain repetition in 4/3/2 experiments and can cost accuracy (Boers 2014; Thai & Boers 2016), so the beat pulse and rhyme pairs stay optional and any inflected form of a target word counts.",
+		ours: "The four-stage ladder (Build, Steady, Flow, Improv), the 60/72/80 BPM runway, the auto-level bar (80% talking time, 75% targets, no pause over 3 s twice), and the Pass 2 speedup.",
+		sources: [
+			"nation2007",
+			"dejong2011",
+			"lambert2017",
+			"thai2016",
+			"boers2014",
+			"kormos2004",
+			"dornyei1995",
+			"nakatani2005",
+			"liu2012",
+		],
+	},
+	{
+		id: "speak-live",
+		title: "Live talk",
+		route: "/speak/live",
+		evidence:
+			"Communication strategies can be taught: learners trained to fill a pause, describe a word they lack, or ask for help used them more and kept talking longer (Dörnyei 1995; Nakatani 2005). Help works as scaffolding when it is matched to what the learner cannot yet do and withdrawn as they can (Wood, Bruner & Ross 1976; van de Pol, Volman & Beishuizen 2010), and help that stays once it is not needed slows a learner down (Kalyuga et al. 2003).",
+		limits:
+			"The strategy studies trained classroom groups with a teacher over 6 and 12 weeks, not one learner with a model on a call. None of them tested fading a phrase line by line or pricing it.",
+		ours: "The six moves and their lines, 1 XP for a start and 2 for the whole line, the last 10 talks counted, and the help stepping back after one, then two, more talks managed alone than with help.",
+		sources: ["dornyei1995", "nakatani2005", "wood1976", "vandepol2010", "kalyuga2003"],
 	},
 	{
 		id: "ear-gym",
@@ -2036,9 +2160,26 @@ export const FEATURES: readonly Feature[] = [
 			"oettingen2002",
 		],
 	},
+	{
+		id: "difficulty-ladder",
+		title: "Practice difficulty and session length",
+		route: "/",
+		evidence:
+			"Mental effort carries a subjective cost weighed against expected value (Westbrook & Braver 2015; Shenhav et al. 2017; Kool & Botvinick 2018). Direct mastery accomplishments are the strongest source of self-efficacy (Bandura 1977), and staying between overwhelm and boredom keeps engagement steady (Csikszentmihalyi 1990). Habit formation tolerates occasional missed days without erasing progress (Lally et al. 2010), and clean slates help people restart (Dai, Milkman & Riis 2014).",
+		limits:
+			"These studies do not establish ideal session lengths, practice sequences or thresholds for changing difficulty.",
+		ours: "Clearing stale tasks after two missed days, the optional short session, the Watch and Speak ladders, and the thresholds for recommending a harder or easier exercise.",
+		sources: [
+			"westbrook2015",
+			"shenhav2017",
+			"kool2018",
+			"bandura1977",
+			"csikszentmihalyi1990",
+			"lally2010",
+			"dai2014",
+		],
+	},
 ];
-
-// ─── Lookups ────────────────────────────────────────────────────────────────
 
 const BY_ID = new Map(SOURCES.map((s) => [s.id, s]));
 
@@ -2050,17 +2191,10 @@ export function featureById(id: string): Feature | undefined {
 	return FEATURES.find((f) => f.id === id);
 }
 
-/** The feature's sources, resolved, in the order the feature lists them. */
 export function sourcesOf(feature: Feature): Source[] {
 	return feature.sources.map((id) => BY_ID.get(id)).filter((s): s is Source => !!s);
 }
 
-/** https://doi.org/… for a source with a DOI, else undefined. */
 export function sourceUrl(s: Source): string | undefined {
 	return s.doi ? `https://doi.org/${s.doi}` : undefined;
-}
-
-/** Features that cite a source, for the reference page. */
-export function featuresCiting(id: string): Feature[] {
-	return FEATURES.filter((f) => f.sources.includes(id));
 }

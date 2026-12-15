@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { ChatReplies } from "@/components/chat-replies";
 import { HeldLine, TutorWriting } from "@/components/chat-voice";
@@ -15,10 +16,30 @@ interface LiveStatusProps {
 	turnInFlight: boolean;
 	compacting: boolean;
 	error: SessionError | null;
+	clearError?: () => void;
 	heldAnswer: string | null;
 	messages: LannaViewMessage[];
 	drill: DrillState;
 	onPickReply: (reply: string) => void;
+}
+
+function friendlySessionError(message: string): string {
+	if (/stream body is empty|response ended unexpectedly/i.test(message)) {
+		return "The tutor's response was cut off before it started. Try again.";
+	}
+	if (/Failed to fetch|NetworkError|Load failed|fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT/i.test(message)) {
+		return "Could not reach the server. Check your connection and try again.";
+	}
+	if (/Unexpected token|JSON\.parse|is not valid JSON|SyntaxError/i.test(message)) {
+		return "The server sent an unreadable reply. Try again.";
+	}
+	if (/^<!DOCTYPE|^<html/i.test(message.trim())) {
+		return "The server returned an unexpected error page. Try again.";
+	}
+	if (/^(The send failed|The steer failed|The dismissal failed|Failed to attach|HTTP \d{3})/i.test(message)) {
+		return "Something went wrong talking to the server. Try again.";
+	}
+	return message;
 }
 
 export function LiveStatus({
@@ -28,16 +49,29 @@ export function LiveStatus({
 	turnInFlight,
 	compacting,
 	error,
+	clearError,
 	heldAnswer,
 	messages,
 	drill,
 	onPickReply,
 }: LiveStatusProps) {
+	const [dismissed, setDismissed] = useState(false);
+	const [previousError, setPreviousError] = useState<SessionError | null>(error);
+	const [wasBusy, setWasBusy] = useState(busy);
+	if (busy !== wasBusy) {
+		setWasBusy(busy);
+		if (busy) setDismissed(false);
+	}
+	if (error !== previousError) {
+		setPreviousError(error);
+		if (!error || error.message !== previousError?.message) setDismissed(false);
+	}
+	const visibleError = error && !dismissed ? error : null;
 	const awaitingTurn = status === "submitted" || turnInFlight;
 	return (
 		<>
 			{kind === "chat" && heldAnswer !== null && <HeldLine text={heldAnswer} />}
-			{kind === "chat" && !busy && !compacting && !error && (
+			{kind === "chat" && !busy && !compacting && !visibleError && (
 				<ChatReplies
 					reply={lastReplyText(messages)}
 					open={questionOpen(messages) || undefined}
@@ -58,9 +92,22 @@ export function LiveStatus({
 					<Shimmer duration={1}>Thinking…</Shimmer>
 				</span>
 			)}
-			{error && (
-				<div className="rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
-					Something went wrong: {error.message}
+			{visibleError && (
+				<div
+					role="alert"
+					className="flex items-start justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm"
+				>
+					<span>{friendlySessionError(visibleError.message)}</span>
+					<button
+						type="button"
+						onClick={() => {
+							clearError?.();
+							setDismissed(true);
+						}}
+						className="shrink-0 font-ui text-xs font-semibold text-foreground underline underline-offset-2 hover:text-destructive"
+					>
+						Dismiss
+					</button>
 				</div>
 			)}
 		</>

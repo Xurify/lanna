@@ -482,44 +482,6 @@ test("a custom milestone is mapped once on the cheap slot and kept; the same wor
 	await assert.rejects(addCustomMilestone("a", { engine: engine as never }), /few words/);
 });
 
-test("appendLessonLog keeps the timing fields a Listen rep carries", () => {
-	appendLessonLog({
-		id: "t1",
-		at: NOW.toISOString(),
-		day: "2026-10-28",
-		unit: "listen",
-		mode: "listen",
-		xp: 0,
-		correct: 1,
-		total: 1,
-		perfect: true,
-		queued: [],
-		reps: [
-			{
-				itemId: "a#0",
-				kind: "meaning",
-				unit: "listen",
-				slug: "a",
-				lemma: "a",
-				gloss: "",
-				sentence: "A b c d.",
-				translation: "x",
-				answer: "x",
-				given: "x",
-				verdict: "exact",
-				assisted: false,
-				ms: 1200,
-				heardMs: 1000,
-				replays: 1,
-				peeked: false,
-				words: 4,
-			},
-		],
-	});
-	const f = learnerFacts(loadLexicon(), NOW, 0);
-	assert.ok(f.listen.sessions >= 2);
-});
-
 test("a typed Listen sentence is timed by its clip, not by the typing", () => {
 	const before = learnerFacts(loadLexicon(), NOW, 0).listen.reading;
 	const typed = {

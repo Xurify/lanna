@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Listening outside the app, on Today (2026-11-07): log a stretch of a
- * podcast, TV or a video elsewhere as focused or background, and see the
- * last 14 days. It stays apart from the measured minutes; the milestones page
- * counts focused time at OUTSIDE_WEIGHT.focused (src/core/outside.ts).
- */
-
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { XIcon } from "lucide-react";
@@ -17,6 +10,7 @@ import {
 	MAX_ENTRY_MINUTES,
 	MAX_WHAT,
 	OUTSIDE_WEIGHT,
+	outsideSummary,
 	type Attention,
 	type OutsideEntry,
 	type OutsideSummary,
@@ -42,8 +36,10 @@ function dayLabel(key: string, days: string[]): string {
 	return new Date(`${key}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" });
 }
 
-export function OutsideListening() {
-	const [state, setState] = useState<State | null>(null);
+export type OutsideListeningState = State;
+
+export function OutsideListening({ initialState = null }: { initialState?: State | null } = {}) {
+	const [state, setState] = useState<State | null>(initialState);
 	const [open, setOpen] = useState(false);
 	const [minutes, setMinutes] = useState(30);
 	const [attention, setAttention] = useState<Attention | null>(null);
@@ -58,44 +54,80 @@ export function OutsideListening() {
 			.then((x) => x && setState(x))
 			.catch(() => {});
 	}, []);
-	useEffect(() => load(), [load]);
+	useEffect(() => {
+		if (!initialState) load();
+	}, [load, initialState]);
 
 	const save = async () => {
 		if (!attention || !state) return;
-		setBusy(true);
+		const previous = state;
+		const targetDay = day ?? state.days[0] ?? "";
+		const trimmedWhat = what.trim();
+		const optimisticEntry: OutsideEntry = {
+			id: `optimistic-${Date.now()}`,
+			day: targetDay,
+			minutes,
+			attention,
+			at: new Date().toISOString(),
+			...(trimmedWhat ? { what: trimmedWhat } : {}),
+		};
+		const nextRecent = [optimisticEntry, ...state.recent];
+		setState({
+			...state,
+			recent: nextRecent,
+			summary: outsideSummary(nextRecent, state.days),
+		});
+		setOpen(false);
+		setWhat("");
+		setAttention(null);
+		setDay(null);
 		setError(null);
+		setBusy(true);
 		try {
-			const r = await fetch(`/api/outside?tz=${tz()}`, {
+			const response = await fetch(`/api/outside?tz=${tz()}`, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({
 					minutes,
 					attention,
-					day: day ?? state.days[0],
-					...(what.trim() ? { what: what.trim() } : {}),
+					day: targetDay,
+					...(trimmedWhat ? { what: trimmedWhat } : {}),
 				}),
 			});
-			const body = (await r.json()) as { state?: State; message?: string };
-			if (!r.ok || !body.state) throw new Error(body.message ?? `Could not save (${r.status})`);
+			const body = (await response.json()) as { state?: State; message?: string };
+			if (!response.ok || !body.state) throw new Error(body.message ?? `Could not save (${response.status})`);
 			setState(body.state);
-			setOpen(false);
-			setWhat("");
-			setAttention(null);
-			setDay(null);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch (error) {
+			setState(previous);
+			setOpen(true);
+			setWhat(trimmedWhat);
+			setAttention(attention);
+			setDay(day);
+			setError(error instanceof Error ? error.message : String(error));
 		} finally {
 			setBusy(false);
 		}
 	};
 
 	const remove = async (id: string) => {
-		const r = await fetch(`/api/outside?id=${encodeURIComponent(id)}&tz=${tz()}`, { method: "DELETE" }).catch(
+		const previous = state;
+		if (state) {
+			const nextRecent = state.recent.filter((entry) => entry.id !== id);
+			setState({
+				...state,
+				recent: nextRecent,
+				summary: outsideSummary(nextRecent, state.days),
+			});
+		}
+		const response = await fetch(`/api/outside?id=${encodeURIComponent(id)}&tz=${tz()}`, { method: "DELETE" }).catch(
 			() => null,
 		);
-		const body = r?.ok ? ((await r.json()) as { state?: State }) : null;
+		const body = response?.ok ? ((await response.json()) as { state?: State }) : null;
 		if (body?.state) setState(body.state);
-		else load();
+		else {
+			if (previous) setState(previous);
+			load();
+		}
 	};
 
 	const s = state?.summary;
@@ -103,7 +135,7 @@ export function OutsideListening() {
 	return (
 		<section
 			className="mt-6 q-rise @max-6xl:mt-5"
-			style={{ animationDelay: ".09s" }}
+			style={{ animationDelay: "50ms" }}
 			data-testid="outside-listening"
 			aria-label="Listening outside the app"
 		>

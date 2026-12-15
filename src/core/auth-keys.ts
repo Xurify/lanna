@@ -1,28 +1,14 @@
-/**
- * The curated auth-key catalog and shape rules. Pure and browser-safe.
- * Validation is shape-only (no live provider pings).
- * Keys are identified by their env-var name, which is also the auth.json key.
- * Unknown file vars are preserved and shown as generic rows, but are not writable through the curated API.
- */
-
-/** One curated key entry. `id` is the env-var/file key name. */
 export interface AuthKeyInfo {
 	id: string;
 	label: string;
 	description: string;
-	/** Where to get a key; opens in the system browser. */
 	docsUrl: string;
-	/** A plain setting, not a secret: edited as visible text and its value is shown in status. */
 	plain?: boolean;
 }
 
-/**
- * The R2 token page with its permissions already filled in
- * (developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template).
- * A user token URL matches each `key` against a permission group and drops what it
- * cannot resolve, so these are the permission-reference keys: Workers R2 Storage
- * Edit reads and writes the bucket, Account Settings Read finds the account.
- */
+// Cloudflare's token template URL matches each key against a permission group and drops what it cannot resolve
+// (developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template).
+// Workers R2 Storage Edit reads and writes the bucket; Account Settings Read finds the account.
 const CLOUDFLARE_R2_PERMISSIONS = [
 	{ key: "workers_r2", type: "edit" },
 	{ key: "account_settings", type: "read" },
@@ -114,19 +100,12 @@ export function isPlainAuthSetting(id: string): boolean {
 	return AUTH_KEYS.some((k) => k.id === id && k.plain === true);
 }
 
-/** A model-provider key row: pi-ai provider id, its key's env var, and label. */
 interface AuthProviderInfo {
 	id: string;
 	envVar: string;
 	label: string;
 }
 
-/**
- * Every pi-ai provider that takes a plain api-key env var. tests/auth-provider-keys.test.ts
- * re-derives this from pi-ai and asserts exact equality, so a pi-ai change fails loudly.
- * Excluded (not plain keys): github-copilot, amazon-bedrock, google-vertex, azure, cloudflare.
- * Anthropic keeps only ANTHROPIC_API_KEY. Providers sharing an env var keep separate rows.
- */
 export const AUTH_PROVIDER_KEYS: readonly AuthProviderInfo[] = [
 	{ id: "ant-ling", envVar: "ANT_LING_API_KEY", label: "Ant Ling" },
 	{ id: "anthropic", envVar: "ANTHROPIC_API_KEY", label: "Anthropic" },
@@ -165,21 +144,14 @@ export const AUTH_PROVIDER_KEYS: readonly AuthProviderInfo[] = [
 	{ id: "zai-coding-cn", envVar: "ZAI_CODING_CN_API_KEY", label: "Z.AI Coding CN" },
 ] as const;
 
-/** Distinct env vars of the model-provider keys. */
 export const AUTH_PROVIDER_ENV_VARS: ReadonlySet<string> = new Set(AUTH_PROVIDER_KEYS.map((p) => p.envVar));
 
-/** Is this env-var name the key of SOME pi-ai model provider? */
 export function isProviderEnvVar(envVar: string): boolean {
 	return AUTH_PROVIDER_ENV_VARS.has(envVar);
 }
 
-/** Shape-check result: ok, or a 400-ready message naming the expectation. */
 type KeyShapeResult = { ok: true } | { ok: false; error: string };
 
-/**
- * Write-side shape gate: bad pastes are rejected with 400 and never stored.
- * Values are trimmed first; empty-after-trim always fails. Model-provider keys use genericProviderKeyGuard.
- */
 export function validateKeyShape(id: string, rawValue: string): KeyShapeResult {
 	const value = rawValue.trim();
 	const nonEmpty = (min: number) =>
@@ -196,13 +168,13 @@ export function validateKeyShape(id: string, rawValue: string): KeyShapeResult {
 				: { ok: false, error: 'A Tavily key starts with "tvly-". Copy it again from Tavily.' };
 		case "CONTEXT_API_KEY":
 		case "BRAVE_API_KEY":
-			// No public format — a length floor + paste hygiene only.
+			// No public key format: a length floor catches truncated pastes.
 			return nonEmpty(20);
 		case "ELEVENLABS_API_KEY":
 			// "sk_" + hex today; older keys were bare hex — length floor only.
 			return nonEmpty(20);
 		case "DEEPGRAM_API_KEY":
-			// No public format — the length floor only catches truncated pastes.
+			// No public key format: a length floor catches truncated pastes.
 			return nonEmpty(20);
 		case "PHONIC_API_KEY":
 			return nonEmpty(20);
@@ -224,39 +196,26 @@ export function validateKeyShape(id: string, rawValue: string): KeyShapeResult {
 	}
 }
 
-/** Truncation guard for model-provider keys: trimmed, no whitespace, at least 12 chars. */
 export function genericProviderKeyGuard(id: string, rawValue: string): KeyShapeResult {
 	const value = rawValue.trim();
 	if (value.length >= 12 && !/\s/.test(value)) return { ok: true };
 	return { ok: false, error: "That doesn't look like a whole key: it needs at least 12 characters and no spaces." };
 }
 
-/** Masked key for display: last 4 characters, never the plaintext. */
 export function maskKey(value: string): string {
 	const v = value.trim();
-	if (v.length <= 4) return `…${v}`; // degenerate paste — still never the whole value
+	if (v.length <= 4) return `…${v}`;
 	return `…${v.slice(-4)}`;
 }
 
-/** One key's status row for the GET view (never carries plaintext). */
 export interface AuthKeyStatus {
 	id: string;
-	/** Catalog metadata when the key is curated; null for unknown-file-var
-	 *  entries (preserved + surfaced, but no curated form to edit through). */
 	info: AuthKeyInfo | null;
-	/** A key is present when EITHER the environment or the file has it. */
 	present: boolean;
-	/** The masked tail + character count, e.g. "…ab12 (64 chars)". */
 	masked: string | null;
-	/** Where the live value comes from, given env-wins precedence. */
 	source: "env" | "file" | "none";
-	/** True when the file holds a value that the environment shadows — the
-	 *  settings page explains why a saved key is not the live one. */
 	shadowedByEnv: boolean;
-	/** When the app last saved this file-held key (ISO time). Null for env keys and keys with no recorded time. */
 	savedAt?: string | null;
-	/** Stored but switched off: no feature uses it until it is switched back on. */
 	disabled?: boolean;
-	/** Live value of a plain setting (the only status carrying plaintext). Absent for secrets and unset settings. */
 	value?: string;
 }

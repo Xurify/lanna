@@ -1,20 +1,3 @@
-/**
- * Fluency service (2026-10-28) — behind /speed and
- * /api/fluency. Two rounds at 100% known material, built locally with no
- * model call:
- *
- *   reread — an episode the learner has already read (src/store/
- *            stories.ts), timed; words a minute against their last time
- *            on it and the level's target; one of its own questions as
- *            the check.
- *   fast   — six sentences every word of which is known (the ones the
- *            learner answered right in lessons first), each said three
- *            times in a shrinking window (src/core/fluency.ts).
- *
- * Finishing records the day's fluency work, XP and minutes, and logs the
- * round to data/profiles/<lang>/fluency/log.jsonl.
- */
-
 import { loadLexicon } from "../agent/lexicon.ts";
 import {
 	FAST_PASSES,
@@ -42,20 +25,14 @@ import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { pronunciationReport, type PronReport } from "./pronounce.ts";
 import { knownWords, resolveWord, STORY_NAMES } from "./reading.ts";
 
-// ─── Re-read ────────────────────────────────────────────────────────────────
-
 interface RereadPlan {
 	story: StoryRecord;
 	words: number;
-	/** Words a minute to beat: the middle of the last three re-reads of this episode, else the level's guess. */
 	targetWpm: number;
 	previousWpm: number | null;
-	/** The first reading's pace, when it was timed. */
 	firstWpm: number | null;
-	/** The check: one of the episode's questions. */
 	question: StoryQuestion;
 	questionIndex: number;
-	/** Every re-read of this episode so far, oldest first. */
 	history: Array<{ at: string; wpm: number }>;
 }
 
@@ -63,16 +40,12 @@ function wordCount(story: StoryRecord): number {
 	return story.wordCount || story.sentences.reduce((n, s) => n + s.tokens.filter((t) => t.word).length, 0);
 }
 
-/** The episode to re-read: the one read the longest ago (a fresh memory
- *  of the text is the point of the exercise, but not today's reading),
- *  or the id asked for. Null when nothing has been read. */
 export function rereadFor(opts: { id?: string; tz?: number; now?: Date } = {}): RereadPlan | null {
 	const now = opts.now ?? new Date();
 	const today = dayKey(now, opts.tz);
 	const reads = storyStore.reads();
 	let id = opts.id;
 	if (!id) {
-		// Last-read time per episode; the oldest first, today's readings last.
 		const last = new Map<string, string>();
 		for (const r of reads) last.set(r.storyId, r.at);
 		const rounds = fluencyStore.list().filter((e): e is RereadLogEntry => e.mode === "reread");
@@ -98,7 +71,6 @@ export function rereadFor(opts: { id?: string; tz?: number; now?: Date } = {}): 
 	const previousWpm = history.length ? history[history.length - 1]!.wpm : null;
 	const first = reads.find((r) => r.storyId === story.id && r.ms);
 	const firstWpm = first?.ms ? wordsPerMinute(words, first.ms) : null;
-	// A different question each time, in order.
 	const questionIndex = history.length % story.questions.length;
 	return {
 		story,
@@ -153,7 +125,6 @@ export function recordReread(input: RereadResultInput, now = new Date()): Reread
 	const day = (p.days[key] ??= { xp: 0, lessons: 0, reps: 0, reviews: 0 });
 	day.rereads = (day.rereads ?? 0) + 1;
 	day.xp += xp;
-	// The timed read is the activity: its own clock (also the words a minute) is the time.
 	addMinutes(day, "reread", ms);
 	p.xp += xp;
 	progressStore.write(p);
@@ -181,15 +152,11 @@ export function recordReread(input: RereadResultInput, now = new Date()): Reread
 	};
 }
 
-// ─── Say it faster ──────────────────────────────────────────────────────────
-
 interface FastPlan {
 	items: FastItem[];
 	known: number;
 }
 
-/** Item ids the learner answered right in a lesson (any mode): their
- *  own practiced sentences. */
 function practicedIds(): Set<string> {
 	const out = new Set<string>();
 	for (const entry of readLessonLog()) {
@@ -221,7 +188,6 @@ export function fastFor(seed = Date.now()): FastPlan {
 interface FastResultInput {
 	reps: FastRep[];
 	ms?: number;
-	/** Active milliseconds since the last send (src/core/active-time.ts). */
 	activeMs?: number;
 	tz?: number;
 }
@@ -232,9 +198,7 @@ interface FastOutcome {
 	sentencesMade: number;
 	total: number;
 	summary: ProgressSummary;
-	/** What to work on in pronunciation, across recent rounds and scenes. */
 	report: PronReport;
-	/** Words a second, first pass to last, this round and the round before. */
 	pace: FastPace | null;
 	previousPace: FastPace | null;
 }

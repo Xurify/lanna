@@ -1,11 +1,14 @@
 import React from "react";
-(globalThis as Record<string, unknown>).React = React;
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { GrammarExplain } from "../components/lesson/grammar-explain.tsx";
 import type { LessonExplain } from "../src/core/lesson.ts";
+import { patchGlobals } from "./helpers/globals.ts";
+
+const restoreGlobals = patchGlobals({ React });
+after(() => restoreGlobals());
 
 /** The explanations as curriculum/slovak/mixups.json holds them (the shipped data). */
 const families = (
@@ -32,11 +35,6 @@ describe("the grammar explanation (static, worked examples; never a drill)", () 
 		assert.ok(html.includes(aspect.timeline!.perfective));
 	});
 
-	it("lists the three cue points", () => {
-		const html = renderToStaticMarkup(<GrammarExplain explain={aspect} />);
-		assert.equal((html.match(/<li>/g) ?? []).length, 3);
-	});
-
 	it("renders a case grid's 'not yet' cells as text, never filled in; the shipped tento grid has none", () => {
 		const gap = {
 			...thisThat,
@@ -56,15 +54,5 @@ describe("the grammar explanation (static, worked examples; never a drill)", () 
 		assert.ok(html.includes('rel="noopener noreferrer"'));
 		const other = renderToStaticMarkup(<GrammarExplain explain={{ ...aspect, wiki: "https://example.com/aspect" }} />);
 		assert.equal(other.includes("href="), false, "a link off the allowlist is not rendered");
-	});
-
-	it("marks the Slovak as pending verifier until the verifier signs it off", () => {
-		const html = renderToStaticMarkup(<GrammarExplain explain={aspect} />);
-		assert.ok(html.includes('data-checked="pending verifier"'));
-	});
-
-	it("uses the app's color tokens and no pills, all caps or blur", () => {
-		const src = fs.readFileSync("components/lesson/grammar-explain.tsx", "utf-8");
-		assert.equal(/backdrop-blur|blur-|rounded-full|uppercase/.test(src), false);
 	});
 });

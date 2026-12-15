@@ -1,77 +1,38 @@
-/**
- * Watch service (2026-10-28) — behind /watch and /api/watch.
- * Turns a pasted YouTube link into a guided video: the Slovak caption
- * track is fetched (YouTube's own, through the player API or the watch
- * page; yt-dlp when the app cannot; a Deepgram transcription of the
- * audio only when the video has no captions and the learner asks), cut
- * into lines the ear can hold, translated once on the cheap model slot,
- * glossed against the lexicon with the same known-words estimate the
- * Read and Listen tasks use, given comprehension questions at the
- * learner's level, and kept on disk (src/store/videos.ts). A finished
- * watching is recorded: the lines got on the first listen, replays and
- * slow-downs, the check, the words tapped and queued, XP and minutes.
- *
- * The video itself is never downloaded or stored: it plays in YouTube's
- * embedded player, where YouTube's terms allow it.
- */
-
-import { execFile } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
-import { activeProfile, curriculumFile, PATHS, shownProfiles } from "../../config.ts";
-import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import { activeProfile, PATHS } from "../../config.ts";
+import { loadLexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
-import type { Usage } from "@earendil-works/pi-ai";
 import { processWide } from "../core/process-wide.ts";
-import { captionLanguageName, type LanguageInfo } from "../core/language.ts";
 import {
 	FRAGMENT_PICK_MAX_SEC,
 	FRAGMENT_PICK_MIN_SEC,
 	FRAGMENT_SOURCE_MAX_SEC,
 	type FragmentRange,
 } from "../core/fragments.ts";
-import { languageName, translationLanguage, type Lang } from "../core/onboarding.ts";
-import { activeLanguage, profileLanguage } from "./active-language.ts";
-import {
-	QUESTION_PLAN,
-	questionsFrom,
-	type StoryQuestion,
-	type StoryRecord,
-	type StoryUsage,
-} from "../core/reading.ts";
+import { translationLanguage } from "../core/onboarding.ts";
+import { activeLanguage } from "./active-language.ts";
+import { type StoryQuestion, type StoryRecord, type StoryUsage } from "../core/reading.ts";
 import { addMinutes, sessionMs } from "../core/active-time.ts";
 import { dayKey } from "../core/review.ts";
-import type { TranscriptionEngineId } from "../core/settings.ts";
 import {
 	foreignCaptions,
 	isSpotifyId,
 	isTikTokId,
-	isYouTubeCaptionUrl,
 	MAX_SEGMENTS,
 	MAX_VIDEO_SEC,
 	MEASURE_VERSION,
-	parseCaptions,
-	parseTranslations,
 	parseVideoUrl,
 	PREPARE_STAGE_LINE,
 	tikTokHandleIn,
 	pickPreTeach,
 	segmentCues,
-	cuesToJson3,
-	videoCoverage,
-	videoExpected,
 	videoUrl,
 	watchXp,
-	type CaptionCue,
 	type PrepareStage,
 	type SegmentStat,
 	type VideoLibraryEntry,
 	type VideoRecord,
-	type VideoSegment,
-	type VideoSourceInfo,
 	type WatchLogEntry,
 	type WatchMode,
 	type WatchState,
@@ -87,1300 +48,40 @@ import { missedWatchReps } from "../core/watch-reps.ts";
 import { ensureReadmes } from "../store/corpus.ts";
 import { discoverStore } from "../store/discover.ts";
 import { progressStore } from "../store/progress.ts";
-import { settingsStore } from "../store/settings.ts";
 import { storyStore } from "../store/stories.ts";
+import { targetLadderStore } from "../store/target-ladders.ts";
 import { videoStore } from "../store/videos.ts";
 import { knownWordStore } from "../store/known-words.ts";
 import { watchRepStore } from "../store/watch-reps.ts";
-import { keyValue, redactSecrets } from "./keys.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
-import {
-	commonness,
-	glossSentence,
-	knownWords,
-	questionLine,
-	storyEngine,
-	storyNames,
-	type KnownWords,
-} from "./reading.ts";
+import { sampleScore } from "../core/target-ladder.ts";
+import { completeLadderRung } from "./target-ladder.ts";
+import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
+import { coverageKind } from "../core/watch.ts";
+import { commonness, knownWords } from "./reading.ts";
+import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 import { enqueueWords } from "./review.ts";
 import { describeModelError, rethrowModelError } from "./model-error.ts";
 import { failTask, finishTask, startTask, updateTask } from "./tasks.ts";
-
-const run = promisify(execFile);
-const code = () => activeLanguage().code;
-/** The caption languages taken, the learner's own first. */
-const captionLangs = (): string[] => [code(), ...(activeLanguage().captionFallbacks ?? []).map((f) => f.code)];
-const UA =
-	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
-const ANDROID_VERSION = "20.10.38";
-
-// ─── Captions from YouTube ──────────────────────────────────────────────────
-
-interface CaptionTrack {
-	baseUrl: string;
-	languageCode: string;
-	name?: string;
-	/** "asr" for YouTube's automatic captions. */
-	kind?: string;
-}
-
-interface VideoMeta {
-	id: string;
-	title: string;
-	channel?: string;
-	channelId?: string;
-	/** The start of the uploader's description. */
-	description?: string;
-	/** A live stream or premiere, now or upcoming. */
-	live?: boolean;
-	durationSec: number;
-	tracks: CaptionTrack[];
-	via: "watch-page" | "innertube";
-}
-
-/** The JSON object that starts right after `marker` in a script: braces
- *  matched with strings respected, so a watch page's player response is
- *  read whole. */
-export function extractJsonAfter(html: string, marker: RegExp): unknown {
-	const m = marker.exec(html);
-	if (!m) return null;
-	let i = m.index + m[0].length;
-	while (i < html.length && /\s/.test(html[i]!)) i++;
-	if (html[i] !== "{") return null;
-	let depth = 0;
-	let inString = false;
-	let escaped = false;
-	for (let j = i; j < html.length; j++) {
-		const ch = html[j]!;
-		if (inString) {
-			if (escaped) escaped = false;
-			else if (ch === "\\") escaped = true;
-			else if (ch === '"') inString = false;
-			continue;
-		}
-		if (ch === '"') inString = true;
-		else if (ch === "{") depth++;
-		else if (ch === "}") {
-			depth--;
-			if (depth === 0) {
-				try {
-					return JSON.parse(html.slice(i, j + 1));
-				} catch {
-					return null;
-				}
-			}
-		}
-	}
-	return null;
-}
-
-function metaOf(player: unknown, id: string, via: VideoMeta["via"]): VideoMeta | null {
-	const p = player as {
-		videoDetails?: {
-			videoId?: string;
-			title?: string;
-			author?: string;
-			channelId?: string;
-			shortDescription?: string;
-			lengthSeconds?: string | number;
-			isLive?: boolean;
-			isUpcoming?: boolean;
-		};
-		captions?: {
-			playerCaptionsTracklistRenderer?: {
-				captionTracks?: Array<{
-					baseUrl?: string;
-					languageCode?: string;
-					kind?: string;
-					name?: { simpleText?: string; runs?: Array<{ text?: string }> };
-				}>;
-			};
-		};
-		playabilityStatus?: { status?: string; reason?: string };
-	} | null;
-	if (!p || typeof p !== "object") return null;
-	const status = p.playabilityStatus?.status;
-	if (status && status !== "OK" && !p.videoDetails?.title)
-		throw new Error(
-			p.playabilityStatus?.reason
-				? `YouTube says: ${p.playabilityStatus.reason}`
-				: `YouTube will not serve this video (${status})`,
-		);
-	const d = p.videoDetails ?? {};
-	const tracks: CaptionTrack[] = (p.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [])
-		.filter(
-			(
-				t,
-			): t is {
-				baseUrl: string;
-				languageCode: string;
-				kind?: string;
-				name?: { simpleText?: string; runs?: Array<{ text?: string }> };
-			} => typeof t.baseUrl === "string" && typeof t.languageCode === "string",
-		)
-		.map((t) => ({
-			baseUrl: t.baseUrl,
-			languageCode: t.languageCode,
-			...(t.kind ? { kind: t.kind } : {}),
-			...(t.name?.simpleText || t.name?.runs?.[0]?.text
-				? { name: t.name?.simpleText ?? t.name?.runs?.map((r) => r.text ?? "").join("") }
-				: {}),
-		}));
-	return {
-		id,
-		title: (d.title ?? "").trim() || `YouTube ${id}`,
-		...(d.author ? { channel: d.author } : {}),
-		...(d.channelId ? { channelId: d.channelId } : {}),
-		...(d.shortDescription ? { description: d.shortDescription.slice(0, 600) } : {}),
-		...(d.isLive || d.isUpcoming || status === "LIVE_STREAM_OFFLINE" ? { live: true } : {}),
-		durationSec: Number(d.lengthSeconds) || 0,
-		tracks,
-		via,
-	};
-}
-
-/** The player response through YouTube's own app client: plain JSON, no
- *  page to scrape. */
-async function metaFromInnertube(id: string, signal?: AbortSignal): Promise<VideoMeta | null> {
-	const res = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
-		method: "POST",
-		headers: {
-			"content-type": "application/json",
-			"user-agent": `com.google.android.youtube/${ANDROID_VERSION} (Linux; U; Android 11) gzip`,
-			"x-youtube-client-name": "3",
-			"x-youtube-client-version": ANDROID_VERSION,
-		},
-		body: JSON.stringify({
-			context: {
-				client: {
-					clientName: "ANDROID",
-					clientVersion: ANDROID_VERSION,
-					androidSdkVersion: 30,
-					hl: "en",
-					gl: "US",
-					utcOffsetMinutes: 0,
-				},
-			},
-			videoId: id,
-			contentCheckOk: true,
-			racyCheckOk: true,
-		}),
-		signal,
-	});
-	if (!res.ok) return null;
-	return metaOf(await res.json(), id, "innertube");
-}
-
-/** The player response as the watch page embeds it. */
-async function metaFromWatchPage(id: string, signal?: AbortSignal): Promise<VideoMeta | null> {
-	const res = await fetch(`https://www.youtube.com/watch?v=${id}&hl=en&bpctr=9999999999&has_verified=1`, {
-		headers: {
-			"user-agent": UA,
-			"accept-language": "en-US,en;q=0.9",
-			cookie: "CONSENT=YES+cb; SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg",
-		},
-		signal,
-	});
-	if (!res.ok) return null;
-	const html = await res.text();
-	return metaOf(extractJsonAfter(html, /ytInitialPlayerResponse\s*=\s*/), id, "watch-page");
-}
-
-/** The track to use, in the order of `langs`: for each language a
- *  human-made track first, then YouTube's automatic one. Null when the
- *  video has none in any of them. */
-export function pickTrack(
-	tracks: readonly CaptionTrack[],
-	langs: readonly string[] = captionLangs(),
-): CaptionTrack | null {
-	for (const lang of langs) {
-		const of = (t: CaptionTrack) => t.languageCode.toLowerCase().split("-")[0] === lang;
-		const track = tracks.find((t) => of(t) && t.kind !== "asr") ?? tracks.find((t) => of(t));
-		if (track) return track;
-	}
-	return null;
-}
-
-/** A video's player data: YouTube's app client first, its watch page when
- *  that lists no captions. Null when neither answers. */
-export async function fetchVideoMeta(id: string, signal?: AbortSignal): Promise<VideoMeta | null> {
-	let meta: VideoMeta | null = null;
-	try {
-		meta = await metaFromInnertube(id, signal);
-	} catch (err) {
-		if (err instanceof Error && err.name === "AbortError") throw err;
-	}
-	if (meta && meta.tracks.length) return meta;
-	try {
-		return (await metaFromWatchPage(id, signal)) ?? meta;
-	} catch (err) {
-		if (err instanceof Error && err.name === "AbortError") throw err;
-		return meta;
-	}
-}
-
-export async function fetchTrack(
-	track: CaptionTrack,
-	signal?: AbortSignal,
-): Promise<{ ext: "json" | "xml"; text: string; cues: CaptionCue[] } | null> {
-	if (!isYouTubeCaptionUrl(track.baseUrl)) return null;
-	const base = track.baseUrl.replace(/&fmt=[^&]*/g, "");
-	for (const [fmt, ext] of [
-		["json3", "json"],
-		["", "xml"],
-	] as const) {
-		try {
-			const res = await fetch(fmt ? `${base}&fmt=${fmt}` : base, {
-				headers: { "user-agent": UA, "accept-language": "en-US,en;q=0.9" },
-				signal,
-			});
-			if (!res.ok) continue;
-			const text = await res.text();
-			const cues = parseCaptions(text);
-			if (cues.length) return { ext, text, cues };
-		} catch {
-			// next format
-		}
-	}
-	return null;
-}
-
-export interface FetchedCaptions {
-	meta: { id: string; title: string; channel?: string; channelId?: string; durationSec: number };
-	cues: CaptionCue[];
-	source: VideoSourceInfo;
-	/** The raw track, kept next to the record. */
-	raw?: { ext: "json" | "xml" | "vtt"; text: string };
-}
-
-function extraPathEntries(): string[] {
-	const home = os.homedir();
-	return [path.join(home, ".spotdl"), "C:\\Python313", "C:\\Python313\\Scripts"].filter((d) => {
-		try {
-			return fs.statSync(/*turbopackIgnore: true*/ d).isDirectory();
-		} catch {
-			return false;
-		}
-	});
-}
-
-function subprocessEnv(): NodeJS.ProcessEnv {
-	const extra = extraPathEntries();
-	const currentPath = process.env.PATH ?? "";
-	return {
-		...process.env,
-		PATH: [...extra, currentPath].filter(Boolean).join(path.delimiter),
-		PYTHONIOENCODING: "utf-8",
-		PYTHONUTF8: "1",
-	};
-}
-
-function pythonPath(): string | null {
-	const configured = process.env.PYTHON_PATH?.trim();
-	if (configured && fs.existsSync(configured)) return configured;
-	const candidates =
-		process.platform === "win32" ? ["C:\\Python313\\python.exe", "python.exe", "python"] : ["python3", "python"];
-	const searchDirs = [...extraPathEntries(), ...(process.env.PATH ?? "").split(path.delimiter)];
-	for (const c of candidates) {
-		if (path.isAbsolute(c)) {
-			try {
-				if (fs.statSync(/*turbopackIgnore: true*/ c).isFile()) return c;
-			} catch {
-				// continue
-			}
-			continue;
-		}
-		for (const dir of searchDirs) {
-			if (!dir) continue;
-			const file = path.join(/*turbopackIgnore: true*/ dir, c);
-			try {
-				if (fs.statSync(file).isFile()) return file;
-			} catch {
-				// continue
-			}
-		}
-	}
-	return null;
-}
-
-const fasterWhisper = processWide("watch.fasterWhisper", () => ({
-	found: null as boolean | null,
-	checking: null as Promise<boolean> | null,
-}));
-
-function checkFasterWhisper(): Promise<boolean> {
-	if (process.env.VITEST) return Promise.resolve(false);
-	if (fasterWhisper.found !== null) return Promise.resolve(fasterWhisper.found);
-	fasterWhisper.checking ??= (async () => {
-		const py = pythonPath();
-		const helper = path.resolve(process.cwd(), "scripts", "spotify_helper.py");
-		let found = false;
-		if (py && fs.existsSync(helper)) {
-			try {
-				const { stdout } = await run(/*turbopackIgnore: true*/ py, [helper, "check"], {
-					encoding: "utf8",
-					timeout: 60_000,
-					windowsHide: true,
-					env: subprocessEnv(),
-				});
-				found = (JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as { whisper?: boolean }).whisper === true;
-			} catch {
-				found = false;
-			}
-		}
-		fasterWhisper.found = found;
-		return found;
-	})();
-	return fasterWhisper.checking;
-}
-
-const YT_DLP_RECHECK_MS = 30_000;
-const ytDlp = processWide("watch.ytDlp", () => ({ path: null as string | null, checkedAt: 0 }));
-
-/** yt-dlp on the PATH (or YTDLP_PATH), when it is. */
-function ytDlpPath(now = Date.now()): string | null {
-	if (now - ytDlp.checkedAt < YT_DLP_RECHECK_MS) return ytDlp.path;
-	ytDlp.path = findYtDlp();
-	ytDlp.checkedAt = now;
-	return ytDlp.path;
-}
-
-function findYtDlp(): string | null {
-	const configured = process.env.YTDLP_PATH?.trim();
-	if (configured && fs.existsSync(configured)) return configured;
-	const exts = process.platform === "win32" ? ["yt-dlp.exe", "yt-dlp"] : ["yt-dlp"];
-	for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
-		for (const name of exts) {
-			const file = path.join(/*turbopackIgnore: true*/ dir, name);
-			try {
-				if (fs.statSync(file).isFile()) return file;
-			} catch {
-				// not here
-			}
-		}
-	}
-	return null;
-}
-
-const hasTranscriptionKey = () => !!keyValue("DEEPGRAM_API_KEY") || !!keyValue("ELEVENLABS_API_KEY");
-
-async function canTranscribeAudio(): Promise<boolean> {
-	if (ytDlpPath() === null) return false;
-	return hasTranscriptionKey() || checkFasterWhisper();
-}
-
-/** What the Watch page can promise right now, without waiting on Python. */
-function canTranscribeAudioNow(): boolean {
-	if (ytDlpPath() === null) return false;
-	if (hasTranscriptionKey()) return true;
-	void checkFasterWhisper();
-	return fasterWhisper.found === true;
-}
-
-export function warmTranscriptionCheck(): void {
-	void canTranscribeAudio();
-}
-
-/** The captions through yt-dlp: it keeps up with YouTube's changes better
- *  than any hand-written fetch. Subtitles only; nothing else is written.
- *  The first of `langs` the video has captions in wins. */
-async function captionsViaYtDlp(
-	id: string,
-	langs: readonly string[],
-	signal?: AbortSignal,
-): Promise<FetchedCaptions | null> {
-	const bin = ytDlpPath();
-	if (!bin) return null;
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-captions-"));
-	try {
-		const subLangs = langs.map((lang) => `${lang},${lang}-orig,${lang}.*`).join(",");
-		const { stdout } = await run(
-			bin,
-			[
-				"--skip-download",
-				"--write-subs",
-				"--write-auto-subs",
-				"--sub-langs",
-				subLangs,
-				"--sub-format",
-				"json3/srv3/vtt/best",
-				"--no-warnings",
-				"--no-playlist",
-				"--print-json",
-				"-o",
-				path.join(dir, "%(id)s.%(ext)s"),
-				videoUrl(id),
-			],
-			{ timeout: 120_000, maxBuffer: 64 * 1024 * 1024, signal, windowsHide: true, env: subprocessEnv() },
-		);
-		const info = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
-			title?: string;
-			channel?: string;
-			uploader?: string;
-			duration?: number;
-			subtitles?: Record<string, unknown>;
-			automatic_captions?: Record<string, unknown>;
-		};
-		const files = fs.readdirSync(dir).filter((f) => f.startsWith(`${id}.`) && /\.(json3|srv3|xml|vtt)$/.test(f));
-		for (const lang of langs) {
-			const file = files.find((f) => f.startsWith(`${id}.${lang}.`) || f.startsWith(`${id}.${lang}-`));
-			if (!file) continue;
-			const text = fs.readFileSync(path.join(dir, file), "utf-8");
-			const cues = parseCaptions(text);
-			if (!cues.length) continue;
-			const ext = file.endsWith(".json3") ? "json" : file.endsWith(".vtt") ? "vtt" : "xml";
-			const manual = Object.keys(info.subtitles ?? {}).some((k) => k.split("-")[0] === lang);
-			return {
-				meta: {
-					id,
-					title: info.title?.trim() || `YouTube ${id}`,
-					...(info.channel || info.uploader ? { channel: (info.channel ?? info.uploader)! } : {}),
-					durationSec: Number(info.duration) || 0,
-				},
-				cues,
-				source: { kind: manual ? "captions" : "auto-captions", trackLang: lang, via: "yt-dlp" },
-				raw: { ext, text },
-			};
-		}
-		return null;
-	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
-	}
-}
-
-interface Transcript {
-	language: string;
-	cues: CaptionCue[];
-	durationSec: number;
-}
-
-async function transcribeFileViaWhisper(
-	audioPath: string,
-	accepted: readonly string[],
-	signal?: AbortSignal,
-): Promise<Transcript | null> {
-	const py = pythonPath();
-	const helper = path.resolve(process.cwd(), "scripts", "spotify_helper.py");
-	if (!py || !fs.existsSync(helper)) return null;
-	const { stdout } = await run(py, [helper, "transcribe", audioPath, accepted.join(","), "large-v3-turbo"], {
-		timeout: 900_000,
-		maxBuffer: 64 * 1024 * 1024,
-		signal,
-		windowsHide: true,
-		env: subprocessEnv(),
-	});
-	const line = stdout.trim().split("\n").pop() ?? "";
-	if (!line) return null;
-	const parsed = JSON.parse(line) as { language?: string; durationSec?: number; cues?: CaptionCue[] };
-	if (!parsed.language) return null;
-	return { language: parsed.language, cues: parsed.cues ?? [], durationSec: Number(parsed.durationSec) || 0 };
-}
-
-interface ElevenLabsWord {
-	text?: string;
-	start?: number;
-	end?: number;
-	type?: string;
-}
-
-function groupWordsIntoCues(words: readonly ElevenLabsWord[]): CaptionCue[] {
-	const cues: CaptionCue[] = [];
-	let curWords: string[] = [];
-	let curStart = 0;
-	let curEnd = 0;
-	let curChars = 0;
-	let curAt: number[] = [];
-
-	const flush = () => {
-		const text = curWords.join("").trim();
-		if (text) {
-			const at = curAt.length === text.split(/s+/).length ? curAt : undefined;
-			cues.push({
-				start: Math.round(curStart * 100) / 100,
-				dur: Math.round(Math.max(0.25, curEnd - curStart) * 100) / 100,
-				text,
-				...(at ? { at } : {}),
-			});
-		}
-		curWords = [];
-		curAt = [];
-		curChars = 0;
-	};
-
-	for (const w of words) {
-		const token = w.text ?? "";
-		if (!token) continue;
-		const s = typeof w.start === "number" ? w.start : curEnd;
-		const e = typeof w.end === "number" ? w.end : s;
-		if (curWords.length > 0 && w.type !== "spacing" && s - curEnd > 0.85) {
-			flush();
-		}
-		if (curWords.length === 0) {
-			if (w.type === "spacing") continue;
-			curStart = s;
-		}
-		curWords.push(token);
-		if (w.type !== "spacing" && token.trim()) curAt.push(Math.round(s * 100) / 100);
-		curEnd = Math.max(curEnd, e);
-		curChars += token.length;
-		const endsSentence = /[.!?…]["»”)]*$/.test(token.trim());
-		if ((endsSentence && curEnd - curStart >= 1.2) || curChars >= 80 || curEnd - curStart >= 7.5) {
-			flush();
-		}
-	}
-	flush();
-	return cues;
-}
-
-async function transcribeFileViaElevenLabs(
-	audioPath: string,
-	lang: string,
-	signal?: AbortSignal,
-): Promise<Transcript | null> {
-	const key = keyValue("ELEVENLABS_API_KEY");
-	if (!key) return null;
-	const audio = fs.readFileSync(audioPath);
-	const form = new FormData();
-	form.append("model_id", "scribe_v3");
-	form.append("language_code", lang);
-	form.append("file", new Blob([new Uint8Array(audio)], { type: "audio/mpeg" }), path.basename(audioPath));
-	const res = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
-		method: "POST",
-		headers: { "xi-api-key": key },
-		body: form,
-		signal,
-	});
-	if (!res.ok) {
-		throw new Error(`ElevenLabs Scribe v3 answered ${res.status}: ${redactSecrets(await res.text()).slice(0, 200)}`);
-	}
-	const body = (await res.json()) as { text?: string; words?: ElevenLabsWord[] };
-	const words = Array.isArray(body.words) ? body.words : [];
-	const cues =
-		words.length > 0
-			? groupWordsIntoCues(words)
-			: body.text?.trim()
-				? [{ start: 0, dur: 5, text: body.text.trim() }]
-				: [];
-	if (!cues.length) return null;
-	const last = cues[cues.length - 1]!;
-	return { language: lang, cues, durationSec: Math.ceil(last.start + last.dur) };
-}
-
-async function transcribeAudioFile(
-	audioPath: string,
-	accepted: readonly string[],
-	signal?: AbortSignal,
-): Promise<(Transcript & { via: "whisper" | "elevenlabs" | "deepgram" }) | null> {
-	const preferred: TranscriptionEngineId | undefined = settingsStore.readSettings()?.agent?.transcription?.engine;
-	const errors: string[] = [];
-	const cloudLang = accepted[0]!;
-
-	if (preferred === "elevenlabs") {
-		const got = await transcribeFileViaElevenLabs(audioPath, cloudLang, signal);
-		if (got) return { ...got, via: "elevenlabs" };
-		throw new Error(
-			keyValue("ELEVENLABS_API_KEY")
-				? "ElevenLabs Scribe v3 found no speech in this audio."
-				: "ElevenLabs Scribe v3 is selected in Settings → AI models, but no ELEVENLABS_API_KEY is configured in Settings → API keys.",
-		);
-	}
-
-	if (preferred === "whisper") {
-		const got = await transcribeFileViaWhisper(audioPath, accepted, signal);
-		if (got) return { ...got, via: "whisper" };
-		throw new Error("Whisper (large-v3-turbo) could not transcribe this audio.");
-	}
-
-	try {
-		const got = await transcribeFileViaWhisper(audioPath, accepted, signal);
-		if (got) return { ...got, via: "whisper" };
-	} catch (err) {
-		errors.push(`whisper: ${err instanceof Error ? err.message : String(err)}`);
-	}
-
-	if (keyValue("ELEVENLABS_API_KEY")) {
-		try {
-			const got = await transcribeFileViaElevenLabs(audioPath, cloudLang, signal);
-			if (got) return { ...got, via: "elevenlabs" };
-		} catch (err) {
-			errors.push(`elevenlabs: ${err instanceof Error ? err.message : String(err)}`);
-		}
-	}
-
-	const dgKey = keyValue("DEEPGRAM_API_KEY");
-	if (dgKey) {
-		const audio = fs.readFileSync(audioPath);
-		const res = await fetch(
-			`https://api.deepgram.com/v1/listen?model=nova-3&language=${encodeURIComponent(cloudLang)}&smart_format=true&punctuate=true&utterances=true`,
-			{
-				method: "POST",
-				headers: { authorization: `Token ${dgKey}`, "content-type": "audio/mpeg" },
-				body: new Uint8Array(audio),
-				signal,
-			},
-		);
-		if (!res.ok) throw new Error(`Deepgram answered ${res.status}: ${redactSecrets(await res.text()).slice(0, 200)}`);
-		const body = (await res.json()) as {
-			results?: { utterances?: Array<{ start: number; end: number; transcript: string }> };
-		};
-		const cues: CaptionCue[] = (body.results?.utterances ?? [])
-			.filter((u) => u.transcript?.trim())
-			.map((u) => ({ start: u.start, dur: Math.max(0, u.end - u.start), text: u.transcript.trim() }));
-		if (cues.length) {
-			const last = cues[cues.length - 1]!;
-			return { language: cloudLang, cues, via: "deepgram", durationSec: Math.ceil(last.start + last.dur) };
-		}
-	}
-
-	if (errors.length) throw new Error(errors.join("; "));
-	return null;
-}
-
-async function captionsForSpotify(
-	id: string,
-	accepted: readonly string[],
-	signal?: AbortSignal,
-	onStage?: (s: PrepareStage) => void,
-): Promise<FetchedCaptions> {
-	const py = pythonPath();
-	const helper = path.resolve(process.cwd(), "scripts", "spotify_helper.py");
-	if (!py || !fs.existsSync(helper)) {
-		throw new Error("Python + spotdl are required to download Spotify tracks.");
-	}
-	const audioDir = path.join(PATHS.media, "audio");
-	fs.mkdirSync(audioDir, { recursive: true });
-	const mp3Path = path.join(audioDir, `${id}.mp3`);
-	const jpgPath = path.join(audioDir, `${id}.jpg`);
-	const url = videoUrl(id);
-
-	const { stdout } = await run(py, [helper, "download", url, mp3Path, jpgPath], {
-		timeout: 300_000,
-		maxBuffer: 32 * 1024 * 1024,
-		signal,
-		windowsHide: true,
-		env: subprocessEnv(),
-	});
-	const metaLine = stdout.trim().split("\n").pop() ?? "{}";
-	const dlMeta = JSON.parse(metaLine) as { title?: string; channel?: string; durationSec?: number };
-
-	onStage?.("transcribing");
-	const transcribed = await transcribeAudioFile(mp3Path, accepted, signal);
-	if (!transcribed) throw new Error("Could not transcribe the Spotify track audio.");
-	const meta = {
-		id,
-		title: dlMeta.title?.trim() || `Spotify ${id.slice(3)}`,
-		...(dlMeta.channel?.trim() ? { channel: dlMeta.channel.trim() } : {}),
-		durationSec: Math.round(dlMeta.durationSec || transcribed.durationSec || 0),
-	};
-	if (!accepted.includes(transcribed.language)) throw notThisLanguage(transcribed.language, meta);
-	if (!transcribed.cues.length) throw new Error("Could not transcribe the Spotify track audio.");
-	const cues = transcribed.cues;
-	return {
-		meta,
-		cues,
-		source: { kind: "transcription", trackLang: transcribed.language, via: transcribed.via },
-		raw: {
-			ext: "json",
-			text: cuesToJson3(cues),
-		},
-	};
-}
-
-/** A TikTok clip, downloaded by yt-dlp into `media/audio/` (the MP4 for
- *  playback, its cover) and transcribed from its audio: TikTok offers no
- *  caption track yt-dlp can read for most videos. */
-async function captionsForTikTok(
-	id: string,
-	accepted: readonly string[],
-	signal?: AbortSignal,
-	onStage?: (s: PrepareStage) => void,
-	knownHandle?: string,
-): Promise<FetchedCaptions> {
-	const bin = ytDlpPath();
-	if (!bin) throw new Error("yt-dlp is required to download TikTok videos. Install it and put it on the PATH.");
-	const audioDir = path.join(PATHS.media, "audio");
-	fs.mkdirSync(audioDir, { recursive: true });
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-tiktok-"));
-	try {
-		const { stdout } = await run(
-			bin,
-			[
-				"-f",
-				"b[ext=mp4][vcodec^=avc]/b[ext=mp4]/b",
-				"-x",
-				"-k",
-				"--audio-format",
-				"mp3",
-				"--audio-quality",
-				"6",
-				"--write-thumbnail",
-				"--convert-thumbnails",
-				"jpg",
-				"--no-warnings",
-				"--no-playlist",
-				"--print-json",
-				"-o",
-				path.join(dir, "clip.%(ext)s"),
-				videoUrl(id, knownHandle),
-			],
-			{ timeout: 300_000, maxBuffer: 64 * 1024 * 1024, signal, windowsHide: true, env: subprocessEnv() },
-		);
-		const info = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
-			title?: string;
-			uploader?: string;
-			channel?: string;
-			duration?: number;
-		};
-		const files = fs.readdirSync(dir);
-		const clip = files.find((f) => f.startsWith("clip.") && f.endsWith(".mp4"));
-		if (!clip) throw new Error("yt-dlp downloaded no MP4 for this TikTok video.");
-		const mp4Path = path.join(audioDir, `${id}.mp4`);
-		fs.copyFileSync(path.join(dir, clip), mp4Path);
-		const cover = files.find((f) => f.endsWith(".jpg"));
-		if (cover) fs.copyFileSync(path.join(dir, cover), path.join(audioDir, `${id}.jpg`));
-
-		const mp3 = files.find((f) => f.startsWith("clip.") && f.endsWith(".mp3"));
-		if (!mp3) throw new Error("yt-dlp could not extract the audio of this TikTok video (it needs ffmpeg).");
-		const mp3Path = path.join(dir, mp3);
-
-		onStage?.("transcribing");
-		const transcribed = await transcribeAudioFile(mp3Path, accepted, signal);
-		if (!transcribed) throw new Error("Could not transcribe the TikTok video's audio.");
-		const handle = (info.uploader ?? info.channel)?.trim();
-		const meta = {
-			id,
-			title: info.title?.trim() || `TikTok ${id.slice(3)}`,
-			...(handle ? { channel: `@${handle.replace(/^@/, "")}` } : {}),
-			durationSec: Math.round(Number(info.duration) || transcribed.durationSec || 0),
-		};
-		if (!accepted.includes(transcribed.language)) throw notThisLanguage(transcribed.language, meta);
-		if (!transcribed.cues.length) throw new Error("Could not transcribe the TikTok video's audio.");
-		const cues = transcribed.cues;
-		return {
-			meta,
-			cues,
-			source: { kind: "transcription", trackLang: transcribed.language, via: transcribed.via },
-			raw: {
-				ext: "json",
-				text: JSON.stringify({
-					events: cues.map((c) => ({
-						tStartMs: Math.round(c.start * 1000),
-						dDurationMs: Math.round(c.dur * 1000),
-						segs: [{ utf8: c.text }],
-					})),
-				}),
-			},
-		};
-	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
-	}
-}
-
-async function captionsViaAudioTranscription(
-	id: string,
-	meta: VideoMeta | null,
-	accepted: readonly string[],
-	signal?: AbortSignal,
-): Promise<FetchedCaptions | null> {
-	const bin = ytDlpPath();
-	if (!bin || !(await canTranscribeAudio())) return null;
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-audio-"));
-	try {
-		const { stdout } = await run(
-			bin,
-			[
-				"-x",
-				"--audio-format",
-				"mp3",
-				"--audio-quality",
-				"6",
-				"--no-warnings",
-				"--no-playlist",
-				"--print-json",
-				"-o",
-				path.join(dir, "%(id)s.%(ext)s"),
-				videoUrl(id),
-			],
-			{ timeout: 300_000, maxBuffer: 64 * 1024 * 1024, signal, windowsHide: true, env: subprocessEnv() },
-		);
-		const info = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
-			title?: string;
-			channel?: string;
-			uploader?: string;
-			duration?: number;
-		};
-		const file = fs.readdirSync(dir).find((f) => f.endsWith(".mp3"));
-		if (!file) return null;
-		const transcribed = await transcribeAudioFile(path.join(dir, file), accepted, signal);
-		if (!transcribed) return null;
-		if (!accepted.includes(transcribed.language)) throw notThisLanguage(transcribed.language, meta);
-		if (!transcribed.cues.length) return null;
-		const { cues, via } = transcribed;
-		return {
-			meta: {
-				id,
-				title: meta?.title ?? info.title?.trim() ?? `YouTube ${id}`,
-				...(meta?.channel || info.channel || info.uploader
-					? { channel: (meta?.channel ?? info.channel ?? info.uploader)! }
-					: {}),
-				...(meta?.channelId ? { channelId: meta.channelId } : {}),
-				durationSec: meta?.durationSec || Number(info.duration) || transcribed.durationSec || 0,
-			},
-			cues,
-			source: { kind: "transcription", trackLang: transcribed.language, via },
-			raw: {
-				ext: "json",
-				text: cuesToJson3(cues),
-			},
-		};
-	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
-	}
-}
-
-/** Another of the learner's languages that a video is spoken in. */
-interface ElsewhereProfile {
-	profile: string;
-	english: string;
-}
-
-export class NoCaptionsError extends Error {
-	constructor(
-		message: string,
-		public readonly meta: { title: string; channel?: string; durationSec: number } | null,
-		public readonly canTranscribe: boolean,
-		public readonly elsewhere: ElsewhereProfile | null = null,
-	) {
-		super(message);
-		this.name = "NoCaptionsError";
-	}
-}
-
-/** The language a video is spoken in, from its caption tracks: YouTube's
- *  automatic track is made from the audio, so it names the spoken language.
- *  Without one, a single language among the tracks is taken; several human
- *  tracks could all be translations, so no guess is made. */
-export function spokenLanguage(tracks: readonly CaptionTrack[]): string | null {
-	const base = (t: CaptionTrack) => t.languageCode.toLowerCase().split("-")[0]!;
-	const auto = tracks.find((t) => t.kind === "asr");
-	if (auto) return base(auto);
-	const all = new Set(tracks.map(base));
-	return all.size === 1 ? [...all][0]! : null;
-}
-
-/** The learner's other language profile that `tracks` say a video is in, when
- *  it is ready to take it (it has its words). */
-function elsewhereFor(spoken: string): ElsewhereProfile | null {
-	for (const id of shownProfiles()) {
-		if (id === activeProfile()) continue;
-		const info = profileLanguage(id);
-		if (info?.code === spoken && fs.existsSync(curriculumFile(id, "lexicon.json")))
-			return { profile: id, english: info.english };
-	}
-	return null;
-}
-
-export function elsewhereProfile(tracks: readonly CaptionTrack[]): ElsewhereProfile | null {
-	const spoken = spokenLanguage(tracks);
-	return spoken ? elsewhereFor(spoken) : null;
-}
-
-export function notThisLanguage(
-	spoken: string,
-	meta: { title: string; channel?: string; durationSec: number } | null,
-): NoCaptionsError {
-	const elsewhere = elsewhereFor(spoken);
-	const wanted = captionLangs().map(captionLanguageName).join(" or ");
-	const why = elsewhere
-		? `This video is in ${elsewhere.english}, not ${wanted}. It belongs in your ${elsewhere.english} profile.`
-		: `This video is in ${captionLanguageName(spoken)}, not ${wanted}.`;
-	return new NoCaptionsError(why, meta, false, elsewhere);
-}
-
-/** The captions of a video in the first of the caption languages it has
- *  (Slovak, then Czech), from the first source that has them: YouTube's
- *  player API, the watch page, yt-dlp; then, only when asked, a
- *  transcription of the audio, which must be spoken in one of them. A kept track is reused. */
-export async function fetchCaptions(
-	id: string,
-	opts: {
-		transcribe?: boolean;
-		lang?: string;
-		signal?: AbortSignal;
-		onStage?: (s: PrepareStage) => void;
-		/** A TikTok uploader's `@handle`, for the link yt-dlp opens. */
-		handle?: string;
-	} = {},
-): Promise<FetchedCaptions> {
-	const langs = opts.lang ? [opts.lang] : captionLangs();
-	if (isSpotifyId(id)) {
-		return captionsForSpotify(id, langs, opts.signal, opts.onStage);
-	}
-	if (isTikTokId(id)) {
-		return captionsForTikTok(id, langs, opts.signal, opts.onStage, opts.handle);
-	}
-	let meta: VideoMeta | null = null;
-	const errors: string[] = [];
-	for (const get of [metaFromInnertube, metaFromWatchPage]) {
-		try {
-			meta = await get(id, opts.signal);
-			if (meta) {
-				const track = pickTrack(meta.tracks, langs);
-				if (track) {
-					const got = await fetchTrack(track, opts.signal);
-					if (got)
-						return {
-							meta: {
-								id,
-								title: meta.title,
-								...(meta.channel ? { channel: meta.channel } : {}),
-								...(meta.channelId ? { channelId: meta.channelId } : {}),
-								durationSec: meta.durationSec,
-							},
-							cues: got.cues,
-							source: {
-								kind: track.kind === "asr" ? "auto-captions" : "captions",
-								trackLang: track.languageCode,
-								...(track.name ? { trackName: track.name } : {}),
-								via: meta.via,
-							},
-							raw: { ext: got.ext, text: got.text },
-						};
-					errors.push(`${meta.via}: the caption track came back empty`);
-				} else if (meta.tracks.length === 0 && meta.via === "innertube") {
-					// The app client sometimes lists no tracks at all: the
-					// watch page knows better.
-					continue;
-				} else break;
-			}
-		} catch (err) {
-			errors.push(
-				`${get === metaFromInnertube ? "innertube" : "watch-page"}: ${err instanceof Error ? err.message : String(err)}`,
-			);
-		}
-	}
-	try {
-		const viaDlp = await captionsViaYtDlp(id, langs, opts.signal);
-		if (viaDlp) return viaDlp;
-	} catch (err) {
-		errors.push(`yt-dlp: ${err instanceof Error ? err.message : String(err)}`);
-	}
-	const canTranscribe = await canTranscribeAudio();
-	if (opts.transcribe && canTranscribe) {
-		opts.onStage?.("transcribing");
-		const got = await captionsViaAudioTranscription(id, meta, langs, opts.signal);
-		if (got) return got;
-		errors.push("transcription: no speech found");
-	}
-	const wanted = langs.map(captionLanguageName).join(" or ");
-	// A caller that chose `lang` wants that language, so no other profile is suggested.
-	const elsewhere = meta && !opts.lang ? elsewhereProfile(meta.tracks) : null;
-	const why = elsewhere
-		? `This video is in ${elsewhere.english}, not ${wanted}. It belongs in your ${elsewhere.english} profile.`
-		: meta
-			? meta.tracks.length
-				? `This video has captions in ${[...new Set(meta.tracks.map((t) => t.languageCode))].join(", ")} but none in ${wanted}.`
-				: `This video has no captions at all.`
-			: `YouTube did not answer for this video${errors.length ? ` (${errors[errors.length - 1]})` : ""}.`;
-	throw new NoCaptionsError(
-		`${why}${!elsewhere && (!meta || meta.tracks.length === 0) ? (canTranscribe ? " The audio can be transcribed instead." : " Transcribing the audio needs yt-dlp on the PATH and local Whisper or an ElevenLabs/Deepgram key.") : ""}`,
-		meta
-			? { title: meta.title, ...(meta.channel ? { channel: meta.channel } : {}), durationSec: meta.durationSec }
-			: null,
-		canTranscribe,
-		elsewhere,
-	);
-}
-
-// ─── Translation and questions on the cheap slot ────────────────────────────
-
-type PromptLang = Pick<LanguageInfo, "english" | "promptExamples">;
-
-function translateSystem(lang: PromptLang = activeLanguage(), into: string = "English"): string {
-	const name = lang.english;
-	const x = lang.promptExamples ?? {};
-	return `You translate the lines of a ${name} video's subtitles into natural ${into} for a learner who watches with both languages on screen. You answer with ONE JSON object and nothing else: {"t": ["...", "..."]} — exactly one ${into} string per ${name} line, in the same order, the same count.
-
-Rules:
-- One ${into} string per line, covering only that line's own words: never pull in words from the next line or repeat the previous one.
-- Lines are cut by length, so a sentence often runs across lines. Read the lines around each one to see what it means, then write the line as natural ${into} for its own words. A line that stops mid-sentence ends with "…", and the line that carries on starts with "…".
-- Automatic captions have no punctuation, wrong words, false starts and repeats${x.captionNoise ? ` (${x.captionNoise})` : ""}: translate what the speaker most likely meant, and say a repeat or false start once.
-- Keep names as they are. Keep it plain; no notes, no brackets, no alternatives.`;
-}
-
-function renderSystem(name: string = activeLanguage().english): string {
-	return `You rewrite the lines of a video's subtitles into ${name}, for a language app that measures how much of the video a ${name} learner already knows. The subtitles are in a closely related language (the ask names it). You answer with ONE JSON object and nothing else: {"t": ["...", "..."]} — exactly one ${name} string per line, in the same order, the same count.
-
-Rules:
-- Say each line the way a ${name} speaker would say it, with the same meaning and as close to the original words as ${name} allows: change a word only where the two languages differ (spelling, endings, vocabulary), and leave a word that is the same in both.
-- Never summarize, add or drop words; a line that stops mid-sentence stays cut, and the lines around it are context only.
-- Keep names as they are. Keep it plain; no notes, no brackets, no alternatives.`;
-}
-
-function questionsSystem(name: string = activeLanguage().english): string {
-	return `You write comprehension questions in ${name} about a video, for one learner inside a language app. You answer with ONE JSON object and nothing else: {"questions": [{"kind": "recall", "q": "...", "options": ["...", "...", "..."], "answer": 0}]}.
-
-Rules:
-- The questions test whether the video was understood: what was said, why, what someone meant. Never grammar, never trivia the video did not say.
-- Write the questions and the options at the learner's level, in simple ${name} the learner can read; the options short and all the same shape; the wrong ones plausible (things the video mentions, or a near meaning), never silly. The right one at a different index each time. "answer" is the index of the right option.
-- Follow the brief's plan: that many questions, of those kinds in that order, with that many options each; mark each question with its "kind".`;
-}
+import { code, type FetchedCaptions, NoCaptionsError } from "./watch-tracks.ts";
+import { canTranscribeAudioNow } from "./watch-transcribe.ts";
+import { fetchCaptions } from "./watch-captions.ts";
+import { ask, translateLines, renderInLanguage, questionsFor } from "./watch-translate.ts";
+import { glossSegments, measureSegmentStats } from "./watch-gloss.ts";
 
 interface PrepareOptions {
-	/** Test seam: a scripted engine replaces the cheap slot's. */
 	engine?: PiEngine;
 	model?: string;
-	/** Test seam: captions without YouTube. */
 	captions?: (id: string) => Promise<FetchedCaptions>;
-	/** Transcribe the audio when the video has no captions (yt-dlp + Whisper / ElevenLabs / Deepgram). */
 	transcribe?: boolean;
 	now?: Date;
-	/** Prepare again even when the video is already in the library. */
 	force?: boolean;
-	/** Prepare only this stretch of the video (src/core/fragments.ts): only its
-	 *  lines are translated and questioned, whatever the video's length. The
-	 *  library keeps one cut of a video; a different one replaces it. */
 	range?: FragmentRange;
-	/** Skip the questions (no model call); tests only. */
 	questions?: boolean;
 	signal?: AbortSignal;
 }
 
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
-async function ask(engine: PiEngine, system: string, prompt: string, usage: StoryUsage): Promise<string> {
-	const { text } = await runSubagent([], {
-		role: "researcher",
-		engine,
-		systemPrompt: system,
-		prompt,
-		maxTurns: 1,
-		onUsage: (u) => usage.steps.push(stepOf(u)),
-	});
-	return text;
-}
-
-/** Lines per translation call: enough context to translate well, few
- *  enough that a miscount is cheap to redo. */
-const TRANSLATE_CHUNK = 40;
-
-/** Most words one watching sends to the review deck: the app's own cap, so a long video does not flood it. */
 const WATCH_WORDS_MAX = 12;
-
-/** What a chunked ask wants of the model: the translation of the lines, or
- *  (foreign captions) their Slovak rendering. */
-interface ChunkJob {
-	system: () => string;
-	/** The line before the lines to do, e.g. "Translate these 40 lines, one English string each". */
-	ask: (n: number) => string;
-	/** What the context lines are not asked for. */
-	skip: string;
-}
-const translateJob = (into: string): ChunkJob => ({
-	system: () => translateSystem(activeLanguage(), into),
-	ask: (n) => `Translate these ${n} lines into ${into}, one string each, same order`,
-	skip: "translate",
-});
-const RENDER_JOB: ChunkJob = {
-	system: () => renderSystem(),
-	ask: (n) => `Rewrite these ${n} lines in ${activeLanguage().english}, one string each, same order`,
-	skip: "rewrite",
-};
-
-export async function translateLines(
-	engine: PiEngine,
-	lines: readonly string[],
-	usage: StoryUsage,
-	title: string,
-	trackLang: string = code(),
-	into: Lang = "en",
-): Promise<string[]> {
-	const foreign =
-		trackLang !== code()
-			? `These subtitles are in ${captionLanguageName(trackLang)}, not ${activeLanguage().english}: translate what is said.`
-			: "";
-	return askInChunks(engine, lines, usage, title, foreign, translateJob(languageName(into)));
-}
-
-/** Foreign captions only: each line said in Slovak, so the known-word share can
- *  be measured on Slovak words. One line per line; "" for a line the model
- *  could not count back. */
-export async function renderInLanguage(
-	engine: PiEngine,
-	lines: readonly string[],
-	usage: StoryUsage,
-	title: string,
-	trackLang: string,
-): Promise<string[]> {
-	return askInChunks(
-		engine,
-		lines,
-		usage,
-		title,
-		`These subtitles are in ${captionLanguageName(trackLang)}.`,
-		RENDER_JOB,
-	);
-}
-
-async function askInChunks(
-	engine: PiEngine,
-	lines: readonly string[],
-	usage: StoryUsage,
-	title: string,
-	foreign: string,
-	job: ChunkJob,
-): Promise<string[]> {
-	const out: string[] = [];
-	for (let at = 0; at < lines.length; at += TRANSLATE_CHUNK) {
-		const chunk = lines.slice(at, at + TRANSLATE_CHUNK);
-		out.push(
-			...(await translateChunk(
-				engine,
-				chunk,
-				lines.slice(Math.max(0, at - 3), at),
-				lines.slice(at + chunk.length, at + chunk.length + 3),
-				at + 1,
-				lines.length,
-				title,
-				usage,
-				foreign,
-				job,
-			)),
-		);
-	}
-	return out;
-}
-
-/** One chunk asked for as a whole, then once more. A chunk the model still
- *  miscounts is split in two, and each half is asked on its own with the
- *  lines around it as context: a shorter ask miscounts less often. */
-async function translateChunk(
-	engine: PiEngine,
-	chunk: readonly string[],
-	before: readonly string[],
-	after: readonly string[],
-	from: number,
-	total: number,
-	title: string,
-	usage: StoryUsage,
-	foreign: string,
-	job: ChunkJob,
-): Promise<string[]> {
-	const prompt = [
-		`Video: "${title}". Lines ${from}–${from + chunk.length - 1} of ${total}.`,
-		foreign,
-		before.length
-			? `For context, the lines just before (do not ${job.skip} these):\n${before.map((l) => `  ${l}`).join("\n")}`
-			: "",
-		after.length
-			? `For context, the lines just after (do not ${job.skip} these):\n${after.map((l) => `  ${l}`).join("\n")}`
-			: "",
-		`${job.ask(chunk.length)}:\n${JSON.stringify(chunk, null, 0)}`,
-	]
-		.filter(Boolean)
-		.join("\n\n");
-	let lastError: unknown;
-	for (let attempt = 0; attempt < 2; attempt++) {
-		try {
-			return parseTranslations(
-				await ask(
-					engine,
-					job.system(),
-					attempt
-						? `${prompt}\n\nYour last answer had the wrong number of lines. Return exactly ${chunk.length}.`
-						: prompt,
-					usage,
-				),
-				chunk.length,
-			);
-		} catch (err) {
-			lastError = err;
-		}
-	}
-	const failed = lastError instanceof Error ? lastError : new Error(String(lastError));
-	if (chunk.length < 2) {
-		// A line the model cannot count back into its answer stays in the
-		// video with no English, rather than refusing the whole video; the
-		// blanks are counted and shown.
-		if (/^(the model returned|the model's|no JSON)/.test(failed.message)) return chunk.map(() => "");
-		throw failed;
-	}
-	const half = Math.ceil(chunk.length / 2);
-	const first = await translateChunk(
-		engine,
-		chunk.slice(0, half),
-		before,
-		[...chunk.slice(half), ...after].slice(0, 3),
-		from,
-		total,
-		title,
-		usage,
-		foreign,
-		job,
-	);
-	const second = await translateChunk(
-		engine,
-		chunk.slice(half),
-		[...before, ...chunk.slice(0, half)].slice(-3),
-		after,
-		from + half,
-		total,
-		title,
-		usage,
-		foreign,
-		job,
-	);
-	return [...first, ...second];
-}
-
-async function questionsFor(
-	engine: PiEngine,
-	segments: readonly { sk: string; en: string }[],
-	k: KnownWords,
-	title: string,
-	usage: StoryUsage,
-): Promise<StoryQuestion[]> {
-	const plan = QUESTION_PLAN[k.level];
-	// The whole transcript when it fits; the Slovak alone past that.
-	const full = segments.map((s) => `${s.sk} — ${s.en}`).join("\n");
-	const transcript =
-		full.length <= 24_000
-			? full
-			: segments
-					.map((s) => s.sk)
-					.join("\n")
-					.slice(0, 30_000);
-	const prompt = [
-		`Video: "${title}".`,
-		`Learner level: ${k.level}.`,
-		questionLine(k.level),
-		`Transcript (${activeLanguage().english}${full.length <= 24_000 ? " — English" : ""}):\n${transcript}`,
-	].join("\n\n");
-	const text = await ask(engine, questionsSystem(), prompt, usage);
-	const start = text.indexOf("{");
-	const end = text.lastIndexOf("}");
-	let raw: unknown = null;
-	try {
-		raw = JSON.parse(text.slice(start, end + 1));
-	} catch {
-		return [];
-	}
-	return questionsFrom((raw as { questions?: unknown })?.questions)
-		.slice(0, plan.count)
-		.map((q, i) => (q.kind ? q : { ...q, kind: plan.kinds[i] ?? "recall" }));
-}
-
-// ─── Preparing a video ──────────────────────────────────────────────────────
 
 const stages = processWide(
 	"watch.stages",
@@ -1388,7 +89,6 @@ const stages = processWide(
 );
 const inFlight = processWide("watch.inFlight", () => new Map<string, Promise<VideoRecord>>());
 
-/** Is the kept record the cut asked for: the whole video, or this stretch? */
 function sameCut(kept: VideoRecord, range: FragmentRange | undefined): boolean {
 	if (!range) return !kept.fragment;
 	return (
@@ -1408,31 +108,18 @@ const taskIdOf = (id: string) => `video:${id}`;
 function setStage(id: string, stage: PrepareStage, error?: string) {
 	stages.set(id, { stage, ...(error ? { error } : {}), at: Date.now() });
 	if (stage !== "done" && stage !== "error") updateTask(taskIdOf(id), { step: PREPARE_STAGE_LINE[stage] });
-	// Finished entries fade after a minute, so the library's "preparing"
-	// list stays honest.
 	if (stage === "done" || stage === "error")
 		setTimeout(() => stages.get(id)?.stage === stage && stages.delete(id), 60_000).unref?.();
 }
+const readmesCheckedDirs = processWide("watch.readmesChecked", () => new Set<string>());
 
-/** Gloss every line against the lexicon and the learner's words: `fresh`
- *  is a word beyond what the level expects, `assumed` one the level expects
- *  but the learner has not studied. */
-export function glossSegments(
-	lines: readonly { start: number; end: number; sk: string }[],
-	en: readonly string[],
-	lexicon: Lexicon | null,
-	k: KnownWords,
-): VideoSegment[] {
-	const names = storyNames(lines, lexicon);
-	return lines.map((l, i) => {
-		const g = glossSentence(l.sk, en[i] ?? "", lexicon, k.expected, [], names, k.met);
-		return { i, start: l.start, end: l.end, sk: l.sk, en: g.en, tokens: g.tokens };
-	});
+function ensureReadmesOnce(): void {
+	const mediaDir = PATHS.media;
+	if (readmesCheckedDirs.has(mediaDir) && fs.existsSync(path.join(mediaDir, "README.md"))) return;
+	ensureReadmes();
+	readmesCheckedDirs.add(mediaDir);
 }
 
-/** Prepare a video from a pasted link: fetch, cut, translate, gloss,
- *  question, keep. One preparation per video at a time; a second caller
- *  waits for the first. */
 export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<VideoRecord> {
 	const id = parseVideoUrl(url);
 	if (!id)
@@ -1463,15 +150,14 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 	if (existing) return existing;
 	const job = (async () => {
 		const now = opts.now ?? new Date();
-		if (!opts.force) {
-			const kept = videoStore.get(id);
-			if (kept && sameCut(kept, range)) return kept;
-		}
+		const hasStored = videoStore.listSnapshot().entries.some((entry) => entry.id === id);
+		const kept = hasStored ? videoStore.get(id) : null;
+		if (!opts.force && kept && sameCut(kept, range)) return kept;
 		const task = startTask({
 			id: taskIdOf(id),
 			kind: "video",
 			title:
-				videoStore.get(id)?.title ??
+				kept?.title ??
 				(isSpotifyId(id) ? `Spotify ${id.slice(3)}` : isTikTokId(id) ? `TikTok ${id.slice(3)}` : `Video ${id}`),
 			step: PREPARE_STAGE_LINE.captions,
 		});
@@ -1485,7 +171,7 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 					transcribe: opts.transcribe,
 					signal,
 					onStage: (s) => setStage(id, s),
-					handle: tikTokHandleIn(url) ?? videoStore.get(id)?.channel,
+					handle: tikTokHandleIn(url) ?? kept?.channel,
 				}));
 		if (range ? fetched.meta.durationSec > FRAGMENT_SOURCE_MAX_SEC : fetched.meta.durationSec > MAX_VIDEO_SEC)
 			throw new Error(
@@ -1501,14 +187,12 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		if (fetched.raw) {
 			try {
 				videoStore.putCaptions(id, fetched.source.trackLang, fetched.raw.ext, fetched.raw.text);
-			} catch {
-				// the raw track is a courtesy
-			}
+			} catch {}
 		}
 		let engine = opts.engine;
 		let model = opts.model;
 		if (!engine) {
-			const resolved = storyEngine();
+			const resolved = await loadStoryEngine();
 			if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
 			engine = resolved.engine;
 			model ??= resolved.model;
@@ -1534,9 +218,6 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		signal.throwIfAborted();
 		const untranslated = en.filter((t) => t === "").length;
 		const segments = glossSegments(lines, en, lexicon, k);
-		// Foreign captions (Czech): the known-word share is measured on a Slovak rendering of the lines,
-		// since Czech spellings would read as unknown words. The lines shown stay as captioned. Without a
-		// usable rendering the share is left out (coverageKind "none") instead of guessed low.
 		let measured = segments;
 		let estimated = false;
 		if (fetched.source.trackLang !== code() && !modelFailure) {
@@ -1562,15 +243,15 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 				if (err instanceof Error && err.name === "AbortError") throw err;
 			}
 		}
-		setStage(id, "questions");
-		const questions =
-			opts.questions === false || modelFailure
-				? []
-				: ((await questionsFor(engine, segments, k, fetched.meta.title, usage).catch(keepWithoutModel)) ?? []);
+		let questions: StoryQuestion[] = [];
+		if (opts.questions !== false && !modelFailure) {
+			setStage(id, "questions");
+			questions = (await questionsFor(engine, segments, k, fetched.meta.title, usage).catch(keepWithoutModel)) ?? [];
+		}
 		setStage(id, "saving");
 		const rankOf = commonness(lexicon);
 		const preTeach = pickPreTeach(measured, undefined, rankOf);
-		const words = measured.flatMap((s) => s.tokens.filter((t) => t.word));
+		const stats = measureSegmentStats(measured, activeLanguage().tag);
 		const record: VideoRecord = {
 			id,
 			lang: code(),
@@ -1593,19 +274,15 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 			source: fetched.source,
 			level: k.level,
 			createdAt: now.toISOString(),
-			// Foreign captions keep their rendering on each line, so a later step
-			// (Get ready) can work on it without rendering the lines again.
 			segments: estimated ? segments.map((s, i) => ({ ...s, rendered: measured[i]!.sk })) : segments,
 			questions,
 			preTeach,
-			coverage: Math.round(videoCoverage(measured) * 1000) / 1000,
-			expected: Math.round(videoExpected(measured) * 1000) / 1000,
+			coverage: stats.coverage,
+			expected: stats.expected,
 			measure: MEASURE_VERSION,
 			measuredAt: now.toISOString(),
-			wordCount: words.length,
-			unknownCount: new Set(
-				words.filter((t) => t.fresh || t.assumed).map((t) => t.slug ?? t.text.toLocaleLowerCase("sk-SK")),
-			).size,
+			wordCount: stats.wordCount,
+			unknownCount: stats.unknownCount,
 			usage,
 			translatedBy: untranslated === lines.length ? "none" : "model",
 			...(untranslated ? { untranslated } : {}),
@@ -1614,13 +291,15 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 			...(estimated ? { coverageEstimated: true } : {}),
 		};
 		signal.throwIfAborted();
-		const before = videoStore.get(id);
-		if (modelFailure && before) {
-			if (before.translatedBy === "none") videoStore.put({ ...before, translationError: modelFailure });
-			throw new Error(modelFailure);
+		if (modelFailure) {
+			const before = kept ?? videoStore.get(id);
+			if (before) {
+				if (before.translatedBy === "none") videoStore.put({ ...before, translationError: modelFailure });
+				throw new Error(modelFailure);
+			}
 		}
 		videoStore.put(record);
-		ensureReadmes();
+		ensureReadmesOnce();
 		setStage(id, "done");
 		finishTask(taskIdOf(id), {
 			title: record.title,
@@ -1655,20 +334,12 @@ export function prepareVideo(url: string, opts: PrepareOptions = {}): Promise<Vi
 		.finally(() => inFlight.delete(key));
 }
 
-/** Start a preparation and answer as soon as it is safely under way: a kept
- *  video, or an error from the captions step (no captions, a video in another
- *  language, no model), comes back as before; once the lines are being
- *  translated, the rest runs as the task and this answers `background`.
- *  Before, the route ignored `background` and held the request through the
- *  whole translation, so the shelf showed its own "Adding" row next to the
- *  task's row for the same video until the end. */
 export async function prepareVideoInBackground(
 	url: string,
 	opts: PrepareOptions & { pollMs?: number } = {},
 ): Promise<VideoRecord | { background: true; id: string }> {
 	const id = parseVideoUrl(url);
 	const job = prepareVideo(url, opts);
-	// A failure after the answer is on the task (failTask), not unhandled here.
 	job.catch(() => undefined);
 	if (!id) return job;
 	let timer: ReturnType<typeof setInterval> | undefined;
@@ -1685,11 +356,6 @@ export async function prepareVideoInBackground(
 	}
 }
 
-/** Translate a kept video's lines again, nothing else: no download, no new
- *  captions, the lines as they are. One request, plus one for questions when
- *  the video has none (the model failed on them too). Runs as the video's
- *  task; a failure is kept on the video, so its page says why. Throws at once,
- *  before any task, for an unknown video or no model. */
 export function translateVideo(
 	id: string,
 	opts: Pick<PrepareOptions, "engine" | "model" | "questions"> = {},
@@ -1700,13 +366,14 @@ export function translateVideo(
 	if (existing) return existing;
 	let engine = opts.engine;
 	let model = opts.model;
-	if (!engine) {
-		const resolved = storyEngine();
-		if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
-		engine = resolved.engine;
-		model ??= resolved.model;
-	}
+	if (!engine && !hasStoryModel()) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const job = (async () => {
+		if (!engine) {
+			const resolved = await loadStoryEngine();
+			if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
+			engine = resolved.engine;
+			model ??= resolved.model;
+		}
 		const task = startTask({
 			id: taskIdOf(id),
 			kind: "video",
@@ -1778,16 +445,6 @@ export function translateVideo(
 		.finally(() => inFlight.delete(id));
 }
 
-// ─── The library ────────────────────────────────────────────────────────────
-
-/** A kept video measured by the current rule. One kept under an older rule is
- *  glossed again from its stored lines (local, no model call) and saved, so
- *  its shares match what the learner knows now. Foreign captions keep theirs:
- *  their share came from a model's rendering that is not kept. */
-/** A kept video measured under an older rule, or before the learner marked
- *  words as known (E71), is glossed again from its stored lines: no model
- *  call. Foreign captions are measured on the rendering kept on each line;
- *  a foreign video kept before the rendering was kept keeps its estimate. */
 export function remeasureVideo(rec: VideoRecord, now = new Date()): VideoRecord {
 	const marked = knownWordStore.updatedAt();
 	const stale = rec.measure !== MEASURE_VERSION || (!!marked && (!rec.measuredAt || rec.measuredAt < marked));
@@ -1807,16 +464,14 @@ export function remeasureVideo(rec: VideoRecord, now = new Date()): VideoRecord 
 					k,
 				)
 			: segments;
-		const words = measured.flatMap((s) => s.tokens.filter((t) => t.word));
+		const stats = measureSegmentStats(measured, activeLanguage().tag);
 		const next: VideoRecord = {
 			...rec,
 			segments,
-			coverage: Math.round(videoCoverage(measured) * 1000) / 1000,
-			expected: Math.round(videoExpected(measured) * 1000) / 1000,
-			wordCount: words.length,
-			unknownCount: new Set(
-				words.filter((t) => t.fresh || t.assumed).map((t) => t.slug ?? t.text.toLocaleLowerCase(activeLanguage().tag)),
-			).size,
+			coverage: stats.coverage,
+			expected: stats.expected,
+			wordCount: stats.wordCount,
+			unknownCount: stats.unknownCount,
 			preTeach: pickPreTeach(measured, undefined, commonness(lexicon)),
 			measure: MEASURE_VERSION,
 			measuredAt: now.toISOString(),
@@ -1829,8 +484,6 @@ export function remeasureVideo(rec: VideoRecord, now = new Date()): VideoRecord 
 	}
 }
 
-/** A kept video as the page should show it. */
-/** The channel a kept video belongs to, for a link to it. Videos kept before the id was kept take it from the picks' check of the same video, or from a saved creator of the same name. */
 function channelIdOf(
 	v: { id: string; channel?: string; channelId?: string },
 	scans: ReturnType<typeof discoverStore.scans>,
@@ -1850,22 +503,38 @@ export function currentVideo(id: string): VideoRecord | null {
 }
 
 export function videoLibrary(): VideoLibraryEntry[] {
-	for (const e of videoStore.list()) {
-		if (e.measure === MEASURE_VERSION || e.estimated) continue;
-		const rec = videoStore.get(e.id);
-		if (rec) remeasureVideo(rec);
+	let list = videoStore.listSnapshot().entries;
+	let remeasured = false;
+	for (const entry of list) {
+		if (entry.measure === MEASURE_VERSION || entry.estimated) continue;
+		const record = videoStore.get(entry.id);
+		if (record) {
+			remeasureVideo(record);
+			remeasured = true;
+		}
 	}
-	const watches = videoStore.watches();
-	const scans = discoverStore.scans();
+	if (remeasured) list = videoStore.listSnapshot().entries;
+	const watches = videoStore.watchesSnapshot().entries;
+	const watchesByVideo = new Map<string, { count: number; last: WatchLogEntry }>();
+	for (const watch of watches) {
+		const existing = watchesByVideo.get(watch.videoId);
+		if (existing) {
+			existing.count += 1;
+			existing.last = watch;
+		} else {
+			watchesByVideo.set(watch.videoId, { count: 1, last: watch });
+		}
+	}
+	const scans = discoverStore.scansSnapshot();
 	const creators = discoverStore.creators().creators;
-	return videoStore.list().map((v) => {
-		const mine = watches.filter((w) => w.videoId === v.id);
-		const last = mine[mine.length - 1];
-		const channelId = channelIdOf(v, scans, creators);
+	return list.map((video) => {
+		const stats = watchesByVideo.get(video.id);
+		const last = stats?.last;
+		const channelId = channelIdOf(video, scans, creators);
 		return {
-			...v,
+			...video,
 			...(channelId ? { channelId } : {}),
-			watches: mine.length,
+			watches: stats?.count ?? 0,
 			...(last
 				? {
 						lastWatchedAt: last.at,
@@ -1883,31 +552,28 @@ export function watchState(tz?: number, now = new Date()): WatchState {
 	const today = dayKey(now, tz);
 	return {
 		library: videoLibrary(),
-		canPrepare: storyEngine() !== null,
-		translateInto: translationLanguage(progressStore.read().goal, code()),
+		canPrepare: hasStoryModel(),
+		translateInto: translationLanguage(progressStore.readSnapshot().record.goal, code()),
 		canTranscribe: canTranscribeAudioNow(),
 		preparing: [...stages.entries()]
-			.filter(([, s]) => s.stage !== "done" && s.stage !== "error")
-			.map(([id, s]) => ({ id, stage: s.stage })),
-		watchedToday: videoStore.watches().filter((w) => w.day === today).length,
+			.filter(([, stageState]) => stageState.stage !== "done" && stageState.stage !== "error")
+			.map(([id, stageState]) => ({ id, stage: stageState.stage })),
+		watchedToday: videoStore.watchesSnapshot().entries.filter((watch) => watch.day === today).length,
 	};
 }
 
-/** The newest video not yet watched (the daily plan's Watch task). */
 export function pendingVideo(): VideoLibraryEntry | null {
 	return [...videoLibrary()].reverse().find((v) => v.watches === 0) ?? null;
 }
-
-// ─── Recording a watching ───────────────────────────────────────────────────
 
 interface WatchResultInput {
 	videoId: string;
 	mode: WatchMode;
 	stats: SegmentStat[];
+	sample?: unknown;
 	answers: number[];
 	tapped: string[];
 	ms?: number;
-	/** Active milliseconds since the last send (src/core/active-time.ts). */
 	activeMs?: number;
 	tz?: number;
 }
@@ -1921,13 +587,10 @@ interface WatchOutcome {
 	missed: number;
 	queued: string[];
 	rewatch: boolean;
+	comparison?: { before: number; after: number; total: number };
 	summary: ProgressSummary;
 }
 
-/** A finished watching: the check is graded, the pre-taught words, the
- *  words looked up and the words of the lines not understood go to the
- *  review deck, the day gets its XP and minutes, and the watching goes to
- *  the log the milestone page reads. */
 export function recordWatch(input: WatchResultInput, now = new Date()): WatchOutcome {
 	const video = videoStore.get(input.videoId);
 	if (!video) throw new Error(`unknown video ${input.videoId}`);
@@ -1945,7 +608,6 @@ export function recordWatch(input: WatchResultInput, now = new Date()): WatchOut
 	const missedWords = stats
 		.filter((s) => s.got === "no")
 		.flatMap((s) => video.segments[s.i]!.tokens.filter((t) => t.fresh && t.slug).map((t) => t.slug!));
-	// The words the learner asked about come first, so a long video cannot crowd them out.
 	const slugs = [
 		...new Set([
 			...input.tapped.filter((s) => /^[a-z0-9-]+$/.test(s)),
@@ -1985,9 +647,7 @@ export function recordWatch(input: WatchResultInput, now = new Date()): WatchOut
 		stats,
 	};
 	videoStore.appendWatch(entry);
-	// The lines not understood on the first listen come back in Listen (docs/research/creator-hooks.md, proposal 7).
 	try {
-		// Foreign captions (Czech for Slovak) would be played in another language, and automatic ones can misspell what was said, so their lines do not come back.
 		if (
 			!foreignCaptions({ lang: video.lang, trackLang: video.source.trackLang }) &&
 			video.source.kind !== "auto-captions"
@@ -1996,7 +656,64 @@ export function recordWatch(input: WatchResultInput, now = new Date()): WatchOut
 	} catch (err) {
 		console.warn("[watch] could not queue the missed lines:", err instanceof Error ? err.message : err);
 	}
-	return { xp, correct, total, gotFirst, gotAfter, missed, queued, rewatch, summary: progressSummary(input.tz, now) };
+	let comparison: WatchOutcome["comparison"];
+	const existingLadder = targetLadderStore.get("watch", video.id);
+	const kind = coverageKind({
+		lang: video.lang,
+		trackLang: video.source.trackLang,
+		estimated: video.coverageEstimated,
+	});
+	if (existingLadder || (kind !== "none" && video.coverage < LADDER_COVERAGE_FLOOR)) {
+		const rungDay = input.mode === "flow" ? 5 : 4;
+		const sample = input.mode === "flow" ? sampleScore(video, input.sample) : null;
+		const baseline = existingLadder?.completedDays[1];
+		const practiced =
+			input.mode === "step"
+				? stats.length > 0
+				: (input.answers.length > 0 || (input.activeMs ?? 0) > 0) && (!baseline?.sampleKey || !!sample);
+		if (
+			practiced &&
+			sample &&
+			baseline?.sampleKey === sample.sampleKey &&
+			baseline.comprehension &&
+			existingLadder?.completedDays[4] &&
+			!existingLadder.completedDays[5]
+		) {
+			comparison = {
+				before: baseline.comprehension.right,
+				after: sample.comprehension.right,
+				total: sample.comprehension.total,
+			};
+		}
+
+		if (practiced)
+			completeLadderRung(
+				{
+					kind: "watch",
+					targetId: video.id,
+					day: rungDay,
+					note:
+						input.mode === "flow"
+							? `${correct}/${total} questions right straight through`
+							: `${gotFirst}/${video.segments.length} lines got first time`,
+					...(sample ?? {}),
+					tz: input.tz,
+				},
+				now,
+			);
+	}
+	return {
+		...(comparison ? { comparison } : {}),
+		xp,
+		correct,
+		total,
+		gotFirst,
+		gotAfter,
+		missed,
+		queued,
+		rewatch,
+		summary: progressSummary(input.tz, now),
+	};
 }
 
 export function importVideoToRead(videoId: string, now = new Date()): StoryRecord {
@@ -2041,11 +758,9 @@ export function importVideoToRead(videoId: string, now = new Date()): StoryRecor
 		usage: video.usage,
 	};
 	storyStore.put(story);
-	ensureReadmes();
+	ensureReadmesOnce();
 	return story;
 }
-
-// ─── The sentence step ──────────────────────────────────────────────────────
 
 function sentenceSystem(name: string = activeLanguage().english): string {
 	return `You check one ${name} sentence that a beginner wrote to use a given ${name} word. You answer with ONE JSON object and nothing else: {"ok": true, "corrected": "...", "why": "..."}.
@@ -2062,16 +777,10 @@ interface SentenceAnswer {
 	ok: boolean;
 	corrected: string;
 	why: string;
-	/** Answered from a verdict kept before: no model call. */
 	cached: boolean;
 	xp: number;
 }
 
-/** A learner's sentence for one word of a video's sentence step. The
- *  program checks what it can see for certain first; the cheap slot judges
- *  the rest and every verdict is kept. The same sentence for the same word
- *  is answered from the kept verdict. XP the first time a word is accepted
- *  for a video. */
 export async function checkSentence(
 	input: { videoId: string; lemma: string; sentence: string; tz?: number },
 	opts: { engine?: PiEngine; model?: string; now?: Date } = {},
@@ -2088,12 +797,12 @@ export async function checkSentence(
 	if (!isWord) throw new Error(`"${lemma}" is not a word of this video`);
 	if (!sentence || sentence.length > SENTENCE_MAX_CHARS)
 		throw new Error(`Write one sentence, up to ${SENTENCE_MAX_CHARS} characters.`);
-	const problems = sentenceProblems(sentence, lemma);
+	const problems = sentenceProblems(sentence, lemma, activeProfile());
 	if (problems.length) return { ok: false, corrected: sentence, why: problems[0]!, cached: false, xp: 0 };
 	const earlier = videoStore.sentences().filter((s) => s.videoId === video.id && s.lemma === lemma);
 	const same = earlier.find((s) => s.sentence === sentence);
 	if (same) return { ok: same.ok, corrected: same.corrected, why: same.why, cached: true, xp: 0 };
-	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : storyEngine();
+	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : await loadStoryEngine();
 	if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const gloss =
 		video.preTeach.find((w) => w.lemma === lemma)?.gloss ??

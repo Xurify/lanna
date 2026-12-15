@@ -1,5 +1,3 @@
-/** YouTube's IFrame Player API, shared by the Watch screen and the notes editor. */
-
 export interface YTPlayer {
 	playVideo(): void;
 	pauseVideo(): void;
@@ -7,9 +5,6 @@ export interface YTPlayer {
 	getCurrentTime(): number;
 	setPlaybackRate(rate: number): void;
 	destroy(): void;
-	/** Undocumented but long-standing: drops the player's own caption
-	 *  module, so a track the viewer left switched on does not show the
-	 *  line we are hiding. */
 	unloadModule?(name: string): void;
 }
 export interface PlayerEvents {
@@ -17,7 +12,7 @@ export interface PlayerEvents {
 	onStateChange: (e: { data: number }) => void;
 	onError: (e: { data: number }) => void;
 }
-/** YouTube's IFrame API state numbers; the audio player reports the same. */
+// YouTube's IFrame Player API reports playback state as ENDED 0, PLAYING 1, PAUSED 2 and BUFFERING 3.
 export const PLAYER_STATE = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3 } as const;
 export const PLAYER_ERROR_AUDIO = -1;
 export interface YTNamespace {
@@ -33,7 +28,6 @@ declare global {
 
 let apiPromise: Promise<YTNamespace> | null = null;
 
-/** YouTube's IFrame Player API, loaded once. */
 export function loadYouTubeApi(): Promise<YTNamespace> {
 	if (window.YT?.Player) return Promise.resolve(window.YT);
 	if (apiPromise) return apiPromise;

@@ -1,22 +1,15 @@
-/**
- * GET /api/phrases — lists saved / bookmarked phrases
- * POST /api/phrases — saves a new phrase
- * DELETE /api/phrases — removes a saved phrase by id or text
- */
-
-import { BODY_LIMITS, bodyTooLarge, savedPhraseStore } from "@/src/server";
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { savedPhraseStore } from "@/src/server/route-stores";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = apiRoute(async function GET() {
 	const phrases = savedPhraseStore.readPhrases();
 	return Response.json({ phrases });
-}
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		text?: unknown;
 		translation?: unknown;
 		source?: unknown;
@@ -44,17 +37,15 @@ export async function POST(req: Request) {
 	});
 
 	return Response.json(saved);
-}
+});
 
-export async function DELETE(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
+export const DELETE = apiRoute(async function DELETE(req: Request) {
 	const url = new URL(req.url);
 	let id = url.searchParams.get("id");
 	let text = url.searchParams.get("text");
 
 	if (!id && !text) {
-		const body = (await req.json().catch(() => null)) as { id?: unknown; text?: unknown } | null;
+		const body = (await readJsonBody(req)) as { id?: unknown; text?: unknown } | null;
 		if (typeof body?.id === "string") id = body.id;
 		if (typeof body?.text === "string") text = body.text;
 	}
@@ -70,4 +61,4 @@ export async function DELETE(req: Request) {
 	}
 
 	return Response.json({ message: "id or text query parameter is required" }, { status: 400 });
-}
+});

@@ -1,31 +1,13 @@
-/**
- * Cheatsheets: the learner's own phrase lists, kept per language.
- *
- * The text format is one line per phrase, with up to four fields:
- *
- *   phrase | say it | meaning | note
- *
- * A line with no "|" starts a section, and the phrases below it belong to it.
- * Empty fields are allowed ("голова |  | head"). Phrases above the first
- * section go to "Phrases". A section with no phrases is dropped.
- *
- * A sheet kept in the repo is the same text in a .txt file, with the title on
- * its first line as "# Title".
- */
-
 import { foldDiacritics } from "./language.ts";
 
 export interface CheatRow {
-	/** The phrase in the language being learned. */
 	text: string;
-	/** How to say it, as the learner writes it ("pa-ZHAR"). */
 	pron?: string;
 	meaning?: string;
 	note?: string;
 }
 
 export interface CheatSection {
-	/** Stable within a sheet. */
 	id: string;
 	title: string;
 	rows: CheatRow[];
@@ -37,7 +19,6 @@ export interface Cheatsheet {
 	importedAt: string;
 	updatedAt?: string;
 	sections: CheatSection[];
-	/** Set for a sheet kept in the repo: its file, relative to the repo root. */
 	repoFile?: string;
 }
 
@@ -57,10 +38,8 @@ export const CHEATSHEET_TITLE_MAX = 120;
 
 export class CheatsheetParseError extends Error {}
 
-// The first cell of a table header a chat assistant may paste above its rows.
 const TABLE_HEADER = /^(russian|phrase|text|slovak|say it|sounds like|pronunciation)$/i;
 
-/** Bold markers and the stray backticks a pasted answer carries. */
 function stripMarks(s: string): string {
 	return s.replace(/\*\*|__|`/g, "").trim();
 }
@@ -80,7 +59,6 @@ function sectionId(title: string, taken: Set<string>): string {
 	return id;
 }
 
-/** Read a sheet's text. Throws CheatsheetParseError when there is no phrase or the text is too big. */
 export function parseSheetText(text: string): CheatSection[] {
 	if (text.length > CHEATSHEET_MAX_CHARS)
 		throw new CheatsheetParseError(
@@ -102,7 +80,6 @@ export function parseSheetText(text: string): CheatSection[] {
 			continue;
 		}
 
-		// The "|---|---|" line under a pasted table header.
 		if (/^[\s|:-]+$/.test(line)) continue;
 
 		const cells = stripMarks(line)
@@ -135,7 +112,6 @@ export function parseSheetText(text: string): CheatSection[] {
 		.map((g) => ({ id: sectionId(g.title, taken), title: g.title, rows: g.rows }));
 }
 
-/** The text a sheet is edited as. Reading it back with parseSheetText gives the same sections. */
 export function formatSheetText(sections: ReadonlyArray<Pick<CheatSection, "title" | "rows">>): string {
 	const clean = (v?: string) => (v ?? "").replace(/\|/g, "/");
 	const out: string[] = [];
@@ -146,14 +122,12 @@ export function formatSheetText(sections: ReadonlyArray<Pick<CheatSection, "titl
 		for (const r of s.rows) {
 			const fields = [clean(r.text), clean(r.pron), clean(r.meaning), clean(r.note)];
 			while (fields.length > 1 && !fields[fields.length - 1]) fields.pop();
-			// A phrase line must carry a "|", or it would read back as a section name.
 			out.push(fields.length === 1 ? `${fields[0]} |` : fields.join(" | "));
 		}
 	}
 	return out.join("\n");
 }
 
-/** A phrase as compared across sheets: case, ё, punctuation and spacing do not count. */
 export function phraseKey(text: string): string {
 	return text
 		.toLowerCase()
@@ -163,7 +137,6 @@ export function phraseKey(text: string): string {
 		.trim();
 }
 
-/** Every phrase of the sections, whole and split at " / ", so "глаз / глаза" covers "глаза". */
 function phraseKeys(sections: ReadonlyArray<Pick<CheatSection, "rows">>): Set<string> {
 	const keys = new Set<string>();
 	for (const s of sections)
@@ -180,7 +153,6 @@ function covered(text: string, keys: Set<string>): boolean {
 	return parts.length > 1 && parts.every((p) => keys.has(phraseKey(p)));
 }
 
-/** How many of the incoming phrases the sections already have, and how many are new. */
 export function countOverlap(
 	existing: ReadonlyArray<Pick<CheatSection, "rows">>,
 	incoming: ReadonlyArray<Pick<CheatSection, "rows">>,
@@ -200,7 +172,6 @@ export function countOverlap(
 	return { shared, fresh };
 }
 
-/** "2. Describing what you see" and "2. What we see" are the same section; without numbers the titles must match. */
 export function sameSection(a: string, b: string): boolean {
 	const num = (t: string) => /^\s*(\d+)[.)]/.exec(t)?.[1];
 	const bare = (t: string) => phraseKey(t.replace(/^\s*\d+[.)]\s*/, ""));
@@ -210,7 +181,6 @@ export function sameSection(a: string, b: string): boolean {
 	return bare(a) === bare(b);
 }
 
-/** Add the incoming phrases that the sheet does not have. Each goes to the section it names, or to a new section at the end. */
 export function mergeSections(
 	existing: CheatSection[],
 	incoming: CheatSection[],
@@ -250,7 +220,6 @@ export function cheatsheetSummary(sheet: Cheatsheet): CheatsheetSummary {
 	};
 }
 
-/** The words of a sheet's phrases, lowercased in the language's own rules, each once, in the order they first appear. */
 export function cheatsheetWords(sheet: Pick<Cheatsheet, "sections">, tag: string): string[] {
 	const seen = new Set<string>();
 	const out: string[] = [];
@@ -265,12 +234,10 @@ export function cheatsheetWords(sheet: Pick<Cheatsheet, "sections">, tag: string
 	return out;
 }
 
-/** Lowercase and without accents, so "cas" finds "čas" and "ЕЖ" finds "ёж". */
 function searchKey(text: string, tag: string): string {
 	return foldDiacritics(text.toLocaleLowerCase(tag));
 }
 
-/** The sections of a sheet that match a search: the rows whose phrase, pronunciation, meaning or note hold every word of it, accents optional. A section whose title matches keeps all its rows. No sections left means nothing matched. */
 export function searchSections(sections: CheatSection[], query: string, tag = "en"): CheatSection[] {
 	const words = searchKey(query, tag).split(/\s+/).filter(Boolean);
 	if (words.length === 0) return sections;
@@ -295,10 +262,8 @@ export function isCheatsheetId(id: string): boolean {
 	return ID_RE.test(id);
 }
 
-/** A repo sheet's id is "repo-" and its file name; a local id never starts that way. */
 export const REPO_PREFIX = "repo-";
 
-/** The ASCII slug of a title: "Night shift: Ночь!" is "night-shift". */
 export function titleSlug(title: string): string {
 	return title
 		.toLowerCase()
@@ -310,7 +275,6 @@ export function titleSlug(title: string): string {
 		.replace(/-+$/, "");
 }
 
-/** A file-safe id from the title and the time: "night-shift-mh3k2". */
 export function cheatsheetId(title: string, now: Date, taken: (id: string) => boolean): string {
 	let base = titleSlug(title) || "sheet";
 	if (base === "repo" || base.startsWith(REPO_PREFIX)) base = `sheet-${base}`;
@@ -320,7 +284,6 @@ export function cheatsheetId(title: string, now: Date, taken: (id: string) => bo
 	return id;
 }
 
-/** A repo file: an optional "# Title" first line, then the sheet's text. */
 export function parseRepoSheet(raw: string, fallbackTitle: string): { title: string; sections: CheatSection[] } {
 	const lines = raw.replace(/\r\n?/g, "\n").split("\n");
 	const first = lines.findIndex((l) => l.trim() !== "");

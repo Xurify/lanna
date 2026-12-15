@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Credential, CredentialInfo, CredentialStore } from "@earendil-works/pi-ai";
 import { AUTH_FILE } from "../../config.ts";
+import { writeFileAtomic } from "./atomic-file.ts";
 
 interface SubscriptionFile {
 	version: 1;
@@ -10,7 +11,7 @@ interface SubscriptionFile {
 	credentials: Record<string, Credential>;
 }
 
-export const SUBSCRIPTIONS_FILE = path.join(path.dirname(AUTH_FILE), "subscriptions.json");
+const SUBSCRIPTIONS_FILE = path.join(path.dirname(AUTH_FILE), "subscriptions.json");
 
 function isCredential(value: unknown): value is Credential {
 	if (!value || typeof value !== "object") return false;
@@ -38,15 +39,10 @@ function read(file: string): SubscriptionFile {
 }
 
 function write(file: string, data: SubscriptionFile): void {
-	const dir = path.dirname(file);
-	fs.mkdirSync(dir, { recursive: true });
-	const tmp = path.join(dir, `.${path.basename(file)}.tmp-${process.pid}`);
-	fs.writeFileSync(tmp, `${JSON.stringify(data, null, "\t")}\n`, { mode: 0o600 });
-	fs.chmodSync(tmp, 0o600);
-	fs.renameSync(tmp, file);
+	writeFileAtomic(file, `${JSON.stringify(data, null, "\t")}\n`, { mode: 0o600 });
 }
 
-export interface SubscriptionCredentialStore extends CredentialStore {
+interface SubscriptionCredentialStore extends CredentialStore {
 	deviceId(): string;
 }
 

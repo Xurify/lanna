@@ -3,7 +3,7 @@ import { githubCopilotProvider } from "@earendil-works/pi-ai/providers/github-co
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
 import type { SubscriptionId, SubscriptionLogin, SubscriptionStatus } from "../core/contracts/subscriptions.ts";
-import { SUBSCRIPTIONS } from "../core/contracts/subscriptions.ts";
+import { isSubscriptionProvider, SUBSCRIPTIONS } from "../core/contracts/subscriptions.ts";
 
 const NATIVE: Record<SubscriptionId, () => Provider> = {
 	chatgpt: openaiProvider,
@@ -40,9 +40,7 @@ export function subscriptionProviders(): Provider[] {
 	return SUBSCRIPTIONS.map(({ id, label }) => subscriptionProvider(id, label));
 }
 
-export function isSubscriptionProvider(provider: string): provider is SubscriptionId {
-	return SUBSCRIPTIONS.some((s) => s.id === provider);
-}
+export { isSubscriptionProvider };
 
 // OpenAI's access token carries the account's email in its profile claim; Copilot and Grok tokens name no account.
 function accountOf(access: unknown): string | undefined {

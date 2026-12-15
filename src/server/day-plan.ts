@@ -1,18 +1,7 @@
-/**
- * The day across languages (2026-11-05): every language in the learner's
- * list with its own plan for today, its minutes a day and what it has had
- * today. Each language's plan is the one Today shows when it runs, read by
- * borrowing the language for one synchronous call (config.ts withProfile).
- *
- * The split is not stored apart: a language's share of the day is its own
- * goal minutes (goal.minutesPerDay), so its plan, its pace and its
- * estimates all read the same number. Setting the split writes those.
- */
-
 import { activeProfile, shownProfiles, withProfile } from "../../config.ts";
 import type { DayLanguage, LanguageDay } from "../core/day-plan.ts";
 import { profileLanguage } from "./active-language.ts";
-import { progressSummary, setGoal } from "./lesson.ts";
+import { progressSummary, setGoal, setSessionMinutes } from "./lesson.ts";
 
 export function languageDay(tz?: number, now = new Date()): LanguageDay {
 	const running = activeProfile();
@@ -27,7 +16,8 @@ export function languageDay(tz?: number, now = new Date()): LanguageDay {
 				english: info.english,
 				endonym: info.endonym,
 				running: id === running,
-				minutes: s.goal.minutesPerDay,
+				minutes: s.sessionMinutes,
+				goalMinutes: s.goal.minutesPerDay,
 				practiced: s.todayMinutes,
 				setUp,
 				tasks: setUp ? s.plan.tasks : [],
@@ -42,13 +32,19 @@ export function languageDay(tz?: number, now = new Date()): LanguageDay {
 	};
 }
 
-/** Set each language's minutes a day (the split of the day). Languages not
- *  named keep theirs; ids not in the list are ignored. */
-export function setLanguageMinutes(minutes: Record<string, number>, tz?: number, now = new Date()): LanguageDay {
+export function setLanguageMinutes(
+	minutes: Record<string, number>,
+	tz?: number,
+	now = new Date(),
+	scope: "today" | "daily" | "reset" = "daily",
+): LanguageDay {
 	const listed = new Set(shownProfiles());
 	for (const [id, m] of Object.entries(minutes)) {
 		if (!listed.has(id) || typeof m !== "number" || !Number.isFinite(m)) continue;
-		withProfile(id, () => setGoal({ minutesPerDay: m }, tz, now));
+		withProfile(id, () => {
+			setSessionMinutes(scope === "today" ? m : null, tz, now);
+			if (scope === "daily") setGoal({ minutesPerDay: m }, tz, now);
+		});
 	}
 	return languageDay(tz, now);
 }

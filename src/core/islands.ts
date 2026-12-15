@@ -1,10 +1,4 @@
-/**
- * Language islands: one topic prepared well enough to talk about, as Benny
- * Lewis describes it from Shekhtman's "How to Improve Your Foreign Language
- * Immediately". The numbers below are starting values, not research results.
- * Pure and browser-safe: the list, the ladder and the bars are read by the
- * screen and the server alike.
- */
+// Benny Lewis's language islands follow Shekhtman's 'How to Improve Your Foreign Language Immediately'.
 
 import type { Cefr } from "./curriculum.ts";
 import { foldDiacritics } from "./language.ts";
@@ -28,19 +22,15 @@ export interface VaultChunk {
 	sk: string;
 	en: string;
 	kind: "phrase" | "word";
-	/** The dictionary slug of a single word the lexicon confirmed. */
 	slug?: string;
 	addedAt: string;
-	/** A phrase the learner marked as got; a word is reviewed in the deck. */
 	reviewedAt?: string;
-	/** The last time the learner said it out loud in a rehearsal. */
 	saidAt?: string;
 }
 
 export interface VaultRehearsal {
 	at: string;
 	sec: number;
-	/** The vault chunk ids heard in the transcript (empty without a transcript). */
 	used: string[];
 	longestPauseMs: number;
 }
@@ -69,24 +59,22 @@ const DAY_MS = 86_400_000;
 
 export const VAULT_MIN_CHUNKS = 20;
 export const REHEARSE_TARGET_SEC = 90;
-export const REHEARSE_MIN_CHUNKS_USED = 8;
+const REHEARSE_MIN_CHUNKS_USED = 8;
 export const REHEARSE_MAX_PAUSE_MS = 3_000;
-export const HOLDING_TALK_SEC = 180;
-export const FLUENT_TALK_SEC = 300;
-/** A learner who talks less than this share of a talk is being carried. */
+const HOLDING_TALK_SEC = 180;
+const FLUENT_TALK_SEC = 300;
 export const HOLDING_MIN_SHARE = 0.4;
 export const HOLDING_MAX_REPLY_MS = 2_500;
-export const ENGLISH_MAX_SHARE = 0.05;
-/** Fluent has to be passed on this many different days. */
-export const FLUENT_TALK_DAYS = 2;
+const ENGLISH_MAX_SHARE = 0.05;
+const FLUENT_TALK_DAYS = 2;
 export const FLUENT_FADE_DAYS = 30;
-export const FADE_WARNING_DAYS = 7;
+const FADE_WARNING_DAYS = 7;
 export const BRIDGE_MIN_SHARED = 3;
-export const REHEARSAL_BASE_XP = 15;
-export const REHEARSAL_BONUS_XP = 10;
+const REHEARSAL_BASE_XP = 15;
+const REHEARSAL_BONUS_XP = 10;
 export const LONGEST_REHEARSAL_MS = 300_000;
 
-export interface IslandTopic {
+interface IslandTopic {
 	id: string;
 	title: string;
 	prompt: string;
@@ -202,7 +190,6 @@ export function chunkId(text: string): string {
 	);
 }
 
-// Function words carry no topic, so they do not make two islands kin.
 const FUNCTION_WORDS = new Set([
 	"a",
 	"aby",
@@ -311,7 +298,7 @@ function topicWords(chunks: readonly VaultChunk[]): Set<string> {
 	return out;
 }
 
-export interface IslandBridge {
+interface IslandBridge {
 	a: string;
 	b: string;
 	shared: string[];
@@ -331,7 +318,7 @@ export function bridges(islands: readonly Island[]): IslandBridge[] {
 	return out;
 }
 
-export interface VaultStats {
+interface VaultStats {
 	chunks: number;
 	reviewed: number;
 	said: number;
@@ -339,7 +326,7 @@ export interface VaultStats {
 	phrases: number;
 }
 
-export function vaultStats(island: Island, reviewed?: ReadonlySet<string>): VaultStats {
+function vaultStats(island: Island, reviewed?: ReadonlySet<string>): VaultStats {
 	let reviewedCount = 0;
 	let said = 0;
 	let words = 0;
@@ -376,9 +363,7 @@ export interface IslandReadiness {
 	stats: VaultStats;
 	rehearsals: number;
 	talks: number;
-	/** What the next step still needs, in the learner's words. */
 	needs: string[];
-	/** The last talk that met the Fluent bars, and when the island fades. */
 	lastFluentAt?: string;
 	fadesAt?: string;
 	everFluent: boolean;
@@ -510,7 +495,7 @@ export function fadingIslands(islands: readonly Island[], now = new Date()): Isl
 	return out.sort((a, b) => a.daysLeft - b.daysLeft);
 }
 
-export interface IslandPrompt {
+interface IslandPrompt {
 	topic: string;
 	prompt: string;
 	targetSec: number;
@@ -546,7 +531,6 @@ export interface LexiconMatch {
 	lemma: string;
 }
 
-/** What the model replied, read as candidates: the outermost braces, bounded strings, no duplicates. */
 export function parseVaultChunks(text: string, cap = 24): ChunkCandidate[] {
 	const from = text.indexOf("{");
 	const to = text.lastIndexOf("}");
@@ -575,7 +559,6 @@ export function parseVaultChunks(text: string, cap = 24): ChunkCandidate[] {
 	return out;
 }
 
-/** Keep only the chunks the dictionary confirms: a single word must be an entry; every word of a phrase must be a known form. */
 export function confirmedChunks(
 	candidates: readonly ChunkCandidate[],
 	lookup: (form: string) => LexiconMatch | undefined,
@@ -618,7 +601,6 @@ export function confirmedChunks(
 	return { chunks, dropped };
 }
 
-/** The chunks the learner's own transcript shows: a word by its stem, a phrase by its longest word. */
 export function usedChunkIds(transcript: string, chunks: readonly VaultChunk[]): string[] {
 	const text = ` ${foldDiacritics(transcript.normalize("NFC").toLocaleLowerCase())} `;
 	if (text.trim().length === 0) return [];
@@ -634,7 +616,6 @@ export function usedChunkIds(transcript: string, chunks: readonly VaultChunk[]):
 }
 
 export interface TopicSuggestion {
-	/** The common topic's id, or null for the learner's own words. */
 	topicId: string | null;
 	title: string;
 	prompt: string;
@@ -683,7 +664,7 @@ export interface IslandSummary {
 	bridges: Array<{ id: string; topic?: string; shared: number }>;
 }
 
-export function islandSummary(
+function islandSummary(
 	island: Island,
 	opts: { reviewed?: ReadonlySet<string>; bridges?: readonly IslandBridge[]; now?: Date } = {},
 ): IslandSummary {

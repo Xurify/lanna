@@ -1,4 +1,3 @@
-/** Every scene a story cover can show; the story writer picks one by name (components/reading/cover-scene.tsx draws them). */
 export const COVER_MOTIFS = [
 	"market",
 	"friends",
@@ -53,12 +52,10 @@ const MOTIF_WORDS: ReadonlyArray<[CoverMotif, RegExp]> = [
 
 const UNMATCHED: readonly CoverMotif[] = ["friends", "books", "city", "bike", "table"];
 
-/** The cover for a story the writer gave none: the first scene whose words the title or theme contains, else one of the general scenes by seed. */
 export function coverMotif(text: string, seed = 0): CoverMotif {
 	return matchedCoverMotif(text) ?? UNMATCHED[seed % UNMATCHED.length]!;
 }
 
-/** The scene whose words the text contains, or undefined when none does. */
 export function matchedCoverMotif(text: string): CoverMotif | undefined {
 	return MOTIF_WORDS.find(([, words]) => words.test(text))?.[0];
 }

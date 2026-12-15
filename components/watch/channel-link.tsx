@@ -3,7 +3,6 @@
 import { Avatar } from "@/components/watch/avatar";
 import { channelUrl, isChannelId } from "@/src/core";
 
-/** A channel's name (and picture, when asked) as a link to it on YouTube, in a new tab. Plain text when the channel's id is not known. */
 export function ChannelLink({
 	id,
 	handle,

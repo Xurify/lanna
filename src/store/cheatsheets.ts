@@ -1,15 +1,3 @@
-/**
- * Cheatsheets on disk: the active profile's data/profiles/<language>/cheatsheets/
- *
- *   <id>.json   the sheet: title, dates and its sections with their phrases
- *   trash/      every version an edit or an add replaced, and removed sheets,
- *               moved here rather than deleted (E1)
- *
- * and the sheets kept in the repo, curriculum/<language>/cheatsheets/<name>.txt
- * (repoCheatsheetsDir). Their id is "repo-<name>". Git is their history, so an
- * edit writes the file in place, and the app never deletes one.
- */
-
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,18 +17,12 @@ import {
 	type Cheatsheet,
 	type CheatsheetSummary,
 } from "../core/cheatsheets.ts";
+import { writeFileAtomic } from "./atomic-file.ts";
 import { ensureReadmes } from "./corpus.ts";
 
 const dir = () => PATHS.cheatsheets;
 const fileFor = (id: string) => path.join(dir(), `${id}.json`);
 const trashDir = () => path.join(dir(), "trash");
-
-function writeAtomic(file: string, text: string): void {
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	const tmp = `${file}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, text, "utf-8");
-	fs.renameSync(tmp, file);
-}
 
 function readSheet(id: string): Cheatsheet | null {
 	if (!isCheatsheetId(id)) return null;
@@ -51,7 +33,6 @@ function readSheet(id: string): Cheatsheet | null {
 	}
 }
 
-/** A name in trash/ that no earlier version already has. */
 function trashName(id: string, now: Date): string {
 	return `${id}.${now.getTime().toString(36)}-${crypto.randomBytes(2).toString("hex")}.json`;
 }
@@ -82,7 +63,6 @@ function readRepoSheet(id: string): Cheatsheet | null {
 			repoFile: path.relative(ROOT, file).split(path.sep).join("/"),
 		};
 	} catch {
-		// Missing, or text with no phrase: not listed.
 		return null;
 	}
 }
@@ -100,7 +80,7 @@ function repoIds(): string[] {
 }
 
 function writeRepoSheet(id: string, title: string, sections: Cheatsheet["sections"]): Cheatsheet | null {
-	writeAtomic(repoFile(id.slice(REPO_PREFIX.length)), formatRepoSheet(title, sections));
+	writeFileAtomic(repoFile(id.slice(REPO_PREFIX.length)), formatRepoSheet(title, sections));
 	return readRepoSheet(id);
 }
 
@@ -114,9 +94,7 @@ export const cheatsheetStore = {
 		let names: string[] = [];
 		try {
 			names = fs.readdirSync(dir());
-		} catch {
-			// No local sheet yet; the repo may still have some.
-		}
+		} catch {}
 		const out: CheatsheetSummary[] = [];
 		for (const name of names) {
 			if (!name.endsWith(".json")) continue;
@@ -130,7 +108,6 @@ export const cheatsheetStore = {
 		return out.sort((a, b) => b.importedAt.localeCompare(a.importedAt));
 	},
 
-	/** The sheets whose title or any phrase holds the search, newest first. */
 	search(query: string, tag: string): CheatsheetSummary[] {
 		const out: CheatsheetSummary[] = [];
 		for (const summary of this.list()) {
@@ -149,18 +126,16 @@ export const cheatsheetStore = {
 		return isRepoId(id) ? readRepoSheet(id) : readSheet(id);
 	},
 
-	/** A new sheet from a title and its text. Throws CheatsheetParseError on text with no phrase, before writing. */
 	create(title: string, text: string, now = new Date()): Cheatsheet {
 		const sections = parseSheetText(text);
 		const name = titleOr(title, "Cheatsheet");
 		const id = cheatsheetId(name, now, (candidate) => fs.existsSync(fileFor(candidate)));
 		const sheet: Cheatsheet = { id, title: name, importedAt: now.toISOString(), sections };
-		writeAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
+		writeFileAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
 		ensureReadmes();
 		return sheet;
 	},
 
-	/** Replace a sheet's title and phrases with what the text says. The version before goes to trash/. Null when there is no such sheet. */
 	update(id: string, input: { title?: string; text: string }, now = new Date()): Cheatsheet | null {
 		if (isRepoId(id)) {
 			const old = readRepoSheet(id);
@@ -176,11 +151,10 @@ export const cheatsheetStore = {
 			updatedAt: now.toISOString(),
 			sections,
 		};
-		writeAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
+		writeFileAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
 		return sheet;
 	},
 
-	/** Add the text's phrases that the sheet does not have yet. Nothing is written when none is new. Null when there is no such sheet. */
 	add(id: string, text: string, now = new Date()): { sheet: Cheatsheet; added: number } | null {
 		const old = this.get(id);
 		if (!old) return null;
@@ -192,11 +166,10 @@ export const cheatsheetStore = {
 		}
 		keepVersion(id, now);
 		const sheet: Cheatsheet = { ...old, updatedAt: now.toISOString(), sections };
-		writeAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
+		writeFileAtomic(fileFor(id), JSON.stringify(sheet, null, "\t"));
 		return { sheet, added };
 	},
 
-	/** Move a local sheet into the repo as curriculum/<language>/cheatsheets/<title>.txt. The local copy goes to trash/. Null when there is no such local sheet. */
 	toRepo(id: string, now = new Date()): Cheatsheet | null {
 		const old = readSheet(id);
 		if (!old) return null;
@@ -208,7 +181,6 @@ export const cheatsheetStore = {
 		return sheet;
 	},
 
-	/** Move a local sheet to trash/. False when there is no such sheet; a repo sheet is removed by deleting its file. */
 	remove(id: string, now = new Date()): boolean {
 		if (!readSheet(id)) return false;
 		toTrash(id, now);

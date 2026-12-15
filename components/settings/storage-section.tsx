@@ -1,9 +1,4 @@
 "use client";
-/**
- * Settings → Data: what the app keeps on this computer. The desktop app's HTTP
- * cache clears through the desktop bridge. Saved areas are measured and never
- * cleared. A browser keeps its own cache, so the web build says where to clear it.
- */
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +11,6 @@ const BROWSER_CACHE_HINT =
 	"Your browser keeps its own copy of audio and pages. Clear it in the browser’s settings, under cached images and files.";
 const CLEARED = "Cache cleared. Audio and pages download again when you need them.";
 const CLEAR_FAILED = "Couldn’t clear the cache. Restart Lanna and try again.";
-// An older desktop process has no storage handlers; a restart fixes it.
 const UNREADABLE_HINT = "Restart Lanna to measure and clear the app cache.";
 const LOAD_FAILED = "Couldn’t measure storage. Refresh to try again.";
 
@@ -28,7 +22,6 @@ function savedHint(id: StorageArea["id"], language: string | null): string {
 }
 
 export function StorageSection() {
-	// Read on the first render, so the cache row never flashes the browser label.
 	const [desktop] = useState(() => typeof window !== "undefined" && Boolean(window.lanna?.storage));
 	const [report, setReport] = useState<StorageReport | null>(null);
 	const [loadFailed, setLoadFailed] = useState(false);
@@ -84,7 +77,6 @@ export function StorageSection() {
 	return (
 		<>
 			<SettingsGroup label="Cache" testid="storage-cache">
-				{/* Wraps the control under the hint on a phone, where SettingsRow would overlap them. */}
 				<div
 					data-testid="storage-row-cache"
 					className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-1"
@@ -143,7 +135,6 @@ export function StorageSection() {
 							hint={
 								<>
 									{savedHint(id, report?.language ?? null)}
-									{/* Holds the path's line until the measure lands, so the rows keep their height. */}
 									<span className="block min-h-4 break-all font-mono">{area?.path}</span>
 								</>
 							}

@@ -1,14 +1,3 @@
-/**
- * The spending report (Xurify, 2026-10-28: "are you keeping track of how
- * much everything has cost? Where can I view that myself?") — behind
- * GET /api/usage and Settings → Spending. Every number is folded at read
- * time from what is already on disk: each chat's `turns` log (one entry
- * per model turn, with the model), the sub-agent jobs, the story episodes written for the
- * Read task (each carries its own usage), and the audio library's index.
- * Nothing is estimated from elsewhere; a turn whose model has no price in
- * the catalog counts as unpriced and is shown as such.
- */
-
 import { listPastJobs } from "../store/jobs.ts";
 import fs from "node:fs";
 import path from "node:path";
@@ -25,12 +14,13 @@ import { wordCheckStore } from "../store/word-check.ts";
 import { readWriting } from "../store/writing.ts";
 import { videoStore } from "../store/videos.ts";
 import { jobCost, turnCost } from "./pricing.ts";
+import { voiceCost } from "./voice-prices.ts";
+import { readVoiceUsage, readVoiceUsageAsync, voiceSpend } from "./voice-usage.ts";
 
 function monthOf(iso: string): string {
 	return iso.slice(0, 7);
 }
 
-/** Why?, Talk, Story or Practice, read off the first user message; a course is "learn". */
 export function sessionMode(chat: Pick<ChatRecord, "kind" | "messages" | "title">): SessionMode {
 	if (chat.kind !== "practice" && chat.kind !== "chat") return "learn";
 	const first = chat.messages.find((m) => m.role === "user");
@@ -61,13 +51,102 @@ function readTrash(): ChatRecord[] {
 	}
 }
 
+type LanguageBuildDraft = { usage?: Pick<TurnUsage, "model" | "steps">; createdAt?: string };
+
+async function readTrashAsync(): Promise<ChatRecord[]> {
+	const dir = path.join(PATHS.chats, "trash");
+	let files: string[];
+	try {
+		files = (await fs.promises.readdir(dir)).filter((file) => file.endsWith(".json"));
+	} catch {
+		return [];
+	}
+	const records = await Promise.all(
+		files.map(async (file) => {
+			try {
+				return JSON.parse(await fs.promises.readFile(path.join(dir, file), "utf-8")) as ChatRecord;
+			} catch {
+				return null;
+			}
+		}),
+	);
+	return records.filter((record): record is ChatRecord => record !== null);
+}
+
+async function readLanguageDraftsAsync(): Promise<LanguageBuildDraft[][]> {
+	let languages: string[];
+	try {
+		languages = await fs.promises.readdir(PATHS.languages);
+	} catch {
+		return [];
+	}
+	return Promise.all(
+		languages.map(async (name) => {
+			const build = path.join(PATHS.languages, name, "build");
+			let draftFiles: string[];
+			try {
+				draftFiles = (await fs.promises.readdir(build)).filter((file) => file.endsWith("-draft.json"));
+			} catch {
+				return [];
+			}
+			const drafts = await Promise.all(
+				draftFiles.map(async (file) => {
+					try {
+						return JSON.parse(await fs.promises.readFile(path.join(build, file), "utf-8")) as LanguageBuildDraft | null;
+					} catch {
+						return null;
+					}
+				}),
+			);
+			return drafts.filter((draft): draft is LanguageBuildDraft => Boolean(draft?.usage));
+		}),
+	);
+}
+
+function readLanguageDraftsSync(): LanguageBuildDraft[][] {
+	const groups: LanguageBuildDraft[][] = [];
+	for (const name of safeReaddir(PATHS.languages)) {
+		const build = path.join(PATHS.languages, name, "build");
+		const drafts = safeReaddir(build).filter((file) => file.endsWith("-draft.json"));
+		const parsed: LanguageBuildDraft[] = [];
+		for (const file of drafts) {
+			try {
+				const draft = JSON.parse(fs.readFileSync(path.join(build, file), "utf-8")) as LanguageBuildDraft | null;
+				if (draft?.usage) parsed.push(draft);
+			} catch {
+				continue;
+			}
+		}
+		groups.push(parsed);
+	}
+	return groups;
+}
+
 export function usageReport(now = new Date()): UsageReport {
+	return buildUsageReport(now, readTrash(), readLanguageDraftsSync(), readVoiceUsage());
+}
+
+export async function usageReportAsync(now = new Date()): Promise<UsageReport> {
+	const [trashed, languageDrafts, voiceEntries] = await Promise.all([
+		readTrashAsync(),
+		readLanguageDraftsAsync(),
+		readVoiceUsageAsync(),
+	]);
+	return buildUsageReport(now, trashed, languageDrafts, voiceEntries);
+}
+
+function buildUsageReport(
+	now: Date,
+	trashedRecords: ChatRecord[],
+	languageDraftGroups: LanguageBuildDraft[][],
+	voiceEntries: ReturnType<typeof readVoiceUsage>,
+): UsageReport {
 	const live = chatStore
 		.listChats()
-		.map((c) => chatStore.getChat(c.id))
-		.filter((c): c is ChatRecord => c !== null)
-		.map((c) => ({ chat: c, deleted: false }));
-	const trashed = readTrash().map((c) => ({ chat: c, deleted: true }));
+		.map((chatSummary) => chatStore.getChat(chatSummary.id))
+		.filter((chat): chat is ChatRecord => chat !== null)
+		.map((chat) => ({ chat, deleted: false }));
+	const trashed = trashedRecords.map((chat) => ({ chat, deleted: true }));
 	const months = new Map<string, { usd: number; turns: number }>();
 	const addMonth = (iso: string, usd: number, turns = 0) => {
 		const m = months.get(monthOf(iso)) ?? { usd: 0, turns: 0 };
@@ -143,7 +222,6 @@ export function usageReport(now = new Date()): UsageReport {
 		m.usd += (s.costUsd ?? 0) + s.jobsUsd;
 		byModeMap.set(s.mode, m);
 	}
-	// Story episodes (the Read task): one generation each, priced like a turn.
 	let storiesUsd = 0;
 	let storiesUnpriced = 0;
 	const storyIndex = storyStore.list();
@@ -156,7 +234,6 @@ export function usageReport(now = new Date()): UsageReport {
 			addMonth(s.createdAt, usd);
 		}
 	}
-	// Spoken scenes (the Speak task): a few short calls each, priced like turns.
 	let speakUsd = 0;
 	let speakUnpriced = 0;
 	const speakIndex = speakStore.list();
@@ -169,9 +246,6 @@ export function usageReport(now = new Date()): UsageReport {
 			addMonth(e.startedAt, usd);
 		}
 	}
-	// Videos prepared for the Watch task: the translation and the questions,
-	// then what was asked of a video once kept: its study sections and its
-	// briefing (Get ready).
 	let videosUsd = 0;
 	let videosUnpriced = 0;
 	const videoIndex = videoStore.list();
@@ -192,7 +266,6 @@ export function usageReport(now = new Date()): UsageReport {
 			addMonth(r.createdAt, usd);
 		}
 	}
-	// Placement checks: the judged answers and the Socratic stage.
 	let placementUsd = 0;
 	let placementUnpriced = 0;
 	const placementIndex = placementStore.list();
@@ -217,24 +290,13 @@ export function usageReport(now = new Date()): UsageReport {
 			addMonth(s.startedAt, usd);
 		}
 	}
-	// What adding a language paid a model for (the course and the story
-	// bible, kept beside its build steps): one line per language.
 	let languagesUsd = 0;
 	let languagesUnpriced = 0;
 	let languagesCount = 0;
-	for (const name of safeReaddir(PATHS.languages)) {
-		const build = path.join(PATHS.languages, name, "build");
-		const drafts = safeReaddir(build).filter((f) => f.endsWith("-draft.json"));
+	for (const drafts of languageDraftGroups) {
 		let counted = false;
-		for (const file of drafts) {
-			type Draft = { usage?: Pick<TurnUsage, "model" | "steps">; createdAt?: string } | null;
-			let draft: Draft;
-			try {
-				draft = JSON.parse(fs.readFileSync(path.join(build, file), "utf-8")) as Draft;
-			} catch {
-				continue;
-			}
-			if (!draft?.usage) continue;
+		for (const draft of drafts) {
+			if (!draft.usage) continue;
 			counted = true;
 			const usd = safeTurnCost(draft.usage);
 			if (usd === null) languagesUnpriced++;
@@ -271,11 +333,22 @@ export function usageReport(now = new Date()): UsageReport {
 			tokens.cacheWrite += step.cacheWriteTokens ?? 0;
 		}
 	}
+	for (const entry of voiceEntries) addMonth(entry.at, voiceCost(entry));
+	const voice = voiceSpend(voiceEntries);
 	const round = (n: number) => Math.round(n * 10000) / 10000;
 	return {
 		generatedAt: now.toISOString(),
 		totalUsd: round(
-			turnsUsd + jobsUsd + storiesUsd + speakUsd + videosUsd + placementUsd + wordChecksUsd + languagesUsd + writingUsd,
+			turnsUsd +
+				jobsUsd +
+				storiesUsd +
+				speakUsd +
+				videosUsd +
+				placementUsd +
+				wordChecksUsd +
+				languagesUsd +
+				writingUsd +
+				voice.totalUsd,
 		),
 		turnsUsd: round(turnsUsd),
 		jobsUsd: round(jobsUsd),
@@ -293,6 +366,8 @@ export function usageReport(now = new Date()): UsageReport {
 		writing: { count: writing.length, unpriced: writingUnpriced },
 		languagesUsd: round(languagesUsd),
 		languages: { count: languagesCount, unpriced: languagesUnpriced },
+		voiceUsd: voice.totalUsd,
+		voice,
 		unpricedTurns,
 		byMonth: [...months.entries()]
 			.sort(([a], [b]) => b.localeCompare(a))

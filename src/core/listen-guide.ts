@@ -1,41 +1,21 @@
-/**
- * The deep read of the learner's listening (2026-11-03): one model
- * call over the facts src/core/listen-analysis.ts has already worked out, to
- * find what several of them share and say what to practice. The figures stay
- * the analysis's: the model is handed them, with every trend already called or
- * not called by the same test the page uses, and may explain and connect but not
- * add. Pure and browser-safe.
- */
-
 import { LISTEN_CAUSES, LISTEN_KIND_LABEL, type ListenAnalysis } from "./listen-analysis.ts";
 import type { StoryUsage } from "./reading.ts";
 
 export interface ListenGuideData {
-	/** Two or three sentences: how the listening is going. */
 	summary: string;
-	/** What several misses share, with the evidence and a fix. */
 	patterns: Array<{ title: string; evidence: string; why: string; fix: string }>;
-	/** What the learner would not have seen from the figures one at a time: a link between two, a finding, a contrast. A link the facts do not state is marked a guess. */
 	noticed: Array<{ what: string; why: string }>;
-	/** Things to try, each tied to a pattern, a cause or a finding. */
 	tips: Array<{ tip: string; why: string }>;
-	/** Changes over time, only those the figures call or the weekly series shows. */
 	trends: Array<{ what: string; read: string }>;
-	/** What to do this week. */
 	next: string[];
-	/** What the figures cannot say yet. */
 	limits: string;
 }
 
-/** The deep read as saved: the model's reply, its structured read, and what it was written from. */
 export interface ListenGuideRecord {
 	text: string;
 	data: ListenGuideData | null;
-	/** When it was written (ISO). */
 	at: string;
-	/** Digest of the facts it was written from (listenGuideFacts). */
 	digest: string;
-	/** "provider:id" of the model that wrote it. */
 	model: string;
 	usage: StoryUsage;
 }
@@ -43,7 +23,6 @@ export interface ListenGuideRecord {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const share = (g: { reps: number; right: number }) => `${pct(g.right / g.reps)} of ${g.reps}`;
 
-/** The facts the deep read is written from, and what decides whether a saved one is still current. The same facts give the same digest, so a read is never paid for twice for the same evidence. */
 export function listenGuideFacts(l: ListenAnalysis): string {
 	const lines: string[] = [];
 	lines.push(
@@ -70,7 +49,6 @@ export function listenGuideFacts(l: ListenAnalysis): string {
 		lines.push(
 			`Share of all differences: ${l.kinds.map((k) => `${pct(k.share)} ${k.label.toLowerCase()}`).join(", ")}.`,
 		);
-	// A snapshot saved before the weekly series existed has none.
 	const weeks = l.causeWeeks ?? [];
 	if (weeks.length > 1) {
 		lines.push("Sentences with each cause, by week (counts, small: describe them, do not call a trend from them):");
@@ -129,7 +107,6 @@ export function listenGuideFacts(l: ListenAnalysis): string {
 const clip = (v: unknown, max: number): string =>
 	typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
 
-/** The deep read's JSON from the model's text, or null when it is not one: a reply wrapped in prose or fences is cut to its outermost braces; every field is a bounded string and every list is capped, so a bad reply cannot fill the page. */
 export function parseListenGuide(text: string): ListenGuideData | null {
 	const from = text.indexOf("{");
 	const to = text.lastIndexOf("}");

@@ -1,5 +1,7 @@
+import { apiRoute, readJsonBody, tzOffset } from "@/src/server/api-route";
+import { earGymTrials, recordEarGym } from "@/src/server/ear-gym";
+import { recordOnce, sessionClientId } from "@/src/server/session-acks";
 import { EAR_GYM_ROUND } from "@/src/core";
-import { BODY_LIMITS, bodyTooLarge, earGymTrials, recordEarGym, recordOnce, sessionClientId } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -7,10 +9,8 @@ const MAX_ACTIVE_MS = 3_600_000;
 
 const bad = (message: string) => Response.json({ message }, { status: 400 });
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		languageId?: unknown;
 		family?: unknown;
 		seed?: unknown;
@@ -47,8 +47,8 @@ export async function POST(req: Request) {
 				trials,
 				answers,
 				activeMs,
-				tz: Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined,
+				tz: tzOffset(tz),
 			}),
 		),
 	);
-}
+});

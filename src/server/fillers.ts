@@ -5,8 +5,6 @@ import { activeLanguage } from "./active-language.ts";
 
 const cache = new Map<string, FillerKit | null>();
 
-/** The language's filler kit (curriculum/<language>/fillers.json), or null
- *  when the language has none yet. Read once per process per language. */
 export function fillerKit(profile = activeLanguage().id): FillerKit | null {
 	const hit = cache.get(profile);
 	if (hit !== undefined) return hit;

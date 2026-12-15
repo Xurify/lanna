@@ -1,26 +1,9 @@
 "use client";
-
-/**
- * Fluency (2026-10-28) — the speed strand's two screens
- * (src/core/fluency.ts):
- *
- *   reread — an episode already read, against the clock. Start the
- *            clock, read, stop it, answer one of the episode's own
- *            questions; the result is words a minute against the last
- *            time on this text (or the level's target).
- *   fast   — six known sentences; each is heard once, then said three
- *            times with the window shrinking (4/3/2 shrunk to a line).
- *            With a microphone the recorder stops itself when the voice
- *            does and the clip is scored (src/core/pronounce.ts): a pass
- *            counts only when it was in the window AND clear, so a fast
- *            mumble does not pass. Without one, Space marks the end and
- *            time alone decides.
- *
- * Full screen like a lesson; Escape leaves. No model call anywhere.
- */
+import { saveSpeakPractice } from "@/components/speak/ladder-progress";
 
 import { EmptyState } from "@/components/quiet/empty-state";
 import { CapLabel } from "@/components/ui/cap-label";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,6 +29,8 @@ import {
 	Dock,
 	endEnterBlocked,
 	EnterHint,
+	NotSaved,
+	onFocusedControl,
 	OptionTile,
 	PracticeCard,
 	PracticeTime,
@@ -79,6 +64,7 @@ import {
 	type PronScore,
 	type StoryQuestion,
 	type StoryRecord,
+	belongsToLayoutAccent,
 } from "@/src/core";
 
 type FluencyMode = "reread" | "fast";
@@ -122,8 +108,6 @@ export function FluencyPlayer({
 	return <Fast initial={initialFast} stt={stt} pron={pron} />;
 }
 
-// ─── Re-read ────────────────────────────────────────────────────────────────
-
 type RereadPhase = "intro" | "reading" | "question" | "done";
 
 interface RereadOutcome {
@@ -145,32 +129,41 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 	const [elapsed, setElapsed] = useState(0);
 	const [picked, setPicked] = useState<number | null>(null);
 	const [outcome, setOutcome] = useState<RereadOutcome | null>(null);
+	const [saving, setSaving] = useState(false);
+	const [refused, setRefused] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const startedAt = useRef(0);
 	const readMs = useRef(0);
 
 	const load = useCallback(async () => {
 		setError(null);
+		setSaving(false);
+		setRefused(false);
 		try {
-			const res = await fetch(`/api/fluency?mode=reread&tz=${new Date().getTimezoneOffset()}`);
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const p = (await res.json()) as RereadPlan | null;
-			setPlan(p);
-			setMissing(p === null);
+			const response = await fetch(`/api/fluency?mode=reread&tz=${new Date().getTimezoneOffset()}`);
+			if (!response.ok) throw new Error("Could not load an episode to re-read. Try again.");
+			const nextPlan = (await response.json()) as RereadPlan | null;
+			setPlan(nextPlan);
+			setMissing(nextPlan === null);
 			setPhase("intro");
 			setPicked(null);
 			setOutcome(null);
 			setElapsed(0);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch (failure) {
+			setError(
+				failure instanceof TypeError
+					? "Could not reach the server. Check your connection and try again."
+					: failure instanceof Error
+						? failure.message
+						: "Could not load an episode to re-read. Try again.",
+			);
 		}
 	}, []);
 
-	// The clock.
 	useEffect(() => {
 		if (phase !== "reading") return;
-		const t = setInterval(() => setElapsed(Date.now() - startedAt.current), 100);
-		return () => clearInterval(t);
+		const timer = setInterval(() => setElapsed(Date.now() - startedAt.current), 100);
+		return () => clearInterval(timer);
 	}, [phase]);
 
 	const begin = () => {
@@ -183,30 +176,47 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 		setElapsed(readMs.current);
 		setPhase("question");
 	};
-	const answer = async (i: number) => {
+	const saveOutcome = useCallback(
+		async (answerIndex: number) => {
+			if (!plan) return;
+			setSaving(true);
+			setError(null);
+			setRefused(false);
+			try {
+				const response = await fetch("/api/fluency", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({
+						mode: "reread",
+						storyId: plan.story.id,
+						ms: readMs.current,
+						questionIndex: plan.questionIndex,
+						answer: answerIndex,
+						tz: new Date().getTimezoneOffset(),
+					}),
+				});
+				if (response.status >= 400 && response.status < 500) setRefused(true);
+				if (!response.ok) throw new Error("Could not save this reading.");
+				setOutcome((await response.json()) as RereadOutcome);
+			} catch (failure) {
+				setError(failure instanceof Error ? failure.message : "Could not save this reading.");
+			} finally {
+				setSaving(false);
+			}
+		},
+		[plan],
+	);
+	const retrySave = useCallback(() => {
+		if (picked !== null) void saveOutcome(picked);
+	}, [picked, saveOutcome]);
+
+	const answer = async (answerIndex: number) => {
 		if (!plan || picked !== null) return;
-		setPicked(i);
-		const right = i === plan.question.answer;
+		setPicked(answerIndex);
+		const right = answerIndex === plan.question.answer;
 		if (right) sfx.right(1);
 		else sfx.wrong();
-		try {
-			const res = await fetch("/api/fluency", {
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify({
-					mode: "reread",
-					storyId: plan.story.id,
-					ms: readMs.current,
-					questionIndex: plan.questionIndex,
-					answer: i,
-					tz: new Date().getTimezoneOffset(),
-				}),
-			});
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			setOutcome((await res.json()) as RereadOutcome);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
-		}
+		void saveOutcome(answerIndex);
 		setTimeout(() => {
 			sfx.done();
 			setPhase("done");
@@ -214,17 +224,18 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 	};
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") return router.push(readOrigin());
-			if (e.key === "Enter") {
-				if (phase === "done" && endEnterBlocked(e)) return;
-				e.preventDefault();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key === "Escape") return router.push(readOrigin());
+			if (event.key === "Enter") {
+				if (phase === "done" && endEnterBlocked(event)) return;
+				event.preventDefault();
 				if (phase === "intro" && plan) begin();
 				else if (phase === "reading") stop();
 				else if (phase === "done") router.push("/");
 			} else if (phase === "question" && plan) {
-				const n = Number(e.key);
-				if (n >= 1 && n <= plan.question.options.length) void answer(n - 1);
+				const choiceNumber = Number(event.key);
+				if (choiceNumber >= 1 && choiceNumber <= plan.question.options.length) void answer(choiceNumber - 1);
 			}
 		};
 		window.addEventListener("keydown", onKey);
@@ -246,12 +257,20 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 						</>
 					)}
 					<div className="mt-6 flex flex-wrap justify-center gap-3">
-						<Link href="/read" className={PRIMARY}>
-							Read today&apos;s episode
-						</Link>
-						<Link href="/speed?mode=fast" className={SECONDARY}>
-							Try Speed instead
-						</Link>
+						{error ? (
+							<button type="button" onClick={() => void load()} className={PRIMARY} data-testid="reread-retry">
+								Try again
+							</button>
+						) : (
+							<>
+								<Link href="/read" className={PRIMARY}>
+									Read today&apos;s episode
+								</Link>
+								<Link href="/speed?mode=fast" className={SECONDARY}>
+									Try Speed instead
+								</Link>
+							</>
+						)}
 						<Link href="/" className={SECONDARY}>
 							Today
 						</Link>
@@ -265,12 +284,23 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 	const seconds = (elapsed / 1000).toFixed(1);
 	const liveWpm = elapsed > 2000 ? wordsPerMinute(plan.words, elapsed) : null;
 
-	if (phase === "done" && outcome) {
+	if (phase === "done") {
+		const wpm = outcome?.wpm ?? wordsPerMinute(plan.words, readMs.current);
+		const targetWpm = outcome?.targetWpm ?? plan.targetWpm;
+		const previousWpm = outcome ? outcome.previousWpm : plan.previousWpm;
+		const right = outcome?.right ?? picked === plan.question.answer;
+		const faster = outcome?.faster ?? (right && wpm > targetWpm);
 		return (
 			<TaskFrame>
 				<TaskEnd
 					testId="reread-end"
-					hint={<EnterHint>for Today</EnterHint>}
+					hint={
+						outcome === null ? (
+							<NotSaved onRetry={retrySave} busy={saving} refused={refused} />
+						) : (
+							<EnterHint>for Today</EnterHint>
+						)
+					}
 					actions={
 						<>
 							<button type="button" onClick={() => void load()} className={SECONDARY} data-testid="reread-again">
@@ -288,30 +318,31 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 						Read it faster · done
 					</p>
 					<h1 className="q-hello">
-						{outcome.wpm} words a minute{outcome.faster ? ", faster." : "."}
+						{wpm} words a minute{faster ? ", faster." : "."}
 					</h1>
 					<Stats className="mt-7 max-w-none">
-						<Stat label="XP" value={`+${outcome.xp}`} ink="text-teal-2" />
+						<Stat label="XP" value={outcome ? `+${outcome.xp}` : saving ? null : "—"} ink="text-teal-2" />
 						<Stat
-							label={outcome.previousWpm !== null ? "Your recent pace" : "Starting target"}
-							value={`${outcome.targetWpm} wpm`}
+							label={previousWpm !== null ? "Your recent pace" : "Starting target"}
+							value={`${targetWpm} wpm`}
 							ink="text-ink-2"
 						/>
 						{plan.firstWpm !== null && <Stat label="First reading" value={`${plan.firstWpm} wpm`} ink="text-ink-2" />}
-						<Stat
-							label="The question"
-							value={outcome.right ? "right" : "missed"}
-							ink={outcome.right ? "text-teal-2" : "text-miss"}
-						/>
+						<Stat label="The question" value={right ? "right" : "missed"} ink={right ? "text-teal-2" : "text-miss"} />
 					</Stats>
-					<History history={[...plan.history, { at: "now", wpm: outcome.wpm }]} target={plan.targetWpm} />
+					<History history={[...plan.history, { at: "now", wpm }]} target={plan.targetWpm} />
 					<p className="q-sub mt-4">
-						{outcome.faster
+						{faster
 							? "Timed re-reading of easy text raised reading speed in classroom studies, mostly on the texts that were practiced. Same episode again in a few days."
-							: !outcome.right
+							: !right
 								? "No speed bonus when the question is missed: a fast read you did not follow is not the goal."
 								: "No bonus this time. The point is the climb over weeks, not one run."}
 					</p>
+					{error && outcome !== null && (
+						<p className="mt-4 rounded-[10px] bg-miss-soft px-4 py-2 font-ui text-sm text-miss" role="alert">
+							{error}
+						</p>
+					)}
 					<SourcesNote feature="speed-reread" className="mt-14" />
 				</TaskEnd>
 			</TaskFrame>
@@ -408,7 +439,7 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 							</div>
 						)}
 					</PracticeCard>
-					{error && (
+					{error && outcome !== null && (
 						<p className="mt-4 rounded-[10px] bg-miss-soft px-4 py-2 font-ui text-sm text-miss" role="alert">
 							{error}
 						</p>
@@ -452,7 +483,6 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 	);
 }
 
-/** Words a minute over the re-reads, as bars; the target as a line. */
 function History({ history, target }: { history: Array<{ at: string; wpm: number }>; target: number }) {
 	const max = Math.max(target, ...history.map((h) => h.wpm)) * 1.1;
 	const h = 72;
@@ -497,23 +527,16 @@ function History({ history, target }: { history: Array<{ at: string; wpm: number
 	);
 }
 
-// ─── Speed (say it faster) ──────────────────────────────────────────────────────────
-
 type FastPhase = "loading" | "ready" | "running" | "between" | "done";
 
 interface Pass {
 	ms: number;
 	window: number;
-	/** The verdict: in the window and (when scored) clear. */
 	made: boolean;
 	inWindow: boolean;
-	/** The clip is being scored; the verdict is not in yet. */
 	pending?: boolean;
-	/** The microphone ran but the score never came: time alone decided. */
 	unchecked?: boolean;
-	/** Nothing was heard on the recording: the pass does not count. */
 	silent?: boolean;
-	/** From the first sound to the last, when the microphone heard it. */
 	speechMs?: number;
 	heard?: string;
 	match?: number;
@@ -531,14 +554,10 @@ interface FastOutcome {
 	previousPace: FastPace | null;
 }
 
-/** How long the verdict waits for the score before time alone decides. */
 const SCORE_WAIT_MS = 8000;
 
-/** The recorder stops this long after the voice does; the pass ended
- *  when the voice did, so the tail is not the learner's time. */
 const SILENCE_MS = 650;
 
-/** Why the microphone is off, in words the learner can act on. */
 type MicWhy = "no-key" | "no-browser" | "denied";
 
 function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; pron: PronEngine | null }) {
@@ -555,9 +574,10 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 	const [paused, setPaused] = useState(false);
 	const [level, setLevel] = useState(0);
 	const [outcome, setOutcome] = useState<FastOutcome | null>(null);
+	const [saving, setSaving] = useState(false);
+	const [refused, setRefused] = useState(false);
 	const [practiceMs, setPracticeMs] = useState<number | null>(null);
-	// The mic check reads browser globals: decided after mount so the
-	// server and the first client render agree (no hydration mismatch).
+	// Browser globals do not exist during server rendering, so this is decided after mount to avoid a hydration mismatch.
 	const [micOk, setMicOk] = useState<boolean | null>(null);
 	const [useMic, setUseMic] = useState(false);
 	const [micDenied, setMicDenied] = useState(false);
@@ -568,12 +588,8 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 	}, [stt]);
 	const micWhy: MicWhy | null = !stt ? "no-key" : micOk === false ? "no-browser" : micDenied ? "denied" : null;
 	const startedAt = useRef(Date.now());
-	// The day's minutes count active time: the gaps between actions, each
-	// capped (`ms` stays the wall-clock). A timed re-read keeps its own
-	// reading clock, which is also what its words a minute is built from.
 	const activeTime = useActiveTime("fast", "interactive");
 	const passStart = useRef(0);
-	// Pause: time spent paused is kept out of the pass; pausedAt is 0 when running.
 	const pausedAt = useRef(0);
 	const pausedMs = useRef(0);
 	const recorder = useRef<Recorder | null>(null);
@@ -582,6 +598,8 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 	const load = useCallback(async () => {
 		setPhase("loading");
 		setError(null);
+		setSaving(false);
+		setRefused(false);
 		setIndex(0);
 		setPass(0);
 		setPasses([]);
@@ -589,16 +607,20 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 		setOutcome(null);
 		finishing.current = false;
 		try {
-			const res = await fetch("/api/fluency?mode=fast");
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const p = (await res.json()) as FastPlan;
-			if (p.items.length === 0) throw new Error("No known sentences yet. Finish a lesson or two first.");
-			setPlan(p);
+			const response = await fetch("/api/fluency?mode=fast");
+			if (!response.ok) throw new Error("Could not load Speed right now. Try again.");
+			const nextPlan = (await response.json()) as FastPlan;
+			if (nextPlan.items.length === 0) throw new Error("No known sentences yet. Finish a lesson or two first.");
+			setPlan(nextPlan);
 			startedAt.current = Date.now();
 			activeTime.restart();
 			setPhase("ready");
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch (failure) {
+			setError(
+				failure instanceof Error && /No known sentences/.test(failure.message)
+					? failure.message
+					: "Could not load Speed right now. Try again.",
+			);
 		}
 	}, [activeTime]);
 
@@ -611,12 +633,10 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 	const windows = item ? fastWindows(item.words) : [0, 0, 0];
 	const win = windows[pass] ?? windows[windows.length - 1]!;
 
-	// Hear it once when it arrives.
 	useEffect(() => {
 		if (item && phase === "ready" && pass === 0) void speak(item.sentence).catch(() => {});
 	}, [item, phase, pass]);
 
-	// The countdown (frozen while paused).
 	useEffect(() => {
 		if (phase !== "running" || paused) return;
 		const t = setInterval(
@@ -626,6 +646,33 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 		return () => clearInterval(t);
 	}, [phase, paused]);
 
+	const saveFinish = useCallback(async (all: FastRep[], activeMs: number) => {
+		setSaving(true);
+		setError(null);
+		setRefused(false);
+		try {
+			const response = await fetch("/api/fluency", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					mode: "fast",
+					reps: all,
+					ms: Date.now() - startedAt.current,
+					activeMs,
+					tz: new Date().getTimezoneOffset(),
+				}),
+			});
+			if (response.status >= 400 && response.status < 500) setRefused(true);
+			if (!response.ok) throw new Error("Could not save this round.");
+			setOutcome((await response.json()) as FastOutcome);
+			if (all.length) void saveSpeakPractice("/speed?mode=fast");
+		} catch (failure) {
+			setError(failure instanceof Error ? failure.message : "Could not save this round.");
+		} finally {
+			setSaving(false);
+		}
+	}, []);
+
 	const finish = useCallback(
 		async (all: FastRep[]) => {
 			if (finishing.current) return;
@@ -634,31 +681,18 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 			const activeMs = activeTime.finish();
 			setPracticeMs(activeMs);
 			setPhase("done");
-			try {
-				const res = await fetch("/api/fluency", {
-					method: "POST",
-					headers: { "content-type": "application/json" },
-					body: JSON.stringify({
-						mode: "fast",
-						reps: all,
-						ms: Date.now() - startedAt.current,
-						activeMs,
-						tz: new Date().getTimezoneOffset(),
-					}),
-				});
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-				setOutcome((await res.json()) as FastOutcome);
-			} catch (err) {
-				setError(err instanceof Error ? err.message : String(err));
-			}
+			await saveFinish(all, activeMs);
 		},
-		[activeTime],
+		[activeTime, saveFinish],
 	);
+
+	const retryFinish = useCallback(() => {
+		if (practiceMs !== null) void saveFinish(reps, practiceMs);
+	}, [practiceMs, reps, saveFinish]);
 
 	const endPass = useCallback(
 		async (auto = false) => {
 			if (!item || phase !== "running") return;
-			// The recorder stops itself SILENCE_MS after the voice does: that tail is not speaking time.
 			const raw = (pausedAt.current || Date.now()) - passStart.current - pausedMs.current;
 			const rec = recorder.current;
 			const ms = Math.max(0, auto && rec ? raw - SILENCE_MS : raw);
@@ -681,10 +715,6 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 				if (rec) void rec.stop().catch(() => undefined);
 				return;
 			}
-			// The clip is scored before the verdict: in the window AND clear.
-			// Heard nothing: the pass does not count. Score never came (the
-			// engine failed or timed out): time alone decides, and the pass
-			// says it was not checked.
 			const at = next.length - 1;
 			let settled = false;
 			const settle = (extra: Partial<Pass>) => {
@@ -737,6 +767,7 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 				setError(
 					"The browser did not allow the microphone. Space marks the end of each pass instead, and nothing checks what you said.",
 				);
+				return;
 			}
 		}
 		passStart.current = Date.now();
@@ -794,19 +825,20 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 	);
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
 				recorder.current?.cancel();
 				router.push(readOrigin());
 				return;
 			}
-			if (phase === "done" && e.key === "Enter") return endEnterBlocked(e) ? undefined : router.push("/");
-			if (e.key === " " || e.key === "Enter") {
-				e.preventDefault();
+			if (phase === "done" && event.key === "Enter") return endEnterBlocked(event) ? undefined : router.push("/");
+			if (event.key === " " || event.key === "Enter") {
+				if (onFocusedControl(event)) return;
+				event.preventDefault();
 				if (phase === "ready") void startPass();
 				else if (phase === "running") void endPass();
 				else if (phase === "between") advance();
-			} else if ((e.key === "r" || e.key === "R") && item && phase !== "running")
+			} else if ((event.key === "r" || event.key === "R") && item && phase !== "running")
 				void speak(item.sentence).catch(() => {});
 		};
 		window.addEventListener("keydown", onKey);
@@ -878,7 +910,13 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 			<TaskFrame>
 				<TaskEnd
 					testId="fast-end"
-					hint={<EnterHint>for Today</EnterHint>}
+					hint={
+						outcome === null ? (
+							<NotSaved onRetry={retryFinish} busy={saving} refused={refused} />
+						) : (
+							<EnterHint>for Today</EnterHint>
+						)
+					}
 					actions={
 						<>
 							<button type="button" onClick={() => void load()} className={SECONDARY} data-testid="fast-again">
@@ -902,7 +940,7 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 					</h1>
 					<PracticeTime ms={practiceMs} how={ACTIVE_TIME_HOW} />
 					<Stats className="mt-7 max-w-none">
-						<Stat label="XP" value={outcome ? `+${outcome.xp}` : null} ink="text-teal-2" />
+						<Stat label="XP" value={outcome ? `+${outcome.xp}` : saving ? null : "—"} ink="text-teal-2" />
 						<Stat
 							label={
 								scoredPasses.length
@@ -979,7 +1017,7 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 							/>
 						))}
 					</SentenceRows>
-					{error && (
+					{error && outcome !== null && (
 						<p className="mt-4 rounded-[10px] bg-miss-soft px-4 py-2 font-ui text-sm text-miss" role="alert">
 							{error}
 						</p>
@@ -1048,7 +1086,6 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 							</div>
 						</div>
 
-						{/* The three windows: done passes, the live one, the ones to come. */}
 						<div className="mt-7 grid grid-cols-3 gap-2 sm:gap-3" data-testid="fast-passes">
 							{windows.map((w, i) => {
 								const p = passes[i];
@@ -1080,8 +1117,8 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 										{live && (
 											<div className="mt-1.5 h-1 overflow-hidden rounded-full bg-well-2">
 												<div
-													className="h-full rounded-full bg-teal"
-													style={{ width: `${(left / w) * 100}%`, transition: "width 50ms linear" }}
+													className="h-full w-full origin-left rounded-full bg-teal transition-transform duration-75 ease-linear"
+													style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / w))})` }}
 												/>
 											</div>
 										)}
@@ -1143,7 +1180,10 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 								</p>
 								{useMic && (
 									<span className="h-1 w-16 overflow-hidden rounded-full bg-well-2">
-										<span className="block h-full bg-teal" style={{ width: `${level * 100}%` }} />
+										<span
+											className="block h-full w-full origin-left bg-teal"
+											style={{ transform: `scaleX(${Math.max(0, Math.min(1, level))})` }}
+										/>
 									</span>
 								)}
 							</div>
@@ -1213,11 +1253,13 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 									aria-pressed={useMic}
 									data-testid="fast-mic"
 								>
-									{useMic ? (
-										<MicIcon className="size-4" strokeWidth={1.6} />
-									) : (
-										<MicOffIcon className="size-4" strokeWidth={1.6} />
-									)}
+									<IconSwap
+										activeKey={useMic ? "on" : "off"}
+										icons={[
+											{ key: "on", icon: <MicIcon className="size-4" strokeWidth={1.6} /> },
+											{ key: "off", icon: <MicOffIcon className="size-4" strokeWidth={1.6} /> },
+										]}
+									/>
 									<CapLabel>{useMic ? "Mic on" : "Mic off"}</CapLabel>
 								</button>
 								<div className="font-prose text-[13px] leading-snug text-ink-3" data-testid="fast-mic-why">

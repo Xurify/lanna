@@ -1,18 +1,11 @@
 "use client";
 
-/**
- * The comprehension check (2026-10-28) — shared by the Read
- * and Watch tasks: one Slovak question at a time, its kind named over
- * it, three or four options (keys 1–4), the right one spoken and marked,
- * Continue (Enter) to the next.
- */
-
 import { useCallback, useEffect, useState } from "react";
 import { CheckIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { speak, useActiveLanguage } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
-import { QUESTION_KIND_INFO, type StoryQuestion } from "@/src/core";
+import { belongsToLayoutAccent, praiseFor, QUESTION_KIND_INFO, type StoryQuestion } from "@/src/core";
 
 const COLUMN = "mx-auto w-full max-w-3xl px-6";
 const BUTTON =
@@ -45,14 +38,14 @@ export function Check({
 	);
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (!q) return;
-			const n = Number(e.key);
-			if (picked === null && n >= 1 && n <= q.options.length) {
-				e.preventDefault();
-				pick(n - 1);
-			} else if (picked !== null && e.key === "Enter") {
-				e.preventDefault();
+		const onKey = (event: KeyboardEvent) => {
+			if (!q || belongsToLayoutAccent(event)) return;
+			const choiceNumber = Number(event.key);
+			if (picked === null && choiceNumber >= 1 && choiceNumber <= q.options.length) {
+				event.preventDefault();
+				pick(choiceNumber - 1);
+			} else if (picked !== null && event.key === "Enter") {
+				event.preventDefault();
 				onAnswer(picked);
 			}
 		};
@@ -62,6 +55,7 @@ export function Check({
 
 	if (!q) return null;
 	const right = picked === q.answer;
+	const praise = praiseFor(lang?.code, i);
 	return (
 		<>
 			<div className="flex flex-1 flex-col overflow-y-auto pb-8 pt-[9vh]">
@@ -94,7 +88,7 @@ export function Check({
 									disabled={picked !== null}
 									onClick={() => pick(n)}
 									className={cn(
-										"flex items-center gap-4 rounded-lg border bg-card px-5 py-4 text-left font-prose text-xl text-foreground transition-colors hover:shadow-raise-hi disabled:cursor-default",
+										"flex items-center gap-4 rounded-lg border bg-card px-5 py-4 text-left font-prose text-xl text-foreground transition-colors lanna-press pointer-fine:hover:bg-well disabled:pointer-events-none disabled:cursor-default",
 										tone,
 									)}
 									data-testid="read-option"
@@ -128,10 +122,11 @@ export function Check({
 					>
 						{picked === null ? (
 							<>
-								Pick one<span className="hidden pointer-fine:inline">, or press its number</span>
+								Pick one
+								<span className="hidden pointer-fine:inline">, or press its number</span>
 							</>
 						) : right ? (
-							"Presne tak!"
+							<span lang={praise.lang}>{praise.text}</span>
 						) : (
 							"Not quite — the right one is marked"
 						)}

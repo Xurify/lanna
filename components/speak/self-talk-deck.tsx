@@ -35,7 +35,7 @@ function writeOwn(topics: string[]): void {
 	}
 }
 
-export interface SelfTalkDeckProps {
+interface SelfTalkDeckProps {
 	selected: string;
 	onSelect: (id: string) => void;
 	onStart: () => void;
@@ -188,7 +188,7 @@ export function SelfTalkDeck({ selected, onSelect, onStart, lang, error }: SelfT
 				/>
 				<article
 					key={`${prompt.id}-${dealt}`}
-					className="speak-deal relative rounded-2xl bg-card p-6 shadow-[0_0_0_1px_var(--q-line-2),0_10px_30px_-18px_rgb(var(--q-shadow-rgb)/0.35)] @md:p-9"
+					className="speak-deal relative rounded-2xl bg-card p-6 shadow-raise-hi @md:p-9"
 					aria-label={prompt.title}
 					data-testid="self-talk-sheet"
 					data-word-lookup-enabled="true"
@@ -216,7 +216,7 @@ export function SelfTalkDeck({ selected, onSelect, onStart, lang, error }: SelfT
 					<div className="mt-8 flex flex-wrap items-center gap-3">
 						<button type="button" onClick={onStart} className={PRIMARY} data-testid="self-talk-start">
 							<MicIcon className="size-4" />
-							Talk for {clockOf(prompt.targetSec)}
+							<CapLabel>Talk for {clockOf(prompt.targetSec)}</CapLabel>
 							<kbd className={cn(KBD, "hidden bg-white/15 text-current shadow-none pointer-fine:inline-flex")}>
 								Enter
 							</kbd>

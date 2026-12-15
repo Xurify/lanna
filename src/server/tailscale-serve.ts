@@ -21,7 +21,7 @@ const UNKNOWN_FLAG = /unknown flag|flag provided but not defined|unrecognized fl
 const NOT_RUNNING_PATTERN =
 	/not running|doesn't appear to be running|failed to connect to local tailscaled|tailscale is stopped|tailscaled not running|daemon not running|no backend|cannot connect to tailscale/i;
 
-export type ServeState = {
+type ServeState = {
 	installed: boolean;
 	running: boolean;
 	canOpen: boolean;
@@ -30,7 +30,7 @@ export type ServeState = {
 	port: number | null;
 	error?: string | null;
 };
-export type ServeStart = { ok: true; state: ServeState } | { ok: false; message: string };
+type ServeStart = { ok: true; state: ServeState } | { ok: false; message: string };
 
 type CliResult = { found: true; ok: boolean; output: string } | { found: false };
 

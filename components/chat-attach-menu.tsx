@@ -28,15 +28,15 @@ export function ChatAttachMenu({
 
 	useEffect(() => {
 		if (!open) return;
-		const onPointerDown = (e: PointerEvent) => {
-			const target = e.target;
+		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target;
 			if (!(target instanceof Element)) return;
-			if (target.closest("[data-lh-menu]") || triggerRef.current?.contains(target)) return;
+			if (target.closest("[data-lanna-menu]") || triggerRef.current?.contains(target)) return;
 			setOpen(false);
 		};
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.stopPropagation();
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			event.stopPropagation();
 			setOpen(false);
 			triggerRef.current?.focus();
 		};

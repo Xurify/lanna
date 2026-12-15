@@ -1,0 +1,61 @@
+{
+	"scene": "cafe",
+	"turns": [
+		{
+			"tutor": { "text": "Tere! Mida te soovite?", "en": "Hello! What would you like?" },
+			"options": [
+				{ "text": "Tere. Ma soovin kohvi, palun.", "correct": true, "lemmas": ["soovima", "kohv", "palun"] },
+				{ "text": "Tere. Ma soovima kohvi, palun.", "why": "With ma the verb takes the ending -n: 'ma soovin'; 'soovima' is the dictionary form." },
+				{ "text": "Tere. Ma soovin kohv, palun.", "why": "Some coffee is a partial object, so the partitive: 'kohvi'." }
+			]
+		},
+		{
+			"tutor": { "text": "Piimaga või ilma piimata?", "en": "With milk or without milk?" },
+			"options": [
+				{ "text": "Piimaga, palun.", "correct": true, "lemmas": ["piim", "palun"] },
+				{ "text": "Piimas, palun.", "why": "With milk is the comitative -ga: 'piimaga'; 'piimas' means in the milk." },
+				{ "text": "Piimale, palun.", "why": "'Piimale' means onto the milk; with milk is 'piimaga'." }
+			]
+		},
+		{
+			"tutor": { "text": "Meil on ka šokolaadikook ja õunakook.", "en": "We also have chocolate cake and apple cake." },
+			"options": [
+				{ "text": "Mida te soovitate?", "correct": true, "lemmas": ["mis"] },
+				{ "text": "Mida te soovitama?", "why": "With te the verb ends in -te: 'soovitate'; 'soovitama' is the dictionary form." },
+				{ "text": "Mida te soovitab?", "why": "'Soovitab' is he or she recommends; with te it is 'soovitate'." }
+			]
+		},
+		{
+			"tutor": { "text": "Õunakook on väga hea.", "en": "The apple cake is very good." },
+			"options": [
+				{ "text": "Siis ma võtan koogi.", "correct": true, "lemmas": ["võtma", "kook"] },
+				{ "text": "Siis ma võtan kook.", "why": "The cake you take is a whole object: the genitive 'koogi', not the nominative 'kook'." },
+				{ "text": "Siis ma võta koogi.", "why": "With ma the verb ends in -n: 'võtan'; 'võta' is the command, or the form after ei." }
+			]
+		},
+		{
+			"tutor": { "text": "Kas veel midagi?", "en": "Anything else?" },
+			"options": [
+				{ "text": "Ei, aitäh, see on kõik.", "correct": true, "lemmas": ["aitäh", "kõik"] },
+				{ "text": "Ei, aitäh, see olen kõik.", "why": "'See' is it, so the verb is 'on'; 'olen' goes with ma." },
+				{ "text": "Ei, palun, see on kõik.", "why": "'Aitäh' is the thanks; 'palun' is please or you're welcome." }
+			]
+		},
+		{
+			"tutor": { "text": "Kokku viis eurot.", "en": "Five euros altogether." },
+			"options": [
+				{ "text": "Kas ma saan kaardiga maksta?", "correct": true, "lemmas": ["saama", "kaart", "maksma"] },
+				{ "text": "Kas ma saan kaardiga maksma?", "why": "After saama the da-infinitive follows: 'maksta', not 'maksma'." },
+				{ "text": "Kas ma saan kaardis maksta?", "why": "By card is the comitative -ga: 'kaardiga'; 'kaardis' means inside the card." }
+			]
+		},
+		{
+			"tutor": { "text": "Muidugi. Aitäh ja head aega!", "en": "Of course. Thank you and goodbye!" },
+			"options": [
+				{ "text": "Aitäh! Head aega!", "correct": true, "lemmas": ["aitäh", "hea", "aeg"] },
+				{ "text": "Aitäh! Tere!", "why": "On leaving you say 'head aega'; 'tere' is the hello." },
+				{ "text": "Aitäh! Hea aeg!", "why": "Goodbye is the partitive phrase 'head aega'; 'hea aeg' only means a good time." }
+			]
+		}
+	]
+}

@@ -11,13 +11,13 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isWithinDir } from "../src/core/path-safety.ts";
 import { ROBO_EPISODES, type FixtureEpisode } from "./fixtures/series-episodes.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dataDir = process.env.LANNA_DATA_DIR;
 if (!dataDir) throw new Error("set LANNA_DATA_DIR to a scratch folder first");
-const rel = path.relative(ROOT, path.resolve(dataDir));
-if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel)))
+if (isWithinDir(ROOT, dataDir))
 	throw new Error(`refusing ${dataDir}: it is inside the repo, where your real data/ lives`);
 process.env.LANNA_PROFILE ??= "slovak";
 

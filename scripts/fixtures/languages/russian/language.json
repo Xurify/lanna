@@ -1,0 +1,15 @@
+{
+	"id": "russian",
+	"tag": "ru-RU",
+	"code": "ru",
+	"endonym": "Русский",
+	"english": "Russian",
+	"specialLetters": ["ё", "й", "ъ", "ы", "ь", "э", "ю", "я"],
+	"edgeVoices": ["ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural"],
+	"referenceSite": {
+		"label": "Wiktionary",
+		"baseUrl": "https://en.wiktionary.org",
+		"wordUrl": "https://en.wiktionary.org/wiki/{word}#Russian"
+	},
+	"fsiCategory": 3
+}

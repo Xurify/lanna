@@ -9,9 +9,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
 import type { ScheduledNudge } from "../src/core/index.ts";
+import { patchGlobals } from "./helpers/globals.ts";
 
 const require = createRequire(import.meta.url);
 const { registerNotificationsIPC } = require("../electron/notifications-ipc.cjs");
@@ -34,6 +35,10 @@ class FakeNotification {
 	on(event: string, cb: () => void): this {
 		if (event === "click") this.click = cb;
 		return this;
+	}
+	closed = false;
+	close(): void {
+		this.closed = true;
 	}
 	show(): void {}
 }
@@ -79,6 +84,20 @@ describe("registerNotificationsIPC", () => {
 		assert.deepEqual(sends, [["lanna:notification-open", "n1"]]);
 	});
 
+	it("closes hidden notifications for the requesting window and ignores their clicks", async () => {
+		const { call, sender, sends, handlers } = mainProcess();
+		await call({ sender }, { id: "one", languageId: "slovak" });
+		await call({ sender }, { id: "two", languageId: "estonian" });
+		const dismiss = handlers.get("lanna:notifications:dismiss-hidden")!;
+		dismiss({ sender: {} }, ["slovak"]);
+		assert.equal(FakeNotification.shown[0]!.closed, false);
+		dismiss({ sender }, ["slovak"]);
+		assert.equal(FakeNotification.shown[0]!.closed, true);
+		assert.equal(FakeNotification.shown[1]!.closed, false);
+		FakeNotification.shown[0]!.click!();
+		assert.deepEqual(sends, []);
+	});
+
 	it("leaves the picture off when the shell has none to hand it", async () => {
 		const { call, sender } = mainProcess();
 		await call({ sender }, { id: "n1", title: "t", body: "b" });
@@ -106,7 +125,11 @@ describe("registerNotificationsIPC", () => {
 describe("preload notifications bridge", () => {
 	it("forwards notify and onOpen to exactly the notify and click channels", async () => {
 		let bridge!: {
-			notifications: { notify(payload: Payload): Promise<boolean>; onOpen(cb: (id: string) => void): () => void };
+			notifications: {
+				notify(payload: Payload): Promise<boolean>;
+				dismissHidden(hidden: string[]): Promise<void>;
+				onOpen(cb: (id: string) => void): () => void;
+			};
 		};
 		const invoked: string[] = [];
 		const heard: string[] = [];
@@ -129,8 +152,9 @@ describe("preload notifications bridge", () => {
 			}),
 		});
 		await bridge.notifications.notify({ id: "n1", title: "t", body: "b" });
+		await bridge.notifications.dismissHidden(["slovak"]);
 		bridge.notifications.onOpen(() => {});
-		assert.deepEqual(invoked, ["lanna:notify"]);
+		assert.deepEqual(invoked, ["lanna:notify", "lanna:notifications:dismiss-hidden"]);
 		assert.ok(heard.includes("lanna:notification-open"));
 	});
 });
@@ -138,7 +162,7 @@ describe("preload notifications bridge", () => {
 const sentPayloads: Payload[] = [];
 const assigned: string[] = [];
 let openClick: ((id: string) => void) | null = null;
-Object.assign(globalThis, {
+const restoreGlobals = patchGlobals({
 	window: {
 		lanna: {
 			notifications: {
@@ -155,6 +179,7 @@ Object.assign(globalThis, {
 		location: { assign: (href: string) => assigned.push(href) },
 	},
 });
+after(() => restoreGlobals());
 
 const dispatcher = await import("../components/notifications/notification-dispatcher.ts");
 

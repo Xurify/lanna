@@ -1,9 +1,3 @@
-/**
- * Language profiles (spec D7 / WF-01) — which language the
- * server runs and switching it.
- *
- */
-
 import fs from "node:fs";
 import {
 	activeProfile,
@@ -17,11 +11,10 @@ import type { LanguageInfo } from "../core/language.ts";
 import { activeLanguage, profileLanguage } from "./active-language.ts";
 import { languageRemovable } from "./language-add.ts";
 
-export { activeProfile, shownProfiles, withProfile };
+export { activeProfile, withProfile };
 
 interface ProfileStatus {
 	active: LanguageProfile;
-	/** The running language in full: the browser reads its tag, voices and letters here. */
 	language: LanguageInfo;
 	profiles: Array<{
 		id: LanguageProfile;
@@ -29,7 +22,7 @@ interface ProfileStatus {
 		endonym: string;
 		english: string;
 		lexicon: boolean;
-		/** It can be removed from the list now. */ removable: boolean;
+		removable: boolean;
 	}>;
 }
 

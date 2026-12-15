@@ -20,7 +20,7 @@ function seedOf(text: string): number {
 	return h * 2;
 }
 
-export function sceneMotif(id: string, text: string): CoverMotif {
+function sceneMotif(id: string, text: string): CoverMotif {
 	return SCENE_MOTIFS[id] ?? coverMotif(text, seedOf(id));
 }
 

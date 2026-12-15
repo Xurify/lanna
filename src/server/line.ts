@@ -1,14 +1,3 @@
-/**
- * Today's line (2026-11-05) — behind /line, /api/line and the
- * Today card. The day's sentence is picked once from the dictionary and kept:
- * the morning hearing stores it, so the evening replay plays the same words.
- * Nothing here calls a model; the audio is the shared Listen audio.
- *
- * The evening replay is offered only after the learner has practiced that
- * day (XP, reps or a review), so the line never asks for a return visit on
- * its own (docs/research/creator-hooks.md, proposal 1).
- */
-
 import { loadLexicon } from "../agent/lexicon.ts";
 import { activeProfile } from "../../config.ts";
 import { addMinutes } from "../core/active-time.ts";
@@ -46,8 +35,6 @@ function recentIds(records: readonly LineRecord[], day: string): Set<string> {
 	return new Set(records.filter((r) => r.day >= from && r.day < day).map((r) => r.itemId));
 }
 
-/** The day's pick before anyone has heard it. Cached per profile and day, since
- *  the past days it depends on do not change. */
 function pickToday(day: string, records: readonly LineRecord[]): LineItem | null {
 	const profile = activeProfile();
 	const key = `${profile}|${day}`;
@@ -95,16 +82,16 @@ function history(records: readonly LineRecord[], day: string): LineDay[] {
 }
 
 function practicedToday(day: string): boolean {
-	const d = progressStore.read().days[day];
-	return !!d && ((d.xp ?? 0) > 0 || (d.reps ?? 0) > 0 || (d.reviews ?? 0) > 0);
+	const dayRecord = progressStore.readSnapshot().record.days[day];
+	return !!dayRecord && ((dayRecord.xp ?? 0) > 0 || (dayRecord.reps ?? 0) > 0 || (dayRecord.reviews ?? 0) > 0);
 }
 
 export function lineState(now = new Date(), tz = now.getTimezoneOffset()): LineState {
 	const day = dayKey(now, tz);
-	const records = lineStore.read();
-	const todays = records.filter((r) => r.day === day);
-	const morning = todays.find((r) => r.phase === "morning") ?? null;
-	const evening = todays.find((r) => r.phase === "evening") ?? null;
+	const records = lineStore.readSnapshot().entries;
+	const todays = records.filter((record) => record.day === day);
+	const morning = todays.find((record) => record.phase === "morning") ?? null;
+	const evening = todays.find((record) => record.phase === "evening") ?? null;
 	const item = morning ? fromRecord(morning) : pickToday(day, records);
 	return {
 		day,

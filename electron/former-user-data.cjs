@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const FORMER_NAME = "LangHarness";
 
-// Electron names the userData folder after the app, so the rename to Lanna would start an empty one.
+// Electron names the userData folder after the app's name.
 function adoptFormerUserData(userData, name) {
 	const parent = path.dirname(userData);
 	const base = path.basename(userData);

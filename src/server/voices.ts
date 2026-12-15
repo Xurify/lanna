@@ -1,22 +1,5 @@
-/**
- * Story voices (reading, 2026-10-28): which TTS voice reads
- * which part of a story, so a dialogue sounds like two people and not
- * one flat narrator. Xurify: "the voice for these stories should be
- * based on the story — it doesn't flow correctly because of the way the
- * speaker sounds."
- *
- * ElevenLabs (tier 1) can read Slovak with any multilingual voice, so a
- * story's cast is drawn from a small palette of its premade voices by
- * gender and age; the narrator keeps the slovak.wiki voice, which no
- * character uses. A recurring name (Martin) always gets the same voice: the
- * choice hashes the name. The palette is checked against the account's
- * voice list once an hour, so a voice the account cannot use falls back
- * to the narrator rather than failing the clip. Edge (tier 2) has one
- * Slovak voice per gender, so there characters only differ by gender.
- *
- * The audio cache key stays (language, voice, text): a line read by a
- * voice is paid for once and kept under data/audio/sk/<voice>/.
- */
+// ElevenLabs' multilingual models can read Slovak with any of their multilingual voices.
+// Edge has one Slovak voice per gender.
 
 import { createHash } from "node:crypto";
 import type { StoryCharacter } from "../core/reading.ts";
@@ -29,13 +12,9 @@ interface VoiceInfo {
 	age: "child" | "young" | "adult" | "old";
 }
 
-/** The slovak.wiki narrator ("Slovak Wiki Dictionary Neutral"). */
 export const NARRATOR_VOICE = "YJsJ2Mt3VRr0gCiTY6DA";
 
-/** ElevenLabs premade voices that read Slovak well with the multilingual
- *  models: the default set every account lists (read from /v1/voices on
- *  2026-11-17; the older Rachel, Josh, Elli set was retired and answers
- *  404). `availableVoiceIds` trims the palette to what the account lists. */
+// ElevenLabs lists its default premade voices at /v1/voices; the Rachel, Josh and Elli set was retired and answers 404 (checked 2026-11-17).
 export const VOICE_PALETTE: readonly VoiceInfo[] = [
 	{ id: "cgSgspJ2msm6clMCkdW9", label: "Jessica", gender: "f", age: "young" },
 	{ id: "FGY2WhTYpPnrIDTdsKH5", label: "Laura", gender: "f", age: "young" },
@@ -57,9 +36,6 @@ export const VOICE_PALETTE: readonly VoiceInfo[] = [
 
 let listed: { at: number; ids: Set<string> | null } | null = null;
 
-/** The ids the ElevenLabs account can use, cached an hour; null when the
- *  list could not be fetched (no key, offline), which means "trust the
- *  palette". */
 export async function availableVoiceIds(): Promise<Set<string> | null> {
 	if (listed && Date.now() - listed.at < 3_600_000) return listed.ids;
 	const key = keyValue("ELEVENLABS_API_KEY");
@@ -84,10 +60,6 @@ function hashOf(name: string): number {
 	return createHash("sha1").update(name.normalize("NFC").toLocaleLowerCase()).digest().readUInt32BE(0);
 }
 
-/** The voice for a character: same gender and age when the palette has
- *  one, else same gender; chosen by the name's hash so Martin is always
- *  Martin. Two characters of a story never share a voice while the palette
- *  allows. */
 export function assignVoices(
 	cast: readonly StoryCharacter[],
 	available: ReadonlySet<string> | null = null,

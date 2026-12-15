@@ -1,5 +1,3 @@
-/** The Quiet tool mockup's icon set (r3-3-quiet/_src/icons.svg), path markup by name, 24x24 box.
- *  `words` is drawn here, not taken from the mockup. */
 export const ICON_PATHS = {
 	review: '<rect x="4" y="8" width="13" height="11" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v9"/>',
 	listen: '<path d="M4 11v2M7.5 8v8M11 5v14M14.5 8.5v7M18 10v4M21 11.5v1"/>',

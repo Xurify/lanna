@@ -16,17 +16,7 @@ import {
 	type SketchSummary,
 } from "@/components/lesson/case-sketch";
 import { PenRule, PenUnderline } from "@/components/lesson/ink";
-import { referencePageUrl, unitInfo, type LessonPlan } from "@/src/core";
-
-/**
- * The learn-first intro: a click-through case sketch before the first rep.
- * Each stage says what the preposition means, draws it, shows one real
- * sentence with its translation and only its ending lit, then the same word
- * before and after (dictionary form, form after the cue) and one plain line on
- * why. A last step sums up the rule and links the case page on slovak.wiki.
- * Nothing here is graded and no first try is counted. Units without a sketch
- * skip the intro and open on rep 1.
- */
+import { belongsToLayoutAccent, referencePageUrl, unitInfo, type LessonPlan } from "@/src/core";
 
 export function LessonIntro({ plan, onStart }: { plan: LessonPlan; onStart: () => void }) {
 	const stages = sketchStages(plan.unit);
@@ -49,15 +39,16 @@ export function LessonIntro({ plan, onStart }: { plan: LessonPlan; onStart: () =
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	});
-	function onKey(e: KeyboardEvent) {
-		if (e.key === "Enter") {
-			e.preventDefault();
+	function onKey(event: KeyboardEvent) {
+		if (belongsToLayoutAccent(event)) return;
+		if (event.key === "Enter") {
+			event.preventDefault();
 			if (finished) onStart();
 			else setStep(step + 1);
 			return;
 		}
-		if (e.key === "ArrowRight" && step < last) setStep(step + 1);
-		if (e.key === "ArrowLeft" && step > 0) setStep(step - 1);
+		if (event.key === "ArrowRight" && step < last) setStep(step + 1);
+		if (event.key === "ArrowLeft" && step > 0) setStep(step - 1);
 	}
 
 	if (stages.length === 0) return null;
@@ -71,7 +62,7 @@ export function LessonIntro({ plan, onStart }: { plan: LessonPlan; onStart: () =
 					{onSummary ? (
 						<SummaryStage summary={summary!} />
 					) : (
-						<figure className="lanna-rise flex flex-col items-center" data-testid="intro-stage">
+						<figure key={step} className="lanna-fade flex flex-col items-center" data-testid="intro-stage">
 							<p className="max-w-md text-center font-ui text-[13px] text-ink-3" data-testid="intro-lead">
 								{sketchLead(plan.unit)}
 							</p>
@@ -110,8 +101,6 @@ export function LessonIntro({ plan, onStart }: { plan: LessonPlan; onStart: () =
 		</>
 	);
 }
-
-// ─── Pieces ────────────────────────────────────────────────────────────────
 
 function introCard(plan: LessonPlan, progress: string, body: React.ReactNode) {
 	const info = unitInfo(plan.unit);
@@ -156,7 +145,7 @@ export function IntroDock({
 						aria-hidden={step === 0}
 						data-testid="intro-back"
 					>
-						<ArrowLeftIcon className="size-4" strokeWidth={1.8} aria-hidden />
+						<ArrowLeftIcon className="size-4" strokeWidth={1.6} aria-hidden />
 						Back
 					</button>
 				</div>
@@ -183,7 +172,7 @@ export function IntroDock({
 					) : (
 						<button type="button" onClick={onNext} className={PRIMARY} data-testid="intro-next">
 							Next
-							<ArrowRightIcon className="size-4" strokeWidth={1.8} aria-hidden />
+							<ArrowRightIcon className="size-4" strokeWidth={1.6} aria-hidden />
 						</button>
 					)}
 				</div>
@@ -254,19 +243,27 @@ function MarkedEnding({
 export function StageDots({ step, count, onPick }: { step: number; count: number; onPick: (i: number) => void }) {
 	return (
 		<div className="flex items-center gap-1.5" data-testid="intro-dots">
-			{Array.from({ length: count }, (_, i) => (
-				<button
-					type="button"
-					key={i}
-					aria-label={`Step ${i + 1}`}
-					aria-current={i === step}
-					onClick={() => onPick(i)}
-					className={cn(
-						"h-1.5 rounded-full transition-all",
-						i === step ? "w-5 bg-teal" : i < step ? "w-1.5 bg-teal/50" : "w-1.5 bg-well-2 hover:bg-teal/40",
-					)}
-				/>
-			))}
+			{Array.from({ length: count }, (_, index) => {
+				const active = index === step;
+				const visited = index < step;
+				return (
+					<button
+						type="button"
+						key={index}
+						aria-label={`Step ${index + 1}`}
+						aria-current={active}
+						onClick={() => onPick(index)}
+						className="group flex items-center justify-center pointer-coarse:py-2"
+					>
+						<span
+							className={cn(
+								"block h-1.5 rounded-full transition-[transform,background-color] duration-150 ease-out",
+								active ? "w-5 bg-teal" : visited ? "w-1.5 bg-teal/50" : "w-1.5 bg-well-2 group-hover:bg-teal/40",
+							)}
+						/>
+					</button>
+				);
+			})}
 		</div>
 	);
 }

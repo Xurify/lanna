@@ -11,7 +11,7 @@ import { dayKey } from "../core/review.ts";
 import { appendLessonLog, type LessonLogRep } from "../store/corpus.ts";
 import { progressStore } from "../store/progress.ts";
 
-export interface EarGymTrial {
+interface EarGymTrial {
 	trial: EarGymExercise;
 	pair: PhonologyPair;
 }
@@ -26,14 +26,14 @@ export function earGymTrials(languageId: string, family: string, seed: number, r
 	return earGymRound(pool, seed + round).map((trial) => ({ trial, pair: pairs.get(trial.pairId)! }));
 }
 
-export interface EarGymRecord {
+interface EarGymRecord {
 	trials: EarGymTrial[];
 	answers: Array<string | null>;
 	activeMs?: number;
 	tz?: number;
 }
 
-export interface EarGymOutcome {
+interface EarGymOutcome {
 	xp: number;
 	correct: number;
 	total: number;

@@ -1,11 +1,6 @@
 import type { MetadataRoute } from "next";
 
-/**
- * The home-screen install (2026-11-01). On an iPhone or iPad, Share → Add to
- * Home Screen opens Lanna full screen with this name, these colors and
- * these icons. The PNGs are rendered by scripts/make-pwa-icons.mjs from
- * build/mark.svg, so the icon and the in-app mark are the same drawing.
- */
+// On iPhone and iPad, Share > Add to Home Screen opens the page full screen with its name and icons.
 export default function manifest(): MetadataRoute.Manifest {
 	return {
 		name: "Lanna",

@@ -1,16 +1,9 @@
-/**
- * The Map for a learner: the rules and facts the lessons teach, grouped by area, each with the ones
- * it builds on. It reads the knowledge graph (nodes, the areas they came from, the "follows" links)
- * and shows none of its machinery. Pure, so it is testable without a server.
- */
 import { compareMatches, matchWord, type WordSearchMatch } from "./word-search.ts";
 
 interface RuleItem {
 	id: string;
 	name: string;
-	/** The rule itself, without the native-language bridge. */
 	statement: string;
-	/** "Like Estonian…": the bridge the lessons carry, shown apart. */
 	bridge?: string;
 	areaId: string;
 	buildsOn: { id: string; name: string }[];
@@ -31,7 +24,6 @@ export interface GraphLike {
 }
 
 const CURRICULUM_PREFIX = /^[A-Za-z]+ curriculum:\s*/i;
-/** The curriculum's own order; areas the learner added come after. */
 const AREA_ORDER = ["phonetics", "pronouns", "nouns", "cases", "verbs", "syntax", "vocabulary", "goal"];
 const BRIDGE = /\s*(?:\p{L}+ )?bridge:\s*/iu;
 
@@ -50,7 +42,6 @@ export function splitBridge(statement: string): { statement: string; bridge?: st
 }
 
 export function buildRulesMap(g: GraphLike): RuleArea[] {
-	// The graph stores "A and B together give C" as a node of its own, named with an arrow. It is a link, not a rule to read.
 	const linkIds = new Set((g.impLinks ?? []).map((l) => l.id));
 	const isLink = (n: { id: string; name: string }) => linkIds.has(n.id) || /^[⇒⟹→]$/u.test(n.name.trim());
 	const nodes = g.nodes.filter((n) => !isLink(n));
@@ -93,7 +84,6 @@ interface RuleHit {
 	match: WordSearchMatch;
 }
 
-/** Name first (start, then contains), then the rule text at a word start. A one-letter search matches names only. */
 export function searchRules(areas: readonly RuleArea[], query: string): { area: RuleArea; hits: RuleHit[] }[] {
 	const q = query.trim();
 	if (!q)

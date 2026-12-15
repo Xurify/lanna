@@ -162,15 +162,15 @@ test("the audio endpoint plays and seeks a legacy Spotify clip after migration",
 	write(PATHS.data, `videos/audio/${id}.mp3`, "0123456789");
 	write(PATHS.data, `videos/audio/${id}.jpg`, "cover");
 	const url = `http://localhost/api/watch/audio?id=${id}`;
-	const full = GET(new Request(url));
+	const full = await GET(new Request(url));
 	assert.equal(full.status, 200);
 	assert.equal(full.headers.get("content-type"), "audio/mpeg");
 	assert.equal(await full.text(), "0123456789");
-	const range = GET(new Request(url, { headers: { range: "bytes=2-5" } }));
+	const range = await GET(new Request(url, { headers: { range: "bytes=2-5" } }));
 	assert.equal(range.status, 206);
 	assert.equal(range.headers.get("content-range"), "bytes 2-5/10");
 	assert.equal(await range.text(), "2345");
-	const cover = GET(new Request(`${url}&cover=1`));
+	const cover = await GET(new Request(`${url}&cover=1`));
 	assert.equal(cover.headers.get("content-type"), "image/jpeg");
 	assert.equal(await cover.text(), "cover");
 	assert.equal(fs.existsSync(path.join(PATHS.data, "videos")), false);

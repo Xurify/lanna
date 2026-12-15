@@ -113,7 +113,7 @@ export function verbPatterns(entries: readonly LexiconEntry[], unit: string): Ve
 	return out;
 }
 
-export interface TableBlank {
+interface TableBlank {
 	row: number;
 	form: number;
 	answer: string;

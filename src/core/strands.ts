@@ -1,22 +1,5 @@
-/**
- * The four strands (2026-10-28) — Paul Nation's balance for
- * a language course, and the app's week measured against it.
- *
- * Nation (2007): a well-balanced course gives roughly a quarter of its
- * time to each of
- *   input    — listening and reading for the message (Listen, Read, Story)
- *   output   — speaking and writing for the message (Speak, Talk)
- *   form     — deliberate study of words and rules, feedback on form
- *              (lessons, the review deck, tutor units, Why?)
- *   fluency  — going faster with what is already known (Blitz, a timed
- *              re-read, "say it faster")
- * and no more than a quarter to deliberate study. Before this module the
- * app gave form about three quarters of a day's plan and could not show
- * it. Pure and browser-safe. Since 2026-10-29 the minutes are measured
- * while the learner was active (src/core/active-time.ts); an activity with
- * no timer (Talk, Story, tutor) or a day before they were measured falls
- * back to the plan's own estimate per activity, ±10 points.
- */
+// Nation (2007): a well-balanced course gives roughly a quarter of its time to each of four strands: input, output, form and fluency.
+// No more than a quarter should go to deliberate study.
 
 import type { TimedActivity } from "./active-time.ts";
 
@@ -31,10 +14,7 @@ export const STRANDS: Array<{ id: Strand; title: string; line: string }> = [
 
 export const STRAND_TARGET = 0.25;
 
-/** What a day's ledger counts (src/store/progress.ts DayRecord). */
 export interface StrandDay {
-	/** Measured minutes per activity (src/core/active-time.ts); an activity
-	 *  with an entry is counted from it, the others from the plan estimate. */
 	minutesBy?: Partial<Record<TimedActivity, number>>;
 	lessons?: number;
 	reviews?: number;
@@ -44,16 +24,12 @@ export interface StrandDay {
 	tutors?: number;
 	reads?: number;
 	listens?: number;
-	/** Videos watched (the Watch task). */
 	watches?: number;
 	speaks?: number;
 	rereads?: number;
 	fasts?: number;
 }
 
-/** Minutes an activity is planned for (src/core/curriculum.ts TASK_MINUTES
- *  and the reading/listening modules), kept here so the balance never
- *  drifts from the plan. Reviews are per card. */
 export const STRAND_MINUTES = {
 	lesson: 3,
 	review: 0.25,
@@ -72,22 +48,12 @@ export const STRAND_MINUTES = {
 export interface StrandBalance {
 	minutes: Record<Strand, number>;
 	total: number;
-	/** Of `total`, the minutes counted from plan estimates rather than
-	 *  measured: Talk, Story and tutor sessions have no timer, and days
-	 *  before minutes were measured have none either. */
 	estimated: number;
-	/** 0..1 of the total, every strand (0 when nothing was done). */
 	share: Record<Strand, number>;
-	/** The strand furthest under the target, when anything was done. */
 	behind: Strand | null;
 	target: number;
 }
 
-/** One day's minutes per strand, and how many of them were estimated. A
- *  timed activity counts what was measured (even a measured 0) and only
- *  falls back to count × planned minutes when the day has no measurement
- *  for it; Talk, Story and tutor sessions are always estimated. Placement
- *  time is in the day's total but in no strand, as it always was. */
 export function strandParts(day: StrandDay): { minutes: Record<Strand, number>; estimated: number } {
 	let estimated = 0;
 	const timed = (activity: TimedActivity, count: number | undefined, per: number): number => {
@@ -154,9 +120,6 @@ export function strandBalance(days: readonly StrandDay[]): StrandBalance {
 	};
 }
 
-/** How the minutes were counted, in one honest line: measured while the
- *  learner was active, with the estimated part named (Talk, Story and
- *  tutor sessions have no timer; older days were never measured). */
 export function strandCaption(b: StrandBalance): string {
 	const quarter = "The line marks a quarter.";
 	if (b.total <= 0) return `Measured while you practice. ${quarter}`;
@@ -167,7 +130,6 @@ export function strandCaption(b: StrandBalance): string {
 	return `${total} min this week: ${total - guessed} measured while you were active, ${guessed} counted from planned minutes (tutor, Talk, Story and older days). ${quarter}`;
 }
 
-/** One line under the bars: what the week says to do next. */
 export function strandAdvice(b: StrandBalance): string {
 	if (b.total === 0)
 		return "Nothing counted yet this week. Nation's four strands suggest about a quarter of the time in each.";

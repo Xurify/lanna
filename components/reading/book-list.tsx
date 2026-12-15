@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { CheckIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { CoverScene } from "@/components/reading/cover-scene";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,11 @@ function Art({ book, className }: { book: ListBook; className: string }) {
 function Meter({ value, label }: { value: number; label: string }) {
 	return (
 		<span className="q-cov-meter" title={label}>
-			<span style={{ width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%` }} />
+			<span
+				style={{
+					width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`,
+				}}
+			/>
 		</span>
 	);
 }
@@ -97,7 +102,15 @@ export function NextUp({ book }: { book: ListBook }) {
 	);
 }
 
-function Cover({ book }: { book: ListBook }) {
+function Cover({
+	book,
+	confirming,
+	onConfirmChange,
+}: {
+	book: ListBook;
+	confirming: boolean;
+	onConfirmChange: (next: boolean) => void;
+}) {
 	const status = book.beingWritten
 		? "being written"
 		: book.state === "read"
@@ -139,16 +152,44 @@ function Cover({ book }: { book: ListBook }) {
 					</span>
 				)}
 			</button>
-			{book.onRemove && (
-				<button
-					type="button"
-					onClick={book.onRemove}
-					className="q-cov-remove"
-					aria-label={`Remove ${book.title} from your reading`}
-					data-testid="read-source-remove"
+			{book.onRemove && confirming ? (
+				<div
+					className="absolute inset-x-1.5 top-1.5 z-10 flex flex-wrap items-center justify-between gap-1 rounded-lg bg-well p-1 pl-2.5 font-ui text-xs font-[600] text-foreground shadow-[0_0_0_1px_var(--q-line-2)]"
+					data-testid="read-source-remove-confirm"
 				>
-					<XIcon className="size-3.5" />
-				</button>
+					<span className="min-w-0 truncate">Remove?</span>
+					<span className="flex items-center gap-0.5">
+						<button
+							type="button"
+							onClick={() => {
+								onConfirmChange(false);
+								book.onRemove?.();
+							}}
+							className="rounded-md px-2 py-1.5 text-miss hover:bg-accent"
+						>
+							Remove
+						</button>
+						<button
+							type="button"
+							onClick={() => onConfirmChange(false)}
+							className="rounded-md px-2 py-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+						>
+							Keep
+						</button>
+					</span>
+				</div>
+			) : (
+				book.onRemove && (
+					<button
+						type="button"
+						onClick={() => onConfirmChange(true)}
+						className="q-cov-remove"
+						aria-label={`Remove ${book.title} from your reading`}
+						data-testid="read-source-remove"
+					>
+						<XIcon className="size-3.5" />
+					</button>
+				)
 			)}
 		</li>
 	);
@@ -165,6 +206,7 @@ export function BookList({
 	label: string;
 	testId?: string;
 }) {
+	const [confirmingId, setConfirmingId] = useState<string | null>(null);
 	const lastGroup = groups.length - 1;
 	return (
 		<div className="q-books" aria-label={label} data-testid={testId}>
@@ -184,13 +226,22 @@ export function BookList({
 									{read} of {group.books.length} read
 								</span>
 								<span className="q-level-bar" aria-hidden="true">
-									<span style={{ width: `${(read / Math.max(1, group.books.length)) * 100}%` }} />
+									<span
+										style={{
+											width: `${(read / Math.max(1, group.books.length)) * 100}%`,
+										}}
+									/>
 								</span>
 							</div>
 						)}
 						<ul className="q-covers">
 							{group.books.map((book) => (
-								<Cover key={book.id} book={book} />
+								<Cover
+									key={book.id}
+									book={book}
+									confirming={confirmingId === book.id}
+									onConfirmChange={(next) => setConfirmingId(next ? book.id : null)}
+								/>
 							))}
 							{slot && index === lastGroup && <SlotCover slot={slot} />}
 						</ul>

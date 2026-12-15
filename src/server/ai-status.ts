@@ -1,21 +1,9 @@
-/**
- * Whether the app can call a model for the features that are better with
- * one (the guide on /mistakes, custom milestones, stories…): a model is set
- * on the Cheap slot, or the Strong one when Cheap is empty (storyEngine in
- * reading.ts), and the provider's key is there. A slot with no key looks
- * set in Settings but fails at the first call, which is what this catches
- * before the learner presses a button.
- */
-
 import type { ModelSlot } from "../core/settings.ts";
 import { readSettings } from "../store/settings.ts";
 import { providerKeyPresent } from "./keys.ts";
 
 import type { AiStatus } from "../core/ai-status.ts";
 
-/** Which slot a feature asks for first: most run on Cheap, falling back to
- *  Strong; the analysis of a learner's mistakes runs rarely and is reasoning,
- *  so it asks for Strong first and falls back to Cheap. */
 type SlotPreference = "cheap" | "strong";
 
 export function aiSlot(prefer: SlotPreference = "cheap"): ModelSlot | null {
@@ -32,7 +20,6 @@ export function aiStatus(prefer: SlotPreference = "cheap"): AiStatus {
 	return { ready: true, model: `${provider}:${id}` };
 }
 
-/** What to tell the learner when AI is not ready, and where to fix it. */
 export function aiMissing(status: AiStatus): string {
 	if (status.ready) return "";
 	return status.reason === "no-model"
@@ -40,7 +27,6 @@ export function aiMissing(status: AiStatus): string {
 		: `The ${status.provider} key is missing. Add it in Settings → API keys, or pick another model in Settings → AI models.`;
 }
 
-/** A provider error that means "no key" in pi-ai's words, as the same plain message. */
 export function friendlyAiError(err: unknown): string {
 	const message = err instanceof Error ? err.message : String(err);
 	const m = /Provider is not configured: (\S+)/.exec(message);

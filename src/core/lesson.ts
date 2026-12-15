@@ -1,23 +1,6 @@
-/**
- * Lessons (redesign, 2026-10-27) — the fast local drill loop.
- * Browser-safe and pure: the server (src/server/lesson.ts) hands in the
- * lexicon's entries, this module picks sentences and builds the items.
- *
- * Why local: the tutor wrote every question as a model turn, so each rep
- * cost a 3–10 s wait and a 300-character English stem. A lesson here is
- * 12 reps built from the dictionary's own sentences (slovak.wiki +
- * Tatoeba), so the next item is already on screen. The tutor is still one
- * click away ("Why?") for the explanation a rule line cannot give.
- *
- * Units are grammar strands, each a filter over the cloze examples: the
- * noun's gender, its dictionary form against the blanked form, and the
- * word right before the blank (the preposition that triggers the case).
- * The filters are heuristics over verified forms, never generated forms:
- * the answer is always the token the sentence really has.
- */
-
 import { entryLemma, exampleText, type LexiconEntry, type LexiconExample } from "./review.ts";
-import { foldDiacritics, knownVariants } from "./language.ts";
+import { compareAnswer, foldDiacritics, knownVariants, normalizeAnswer, type AnswerVerdict } from "./language.ts";
+import { meaningKey } from "./meaning-key.ts";
 import { cellsOf, numberByEnding, numberIn, type CaseName, type Declension } from "./form-cells.ts";
 import { genderColumn, type AtlasGender } from "./grammar.ts";
 import { WORD_CLUSTERS, WORD_CLUSTER_IDS, type WordClusterId } from "./word-clusters.ts";
@@ -41,10 +24,6 @@ import {
 	type CourseUnit,
 } from "./course.ts";
 
-// ─── Units ──────────────────────────────────────────────────────────────────
-
-/** The grammar drills, in teaching order (the curriculum module groups
- *  them into chapters with the vocabulary and tutor units). */
 export const GRAMMAR_UNIT_IDS = [
 	"words",
 	"present",
@@ -71,7 +50,6 @@ export const GRAMMAR_UNIT_IDS = [
 	"verbs-mix",
 ] as const;
 
-/** Vocabulary by frequency band (rank within the part of speech). */
 export const BAND_UNIT_IDS = [
 	"words-300",
 	"words-600",
@@ -81,9 +59,6 @@ export const BAND_UNIT_IDS = [
 	"words-3000",
 ] as const;
 
-/** The contrast-pairs units (Dvojičky), one per chapter that teaches a
- *  pair (curriculum/slovak/pairs.json). Pinned as a literal so UnitId stays
- *  a literal union; tests/pairs.test.ts checks it against the file. */
 export const PAIR_UNIT_IDS = [
 	"pairs-town",
 	"pairs-family",
@@ -108,36 +83,19 @@ export type UnitKind = "grammar" | "words" | "pairs";
 interface UnitInfo {
 	id: UnitId;
 	title: string;
-	/** The question the unit answers, in a few words. */
 	tagline: string;
-	/** One line shown after a miss: the rule behind the right form. */
 	rule: string;
-	/** The path icon's name (a lucide icon, resolved in the Today page). */
 	glyph: string;
-	/** The seed grammar node this unit practices (curriculum/slovak). */
 	node?: string;
-	/** The Estonian bridge (spec D3): the same idea in his first language. */
 	bridge?: string;
-	/** "words": the blank is the word itself, so the hint is its meaning and
-	 *  the distractors are other words; default "grammar": the blank is a
-	 *  form of a word the learner is shown. */
 	kind?: UnitKind;
-	/** words: the lemmas of one cluster (src/core/word-clusters.ts). */
 	lemmas?: readonly string[];
-	/** words: a frequency band [from, to) by rank within the part of speech. */
 	band?: readonly [number, number];
-	/** A unit drawn from other units' examples (interleaved review). */
 	union?: readonly UnitId[];
-	/** The same word may come twice in a lesson (units over a few verbs). */
 	repeat?: boolean;
-	/** Slovak linguistic term (e.g. "Prítomný čas", "Akuzatív", "Genitív"). */
 	slovakTerm?: string;
-	/** English linguistic or grammatical concept (e.g. "Present tense", "Accusative case"). */
 	grammarTerm?: string;
-	/** Special lesson interaction pattern (e.g. sentence building for clitics). */
 	pattern?: "build";
-	/** A generated course's grammar unit: which blanked forms it drills, by
-	 *  their grammar tags and the word before the blank (src/core/course.ts). */
 	match?: Pick<
 		CourseUnit,
 		"cat" | "tags" | "variants" | "after" | "notAfter" | "skipForms" | "lemmas" | "notWith" | "distinct"
@@ -183,9 +141,6 @@ const BAND_UNITS: UnitInfo[] = BAND_DEFS.map(([id, band, title, tagline]) => ({
 	grammarTerm: "Frequency band",
 }));
 
-/** One unit per chapter that teaches a pair: the reps choose between the
- *  twins (buildPairsLesson), the rule and bridge are per pair, carried by
- *  the item. */
 const PAIR_UNITS: UnitInfo[] = PAIR_UNIT_IDS.map((id) => ({
 	id,
 	kind: "pairs" as const,
@@ -200,15 +155,10 @@ const PAIR_UNITS: UnitInfo[] = PAIR_UNIT_IDS.map((id) => ({
 	grammarTerm: "Confusing pairs",
 }));
 
-/** The language the lessons are in (ISO 639-1): the generated course's,
- *  else Slovak, whose units and bridge lines are below. */
 export const lessonLanguage = (): string => activeCourse()?.code ?? "sk";
 
-/** Whether the units carry bridge lines to the learner's languages: the
- *  hand-written Slovak course does, a generated one does not. */
 export const lessonsHaveBridges = (): boolean => !activeCourse();
 
-/** Slovak's path, in teaching order. */
 const SLOVAK_UNITS: UnitInfo[] = [
 	{
 		id: "words",
@@ -479,8 +429,6 @@ const SLOVAK_UNITS: UnitInfo[] = [
 	...PAIR_UNITS,
 ];
 
-/** A generated course's units: First words, the course's own grammar and
- *  word themes, then the frequency bands, which any lexicon with ranks has. */
 function courseLessonUnits(course: Course): UnitInfo[] {
 	const own: UnitInfo[] = course.units.map((u) => ({
 		id: u.id as UnitId,
@@ -522,7 +470,6 @@ function courseLessonUnits(course: Course): UnitInfo[] {
 	];
 }
 
-/** The path, in teaching order: the running language's course. */
 export const allUnits = perCourse((course): UnitInfo[] => (course ? courseLessonUnits(course) : SLOVAK_UNITS));
 
 export function isUnitId(v: unknown): v is UnitId {
@@ -555,7 +502,6 @@ const ALL_PREPS = new Set([...GEN_PREPS, ...LOC_PREPS, ...INS_PREPS, ...DAT_PREP
 
 const MAX_WORDS = 10;
 
-/** The word right before position `at`, lowercased, punctuation stripped. */
 function wordBefore(sentence: string, at: number): string {
 	const words = sentence.slice(0, at).trim().split(/\s+/);
 	const w = words[words.length - 1] ?? "";
@@ -647,9 +593,6 @@ const CLITICS = new Set([
 ]);
 const CLEAN = /^[„“"'(]+|[,.;:!?„“"')]+$/g;
 
-/** Nominative plural, read from the ending and the gender; only the
- *  unambiguous shapes (a feminine -y is also the genitive singular, so it
- *  needs a plural marker before it). */
 function isNomPlural(lemma: string, gender: string, answer: string, prev: string): boolean {
 	if (gender === "masculine-inanimate") return answer === `${lemma}y`;
 	if (gender === "neuter") return lemma.endsWith("o") && answer === `${lemma.slice(0, -1)}á`;
@@ -666,8 +609,6 @@ function isNomPlural(lemma: string, gender: string, answer: string, prev: string
 	return false;
 }
 
-/** Every grammar unit one cloze example drills (an example can serve
- *  several: "v meste" is the locative and the kam/kde choice). Pure. */
 export function classifyAll(entry: LexiconEntry, example: Pick<LexiconExample, "text" | "sk" | "cloze">): UnitId[] {
 	const out: UnitId[] = [];
 	const c = example.cloze;
@@ -677,8 +618,6 @@ export function classifyAll(entry: LexiconEntry, example: Pick<LexiconExample, "
 	const lemma = entryLemma(entry).toLowerCase();
 	const answer = c.answer.toLowerCase();
 	const prev = wordBefore(exampleText(example), c.at);
-	// Places (Bratislava, Košice, Praha…) decline like nouns, so they drill the
-	// cases too. The dictionary gives them no gender, so they fill no atlas cell.
 	if (entry.cat === "Nouns" || entry.cat === "Places") {
 		if (answer === lemma) return out;
 		const gender = entry.gender ?? "";
@@ -729,7 +668,6 @@ export function classifyAll(entry: LexiconEntry, example: Pick<LexiconExample, "
 	return out;
 }
 
-/** The main unit one cloze example drills, or null. Pure, so tests pin it. */
 export function classifyExample(
 	entry: LexiconEntry,
 	example: Pick<LexiconExample, "text" | "sk" | "cloze">,
@@ -737,7 +675,6 @@ export function classifyExample(
 	return classifyAll(entry, example)[0] ?? null;
 }
 
-/** "First words": the beginner set in its dictionary form. */
 function isFirstWord(entry: LexiconEntry, example: Pick<LexiconExample, "text" | "sk" | "cloze">): boolean {
 	if (!example.cloze || example.cloze.answer.length < 3) return false;
 	if (exampleText(example).split(/\s+/).length > 8) return false;
@@ -747,7 +684,6 @@ function isFirstWord(entry: LexiconEntry, example: Pick<LexiconExample, "text" |
 
 const WORD_POS = new Set(["Nouns", "Verbs", "Adjectives", "Adverbs"]);
 
-/** A frequency band: the word in its dictionary form, in a short sentence. */
 function inBand(
 	entry: LexiconEntry,
 	band: readonly [number, number],
@@ -759,8 +695,6 @@ function inBand(
 	return example.cloze.answer.toLowerCase() === entryLemma(entry).toLowerCase();
 }
 
-/** A cluster word in any short sentence; the dictionary form comes first
- *  (see candidatesFor), inflected forms only fill out a small cluster. */
 function inCluster(
 	lemmas: ReadonlySet<string>,
 	entry: LexiconEntry,
@@ -785,61 +719,39 @@ function otherWordsSense(entries: readonly LexiconEntry[], entry: LexiconEntry, 
 	return (owners.get(answer) ?? 0) > 1 && !translationNamesGloss(entry.en, ex.en);
 }
 
-// ─── Items ──────────────────────────────────────────────────────────────────
-
-/** meaning: the whole sentence, spoken, with the target form marked; the
- *  learner picks what it means. Input before output (comprehension
- *  precedes production): the first two reps of a new unit. */
 export type ItemKind = "meaning" | "choose" | "type" | "build" | "listen";
 
-/** A static, worked explanation of a contrast (curriculum/slovak/mixups.json,
- *  `explain`). Shown in the Why? panel after a miss; never a drill item and
- *  never part of the first-try measure or the mix-up record. Every Slovak
- *  line is for the verifier; `wiki` is an allowlisted slovak.wiki page or section. */
 export interface LessonExplain {
 	contrast: {
 		first: { sk: string; en: string; form: string };
 		second: { sk: string; en: string; form: string };
 		note: string;
 	};
-	/** Aspect only: one line per twin, drawn as a timeline. */
 	timeline?: { imperfective: string; perfective: string };
-	/** Aspect only: the three points, one per cue type that needs one. */
 	points?: string[];
-	/** Demonstratives only: case-by-gender grids, cells as written. */
 	tables?: Array<{ title: string; cols: string[]; rows: Array<{ case: string; cells: string[] }> }>;
 	trap: string;
-	/** An allowlisted slovak.wiki page or section link (src/core/reference-pages.ts); shown only when allowed. */
 	wiki: string;
-	/** Who has checked the Slovak in this block. "pending verifier": not yet approved. */
 	checked?: string;
 }
 
-/** A form-reading task in an aspect chapter (src/core/aspect-tasks.ts). Not a
- *  sentence drill: it has no first try and no mix-up record. */
 export type LessonTask =
 	| {
 			kind: "grid";
-			/** The form the question names; the answer is the cell it sits in. */
 			form: string;
 			rows: string[];
 			cols: string[];
-			/** Six cells, row by row; `form: null` is a cell with no form. */
 			cells: Array<{ row: number; col: number; form: string | null; note?: string }>;
 			target: { row: number; col: number };
 	  }
 	| {
 			kind: "cue";
-			/** The word or phrase that decided the form (a span of the sentence). */
 			span: string;
-			/** The cue type, as the row names it ("prestať + inf"). */
 			phrase: string;
-			/** The question, naming the row's verb and its twin ("Which word made it robiť and not urobiť?"). */
 			question: string;
 	  };
 
 export interface LessonItem {
-	/** "<slug>#<exampleIndex>" — the same id the review deck uses. */
 	id: string;
 	kind: ItemKind;
 	unit: UnitId;
@@ -849,54 +761,29 @@ export interface LessonItem {
 	sentence: string;
 	translation: string;
 	answer: string;
-	/** Acceptable spelling or doublet variants that are also considered correct answers (e.g. zas ↔ zase / zasa). */
 	alternatives?: readonly string[];
 	before: string;
 	after: string;
-	/** choose: four forms including the answer; meaning: three English
-	 *  meanings including the translation. */
 	options?: string[];
-	/** build: the sentence's words in order (what must be rebuilt). */
 	tokens?: string[];
-	/** build: the shuffled bank, tokens plus two distractors. */
 	bank?: string[];
-	/** The preposition right before the blank, when one decides the case. */
 	trigger?: string;
-	/** Mixed in from another unit, so the lesson cannot be passed by
-	 *  ignoring the trigger (interleaving). */
 	mixed?: boolean;
-	/** A missed rep asked again at the end of the lesson. */
 	again?: boolean;
-	/** What to show as the clue: the word's meaning for a vocabulary rep (the
-	 *  blank is the word itself), else the dictionary form. */
 	hint: string;
-	/** Frequency rank within its part of speech (lower = commoner). */
 	rank?: number;
-	/** The dictionary's category, for the rank's label ("#68 of verbs"). */
 	cat?: string;
 	gender?: string;
-	/** The answer's form in plain words: "he / she / it form of dávať",
-	 *  "accusative of káva". */
 	form?: string;
 	declension?: Declension;
 	forms?: readonly string[];
-	/** Who does the verb, when the sentence cannot say it: Slovak drops the
-	 *  subject pronoun ("Bývam v Groningene"), so with the English hidden the
-	 *  base form alone leaves bývam, bývaš and bývame all possible. */
 	person?: Person;
-	/** A form-reading task (aspect chapters). Its kind and rendering differ; see LessonTask. */
 	task?: LessonTask;
-	/** pairs: the contrast pair behind this rep. The form in the sentence is
-	 *  the pair member's (item.form); the rule and the Estonian bridge are
-	 *  the pair's own, shown after a miss in place of the unit's. */
 	pair?: { id: string; rule: string; bridge: string; cue?: string; explain?: LessonExplain };
-	/** The review deck's memory of this word, attached by the server. */
 	known?: WordKnown | null;
 	card?: WordCard;
 }
 
-/** What the review deck knows about a word (the client's "how well you
- *  know this" line after a right answer). */
 export interface WordKnown {
 	state: "new" | "learning" | "review";
 	due: string;
@@ -939,9 +826,6 @@ export function unstatedPerson(sentence: string, form: string | undefined): Pers
 	return who as Person;
 }
 
-/** The answer's form in plain words, from the ending and the unit: who is
- *  doing a verb, which case a noun is in. Undefined when nothing safe can
- *  be said (an adverb, a phrase, a form the unit does not name). */
 export function describeForm(
 	entry: Pick<LexiconEntry, "lemma" | "sk" | "pos" | "cat" | "forms" | "gender" | "formTags" | "declension">,
 	answer: string,
@@ -950,15 +834,12 @@ export function describeForm(
 	const isVerb = entry.pos === "verb" || entry.cat === "Verbs";
 	const a = answer.toLowerCase();
 	if (a === entryLemma(entry).toLowerCase()) return undefined;
-	// A generated unit says what it drills; the Slovak endings below do not apply.
 	const own = unitInfo(unit)?.match;
 	if (own) {
 		const filled = filledTags(own, entry, answer, activeCourse()?.tag ?? "sk-SK");
 		return filled ? `${filled.join(" ")} of ${entryLemma(entry)}` : undefined;
 	}
 	if (activeCourse()) return undefined;
-	// A verb form the dictionary lists, or any form in a verb unit (the
-	// dictionary's form lists are incomplete for prefixed verbs).
 	const verbUnit = /^(present|past|cond|core-verbs|motion|verbs-mix)/.test(unit);
 	if (isVerb && ((entry.forms ?? []).some((f) => f.toLowerCase() === a) || verbUnit)) {
 		const past = a.endsWith("li")
@@ -987,7 +868,6 @@ export function caseOfUnit(unit: UnitId): CaseName | undefined {
 	return CASE_OF_UNIT[unit];
 }
 
-/** A frequency rank in words: how often the learner will meet this word. */
 export function rankLabel(rank: number | undefined, cat?: string): string | undefined {
 	if (rank === undefined) return undefined;
 	const tier = rank <= 200 ? "very common" : rank <= 800 ? "common" : rank <= 2000 ? "fairly common" : "less common";
@@ -1001,7 +881,6 @@ export interface Candidate {
 	unit: UnitId;
 }
 
-/** Every example in the lexicon that drills `unit`, commonest words first. */
 export function candidatesFor(entries: readonly LexiconEntry[], unit: UnitId): Candidate[] {
 	const info = unitInfo(unit);
 	const out: Candidate[] = [];
@@ -1029,7 +908,6 @@ export function candidatesFor(entries: readonly LexiconEntry[], unit: UnitId): C
 		});
 	}
 	const unknown = beginnerOrder(entries);
-	// A cluster unit puts the dictionary form first: that is the word to learn.
 	const band = (e: LexiconEntry) => (e.origin === "curated" ? -1 : Math.floor((e.rank ?? 1e9) / 300));
 	const words = (c: Candidate) => exampleText(c.entry.examples[c.index]!).split(/\s+/).length;
 	const inflected = (c: Candidate) =>
@@ -1046,7 +924,7 @@ export function candidatesFor(entries: readonly LexiconEntry[], unit: UnitId): C
 }
 
 // The source dictionary ranks each part of speech separately.
-export const COMMON_RANK = 500;
+const COMMON_RANK = 500;
 
 const rankOfForm = new WeakMap<readonly LexiconEntry[], Map<string, number>>();
 
@@ -1087,7 +965,7 @@ export function rareWordsIn(entries: readonly LexiconEntry[]): (c: Candidate) =>
 	};
 }
 
-export function beginnerOrder(entries: readonly LexiconEntry[]): (c: Candidate) => number {
+function beginnerOrder(entries: readonly LexiconEntry[]): (c: Candidate) => number {
 	const rare = rareWordsIn(entries);
 	const taught = taughtWords();
 	return (c) => (taught.has(entryLemma(c.entry).toLowerCase()) ? 0 : 1) + rare(c);
@@ -1109,7 +987,6 @@ function taughtWords(): Set<string> {
 	return taught;
 }
 
-/** Small deterministic PRNG (mulberry32) — lessons vary per seed, tests pin a seed. */
 export function rng(seed: number): () => number {
 	let a = seed >>> 0;
 	return () => {
@@ -1137,10 +1014,6 @@ export function matchCase(form: string, like: string): string {
 	return capital ? form.charAt(0).toLocaleUpperCase("sk-SK") + form.slice(1) : form.toLowerCase();
 }
 
-/** Other forms of the same word: the best distractors for a form drill,
- *  because only the ending differs — so a word with two other forms gets a
- *  three-way choice rather than a padded one. Falls back to `pool` (answers
- *  of other items in the unit) only when the word has no other form. */
 export function formOptions(
 	entry: LexiconEntry,
 	answer: string,
@@ -1164,51 +1037,68 @@ export function formOptions(
 	};
 	if (fold(entryLemma(entry)) !== fold(answer)) add(entryLemma(entry));
 	for (const f of shuffle(own, rand)) if (picks.length < 3) add(f);
-	// Another word's form is a give-away (only one option is this word), so
-	// the pool only tops up a word with no other verified form at all.
 	if (picks.length === 0) for (const f of shuffle([...pool], rand)) if (picks.length < 3) add(f);
 	return shuffle([answer, ...picks], rand);
 }
 
-/** A sentence's words for the word bank: punctuation stays on the word. */
 export function sentenceTokens(sentence: string): string[] {
 	return sentence.trim().split(/\s+/).filter(Boolean);
 }
 
-/** Compare a rebuilt sentence with the original — case and end punctuation
- *  do not count, word order and every form do. */
-export function sameSentence(expected: string[], given: string[]): boolean {
-	const norm = (ws: string[]) =>
-		ws
-			.map((w) => w.toLowerCase().replace(/^[„“"'(]+|[,.;:!?„“"')]+$/g, ""))
-			.filter(Boolean)
-			.join(" ");
-	return norm(expected) === norm(given);
+const MOVABLE_ADVERBS = new Set(
+	[
+		"zajtra dnes včera ráno večer teraz potom často vždy niekedy doma tu tam",
+		"завтра сегодня вчера утром вечером днём днем ночью сейчас потом часто всегда иногда дома здесь там",
+	]
+		.join(" ")
+		.split(" "),
+);
+
+export function sameSentence(expected: string[], given: string[], tag = activeCourse()?.tag ?? "sk-SK"): boolean {
+	const bare = (ws: string[]) =>
+		ws.map((w) => normalizeAnswer(w, tag).replace(/^[„“"'(]+|[,.;:!?„“"')]+$/g, "")).filter(Boolean);
+	const e = bare(expected);
+	const g = bare(given);
+	if (e.join(" ") === g.join(" ")) return true;
+	if (!/^(sk|ru)\b/.test(tag) || e.length !== g.length || e.length < 2) return false;
+	const moved = [
+		MOVABLE_ADVERBS.has(e[0]!) ? [...e.slice(1), e[0]!] : null,
+		MOVABLE_ADVERBS.has(e.at(-1)!) ? [e.at(-1)!, ...e.slice(0, -1)] : null,
+	];
+	return moved.some((m) => m !== null && m.join(" ") === g.join(" ") && !CLITICS.has(m[0]!));
 }
 
-/** Grade a listening rep. The learner hears the whole sentence, so typing
- *  the whole sentence is as right as typing only the missing word
- *  (dictation): case and punctuation never count, accents are "accents". */
+const VERDICT_RANK: Record<AnswerVerdict, number> = { wrong: 0, accents: 1, exact: 2 };
+
+const heardWords = (s: string) =>
+	s
+		.split(/[\s\-‐–—]+/u)
+		.map((w) => w.replace(/^[„“"'‘’(¿¡]+|[,.;:!?„“"'‘’)…]+$/gu, ""))
+		.filter(Boolean);
+
 export function gradeListen(
-	item: Pick<LessonItem, "answer" | "sentence">,
+	item: Pick<LessonItem, "answer" | "sentence"> & { before?: string },
 	given: string,
 	tag = "sk-SK",
-): "exact" | "accents" | "wrong" {
-	const words = (s: string) =>
-		s
-			.normalize("NFC")
-			.toLocaleLowerCase(tag)
-			.split(/\s+/)
-			.map((w) => w.replace(/^[„“"'(¿¡]+|[,.;:!?„“"')…]+$/gu, ""))
-			.filter(Boolean);
-	const g = words(given);
-	if (g.length === 0) return "wrong";
-	const target = g.length > 1 ? words(item.sentence) : words(item.answer);
-	const a = target.join(" ");
-	const b = g.join(" ");
-	if (a === b) return "exact";
-	if (foldDiacritics(a) === foldDiacritics(b)) return "accents";
-	return "wrong";
+): AnswerVerdict {
+	const typed = heardWords(given);
+	if (typed.length === 0) return "wrong";
+	if (typed.length === 1) return compareAnswer(item.answer, typed[0]!, tag);
+	const words = heardWords(item.sentence);
+	const answerWords = heardWords(item.answer).length || 1;
+	const key = (w: string) => normalizeAnswer(w, tag);
+	const blank =
+		item.before !== undefined
+			? heardWords(item.before).length
+			: Math.max(0, words.map(key).indexOf(key(heardWords(item.answer)[0] ?? "")));
+	let best: AnswerVerdict = "wrong";
+	for (let from = Math.max(0, blank + answerWords - typed.length); from <= blank; from++) {
+		const run = words.slice(from, from + typed.length);
+		if (run.length !== typed.length) continue;
+		const verdict = compareAnswer(run.join(" "), typed.join(" "), tag);
+		if (VERDICT_RANK[verdict] > VERDICT_RANK[best]) best = verdict;
+	}
+	return best;
 }
 
 export function unheardWord(sentence: string, given: string, tag = "sk-SK"): string | undefined {
@@ -1222,11 +1112,6 @@ export function unheardWord(sentence: string, given: string, tag = "sk-SK"): str
 	return typed === undefined ? undefined : trimEdges(typed);
 }
 
-/** The rhythm of a first lesson on a unit. A new unit meets the form before it
- *  is asked for it: two reps that only ask what the sentence means (spoken,
- *  form marked), then recognition, then production, with a word bank and a
- *  listening rep to vary the work. The patterns here are 12 reps long, the
- *  app's own choice: a lesson that fits one short sitting. */
 const LESSON_PATTERN: ItemKind[] = [
 	"meaning",
 	"meaning",
@@ -1242,11 +1127,7 @@ const LESSON_PATTERN: ItemKind[] = [
 	"type",
 ];
 
-/** The first lesson of a grammar unit, forms first: the case work comes
- *  before the two vocabulary reps, same multiset as LESSON_PATTERN. A
- *  lesson that follows the case sketch should test the case. Vocabulary
- *  units stay on LESSON_PATTERN, where the meaning reps carry their work. */
-export const GRAMMAR_FIRST_PATTERN: ItemKind[] = [
+const GRAMMAR_FIRST_PATTERN: ItemKind[] = [
 	"choose",
 	"type",
 	"meaning",
@@ -1261,9 +1142,6 @@ export const GRAMMAR_FIRST_PATTERN: ItemKind[] = [
 	"type",
 ];
 
-/** Once a unit is known: production almost throughout. Picking a form from
- *  four trains recognizing it; typing it trains producing it, and producing
- *  endings is the gap (reading is ahead of production). */
 const PRACTICED_PATTERN: ItemKind[] = [
 	"type",
 	"type",
@@ -1279,11 +1157,6 @@ const PRACTICED_PATTERN: ItemKind[] = [
 	"type",
 ];
 
-/** Once a unit is complete (unitDone): production only. No choose rep
- *  (recognition is done teaching), more of the lesson from the units it
- *  is confused with (see MIX_SLOTS), and the player hides the translation
- *  until the answer — desirable difficulties (docs/research/
- *  desirable-difficulties.md), difficulty that rises with mastery. */
 const STRONG_PATTERN: ItemKind[] = [
 	"type",
 	"type",
@@ -1298,7 +1171,6 @@ const STRONG_PATTERN: ItemKind[] = [
 	"type",
 	"type",
 ];
-/** Word-order units: rebuild the sentence, with a listening rep to vary it. */
 const BUILD_PATTERN: ItemKind[] = [
 	"build",
 	"build",
@@ -1314,17 +1186,10 @@ const BUILD_PATTERN: ItemKind[] = [
 	"build",
 ];
 
-/** How many words a new vocabulary lesson teaches: each is met before rep
- *  1 and asked twice in the 12 reps. The app's own choice. */
 export const NEW_WORDS_PER_LESSON = 6;
 
-/** Slots (by position) that take an item from another unit: 2 in a new unit,
- *  4 in a practiced one, 6 in a complete one. The counts are the app's own
- *  policy; the mix rises with mastery by design, not from a measured optimum. */
 const MIX_SLOTS: Record<UnitStage, number[]> = { new: [5, 9], practiced: [2, 5, 8, 11], strong: [1, 3, 5, 7, 9, 11] };
 
-/** Units that are easy to confuse with each one: the mix comes from these
- *  first, so the learner has to read the trigger to choose the case. */
 export const CONTRAST: Partial<Record<UnitId, UnitId[]>> = {
 	present: ["past", "present-em", "present-ujem"],
 	"acc-fem": ["loc", "gen"],
@@ -1349,15 +1214,15 @@ export const CONTRAST: Partial<Record<UnitId, UnitId[]>> = {
 
 export type UnitStage = "new" | "practiced" | "strong";
 
-/** Practiced when a unit has two lessons at 60% or better (the app's own
- *  policy, like the other stage thresholds); strong once it is complete (unitDone). Each stage asks for more: see LESSON_PATTERN,
- *  PRACTICED_PATTERN, STRONG_PATTERN and MIX_SLOTS. */
+export function isUnitStage(value: unknown): value is UnitStage {
+	return value === "new" || value === "practiced" || value === "strong";
+}
+
 export function unitStage(lessons: number, accuracy: number | null): UnitStage {
 	if (unitDone(lessons, accuracy)) return "strong";
 	return lessons >= 2 && (accuracy ?? 0) >= 0.6 ? "practiced" : "new";
 }
 
-/** The preposition before the blank, if it is one that picks a case. */
 export function triggerOf(sentence: string, at: number, unit?: UnitId): string | undefined {
 	const w = wordBefore(sentence, at);
 	const own = unit ? unitInfo(unit)?.match : undefined;
@@ -1561,35 +1426,78 @@ export function translationNamesGloss(en: string, translation: string): boolean 
 	return senses.length === 0 || senses.some((s) => namesSense(s, translation));
 }
 
-/** For a vocabulary rep: three other words of the unit (meaning distractors),
- *  so the choice is about the word, not its ending. `pool` holds the unit's
- *  dictionary forms; the word's own forms never appear. */
-function wordOptions(answer: string, lemma: string, pool: readonly string[], rand: () => number): string[] {
+function wordOptions(
+	answer: string,
+	lemma: string,
+	pool: readonly string[],
+	rand: () => number,
+	meaning?: { own: string; glosses: ReadonlyMap<string, readonly string[]> },
+): string[] {
 	const seen = new Set([fold(answer), fold(lemma)]);
+	const ownSenses = glossSenses(meaning?.own);
+	const sharesMeaning = (f: string) =>
+		(meaning?.glosses.get(fold(f)) ?? []).some((en) => [...glossSenses(en)].some((s) => ownSenses.has(s)));
 	const picks: string[] = [];
 	for (const f of shuffle([...pool], rand)) {
 		if (picks.length >= 3) break;
 		const k = fold(f);
-		if (!f || seen.has(k)) continue;
+		if (!f || seen.has(k) || sharesMeaning(f)) continue;
 		seen.add(k);
 		picks.push(matchCase(f, answer));
 	}
 	return shuffle([answer, ...picks], rand);
 }
 
-/** Three meanings for a meaning rep: the sentence's own translation and
- *  two others of similar length from the unit, so length gives nothing
- *  away. (The Listen task's version, with a wider pool: core/listen.ts.) */
-function meaningChoices(translation: string, pool: readonly string[], rand: () => number): string[] {
+export function glossSenses(en: string | undefined): Set<string> {
+	return new Set(
+		(en ?? "")
+			.toLowerCase()
+			.replace(/\([^)]*\)/g, "")
+			.split(/[;,/]/)
+			.map((s) => s.replace(/^(to|a|an|the)\s+/, "").trim())
+			.filter(Boolean),
+	);
+}
+
+export function glossesOf(top: readonly Candidate[]): Map<string, string[]> {
+	const out = new Map<string, string[]>();
+	for (const c of top) {
+		const k = fold(entryLemma(c.entry));
+		const list = out.get(k) ?? [];
+		if (!list.includes(c.entry.en)) list.push(c.entry.en);
+		out.set(k, list);
+	}
+	return out;
+}
+
+function meaningChoices(
+	translation: string,
+	pool: readonly string[],
+	rand: () => number,
+	sameAs: readonly string[] = [],
+): string[] {
 	const own = translation.trim();
-	const others = [...new Set(pool.map((p) => p.trim()).filter((p) => p && p.toLowerCase() !== own.toLowerCase()))];
+	const taken = new Set([meaningKey(own), ...sameAs.map(meaningKey)]);
+	const others: string[] = [];
+	for (const p of pool.map((p) => p.trim())) {
+		const k = meaningKey(p);
+		if (!p || taken.has(k)) continue;
+		taken.add(k);
+		others.push(p);
+	}
 	const near = shuffle(others, rand)
 		.sort((a, b) => Math.abs(a.length - own.length) - Math.abs(b.length - own.length))
 		.slice(0, 6);
 	return shuffle([own, ...shuffle(near, rand).slice(0, 2)], rand);
 }
 
-export function buildItem(c: Candidate, kind: ItemKind, pool: readonly string[], rand: () => number): LessonItem {
+export function buildItem(
+	c: Candidate,
+	kind: ItemKind,
+	pool: readonly string[],
+	rand: () => number,
+	glosses: ReadonlyMap<string, readonly string[]> = new Map(),
+): LessonItem {
 	const ex = c.entry.examples[c.index]!;
 	const { answer, at } = ex.cloze!;
 	const info = unitInfo(c.unit);
@@ -1620,23 +1528,28 @@ export function buildItem(c: Candidate, kind: ItemKind, pool: readonly string[],
 	}
 	const person = vocabulary ? undefined : unstatedPerson(exampleText(ex), form);
 	if (person) item.person = person;
-	const alts = [
-		...knownVariants(answer),
-		...(info.match ? sameCellForms(c.entry, answer, activeCourse()?.tag ?? "sk-SK") : []),
-	];
+	const tag = activeCourse()?.tag ?? "sk-SK";
+	const alts = [...knownVariants(answer, tag), ...(info.match ? sameCellForms(c.entry, answer, tag) : [])];
 	if (alts.length > 0) item.alternatives = alts;
 	const trigger = vocabulary ? undefined : triggerOf(exampleText(ex), at, c.unit);
 	if (trigger) item.trigger = trigger;
 	const options = () =>
 		info.kind === "words"
-			? wordOptions(answer, entryLemma(c.entry), pool, rand)
+			? wordOptions(answer, entryLemma(c.entry), pool, rand, { own: c.entry.en, glosses })
 			: formOptions(c.entry, answer, pool, rand);
 	if (kind === "choose") item.options = options();
 	if (kind === "build") {
 		const tokens = sentenceTokens(exampleText(ex));
 		item.tokens = tokens;
+		const bare = (w: string) => normalizeAnswer(w, tag).replace(/[,.;:!?]+$/u, "");
+		const inSentence = new Set(tokens.map(bare));
 		const extra = options()
-			.filter((o) => fold(o) !== fold(answer))
+			.filter(
+				(o) =>
+					fold(o) !== fold(answer) &&
+					!inSentence.has(bare(o)) &&
+					compareAnswer(answer, o, tag, item.alternatives ?? []) !== "exact",
+			)
 			.slice(0, 2);
 		item.bank = shuffle([...tokens, ...extra], rand);
 	}
@@ -1648,32 +1561,17 @@ export type LessonFocus = "mixups" | "personal";
 export interface LessonPlan {
 	unit: UnitId;
 	items: LessonItem[];
-	/** How far the learner is with the unit; the player hides the
-	 *  translation before the answer from "practiced" on. */
 	stage?: UnitStage;
-	/** The languages the hints show a bridge in (from the learner's profile;
-	 *  src/core/unit-bridges.ts). Absent on a plan built without a profile. */
 	bridges?: Array<"et" | "fi" | "ru" | "de">;
 	patterns?: VerbPattern[];
-	/** A new word lesson: the words it teaches that the learner has not met
-	 *  yet (slugs), the ones its intro cards show. */
 	unmet?: string[];
 	introductions?: Record<string, WordCardExample>;
-	/** If set, the lesson specifically drills candidates of this gender column. */
 	gender?: AtlasGender;
-	/** A Mix-ups lesson (src/core/mixups.ts) or the personal lesson
-	 *  (src/core/personal.ts): built from targets, not a unit, so finishing it
-	 *  moves no unit on the path. */
 	focus?: LessonFocus;
 }
 
-/**
- * Build one lesson. `recent` holds item ids from the last lessons: they are
- * skipped while fresher sentences remain. One sentence per word, so a
- * lesson never drills the same lemma twice — except in a unit over a
- * handful of words (byť, the core verbs, a word cluster), where the same
- * word may come back in another sentence.
- */
+const WARMUP_PATTERN: ItemKind[] = ["meaning", "choose", "type", "type", "type", "type"];
+
 export function buildLesson(
 	entries: readonly LexiconEntry[],
 	unit: UnitId,
@@ -1686,32 +1584,47 @@ export function buildLesson(
 		pattern?: readonly ItemKind[];
 		gender?: AtlasGender;
 		weakGender?: AtlasGender;
+		warmup?: boolean;
 	},
 ): LessonPlan {
 	const rand = rng(opts.seed);
 	const info = unitInfo(unit);
 	const stage = opts.stage ?? "new";
-	const length = opts.length ?? LESSON_PATTERN.length;
+	const length = opts.warmup ? WARMUP_PATTERN.length : (opts.length ?? LESSON_PATTERN.length);
 	const base =
 		opts.pattern ??
-		(info.pattern === "build"
-			? BUILD_PATTERN
-			: stage === "strong"
-				? STRONG_PATTERN
-				: stage === "practiced"
-					? PRACTICED_PATTERN
-					: info.kind === "words"
-						? LESSON_PATTERN
-						: GRAMMAR_FIRST_PATTERN);
+		(opts.warmup
+			? WARMUP_PATTERN
+			: info.pattern === "build"
+				? BUILD_PATTERN
+				: stage === "strong"
+					? STRONG_PATTERN
+					: stage === "practiced"
+						? PRACTICED_PATTERN
+						: info.kind === "words"
+							? LESSON_PATTERN
+							: GRAMMAR_FIRST_PATTERN);
 	const pattern = base.slice(0, length);
 	const cost = beginnerOrder(entries);
-	const sourceFor = (u: UnitId, filterGender?: AtlasGender, weakGender?: AtlasGender) => {
+	const sourceFor = (u: UnitId, filterGender?: AtlasGender, weakGender?: AtlasGender, preferTriggers = false) => {
 		const raw = candidatesFor(entries, u);
 		const filtered = filterGender ? raw.filter((c) => genderColumn(c.entry.gender) === filterGender) : raw;
 		const poolCandidates = filtered.length >= 4 ? filtered : raw;
 		const top = poolCandidates.slice(0, unitInfo(u).kind === "words" ? 400 : 160);
 		const fresh = top.filter((c) => !opts.recent?.has(`${c.entry.slug}#${c.index}`));
 		const baseList = fresh.length >= length ? fresh : top;
+		if (preferTriggers) {
+			const withTrigger = baseList.filter((candidate) => {
+				const ex = candidate.entry.examples[candidate.index]!;
+				return Boolean(ex.cloze && triggerOf(exampleText(ex), ex.cloze.at, u));
+			});
+			const withoutTrigger = baseList.filter((candidate) => !withTrigger.includes(candidate));
+			if (withTrigger.length > 0) {
+				const sortedTriggers = shuffle(withTrigger, rand).sort((a, b) => cost(a) - cost(b));
+				const sortedRest = shuffle(withoutTrigger, rand).sort((a, b) => cost(a) - cost(b));
+				return { top, list: [...sortedTriggers, ...sortedRest] };
+			}
+		}
 		if (weakGender && !filterGender) {
 			const weakItems = baseList.filter((c) => genderColumn(c.entry.gender) === weakGender);
 			const otherItems = baseList.filter((c) => genderColumn(c.entry.gender) !== weakGender);
@@ -1732,12 +1645,9 @@ export function buildLesson(
 		const shuffled = shuffle(baseList, rand);
 		return { top, list: shuffled.sort((a, b) => cost(a) - cost(b)) };
 	};
-	const main = sourceFor(unit, opts.gender, opts.weakGender);
+	const main = sourceFor(unit, opts.gender, opts.weakGender, Boolean(opts.warmup));
 	let unmet: string[] | undefined;
 	if (info.kind === "words" && info.repeat && stage === "new") {
-		// A first lesson teaches a few words twice rather than every word
-		// once; the words met least recently go first, so the next lesson
-		// brings the rest.
 		const seen = new Map<string, number>();
 		for (const id of opts.recent ?? []) {
 			const slug = id.split("#")[0]!;
@@ -1758,8 +1668,6 @@ export function buildLesson(
 		.filter((u) => u !== unit)
 		.map((u) => sourceFor(u))
 		.filter((m) => m.list.length > 0);
-	// Distractors: other answers of the unit (forms), or for a vocabulary
-	// unit the other words themselves, in their dictionary form.
 	const poolOf = (top: Candidate[], u: UnitId) =>
 		unitInfo(u).kind === "words"
 			? [...new Set(top.map((c) => entryLemma(c.entry)))]
@@ -1772,21 +1680,17 @@ export function buildLesson(
 	const spreads = info.kind === "words" && info.repeat === true;
 	const asked = new Map<string, number>();
 	pattern.forEach((kind, slot) => {
-		// A word bank needs a short sentence; listening needs one worth hearing.
 		const fits = (c: Candidate) => {
 			const ex = c.entry.examples[c.index]!;
 			const n = exampleText(ex).split(/\s+/).length;
 			if (kind === "build") return n >= 3 && n <= 7;
 			if (kind === "meaning") return n >= 3;
-			// A vocabulary choice is between words, so the blank is the dictionary form.
 			if (kind === "choose" && info.kind === "words") return fold(ex.cloze!.answer) === fold(entryLemma(c.entry));
 			return true;
 		};
 		const take = (list: Candidate[]) => {
 			const open = list.filter((c) => !used.has(keyOf(c)));
 			if (!spreads) return open.find(fits) ?? open[0];
-			// A word with many sentences would otherwise take most of the
-			// lesson: the least-asked word goes next.
 			const fewest = Math.min(...open.map((c) => asked.get(c.entry.slug) ?? 0));
 			const least = open.filter((c) => (asked.get(c.entry.slug) ?? 0) === fewest);
 			return least.find(fits) ?? open.find(fits) ?? least[0];
@@ -1797,15 +1701,20 @@ export function buildLesson(
 		if (!pick) return;
 		used.add(keyOf(pick));
 		asked.set(pick.entry.slug, (asked.get(pick.entry.slug) ?? 0) + 1);
-		const item = buildItem(pick, kind, fromMix ? poolOf(mix!.top, pick.unit) : pool, rand);
-		if (kind === "meaning")
+		const top = fromMix ? mix!.top : main.top;
+		const item = buildItem(pick, kind, fromMix ? poolOf(mix!.top, pick.unit) : pool, rand, glossesOf(top));
+		if (kind === "meaning") {
+			const own = sentenceKey(item.sentence);
+			const sameSentenceAs = (c: Candidate) => sentenceKey(exampleText(c.entry.examples[c.index]!)) === own;
 			item.options = meaningChoices(
 				item.translation,
-				(fromMix ? mix!.top : main.top)
-					.filter((c) => c.entry.slug !== pick.entry.slug)
+				top
+					.filter((c) => c.entry.slug !== pick.entry.slug && !sameSentenceAs(c))
 					.map((c) => c.entry.examples[c.index]!.en),
 				rand,
+				top.filter(sameSentenceAs).map((c) => c.entry.examples[c.index]!.en),
 			);
+		}
 		if (fromMix) item.mixed = true;
 		items.push(item);
 	});
@@ -1853,13 +1762,6 @@ function introSentences(
 	return out;
 }
 
-/** A Dvojičky lesson: twelve choose reps, each a verified sentence that
- *  uses exactly one twin of the chapter's pairs. The form stands in the
- *  sentence (item.form, marked by the player); the choice is between the
- *  two lemmas — recognizing which twin the sentence really uses. Deck
- *  order is deterministic per seed; `recent` ids go to the back while
- *  fresher sentences remain; a short deck cycles (repeat: true). */
-/** Where a task rep sits in a Dvojičky lesson (0-based), when tasks are given. */
 export const PAIRS_TASK_SLOTS = [3, 7, 11];
 
 export function buildPairsLesson(
@@ -1869,9 +1771,7 @@ export function buildPairsLesson(
 		seed: number;
 		length?: number;
 		recent?: ReadonlySet<string>;
-		/** Form-reading tasks, placed at PAIRS_TASK_SLOTS in the order given. */
 		tasks?: readonly LessonItem[];
-		/** The cue and explanation a pair's reps carry (aspect pairs only). */
 		pairInfo?: (pair: PairDef) => { cue?: string; explain?: LessonExplain } | undefined;
 	},
 ): LessonPlan {
@@ -1906,8 +1806,6 @@ function pairItem(
 	info?: { cue?: string; explain?: LessonExplain },
 ): LessonItem {
 	const ex = s.entry.examples[s.index]!;
-	// The twins' own meanings, first sense, imperfective/perfective marker
-	// kept — for a pair it is often the only difference the chip can show.
 	const gloss = (lemma: string) => {
 		const members = pairMembers(entries, pair);
 		const e = members?.[pair.a === lemma ? 0 : 1];
@@ -1938,9 +1836,6 @@ function pairItem(
 	};
 }
 
-/** The "Same pattern" examples a Why? panel shows for a rep: other sentences of
- *  its unit, never a form-reading task (a grid or a cue rep, whose sentence is
- *  empty or a bare span), and none at all for a task rep itself (N2). */
 export function patternExamples(
 	items: readonly LessonItem[],
 	current: LessonItem | undefined,
@@ -1952,7 +1847,6 @@ export function patternExamples(
 		.slice(0, limit);
 }
 
-/** Blitz: choose-only reps across the given units, as many as a minute holds. */
 export function buildBlitz(
 	entries: readonly LexiconEntry[],
 	units: readonly UnitId[],
@@ -1965,6 +1859,7 @@ export function buildBlitz(
 		return {
 			u,
 			top,
+			glosses: glossesOf(top),
 			pool:
 				unitInfo(u).kind === "words"
 					? [...new Set(top.map((c) => entryLemma(c.entry)))]
@@ -1980,7 +1875,7 @@ export function buildBlitz(
 		const id = `${c.entry.slug}#${c.index}`;
 		if (used.has(id)) continue;
 		used.add(id);
-		items.push(buildItem(c, "choose", group.pool, rand));
+		items.push(buildItem(c, "choose", group.pool, rand, group.glosses));
 	}
 	return {
 		unit: units[0] ?? (allUnits().find((u) => !u.kind || u.kind === "grammar")?.id as UnitId),
@@ -1989,17 +1884,10 @@ export function buildBlitz(
 	};
 }
 
-// ─── Scoring, streaks, levels ──────────────────────────────────────────────
-
 export type RepVerdict = "exact" | "accents" | "wrong";
 
 const XP_FOR: Record<ItemKind, number> = { meaning: 4, choose: 5, type: 10, build: 10, listen: 12 };
 
-/** XP for one rep: a typed answer earns more than a picked one; accents-only
- *  earns half, and so does an assisted answer (right on the second try
- *  after the cue, or with the meaning shown early — a priced hint, see
- *  docs/research/desirable-difficulties.md); a combo of 3+ adds 2 per
- *  step, capped. */
 export function repXp(kind: ItemKind, verdict: RepVerdict, combo: number, assisted = false): number {
 	if (verdict === "wrong") return 0;
 	const base = verdict === "accents" || assisted ? Math.ceil(XP_FOR[kind] / 2) : XP_FOR[kind];
@@ -2017,9 +1905,6 @@ export interface LessonScore {
 	perfect: boolean;
 }
 
-/** A finished lesson's score from its reps alone. The server records the
- *  same numbers (src/server/lesson.ts), so the end screen can show them the
- *  moment the last answer is given instead of waiting for the save. */
 export function lessonScore(
 	reps: readonly { kind: ItemKind; verdict: RepVerdict; assisted?: boolean }[],
 	mode: "lesson" | "blitz",
@@ -2041,26 +1926,17 @@ export function lessonScore(
 	return { xp, correct, total, perfect };
 }
 
-/** When a unit counts as complete: LESSONS_TO_COMPLETE finished lessons with
- *  at least COMPLETE_ACCURACY of the reps right, or twice that many lessons
- *  whatever the accuracy (so a unit can never trap the learner). The path
- *  ring fills toward this, and "Continue" is the first unit not yet done.
- *  The 3 lessons, 80% and the 6-lesson escape are the app's own policy, not
- *  figures from a study. */
 export const LESSONS_TO_COMPLETE = 3;
 const COMPLETE_ACCURACY = 0.8;
 export function unitDone(lessons: number, accuracy: number | null): boolean {
 	if (lessons >= LESSONS_TO_COMPLETE * 2) return true;
 	return lessons >= LESSONS_TO_COMPLETE && (accuracy ?? 0) >= COMPLETE_ACCURACY;
 }
-/** 0..1 toward completion: lessons out of LESSONS_TO_COMPLETE; a unit at the
- *  count but under the accuracy bar holds just short of full. */
 export function unitProgress(lessons: number, accuracy: number | null): number {
 	if (unitDone(lessons, accuracy)) return 1;
 	return Math.min(lessons / LESSONS_TO_COMPLETE, 0.9);
 }
 
-/** Lessons finished → the unit's level (0–5), the ring on the skill path. */
 const LEVEL_STEPS = [1, 3, 6, 10, 15];
 export function unitLevel(lessons: number): number {
 	return LEVEL_STEPS.filter((s) => lessons >= s).length;
@@ -2073,14 +1949,6 @@ function addDays(key: string, n: number): string {
 
 export const DAYS_IN_WEEK = 7;
 
-/**
- * The streak: consecutive active days ending today (or yesterday, or the day
- * before when yesterday was a forgiven rest day, while today is still open).
- * `days` counts active days only, so a forgiven rest day adds none. A missed day is forgiven as a rest day when the
- * seven days ending on it hold no more misses than `restAllowance` — the
- * days the plan does not ask for (7 − daysPerWeek). A streak should reward
- * the habit, not punish a planned off day.
- */
 export function streakOf(
 	activeDays: ReadonlySet<string>,
 	today: string,
@@ -2099,7 +1967,6 @@ export function streakOf(
 		}
 		let misses = 0;
 		for (let k = 0; k < DAYS_IN_WEEK; k++) if (!activeDays.has(addDays(cursor, -k))) misses++;
-		// Yesterday may itself be the forgiven rest day: the streak from the day before it still stands this morning.
 		if ((days > 0 || cursor === yesterday) && misses <= restAllowance) {
 			restUsed = true;
 			cursor = addDays(cursor, -1);
@@ -2110,7 +1977,6 @@ export function streakOf(
 	return { days, restUsed: days > 0 && restUsed, activeToday };
 }
 
-/** Learner level from total XP: each level costs 50 XP more than the last. */
 export function xpLevel(xp: number): { level: number; into: number; span: number } {
 	let level = 1;
 	let need = 100;

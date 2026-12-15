@@ -32,7 +32,7 @@ const REFERENCES: Partial<Record<string, ReferenceSource>> = {
 	},
 };
 
-export interface LanguageReference {
+interface LanguageReference {
 	units: ReferenceUnit[];
 	aspectPairs: Array<AspectPair & { chapter: string }>;
 }

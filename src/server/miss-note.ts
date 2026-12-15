@@ -1,6 +1,5 @@
 import { activeProfile } from "../../config.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
 import {
 	enoughEvidence,
 	judgeMissNoteBrief,
@@ -19,7 +18,7 @@ import { mixupKey } from "../core/mixups.ts";
 import type { LexiconEntry } from "../core/review.ts";
 import { missNoteStore } from "../store/miss-notes.ts";
 import { activeLanguage } from "./active-language.ts";
-import { storyEngine } from "./reading.ts";
+import { loadStoryEngine } from "./story-engine.ts";
 
 interface MissNoteOptions {
 	engine?: PiEngine;
@@ -49,6 +48,7 @@ export function ensureMissNote(a: LexiconEntry, b: LexiconEntry, opts: MissNoteO
 
 async function ask(engine: PiEngine, systemPrompt: string, prompt: string): Promise<{ text: string; cost: number }> {
 	let cost = 0;
+	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
 	const { text } = await runSubagent([], {
 		role: "researcher",
 		engine,
@@ -61,7 +61,9 @@ async function ask(engine: PiEngine, systemPrompt: string, prompt: string): Prom
 }
 
 async function writeMissNote(a: LexiconEntry, b: LexiconEntry, opts: MissNoteOptions): Promise<MissNote | null> {
-	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "faux:miss-note" } : storyEngine();
+	const resolved = opts.engine
+		? { engine: opts.engine, model: opts.model ?? "faux:miss-note" }
+		: await loadStoryEngine();
 	if (!resolved) return null;
 	const { english, tag } = activeLanguage();
 	const evidence = missNoteEvidence(a, b, tag);

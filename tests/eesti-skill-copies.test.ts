@@ -1,10 +1,3 @@
-/**
- * The eesti-language skill lives in .claude/skills, where Claude Code loads
- * it, and is mirrored to .agents/skills for agents that read that folder. The
- * two copies must hold the same files, and the skill must not be left in the
- * top-level skills/ folder.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -40,9 +33,10 @@ describe("the eesti-language skill location", () => {
 		const files = [...tree(CLAUDE).keys()];
 		assert.ok(files.includes("SKILL.md"));
 		assert.ok(files.includes(path.join("references", "grammar-core.md")));
-		assert.ok(files.includes(path.join("references", "aspect-and-object.md")));
+		assert.ok(files.includes(path.join("references", "nouns.md")));
 		assert.ok(files.includes(path.join("references", "gradation.md")));
 		assert.ok(files.includes(path.join("references", "verb-forms.md")));
+		assert.ok(files.includes(path.join("references", "phonology-and-orthography.md")));
 	});
 
 	it("is not left in the top-level skills/ folder", () => {

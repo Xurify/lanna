@@ -1,13 +1,3 @@
-/**
- * The corpus export (2026-10-27) — `npm run corpus:export`
- * (scripts/corpus-export.ts) and, one day, a Settings button. Reads every
- * store of the active profile plus the shared audio library and writes
- * one normalized, app-independent file per kind of content into
- * <data>/export/<stamp>/, with a README naming every field. The raw
- * folders are never touched: the export is a view for whatever Xurify
- * builds next, not the record.
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { activeProfile, PATHS } from "../../config.ts";
@@ -35,8 +25,6 @@ import type { StoryRecord } from "../core/reading.ts";
 import { sessionCost, turnCost } from "./pricing.ts";
 import { migrateAudioOnce } from "./tts.ts";
 
-/** At boot (the Today page's first render): move the old audio cache into
- *  the library and put the READMEs in place. Idempotent and cheap. */
 export function prepareCorpus(): void {
 	migrateAudioOnce();
 	ensureReadmes();
@@ -44,9 +32,7 @@ export function prepareCorpus(): void {
 
 interface ExportedMessage {
 	role: "user" | "assistant";
-	/** Learner-facing text only: no thinking, no tool plumbing. */
 	text: string;
-	/** `say:` phrases in this message, in order. */
 	spoken: string[];
 	at?: string;
 }
@@ -54,9 +40,7 @@ interface ExportedMessage {
 interface ExportedDialogue {
 	id: string;
 	title: string;
-	/** "learn" (course) or "practice" (Talk, Story, Why?, Practice). */
 	kind: "learn" | "practice" | "chat";
-	/** Why?, Talk, Story or Practice, read off the first message; null for a course. */
 	practiceMode: "why" | "talk" | "story" | "practice" | null;
 	deleted: boolean;
 	createdAt: string;
@@ -79,7 +63,6 @@ interface ExportedExplanation {
 	lemma: string;
 	learnerWrote: string;
 	question: string;
-	/** The tutor's first reply — the explanation itself. */
 	explanation: string;
 	chatId: string;
 	askedAt: string;
@@ -96,7 +79,6 @@ interface ExportedSentence {
 	trigger?: string;
 	timesSeen: number;
 	timesRight: number;
-	/** Every answer the learner gave for it, oldest first. */
 	answers: Array<{ at: string; kind: string; given: string; verdict: string; assisted: boolean }>;
 }
 
@@ -130,9 +112,9 @@ interface CorpusSummary {
 		cacheWriteTokens: number;
 		costUsd: number;
 		unpricedTurns: number;
-		/** Story generations (the Read task), USD. */ storiesUsd: number;
-		/** Spoken scenes (the Speak task), USD. */ speakUsd: number;
-		/** Videos prepared for the Watch task (translation + questions), USD. */ videosUsd: number;
+		storiesUsd: number;
+		speakUsd: number;
+		videosUsd: number;
 		writingUsd: number;
 	};
 }
@@ -223,9 +205,7 @@ function readTrash(): ChatRecord[] {
 	for (const f of files) {
 		try {
 			out.push(JSON.parse(fs.readFileSync(path.join(dir, f), "utf-8")) as ChatRecord);
-		} catch {
-			// a torn file is skipped
-		}
+		} catch {}
 	}
 	return out;
 }
@@ -296,7 +276,6 @@ interface ExportResult {
 	summary: CorpusSummary;
 }
 
-/** Write the export; `stamp` defaults to the current minute (local time). */
 export function exportCorpus(opts: { stamp?: string; now?: Date } = {}): ExportResult {
 	const now = opts.now ?? new Date();
 	const stamp =
@@ -345,9 +324,7 @@ export function exportCorpus(opts: { stamp?: string; now?: Date } = {}): ExportR
 	for (const s of stories) {
 		try {
 			storiesUsd += turnCost(s.usage as never) ?? 0;
-		} catch {
-			// unpriced model: not counted
-		}
+		} catch {}
 	}
 	const scenes = speakStore
 		.list()
@@ -365,17 +342,13 @@ export function exportCorpus(opts: { stamp?: string; now?: Date } = {}): ExportR
 	for (const v of [...videos, ...sections, ...preps]) {
 		try {
 			videosUsd += turnCost(v.usage as never) ?? 0;
-		} catch {
-			// unpriced model: not counted
-		}
+		} catch {}
 	}
 	let speakUsd = 0;
 	for (const s of scenes) {
 		try {
 			speakUsd += turnCost(s.usage as never) ?? 0;
-		} catch {
-			// unpriced model: not counted
-		}
+		} catch {}
 	}
 
 	const usage = {

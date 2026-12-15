@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * My mistakes (/mistakes, Lanna 2026-11-01): what the lesson log says
- * about where you go wrong and whether it is getting better, when it was
- * last read, and an optional personal guide written from it. The analysis
- * is local and free; only the guide uses a model, and only when asked.
- */
-
 import { useState } from "react";
 import Link from "next/link";
 import { TodayLink } from "@/components/today-link";
@@ -215,8 +208,6 @@ const STEP_HREF = (p: GuideData["plan"][number]): string | null =>
 				? "/review"
 				: null;
 
-/** The guide as the model wrote it: the patterns behind the misses, what may
- *  trip you next (said as guesses), and a plan whose steps open the app. */
 function GuideBody({ data }: { data: GuideData }) {
 	const lang = useActiveLanguage();
 	return (
@@ -283,7 +274,6 @@ function GuideBody({ data }: { data: GuideData }) {
 	);
 }
 
-/** A reply that could not be read as the three parts is shown as it came. */
 function GuideText({ text }: { text: string }) {
 	return <p className="whitespace-pre-line text-sm text-foreground">{text}</p>;
 }
@@ -296,8 +286,6 @@ const GUIDE_ADDS = [
 	"Builds a personal lesson on the words, pairs and units it picked, from the app's checked sentences",
 ];
 
-/** How far the evidence is from enough for a guide: a pattern read from a
- *  handful of answers would be a guess dressed as a finding. */
 function Readiness({ enough }: { enough: ReturnType<typeof guideReadiness> }) {
 	const bars = [
 		{ label: "First tries", have: enough.reps, need: enough.needReps },
@@ -415,8 +403,6 @@ function GuideCard({
 	);
 }
 
-/** What to do about it, worked out from the figures (not from the guide's
- *  text, so it is there without a model): each step is a button. */
 function NextSteps({ a }: { a: MistakeAnalysis }) {
 	const [added, setAdded] = useState<"adding" | "added" | "failed" | null>(null);
 	const pairs = a.mixups.length;
@@ -633,8 +619,6 @@ function ChatSection({ chat }: { chat: ChatAnalysis }) {
 	);
 }
 
-/** A unit's likely range on a 0 to 100 track, the dot at what you got, and a
- *  tick at the bar under which a unit counts as weak. */
 function RangeBand({ u }: { u: UnitTrend }) {
 	const lo = (u.low ?? u.accuracy) * 100;
 	const hi = (u.high ?? u.accuracy) * 100;

@@ -1,27 +1,11 @@
-/**
- * The vocabulary-size check (2026-10-28): a yes/no test in
- * the X_Lex / Eurocentres Vocabulary Size Test tradition (Meara & Milton
- * 2003; Milton 2009). Forty real lemmas sampled across five frequency
- * bands of the dictionary plus eight pseudowords that look Slovak; the
- * learner ticks the words they know. The share ticked in each band,
- * corrected for over-claiming by the pseudowords ticked, times the band's
- * width, sums to a receptive vocabulary in lemmas.
- *
- * Why: the placement drill measures grammar only, and the words
- * calculator (src/core/milestones.ts) used to infer a vocabulary from the
- * grammar level — 2,400 words credited for passing two A1 tiers. Two
- * minutes of ticking measures it instead. Pure and browser-safe.
- */
+// The yes/no vocabulary-size test follows the X_Lex and Eurocentres tradition (Meara & Milton 2003; Milton 2009).
 
 interface VocabBand {
 	id: string;
-	/** Rank range in the dictionary's frequency order, half-open. */
 	from: number;
 	to: number;
 }
 
-/** Five bands of the 5,000 most frequent lemmas; the top is denser
- *  because the first thousand carry most of any text. */
 export const VOCAB_BANDS: readonly VocabBand[] = [
 	{ id: "b500", from: 0, to: 500 },
 	{ id: "b1000", from: 500, to: 1000 },
@@ -36,7 +20,6 @@ export const PSEUDO_WORDS = 8;
 export interface VocabItem {
 	id: string;
 	word: string;
-	/** The band's id; null for a pseudoword (never shown to the learner). */
 	band: string | null;
 }
 
@@ -48,24 +31,18 @@ export interface VocabAnswer {
 export interface VocabBandScore extends VocabBand {
 	n: number;
 	hits: number;
-	/** The share known after the correction for guessing. */
 	share: number;
 }
 
 export interface VocabEstimate {
-	/** Receptive vocabulary in lemmas, rounded to fifty. */
 	size: number;
 	bands: VocabBandScore[];
 	pseudo: number;
 	falseAlarms: number;
 	falseAlarmRate: number;
-	/** Fewer than half the pseudowords ticked: the figure can be trusted. */
 	reliable: boolean;
 }
 
-/** Score the ticks. The correction is the classic one: a learner who
- *  ticks f of the pseudowords is assumed to tick f of the real words they
- *  do not know, so a band's true share is (h − f) / (1 − f). */
 export function scoreVocab(items: readonly VocabItem[], answers: readonly VocabAnswer[]): VocabEstimate {
 	const yes = new Set(answers.filter((a) => a.yes).map((a) => a.id));
 	const pseudo = items.filter((i) => i.band === null);
@@ -91,10 +68,6 @@ export function scoreVocab(items: readonly VocabItem[], answers: readonly VocabA
 
 const VOWELS = "aáäeéiíoóuúyý";
 
-/** Slovak-looking words that are not Slovak: the front of one real word
- *  spliced onto the back of another, kept only when the result is not in
- *  the dictionary (`isReal`) and reads like a word. Deterministic for a
- *  given `rand`. */
 export function makePseudowords(
 	words: readonly string[],
 	count: number,
@@ -105,7 +78,6 @@ export function makePseudowords(
 	const out: string[] = [];
 	const seen = new Set<string>();
 	const cut = (w: string, after: number) => {
-		// A cut point after the first vowel, leaving at least two letters on each side.
 		let first = -1;
 		for (let i = 0; i < w.length; i++)
 			if (VOWELS.includes(w[i]!)) {
@@ -127,7 +99,6 @@ export function makePseudowords(
 		if (i < 0 || j < 0) continue;
 		const w = a.slice(0, i) + b.slice(j);
 		if (w.length < 4 || w.length > 10 || seen.has(w) || isReal(w)) continue;
-		// No vowel-less stretches of four, no doubled vowels: it must read as Slovak.
 		if (/[^aáäeéiíoóuúyý]{4}/u.test(w) || /[aáäeéiíoóuúyý]{2}/u.test(w)) continue;
 		seen.add(w);
 		out.push(w);

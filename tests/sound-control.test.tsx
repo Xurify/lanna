@@ -1,20 +1,22 @@
 import React, { act } from "react";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { after, test } from "node:test";
 import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { SoundControl } from "../components/sound-control.tsx";
+import { patchGlobals } from "./helpers/globals.ts";
 
-(globalThis as Record<string, unknown>).React = React;
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(dom.window, { setTimeout, clearTimeout });
-Object.assign(globalThis, {
+const restoreGlobals = patchGlobals({
+	React,
 	window: dom.window,
 	document: dom.document,
 	Element: dom.window.Element,
 	HTMLElement: dom.window.HTMLElement,
 	IS_REACT_ACT_ENVIRONMENT: true,
 });
+after(() => restoreGlobals());
 
 const HOVER_WAIT_MS = 750;
 const CLOSE_WAIT_MS = 600;

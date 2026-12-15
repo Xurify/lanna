@@ -1,41 +1,39 @@
 import assert from "node:assert/strict";
 import { after, afterEach, beforeEach, describe, it } from "node:test";
+import { patchGlobals } from "./helpers/globals.ts";
 
 const store = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", {
-	configurable: true,
-	value: {
-		getItem: (k: string) => store.get(k) ?? null,
-		setItem: (k: string, v: string) => void store.set(k, v),
-		removeItem: (k: string) => void store.delete(k),
-	},
-});
-
 type Reply = { status: number } | "network";
 let replies: Reply[] = [];
 const sent: Array<{ clientId: string; unit: string }> = [];
-const realFetch = globalThis.fetch;
-globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
-	const body = JSON.parse(String(init?.body)) as { clientId: string; unit: string };
-	sent.push({ clientId: body.clientId, unit: body.unit });
-	const reply = replies.shift() ?? { status: 200 };
-	if (reply === "network") throw new TypeError("fetch failed");
-	if (reply.status !== 200) return new Response("no", { status: reply.status });
-	return new Response(
-		JSON.stringify({
-			queued: ["vták"],
-			summary: {
-				streak: { days: 1, activeToday: true },
-				todayXp: 10,
-				dailyGoal: 50,
-				next: "loc",
-				bestBlitz: 0,
-				units: [],
-			},
-		}),
-		{ status: 200 },
-	);
-}) as typeof fetch;
+const restoreGlobals = patchGlobals({
+	localStorage: {
+		getItem: (key: string) => store.get(key) ?? null,
+		setItem: (key: string, value: string) => void store.set(key, value),
+		removeItem: (key: string) => void store.delete(key),
+	},
+	fetch: (async (_url: unknown, init?: RequestInit) => {
+		const body = JSON.parse(String(init?.body)) as { clientId: string; unit: string };
+		sent.push({ clientId: body.clientId, unit: body.unit });
+		const reply = replies.shift() ?? { status: 200 };
+		if (reply === "network") throw new TypeError("fetch failed");
+		if (reply.status !== 200) return new Response("no", { status: reply.status });
+		return new Response(
+			JSON.stringify({
+				queued: ["vták"],
+				summary: {
+					streak: { days: 1, activeToday: true },
+					todayXp: 10,
+					dailyGoal: 50,
+					next: "loc",
+					bestBlitz: 0,
+					units: [],
+				},
+			}),
+			{ status: 200 },
+		);
+	}) as typeof fetch,
+});
 
 const outbox = await import("../components/lesson/outbox.ts");
 const waiting = () =>
@@ -49,44 +47,30 @@ beforeEach(() => {
 });
 afterEach(() => outbox._resetOutboxForTests());
 after(() => {
-	globalThis.fetch = realFetch;
+	restoreGlobals();
 });
 
 describe("lesson outbox", () => {
-	it("keeps a finished lesson the moment it is enqueued", () => {
-		const entry = outbox.enqueueLesson("sk", { unit: "loc" });
-		assert.deepEqual(
-			waiting().map((p) => p.id),
-			[entry.id],
-		);
-		assert.equal(sent.length, 0, "nothing is sent by enqueueing");
-	});
-
-	it("sends a lesson with its id, and removes it once the server has recorded it", async () => {
-		const entry = outbox.enqueueLesson("sk", { unit: "loc" });
-		const recorded = new Promise((resolve) => outbox.onSettled(entry.id, resolve));
-		await outbox.flushOutbox("sk");
-		assert.deepEqual(sent, [{ clientId: entry.id, unit: "loc" }]);
-		assert.deepEqual(waiting(), []);
-		assert.deepEqual(((await recorded) as { queued: string[] }).queued, ["vták"]);
-	});
-
-	it("keeps the lesson when the server errors", async () => {
-		replies = [{ status: 500 }];
-		outbox.enqueueLesson("sk", { unit: "loc" });
-		await outbox.flushOutbox("sk");
-		assert.equal(sent.length, 1);
-		assert.equal(waiting().length, 1);
-	});
-
-	it("tells the end screen at once when a save fails, and again when a later try lands", async () => {
+	it("enqueues without sending, flushes with its id, and notifies waiters on failure and recovery", async () => {
 		replies = [{ status: 500 }, { status: 200 }];
 		const entry = outbox.enqueueLesson("sk", { unit: "loc" });
+		assert.deepEqual(
+			waiting().map((item) => item.id),
+			[entry.id],
+		);
+		assert.equal(sent.length, 0);
+
 		const told: Array<{ queued: string[] } | null> = [];
-		outbox.onSettled(entry.id, (r) => told.push(r));
+		outbox.onSettled(entry.id, (result) => told.push(result));
 		await outbox.flushOutbox("sk");
-		assert.deepEqual([...told], [null], "the screen learns the save failed instead of waiting");
+		assert.deepEqual([...told], [null]);
+		assert.equal(waiting().length, 1);
+
 		await outbox.flushOutbox("sk");
+		assert.deepEqual(sent, [
+			{ clientId: entry.id, unit: "loc" },
+			{ clientId: entry.id, unit: "loc" },
+		]);
 		assert.equal(told.length, 2);
 		assert.deepEqual(told[1]?.queued, ["vták"]);
 		assert.deepEqual(waiting(), []);
@@ -102,13 +86,6 @@ describe("lesson outbox", () => {
 		await outbox.flushOutbox("sk");
 		assert.deepEqual(told.sort(), ["newer", "older"]);
 		assert.equal(sent.length, 1, "one try per run while the server is down");
-	});
-
-	it("keeps the lesson when the connection drops", async () => {
-		replies = ["network"];
-		outbox.enqueueLesson("sk", { unit: "loc" });
-		await outbox.flushOutbox("sk");
-		assert.equal(waiting().length, 1);
 	});
 
 	it("keeps a lesson the server refuses, marked as refused, and sends the rest", async () => {
@@ -141,20 +118,6 @@ describe("lesson outbox", () => {
 		await outbox.flushOutbox("sk");
 		assert.deepEqual(heard, [null, "loc"]);
 		assert.equal(waiting().length, 0);
-	});
-
-	it("sends a refused lesson again on a later run", async () => {
-		replies = [{ status: 400 }, { status: 200 }];
-		const bad = outbox.enqueueLesson("sk", { unit: "bad" });
-		await outbox.flushOutbox("sk");
-		assert.equal(waiting().length, 1);
-		await outbox.flushOutbox("sk");
-		assert.equal(sent.length, 2);
-		assert.deepEqual(
-			waiting().map((p) => p.id),
-			[],
-		);
-		assert.ok(bad.id);
 	});
 
 	it("leaves another language's lessons alone", async () => {

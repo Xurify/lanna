@@ -1,31 +1,13 @@
-/**
- * Building a language's word list from open data, without a model
- * (2026-11-05). The server streams the sources (src/server/language-add.ts);
- * everything here is pure so the rules can be tested on a few lines.
- *
- * - Words, glosses, gender and inflected forms come from Wiktionary as
- *   extracted by kaikki.org (one JSON object per line).
- * - Which words are common comes from FrequencyWords (OpenSubtitles 2018);
- *   a language it lacks is ranked by how often Tatoeba uses the word.
- * - Example sentences come only from Tatoeba, with their English translation
- *   and id (E27: no sentence a learner drills is written by a model).
- * - A form names one lemma or none: a form two entries share is never
- *   blanked (the homograph guard of E28).
- */
-
 import { foldDiacritics, type LanguageInfo } from "./language.ts";
 import type { LexiconEntry, LexiconExample } from "./review.ts";
 
 export interface BuildWord {
-	/** Unique per lemma and part of speech. */
 	key: string;
 	lemma: string;
 	pos: string;
 	glosses: string[];
 	gender?: string;
 	forms: string[];
-	/** Each form's grammar as Wiktionary labels it ("genitive", "plural"),
-	 *  the lemma's own form included: what a generated lesson unit selects by. */
 	formTags?: Record<string, string[]>;
 }
 
@@ -42,9 +24,8 @@ export interface TatoebaSentence {
 	en: string;
 }
 
-/** Wiktionary marks stress on Russian, Ukrainian and other Cyrillic forms
- *  with a combining acute or grave; running text never has it. Only marks
- *  on Cyrillic letters go, so Latin é or ŕ are untouched. */
+// Wiktionary marks stress on Russian, Ukrainian and other Cyrillic forms with a combining acute or grave;
+// running text never has it.
 export function stripStress(text: string): string {
 	return text
 		.normalize("NFD")
@@ -56,7 +37,6 @@ function normWord(text: string, tag: string): string {
 	return stripStress(text).toLocaleLowerCase(tag).trim();
 }
 
-/** "word count" lines, most common first → word → rank (1-based). */
 export function parseFrequency(text: string, tag: string, max = 30_000): Map<string, number> {
 	const out = new Map<string, number>();
 	for (const line of text.split(/\r?\n/)) {
@@ -69,7 +49,6 @@ export function parseFrequency(text: string, tag: string, max = 30_000): Map<str
 	return out;
 }
 
-/** Rank by use in the sentences themselves, for a language with no list. */
 export function frequencyFromSentences(
 	sentences: Iterable<{ text: string }>,
 	tag: string,
@@ -87,8 +66,6 @@ export function frequencyFromSentences(
 
 const WORD_FIELD = /"word": ?"((?:[^"\\]|\\.)*)"/g;
 
-/** A cheap look at a raw line before parsing it: does any "word" field in
- *  it name a wanted word? Most lines of a 1 GB file are rare words. */
 export function lineMayMatter(line: string, wanted: ReadonlySet<string>, tag: string): boolean {
 	for (const m of line.matchAll(WORD_FIELD)) {
 		let w: string;
@@ -119,14 +96,10 @@ const CAT: Record<string, string> = {
 	phrase: "Phrases",
 };
 
-/** The Words page groups by these. Other parts of speech (names, letters,
- *  affixes, symbols) are not words a learner drills. */
 function catOf(pos: string): string | null {
 	return CAT[pos] ?? null;
 }
 
-/** Table cells that are not forms (headers, template names, romanizations)
- *  and forms not to drill (pre-reform spellings such as кошкѣ, rare ones). */
 const NOT_A_FORM = new Set([
 	"error-unrecognized-form",
 	"table-tags",
@@ -144,7 +117,6 @@ const NOT_A_FORM = new Set([
 	"misspelling",
 ]);
 
-/** A "form of" sense that names another word, not an inflection of it. */
 const RELATED_WORD = new Set([
 	"diminutive",
 	"augmentative",
@@ -158,7 +130,6 @@ const RELATED_WORD = new Set([
 	"obsolete",
 ]);
 
-/** The name of a letter of the alphabet is not the word it is spelled like. */
 const LETTER_NAME = /\bname of the\b.*\bletter\b/i;
 
 const SCRIPTS: Array<[string, RegExp]> = [
@@ -194,8 +165,6 @@ interface KaikkiEntry {
 	senses?: KaikkiSense[];
 }
 
-/** One kaikki line: a lemma with its glosses and forms, and/or the lemmas
- *  this word is an inflected form of. */
 export function readKaikkiEntry(raw: unknown): { word: BuildWord | null; formOf: FormOf[] } {
 	const e = raw as KaikkiEntry;
 	const lemma = typeof e?.word === "string" ? stripStress(e.word).trim() : "";
@@ -229,8 +198,7 @@ export function readKaikkiEntry(raw: unknown): { word: BuildWord | null; formOf:
 		if (!form || form === "-" || /[\s\d]/.test(form) || !/\p{L}/u.test(form)) continue;
 		if (scriptOf(form) !== script) continue;
 		if ((f.tags ?? []).some((t) => NOT_A_FORM.has(t))) continue;
-		// A form outside an inflection table is a related word (the aspect
-		// partner, a diminutive), not this lemma's form.
+		// Wiktionary form entries with no inflection-table source often point to related words, such as aspect partners.
 		if (!f.source) continue;
 		addTags(formTags, form, grammarTags(f.tags ?? []));
 		if (form !== lemma) forms.add(form);
@@ -249,13 +217,10 @@ export function readKaikkiEntry(raw: unknown): { word: BuildWord | null; formOf:
 	};
 }
 
-/** The tags that say a form's grammar; layout and source labels go. */
 function grammarTags(tags: readonly string[]): string[] {
 	return tags.filter((t) => !NOT_A_FORM.has(t) && !RELATED_WORD.has(t) && t !== "form-of" && t !== "table-tags");
 }
 
-/** A form can fill several cells (Czech "kávě" is dative and locative):
- *  its tags are each cell's, kept as alternatives joined by "|". */
 function addTags(into: Record<string, string[]>, form: string, tags: readonly string[]): void {
 	if (tags.length === 0) return;
 	const cell = [...tags].sort().join(" ");
@@ -264,8 +229,6 @@ function addTags(into: Record<string, string[]>, form: string, tags: readonly st
 	into[form] = list;
 }
 
-/** Every form names the lemmas it belongs to; the ones only one lemma owns
- *  can be blanked and can rank it. */
 function formIndex(words: readonly BuildWord[], tag: string): Map<string, Set<string>> {
 	const index = new Map<string, Set<string>>();
 	const add = (form: string, key: string) => {
@@ -281,8 +244,6 @@ function formIndex(words: readonly BuildWord[], tag: string): Map<string, Set<st
 	return index;
 }
 
-/** Give a lemma the forms Wiktionary lists only as their own entries
- *  ("kun: genitive plural of kuna"). */
 export function mergeFormOf(words: BuildWord[], formOf: readonly FormOf[]): void {
 	const byLemma = new Map<string, BuildWord>();
 	for (const w of words) byLemma.set(`${w.lemma}\u0000${w.pos}`, w);
@@ -290,7 +251,7 @@ export function mergeFormOf(words: BuildWord[], formOf: readonly FormOf[]): void
 		const w = byLemma.get(`${f.lemma}\u0000${f.pos}`);
 		if (!w || f.form === w.lemma) continue;
 		if (!w.forms.includes(f.form)) w.forms.push(f.form);
-		// The table's cells are exact; a "form of" entry often lumps several.
+		// Wiktionary inflection-table cells are exact, while its "form of" entries often lump several forms.
 		if (f.tags?.length && !w.formTags?.[f.form]) {
 			w.formTags ??= {};
 			addTags(w.formTags, f.form, f.tags);
@@ -300,10 +261,6 @@ export function mergeFormOf(words: BuildWord[], formOf: readonly FormOf[]): void
 
 const INFLECTING = new Set(["noun", "verb", "adj"]);
 
-/** Wiktionary gives one entry per part of speech: "co" is a pronoun, a
- *  conjunction and a particle. Entries that do not inflect are one word to
- *  a learner, so they become one row, which then owns the token and gets
- *  its sentences. Inflecting entries (jak, "yak") stay apart. */
 // Wiktionary gives an adjective used as a noun (Russian красный, "a Red") an
 // entry of its own with the adjective's forms.
 function adjectiveUsedAsNoun(w: BuildWord, adjectives: ReadonlyMap<string, ReadonlySet<string>>, tag: string): boolean {
@@ -345,10 +302,6 @@ export function mergeHomographs(words: readonly BuildWord[], tag: string): Build
 	return out;
 }
 
-/** The most common lemmas: a lemma ranks by its commonest form it alone
- *  owns. A noun, verb or adjective that shares its spelling with another
- *  entry ranks by its other forms only: "jak" is common as "how", which
- *  says nothing about "jak", the yak. */
 // Russian print and subtitles mostly write ё as е (зеленый for зелёный), so a
 // frequency list may hold only the е spelling.
 function frequencyOf(freq: ReadonlyMap<string, number>, word: string): number {
@@ -413,7 +366,6 @@ function startsSentence(text: string, at: number): boolean {
 	return before === "" || /[.!?…:"«„“(—–-]$/u.test(before);
 }
 
-/** A sentence short and plain enough to drill: 2–14 words, no digits. */
 export function sentenceUsable(text: string): boolean {
 	if (text.length > 110 || /\d/.test(text)) return false;
 	const n = tokenize(text).length;
@@ -454,9 +406,6 @@ export class ExampleCollector {
 		for (const k of listedKeys) this.listed.add(k);
 	}
 
-	/** The one word a token belongs to: its only owner, or else the one
-	 *  whose dictionary form it is ("prosím" is "please" before it is a
-	 *  form of prosit), the commoner one when two share that spelling. */
 	private ownerOf(token: string): string | null {
 		const owners = this.index.get(token);
 		if (!owners) return null;
@@ -529,8 +478,6 @@ export class ExampleCollector {
 	}
 }
 
-/** Letters a learner's English keyboard lacks, for the letter bar. Other
- *  scripts are typed on their own keyboard layout, so they get none. */
 export function specialLettersOf(lemmas: readonly string[], tag: string): string[] {
 	const counts = new Map<string, number>();
 	for (const l of lemmas) {
@@ -552,7 +499,6 @@ function slugOf(lemma: string, tag: string): string {
 	);
 }
 
-/** The lexicon file's word rows, commonest first. */
 export function toLexiconEntries(
 	ranked: ReadonlyArray<BuildWord & { rank: number }>,
 	examples: ReadonlyMap<string, LexiconExample[]>,
@@ -580,8 +526,6 @@ export function toLexiconEntries(
 	});
 }
 
-/** The tutor's doctrine for an added language. Written from a template, so
- *  it states nothing about the language a model would have to know. */
 export function languagePrompt(info: Pick<LanguageInfo, "english" | "endonym">): string {
 	const { english, endonym } = info;
 	return `# The language: ${english}

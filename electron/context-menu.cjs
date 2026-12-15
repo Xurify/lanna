@@ -1,17 +1,8 @@
-/**
- * The right-click menu of the app window (2026-11-07). Electron shows no
- * context menu at all unless the shell builds one, so a YouTube card's link
- * could only be clicked (and opened in the default browser), never copied
- * to paste into another browser. A link to another site gets "Copy link"
- * and "Open in browser"; selected text gets Copy; a text field gets the
- * editing items. A page that handles its own right-click (the sidebar's
- * chat menu) calls preventDefault, and Chromium then sends no event here.
- */
+// Electron shows no context menu unless the app builds one.
+// A page that calls preventDefault on a right-click stops Chromium from sending that event to the shell.
 
 "use strict";
 
-/** The menu for one right-click, as Menu.buildFromTemplate takes it; empty means no menu.
- *  `act` carries the side effects so the template stays testable without Electron. */
 function contextMenuTemplate(params, ownOrigin, act) {
 	const items = [];
 	let link = null;
@@ -41,7 +32,6 @@ function contextMenuTemplate(params, ownOrigin, act) {
 	return [...items, ...editing];
 }
 
-/** Show the menu on every right-click the page leaves to the shell. */
 function attachContextMenu(win, ownOrigin, { Menu, clipboard, shell }) {
 	win.webContents.on("context-menu", (_event, params) => {
 		const template = contextMenuTemplate(params, ownOrigin(), {

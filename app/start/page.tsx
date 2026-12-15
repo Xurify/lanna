@@ -6,8 +6,6 @@ export const metadata = { title: "Set up" };
 
 export const dynamic = "force-dynamic";
 
-/** Setup: the minute that replaces the placement chat (?edit=1 reopens it
- *  pre-filled). The Today page sends a fresh profile here once. */
 export default async function StartPage({
 	searchParams,
 }: {
@@ -26,7 +24,6 @@ export default async function StartPage({
 		goal = null;
 	}
 	const { code, english } = activeLanguage();
-	// ?check=1 opens on the placement check itself, for a learner who is set up.
 	return (
 		<Start
 			target={{ code, english }}

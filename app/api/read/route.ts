@@ -1,55 +1,22 @@
-/**
- * GET /api/read?tz=<minutes> — the reading state: the story to read now
- * (the shelf's best fit for the learner), the library with every story's
- * readings, whether a new one can be written, and what is being written in
- * the background. ?id=<story> — one story. ?progress — the story being
- * written right now, sentence by sentence.
- * POST /api/read {action: "next"} — the next episode: the newest unread
- * one, or a new one written on the cheap model slot and kept under
- * data/profiles/<language>/stories/ (src/server/reading.ts).
- * POST /api/read {action: "write", topic?} — write a new episode on the
- * cheap model slot and keep it on disk, even if unread stories exist.
- * POST /api/read {action: "finish", storyId, answers, tapped, ms?, tz?} —
- * a finished reading: the comprehension score, XP, the words sent to the
- * review deck, and a fresh summary.
- * POST /api/read {action: "import", url? | text?, title?, difficulty?} — a
- * text of the learner's own: kept, cut into parts, and its first unread
- * part written (src/server/read-import.ts).
- * POST /api/read {action: "import", urls, difficulty?} — several links
- * at once: each is read and kept, the answer says how many were added and
- * which could not be read, and their first parts are written afterwards.
- * POST /api/read {action: "part", sourceId, part} — that part, written now
- * when it is not yet. {action: "remove-source", sourceId} hides a text.
- */
-
-import { isReadingDifficulty, MAX_LINKS_PER_ADD, MAX_SOURCE_PARTS } from "@/src/core";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOf, tzOffset } from "@/src/server/api-route";
+import { keepChapterStories, keepChapterStory } from "@/src/server/chapter-stories";
+import { importLinks, importReading, ReadImportError, removeSource } from "@/src/server/read-import";
 import {
-	BODY_LIMITS,
-	bodyTooLarge,
 	generating,
-	importLinks,
-	importReading,
-	keepChapterStory,
 	nextStory,
-	ReadImportError,
 	readingState,
-	recordOnce,
 	recordRead,
-	removeSource,
-	sessionClientId,
 	sourcePart,
 	UNKNOWN_TEXT,
 	writeNewStory,
-} from "@/src/server";
+} from "@/src/server/reading";
+import { recordOnce, sessionClientId } from "@/src/server/session-acks";
+import { modelErrorStatus } from "@/src/server/model-error";
+import { isReadingDifficulty, MAX_LINKS_PER_ADD, MAX_SOURCE_PARTS } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
-function tzOf(v: unknown): number | undefined {
-	const tz = Number(v);
-	return Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined;
-}
-
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	const url = new URL(req.url);
 	if (url.searchParams.get("progress") !== null) return Response.json({ generating: generating() });
 	const id = url.searchParams.get("id");
@@ -57,13 +24,12 @@ export async function GET(req: Request) {
 		const story = await keepChapterStory(id);
 		return story ? Response.json(story) : Response.json({ message: "no such story" }, { status: 404 });
 	}
-	return Response.json(readingState(tzOf(url.searchParams.get("tz"))));
-}
+	await keepChapterStories();
+	return Response.json(readingState(tzOf(req)));
+});
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as {
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as {
 		action?: unknown;
 		storyId?: unknown;
 		answers?: unknown;
@@ -86,8 +52,8 @@ export async function POST(req: Request) {
 		try {
 			return Response.json(await nextStory());
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
-			return Response.json({ message }, { status: /No model is configured/.test(message) ? 503 : 502 });
+			const message = publicErrorMessage(err);
+			return Response.json({ message }, { status: modelErrorStatus(message) });
 		}
 	}
 	if (body.action === "write") {
@@ -117,12 +83,12 @@ export async function POST(req: Request) {
 						tapped,
 						ms: typeof body.ms === "number" ? body.ms : undefined,
 						activeMs: typeof body.activeMs === "number" ? body.activeMs : undefined,
-						tz: tzOf(body.tz),
+						tz: tzOffset(Number(body.tz)),
 					}),
 				),
 			);
 		} catch (err) {
-			return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 404 });
+			return Response.json({ message: publicErrorMessage(err) }, { status: 404 });
 		}
 	}
 	if (body.action === "import" && Array.isArray(body.urls)) {
@@ -168,7 +134,7 @@ export async function POST(req: Request) {
 		{ message: "action must be next, write, finish, import, part or remove-source" },
 		{ status: 400 },
 	);
-}
+});
 
 const MAX_URL_CHARS = 2000;
 const MAX_TOPIC_CHARS = 150;
@@ -179,7 +145,7 @@ function validSourceId(id: unknown): id is string {
 }
 
 function modelFailure(err: unknown): Response {
-	const message = err instanceof Error ? err.message : String(err);
-	const status = message.startsWith(UNKNOWN_TEXT) ? 404 : /No model is configured/.test(message) ? 503 : 502;
+	const message = publicErrorMessage(err);
+	const status = message.startsWith(UNKNOWN_TEXT) ? 404 : modelErrorStatus(message);
 	return Response.json({ message }, { status });
 }

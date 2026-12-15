@@ -1,16 +1,22 @@
 # Prompt fragments
 
-System prompts are composed at agent construction (src/agent/teacher-agent.ts), one composition per agent — the probe/teach split:
+The chat is the only agent that composes a system prompt from this tree (`composeInstructions` in `src/agent/teacher-agent.ts`, segments listed by `listSourceSegments` in `src/agent/prompt-segments.ts`). The order, joined with `---` separators:
 
-1. `src/agent/system-prompt.md` — the SHARED base: the agent intro, the voice, the philosophy (why the system exists), and the accuracy rule. The teaching method (Principle i / Principle ii, the click, the arc, the hedge) lives in `teacher/05-method.md` — teacher-only since the prober never teaches.
-2. Every numeric-prefix `*.md` fragment in the agent's directory (`prober/` or `teacher/`), in **sorted filename order**, joined with `---` separators. The agent's own job and method LEAD the composition (the 2026-09-27 reorder). The loader enforces the numeric prefix (`\d*-*.md`) — other files (like this README) never enter the model's prompt.
-3. The `shared/` fragments, as a trailing appendix (tool/file/format mechanics).
+1. `chat/` — every numeric-prefix fragment, sorted by filename: `10-chat.md` (a reply, grading, the record calls, drawings, the app's lessons, the learner's files) and `12-practice-widgets.md` (the quiz, order and match fences).
+2. `language/10-<profile>.md` — only the active language profile's doctrine (bridges, spelling and sound, the checks and the known wrong rules for that language). A language added from the app supplies `curriculum/<profile>/prompt.md` instead.
+3. `shared/` — only `10-voice.md` and `15-accuracy.md` (the `CHAT_SHARED_FRAGMENTS` list).
+
+Not composed into the chat:
+
+- `chat/tutor-unit.md` has no numeric prefix; `src/server/turn/agent.ts` appends it to a chat that runs one course unit.
+- `drawing/10-drawing.md` is the drawer's own prompt, read by `src/server/drawing.ts` when the chat calls `draw`.
+- `shared/16-mental-model.md` and `shared/40-formatting.md` are not in the chat's shared list.
+
+Each composed segment can be overridden from Settings: an override file mirrors the source path under `PROMPTS_OVERRIDE_DIR`, and only its switch turns it on.
 
 Rules for adding a fragment:
 
-- Name it with a numeric order prefix, inside the right agent directory.
-- `shared/` fragments compose into BOTH agents (after the base and their own fragments — a trailing appendix): cross-agent doctrine only, phase-neutral by construction: `20-question-tools.md` (tool MECHANICS only; what to ask is each phase's own doctrine), `30-learner-files.md`, `40-formatting.md`. The voice lives in the base (moved out of shared/ 2026-09-27). The "never reference the other agent's tools" rule below still applies, so shared fragments may only cover tools both agents actually hold.
-- One fragment per workstream — your brief tells you which filename you own.
-- Document YOUR agent's tools/behaviors exactly; reference tool input field names verbatim (they must match the typebox tool schemas).
-- Keep it tight: fragments are always in context. No restating the base prompt.
-- The two agents share one transcript but never one toolset — never reference the other agent's tools as if you had them.
+- A numeric prefix (`\d+-*.md`) is what puts a file into the composition; this README and `tutor-unit.md` never enter the prompt.
+- Every composed fragment is in context on every turn: state each rule once, in the one fragment it belongs to, and measure the prompt with `npx tsx scripts/audit-tutor-prompts.ts`. `tests/prompt-composition.test.ts` holds each profile's size budget.
+- Reference tool names and input fields verbatim; they must match the tool schemas.
+- A rule for one language goes in its `language/` file, not in `chat/`.

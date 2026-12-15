@@ -9,7 +9,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
 const USAGE = `usage: boot-check.mjs [--standalone <folder with server.js>] [--image-checks] [--url <base of a running server>]
 Starts the standalone server on throwaway data with empty keys and checks that it serves and turns away what it should.
---image-checks also checks the container image: no data or keys in it, the files read at run time, a non-root user, a working Chromium and yt-dlp.
+--image-checks also checks the container image: no data or keys in it, the files read at run time, a non-root user, a working yt-dlp, and a working Chromium when CHROME_PATH names one.
 --url probes a server that is already running and starts nothing.`;
 if (args.includes("--help") || args.includes("-h")) {
 	console.log(USAGE);
@@ -143,8 +143,16 @@ async function probeServer(base) {
 	}
 }
 
+function assetExists(dir, asset) {
+	const fullPath = path.join(dir, asset);
+	return (
+		fs.existsSync(fullPath) ||
+		(asset.endsWith(".json") && (fs.existsSync(`${fullPath}.br`) || fs.existsSync(`${fullPath}.gz`)))
+	);
+}
+
 function checkImage(dir) {
-	for (const asset of REQUIRED_ASSETS) check(`present: ${asset}`, fs.existsSync(path.join(dir, asset)));
+	for (const asset of REQUIRED_ASSETS) check(`present: ${asset}`, assetExists(dir, asset));
 	const leaked = fs.readdirSync(dir).filter((name) => FORBIDDEN_FILES.some((pattern) => pattern.test(name)));
 	check("no data, keys or env files in the image", leaked.length === 0, leaked.join(", "));
 	check(
@@ -154,7 +162,7 @@ function checkImage(dir) {
 	);
 
 	const chrome = process.env.CHROME_PATH;
-	check("CHROME_PATH names a browser", !!chrome && fs.existsSync(chrome), chrome ?? "unset");
+	if (chrome) check("CHROME_PATH names a browser", fs.existsSync(chrome), chrome);
 	if (chrome && fs.existsSync(chrome)) {
 		const profile = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-chrome-"));
 		try {

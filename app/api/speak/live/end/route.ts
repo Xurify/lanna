@@ -1,11 +1,7 @@
-/**
- * POST /api/speak/live/end — the call is over: its timed turns, the pauses
- * the microphone measured and the transcript the browser kept come back,
- * and the talk is read, saved and paid for here.
- */
-
-import { BODY_LIMITS, bodyTooLarge, liveEnd, nextIslandStep } from "@/src/server";
-import type { LiveCallInput, LiveToolEvent, LiveTurn } from "@/src/core";
+import { apiRoute, readJsonBody, publicErrorMessage, tzOffset } from "@/src/server/api-route";
+import { liveEnd } from "@/src/server/speak-live";
+import { nextIslandStep } from "@/src/server/speaking-analysis";
+import { rescueRecordOf, type LiveCallInput, type LiveToolEvent, type LiveTurn } from "@/src/core";
 
 export const dynamic = "force-dynamic";
 
@@ -51,10 +47,8 @@ function toolsOf(raw: unknown): LiveToolEvent[] {
 		.filter((t): t is LiveToolEvent => !!t);
 }
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+export const POST = apiRoute(async function POST(req: Request) {
+	const body = (await readJsonBody(req)) as Record<string, unknown> | null;
 	if (!body) return Response.json({ message: "A body is required" }, { status: 400 });
 	const kind = body.kind === "island" ? "island" : body.kind === "scene" ? "scene" : null;
 	const ref = str(body.ref, 80).trim();
@@ -63,6 +57,7 @@ export async function POST(req: Request) {
 	if (!turns.some((t) => t.role === "learner"))
 		return Response.json({ message: "Nothing was said in this talk." }, { status: 400 });
 	const now = new Date().toISOString();
+	const rescue = rescueRecordOf(body.rescue);
 	const input: LiveCallInput = {
 		kind,
 		ref,
@@ -79,8 +74,9 @@ export async function POST(req: Request) {
 		endedAt: typeof body.endedAt === "string" ? str(body.endedAt, 40) : now,
 		tools: toolsOf(body.tools),
 		...(typeof body.conversationId === "string" ? { conversationId: str(body.conversationId, 120) } : {}),
+		...(rescue ? { rescue: { started: rescue.started, shown: rescue.shown } } : {}),
 	};
-	const tz = typeof body.tz === "number" && Math.abs(body.tz) <= 840 ? body.tz : undefined;
+	const tz = tzOffset(body.tz);
 	try {
 		const outcome = await liveEnd(input, tz);
 		const next = outcome.island ? nextIslandStep(outcome.island) : null;
@@ -92,6 +88,6 @@ export async function POST(req: Request) {
 			next,
 		});
 	} catch (err) {
-		return Response.json({ message: err instanceof Error ? err.message : String(err) }, { status: 422 });
+		return Response.json({ message: publicErrorMessage(err) }, { status: 422 });
 	}
-}
+});

@@ -1,0 +1,15 @@
+{
+	"id": "estonian",
+	"tag": "et-EE",
+	"code": "et",
+	"endonym": "Eesti",
+	"english": "Estonian",
+	"specialLetters": ["ä", "ö", "õ", "ü", "š", "ž"],
+	"edgeVoices": ["et-EE-AnuNeural", "et-EE-KertNeural"],
+	"referenceSite": {
+		"label": "Wiktionary",
+		"baseUrl": "https://en.wiktionary.org",
+		"wordUrl": "https://en.wiktionary.org/wiki/{word}#Estonian"
+	},
+	"fsiCategory": 3
+}

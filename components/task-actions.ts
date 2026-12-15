@@ -2,7 +2,6 @@ import type { FeedTask } from "@/components/activity-dock";
 
 const JSON_POST = { method: "POST", headers: { "content-type": "application/json" } } as const;
 
-/** Close a notice, take a task off the Tasks page, or clear the finished ones. */
 export async function taskAction(
 	body: { action: "dismiss" | "remove"; id: string } | { action: "clear" },
 ): Promise<boolean> {
@@ -13,16 +12,12 @@ export async function taskAction(
 	}
 }
 
-/** Ask a running task to stop (409 means it already ended). */
 export async function stopTask(id: string): Promise<void> {
 	try {
 		await fetch("/api/activity/abort", { ...JSON_POST, body: JSON.stringify({ kind: "task", id }) });
-	} catch {
-		// the next feed says whether it stopped
-	}
+	} catch {}
 }
 
-/** Start a failed task again in the one step it offers. */
 export async function retryTask(task: FeedTask): Promise<boolean> {
 	if (!task.retry) return false;
 	try {

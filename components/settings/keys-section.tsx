@@ -1,19 +1,8 @@
 "use client";
-/**
- * The Keys section: a minimal key-value table. Writable rows unfold an inline
- * paste editor. Env-owned rows are read only, since a paste box there would
- * mislead. The Add-provider control is the last row.
- *
- * Groups: Model API keys, Subscriptions, Speech, Dictation, Translation, Web search. Unknown
- * variables stay masked and read only at the end of Model API keys; one held
- * in the file can be deleted (a stray test fixture reached a real profile).
- *
- * API: GET /api/keys, PUT /api/keys/:id (400s show inline), DELETE. Saves take
- * effect at once; plaintext never returns from the store.
- */
 
 import { useEffect, useRef, useState } from "react";
-import { AUTH_KEYS, isPlainAuthSetting, type AuthKeyStatus } from "@/src/core";
+import { ExternalLinkIcon } from "lucide-react";
+import { isPlainAuthSetting, type AuthKeyStatus } from "@/src/core";
 import { SettingsGroup, Toggle } from "./controls.tsx";
 import { SubscriptionsSection } from "./subscriptions-section.tsx";
 import { ProviderMenuList } from "./model-menu.tsx";
@@ -22,71 +11,22 @@ import { Button } from "@/components/ui/button";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { ProviderIcon } from "./provider-icons.tsx";
 
-/** Which settings group a service key sits in (adds Speech). */
-function TOOL_KEY_GROUP(id: string): "Speech" | "Dictation" | "Translation" | "Web search" {
+function TOOL_KEY_GROUP(id: string): "Speech" | "Dictation" | "Translation" | "Web search" | "Backup" {
 	if (id === "ELEVENLABS_API_KEY" || id === "PHONIC_API_KEY" || id.startsWith("AZURE_SPEECH_")) return "Speech";
 	if (id === "DEEPGRAM_API_KEY") return "Dictation";
 	if (id === "DEEPL_API_KEY") return "Translation";
+	if (id === "CLOUDFLARE_API_TOKEN") return "Backup";
 	return "Web search";
 }
 
-export interface ProviderKeyInfo {
-	id: string;
-	envVar: string;
-	label: string;
-}
+import { classifyKeys, type ProviderKeyInfo } from "./classify-keys.ts";
+export { type ProviderKeyInfo };
 
 interface KeysResponse {
 	keys: AuthKeyStatus[];
 	providers?: ProviderKeyInfo[];
 }
 
-/** Curated tool key ids, derived from the catalog so this section cannot drift from core/auth-keys.ts. */
-const TOOL_IDS = AUTH_KEYS.map((k) => k.id) as readonly string[];
-
-/** Splits statuses into the table groups. */
-export function classifyKeys(
-	statuses: readonly AuthKeyStatus[],
-	providers: readonly ProviderKeyInfo[] | undefined,
-): {
-	/** Stored provider keys (env or file), in GET order. */
-	providerRows: AuthKeyStatus[];
-	/** Curated tool rows, synthesized when absent so their docs links always show. */
-	toolRows: AuthKeyStatus[];
-	/** Unknown file vars — preserved, read-only. */
-	unknownRows: AuthKeyStatus[];
-	/** Providers without a stored key — the Add dropdown's options. */
-	addable: ProviderKeyInfo[];
-} {
-	const byId = new Map(statuses.map((s) => [s.id, s]));
-	const isTool = (id: string) => (TOOL_IDS as readonly string[]).includes(id);
-	const providerEnv = new Set((providers ?? []).map((p) => p.envVar));
-	const synth = (id: string): AuthKeyStatus => ({
-		id,
-		info: null,
-		present: false,
-		masked: null,
-		source: "none",
-		shadowedByEnv: false,
-	});
-	const providerRows: AuthKeyStatus[] = [];
-	const unknownRows: AuthKeyStatus[] = [];
-	for (const s of statuses) {
-		if (isTool(s.id)) continue;
-		if (providerEnv.has(s.id) || (!s.info && providers === undefined)) providerRows.push(s);
-		else if (!s.info) unknownRows.push(s);
-		// Keep unclassified statuses visible as provider rows.
-		else providerRows.push(s);
-	}
-	return {
-		providerRows,
-		toolRows: TOOL_IDS.map((id) => byId.get(id) ?? synth(id)),
-		unknownRows,
-		addable: (providers ?? []).filter((p) => !byId.has(p.envVar)),
-	};
-}
-
-/** Status line such as "…ab12 · 64 chars · saved 2026-10-28". " · env" marks an env-owned value. */
 function keyStatusLine(status: AuthKeyStatus): string {
 	if (!status.present || !status.masked) return "not set";
 	const tail = status.masked.replace(/ \((\d+) chars\)$/, "");
@@ -95,7 +35,6 @@ function keyStatusLine(status: AuthKeyStatus): string {
 	return `${tail} · ${chars}${saved}${status.source === "env" ? " · env" : ""}`;
 }
 
-/** One table row: label left, docs link and status right. Env-owned rows are dimmed and read only. */
 function KeyTableRow({
 	label,
 	docsUrl,
@@ -106,30 +45,29 @@ function KeyTableRow({
 	onDelete,
 	onCancel,
 	onEnabledChange,
+	externalError,
 	testid,
 	providerId,
 }: {
 	label: string;
-	/** The "Get a key ↗" target — curated keys carry one. */
 	docsUrl?: string;
 	status: AuthKeyStatus;
 	expanded: boolean;
 	onToggle: () => void;
 	onSave: (value: string) => Promise<string | null>;
 	onDelete?: () => Promise<void>;
-	/** Folds the editor. Cancel sits beside Save, so the way out stays visible. */
 	onCancel: () => void;
-	/** Switches a stored key off or on, keeping it saved. */
 	onEnabledChange: (enabled: boolean) => Promise<void>;
+	externalError?: string;
 	testid: string;
 	providerId?: string;
 }) {
 	const envOwned = status.source === "env";
 	const [value, setValue] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	const displayedError = error ?? externalError ?? null;
 	const [busy, setBusy] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
-	// The pasted key stays masked until revealed. Folding the editor hides it again.
 	const [reveal, setReveal] = useState(false);
 	useEffect(() => {
 		if (!expanded) setReveal(false);
@@ -145,7 +83,6 @@ function KeyTableRow({
 		setBusy(false);
 	}
 
-	// The expanded row becomes the editor itself: label, paste field, then Save | Cancel | Delete.
 	if (expanded && !envOwned) {
 		return (
 			<div data-testid={testid}>
@@ -178,7 +115,7 @@ function KeyTableRow({
 						data-testid={`${testid}-input`}
 						disabled={busy}
 						autoFocus
-						className="h-8.5 min-w-0 flex-1 rounded-lg border border-border/80 bg-background/80 px-2.5 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
+						className="h-8.5 min-w-0 flex-1 rounded-sm border border-border/80 bg-background/80 px-2.5 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
 					/>
 					<button
 						type="button"
@@ -187,7 +124,7 @@ function KeyTableRow({
 						aria-label={`${reveal ? "Hide" : "Show"} ${label} key`}
 						data-testid={`${testid}-reveal`}
 						disabled={busy}
-						className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						{reveal ? "Hide" : "Show"}
 					</button>
@@ -208,7 +145,7 @@ function KeyTableRow({
 						}}
 						disabled={busy}
 						data-testid={`${testid}-cancel`}
-						className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						Cancel
 					</button>
@@ -218,7 +155,7 @@ function KeyTableRow({
 							onClick={() => setConfirmDelete(true)}
 							disabled={busy}
 							data-testid={`${testid}-delete`}
-							className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-miss"
+							className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-miss"
 						>
 							Delete
 						</button>
@@ -248,92 +185,116 @@ function KeyTableRow({
 						</span>
 					)}
 				</div>
-				{error && (
+				{displayedError && (
 					<p role="alert" data-testid={`${testid}-error`} className="px-1 pt-1 text-xs text-miss">
-						{error}
+						{displayedError}
 					</p>
 				)}
 			</div>
 		);
 	}
 
+	const providerSlug = providerId ?? (status.id.replace(/_API_KEY|_API_TOKEN|_KEY/g, "").toLowerCase() || label);
+	const dimmed = envOwned || status.disabled;
+
 	return (
 		<div data-testid={testid}>
-			<div className="flex items-center gap-3 rounded-xl border border-border/50 bg-accent/15 pr-3.5 transition-colors hover:border-border/80">
-				<button
-					type="button"
-					aria-expanded={expanded}
-					data-testid={`${testid}-row`}
-					onClick={() => !envOwned && onToggle()}
-					title={
-						envOwned
-							? `Set by the ${status.id} environment variable, which wins over a saved key. Remove it from the environment and restart to edit it here.`
-							: undefined
-					}
-					className={`flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl py-2.5 pl-3.5 text-left ${
-						envOwned ? "cursor-default" : "cursor-pointer"
-					} ${envOwned || status.disabled ? "opacity-40" : ""}`}
+			<div
+				title={
+					envOwned
+						? `Set by the ${status.id} environment variable, which wins over a saved key. Remove it from the environment and restart to edit it here.`
+						: undefined
+				}
+				className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-accent/15 px-3.5 py-2.5 transition-colors hover:border-border/80"
+			>
+				<span
+					className={`flex min-w-0 items-center gap-2.5 font-ui text-xs font-semibold text-foreground ${
+						dimmed ? "opacity-40" : ""
+					}`}
 				>
-					<span className="flex shrink-0 items-center gap-2.5 font-ui text-xs font-semibold text-foreground">
-						<ProviderIcon
-							provider={providerId ?? (status.id.replace(/_API_KEY|_API_TOKEN|_KEY/g, "").toLowerCase() || label)}
-						/>
-						{label}
-					</span>
-					<span className="flex min-w-0 items-center gap-2">
-						{docsUrl && (
-							<a
-								href={docsUrl}
-								target="_blank"
-								rel="noreferrer"
-								onClick={(e) => e.stopPropagation()}
-								className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-							>
-								{status.present ? "Get another key ↗" : "Get a key ↗"}
-							</a>
-						)}
+					<ProviderIcon provider={providerSlug} />
+					<span className="truncate">{label}</span>
+				</span>
+				<div className="flex shrink-0 items-center gap-2.5">
+					{status.present ? (
 						<span
 							data-testid={`${testid}-status`}
-							className="min-w-0 overflow-x-clip font-mono text-[11px] text-ellipsis whitespace-nowrap text-muted-foreground"
+							className={`min-w-0 max-w-48 truncate font-mono text-[11px] text-muted-foreground ${
+								dimmed ? "opacity-40" : ""
+							}`}
 						>
 							{keyStatusLine(status)}
 						</span>
-					</span>
-				</button>
-				{status.present && (
-					<Toggle
-						checked={!status.disabled}
-						onChange={(on) => void onEnabledChange(on)}
-						label={`Use the ${label} key`}
-						title={status.disabled ? "Off: kept, but nothing uses it" : "On: in use"}
-						testid={`${testid}-enabled`}
-					/>
-				)}
+					) : (
+						<span data-testid={`${testid}-status`} className="sr-only">
+							not set
+						</span>
+					)}
+					{docsUrl && !envOwned && (
+						<Button
+							asChild
+							variant="ghost"
+							size="xs"
+							className="rounded-lg text-muted-foreground hover:text-foreground"
+						>
+							<a href={docsUrl} target="_blank" rel="noreferrer">
+								{status.present ? "Get another key" : "Get a key"}
+								<ExternalLinkIcon className="size-3 opacity-75" strokeWidth={1.75} aria-hidden="true" />
+							</a>
+						</Button>
+					)}
+					{!envOwned && (
+						<Button
+							type="button"
+							size="xs"
+							variant={status.present ? "ghost" : "outline"}
+							aria-expanded={expanded}
+							data-testid={`${testid}-row`}
+							onClick={onToggle}
+							className={
+								status.present
+									? "cursor-pointer text-muted-foreground hover:text-foreground"
+									: "cursor-pointer rounded-lg font-medium"
+							}
+						>
+							{status.present ? "Edit" : "Add key"}
+						</Button>
+					)}
+					{status.present && (
+						<Toggle
+							checked={!status.disabled}
+							onChange={(on) => void onEnabledChange(on)}
+							label={`Use the ${label} key`}
+							title={status.disabled ? "Off: kept, but nothing uses it" : "On: in use"}
+							testid={`${testid}-enabled`}
+						/>
+					)}
+				</div>
 			</div>
-			{error && (
+			{displayedError && (
 				<p role="alert" data-testid={`${testid}-error`} className="pl-6 text-xs text-miss">
-					{error}
+					{displayedError}
 				</p>
 			)}
 		</div>
 	);
 }
 
-/** A plain setting stored with the keys (the Azure region): a visible text field under its key's group. Commits on blur or Enter; Escape drops the draft; empty removes it. */
 function PlainSettingRow({
 	label,
 	placeholder,
 	status,
 	onSave,
 	onClear,
+	externalError,
 	testid,
 }: {
 	label: string;
 	placeholder: string;
 	status: AuthKeyStatus;
-	/** The keys section's saveKey: a 400's message, or null on success. */
 	onSave: (value: string) => Promise<string | null>;
 	onClear: () => Promise<void>;
+	externalError?: string;
 	testid: string;
 }) {
 	const envOwned = status.source === "env";
@@ -341,7 +302,7 @@ function PlainSettingRow({
 	const [draft, setDraft] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// Escape blurs the field; the blur must not then save the draft.
+	const displayedError = error ?? externalError ?? null;
 	const cancelling = useRef(false);
 
 	async function commit() {
@@ -399,19 +360,18 @@ function PlainSettingRow({
 					autoComplete="off"
 					spellCheck={false}
 					data-testid={`${testid}-input`}
-					className="h-8.5 w-48 rounded-lg border border-border/80 bg-background/80 px-3 font-mono text-xs max-md:h-10 max-md:w-full text-foreground outline-hidden placeholder:text-ink-4 transition-[color,background-color,border-color,box-shadow] hover:border-border hover:bg-background focus:border-ring focus:ring-1 focus:ring-ring disabled:cursor-default"
+					className="h-8.5 w-48 rounded-sm border border-border/80 bg-background/80 px-3 font-mono text-xs max-md:h-10 max-md:w-full text-foreground outline-hidden placeholder:text-ink-4 transition-[color,background-color,border-color] hover:border-border hover:bg-background focus:border-ring focus:ring-1 focus:ring-ring disabled:cursor-default"
 				/>
 			</div>
-			{error && (
+			{displayedError && (
 				<p role="alert" data-testid={`${testid}-error`} className="px-1 pt-1 text-xs text-miss">
-					{error}
+					{displayedError}
 				</p>
 			)}
 		</div>
 	);
 }
 
-/** The Add-provider control: the table's last row, with the shared dropdown. */
 function AddProviderRow({ addable, onPick }: { addable: ProviderKeyInfo[]; onPick: (p: ProviderKeyInfo) => void }) {
 	const [open, setOpen] = useState(false);
 	const anchorRef = useRef<HTMLDivElement>(null);
@@ -466,7 +426,6 @@ function AddProviderRow({ addable, onPick }: { addable: ProviderKeyInfo[]; onPic
 					preferredSide="down"
 					menuClass="flex w-72 flex-col rounded-xl border border-border bg-card p-2 text-xs shadow-xl"
 				>
-					{/* Picking a provider closes the dropdown; the paste row is the next step. */}
 					<ProviderMenuList
 						providers={addable}
 						onPick={(p) => {
@@ -480,22 +439,15 @@ function AddProviderRow({ addable, onPick }: { addable: ProviderKeyInfo[]; onPic
 	);
 }
 
-export function KeysSection({
-	/** Row to unfold on arrival, e.g. DEEPGRAM_API_KEY from the dictation error. Followed while mounted too. */
-	initialRow,
-}: {
-	initialRow?: string;
-}) {
+export function KeysSection({ initialRow }: { initialRow?: string }) {
 	const [statuses, setStatuses] = useState<AuthKeyStatus[] | null>(null);
 	const [providers, setProviders] = useState<ProviderKeyInfo[] | undefined>(undefined);
 	const [loading, setLoading] = useState(true);
-	/** Unfolded row id; null = all folded. */
 	const [openRow, setOpenRow] = useState<string | null>(initialRow ?? null);
-	/** The paste editor for a freshly chosen Add-provider target. */
 	const [adding, setAdding] = useState<ProviderKeyInfo | null>(null);
 	const [addError, setAddError] = useState<string | null>(null);
+	const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
-	// Escape folds any open editor without closing the dialog. Capture phase, so it runs before the input's handler and the dialog's listener.
 	useEffect(() => {
 		if (openRow === null && adding === null) return;
 		const onKeyDown = (e: KeyboardEvent) => {
@@ -511,57 +463,94 @@ export function KeysSection({
 
 	const reload = () =>
 		fetch("/api/keys")
-			.then((r) => r.json())
+			.then((response) => {
+				if (!response.ok) throw new Error(String(response.status));
+				return response.json() as Promise<KeysResponse>;
+			})
 			.then((body: KeysResponse) => {
 				setStatuses(body.keys ?? []);
 				if (body.providers) setProviders(body.providers);
 			})
-			.catch(() => setStatuses([]))
+			.catch(() => setStatuses((current) => current ?? []))
 			.finally(() => setLoading(false));
 
 	useEffect(() => {
 		void reload();
 	}, []);
 
-	// A retarget while open unfolds the named row. A fresh mount seeds it via useState.
 	useEffect(() => {
 		if (initialRow !== undefined) setOpenRow(initialRow);
 	}, [initialRow]);
 
+	const clearRowError = (id: string) =>
+		setRowErrors((current) => {
+			if (!(id in current)) return current;
+			const next = { ...current };
+			delete next[id];
+			return next;
+		});
+
 	async function saveKey(id: string, value: string): Promise<string | null> {
-		const res = await fetch(`/api/keys/${id}`, {
+		clearRowError(id);
+		const response = await fetch(`/api/keys/${id}`, {
 			method: "PUT",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ value }),
 		});
-		if (!res.ok) {
-			const body = (await res.json().catch(() => ({}))) as { error?: string };
-			return body.error ?? `Couldn't save the key (error ${res.status}). Try again.`;
+		if (!response.ok) {
+			const body = (await response.json().catch(() => ({}))) as { error?: string };
+			return body.error ?? `Couldn't save the key (error ${response.status}). Try again.`;
 		}
 		await reload();
-		// Cross-surface signal: other keys readers re-read here (deletes too).
 		notifySettingsSaved("keys");
 		return null;
 	}
 
 	async function setKeyEnabled(id: string, enabled: boolean): Promise<void> {
-		await fetch(`/api/keys/${id}`, {
-			method: "PATCH",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ enabled }),
-		}).catch(() => undefined);
-		await reload();
-		notifySettingsSaved("keys");
+		const previous = statuses;
+		clearRowError(id);
+		setStatuses((current) =>
+			current ? current.map((item) => (item.id === id ? { ...item, disabled: !enabled } : item)) : current,
+		);
+		try {
+			const response = await fetch(`/api/keys/${id}`, {
+				method: "PATCH",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ enabled }),
+			});
+			if (!response.ok) {
+				const body = (await response.json().catch(() => ({}))) as { error?: string };
+				throw new Error(body.error ?? `Couldn't update the key (error ${response.status}). Try again.`);
+			}
+			await reload();
+			notifySettingsSaved("keys");
+		} catch (error) {
+			setStatuses(previous);
+			const message = error instanceof Error ? error.message : "Couldn't update the key. Try again.";
+			setRowErrors((current) => ({ ...current, [id]: message }));
+		}
 	}
 
 	async function deleteKey(id: string): Promise<void> {
-		await fetch(`/api/keys/${id}`, { method: "DELETE" }).catch(() => undefined);
-		await reload();
-		notifySettingsSaved("keys");
+		const previous = statuses;
+		clearRowError(id);
+		setStatuses((current) => (current ? current.filter((item) => item.id !== id) : current));
+		try {
+			const response = await fetch(`/api/keys/${id}`, { method: "DELETE" });
+			if (!response.ok) {
+				const body = (await response.json().catch(() => ({}))) as { error?: string };
+				throw new Error(body.error ?? `Couldn't delete the key (error ${response.status}). Try again.`);
+			}
+			await reload();
+			notifySettingsSaved("keys");
+		} catch (error) {
+			setStatuses(previous);
+			const message = error instanceof Error ? error.message : "Couldn't delete the key. Try again.";
+			setRowErrors((current) => ({ ...current, [id]: message }));
+		}
 	}
 
 	if (loading || statuses === null) {
-		// A skeleton the shape of the key rows: the panel does not jump when they land.
 		return (
 			<div className="flex flex-col gap-3 px-6 py-5" aria-busy="true" aria-label="Loading keys">
 				{[0, 1, 2].map((i) => (
@@ -602,12 +591,13 @@ export function KeysSection({
 							onToggle={() => setOpenRow(openRow === status.id ? null : status.id)}
 							onSave={async (v) => {
 								const err = await saveKey(status.id, v);
-								if (!err) setOpenRow(null); // fold on success — rest state
+								if (!err) setOpenRow(null);
 								return err;
 							}}
 							onCancel={() => setOpenRow(null)}
 							onDelete={() => deleteKey(status.id)}
 							onEnabledChange={(on) => setKeyEnabled(status.id, on)}
+							externalError={rowErrors[status.id]}
 							testid={`key-${status.id.toLowerCase()}`}
 						/>
 					);
@@ -641,7 +631,12 @@ export function KeysSection({
 				{unknownRows.length > 0 && (
 					<div data-testid="group-unknown-keys" className="flex flex-col gap-2">
 						{unknownRows.map((status) => (
-							<UnknownKeyRow key={status.id} status={status} onDelete={() => deleteKey(status.id)} />
+							<UnknownKeyRow
+								key={status.id}
+								status={status}
+								onDelete={() => deleteKey(status.id)}
+								error={rowErrors[status.id]}
+							/>
 						))}
 					</div>
 				)}
@@ -657,6 +652,7 @@ export function KeysSection({
 					{ id: "Dictation", label: "Dictation (STT)", testid: "group-dictation" },
 					{ id: "Translation", label: "Translation", testid: "group-translation" },
 					{ id: "Web search", label: "Web search", testid: "group-search" },
+					{ id: "Backup", label: "Backup", testid: "group-backup" },
 				] as const
 			).map(({ id, label, testid }) => (
 				<SettingsGroup key={id} label={label} testid={testid}>
@@ -664,7 +660,6 @@ export function KeysSection({
 						.filter((status) => TOOL_KEY_GROUP(status.id) === id)
 						.map((status) =>
 							isPlainAuthSetting(status.id) ? (
-								// The Azure region: a setting under the Azure key, not a key.
 								<PlainSettingRow
 									key={status.id}
 									label="Region"
@@ -672,6 +667,7 @@ export function KeysSection({
 									status={status}
 									onSave={(v) => saveKey(status.id, v)}
 									onClear={() => deleteKey(status.id)}
+									externalError={rowErrors[status.id]}
 									testid={`key-${status.id.toLowerCase()}`}
 								/>
 							) : (
@@ -690,6 +686,7 @@ export function KeysSection({
 									onCancel={() => setOpenRow(null)}
 									onDelete={() => deleteKey(status.id)}
 									onEnabledChange={(on) => setKeyEnabled(status.id, on)}
+									externalError={rowErrors[status.id]}
 									testid={`key-${status.id.toLowerCase()}`}
 								/>
 							),
@@ -700,7 +697,6 @@ export function KeysSection({
 	);
 }
 
-/** Paste field for a provider chosen in the Add dropdown, until saved or cancelled. */
 function AddProviderEditor({
 	provider,
 	onSave,
@@ -727,7 +723,7 @@ function AddProviderEditor({
 					aria-label={`${provider.label} key`}
 					data-testid={`key-${provider.id}-input`}
 					autoFocus
-					className="h-8.5 min-w-0 flex-1 rounded-lg border border-border/80 bg-background/80 px-3 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
+					className="h-8.5 min-w-0 flex-1 rounded-sm border border-border/80 bg-background/80 px-3 font-mono text-xs text-foreground outline-hidden placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
 				/>
 				<Button
 					type="button"
@@ -742,7 +738,7 @@ function AddProviderEditor({
 					type="button"
 					onClick={onCancel}
 					data-testid={`key-${provider.id}-cancel`}
-					className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+					className="shrink-0 cursor-pointer rounded-sm px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				>
 					Cancel
 				</button>
@@ -756,55 +752,66 @@ function AddProviderEditor({
 	);
 }
 
-/** A var in auth.json that no catalog entry knows: read only, but removable. */
-function UnknownKeyRow({ status, onDelete }: { status: AuthKeyStatus; onDelete: () => Promise<void> }) {
+function UnknownKeyRow({
+	status,
+	onDelete,
+	error,
+}: {
+	status: AuthKeyStatus;
+	onDelete: () => Promise<void>;
+	error?: string;
+}) {
 	const [confirm, setConfirm] = useState(false);
 	const removable = status.source === "file";
 	return (
-		<div
-			data-testid={`unknown-${status.id}`}
-			className="flex items-center justify-between gap-3 rounded-xl border border-border/40 bg-accent/10 px-3.5 py-2.5"
-		>
-			<span className="font-mono text-xs text-muted-foreground">{status.id}</span>
-			<span className="flex items-center gap-3">
-				<span className="font-mono text-[11px] text-muted-foreground">{status.masked}</span>
-				{removable && !confirm && (
-					<button
-						type="button"
-						onClick={() => setConfirm(true)}
-						data-testid={`unknown-${status.id}-delete`}
-						className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-miss"
-					>
-						Delete
-					</button>
-				)}
-				{confirm && (
-					<span
-						className="flex shrink-0 items-center gap-2 text-xs"
-						data-testid={`unknown-${status.id}-delete-confirm`}
-					>
-						<span className="text-muted-foreground">Delete this variable?</span>
+		<div data-testid={`unknown-${status.id}`}>
+			<div className="flex items-center justify-between gap-3 rounded-xl border border-border/40 bg-accent/10 px-3.5 py-2.5">
+				<span className="font-mono text-xs text-muted-foreground">{status.id}</span>
+				<span className="flex items-center gap-3">
+					<span className="font-mono text-[11px] text-muted-foreground">{status.masked}</span>
+					{removable && !confirm && (
 						<button
 							type="button"
-							onClick={() => {
-								setConfirm(false);
-								void onDelete();
-							}}
-							data-testid={`unknown-${status.id}-delete-confirm-yes`}
-							className="cursor-pointer font-medium text-miss underline-offset-2 hover:underline"
+							onClick={() => setConfirm(true)}
+							data-testid={`unknown-${status.id}-delete`}
+							className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-miss"
 						>
 							Delete
 						</button>
-						<button
-							type="button"
-							onClick={() => setConfirm(false)}
-							className="cursor-pointer text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+					)}
+					{confirm && (
+						<span
+							className="flex shrink-0 items-center gap-2 text-xs"
+							data-testid={`unknown-${status.id}-delete-confirm`}
 						>
-							Keep
-						</button>
-					</span>
-				)}
-			</span>
+							<span className="text-muted-foreground">Delete this variable?</span>
+							<button
+								type="button"
+								onClick={() => {
+									setConfirm(false);
+									void onDelete();
+								}}
+								data-testid={`unknown-${status.id}-delete-confirm-yes`}
+								className="cursor-pointer font-medium text-miss underline-offset-2 hover:underline"
+							>
+								Delete
+							</button>
+							<button
+								type="button"
+								onClick={() => setConfirm(false)}
+								className="cursor-pointer text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+							>
+								Keep
+							</button>
+						</span>
+					)}
+				</span>
+			</div>
+			{error && (
+				<p role="alert" data-testid={`unknown-${status.id}-error`} className="px-1 pt-1 text-xs text-miss">
+					{error}
+				</p>
+			)}
 		</div>
 	);
 }

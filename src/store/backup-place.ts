@@ -1,26 +1,12 @@
-/**
- * Where the copies go, remembered across restarts (Settings → Backup): the
- * folder this computer copies to, and whether the private bucket is one of the
- * places as well. A record of its own at the data-dir seam, on the same
- * discipline as src/store/auth.ts: re-read at every access so a hand-edit works,
- * an absent or corrupt file is the documented first-boot state (the bucket, no
- * folder), and the write is atomic so a half file never reads as a choice.
- *
- * The key it used to hold, `destination`, chose between the two. An older file
- * is read as that choice: a folder destination keeps its folder and turns the
- * bucket off, a bucket destination forgets the folder it was only remembering.
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
+import { writeFileAtomic } from "./atomic-file.ts";
 
 export const BACKUP_PLACE_FILE = path.join(PATHS.base, "backup-place.json");
 
-export interface BackupPlace {
-	/** The folder this computer copies to as well; null = it does not copy to a folder. */
+interface BackupPlace {
 	folder: string | null;
-	/** Whether this computer copies to the private bucket as well. */
 	bucket: boolean;
 }
 
@@ -43,9 +29,5 @@ export function readBackupPlace(): BackupPlace {
 }
 
 export function writeBackupPlace(place: BackupPlace): void {
-	const dir = path.dirname(BACKUP_PLACE_FILE);
-	fs.mkdirSync(dir, { recursive: true });
-	const tmp = path.join(dir, `.${path.basename(BACKUP_PLACE_FILE)}.tmp-${process.pid}`);
-	fs.writeFileSync(tmp, `${JSON.stringify(place, null, "\t")}\n`);
-	fs.renameSync(tmp, BACKUP_PLACE_FILE);
+	writeFileAtomic(BACKUP_PLACE_FILE, `${JSON.stringify(place, null, "\t")}\n`);
 }

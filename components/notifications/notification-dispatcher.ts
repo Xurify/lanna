@@ -1,28 +1,14 @@
-/**
- * Reminder alerts to the OS, the in-app banner bus and the sound engine.
- *
- * The desktop shell raises the OS notification itself
- * (electron/notifications-ipc.cjs): Chromium refuses the renderer's own
- * Notification API there, reporting Notification.permission as "denied" and
- * erroring in the constructor even though the shell grants the permission
- * (measured with Electron 45 on Windows).
- */
+// In Electron, Chromium reports Notification.permission as 'denied' and the constructor errors,
+// even when the shell grants permission (measured on Electron 45, Windows).
 
 import type { ScheduledNudge, NotificationSoundPreset } from "@/src/core";
 import { playReminderSound } from "./reminder-sound.ts";
-import { openNudge, recordNotification } from "./notification-store.ts";
-
-export type BannerAlertHandler = (nudge: ScheduledNudge) => void;
-
-const bannerHandlers = new Set<BannerAlertHandler>();
-
-export function subscribeToBannerAlerts(handler: BannerAlertHandler): () => void {
-	bannerHandlers.add(handler);
-	return () => bannerHandlers.delete(handler);
-}
+import { isVisibleReminder, openNudge, readNotificationLog, recordNotification } from "./notification-store.ts";
+import { readHiddenLanguages } from "@/components/hidden-languages";
 
 interface DesktopNotifications {
-	notify: (payload: { id: string; title: string; body: string }) => Promise<boolean>;
+	notify: (payload: { id: string; title: string; body: string; languageId?: string }) => Promise<boolean>;
+	dismissHidden?: (hidden: readonly string[]) => Promise<void>;
 	onOpen?: (cb: (id: string) => void) => () => void;
 }
 
@@ -54,18 +40,36 @@ export async function requestDesktopNotificationPermission(): Promise<Notificati
 const pendingDesktopNudges = new Map<string, ScheduledNudge>();
 let desktopClicksBound = false;
 
-function bindDesktopClicks(desktop: DesktopNotifications): void {
-	if (desktopClicksBound || !desktop.onOpen) return;
+const browserAlerts = new Map<Notification, ScheduledNudge>();
+
+export function dismissHiddenAlerts(): void {
+	for (const [notification, nudge] of browserAlerts) {
+		if (!isVisibleReminder(nudge)) {
+			notification.close();
+			browserAlerts.delete(notification);
+		}
+	}
+	for (const [id, nudge] of pendingDesktopNudges) {
+		if (!isVisibleReminder(nudge)) pendingDesktopNudges.delete(id);
+	}
+	void desktopNotifications()
+		?.dismissHidden?.(readHiddenLanguages())
+		.catch(() => {});
+}
+
+export function bindDesktopClicks(): void {
+	const desktop = desktopNotifications();
+	if (!desktop || desktopClicksBound || !desktop.onOpen) return;
 	desktopClicksBound = true;
 	desktop.onOpen((id) => {
-		const nudge = pendingDesktopNudges.get(id);
+		const nudge = pendingDesktopNudges.get(id) ?? readNotificationLog().find((entry) => entry.nudge.id === id)?.nudge;
 		if (!nudge) return;
 		pendingDesktopNudges.delete(id);
 		openNudge(nudge);
 	});
 }
 
-export interface DispatchAlertOptions {
+interface DispatchAlertOptions {
 	nudge: ScheduledNudge;
 	soundPreset?: NotificationSoundPreset;
 	systemNotification?: boolean;
@@ -76,22 +80,12 @@ export interface DispatchAlertOptions {
 export async function dispatchReminderAlert(options: DispatchAlertOptions): Promise<void> {
 	const { nudge, soundPreset = "chime", systemNotification = true, inAppBanner = true, onActionClick } = options;
 
+	if (!isVisibleReminder(nudge)) return;
 	recordNotification(nudge);
 
-	try {
-		await playReminderSound(soundPreset);
-	} catch {
-		// A missing or undecodable sound must not stop the alert
-	}
-
-	if (inAppBanner) {
-		for (const handler of bannerHandlers) {
-			try {
-				handler(nudge);
-			} catch {
-				// One banner's failure must not stop the others
-			}
-		}
+	void playReminderSound(soundPreset).catch(() => {});
+	if (inAppBanner && typeof window !== "undefined") {
+		window.dispatchEvent(new CustomEvent("lanna:reminder-banner", { detail: nudge }));
 	}
 
 	if (!systemNotification) return;
@@ -99,8 +93,13 @@ export async function dispatchReminderAlert(options: DispatchAlertOptions): Prom
 	const desktop = desktopNotifications();
 	if (desktop) {
 		pendingDesktopNudges.set(nudge.id, nudge);
-		bindDesktopClicks(desktop);
-		await desktop.notify({ id: nudge.id, title: nudge.title, body: nudge.message });
+		bindDesktopClicks();
+		await desktop.notify({
+			id: nudge.id,
+			title: nudge.title,
+			body: nudge.message,
+			...(nudge.languageId && { languageId: nudge.languageId }),
+		});
 		return;
 	}
 
@@ -110,17 +109,18 @@ export async function dispatchReminderAlert(options: DispatchAlertOptions): Prom
 				body: nudge.message,
 				icon: "/favicon.ico",
 				tag: nudge.id,
-				silent: true, // Audio comes from our own sound engine.
+				silent: true,
 			});
+			browserAlerts.set(notification, nudge);
+			notification.onclose = () => browserAlerts.delete(notification);
 			notification.onclick = () => {
+				if (!isVisibleReminder(nudge)) return;
 				window.focus();
 				notification.close();
 				if (onActionClick) onActionClick();
 				else openNudge(nudge);
 			};
-		} catch {
-			// A refused notification leaves the in-app banner as the alert
-		}
+		} catch {}
 	}
 }
 

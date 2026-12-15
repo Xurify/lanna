@@ -1,81 +1,42 @@
-/**
- * Which pair to catch, and whether the model's item checks out (Lanna,
- * 2026-11-05; creator-hooks proposal 6). Catch the mistake shows a short item
- * with one wrong word from a pair the learner keeps mixing up (E24); the
- * learner taps it and types the right one.
- *
- * chooseCatch picks the pair before the item is written. A pair qualifies with
- * CATCH_MIN_MISSES misses on the learner's record, when it is one of the
- * verified pairs (E11: curriculum/<language>/pairs.json, with the sentences the
- * drop rule asks for), and when none of the last CATCH_RECENT_ITEMS items used
- * it. Open mix-ups come first, then the most misses, then the latest.
- *
- * verifyCatch checks what the model returns, in code (E29): the wrong word is a
- * token of the mistaken sentence and resolves in the lexicon to its own twin
- * and not the other; the right word is a token of the correction; both
- * sentences carry the item's label; the pair is verified. An item that fails is
- * dropped with its reason.
- *
- * Pure: the pairs and families are bundled JSON, no fs.
- */
 import { formsOfEntry, MIN_PAIR_SENTENCES, pairSentences, type PairDef } from "./pairs.ts";
 import { entryLemma, type LexiconEntry } from "./review.ts";
 import { mixupStatus, type Mixup, type MixupRecord } from "./mixups.ts";
 import type { StorySentence } from "./reading.ts";
 
-/** The checked mistake: where it is, what is wrong and what is right, with the pair's rule. */
 interface CatchMark {
-	/** The pair's id in curriculum/<language>/pairs.json ("kam-vs-kde"). */
 	pair: string;
-	/** Index of the sentence with the wrong word; the correction is the next one. */
 	sentence: number;
-	/** The wrong word, as it is written in that sentence. */
 	wrong: string;
-	/** The right word, as it is written in the correction. */
 	right: string;
-	/** Lexicon slugs of the two words. */
 	wrongSlug: string;
 	rightSlug: string;
-	/** The pair's rule, one English line. */
 	rule: string;
-	/** The label both sentences carry. */
 	speaker: string;
 }
 
-/** The mistake as the model returns it, before the code checks it. */
 export interface CatchDraftMark {
 	sentence: number;
 	wrong: string;
 	right: string;
 }
 
-/** Misses on a pair before it can be caught: one miss is already sent to review. */
 export const CATCH_MIN_MISSES = 2;
-/** Items whose pairs are kept out of the next choice. */
 export const CATCH_RECENT_ITEMS = 5;
 
-/** One word of the pair: its lexicon entry and the forms the lexicon attests. */
 export interface CatchWord {
 	slug: string;
 	lemma: string;
 	forms: string[];
 }
 
-/** The pair chosen for an item, before anything is written. */
 export interface CatchTarget {
-	/** The pair's id in pairs.json. */
 	pair: string;
-	/** The pair's rule, one English line. */
 	rule: string;
-	/** The label every sentence of the item carries (an item has no cast). */
 	speaker: string;
-	/** The word the speaker uses by mistake. */
 	wrong: CatchWord;
-	/** The word the sentence needs; the speaker says it in the correction. */
 	right: CatchWord;
 }
 
-/** What the chooser and the checker read from the dictionary (src/agent/lexicon.ts). */
 export interface CatchLexicon {
 	entries: readonly LexiconEntry[];
 	bySlug: ReadonlyMap<string, LexiconEntry>;
@@ -85,16 +46,12 @@ interface CatchChoice {
 	record: MixupRecord;
 	lexicon: CatchLexicon;
 	pairs: readonly PairDef[];
-	/** Pair ids the last items used. */
 	recentPairs: readonly string[];
-	/** The label the item sentences carry; empty means no item can be made. */
 	speaker: string;
 }
 
-/** The result of checking an item: the mistake to keep, or why it was dropped. */
 type CatchCheck = { slip: CatchMark } | { reason: string };
 
-/** The model may wrap a form in punctuation, so the match ignores it. */
 function clean(form: string): string {
 	return form
 		.trim()
@@ -112,8 +69,6 @@ function catchWord(lexicon: CatchLexicon, slug: string): CatchWord {
 	return { slug, lemma: entryLemma(entry), forms: formsOfEntry(entry) };
 }
 
-/** The verified pair two lexicon entries make: their lemmas are the pair's
- *  twins, and the pair has the sentences the drop rule asks for (E11). */
 function verifiedPairFor(
 	lexicon: CatchLexicon,
 	pairs: readonly PairDef[],
@@ -135,9 +90,6 @@ function verifiedPairFor(
 	return pairSentences(lexicon.entries, def).length >= MIN_PAIR_SENTENCES ? def : null;
 }
 
-/** Which twin the learner was asked for in their last miss (the sentence's
- *  own form is the answer) and which they gave: the item repeats that mistake.
- *  Null when the record does not say which is which. */
 function direction(m: Mixup, bySlug: ReadonlyMap<string, LexiconEntry>): { wrong: string; right: string } | null {
 	const last = m.seen?.[m.seen.length - 1];
 	if (!last) return null;
@@ -180,7 +132,6 @@ export function chooseCatch(input: CatchChoice): CatchTarget | null {
 	};
 }
 
-/** The word token of a sentence that is this form, as the sentence writes it. */
 function wordOf(sentence: StorySentence, form: string): string | null {
 	const want = clean(form);
 	const hit = sentence.tokens.find((t) => t.word && t.text.toLowerCase() === want);
@@ -192,7 +143,6 @@ function resolvesOnly(form: string, own: string, other: string, lexicon: CatchLe
 	return formsOf(lexicon.bySlug, own).has(f) && !formsOf(lexicon.bySlug, other).has(f);
 }
 
-/** Check the mistake the model returned against the target the brief named. */
 export function verifyCatch(
 	draft: CatchDraftMark | undefined,
 	target: CatchTarget,

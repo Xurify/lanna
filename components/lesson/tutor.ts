@@ -1,16 +1,5 @@
 "use client";
 
-/**
- * Starting a tutor chat from outside the composer: a tutor unit opens an
- * Ask-kind session with a prepared first message (POST /api/chats, then
- * /chat/<id>?prompt=…, whose page delivers the message as turn 1). The
- * unit's method rides the system prompt's tutor-unit fragment (the
- * record's tutorUnit), not the message. A lesson's "Why?" reuses the
- * Why? index instead: POST /api/why looks the (sentence, answer) pair up,
- * and an existing chat is reopened as it is, with no new turn, so the
- * explanation is paid for once.
- */
-
 interface WhyReuse {
 	sentence: string;
 	answer: string;
@@ -20,12 +9,6 @@ interface WhyReuse {
 	focus?: string;
 }
 
-/**
- * Open a tutor chat with a prepared first message. With `reuse` (a lesson's
- * Why?), POST /api/why first looks the (sentence, answer) pair up in the
- * profile's Why? index: an existing chat is reopened as it is, with no new
- * turn, so the explanation is paid for once.
- */
 export async function startTutorChat(
 	router: { push: (href: string) => void },
 	opts: {
@@ -36,8 +19,6 @@ export async function startTutorChat(
 		reuse?: WhyReuse;
 	},
 ): Promise<void> {
-	// A tutor unit's session counts when the learner first types (the server,
-	// src/server/turn/persist.ts), so the chat carries the unit.
 	const tutorUnit = opts.activity === "tutor" && !opts.reuse ? opts.unit : undefined;
 	if (opts.reuse) {
 		const res = await fetch("/api/why", {

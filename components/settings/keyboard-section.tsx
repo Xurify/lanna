@@ -1,16 +1,8 @@
 "use client";
-/**
- * The Keyboard section: view, rebind and reset shortcuts over core/keyboard.ts.
- * Overrides persist in localStorage (lanna:keymap, overrides only, merged over
- * DEFAULT_BINDINGS), so a rebind applies on the next keydown with no reload.
- *
- * Rebind captures the next keydown (capture phase). Escape cancels. displayOnly
- * actions belong to a surface and are listed but never rebindable. No conflict
- * detection: on a clash, the first match in registry order wins.
- */
 
 import { useEffect, useState } from "react";
 import {
+	belongsToLayoutAccent,
 	KEYBOARD_ACTIONS,
 	eventBinding,
 	formatBinding,
@@ -27,7 +19,6 @@ const SCOPES: { scope: KeyScope; label: string }[] = [
 	{ scope: "chat", label: "Chat" },
 ];
 
-/** One change to the overrides map. binding null resets the action to its default. */
 function nextOverrides(
 	current: Partial<Record<KeyAction, string>>,
 	id: KeyAction,
@@ -46,29 +37,28 @@ export function KeyboardSection() {
 	const [confirmReset, setConfirmReset] = useState(false);
 	const [holdAccents, setHoldAccents] = useHoldAccents();
 
-	// localStorage is read post-mount (SSR-safe); `nonce` re-reads after writes.
+	// localStorage does not exist during server rendering, so it is read after mount.
 	useEffect(() => {
 		setOverrides(loadOverrides());
 	}, [nonce]);
 
-	// Capture listener, armed only while a rebind is pending.
 	useEffect(() => {
 		if (!rebinding) return;
-		const onKey = (e: KeyboardEvent) => {
-			e.preventDefault();
-			e.stopPropagation();
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			if (event.key === "Escape") {
 				setRebinding(null);
 				return;
 			}
-			// Modifier keydowns are not bindings on their own; keep listening.
-			if (e.key === "Control" || e.key === "Meta" || e.key === "Alt" || e.key === "Shift") return;
-			const binding = eventBinding(e);
+			if (event.key === "Control" || event.key === "Meta" || event.key === "Alt" || event.key === "Shift") return;
+			const binding = eventBinding(event);
 			if (!binding) return;
 			const next = nextOverrides(loadOverrides(), rebinding, binding);
 			saveOverrides(next);
 			setRebinding(null);
-			setNonce((n) => n + 1);
+			setNonce((count) => count + 1);
 		};
 		window.addEventListener("keydown", onKey, true);
 		return () => window.removeEventListener("keydown", onKey, true);

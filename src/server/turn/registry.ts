@@ -5,7 +5,7 @@ interface TurnRegistryGlobal {
 	__lhTurnFailures?: Map<string, string>;
 }
 
-export type AbortTurnOutcome = { ok: true } | { ok: false; reason: "not_running" };
+type AbortTurnOutcome = { ok: true } | { ok: false; reason: "not_running" };
 
 function runs(): Map<string, PiTurnHandle> {
 	const g = globalThis as typeof globalThis & TurnRegistryGlobal;

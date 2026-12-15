@@ -1,14 +1,5 @@
 "use client";
 
-/**
- * The projected line (2026-10-29) — where the learner will be
- * if they keep this pace. A solid line for what the days show so far, a
- * dashed one forward at the pace, the level's hours as a mark, and (full
- * size) a scrub to read any day. Two sizes: a sparkline for Today, the
- * full chart in the hours sheet. Every number comes from
- * src/core/trajectory.ts; this only draws it.
- */
-
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
@@ -40,7 +31,6 @@ function formatValue(metric: TrajectoryMetric, v: number): string {
 	return `${Math.round(v).toLocaleString("en-GB")} words`;
 }
 
-/** The one-line answer: when the target lands, or what the pace buys. */
 export function trajectoryHeadline(t: Trajectory, now: Date, targetLevel: Cefr): string {
 	if (!t.ready)
 		return t.metric === "words" ? "Collecting your first week of word counts" : "Finish a lesson to start the line";
@@ -106,7 +96,6 @@ export function TrajectoryChart({
 	const line = (pts: readonly TrajectoryPoint[]) =>
 		pts.map((p, i) => `${i ? "L" : "M"}${x(p.day).toFixed(1)} ${y(p.value).toFixed(1)}`).join(" ");
 
-	// Level marks: hours only, the ones inside the drawn range.
 	const marks =
 		t.metric === "hours"
 			? CEFR_ORDER.filter((l) => GUIDED_HOURS[l] <= geo.ymax && GUIDED_HOURS[l] > 0).map((l) => ({

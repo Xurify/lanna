@@ -38,7 +38,7 @@ Before finalizing meaningful Slovak output, check:
 
 A confident wrong form is worse than a flagged one. When any form, meaning, or norm is not certain:
 
-1. **The repo's own data**: `content/dictionary/words.json` and the curated seed (`src/lib/catalog/entries.ts`) show how a lemma is already presented.
+1. **The repo's own data**: `content/dictionary/words.json` and the curated seed (`slovak.wiki:src/lib/catalog/entries.ts`) show how a lemma is already presented.
 2. **JÚĽŠ dictionaries** at [slovnik.juls.savba.sk](https://slovnik.juls.savba.sk/): KSSJ (meaning, register labels, aspect `dok./nedok.`), PSP (spelling and inflected forms), SSSJ (detailed modern usage), and the synonym dictionary.
 3. **Slovak National Corpus** at [korpus.sk](https://korpus.sk/) to check whether a collocation is actually used and how often.
 4. **Jazyková poradňa JÚĽŠ** for normative questions (bohemisms, disputed constructions).

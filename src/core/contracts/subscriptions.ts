@@ -6,6 +6,10 @@ export const SUBSCRIPTIONS = [
 
 export type SubscriptionId = (typeof SUBSCRIPTIONS)[number]["id"];
 
+export function isSubscriptionProvider(provider: string): provider is SubscriptionId {
+	return SUBSCRIPTIONS.some((subscription) => subscription.id === provider);
+}
+
 export interface SubscriptionLogin {
 	url?: string;
 	userCode?: string;

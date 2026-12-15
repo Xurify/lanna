@@ -5,16 +5,16 @@ import { entryLemma, exampleText, type LexiconEntry } from "./review.ts";
 
 export const NOTE_SENTENCES = 5;
 export const NOTE_MIN_SENTENCES = 2;
-export const NOTE_ASKED_WORDS = 30;
+const NOTE_ASKED_WORDS = 30;
 export const NOTE_MAX_WORDS = 60;
 
-export interface NoteSentence {
+interface NoteSentence {
 	id: string;
 	text: string;
 	en: string;
 }
 
-export interface NoteWord {
+interface NoteWord {
 	slug: string;
 	lemma: string;
 	gloss: string;
@@ -23,18 +23,18 @@ export interface NoteWord {
 	forms: string[];
 }
 
-export interface MissNoteEvidence {
+interface MissNoteEvidence {
 	key: string;
 	words: [NoteWord, NoteWord];
 }
 
-export interface MissNoteDraft {
+interface MissNoteDraft {
 	differ: boolean;
 	note: string;
 	cites: string[];
 }
 
-export type MissNoteCheck = { ok: true } | { ok: false; reason: string };
+type MissNoteCheck = { ok: true } | { ok: false; reason: string };
 
 export interface MissNoteJudgement {
 	supported: boolean;
@@ -57,7 +57,7 @@ export interface MissNote {
 	attempts?: number;
 }
 
-export const MISS_NOTE_ATTEMPTS = 2;
+const MISS_NOTE_ATTEMPTS = 2;
 
 export function missNoteSettled(note: Pick<MissNote, "status" | "attempts">): boolean {
 	return note.status !== "rejected" || (note.attempts ?? 1) >= MISS_NOTE_ATTEMPTS;

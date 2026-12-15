@@ -1,31 +1,26 @@
-/**
- * GET /api/day?tz=<minutes> — today across every language in the list:
- * each language's plan, its minutes a day and what it has had today
- * (src/server/day-plan.ts).
- * PUT /api/day {minutes: {<language id>: <minutes a day>}} — split the day:
- * each named language's minutes a day, which its plan and estimates follow.
- */
-
-import { BODY_LIMITS, bodyTooLarge, languageDay, setLanguageMinutes } from "@/src/server";
+import { apiRoute, readJsonBody, tzOf } from "@/src/server/api-route";
+import { languageDay, setLanguageMinutes } from "@/src/server/day-plan";
 
 export const dynamic = "force-dynamic";
 
-function tzOf(req: Request): number | undefined {
-	const tz = Number(new URL(req.url).searchParams.get("tz"));
-	return Number.isFinite(tz) && Math.abs(tz) <= 840 ? tz : undefined;
-}
-
-export async function GET(req: Request) {
+export const GET = apiRoute(async function GET(req: Request) {
 	return Response.json(languageDay(tzOf(req)));
-}
+});
 
-export async function PUT(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
-	const body = (await req.json().catch(() => null)) as { minutes?: unknown } | null;
+export const PUT = apiRoute(async function PUT(req: Request) {
+	const body = (await readJsonBody(req)) as { minutes?: unknown; scope?: unknown } | null;
 	const minutes = body?.minutes;
-	if (!minutes || typeof minutes !== "object" || Array.isArray(minutes)) {
+	const scope = body?.scope ?? "daily";
+	if (scope !== "daily" && scope !== "today" && scope !== "reset")
+		return Response.json({ message: "Invalid plan duration" }, { status: 400 });
+	if (
+		!minutes ||
+		typeof minutes !== "object" ||
+		Array.isArray(minutes) ||
+		!Object.keys(minutes).length ||
+		Object.values(minutes).some((n) => typeof n !== "number" || !Number.isInteger(n) || n < 5 || n > 600)
+	) {
 		return Response.json({ message: "body must be {minutes: {<language>: <minutes a day>}}" }, { status: 400 });
 	}
-	return Response.json(setLanguageMinutes(minutes as Record<string, number>, tzOf(req)));
-}
+	return Response.json(setLanguageMinutes(minutes as Record<string, number>, tzOf(req), new Date(), scope));
+});

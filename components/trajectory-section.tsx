@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * "Where you're heading" (2026-10-29) — the projected line in
- * the hours sheet: a Hours / Units / Words switch, the headline, the chart
- * and a minutes-a-day slider that redraws it with a slower and a faster
- * scenario beside it. The slider only asks "what if"; it never changes the
- * saved plan (that is the Plan page).
- */
-
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { TrajectoryChart, trajectoryHeadline } from "@/components/trajectory-chart";
@@ -23,7 +15,6 @@ import {
 	type TrajectoryMetric,
 } from "@/src/core";
 
-/** What the line assumes about the payoff of an hour, said plainly. */
 function rateLine(t: Trajectory): string {
 	const per = t.perPracticeHour;
 	if (t.metric === "hours") {

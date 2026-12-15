@@ -1,0 +1,2646 @@
+{
+	"source": "fixture:estonian-verification",
+	"license": "Fixture sentences for offline verification",
+	"words": [
+		{
+			"slug": "tere",
+			"lemma": "tere",
+			"sk": "tere",
+			"en": "hello",
+			"cat": "Phrases",
+			"rank": 1,
+			"examples": [
+				{
+					"text": "Tere, kuidas läheb?",
+					"sk": "Tere, kuidas läheb?",
+					"en": "Hello, how are you?",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Tere",
+						"at": 0
+					}
+				},
+				{
+					"text": "Tere, minu sõber!",
+					"sk": "Tere, minu sõber!",
+					"en": "Hello, my friend!",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Tere",
+						"at": 0
+					}
+				},
+				{
+					"text": "Ta ütles tere.",
+					"sk": "Ta ütles tere.",
+					"en": "She said hello.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "tere",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "aitah",
+			"lemma": "aitäh",
+			"sk": "aitäh",
+			"en": "thank you",
+			"cat": "Phrases",
+			"rank": 2,
+			"examples": [
+				{
+					"text": "Aitäh abi eest.",
+					"sk": "Aitäh abi eest.",
+					"en": "Thank you for the help.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Aitäh",
+						"at": 0
+					}
+				},
+				{
+					"text": "Suur aitäh sulle.",
+					"sk": "Suur aitäh sulle.",
+					"en": "Thank you very much.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "aitäh",
+						"at": 5
+					}
+				},
+				{
+					"text": "Ta ütles aitäh.",
+					"sk": "Ta ütles aitäh.",
+					"en": "He said thank you.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "aitäh",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "palun",
+			"lemma": "palun",
+			"sk": "palun",
+			"en": "please; you are welcome",
+			"cat": "Phrases",
+			"rank": 3,
+			"examples": [
+				{
+					"text": "Palun, istuge siia.",
+					"sk": "Palun, istuge siia.",
+					"en": "Please, sit here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Palun",
+						"at": 0
+					}
+				},
+				{
+					"text": "Anna palun vett.",
+					"sk": "Anna palun vett.",
+					"en": "Please give me water.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "palun",
+						"at": 5
+					}
+				},
+				{
+					"text": "Palun, korda seda.",
+					"sk": "Palun, korda seda.",
+					"en": "Please, repeat that.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Palun",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "jah",
+			"lemma": "jah",
+			"sk": "jah",
+			"en": "yes",
+			"cat": "Phrases",
+			"rank": 4,
+			"examples": [
+				{
+					"text": "Jah, ma tulen.",
+					"sk": "Jah, ma tulen.",
+					"en": "Yes, I am coming.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Jah",
+						"at": 0
+					}
+				},
+				{
+					"text": "Jah, see sobib.",
+					"sk": "Jah, see sobib.",
+					"en": "Yes, that works.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Jah",
+						"at": 0
+					}
+				},
+				{
+					"text": "Jah, olen valmis.",
+					"sk": "Jah, olen valmis.",
+					"en": "Yes, I am ready.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Jah",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "ei",
+			"lemma": "ei",
+			"sk": "ei",
+			"en": "no; not",
+			"cat": "Phrases",
+			"rank": 5,
+			"examples": [
+				{
+					"text": "Ei, aitäh sulle.",
+					"sk": "Ei, aitäh sulle.",
+					"en": "No, thank you.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Ei",
+						"at": 0
+					}
+				},
+				{
+					"text": "Ei, see jääb.",
+					"sk": "Ei, see jääb.",
+					"en": "No, that stays.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Ei",
+						"at": 0
+					}
+				},
+				{
+					"text": "Ma ei tea.",
+					"sk": "Ma ei tea.",
+					"en": "I do not know.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "ei",
+						"at": 3
+					}
+				}
+			]
+		},
+		{
+			"slug": "head-aega",
+			"lemma": "head aega",
+			"sk": "head aega",
+			"en": "goodbye",
+			"cat": "Phrases",
+			"rank": 6,
+			"examples": [
+				{
+					"text": "Head aega, sõber!",
+					"sk": "Head aega, sõber!",
+					"en": "Goodbye, friend!",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Head aega",
+						"at": 0
+					}
+				},
+				{
+					"text": "Ta ütles head aega.",
+					"sk": "Ta ütles head aega.",
+					"en": "He said goodbye.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "head aega",
+						"at": 9
+					}
+				},
+				{
+					"text": "Head aega ja nägemist!",
+					"sk": "Head aega ja nägemist!",
+					"en": "Goodbye and see you!",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Head aega",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "vabandust",
+			"lemma": "vabandust",
+			"sk": "vabandust",
+			"en": "sorry; excuse me",
+			"cat": "Phrases",
+			"rank": 7,
+			"examples": [
+				{
+					"text": "Vabandust, kus see on?",
+					"sk": "Vabandust, kus see on?",
+					"en": "Excuse me, where is it?",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Vabandust",
+						"at": 0
+					}
+				},
+				{
+					"text": "Vabandust, jäin hiljaks.",
+					"sk": "Vabandust, jäin hiljaks.",
+					"en": "Sorry, I was late.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Vabandust",
+						"at": 0
+					}
+				},
+				{
+					"text": "Ta ütles vabandust.",
+					"sk": "Ta ütles vabandust.",
+					"en": "She said sorry.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "vabandust",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "paike",
+			"lemma": "päike",
+			"sk": "päike",
+			"en": "sun",
+			"cat": "Nouns",
+			"rank": 8,
+			"examples": [
+				{
+					"text": "Päike paistab täna.",
+					"sk": "Päike paistab täna.",
+					"en": "The sun shines today.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Päike",
+						"at": 0
+					}
+				},
+				{
+					"text": "Soe päike tõuseb.",
+					"sk": "Soe päike tõuseb.",
+					"en": "The warm sun rises.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "päike",
+						"at": 4
+					}
+				},
+				{
+					"text": "Seal paistab päike.",
+					"sk": "Seal paistab päike.",
+					"en": "The sun is shining there.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "päike",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "vihm",
+			"lemma": "vihm",
+			"sk": "vihm",
+			"en": "rain",
+			"cat": "Nouns",
+			"rank": 9,
+			"examples": [
+				{
+					"text": "Vihm sajab õues.",
+					"sk": "Vihm sajab õues.",
+					"en": "Rain is falling outside.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Vihm",
+						"at": 0
+					}
+				},
+				{
+					"text": "Tugev vihm algas.",
+					"sk": "Tugev vihm algas.",
+					"en": "Heavy rain started.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "vihm",
+						"at": 6
+					}
+				},
+				{
+					"text": "Täna sajab vihm.",
+					"sk": "Täna sajab vihm.",
+					"en": "Today rain falls.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "vihm",
+						"at": 11
+					}
+				}
+			]
+		},
+		{
+			"slug": "lumi",
+			"lemma": "lumi",
+			"sk": "lumi",
+			"en": "snow",
+			"cat": "Nouns",
+			"rank": 10,
+			"examples": [
+				{
+					"text": "Valge lumi sajab.",
+					"sk": "Valge lumi sajab.",
+					"en": "White snow is falling.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "lumi",
+						"at": 6
+					}
+				},
+				{
+					"text": "Lumi katab maa.",
+					"sk": "Lumi katab maa.",
+					"en": "Snow covers the ground.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Lumi",
+						"at": 0
+					}
+				},
+				{
+					"text": "Talvel tuleb lumi.",
+					"sk": "Talvel tuleb lumi.",
+					"en": "In winter snow comes.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "lumi",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "tuul",
+			"lemma": "tuul",
+			"sk": "tuul",
+			"en": "wind",
+			"cat": "Nouns",
+			"rank": 11,
+			"examples": [
+				{
+					"text": "Külm tuul puhub.",
+					"sk": "Külm tuul puhub.",
+					"en": "A cold wind blows.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "tuul",
+						"at": 5
+					}
+				},
+				{
+					"text": "Tuul on tugev.",
+					"sk": "Tuul on tugev.",
+					"en": "The wind is strong.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Tuul",
+						"at": 0
+					}
+				},
+				{
+					"text": "Õues puhub tuul.",
+					"sk": "Õues puhub tuul.",
+					"en": "Wind blows outside.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "tuul",
+						"at": 11
+					}
+				}
+			]
+		},
+		{
+			"slug": "pilv",
+			"lemma": "pilv",
+			"sk": "pilv",
+			"en": "cloud",
+			"cat": "Nouns",
+			"rank": 12,
+			"examples": [
+				{
+					"text": "Valge pilv liigub.",
+					"sk": "Valge pilv liigub.",
+					"en": "A white cloud moves.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "pilv",
+						"at": 6
+					}
+				},
+				{
+					"text": "Pilv katab taeva.",
+					"sk": "Pilv katab taeva.",
+					"en": "A cloud covers the sky.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Pilv",
+						"at": 0
+					}
+				},
+				{
+					"text": "Taevas on pilv.",
+					"sk": "Taevas on pilv.",
+					"en": "There is a cloud in the sky.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "pilv",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "leib",
+			"lemma": "leib",
+			"sk": "leib",
+			"en": "bread",
+			"cat": "Nouns",
+			"rank": 13,
+			"examples": [
+				{
+					"text": "Must leib maitseb.",
+					"sk": "Must leib maitseb.",
+					"en": "Dark bread tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "leib",
+						"at": 5
+					}
+				},
+				{
+					"text": "Leib on värske.",
+					"sk": "Leib on värske.",
+					"en": "The bread is fresh.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Leib",
+						"at": 0
+					}
+				},
+				{
+					"text": "Laual on leib.",
+					"sk": "Laual on leib.",
+					"en": "Bread is on the table.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "leib",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "juust",
+			"lemma": "juust",
+			"sk": "juust",
+			"en": "cheese",
+			"cat": "Nouns",
+			"rank": 14,
+			"examples": [
+				{
+					"text": "See juust maitseb.",
+					"sk": "See juust maitseb.",
+					"en": "This cheese tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "juust",
+						"at": 4
+					}
+				},
+				{
+					"text": "Juust on värske.",
+					"sk": "Juust on värske.",
+					"en": "The cheese is fresh.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Juust",
+						"at": 0
+					}
+				},
+				{
+					"text": "Laual on juust.",
+					"sk": "Laual on juust.",
+					"en": "Cheese is on the table.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "juust",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "muna",
+			"lemma": "muna",
+			"sk": "muna",
+			"en": "egg",
+			"cat": "Nouns",
+			"rank": 15,
+			"examples": [
+				{
+					"text": "Üks muna keeb.",
+					"sk": "Üks muna keeb.",
+					"en": "One egg is boiling.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "muna",
+						"at": 4
+					}
+				},
+				{
+					"text": "Muna on soe.",
+					"sk": "Muna on soe.",
+					"en": "The egg is warm.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Muna",
+						"at": 0
+					}
+				},
+				{
+					"text": "Siin on muna.",
+					"sk": "Siin on muna.",
+					"en": "Here is an egg.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "muna",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "oun",
+			"lemma": "õun",
+			"sk": "õun",
+			"en": "apple",
+			"cat": "Nouns",
+			"rank": 16,
+			"examples": [
+				{
+					"text": "Punane õun maitseb.",
+					"sk": "Punane õun maitseb.",
+					"en": "A red apple tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "õun",
+						"at": 7
+					}
+				},
+				{
+					"text": "Õun on magus.",
+					"sk": "Õun on magus.",
+					"en": "The apple is sweet.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Õun",
+						"at": 0
+					}
+				},
+				{
+					"text": "Siin on õun.",
+					"sk": "Siin on õun.",
+					"en": "Here is an apple.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "õun",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "supp",
+			"lemma": "supp",
+			"sk": "supp",
+			"en": "soup",
+			"cat": "Nouns",
+			"rank": 17,
+			"examples": [
+				{
+					"text": "Kuum supp maitseb.",
+					"sk": "Kuum supp maitseb.",
+					"en": "Hot soup tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "supp",
+						"at": 5
+					}
+				},
+				{
+					"text": "Supp on valmis.",
+					"sk": "Supp on valmis.",
+					"en": "The soup is ready.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Supp",
+						"at": 0
+					}
+				},
+				{
+					"text": "Laual on supp.",
+					"sk": "Laual on supp.",
+					"en": "Soup is on the table.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "supp",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "kala",
+			"lemma": "kala",
+			"sk": "kala",
+			"en": "fish",
+			"cat": "Nouns",
+			"rank": 18,
+			"examples": [
+				{
+					"text": "Värske kala maitseb.",
+					"sk": "Värske kala maitseb.",
+					"en": "Fresh fish tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kala",
+						"at": 7
+					}
+				},
+				{
+					"text": "Kala ujub kiiresti.",
+					"sk": "Kala ujub kiiresti.",
+					"en": "The fish swims fast.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Kala",
+						"at": 0
+					}
+				},
+				{
+					"text": "Taldrikul on kala.",
+					"sk": "Taldrikul on kala.",
+					"en": "There is fish on the plate.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kala",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "vesi",
+			"lemma": "vesi",
+			"sk": "vesi",
+			"en": "water",
+			"cat": "Nouns",
+			"rank": 19,
+			"examples": [
+				{
+					"text": "Külm vesi maitseb.",
+					"sk": "Külm vesi maitseb.",
+					"en": "Cold water tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "vesi",
+						"at": 5
+					}
+				},
+				{
+					"text": "Vesi on puhas.",
+					"sk": "Vesi on puhas.",
+					"en": "The water is clean.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Vesi",
+						"at": 0
+					}
+				},
+				{
+					"text": "Klaasis on vesi.",
+					"sk": "Klaasis on vesi.",
+					"en": "Water is in the glass.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "vesi",
+						"at": 11
+					}
+				}
+			]
+		},
+		{
+			"slug": "kohv",
+			"lemma": "kohv",
+			"sk": "kohv",
+			"en": "coffee",
+			"cat": "Nouns",
+			"rank": 20,
+			"examples": [
+				{
+					"text": "Kuum kohv maitseb.",
+					"sk": "Kuum kohv maitseb.",
+					"en": "Hot coffee tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kohv",
+						"at": 5
+					}
+				},
+				{
+					"text": "Kohv on valmis.",
+					"sk": "Kohv on valmis.",
+					"en": "The coffee is ready.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Kohv",
+						"at": 0
+					}
+				},
+				{
+					"text": "Tassis on kohv.",
+					"sk": "Tassis on kohv.",
+					"en": "Coffee is in the cup.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kohv",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "piim",
+			"lemma": "piim",
+			"sk": "piim",
+			"en": "milk",
+			"cat": "Nouns",
+			"rank": 21,
+			"examples": [
+				{
+					"text": "Värske piim maitseb.",
+					"sk": "Värske piim maitseb.",
+					"en": "Fresh milk tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "piim",
+						"at": 7
+					}
+				},
+				{
+					"text": "Piim on külm.",
+					"sk": "Piim on külm.",
+					"en": "The milk is cold.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Piim",
+						"at": 0
+					}
+				},
+				{
+					"text": "Kannus on piim.",
+					"sk": "Kannus on piim.",
+					"en": "Milk is in the pitcher.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "piim",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "olu",
+			"lemma": "õlu",
+			"sk": "õlu",
+			"en": "beer",
+			"cat": "Nouns",
+			"rank": 22,
+			"examples": [
+				{
+					"text": "Külm õlu maitseb.",
+					"sk": "Külm õlu maitseb.",
+					"en": "Cold beer tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "õlu",
+						"at": 5
+					}
+				},
+				{
+					"text": "Õlu on siin.",
+					"sk": "Õlu on siin.",
+					"en": "The beer is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Õlu",
+						"at": 0
+					}
+				},
+				{
+					"text": "Klaasis on õlu.",
+					"sk": "Klaasis on õlu.",
+					"en": "Beer is in the glass.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "õlu",
+						"at": 11
+					}
+				}
+			]
+		},
+		{
+			"slug": "vein",
+			"lemma": "vein",
+			"sk": "vein",
+			"en": "wine",
+			"cat": "Nouns",
+			"rank": 23,
+			"examples": [
+				{
+					"text": "Punane vein maitseb.",
+					"sk": "Punane vein maitseb.",
+					"en": "Red wine tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "vein",
+						"at": 7
+					}
+				},
+				{
+					"text": "Vein on hea.",
+					"sk": "Vein on hea.",
+					"en": "The wine is good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Vein",
+						"at": 0
+					}
+				},
+				{
+					"text": "Laual on vein.",
+					"sk": "Laual on vein.",
+					"en": "Wine is on the table.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "vein",
+						"at": 9
+					}
+				}
+			]
+		},
+		{
+			"slug": "maja",
+			"lemma": "maja",
+			"sk": "maja",
+			"en": "house",
+			"cat": "Nouns",
+			"rank": 24,
+			"examples": [
+				{
+					"text": "Meie maja paistab.",
+					"sk": "Meie maja paistab.",
+					"en": "Our house is visible.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "maja",
+						"at": 5
+					}
+				},
+				{
+					"text": "Maja on suur.",
+					"sk": "Maja on suur.",
+					"en": "The house is big.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Maja",
+						"at": 0
+					}
+				},
+				{
+					"text": "Seal seisab maja.",
+					"sk": "Seal seisab maja.",
+					"en": "A house stands there.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "maja",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "uks",
+			"lemma": "uks",
+			"sk": "uks",
+			"en": "door",
+			"cat": "Nouns",
+			"rank": 25,
+			"examples": [
+				{
+					"text": "See uks avaneb.",
+					"sk": "See uks avaneb.",
+					"en": "This door opens.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "uks",
+						"at": 4
+					}
+				},
+				{
+					"text": "Uks on lahti.",
+					"sk": "Uks on lahti.",
+					"en": "The door is open.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Uks",
+						"at": 0
+					}
+				},
+				{
+					"text": "Ees on uks.",
+					"sk": "Ees on uks.",
+					"en": "A door is ahead.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "uks",
+						"at": 7
+					}
+				}
+			]
+		},
+		{
+			"slug": "aken",
+			"lemma": "aken",
+			"sk": "aken",
+			"en": "window",
+			"cat": "Nouns",
+			"rank": 26,
+			"examples": [
+				{
+					"text": "Suur aken avaneb.",
+					"sk": "Suur aken avaneb.",
+					"en": "The big window opens.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "aken",
+						"at": 5
+					}
+				},
+				{
+					"text": "Aken on puhas.",
+					"sk": "Aken on puhas.",
+					"en": "The window is clean.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Aken",
+						"at": 0
+					}
+				},
+				{
+					"text": "Seinas on aken.",
+					"sk": "Seinas on aken.",
+					"en": "There is a window in the wall.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "aken",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "laud",
+			"lemma": "laud",
+			"sk": "laud",
+			"en": "table",
+			"cat": "Nouns",
+			"rank": 27,
+			"examples": [
+				{
+					"text": "Uus laud sobib.",
+					"sk": "Uus laud sobib.",
+					"en": "The new table fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "laud",
+						"at": 4
+					}
+				},
+				{
+					"text": "Laud on suur.",
+					"sk": "Laud on suur.",
+					"en": "The table is big.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Laud",
+						"at": 0
+					}
+				},
+				{
+					"text": "Toas on laud.",
+					"sk": "Toas on laud.",
+					"en": "There is a table in the room.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "laud",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "tool",
+			"lemma": "tool",
+			"sk": "tool",
+			"en": "chair",
+			"cat": "Nouns",
+			"rank": 28,
+			"examples": [
+				{
+					"text": "See tool sobib.",
+					"sk": "See tool sobib.",
+					"en": "This chair fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "tool",
+						"at": 4
+					}
+				},
+				{
+					"text": "Tool on mugav.",
+					"sk": "Tool on mugav.",
+					"en": "The chair is comfortable.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Tool",
+						"at": 0
+					}
+				},
+				{
+					"text": "Nurga juures on tool.",
+					"sk": "Nurga juures on tool.",
+					"en": "A chair is by the corner.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "tool",
+						"at": 16
+					}
+				}
+			]
+		},
+		{
+			"slug": "voodi",
+			"lemma": "voodi",
+			"sk": "voodi",
+			"en": "bed",
+			"cat": "Nouns",
+			"rank": 29,
+			"examples": [
+				{
+					"text": "Minu voodi ootab.",
+					"sk": "Minu voodi ootab.",
+					"en": "My bed waits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "voodi",
+						"at": 5
+					}
+				},
+				{
+					"text": "Voodi on pehme.",
+					"sk": "Voodi on pehme.",
+					"en": "The bed is soft.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Voodi",
+						"at": 0
+					}
+				},
+				{
+					"text": "Toas on voodi.",
+					"sk": "Toas on voodi.",
+					"en": "There is a bed in the room.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "voodi",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "voti",
+			"lemma": "võti",
+			"sk": "võti",
+			"en": "key",
+			"cat": "Nouns",
+			"rank": 30,
+			"examples": [
+				{
+					"text": "Minu võti kadus.",
+					"sk": "Minu võti kadus.",
+					"en": "My key got lost.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "võti",
+						"at": 5
+					}
+				},
+				{
+					"text": "Võti on siin.",
+					"sk": "Võti on siin.",
+					"en": "The key is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Võti",
+						"at": 0
+					}
+				},
+				{
+					"text": "Taskus on võti.",
+					"sk": "Taskus on võti.",
+					"en": "A key is in the pocket.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "võti",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "diivan",
+			"lemma": "diivan",
+			"sk": "diivan",
+			"en": "sofa",
+			"cat": "Nouns",
+			"rank": 31,
+			"examples": [
+				{
+					"text": "Uus diivan sobib.",
+					"sk": "Uus diivan sobib.",
+					"en": "The new sofa fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "diivan",
+						"at": 4
+					}
+				},
+				{
+					"text": "Diivan on pehme.",
+					"sk": "Diivan on pehme.",
+					"en": "The sofa is soft.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Diivan",
+						"at": 0
+					}
+				},
+				{
+					"text": "Toas on diivan.",
+					"sk": "Toas on diivan.",
+					"en": "There is a sofa in the room.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "diivan",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "puu",
+			"lemma": "puu",
+			"sk": "puu",
+			"en": "tree",
+			"cat": "Nouns",
+			"rank": 32,
+			"examples": [
+				{
+					"text": "Kõrge puu kasvab.",
+					"sk": "Kõrge puu kasvab.",
+					"en": "The tall tree grows.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "puu",
+						"at": 6
+					}
+				},
+				{
+					"text": "Puu on roheline.",
+					"sk": "Puu on roheline.",
+					"en": "The tree is green.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Puu",
+						"at": 0
+					}
+				},
+				{
+					"text": "Aias kasvab puu.",
+					"sk": "Aias kasvab puu.",
+					"en": "A tree grows in the garden.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "puu",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "mets",
+			"lemma": "mets",
+			"sk": "mets",
+			"en": "forest",
+			"cat": "Nouns",
+			"rank": 33,
+			"examples": [
+				{
+					"text": "See mets kohiseb.",
+					"sk": "See mets kohiseb.",
+					"en": "This forest rustles.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "mets",
+						"at": 4
+					}
+				},
+				{
+					"text": "Mets on vaikne.",
+					"sk": "Mets on vaikne.",
+					"en": "The forest is quiet.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Mets",
+						"at": 0
+					}
+				},
+				{
+					"text": "Kaugemal on mets.",
+					"sk": "Kaugemal on mets.",
+					"en": "A forest is farther away.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "mets",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "magi",
+			"lemma": "mägi",
+			"sk": "mägi",
+			"en": "mountain",
+			"cat": "Nouns",
+			"rank": 34,
+			"examples": [
+				{
+					"text": "Kõrge mägi paistab.",
+					"sk": "Kõrge mägi paistab.",
+					"en": "The tall mountain is visible.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "mägi",
+						"at": 6
+					}
+				},
+				{
+					"text": "Mägi on kaugel.",
+					"sk": "Mägi on kaugel.",
+					"en": "The mountain is far.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Mägi",
+						"at": 0
+					}
+				},
+				{
+					"text": "Seal seisab mägi.",
+					"sk": "Seal seisab mägi.",
+					"en": "A mountain stands there.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "mägi",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "jogi",
+			"lemma": "jõgi",
+			"sk": "jõgi",
+			"en": "river",
+			"cat": "Nouns",
+			"rank": 35,
+			"examples": [
+				{
+					"text": "Lai jõgi voolab.",
+					"sk": "Lai jõgi voolab.",
+					"en": "The wide river flows.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "jõgi",
+						"at": 4
+					}
+				},
+				{
+					"text": "Jõgi on sügav.",
+					"sk": "Jõgi on sügav.",
+					"en": "The river is deep.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Jõgi",
+						"at": 0
+					}
+				},
+				{
+					"text": "Linnas voolab jõgi.",
+					"sk": "Linnas voolab jõgi.",
+					"en": "A river flows in the city.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "jõgi",
+						"at": 14
+					}
+				}
+			]
+		},
+		{
+			"slug": "meri",
+			"lemma": "meri",
+			"sk": "meri",
+			"en": "sea",
+			"cat": "Nouns",
+			"rank": 36,
+			"examples": [
+				{
+					"text": "Sinine meri kohiseb.",
+					"sk": "Sinine meri kohiseb.",
+					"en": "The blue sea roars.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "meri",
+						"at": 7
+					}
+				},
+				{
+					"text": "Meri on rahulik.",
+					"sk": "Meri on rahulik.",
+					"en": "The sea is calm.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Meri",
+						"at": 0
+					}
+				},
+				{
+					"text": "Ees on meri.",
+					"sk": "Ees on meri.",
+					"en": "The sea is ahead.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "meri",
+						"at": 7
+					}
+				}
+			]
+		},
+		{
+			"slug": "jarv",
+			"lemma": "järv",
+			"sk": "järv",
+			"en": "lake",
+			"cat": "Nouns",
+			"rank": 37,
+			"examples": [
+				{
+					"text": "Selge järv läigib.",
+					"sk": "Selge järv läigib.",
+					"en": "The clear lake shines.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "järv",
+						"at": 6
+					}
+				},
+				{
+					"text": "Järv on vaikne.",
+					"sk": "Järv on vaikne.",
+					"en": "The lake is quiet.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Järv",
+						"at": 0
+					}
+				},
+				{
+					"text": "Metsas on järv.",
+					"sk": "Metsas on järv.",
+					"en": "There is a lake in the forest.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "järv",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "lill",
+			"lemma": "lill",
+			"sk": "lill",
+			"en": "flower",
+			"cat": "Nouns",
+			"rank": 38,
+			"examples": [
+				{
+					"text": "Punane lill õitseb.",
+					"sk": "Punane lill õitseb.",
+					"en": "The red flower blooms.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "lill",
+						"at": 7
+					}
+				},
+				{
+					"text": "Lill on ilus.",
+					"sk": "Lill on ilus.",
+					"en": "The flower is pretty.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Lill",
+						"at": 0
+					}
+				},
+				{
+					"text": "Vaasis on lill.",
+					"sk": "Vaasis on lill.",
+					"en": "A flower is in the vase.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "lill",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "kasi",
+			"lemma": "käsi",
+			"sk": "käsi",
+			"en": "hand",
+			"cat": "Nouns",
+			"rank": 39,
+			"examples": [
+				{
+					"text": "Parem käsi valutab.",
+					"sk": "Parem käsi valutab.",
+					"en": "My right hand hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "käsi",
+						"at": 6
+					}
+				},
+				{
+					"text": "Käsi on soe.",
+					"sk": "Käsi on soe.",
+					"en": "The hand is warm.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Käsi",
+						"at": 0
+					}
+				},
+				{
+					"text": "Siin on käsi.",
+					"sk": "Siin on käsi.",
+					"en": "Here is a hand.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "käsi",
+						"at": 8
+					}
+				}
+			]
+		},
+		{
+			"slug": "silm",
+			"lemma": "silm",
+			"sk": "silm",
+			"en": "eye",
+			"cat": "Nouns",
+			"rank": 40,
+			"examples": [
+				{
+					"text": "Vasak silm väsis.",
+					"sk": "Vasak silm väsis.",
+					"en": "My left eye got tired.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "silm",
+						"at": 6
+					}
+				},
+				{
+					"text": "Silm näeb hästi.",
+					"sk": "Silm näeb hästi.",
+					"en": "The eye sees well.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Silm",
+						"at": 0
+					}
+				},
+				{
+					"text": "Tal valutab silm.",
+					"sk": "Tal valutab silm.",
+					"en": "His eye hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "silm",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "nagu",
+			"lemma": "nägu",
+			"sk": "nägu",
+			"en": "face",
+			"cat": "Nouns",
+			"rank": 41,
+			"examples": [
+				{
+					"text": "Tema nägu särab.",
+					"sk": "Tema nägu särab.",
+					"en": "Her face shines.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "nägu",
+						"at": 5
+					}
+				},
+				{
+					"text": "Nägu on rõõmus.",
+					"sk": "Nägu on rõõmus.",
+					"en": "The face is cheerful.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Nägu",
+						"at": 0
+					}
+				},
+				{
+					"text": "Tal on lahke nägu.",
+					"sk": "Tal on lahke nägu.",
+					"en": "He has a kind face.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "nägu",
+						"at": 13
+					}
+				}
+			]
+		},
+		{
+			"slug": "selg",
+			"lemma": "selg",
+			"sk": "selg",
+			"en": "back",
+			"cat": "Nouns",
+			"rank": 42,
+			"examples": [
+				{
+					"text": "Minu selg valutab.",
+					"sk": "Minu selg valutab.",
+					"en": "My back hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "selg",
+						"at": 5
+					}
+				},
+				{
+					"text": "Selg on väsinud.",
+					"sk": "Selg on väsinud.",
+					"en": "My back is tired.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Selg",
+						"at": 0
+					}
+				},
+				{
+					"text": "Tal valutab selg.",
+					"sk": "Tal valutab selg.",
+					"en": "His back hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "selg",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "koht",
+			"lemma": "kõht",
+			"sk": "kõht",
+			"en": "belly; stomach",
+			"cat": "Nouns",
+			"rank": 43,
+			"examples": [
+				{
+					"text": "Minu kõht valutab.",
+					"sk": "Minu kõht valutab.",
+					"en": "My stomach hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kõht",
+						"at": 5
+					}
+				},
+				{
+					"text": "Kõht on täis.",
+					"sk": "Kõht on täis.",
+					"en": "My belly is full.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Kõht",
+						"at": 0
+					}
+				},
+				{
+					"text": "Tal valutab kõht.",
+					"sk": "Tal valutab kõht.",
+					"en": "His stomach hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kõht",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "hammas",
+			"lemma": "hammas",
+			"sk": "hammas",
+			"en": "tooth",
+			"cat": "Nouns",
+			"rank": 44,
+			"examples": [
+				{
+					"text": "See hammas valutab.",
+					"sk": "See hammas valutab.",
+					"en": "This tooth hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "hammas",
+						"at": 4
+					}
+				},
+				{
+					"text": "Hammas on terve.",
+					"sk": "Hammas on terve.",
+					"en": "The tooth is healthy.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Hammas",
+						"at": 0
+					}
+				},
+				{
+					"text": "Mul valutab hammas.",
+					"sk": "Mul valutab hammas.",
+					"en": "My tooth hurts.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "hammas",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "suda",
+			"lemma": "süda",
+			"sk": "süda",
+			"en": "heart",
+			"cat": "Nouns",
+			"rank": 45,
+			"examples": [
+				{
+					"text": "Minu süda lööb.",
+					"sk": "Minu süda lööb.",
+					"en": "My heart beats.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "süda",
+						"at": 5
+					}
+				},
+				{
+					"text": "Süda on rahulik.",
+					"sk": "Süda on rahulik.",
+					"en": "My heart is calm.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Süda",
+						"at": 0
+					}
+				},
+				{
+					"text": "Tal on hea süda.",
+					"sk": "Tal on hea süda.",
+					"en": "She has a good heart.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "süda",
+						"at": 11
+					}
+				}
+			]
+		},
+		{
+			"slug": "auto",
+			"lemma": "auto",
+			"sk": "auto",
+			"en": "car",
+			"cat": "Nouns",
+			"rank": 46,
+			"examples": [
+				{
+					"text": "Uus auto sõidab.",
+					"sk": "Uus auto sõidab.",
+					"en": "The new car drives.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "auto",
+						"at": 4
+					}
+				},
+				{
+					"text": "Auto on kiire.",
+					"sk": "Auto on kiire.",
+					"en": "The car is fast.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Auto",
+						"at": 0
+					}
+				},
+				{
+					"text": "Maja ees on auto.",
+					"sk": "Maja ees on auto.",
+					"en": "A car is in front of the house.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "auto",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "buss",
+			"lemma": "buss",
+			"sk": "buss",
+			"en": "bus",
+			"cat": "Nouns",
+			"rank": 47,
+			"examples": [
+				{
+					"text": "Meie buss tuleb.",
+					"sk": "Meie buss tuleb.",
+					"en": "Our bus is coming.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "buss",
+						"at": 5
+					}
+				},
+				{
+					"text": "Buss on siin.",
+					"sk": "Buss on siin.",
+					"en": "The bus is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Buss",
+						"at": 0
+					}
+				},
+				{
+					"text": "Peatuses seisab buss.",
+					"sk": "Peatuses seisab buss.",
+					"en": "A bus stands at the stop.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "buss",
+						"at": 16
+					}
+				}
+			]
+		},
+		{
+			"slug": "rong",
+			"lemma": "rong",
+			"sk": "rong",
+			"en": "train",
+			"cat": "Nouns",
+			"rank": 48,
+			"examples": [
+				{
+					"text": "Kiire rong väljub.",
+					"sk": "Kiire rong väljub.",
+					"en": "The fast train departs.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "rong",
+						"at": 6
+					}
+				},
+				{
+					"text": "Rong on täpne.",
+					"sk": "Rong on täpne.",
+					"en": "The train is punctual.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Rong",
+						"at": 0
+					}
+				},
+				{
+					"text": "Jaamas seisab rong.",
+					"sk": "Jaamas seisab rong.",
+					"en": "A train stands at the station.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "rong",
+						"at": 14
+					}
+				}
+			]
+		},
+		{
+			"slug": "lennuk",
+			"lemma": "lennuk",
+			"sk": "lennuk",
+			"en": "plane",
+			"cat": "Nouns",
+			"rank": 49,
+			"examples": [
+				{
+					"text": "Suur lennuk lendab.",
+					"sk": "Suur lennuk lendab.",
+					"en": "The big plane flies.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "lennuk",
+						"at": 5
+					}
+				},
+				{
+					"text": "Lennuk maandub varsti.",
+					"sk": "Lennuk maandub varsti.",
+					"en": "The plane lands soon.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Lennuk",
+						"at": 0
+					}
+				},
+				{
+					"text": "Taevas lendab lennuk.",
+					"sk": "Taevas lendab lennuk.",
+					"en": "A plane flies in the sky.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "lennuk",
+						"at": 14
+					}
+				}
+			]
+		},
+		{
+			"slug": "kleit",
+			"lemma": "kleit",
+			"sk": "kleit",
+			"en": "dress",
+			"cat": "Nouns",
+			"rank": 50,
+			"examples": [
+				{
+					"text": "Uus kleit sobib.",
+					"sk": "Uus kleit sobib.",
+					"en": "The new dress fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kleit",
+						"at": 4
+					}
+				},
+				{
+					"text": "Kleit on ilus.",
+					"sk": "Kleit on ilus.",
+					"en": "The dress is pretty.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Kleit",
+						"at": 0
+					}
+				},
+				{
+					"text": "Kapis ripub kleit.",
+					"sk": "Kapis ripub kleit.",
+					"en": "A dress hangs in the closet.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kleit",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "sark",
+			"lemma": "särk",
+			"sk": "särk",
+			"en": "shirt",
+			"cat": "Nouns",
+			"rank": 51,
+			"examples": [
+				{
+					"text": "Valge särk sobib.",
+					"sk": "Valge särk sobib.",
+					"en": "The white shirt fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "särk",
+						"at": 6
+					}
+				},
+				{
+					"text": "Särk on puhas.",
+					"sk": "Särk on puhas.",
+					"en": "The shirt is clean.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Särk",
+						"at": 0
+					}
+				},
+				{
+					"text": "Toolil on särk.",
+					"sk": "Toolil on särk.",
+					"en": "A shirt is on the chair.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "särk",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "muts",
+			"lemma": "müts",
+			"sk": "müts",
+			"en": "cap; hat",
+			"cat": "Nouns",
+			"rank": 52,
+			"examples": [
+				{
+					"text": "Soe müts sobib.",
+					"sk": "Soe müts sobib.",
+					"en": "The warm hat fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "müts",
+						"at": 4
+					}
+				},
+				{
+					"text": "Müts on siin.",
+					"sk": "Müts on siin.",
+					"en": "The cap is here.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Müts",
+						"at": 0
+					}
+				},
+				{
+					"text": "Nagis ripub müts.",
+					"sk": "Nagis ripub müts.",
+					"en": "A cap hangs on the hook.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "müts",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "kott",
+			"lemma": "kott",
+			"sk": "kott",
+			"en": "bag",
+			"cat": "Nouns",
+			"rank": 53,
+			"examples": [
+				{
+					"text": "Minu kott kadus.",
+					"sk": "Minu kott kadus.",
+					"en": "My bag got lost.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kott",
+						"at": 5
+					}
+				},
+				{
+					"text": "Kott on raske.",
+					"sk": "Kott on raske.",
+					"en": "The bag is heavy.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Kott",
+						"at": 0
+					}
+				},
+				{
+					"text": "Põrandal on kott.",
+					"sk": "Põrandal on kott.",
+					"en": "A bag is on the floor.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kott",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "mantel",
+			"lemma": "mantel",
+			"sk": "mantel",
+			"en": "coat",
+			"cat": "Nouns",
+			"rank": 54,
+			"examples": [
+				{
+					"text": "Pikk mantel sobib.",
+					"sk": "Pikk mantel sobib.",
+					"en": "The long coat fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "mantel",
+						"at": 5
+					}
+				},
+				{
+					"text": "Mantel on soe.",
+					"sk": "Mantel on soe.",
+					"en": "The coat is warm.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Mantel",
+						"at": 0
+					}
+				},
+				{
+					"text": "Nagis ripub mantel.",
+					"sk": "Nagis ripub mantel.",
+					"en": "A coat hangs on the hook.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "mantel",
+						"at": 12
+					}
+				}
+			]
+		},
+		{
+			"slug": "jope",
+			"lemma": "jope",
+			"sk": "jope",
+			"en": "jacket",
+			"cat": "Nouns",
+			"rank": 55,
+			"examples": [
+				{
+					"text": "Soe jope sobib.",
+					"sk": "Soe jope sobib.",
+					"en": "The warm jacket fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "jope",
+						"at": 4
+					}
+				},
+				{
+					"text": "Jope on uus.",
+					"sk": "Jope on uus.",
+					"en": "The jacket is new.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Jope",
+						"at": 0
+					}
+				},
+				{
+					"text": "Toolil on jope.",
+					"sk": "Toolil on jope.",
+					"en": "A jacket is on the chair.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "jope",
+						"at": 10
+					}
+				}
+			]
+		},
+		{
+			"slug": "punane",
+			"lemma": "punane",
+			"sk": "punane",
+			"en": "red",
+			"cat": "Adjectives",
+			"rank": 56,
+			"examples": [
+				{
+					"text": "Punane õun maitseb.",
+					"sk": "Punane õun maitseb.",
+					"en": "The red apple tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Punane",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on punane.",
+					"sk": "See on punane.",
+					"en": "This is red.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "punane",
+						"at": 7
+					}
+				},
+				{
+					"text": "Punane lill õitseb.",
+					"sk": "Punane lill õitseb.",
+					"en": "The red flower blooms.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Punane",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "kollane",
+			"lemma": "kollane",
+			"sk": "kollane",
+			"en": "yellow",
+			"cat": "Adjectives",
+			"rank": 57,
+			"examples": [
+				{
+					"text": "Kollane buss tuleb.",
+					"sk": "Kollane buss tuleb.",
+					"en": "The yellow bus comes.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Kollane",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on kollane.",
+					"sk": "See on kollane.",
+					"en": "This is yellow.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "kollane",
+						"at": 7
+					}
+				},
+				{
+					"text": "Kollane lill õitseb.",
+					"sk": "Kollane lill õitseb.",
+					"en": "The yellow flower blooms.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Kollane",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "roheline",
+			"lemma": "roheline",
+			"sk": "roheline",
+			"en": "green",
+			"cat": "Adjectives",
+			"rank": 58,
+			"examples": [
+				{
+					"text": "Roheline mets kohiseb.",
+					"sk": "Roheline mets kohiseb.",
+					"en": "The green forest rustles.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Roheline",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on roheline.",
+					"sk": "See on roheline.",
+					"en": "This is green.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "roheline",
+						"at": 7
+					}
+				},
+				{
+					"text": "Roheline puu kasvab.",
+					"sk": "Roheline puu kasvab.",
+					"en": "The green tree grows.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Roheline",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "sinine",
+			"lemma": "sinine",
+			"sk": "sinine",
+			"en": "blue",
+			"cat": "Adjectives",
+			"rank": 59,
+			"examples": [
+				{
+					"text": "Sinine meri läigib.",
+					"sk": "Sinine meri läigib.",
+					"en": "The blue sea shines.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Sinine",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on sinine.",
+					"sk": "See on sinine.",
+					"en": "This is blue.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "sinine",
+						"at": 7
+					}
+				},
+				{
+					"text": "Sinine rong väljub.",
+					"sk": "Sinine rong väljub.",
+					"en": "The blue train departs.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Sinine",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "must",
+			"lemma": "must",
+			"sk": "must",
+			"en": "black",
+			"cat": "Adjectives",
+			"rank": 60,
+			"examples": [
+				{
+					"text": "Must kohv maitseb.",
+					"sk": "Must kohv maitseb.",
+					"en": "Black coffee tastes good.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Must",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on must.",
+					"sk": "See on must.",
+					"en": "This is black.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "must",
+						"at": 7
+					}
+				},
+				{
+					"text": "Must mantel sobib.",
+					"sk": "Must mantel sobib.",
+					"en": "The black coat fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Must",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "valge",
+			"lemma": "valge",
+			"sk": "valge",
+			"en": "white",
+			"cat": "Adjectives",
+			"rank": 61,
+			"examples": [
+				{
+					"text": "Valge lumi sajab.",
+					"sk": "Valge lumi sajab.",
+					"en": "White snow falls.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Valge",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on valge.",
+					"sk": "See on valge.",
+					"en": "This is white.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "valge",
+						"at": 7
+					}
+				},
+				{
+					"text": "Valge särk sobib.",
+					"sk": "Valge särk sobib.",
+					"en": "The white shirt fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Valge",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "hall",
+			"lemma": "hall",
+			"sk": "hall",
+			"en": "grey",
+			"cat": "Adjectives",
+			"rank": 62,
+			"examples": [
+				{
+					"text": "Hall pilv liigub.",
+					"sk": "Hall pilv liigub.",
+					"en": "The grey cloud moves.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Hall",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on hall.",
+					"sk": "See on hall.",
+					"en": "This is grey.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "hall",
+						"at": 7
+					}
+				},
+				{
+					"text": "Hall maja seisab.",
+					"sk": "Hall maja seisab.",
+					"en": "The grey house stands.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Hall",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "pruun",
+			"lemma": "pruun",
+			"sk": "pruun",
+			"en": "brown",
+			"cat": "Adjectives",
+			"rank": 63,
+			"examples": [
+				{
+					"text": "Pruun laud sobib.",
+					"sk": "Pruun laud sobib.",
+					"en": "The brown table fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Pruun",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on pruun.",
+					"sk": "See on pruun.",
+					"en": "This is brown.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "pruun",
+						"at": 7
+					}
+				},
+				{
+					"text": "Pruun kott ootab.",
+					"sk": "Pruun kott ootab.",
+					"en": "The brown bag waits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Pruun",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "roosa",
+			"lemma": "roosa",
+			"sk": "roosa",
+			"en": "pink",
+			"cat": "Adjectives",
+			"rank": 64,
+			"examples": [
+				{
+					"text": "Roosa lill õitseb.",
+					"sk": "Roosa lill õitseb.",
+					"en": "The pink flower blooms.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Roosa",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on roosa.",
+					"sk": "See on roosa.",
+					"en": "This is pink.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "roosa",
+						"at": 7
+					}
+				},
+				{
+					"text": "Roosa kleit sobib.",
+					"sk": "Roosa kleit sobib.",
+					"en": "The pink dress fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Roosa",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "oranz",
+			"lemma": "oranž",
+			"sk": "oranž",
+			"en": "orange",
+			"cat": "Adjectives",
+			"rank": 65,
+			"examples": [
+				{
+					"text": "Oranž lill õitseb.",
+					"sk": "Oranž lill õitseb.",
+					"en": "The orange flower blooms.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Oranž",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on oranž.",
+					"sk": "See on oranž.",
+					"en": "This is orange.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "oranž",
+						"at": 7
+					}
+				},
+				{
+					"text": "Oranž jope sobib.",
+					"sk": "Oranž jope sobib.",
+					"en": "The orange jacket fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Oranž",
+						"at": 0
+					}
+				}
+			]
+		},
+		{
+			"slug": "lilla",
+			"lemma": "lilla",
+			"sk": "lilla",
+			"en": "purple",
+			"cat": "Adjectives",
+			"rank": 66,
+			"examples": [
+				{
+					"text": "Lilla lill õitseb.",
+					"sk": "Lilla lill õitseb.",
+					"en": "The purple flower blooms.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Lilla",
+						"at": 0
+					}
+				},
+				{
+					"text": "See on lilla.",
+					"sk": "See on lilla.",
+					"en": "This is purple.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "lilla",
+						"at": 7
+					}
+				},
+				{
+					"text": "Lilla kleit sobib.",
+					"sk": "Lilla kleit sobib.",
+					"en": "The purple dress fits.",
+					"src": "fixture",
+					"cloze": {
+						"answer": "Lilla",
+						"at": 0
+					}
+				}
+			]
+		}
+	]
+}

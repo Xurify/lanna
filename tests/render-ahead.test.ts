@@ -4,7 +4,15 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { NAV, rendersAhead } from "../lib/nav.ts";
+import {
+	isNavGroupOpen,
+	NAV,
+	navItemFor,
+	parseNavGroups,
+	PROGRESS_LINKS,
+	rendersAhead,
+	serializeNavGroups,
+} from "../lib/nav.ts";
 import { FRESH_FOR_MS, NEXT_MAY_STILL_HOLD_MS, NEXT_REUSES_FOR_MS, createRenderAheadLog } from "../lib/render-ahead.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -26,7 +34,7 @@ function clock(start = 1_000_000) {
 }
 
 describe("which pages render before the click", () => {
-	it("is only the sidebar's own pages, by their exact path", () => {
+	it("includes sidebar and Progress destinations by their exact paths", () => {
 		assert.equal(rendersAhead("/"), true);
 		assert.equal(rendersAhead("/progress"), true);
 		assert.equal(rendersAhead("/phonology"), true);
@@ -35,8 +43,27 @@ describe("which pages render before the click", () => {
 		assert.equal(rendersAhead("/progress/"), false);
 	});
 
+	it("keeps the five main routes visible and direct links reachable", () => {
+		assert.deepEqual(
+			NAV.filter((group) => !group.label).flatMap((group) => group.items.map((item) => item.label)),
+			["Today", "Path", "Progress", "Ask", "Review"],
+		);
+		assert.deepEqual(
+			NAV.map((group) => group.label),
+			[null, "Practice", "Reference"],
+		);
+		assert.deepEqual(
+			PROGRESS_LINKS.map((item) => item.href),
+			["/log", "/milestones", "/mistakes"],
+		);
+		for (const { href } of PROGRESS_LINKS) assert.equal(navItemFor(href)?.id, "progress");
+		assert.equal(navItemFor("/speak/tutor")?.id, "speak");
+		assert.equal(navItemFor("/sound")?.id, "eargym");
+		assert.equal(navItemFor("/chat/abc")?.id, "ask");
+	});
+
 	it("has no page whose render starts paid or network work", () => {
-		for (const item of NAV.flatMap((g) => g.items)) {
+		for (const item of [...NAV.flatMap((g) => g.items), ...PROGRESS_LINKS]) {
 			const source = fs.readFileSync(path.join(ROOT, "app", item.href, "page.tsx"), "utf8");
 			const starts = STARTS_WORK_ON_RENDER.filter((name) => source.includes(name));
 			assert.deepEqual(
@@ -103,5 +130,26 @@ describe("the render-ahead log", () => {
 		assert.equal(log.shouldRender("/progress", "/"), true);
 		t.pass(50);
 		assert.equal(log.arrive("/progress"), "refresh");
+	});
+});
+
+describe("sidebar nav group persistence", () => {
+	it("parses and serializes practice and reference open states while ignoring invalid entries", () => {
+		assert.deepEqual(parseNavGroups(undefined), {});
+		assert.deepEqual(parseNavGroups("practice:1,reference:0,main:1,bogus:x"), {
+			practice: true,
+			reference: false,
+		});
+		assert.equal(serializeNavGroups({ practice: true, reference: false }), "practice:1,reference:0");
+	});
+
+	it("falls back to the active route when a group has no saved preference and honors saved state otherwise", () => {
+		const practice = NAV.find((group) => group.id === "practice")!;
+		const reference = NAV.find((group) => group.id === "reference")!;
+		assert.equal(isNavGroupOpen(practice, "ask", {}), false);
+		assert.equal(isNavGroupOpen(practice, "read", {}), true);
+		assert.equal(isNavGroupOpen(practice, "ask", { practice: true }), true);
+		assert.equal(isNavGroupOpen(practice, "read", { practice: false }), false);
+		assert.equal(isNavGroupOpen(reference, "ask", { practice: false, reference: true }), true);
 	});
 });

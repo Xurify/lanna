@@ -1,14 +1,3 @@
-/**
- * The learner profile block (onboarding, 2026-10-28): the
- * goal, the pace, the first language, placement and the lesson ledger,
- * composed into every agent's system prompt so a session never has to
- * ask what the app already knows. The text is pure (src/core/
- * onboarding.ts learnerProfileText); this module only reads the profile's
- * progress.json — a config-anchored file, the same discipline as the
- * prompt-override reads in prompt-segments.ts (the agent layer never
- * imports the store adapters).
- */
-
 import fs from "node:fs";
 import path from "node:path";
 import { activeProfile, PATHS, shownProfiles, withProfile } from "../../config.ts";
@@ -39,7 +28,6 @@ interface ProgressFile {
 	days?: Record<string, { minutes?: number } | undefined>;
 }
 
-/** Minutes a day actually logged over the last RECENT_DAYS days. */
 function recentAverage(days: ProgressFile["days"], now = new Date()): number {
 	let total = 0;
 	for (let i = 0; i < RECENT_DAYS; i++) total += days?.[dayKey(new Date(now.getTime() - i * 86_400_000))]?.minutes ?? 0;
@@ -54,8 +42,6 @@ function readProgress(): ProgressFile | null {
 	}
 }
 
-/** What the learner knows, shared by every language (src/store/learner.ts
- *  writes it), laid over the language's goal. */
 function withShared(goal: LearnerGoal | undefined): LearnerGoal | undefined {
 	if (!goal) return goal;
 	try {
@@ -69,8 +55,6 @@ function withShared(goal: LearnerGoal | undefined): LearnerGoal | undefined {
 	}
 }
 
-/** The other languages in the learner's list, each where it stands on its
- *  own map, read by borrowing it (config.ts withProfile). */
 function otherStudied(): StudiedLanguage[] {
 	const running = activeProfile();
 	return shownProfiles()
@@ -96,9 +80,6 @@ function otherStudied(): StudiedLanguage[] {
 		});
 }
 
-/** The profile block, or null when nothing is known yet (a fresh profile
- *  with no goal and no lesson evidence). Read fresh on every call: the
- *  prompt composes per turn, and a lesson between turns changes it. */
 export function weakestTopics(limit = 3): Array<{ title: string; accuracy: number }> {
 	const record = readProgress();
 	if (!record) return [];

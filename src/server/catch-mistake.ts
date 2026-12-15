@@ -1,11 +1,3 @@
-/**
- * Catch the mistake, served (2026-11-06). The next item is the one
- * waiting for an answer; otherwise a new one is made when a pair the learner
- * mixes up qualifies (src/core/catch-pair.ts) and an AI key is set, and kept
- * in data/profiles/<language>/catch-mistake.json. Only one item waits at a
- * time, and two requests at once share one model call.
- */
-
 import { randomUUID } from "node:crypto";
 import { activeProfile } from "../../config.ts";
 import { loadLexicon } from "../agent/lexicon.ts";
@@ -31,10 +23,9 @@ import { catchStore } from "../store/catch-mistake.ts";
 import { progressStore } from "../store/progress.ts";
 import { activeLanguage } from "./active-language.ts";
 import { noteMixups } from "./mixups.ts";
-import { storyEngine } from "./reading.ts";
+import { storyEngine } from "./story-engine-sync.ts";
 
 interface CatchOptions {
-	/** Test seam: a scripted engine replaces the cheap slot's. */
 	engine?: PiEngine;
 	model?: string;
 	now?: Date;
@@ -80,7 +71,7 @@ async function makeNext(opts: CatchOptions): Promise<CatchNext> {
 		maxTurns: 1,
 	});
 	const draft = parseCatchDraft(text);
-	if (!draft) return { view: null, reason: "The model did not answer in the shape asked for. Try again." };
+	if (!draft) return { view: null, retryable: true, reason: "The generated text could not be read." };
 	const built = buildCatchItem({
 		id: randomUUID(),
 		now: opts.now ?? new Date(),
@@ -90,14 +81,13 @@ async function makeNext(opts: CatchOptions): Promise<CatchNext> {
 		lexicon,
 		pairs,
 	});
-	if ("reason" in built) return { view: null, reason: `The item was not kept (${built.reason}). Try again.` };
+	if ("reason" in built) return { view: null, retryable: true, reason: `The item was not kept (${built.reason}).` };
 	catchStore.add(built.item);
 	return { view: viewOf(built.item) };
 }
 
 type CatchAnswerOutcome = { ok: true; result: CatchResult } | { ok: false; status: number; message: string };
 
-/** Grade one answer: the tapped word and the typed word. An item takes one answer. */
 export function answerCatch(
 	id: string,
 	input: { sentence: number; token: number; typed: string },
@@ -117,7 +107,6 @@ export function answerCatch(
 		at: now.toISOString(),
 	};
 	catchStore.update(item);
-	// The answer counts toward the pair like a lesson's first try, so a mended pair can reopen and a caught one can mend.
 	try {
 		const p = progressStore.read();
 		const before = JSON.stringify(p.mixups ?? {});

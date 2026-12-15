@@ -1,25 +1,27 @@
-/**
- * The shared settings-PUT body parsers — one seam per settings surface.
- * Extracted verbatim from the per-chat route (default-settings wave,
- * 2026-09-18): identical parse, identical errors. The section parsers
- * (settings-storage wave, 2026-09-19) follow the same house rules.
- *
- * Replace-whole semantics: the client sends the complete desired SECTION;
- * absent fields are absent overrides ({} clears everything). No merges, so
- * a stale client can never resurrect a cleared override. Unknown body keys
- * are dropped (same tolerance as parseSettingsBody) — unknown DISK keys are
- * a different concern and are preserved by the sanitizer (core/settings.ts).
- */
-
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import {
+	ALARM_TONES,
+	DEFAULT_EMERGENCY_HOLD_SECONDS,
+	DEFAULT_IDLE_RERING_SECONDS,
+	isAlarmDay,
+	isAlarmToneId,
 	isHexColor,
 	isValidTimeString,
+	MAX_ALARM_REQUIRED_CORRECT,
+	MAX_ALARMS,
+	MAX_EMERGENCY_HOLD_SECONDS,
+	MAX_IDLE_RERING_SECONDS,
+	MIN_ALARM_REQUIRED_CORRECT,
+	MIN_EMERGENCY_HOLD_SECONDS,
+	MIN_IDLE_RERING_SECONDS,
+	normalizeAlarmDays,
 	normalizeTimeString,
 	NOTIFICATION_SOUND_PRESETS,
+	type AlarmSettings,
 	type ChatSettings,
 	type NotificationSettings,
 	type NotificationSoundPreset,
+	type WakeAlarm,
 } from "../core";
 import type {
 	AgentSettings,
@@ -43,7 +45,6 @@ import {
 } from "../core/settings.ts";
 import { RETIRED_TOOL_KEYS, WRITABLE_TOOL_KEYS } from "../core/pending.ts";
 
-/** Parsed-or-rejected — `ok: false` carries the 400's error message. */
 export type SettingsBodyResult<T> = { ok: true; settings: T } | { ok: false; error: string };
 
 export function parseSettingsBody(body: unknown): SettingsBodyResult<ChatSettings> {
@@ -75,18 +76,11 @@ export function parseSettingsBody(body: unknown): SettingsBodyResult<ChatSetting
 	return { ok: true, settings };
 }
 
-// ─── Section parsers (settings-storage wave, 2026-09-19) ────────────────────
-// One parser per settings.json section; the route maps the URL section to
-// its parser via SETTINGS_SECTIONS below. Same discipline as
-// parseSettingsBody: strict on every known field (a bad type/shape is a
-// 400, never a silent clamp/drop), unknown keys dropped.
-
 function asRecord(body: unknown): Record<string, unknown> | null {
 	if (!body || typeof body !== "object" || Array.isArray(body)) return null;
 	return body as Record<string, unknown>;
 }
 
-/** general: { autoUpdate?: boolean } */
 function parseGeneralSettingsBody(body: unknown): SettingsBodyResult<GeneralSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -100,8 +94,6 @@ function parseGeneralSettingsBody(body: unknown): SettingsBodyResult<GeneralSett
 	return { ok: true, settings };
 }
 
-/** agent.models: only the six known background roles; each override's
- *  fields mirror ChatSettings (model pair + independent thinkingLevel). */
 function parseRoleOverride(
 	value: unknown,
 	role: string,
@@ -132,7 +124,6 @@ function parseRoleOverride(
 	return { ok: true, override };
 }
 
-/** A boolean map (tools / prompts switches): every value must be boolean. */
 function parseBooleanMap(value: unknown, field: string): { map?: Record<string, boolean>; error?: string } {
 	if (value === undefined) return {};
 	const raw = asRecord(value);
@@ -145,9 +136,6 @@ function parseBooleanMap(value: unknown, field: string): { map?: Record<string, 
 	return { map: out };
 }
 
-/** agent: { models?, tools?, prompts? } — model/thinking validity against
- *  the catalog is checked by the route (validateChatSettings discipline);
- *  prompt switch-on membership is checked by the route (needs the store). */
 export function parseAgentSettingsBody(body: unknown): SettingsBodyResult<AgentSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -210,7 +198,6 @@ export function parseAgentSettingsBody(body: unknown): SettingsBodyResult<AgentS
 	return { ok: true, settings };
 }
 
-/** A hex-or-null color field (appearance colors): null = default. */
 function parseHexOrNull(value: unknown, field: string): { color?: string | null; error?: string } {
 	if (value === null) return { color: null };
 	if (typeof value !== "string" || !isHexColor(value)) {
@@ -219,8 +206,6 @@ function parseHexOrNull(value: unknown, field: string): { color?: string | null;
 	return { color: value };
 }
 
-/** appearance: { mode?, background?, fontFamily?, proseFontSize?,
- *  sessionNameSerif?, mdRendering? } */
 function parseAppearanceSettingsBody(body: unknown): SettingsBodyResult<AppearanceSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -289,11 +274,6 @@ function parseAppearanceSettingsBody(body: unknown): SettingsBodyResult<Appearan
 	return { ok: true, settings };
 }
 
-/** models: { strong?, cheap?, vision? } — the slot tiers (model slots
- *  wave, 2026-09-20). Each slot is the same shape as a role override; a
- *  present-but-empty slot object is rejected (absent slot = unset; say
- *  what you mean). Catalog validity is checked by the route
- *  (validateChatSettings discipline). */
 function parseModelsSettingsBody(body: unknown): SettingsBodyResult<ModelsSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -305,10 +285,6 @@ function parseModelsSettingsBody(body: unknown): SettingsBodyResult<ModelsSettin
 		}
 		const parsed = parseRoleOverride(raw[key], key);
 		if (!parsed.ok) return { ok: false, error: parsed.error };
-		// BYOK (owner, 2026-09-22): a slot IS a model choice — no factory
-		// floor exists, so a thinkingLevel alone can never run; every slot
-		// write must carry the model (the level is an optional rider). An
-		// absent slot key clears the tier (replace-whole section).
 		if (!parsed.override.model) {
 			return {
 				ok: false,
@@ -320,14 +296,6 @@ function parseModelsSettingsBody(body: unknown): SettingsBodyResult<ModelsSettin
 	return { ok: true, settings };
 }
 
-/** compaction (owner round 14): the context-compaction threshold — the
- *  projected-token budget over which a session summarizes its own history
- *  into the compaction marker. Strict write side: a present
- *  thresholdTokens must be a number at or above the floor (the floor is
- *  anti-churn: each compaction keeps a ~20k-token recent tail, so a
- *  smaller threshold would re-summarize the tail it just wrote). Absent =
- *  factory default 150k at resolution. Replace-whole, like every
- *  section. */
 function parseCompactionSettingsBody(body: unknown): SettingsBodyResult<CompactionSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -357,7 +325,8 @@ export function parseNotificationSettingsBody(body: unknown): SettingsBodyResult
 		soundPreset: "chime",
 		inAppBanner: typeof raw.inAppBanner === "boolean" ? raw.inAppBanner : true,
 		systemNotification: typeof raw.systemNotification === "boolean" ? raw.systemNotification : true,
-		smartAutoNudge: typeof raw.smartAutoNudge === "boolean" ? raw.smartAutoNudge : true,
+		smartAutoNudge: raw.smartAutoNudge === true,
+		extraTimesOptIn: raw.smartAutoNudge === true,
 		autoScheduleTasks: typeof raw.autoScheduleTasks === "boolean" ? raw.autoScheduleTasks : true,
 		aiAssisted: typeof raw.aiAssisted === "boolean" ? raw.aiAssisted : false,
 	};
@@ -371,8 +340,6 @@ export function parseNotificationSettingsBody(body: unknown): SettingsBodyResult
 			}
 			settings.times.push(normalizeTimeString(t));
 		}
-	} else {
-		settings.times = ["09:00", "18:30"];
 	}
 	if (raw.soundPreset !== undefined) {
 		if (
@@ -395,9 +362,6 @@ export function parseNotificationSettingsBody(body: unknown): SettingsBodyResult
 	return { ok: true, settings };
 }
 
-/** devices: { preferredPort?: number } — the desktop shell reads this section
- *  from settings.json before the server starts, so a save lands on the next
- *  launch. An absent or null port clears back to the factory 31551. */
 export function parseDevicesSettingsBody(body: unknown): SettingsBodyResult<DevicesSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
@@ -414,8 +378,107 @@ export function parseDevicesSettingsBody(body: unknown): SettingsBodyResult<Devi
 	return { ok: true, settings };
 }
 
-/** The section→parser map for PUT /api/settings/[section] (the route also
- *  carries the special prompts sub-resource). */
+export function parseAlarmSettingsBody(body: unknown): SettingsBodyResult<AlarmSettings> {
+	const raw = asRecord(body);
+	if (!raw) return { ok: false, error: "Invalid JSON body" };
+	if (!Array.isArray(raw.alarms)) {
+		return { ok: false, error: "alarms must be an array" };
+	}
+	if (raw.alarms.length > MAX_ALARMS) {
+		return { ok: false, error: `At most ${MAX_ALARMS} wake-up alarms are allowed` };
+	}
+	const alarms: WakeAlarm[] = [];
+	const seenIds = new Set<string>();
+	for (let index = 0; index < raw.alarms.length; index++) {
+		const entry = asRecord(raw.alarms[index]);
+		if (!entry) return { ok: false, error: `alarms[${index}] must be an object` };
+		if (typeof entry.id !== "string" || !entry.id.trim()) {
+			return { ok: false, error: `alarms[${index}].id must be a non-empty string` };
+		}
+		const id = entry.id.trim().slice(0, 64);
+		if (seenIds.has(id)) return { ok: false, error: `Duplicate alarm id "${id}"` };
+		seenIds.add(id);
+		if (typeof entry.time !== "string" || !isValidTimeString(entry.time)) {
+			return { ok: false, error: `Invalid alarm time "${String(entry.time)}" (expected HH:MM)` };
+		}
+		if (typeof entry.enabled !== "boolean") {
+			return { ok: false, error: `alarms[${index}].enabled must be a boolean` };
+		}
+		if (!Array.isArray(entry.days) || !entry.days.every((day) => isAlarmDay(day))) {
+			return { ok: false, error: `alarms[${index}].days must be an array of weekday numbers 0-6` };
+		}
+		if (
+			typeof entry.requiredCorrect !== "number" ||
+			!Number.isInteger(entry.requiredCorrect) ||
+			entry.requiredCorrect < MIN_ALARM_REQUIRED_CORRECT ||
+			entry.requiredCorrect > MAX_ALARM_REQUIRED_CORRECT
+		) {
+			return {
+				ok: false,
+				error: `alarms[${index}].requiredCorrect must be an integer between ${MIN_ALARM_REQUIRED_CORRECT} and ${MAX_ALARM_REQUIRED_CORRECT}`,
+			};
+		}
+		if (!isAlarmToneId(entry.tone)) {
+			return { ok: false, error: `alarms[${index}].tone must be one of: ${ALARM_TONES.join(", ")}` };
+		}
+		if (typeof entry.gradualRamp !== "boolean") {
+			return { ok: false, error: `alarms[${index}].gradualRamp must be a boolean` };
+		}
+		let label: string | undefined;
+		if (entry.label !== undefined && entry.label !== null) {
+			if (typeof entry.label !== "string") {
+				return { ok: false, error: `alarms[${index}].label must be a string` };
+			}
+			const trimmed = entry.label.trim().slice(0, 60);
+			if (trimmed) label = trimmed;
+		}
+		alarms.push({
+			id,
+			time: normalizeTimeString(entry.time),
+			enabled: entry.enabled,
+			days: normalizeAlarmDays(entry.days),
+			...(label ? { label } : {}),
+			requiredCorrect: entry.requiredCorrect,
+			tone: entry.tone,
+			gradualRamp: entry.gradualRamp,
+		});
+	}
+
+	let emergencyHoldSeconds = DEFAULT_EMERGENCY_HOLD_SECONDS;
+	if (raw.emergencyHoldSeconds !== undefined) {
+		if (
+			typeof raw.emergencyHoldSeconds !== "number" ||
+			!Number.isInteger(raw.emergencyHoldSeconds) ||
+			raw.emergencyHoldSeconds < MIN_EMERGENCY_HOLD_SECONDS ||
+			raw.emergencyHoldSeconds > MAX_EMERGENCY_HOLD_SECONDS
+		) {
+			return {
+				ok: false,
+				error: `emergencyHoldSeconds must be an integer between ${MIN_EMERGENCY_HOLD_SECONDS} and ${MAX_EMERGENCY_HOLD_SECONDS}`,
+			};
+		}
+		emergencyHoldSeconds = raw.emergencyHoldSeconds;
+	}
+
+	let idleReRingSeconds = DEFAULT_IDLE_RERING_SECONDS;
+	if (raw.idleReRingSeconds !== undefined) {
+		if (
+			typeof raw.idleReRingSeconds !== "number" ||
+			!Number.isInteger(raw.idleReRingSeconds) ||
+			raw.idleReRingSeconds < MIN_IDLE_RERING_SECONDS ||
+			raw.idleReRingSeconds > MAX_IDLE_RERING_SECONDS
+		) {
+			return {
+				ok: false,
+				error: `idleReRingSeconds must be an integer between ${MIN_IDLE_RERING_SECONDS} and ${MAX_IDLE_RERING_SECONDS}`,
+			};
+		}
+		idleReRingSeconds = raw.idleReRingSeconds;
+	}
+
+	return { ok: true, settings: { alarms, emergencyHoldSeconds, idleReRingSeconds } };
+}
+
 export const SETTINGS_SECTIONS = {
 	general: parseGeneralSettingsBody,
 	chat: parseSettingsBody,
@@ -424,5 +487,6 @@ export const SETTINGS_SECTIONS = {
 	compaction: parseCompactionSettingsBody,
 	models: parseModelsSettingsBody,
 	notifications: parseNotificationSettingsBody,
+	alarm: parseAlarmSettingsBody,
 	devices: parseDevicesSettingsBody,
 } as const;

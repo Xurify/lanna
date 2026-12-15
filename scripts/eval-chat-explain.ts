@@ -14,11 +14,13 @@
  * time) and prints a summary. scripts/eval-chat-grade.ts or scripts/grade-chat-claims.ts
  * grades each reply against the item's rubric. EVAL_REPS asks every question that
  * many times; EVAL_SET=<name> reads chat-explain-<name>.json (heldout, fresh,
- * unseen, broad). An item with `turns` in place of `question` sends them in order
+ * unseen, broad, russian, estonian). A set's top-level `profile` (or EVAL_PROFILE)
+ * picks the language: its prompt, bank and skill; the Slovak checker and
+ * `slovak_reference` apply to Slovak only. An item with `turns` in place of `question` sends them in order
  * to one chat and records each turn's reply. Note variants add text to the
  * learner's message the way the server does: `passages` the reference passages
  * for an explanation question, `bank` the checked explanations
- * (curriculum/slovak/explanations.md), and `context` the server's exact helper
+ * (curriculum/<profile>/explanations.md), and `context` the server's exact helper
  * (bank when matched, passages fallback otherwise); join variants with `+`.
  * `routed` runs `resolveExplainTurn` (verbatim delivery + `xhigh` unmatched boost).
  */
@@ -37,6 +39,30 @@ if (!outDir || configArgs.length === 0 || !process.env.LANNA_DATA_DIR) {
 	process.exit(1);
 }
 
+interface EvalItem {
+	id: string;
+	category?: string;
+	question?: string;
+	turns?: string[];
+	rubric: string;
+	ref: string;
+}
+const evalSet = JSON.parse(
+	fs.readFileSync(
+		path.join(ROOT, `scripts/eval/chat-explain${process.env.EVAL_SET ? `-${process.env.EVAL_SET}` : ""}.json`),
+		"utf8",
+	),
+) as { profile?: string; items: EvalItem[] };
+const SKILL_FOLDERS: Record<string, string> = {
+	slovak: "slovak-language",
+	russian: "russian-language",
+	estonian: "eesti-language",
+};
+const PROFILE = process.env.EVAL_PROFILE ?? evalSet.profile ?? "slovak";
+if (!SKILL_FOLDERS[PROFILE]) throw new Error(`unknown profile ${PROFILE}`);
+const IS_SLOVAK = PROFILE === "slovak";
+process.env.LANNA_PROFILE = PROFILE;
+
 const { initAuthEnv } = await import("../src/server/keys.ts");
 const { engineForExplainDecision, resolveExplainTurn } = await import("../src/agent/explain-turn.ts");
 const { piEngineForSpec, withThinkingLevel } = await import("../src/agent/models.ts");
@@ -48,20 +74,21 @@ const { checkedExplanationsFor, explanationContextFor, referencePassagesFor } =
 	await import("../src/agent/explanation-bank.ts");
 initAuthEnv();
 
-const SKILL_DIR = path.join(ROOT, ".claude/skills/slovak-language");
+const SKILL_DIR = path.join(ROOT, ".claude/skills", SKILL_FOLDERS[PROFILE]);
 const skillMain = fs.readFileSync(path.join(SKILL_DIR, "SKILL.md"), "utf8").replace(/^---[\s\S]*?---\r?\n/, "");
 const skillChapters = fs
 	.readdirSync(path.join(SKILL_DIR, "references"))
 	.sort()
 	.map((file) => `## Reference: ${file}\n\n${fs.readFileSync(path.join(SKILL_DIR, "references", file), "utf8")}`)
 	.join("\n\n");
-const SKILL_INTRO =
-	"The slovak-language skill follows. Its reference links are chapters you can also read with `slovak_reference`.";
+const SKILL_INTRO = IS_SLOVAK
+	? "The slovak-language skill follows. Its reference links are chapters you can also read with `slovak_reference`."
+	: `The ${SKILL_FOLDERS[PROFILE]} skill follows.`;
 
 const NOTE_VARIANTS: Record<string, (text: string) => string | null> = {
-	bank: (text) => checkedExplanationsFor("slovak", text),
-	passages: referencePassagesFor,
-	context: explanationContextFor,
+	bank: (text) => checkedExplanationsFor(PROFILE, text),
+	passages: (text) => referencePassagesFor(text, PROFILE),
+	context: (text) => explanationContextFor(text, PROFILE),
 };
 
 const VARIANTS: Record<string, string | undefined> = {
@@ -71,23 +98,7 @@ const VARIANTS: Record<string, string | undefined> = {
 	ref: "Before you explain any grammar point (why a form is what it is, or when to use one form rather than another), call `slovak_reference` for its chapter first, even when you feel sure, and explain from what the chapter says. A request for a word or a translation does not need it.",
 };
 
-const allItems = (
-	JSON.parse(
-		fs.readFileSync(
-			path.join(ROOT, `scripts/eval/chat-explain${process.env.EVAL_SET ? `-${process.env.EVAL_SET}` : ""}.json`),
-			"utf8",
-		),
-	) as {
-		items: Array<{
-			id: string;
-			category?: string;
-			question?: string;
-			turns?: string[];
-			rubric: string;
-			ref: string;
-		}>;
-	}
-).items;
+const allItems = evalSet.items;
 const onlyIds = process.env.EVAL_ONLY
 	? new Set(
 			process.env.EVAL_ONLY.split(",")
@@ -127,10 +138,10 @@ for (const config of configArgs) {
 	const routed = variants.includes("routed");
 	const variant = variants.find((name) => name in VARIANTS) ?? "";
 	const extraNotes = variants.flatMap((name) => (NOTE_VARIANTS[name] ? [NOTE_VARIANTS[name]] : []));
-	const lookup = slovakLookup() ?? undefined;
+	const lookup = IS_SLOVAK ? (slovakLookup() ?? undefined) : undefined;
+	const slovakCheckNote = (text: string) => (IS_SLOVAK ? checkerNote(checkSlovak(text, lookup)) : null);
 	const learnerNote = (text: string) =>
-		[checkerNote(checkSlovak(text, lookup)), ...extraNotes.map((note) => note(text))].filter(Boolean).join("\n\n") ||
-		null;
+		[slovakCheckNote(text), ...extraNotes.map((note) => note(text))].filter(Boolean).join("\n\n") || null;
 	const runs = items.flatMap((item) => Array.from({ length: REPS }, (_, rep) => ({ item, rep })));
 	const baseEngine = piEngineForSpec({ provider, id, thinkingLevel: thinkingLevel as ThinkingLevel });
 	const routerEngine = withThinkingLevel(baseEngine, "off");
@@ -154,7 +165,7 @@ for (const config of configArgs) {
 			let explainDecision: ExplainTurnDecision | undefined;
 			if (routed) {
 				explainDecision = await resolveExplainTurn({
-					profile: "slovak",
+					profile: PROFILE,
 					question: turn,
 					routerEngine,
 					priorAssistantTexts,
@@ -177,8 +188,10 @@ for (const config of configArgs) {
 			const turnNote = (text: string) => {
 				if (!routed) return learnerNote(text);
 				const explanation =
-					explainDecision?.kind === "guided" && text === turn ? explainDecision.note : explanationContextFor(text);
-				return [checkerNote(checkSlovak(text, lookup)), explanation].filter(Boolean).join("\n\n") || null;
+					explainDecision?.kind === "guided" && text === turn
+						? explainDecision.note
+						: explanationContextFor(text, PROFILE);
+				return [slovakCheckNote(text), explanation].filter(Boolean).join("\n\n") || null;
 			};
 			const agent = createChatAgent(
 				{ answers: { record: () => {} } },
@@ -188,7 +201,7 @@ for (const config of configArgs) {
 					appContent: VARIANTS[variant],
 					noteLearnerText: turnNote,
 					checkReply:
-						explainDecision?.kind === "verbatim"
+						explainDecision?.kind === "verbatim" || !IS_SLOVAK
 							? undefined
 							: (replyText, learnerText) => ownReplyNote(replyText, learnerText, lookup),
 				},

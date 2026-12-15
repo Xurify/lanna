@@ -1,6 +1,5 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
-/** The minimum scrypt cost in OWASP's Password Storage Cheat Sheet: N = 2^17, r = 8, p = 1. */
 export const SCRYPT_DEFAULT = { N: 131_072, r: 8, p: 1, keyLength: 32, saltBytes: 16 } as const;
 
 export const PASSWORD_MIN_LENGTH = 12;
@@ -20,7 +19,8 @@ export type PasswordRecord = {
 	changedAt: string;
 };
 
-/** Node's scrypt refuses to use more than 32 MiB unless told; N = 2^17 with r = 8 needs 128 MiB. */
+// Node's scrypt refuses to use more than 32 MiB of memory unless maxmem is raised.
+// scrypt with N = 2^17 and r = 8 needs 128 MiB.
 function maxMemory(N: number, r: number): number {
 	return 128 * N * r * 2;
 }

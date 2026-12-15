@@ -106,7 +106,7 @@ All deterministic, no LLM, no network (engines are injected — pi-ai's faux pro
 2. **Server flows** — `handleChatRequest` driven end-to-end with scripted engines: persistence, liveness, steer claiming, the wake pipeline (409 retry, quiz deferral, idempotency), crash recovery, the data-dir seam (including a fresh child process).
 3. **Sub-agent loops** — the researcher and the PDF reader with scripted engines and a fake page renderer.
 4. **Render tests** — transcript, cards, docks, composer, sidebar, coverage via React server-side rendering.
-5. **Golden fixtures** (`tests/fixtures/golden-data/`) — a REAL data dir (real records produced by the app, never hand-edited), copied to a temp dir and read through the production paths via the `LANNA_DATA_DIR` seam. Pins that real data parses, flattens to a legal LLM wire, covers every custom-marker kind, and that reads never write. **The fixture law:** an intentional on-disk format change updates the fixtures in the same commit — see the fixture README.
+5. **Golden projection** (`tests/golden-projection.test.ts`) — fixed chat records, older shapes included, projected for the view and flattened to the LLM wire. An intentional on-disk format change updates these records in the same commit.
 
 ## Data
 

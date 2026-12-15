@@ -2,13 +2,13 @@
 
 Use this when writing or reviewing Slovak that ships on slovak.wiki: lessons, practice items, dictionary entries, examples. It covers the linguistic side only. Product and format rules live in the repo:
 
-- Lesson and practice copy, prompts, feedback: `docs/lessons-practice-content.md`
+- Lesson and practice copy, prompts, feedback: `slovak.wiki:docs/lessons-practice-content.md`
 - Dictionary entry shape and example counts: `content/dictionary/README.md`
 - Audio and search-index steps after content changes: `AGENTS.md`
 
 ## 1. How answers are graded
 
-`normalizePracticeAnswer` in `src/lib/components/practice/practice-state.ts` lowercases, trims, collapses whitespace, and strips **trailing** punctuation only. Consequences:
+`normalizePracticeAnswer` in `slovak.wiki:src/lib/components/practice/practice-state.ts` lowercases, trims, collapses whitespace, and strips **trailing** punctuation only. Consequences:
 
 - Capitalization and the final `.`/`?`/`!` never matter.
 - **Internal punctuation and word order do matter.** `Áno, som.` and `Áno som` are different answers.
@@ -84,7 +84,7 @@ Tatoeba Slovak is often translated from English by learners. Reject or replace a
 | bookish or archaic style for a basic word | transgressives, `onen` | plain modern sentence |
 | meaning drift from the English | Slovak adds or drops information | rewrite both sides |
 
-Also check: the sentence uses the headword in a typical sense, not an obscure one; it is self-contained; it is safe for learners (`src/lib/catalog/dictionary/example-quality.ts` filters obvious problems but not style).
+Also check: the sentence uses the headword in a typical sense, not an obscure one; it is self-contained; it is safe for learners (`slovak.wiki:src/lib/catalog/dictionary/example-quality.ts` filters obvious problems but not style).
 
 ## 8. Lesson tables and explanations
 
@@ -105,7 +105,7 @@ Also check: the sentence uses the headword in a typical sense, not an obscure on
 
 ## 10. Rules that shipped wrong before
 
-Each of these was taught wrongly on the site. `src/lib/catalog/content-rules.test.ts` fails if the old wording returns. When you fix a new false rule, add a pattern for its wrong wording there too, with that wording in `shipped` so the test proves the pattern still catches it.
+Each of these was taught wrongly on the site. `slovak.wiki:src/lib/catalog/content-rules.test.ts` fails if the old wording returns. When you fix a new false rule, add a pattern for its wrong wording there too, with that wording in `shipped` so the test proves the pattern still catches it.
 
 | Topic | Right | Wrong wording that shipped |
 | --- | --- | --- |
@@ -126,16 +126,16 @@ Each of these was taught wrongly on the site. `src/lib/catalog/content-rules.tes
 
 `bun run test` runs these content checks on every lesson, practice item and generated drill:
 
-- `src/lib/learning/exercises/exercises-audit.test.ts`: build tiles join into exactly the correction, so end punctuation sits on the last tile; every answer tile is in the bank; a typed answer that opens with a first- or second-person verb also accepts its subject pronoun (`Som Alex.` → `Ja som Alex.`, `Stretneme sa v utorok.` → `My sa stretneme v utorok.`).
-- `src/lib/catalog/content-rules.test.ts`: the table in §10, `nieje`, `v štvrtok`, Czech letters in common words, and the rhythmic law in endings (`*krásná`, `*krásným`, `*čítám`, `*píšú`, `*lúkách`). A form written `*form` is a deliberate error and is skipped; `**form**` is bold and is checked.
-- `src/lib/catalog/search/forms.test.ts`: generated word forms. Search shows them as a word's forms only when `formsVerified` trusts that paradigm.
-- `src/lib/catalog/dictionary/dictionary-content.test.ts`: every Tatoeba example contains its headword (reviewed exceptions sit in `tatoeba-lemma-exceptions.json`, and one the matcher no longer needs fails the test), no sentence from `content/dictionary/tatoeba-rejected.json` comes back, blocklisted lemmas stay out, and no short frame is stamped across many headwords.
+- `slovak.wiki:src/lib/learning/exercises/exercises-audit.test.ts`: build tiles join into exactly the correction, so end punctuation sits on the last tile; every answer tile is in the bank; a typed answer that opens with a first- or second-person verb also accepts its subject pronoun (`Som Alex.` → `Ja som Alex.`, `Stretneme sa v utorok.` → `My sa stretneme v utorok.`).
+- `slovak.wiki:src/lib/catalog/content-rules.test.ts`: the table in §10, `nieje`, `v štvrtok`, Czech letters in common words, and the rhythmic law in endings (`*krásná`, `*krásným`, `*čítám`, `*píšú`, `*lúkách`). A form written `*form` is a deliberate error and is skipped; `**form**` is bold and is checked.
+- `slovak.wiki:src/lib/catalog/search/forms.test.ts`: generated word forms. Search shows them as a word's forms only when `formsVerified` trusts that paradigm.
+- `slovak.wiki:src/lib/catalog/dictionary/dictionary-content.test.ts`: every Tatoeba example contains its headword (reviewed exceptions sit in `tatoeba-lemma-exceptions.json`, and one the matcher no longer needs fails the test), no sentence from `content/dictionary/tatoeba-rejected.json` comes back, blocklisted lemmas stay out, and no short frame is stamped across many headwords.
 
 They cannot judge meaning. A person still has to check speaker roles, scene logic, `ty`/`vy`, word-order variants other than the subject pronoun, whether a distractor is really wrong, and whether an example uses the headword's part of speech when another word is spelled the same (`krásne dievča` is the adjective, not the adverb `krásne`).
 
 ## Explaining a declension rule
 
-Use this when a page or table states how an ending is chosen (the case pages in `src/lib/catalog/reference/cases.ts`, a grammar note in a lesson).
+Use this when a page or table states how an ending is chosen (the case pages in `slovak.wiki:src/lib/catalog/reference/cases.ts`, a grammar note in a lesson).
 
 - **Cover every pattern.** A noun table has a row for a masculine person (**brat**), a masculine thing (**dom**), a feminine in -a after a hard consonant (**ruka**), after a soft consonant (**ulica**), a feminine ending in a consonant (**noc**, **pieseň**) and a neuter (**mesto**, **srdce**, **námestie**). Say what is left out. Run **Žilina**, **ulica**, **noc**, **srdce** and **večera** through the table before you finish.
 - **Write the rule, then its exceptions.** The letter right before the ending decides (**Žilina**: n, so **Žiliny**). An exception says it is one (**večera** is declined like **ulica**).

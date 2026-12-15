@@ -16,4 +16,4 @@ The tutor reads these files at runtime (`slovak_reference`), so a new version re
 
 ## Paths that differ
 
-Paths in `SKILL.md` and `references/slovak-wiki-authoring.md` (`content/dictionary/words.json`, `src/lib/catalog/entries.ts`) are slovak.wiki's. In Lanna the same dictionary is `curriculum/slovak/lexicon.json`, and the tutor reaches it through its `lookup_word` tool.
+Paths in `SKILL.md` and `references/slovak-wiki-authoring.md` (`content/dictionary/words.json`, `slovak.wiki:src/lib/catalog/entries.ts`) are slovak.wiki's. In Lanna the same dictionary is `curriculum/slovak/lexicon.json`, and the tutor reaches it through its `lookup_word` tool.

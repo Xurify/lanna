@@ -5,16 +5,10 @@ import { createPortal } from "react-dom";
 import { Trash2 } from "lucide-react";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { Button } from "@/components/ui/button";
-import type { ChatListItem } from "@/src/core";
+import { belongsToLayoutAccent, type ChatListItem } from "@/src/core";
 
 type Target = Pick<ChatListItem, "id" | "title">;
 
-/**
- * Bulk session deletion: one confirmation for a selection of chats. Each
- * chat goes to the trash, spend log included, like a single delete. Chats
- * that cannot go yet (a turn or background job is running) are reported and
- * stay selected, so Delete again retries just those.
- */
 export function DeleteSessionsDialog({
 	open,
 	chats,
@@ -22,10 +16,8 @@ export function DeleteSessionsDialog({
 	onDeleted,
 }: {
 	open: boolean;
-	/** The selected chats still on the list. */
 	chats: Target[];
 	onClose: () => void;
-	/** Called with the ids that were deleted. */
 	onDeleted: (ids: string[]) => void;
 }) {
 	const [busy, setBusy] = useState(false);
@@ -43,10 +35,11 @@ export function DeleteSessionsDialog({
 
 	useEffect(() => {
 		if (!open) return;
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape" && !busy) {
-				e.preventDefault();
-				e.stopPropagation();
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key === "Escape" && !busy) {
+				event.preventDefault();
+				event.stopPropagation();
 				onClose();
 			}
 		};
@@ -86,7 +79,7 @@ export function DeleteSessionsDialog({
 
 	return createPortal(
 		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
+			className="lanna-fade fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
 			{...backdropDismiss}
 		>
 			<div
@@ -95,7 +88,7 @@ export function DeleteSessionsDialog({
 				aria-labelledby="delete-sessions-title"
 				data-testid="delete-sessions-dialog"
 				onClick={(e) => e.stopPropagation()}
-				className="w-[28rem] max-w-[calc(100vw-2rem)] rounded-xl bg-card p-6 shadow-raise-hi animate-in zoom-in-95 duration-150"
+				className="lanna-dialog-in w-[28rem] max-w-[calc(100vw-2rem)] rounded-xl bg-card p-6 shadow-raise-hi"
 			>
 				<h2 id="delete-sessions-title" className="text-base font-semibold text-foreground">
 					Delete {chats.length} {chats.length === 1 ? "chat" : "chats"}?

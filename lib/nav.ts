@@ -1,10 +1,3 @@
-/**
- * The app's map: every user-facing page, in one table. The sidebar (and the drawer that is the phone's
- * navigation), the jump palette and the document titles all read it, so a page has ONE name: its route,
- * its nav label and its page title are the same word. A test (tests/nav.test.ts) fails when a page under
- * app/ is missing here or a title and a label differ.
- */
-
 export type NavId =
 	| "today"
 	| "ask"
@@ -19,29 +12,33 @@ export type NavId =
 	| "words"
 	| "grammar"
 	| "notes"
-	| "progress"
-	| "milestones"
-	| "mistakes"
-	| "log";
+	| "progress";
 
 interface NavItemDef {
 	id: NavId;
 	href: string;
-	/** The nav label and the page title: the same word. */
 	label: string;
-	/** A few words under the title or in the palette. */
 	hint: string;
-	/** Other routes that light this item (the pages reached from inside it). */
 	also?: readonly string[];
 	badge?: string;
 }
 
+export type NavGroupId = "main" | "practice" | "reference";
+export type NavGroupOpenState = Partial<Record<NavGroupId, boolean>>;
+
+export const NAV_GROUPS_COOKIE = "lanna-nav-groups";
+
 interface NavGroupDef {
-	id: "main" | "practice" | "understand" | "track" | "trial";
-	/** Null for the short primary group, which has no heading. */
+	id: NavGroupId;
 	label: string | null;
 	items: readonly NavItemDef[];
 }
+
+export const PROGRESS_LINKS = [
+	{ href: "/log", label: "Log" },
+	{ href: "/milestones", label: "Milestones" },
+	{ href: "/mistakes", label: "Mistakes" },
+] as const;
 
 export const NAV: readonly NavGroupDef[] = [
 	{
@@ -50,18 +47,25 @@ export const NAV: readonly NavGroupDef[] = [
 		items: [
 			{ id: "today", href: "/", label: "Today", hint: "The plan for today" },
 			{
+				id: "curriculum",
+				href: "/curriculum",
+				label: "Path",
+				hint: "Your climb, level by level and chapter by chapter",
+				also: ["/exam"],
+			},
+			{
+				id: "progress",
+				href: "/progress",
+				label: "Progress",
+				hint: "Skill results, practice history and goals",
+				also: PROGRESS_LINKS.map((link) => link.href),
+			},
+			{
 				id: "ask",
 				href: "/chat/new",
 				label: "Ask",
 				hint: "Any question about the language, answered with a drawing",
 				also: ["/chat"],
-			},
-			{
-				id: "curriculum",
-				href: "/curriculum",
-				label: "Curriculum",
-				hint: "Your climb, level by level and chapter by chapter",
-				also: ["/exam"],
 			},
 			{ id: "review", href: "/review", label: "Review", hint: "Your word deck" },
 		],
@@ -85,27 +89,12 @@ export const NAV: readonly NavGroupDef[] = [
 		],
 	},
 	{
-		id: "understand",
-		label: "Understand",
+		id: "reference",
+		label: "Reference",
 		items: [
 			{ id: "words", href: "/words", label: "Words", hint: "Everything you have met" },
 			{ id: "grammar", href: "/grammar", label: "Grammar", hint: "Cases, genders, and your score on each" },
 			{ id: "notes", href: "/notes", label: "Notes", hint: "Write anything down, with links and videos" },
-		],
-	},
-	{
-		id: "track",
-		label: "Track",
-		items: [
-			{ id: "progress", href: "/progress", label: "Progress", hint: "Hours, stamps, the plan's pace" },
-			{ id: "milestones", href: "/milestones", label: "Milestones", hint: "When you can handle real situations" },
-			{
-				id: "mistakes",
-				href: "/mistakes",
-				label: "Mistakes",
-				hint: "What goes wrong and whether it is getting better",
-			},
-			{ id: "log", href: "/log", label: "Log", hint: "What you did, day by day" },
 		],
 	},
 ];
@@ -122,5 +111,41 @@ export function navItemFor(pathname: string): NavItemDef | undefined {
 }
 
 export function rendersAhead(pathname: string): boolean {
-	return NAV_ITEMS.some((i) => i.href === pathname);
+	return NAV_ITEMS.some((i) => i.href === pathname) || PROGRESS_LINKS.some((link) => link.href === pathname);
+}
+
+const COLLAPSIBLE_GROUPS: ReadonlySet<NavGroupId> = new Set(["practice", "reference"]);
+
+export function parseNavGroups(raw: string | undefined): NavGroupOpenState {
+	if (!raw) return {};
+	const state: NavGroupOpenState = {};
+	for (const part of raw.split(",")) {
+		const [id, value] = part.split(":");
+		if (!COLLAPSIBLE_GROUPS.has(id as NavGroupId)) continue;
+		if (value === "1") state[id as NavGroupId] = true;
+		else if (value === "0") state[id as NavGroupId] = false;
+	}
+	return state;
+}
+
+export function serializeNavGroups(state: NavGroupOpenState): string {
+	return (Object.entries(state) as [NavGroupId, boolean | undefined][])
+		.filter(([id, open]) => COLLAPSIBLE_GROUPS.has(id) && typeof open === "boolean")
+		.map(([id, open]) => `${id}:${open ? "1" : "0"}`)
+		.join(",");
+}
+
+export function isNavGroupOpen(
+	group: Pick<NavGroupDef, "id" | "items">,
+	current: NavId | undefined,
+	saved: NavGroupOpenState,
+): boolean {
+	return saved[group.id] ?? group.items.some((item) => item.id === current);
+}
+
+export function saveNavGroups(state: NavGroupOpenState): void {
+	try {
+		const value = serializeNavGroups(state);
+		document.cookie = `${NAV_GROUPS_COOKIE}=${value}; path=/; max-age=31536000; samesite=lax`;
+	} catch {}
 }

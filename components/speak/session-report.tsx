@@ -1,9 +1,12 @@
 "use client";
 
+import { CapLabel } from "@/components/ui/cap-label";
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
-import { cellLabel, type SpeakingReport } from "@/src/core";
+import { cellLabel, ownMoves, RESCUE_MOVE_IDS, RESCUE_MOVES, type RescueMoveId, type SpeakingReport } from "@/src/core";
 import { PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
+
+const moveName = (id: RescueMoveId) => RESCUE_MOVES.find((m) => m.id === id)?.name ?? id;
 
 function minutes(sec: number): string {
 	const m = Math.floor(sec / 60);
@@ -33,6 +36,9 @@ export function SessionReport({
 }) {
 	const m = report.metrics;
 	const pct = (x: number) => `${Math.round(x * 100)}%`;
+	const rescue = report.rescue;
+	const own = rescue ? ownMoves(rescue) : [];
+	const helped = rescue ? RESCUE_MOVE_IDS.filter((id) => rescue.started.includes(id) || rescue.shown.includes(id)) : [];
 	return (
 		<div className="mx-auto max-w-3xl px-5 pt-8 pb-24" data-testid="live-report">
 			<p className="font-ui text-[12px] font-[550] text-ink-3">
@@ -186,6 +192,25 @@ export function SessionReport({
 				</section>
 			)}
 
+			{rescue && (own.length > 0 || helped.length > 0) && (
+				<section className="mt-8" aria-labelledby="report-unstuck" data-testid="report-unstuck">
+					<h2 id="report-unstuck" className="q-sh">
+						Getting unstuck
+					</h2>
+					{own.length > 0 && (
+						<p className="mt-1 font-prose text-[15px] text-ink-2">
+							On your own: {own.map(moveName).join(", ")}. Each talk you manage that, the help for it steps back.
+						</p>
+					)}
+					{helped.length > 0 && (
+						<p className="mt-1 font-prose text-[15px] text-ink-2">
+							With help: {helped.map(moveName).join(", ")}. Next time, try it from the name alone before you open the
+							line{rescue.cost ? `; the help cost ${rescue.cost} XP this time` : ""}.
+						</p>
+					)}
+				</section>
+			)}
+
 			{report.newChunks.length > 0 && (
 				<section className="mt-8" aria-labelledby="report-chunks">
 					<h2 id="report-chunks" className="q-sh">
@@ -219,8 +244,8 @@ export function SessionReport({
 					Talk again
 				</button>
 				<Link href={againHref} className={SECONDARY}>
-					{report.kind === "island" ? "Back to the island" : "Back to Speak"}
-					<ArrowRightIcon className="size-4" />
+					<CapLabel>{report.kind === "island" ? "Back to the island" : "Back to Speak"}</CapLabel>
+					<ArrowRightIcon className="size-4" aria-hidden="true" />
 				</Link>
 				<p className="font-ui text-[12px] text-ink-3">+{report.xp} XP</p>
 			</div>

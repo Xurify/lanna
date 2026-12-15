@@ -1,0 +1,53 @@
+{
+	"scene": "doctor",
+	"turns": [
+		{
+			"tutor": { "text": "Здравствуйте. Что у вас болит?", "en": "Hello. What hurts?" },
+			"options": [
+				{ "text": "У меня болит горло.", "correct": true, "lemmas": ["болеть", "горло"] },
+				{ "text": "У меня болит горлом.", "why": "The throat is the subject of 'болит', so the nominative: 'горло'." },
+				{ "text": "Мне болит горло.", "why": "Russian says whose throat hurts with 'у меня': 'у меня болит горло'." }
+			]
+		},
+		{
+			"tutor": { "text": "Давно?", "en": "For long?" },
+			"options": [
+				{ "text": "Уже два дня.", "correct": true, "lemmas": ["уже", "два", "день"] },
+				{ "text": "Уже два дней.", "why": "After 'два' the genitive singular follows: 'два дня'; 'дней' follows пять and more." },
+				{ "text": "Ещё два дня.", "why": "'Ещё два дня' means two more days; for how long it has been, say 'уже два дня'." }
+			]
+		},
+		{
+			"tutor": { "text": "Температура есть?", "en": "Do you have a temperature?" },
+			"options": [
+				{ "text": "Да, вчера была температура.", "correct": true, "lemmas": ["вчера", "быть", "температура"] },
+				{ "text": "Да, вчера был температура.", "why": "'Температура' is feminine, so the past tense is 'была'." },
+				{ "text": "Да, вчера будет температура.", "why": "Yesterday is the past: 'была'; 'будет' is the future." }
+			]
+		},
+		{
+			"tutor": { "text": "А голова болит?", "en": "And does your head hurt?" },
+			"options": [
+				{ "text": "Да, и голова тоже болит.", "correct": true, "lemmas": ["голова", "тоже", "болеть"] },
+				{ "text": "Да, и голова тоже болят.", "why": "One head, so the singular 'болит'; 'болят' is for a plural subject." },
+				{ "text": "Да, и голову тоже болит.", "why": "The head is the subject: 'голова', not the accusative 'голову'." }
+			]
+		},
+		{
+			"tutor": { "text": "Вы принимаете какие-нибудь лекарства?", "en": "Are you taking any medicine?" },
+			"options": [
+				{ "text": "Нет, я ничего не принимаю.", "correct": true, "lemmas": ["принимать"] },
+				{ "text": "Нет, я ничего принимаю.", "why": "Russian needs 'не' with 'ничего': 'я ничего не принимаю'." },
+				{ "text": "Нет, я что-то не принимаю.", "why": "Nothing is 'ничего' with 'не'; 'что-то' means something." }
+			]
+		},
+		{
+			"tutor": { "text": "Вот рецепт. Пейте много чая и отдыхайте.", "en": "Here is a prescription. Drink a lot of tea and rest." },
+			"options": [
+				{ "text": "Спасибо, доктор. До свидания!", "correct": true, "lemmas": ["спасибо", "доктор", "свидание"] },
+				{ "text": "Спасибо, доктору. До свидания!", "why": "You speak to the doctor in the nominative: 'доктор'; 'доктору' is the dative." },
+				{ "text": "Спасибо, доктор. Здравствуйте!", "why": "On leaving you say 'до свидания'; 'здравствуйте' is the hello." }
+			]
+		}
+	]
+}

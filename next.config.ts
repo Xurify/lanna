@@ -33,6 +33,8 @@ const CONTENT_SECURITY_POLICY = [
 	`img-src 'self' data: blob: https://i.ytimg.com ${GOOGLE_AVATAR_HOSTS.map((host) => `https://${host}`).join(" ")}`,
 	"media-src 'self' blob: data:",
 	"font-src 'self' data:",
+	// The browser talks to these voice services directly: Deepgram dictation, the Phonic live-call
+	// socket, and the SDP offer for OpenAI's WebRTC live call.
 	"connect-src 'self' wss://api.deepgram.com wss://api.phonic.ai https://api.openai.com",
 	"frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
 	"worker-src 'self' blob:",
@@ -161,7 +163,22 @@ const nextConfig: NextConfig = {
 	// helpers use the app's own binary). Runtime dependencies' dist/ dirs
 	// stay intact, and the script guards against leaked data/keys.
 	outputFileTracingExcludes: {
-		"*": ["**/data/**/*", "auth.json", "subscriptions.json*", ".env*"],
+		"*": [
+			"**/data/**/*",
+			"auth.json",
+			"subscriptions.json*",
+			".env*",
+			// Next's tracer follows HighlightedCodeBlock's browser-only dynamic import of
+			// @streamdown/code and Next's optional sharp image optimizer into standalone
+			// node_modules even though neither runs on the server.
+			"node_modules/@shikijs/**/*",
+			"node_modules/shiki/**/*",
+			"node_modules/oniguruma-to-es/**/*",
+			"node_modules/oniguruma-parser/**/*",
+			"node_modules/sharp/**/*",
+			"node_modules/@img/**/*",
+			"node_modules/pdfjs-dist/**/*.map",
+		],
 	},
 	// Empirically verified gaps (2026-09-17 standalone smoke): the tracer
 	// misses JSON loaded via `import ... with { type: "json" }` attributes —
@@ -180,7 +197,11 @@ const nextConfig: NextConfig = {
 			"src/agent/prompts/**/*",
 			"scripts/spotify_helper.py",
 			".claude/skills/slovak-language/references/*.md",
-			"node_modules/pdfjs-dist/legacy/**/*",
+			"node_modules/pdfjs-dist/package.json",
+			"node_modules/pdfjs-dist/legacy/build/pdf.mjs",
+			"node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+			"node_modules/pdfjs-dist/legacy/build/pdf.min.mjs",
+			"node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs",
 			"node_modules/pdfjs-dist/standard_fonts/**/*",
 			// Wave E (2026-10-10): pdf_render paints via @napi-rs/canvas — its
 			// platform binary (@napi-rs/canvas-<platform>-<arch>) is a dynamic

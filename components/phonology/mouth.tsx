@@ -57,7 +57,7 @@ export function Mouth({
 	);
 }
 
-export const LENGTH_UNIT_SECONDS = 0.45;
+const LENGTH_UNIT_SECONDS = 0.45;
 
 export function LengthWave({
 	units,
@@ -69,7 +69,6 @@ export function LengthWave({
 	units: 1 | 2 | 3;
 	seed: number;
 	quiet?: boolean;
-	/** Each new number draws the wave again, at a steady pace, for a time in proportion to its units. */
 	replay?: number;
 	className?: string;
 }) {

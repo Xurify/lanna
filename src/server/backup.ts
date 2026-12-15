@@ -1,4 +1,5 @@
 import { PATHS } from "../../config.ts";
+import { emit } from "../core/events.ts";
 import { processWide } from "../core/process-wide.ts";
 import {
 	BACKUP_AREAS,
@@ -62,8 +63,6 @@ const FROM_ENV = "That token comes from .env.local, so remove it there and resta
 const NO_ACCOUNT =
 	"That token cannot see a Cloudflare account, which reading the bucket needs first: give it Workers R2 Storage Edit and Account Settings Read on one account (Get a key fills both in).";
 
-/** A failure the login would explain reads as that, so nobody looks for a key to a lock they are not holding.
- *  A folder's own failure is never read as a login: it says what is wrong with the folder. */
 export function backupError(err: unknown): string {
 	if (err instanceof BucketMissing)
 		return `The bucket \`${BACKUP_BUCKET}\` is not in this Cloudflare account yet, so there is nothing to compare. Uploading creates it.`;
@@ -74,7 +73,6 @@ export function backupError(err: unknown): string {
 	return message.split("\n")[0]!.slice(0, 160);
 }
 
-/** A bucket per place, when a caller already has one (a test, or the run that just filled it). */
 type Buckets = Partial<Record<BackupPlaceId, Bucket>>;
 
 const empty = (): BackupCounts => ({ files: 0, bytes: 0 });
@@ -92,20 +90,14 @@ function areasOf(here: BackupFile[]): BackupArea[] {
 
 const state = processWide("backup.state", () => ({
 	auth: undefined as BackupAuth | null | undefined,
-	/** What the answer above was read from, so saving or clearing a token shows up without a restart. */
 	authPrint: undefined as string | undefined,
-	/** The check the answer above was read at, so a login made after a failed check is picked up once. */
 	authAt: undefined as string | undefined,
-	/** The last look at each place. A place that is off has none. */
+	authInFlight: null as Promise<void> | null,
 	checks: { folder: null, cloudflare: null } as { folder: BackupCheck | null; cloudflare: BackupCheck | null },
-	/** This computer, from the last look. */
 	here: null as BackupHere | null,
 	job: null as BackupJob | null,
 }));
 
-/** Read the way in again when the token print changed, or when the bucket's check on hand contradicts it
- *  — a login made on the command line, or one that went away. A later check is read for the same way, once.
- *  A bucket this computer does not copy to asks wrangler nothing. */
 async function refreshAuth(run: ShellRun): Promise<void> {
 	if (!readBackupPlace().bucket) {
 		state.auth = null;
@@ -123,15 +115,26 @@ async function refreshAuth(run: ShellRun): Promise<void> {
 		state.authAt !== check.at &&
 		(state.auth === null ? !check.error : Boolean(check.error));
 	if (state.auth !== undefined && !changed && !disagrees) return;
-	// The check on hand was answered by the way in that just changed, so it goes with it. One that only
-	// disagrees keeps its own answer: it is the check the learner asked for.
+	if (run === shellRun && state.authInFlight) {
+		await state.authInFlight;
+		return;
+	}
 	if (changed) state.checks.cloudflare = null;
 	if (disagrees) state.authAt = check?.at;
-	state.auth = await wranglerAuth(run);
-	state.authPrint = print;
+	const work = (async () => {
+		state.auth = await wranglerAuth(run);
+		state.authPrint = print;
+	})();
+	if (run === shellRun) {
+		state.authInFlight = work.finally(() => {
+			if (state.authInFlight === work) state.authInFlight = null;
+		});
+		await state.authInFlight;
+		return;
+	}
+	await work;
 }
 
-/** The state as it stands, without asking wrangler anything: what a look answers with. */
 function snapshot(): BackupState {
 	const saved = readBackupPlace();
 	return {
@@ -154,29 +157,27 @@ export async function backupState(run: ShellRun = shellRun): Promise<BackupState
 
 const NO_PATH = "Type the folder to copy to.";
 
-/** A folder on this computer joins the copies: no account, no key, nothing to sign in to.
- *  It joins the bucket rather than replacing it; the folder's own check is the one that goes. */
 export async function useFolder(rawFolder: string, run: ShellRun = shellRun): Promise<BackupState> {
 	if (!rawFolder.trim()) throw new BackupError(NO_PATH, 400);
 	const folder = resolveFolder(rawFolder);
 	try {
-		prepareFolder(folder);
-	} catch (err) {
-		throw new BackupError(backupError(err), 400);
+		await prepareFolder(folder);
+	} catch (error) {
+		throw new BackupError(backupError(error), 400);
 	}
 	writeBackupPlace({ folder, bucket: readBackupPlace().bucket });
 	state.checks.folder = null;
+	emit("backup-changed", {});
 	return backupState(run);
 }
 
-/** This computer stops copying to that folder; the path goes with it. */
 export async function dropFolder(run: ShellRun = shellRun): Promise<BackupState> {
 	writeBackupPlace({ folder: null, bucket: readBackupPlace().bucket });
 	state.checks.folder = null;
+	emit("backup-changed", {});
 	return backupState(run);
 }
 
-/** The private bucket joins the copies, or stops being one. Its way in is untouched either way. */
 export async function useBucket(on: boolean, run: ShellRun = shellRun): Promise<BackupState> {
 	writeBackupPlace({ folder: readBackupPlace().folder, bucket: on });
 	state.checks.cloudflare = null;
@@ -185,10 +186,10 @@ export async function useBucket(on: boolean, run: ShellRun = shellRun): Promise<
 		state.authPrint = undefined;
 		state.authAt = undefined;
 	}
+	emit("backup-changed", {});
 	return backupState(run);
 }
 
-/** Wrangler signs in and out; the bucket's last check goes with the old login. Signing in asks to copy there. */
 export async function connectBackup(run: ShellRun = shellRun): Promise<BackupState> {
 	try {
 		await cloudflareSignIn(run);
@@ -200,10 +201,10 @@ export async function connectBackup(run: ShellRun = shellRun): Promise<BackupSta
 	state.authPrint = tokenPrint();
 	state.authAt = state.checks.cloudflare?.at;
 	state.checks.cloudflare = null;
+	emit("backup-changed", {});
 	return backupState(run);
 }
 
-/** One way out per way in: wrangler logs out, a token saved under API keys is dropped. */
 export async function disconnectBackup(run: ShellRun = shellRun): Promise<BackupState> {
 	await refreshAuth(run);
 	const via = state.auth?.via;
@@ -220,10 +221,10 @@ export async function disconnectBackup(run: ShellRun = shellRun): Promise<Backup
 	state.authPrint = tokenPrint();
 	state.authAt = state.checks.cloudflare?.at;
 	state.checks.cloudflare = null;
+	emit("backup-changed", {});
 	return backupState(run);
 }
 
-/** What one place holds, and what one copy each way would move. */
 async function look(local: BackupFile[], at: string, bucket: Bucket): Promise<BackupCheck> {
 	const check: BackupCheck = { at, copy: empty(), toUpload: empty(), toRestore: empty() };
 	try {
@@ -237,7 +238,6 @@ async function look(local: BackupFile[], at: string, bucket: Bucket): Promise<Ba
 	return check;
 }
 
-/** The bucket one place is read through: one a caller already has, else the place itself. */
 async function bucketFor(place: BackupPlaceId, buckets?: Buckets): Promise<Bucket> {
 	const given = buckets?.[place];
 	if (given) return given;
@@ -249,7 +249,6 @@ async function bucketFor(place: BackupPlaceId, buckets?: Buckets): Promise<Bucke
 	return cloudflareBucket();
 }
 
-/** Read this computer, then every place it is copied to that is on. One place failing never hides another's answer. */
 export async function checkBackup(options: { buckets?: Buckets } = {}): Promise<BackupState> {
 	const local = await localFiles(PATHS.base);
 	const at = new Date().toISOString();
@@ -265,10 +264,12 @@ export async function checkBackup(options: { buckets?: Buckets } = {}): Promise<
 	);
 	if (saved.folder === null) state.checks.folder = null;
 	if (!saved.bucket) state.checks.cloudflare = null;
+	emit("backup-changed", {});
 	return snapshot();
 }
 
 async function run(action: BackupJob["action"], options: { buckets?: Buckets }, running: BackupJob): Promise<void> {
+	let lastEmitAt = Date.now();
 	try {
 		const bucket = await bucketFor(running.place, options.buckets);
 		if (action === "upload" && running.place === "cloudflare" && !options.buckets?.cloudflare) await ensureBucket();
@@ -277,22 +278,27 @@ async function run(action: BackupJob["action"], options: { buckets?: Buckets }, 
 		const remote = await bucket.list();
 		const plan = action === "upload" ? pushPlan(local, remote).upload : pullPlan(local, remote).download;
 		running.total = plan.length;
+		emit("backup-changed", {});
 		const copy = action === "upload" ? push : pull;
 		const failed = await copy(PATHS.base, bucket, plan, () => {
 			running.done++;
+			const nowMs = Date.now();
+			if (nowMs - lastEmitAt >= 400) {
+				lastEmitAt = nowMs;
+				emit("backup-changed", {});
+			}
 		});
 		running.failed = failed.length;
 		if (failed[0]) running.error = failed[0];
 		await checkBackup({ buckets: { [running.place]: bucket } });
-	} catch (err) {
-		running.error = backupError(err);
+	} catch (error) {
+		running.error = backupError(error);
 	} finally {
 		running.finishedAt = new Date().toISOString();
+		emit("backup-changed", {});
 	}
 }
 
-/** Start one upload or restore into one place; the returned promise settles when it is done
- *  (the route lets it run, a test waits on it). */
 export function startBackup(
 	action: BackupJob["action"],
 	place: BackupPlaceId,
@@ -302,5 +308,6 @@ export function startBackup(
 	if (running && !running.finishedAt) throw new BackupError("A backup is already running.");
 	const job: BackupJob = { action, place, total: 0, done: 0, failed: 0, startedAt: new Date().toISOString() };
 	state.job = job;
+	emit("backup-changed", {});
 	return run(action, options, job).then(() => job);
 }

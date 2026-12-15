@@ -6,6 +6,7 @@ import { XIcon } from "lucide-react";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { useActiveLanguage } from "@/components/speech";
 import { Button } from "@/components/ui/button";
+import { belongsToLayoutAccent } from "@/src/core";
 
 export type PhraseDraft = { text: string; translation: string; context: string };
 
@@ -14,7 +15,6 @@ export function AddPhraseDialog({
 	onSave,
 }: {
 	onClose: () => void;
-	/** Resolves false when the phrase could not be saved, so the dialog stays open with the draft. */
 	onSave: (draft: PhraseDraft) => Promise<boolean>;
 }) {
 	const language = useActiveLanguage()?.english ?? "the language you are learning";
@@ -26,10 +26,10 @@ export function AddPhraseDialog({
 	});
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopImmediatePropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
 			onClose();
 		};
 		document.addEventListener("keydown", onKey, true);
@@ -43,16 +43,13 @@ export function AddPhraseDialog({
 	});
 
 	return createPortal(
-		<div
-			className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
-			{...dismiss}
-		>
+		<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 lanna-fade" {...dismiss}>
 			<form
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="add-phrase-title"
 				data-testid="add-phrase-dialog"
-				className="flex max-h-[calc(100dvh-2rem)] w-[28rem] max-w-full flex-col overflow-y-auto rounded-xl bg-card p-6 shadow-raise-hi animate-in zoom-in-95 duration-150"
+				className="flex max-h-[calc(100dvh-2rem)] w-[28rem] max-w-full flex-col overflow-y-auto rounded-xl bg-card p-6 shadow-raise-hi lanna-dialog-in"
 				onSubmit={(e) => {
 					e.preventDefault();
 					if (empty || busy) return;

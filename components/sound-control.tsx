@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Volume1Icon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { Slider } from "@/components/ui/slider";
 import { setSoundOn, setVolume, sfx, soundOn, subscribeSound, volume } from "@/components/lesson/sound";
 import { stopSpeaking } from "@/components/speech";
 
-/** Reads the sound switch and the volume; the server render assumes full volume, so the first paint never differs. */
 export function useSound(): { on: boolean; level: number } {
 	const on = useSyncExternalStore(subscribeSound, soundOn, () => true);
 	const level = useSyncExternalStore(subscribeSound, volume, () => 1);
@@ -15,14 +15,8 @@ export function useSound(): { on: boolean; level: number } {
 }
 
 const LONG_PRESS_MS = 450;
-/** Resting on the button this long means "I want the volume"; passing over it on the way to somewhere else does not. */
 const HOVER_INTENT_MS = 700;
 
-/** The speaker button in a lesson or Review header. A click mutes or
- *  unmutes and nothing else happens. The volume, a horizontal slider, opens
- *  when the pointer rests on the button for a moment, on a right-click, on a
- *  press and hold on a touch screen, or from the keyboard (Up and Down change
- *  it). Moving the wheel over the button changes it too. */
 export function SoundControl({
 	className,
 	iconClass = "size-5",
@@ -79,22 +73,19 @@ export function SoundControl({
 			swallowClick.current = false;
 			return;
 		}
-		// A click is only a mute: cancel a pending hover and fold an open slider.
 		window.clearTimeout(hoverTimer.current);
 		setOpen(false);
 		const next = !on;
 		setSoundOn(next);
-		// Turning sound off silences a sentence that is already playing.
 		if (!next) stopSpeaking();
 	};
 
 	const move = (next: number) => {
 		setVolume(next);
-		// Moving the slider while muted is a request to hear it.
 		if (!soundOn()) setSoundOn(true);
 	};
 
-	const Icon = !on || level === 0 ? VolumeXIcon : level < 0.5 ? Volume1Icon : Volume2Icon;
+	const soundKey = !on || level === 0 ? "mute" : level < 0.5 ? "low" : "high";
 
 	return (
 		<div
@@ -145,11 +136,20 @@ export function SoundControl({
 				aria-expanded={open}
 				title="Click to mute. Right-click, or rest here, for volume."
 				data-testid={testid}
-				className={cn("rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground", className)}
+				className={cn(
+					"rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground pointer-coarse:grid pointer-coarse:size-11 pointer-coarse:place-items-center",
+					className,
+				)}
 			>
-				<Icon className={iconClass} />
+				<IconSwap
+					activeKey={soundKey}
+					icons={[
+						{ key: "mute", icon: <VolumeXIcon className={iconClass} strokeWidth={1.6} /> },
+						{ key: "low", icon: <Volume1Icon className={iconClass} strokeWidth={1.6} /> },
+						{ key: "high", icon: <Volume2Icon className={iconClass} strokeWidth={1.6} /> },
+					]}
+				/>
 			</button>
-			{/* Absolute, so opening it never moves the header. The padding keeps the hover alive across the gap. */}
 			{open && (
 				<div
 					role="group"
@@ -157,7 +157,7 @@ export function SoundControl({
 					data-testid="volume-popover"
 					className="absolute right-0 top-full z-30 pt-2"
 				>
-					<div className="flex w-48 items-center gap-3 rounded-xl border border-border/70 bg-card px-3.5 py-2.5 shadow-raise">
+					<div className="lanna-menu-in flex w-48 origin-top-right items-center gap-3 rounded-xl border border-border/70 bg-card px-3.5 py-2.5 shadow-raise">
 						<Slider
 							value={on ? level : 0}
 							onChange={move}

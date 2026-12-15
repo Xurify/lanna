@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { curateStandalone } from "./standalone-payload.mjs";
+import * as zlib from "node:zlib";
+import { compressStandaloneCurriculum, curateStandalone, pruneStandalonePayload } from "./standalone-payload.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -41,6 +42,19 @@ for (const extra of [path.join(".next", "cache"), "dist", path.join("node_module
 	}
 }
 
+const pruned = pruneStandalonePayload(STANDALONE);
+if (pruned.danglingLinks.length) {
+	console.log(
+		`[build-server] removed links to pruned packages: ${pruned.danglingLinks.map((link) => path.relative(STANDALONE, link)).join(", ")}`,
+	);
+}
+console.log(
+	`[build-server] pruned ${(pruned.totalFreed / (1024 * 1024)).toFixed(2)} MB non-runtime payload ` +
+		`(.next=${(pruned.nextBuildFreed / (1024 * 1024)).toFixed(2)} MB, ` +
+		`node_modules=${(pruned.nodeModulesFreed / (1024 * 1024)).toFixed(2)} MB, ` +
+		`repo=${((pruned.srcFreed + pruned.scriptsFreed + pruned.claudeFreed + pruned.skillsFreed) / (1024 * 1024)).toFixed(2)} MB)`,
+);
+
 const subscriptionSecrets = fs
 	.readdirSync(STANDALONE)
 	.filter((name) => /^(chatgpt|github-copilot|xai)-credentials\.json/.test(name));
@@ -62,10 +76,153 @@ for (const asset of [
 	path.join("curriculum", "estonian", "course.json"),
 	path.join("curriculum", "russian", "course.json"),
 ]) {
-	if (!exists(path.join(STANDALONE, asset))) {
+	const fullAssetPath = path.join(STANDALONE, asset);
+	if (
+		!exists(fullAssetPath) &&
+		!(asset.endsWith(".json") && (exists(`${fullAssetPath}.br`) || exists(`${fullAssetPath}.gz`)))
+	) {
 		console.error(`[build-server] prompt asset missing from the trace: ${asset}`);
 		process.exit(1);
 	}
 }
+
+function foldDiacritics(text) {
+	return text
+		.normalize("NFD")
+		.replace(/\p{M}+/gu, "")
+		.normalize("NFC");
+}
+
+function pushUnique(map, key, entry) {
+	if (!key) return;
+	const list = map.get(key);
+	if (!list) map.set(key, [entry]);
+	else if (list[list.length - 1] !== entry && !list.includes(entry)) list.push(entry);
+}
+
+function bestByRank(list) {
+	if (!list || list.length === 0) return undefined;
+	if (list.length === 1) return list[0];
+	let best = list[0];
+	let bestRank = best.rank ?? 1e9;
+	for (let index = 1; index < list.length; index++) {
+		const candidate = list[index];
+		const candidateRank = candidate.rank ?? 1e9;
+		if (candidateRank < bestRank) {
+			best = candidate;
+			bestRank = candidateRank;
+		}
+	}
+	return best;
+}
+
+function readLexiconBuffer(profileDir) {
+	const plainPath = path.join(profileDir, "lexicon.json");
+	if (exists(plainPath)) return fs.readFileSync(plainPath);
+	const brotliPath = `${plainPath}.br`;
+	if (exists(brotliPath)) return zlib.brotliDecompressSync(fs.readFileSync(brotliPath));
+	const gzipPath = `${plainPath}.gz`;
+	if (exists(gzipPath)) return zlib.gunzipSync(fs.readFileSync(gzipPath));
+	return null;
+}
+
+function buildLexiconFrequencyIndexes(standaloneRoot) {
+	const curriculumDir = path.join(standaloneRoot, "curriculum");
+	if (!exists(curriculumDir)) return;
+	const wordTokenPattern = /[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu;
+	const digitsOnlyPattern = /^\p{N}+$/u;
+
+	for (const profileEntry of fs.readdirSync(curriculumDir, { withFileTypes: true })) {
+		if (!profileEntry.isDirectory()) continue;
+		const profileDir = path.join(curriculumDir, profileEntry.name);
+		const rawBuffer = readLexiconBuffer(profileDir);
+		if (!rawBuffer) continue;
+		const parsed = JSON.parse(rawBuffer.toString("utf-8"));
+		const words = Array.isArray(parsed.words) ? parsed.words : [];
+		const byForm = new Map();
+		for (const entry of words) {
+			const lemma = entry.lemma ?? entry.sk ?? "";
+			if (lemma) pushUnique(byForm, lemma.toLowerCase(), entry);
+			if (Array.isArray(entry.forms)) {
+				for (const form of entry.forms) {
+					if (form) pushUnique(byForm, form.toLowerCase(), entry);
+				}
+			}
+			if (entry.declension) {
+				for (const form of entry.declension.singular ?? []) {
+					if (form) pushUnique(byForm, form.toLowerCase(), entry);
+				}
+				for (const form of entry.declension.plural ?? []) {
+					if (form) pushUnique(byForm, form.toLowerCase(), entry);
+				}
+			}
+		}
+		const byFolded = new Map();
+		for (const [lower, entries] of byForm) {
+			const folded = foldDiacritics(lower);
+			const existing = byFolded.get(folded);
+			if (!existing) byFolded.set(folded, entries.length === 1 ? [entries[0]] : [...entries]);
+			else {
+				for (const entry of entries) {
+					if (existing[existing.length - 1] !== entry && !existing.includes(entry)) existing.push(entry);
+				}
+			}
+		}
+
+		const counts = new Map();
+		for (const entry of words) {
+			for (const example of entry.examples ?? []) {
+				if (example.rejected) continue;
+				const sentence = example.text ?? example.sk ?? "";
+				wordTokenPattern.lastIndex = 0;
+				let match;
+				while ((match = wordTokenPattern.exec(sentence)) !== null) {
+					const token = match[0];
+					if (digitsOnlyPattern.test(token)) continue;
+					const lower = token.toLowerCase();
+					const resolved = bestByRank(byForm.get(lower)) ?? bestByRank(byFolded.get(foldDiacritics(lower)));
+					if (resolved) counts.set(resolved.slug, (counts.get(resolved.slug) ?? 0) + 1);
+				}
+			}
+		}
+
+		const ranked = words.filter((entry) => entry.rank !== undefined);
+		const oneList = ranked.length > 0 && new Set(ranked.map((entry) => entry.rank)).size > ranked.length * 0.9;
+		const maxByCat = new Map();
+		for (const entry of ranked) {
+			const bucket = oneList ? "" : entry.cat;
+			maxByCat.set(bucket, Math.max(maxByCat.get(bucket) ?? 0, entry.rank));
+		}
+		const rankShare = (entry) =>
+			entry.rank === undefined ? 2 : entry.rank / (maxByCat.get(oneList ? "" : entry.cat) ?? entry.rank);
+		const order = [...words]
+			.sort(
+				(left, right) =>
+					(counts.get(right.slug) ?? 0) - (counts.get(left.slug) ?? 0) ||
+					rankShare(left) - rankShare(right) ||
+					left.slug.localeCompare(right.slug),
+			)
+			.map((entry) => entry.slug);
+
+		const uses = {};
+		for (const [slug, count] of counts) uses[slug] = count;
+		const indexPath = path.join(curriculumDir, profileEntry.name, "lexicon-freq.json");
+		fs.writeFileSync(
+			indexPath,
+			JSON.stringify({ bytes: rawBuffer.byteLength, count: words.length, order, uses }),
+			"utf-8",
+		);
+		console.log(`[build-server] pre-indexed ${profileEntry.name} lexicon frequency (${order.length} words)`);
+	}
+}
+
+const compressedCurriculum = compressStandaloneCurriculum(STANDALONE);
+if (compressedCurriculum.freedBytes > 0) {
+	console.log(
+		`[build-server] compressed standalone curriculum (-${(compressedCurriculum.freedBytes / (1024 * 1024)).toFixed(2)} MB)`,
+	);
+}
+
+buildLexiconFrequencyIndexes(STANDALONE);
 
 console.log("[build-server] server payload ready:", STANDALONE);

@@ -1,18 +1,8 @@
-/**
- * The log of a day (Quiet tool, 2026-11-02): what the learner did on one day,
- * written from the records the app already keeps and nothing else: the lesson
- * log (a finished lesson, Blitz, Listen, a Speak scene, a Speed round,
- * each with its time), the review log (answers, grouped into sittings), the
- * cards minted that day, and the day's record (measured minutes per activity).
- * Adapted from the Notebook design's page builder (src/core/notebook.ts on its
- * branch). Pure: the server reads the stores and hands them here.
- */
-
 import { allUnits } from "./lesson.ts";
+import { readingSupport, type ReadLogEntry } from "./reading.ts";
 import { strandParts, type StrandDay } from "./strands.ts";
 import type { Strand } from "./strands.ts";
 
-/** The slice of a logged lesson the log reads (src/store/corpus.ts LessonLogEntry). */
 export interface DayLogLesson {
 	at: string;
 	day: string;
@@ -34,7 +24,6 @@ export interface DayLogLesson {
 	}>;
 }
 
-/** The slice of a review answer the log reads (src/core/review.ts ReviewLogEntry). */
 export interface DayLogReview {
 	cardId: string;
 	given: string;
@@ -43,7 +32,6 @@ export interface DayLogReview {
 	ms?: number;
 }
 
-/** A card, for the sentence behind a missed review answer and for "added to Review". */
 export interface DayLogCard {
 	id: string;
 	lemma: string;
@@ -55,11 +43,9 @@ export interface DayLogCard {
 
 export interface DayEntry {
 	at: string;
-	/** Local time, HH:MM. */
 	time: string;
 	kind: string;
 	title: string;
-	/** What happened: "10 of 12 right, 3 min". */
 	line: string;
 }
 
@@ -70,15 +56,15 @@ export interface DayLog {
 	words: Array<{ time: string; lemma: string; gloss: string }>;
 	mistakes: Array<{ time: string; title: string; given: string; answer: string; sentence: string }>;
 	strands: { minutes: Record<Strand, number>; total: number; estimated: number };
-	/** Things the day's record counts without a time (a story read, a video watched). */
 	also: string[];
 }
 
 interface DayLogInput {
 	lessons: readonly DayLogLesson[];
+	reads?: readonly Pick<ReadLogEntry, "storyId" | "at" | "day" | "correct" | "total" | "tapped" | "ms">[];
+	storyTitles?: ReadonlyMap<string, string>;
 	reviews: readonly DayLogReview[];
 	cards: readonly DayLogCard[];
-	/** The day's record from progress.json, when the day has one. */
 	record?:
 		| (StrandDay & {
 				stories?: number;
@@ -89,7 +75,6 @@ interface DayLogInput {
 				rereads?: number;
 		  })
 		| undefined;
-	/** getTimezoneOffset(): minutes west of UTC. */
 	tz: number;
 }
 
@@ -103,7 +88,6 @@ const TASK_NAME: Record<string, string> = {
 	"ear-gym": "Ear gym",
 };
 
-/** A gap this long between two review answers starts a new sitting. */
 const SITTING_GAP_MS = 20 * 60_000;
 
 export function localTime(iso: string, tz: number): string {
@@ -127,7 +111,6 @@ function minutesLabel(ms: number | undefined): string {
 	return `${Math.max(1, Math.round(ms / 60_000))} min`;
 }
 
-/** "1 story", "3 stories": the also-list phrases. */
 function counted(n: number | undefined, one: string, many: string): string | null {
 	if (!n) return null;
 	return `${n} ${n === 1 ? one : many}`;
@@ -148,6 +131,28 @@ export function buildDayLog(day: string, input: DayLogInput): DayLog {
 	const mistakes: DayLog["mistakes"] = [];
 	const met = new Set<string>();
 
+	const seenStories = new Set<string>();
+	let readings = 0;
+	for (const read of input.reads ?? []) {
+		const reread = seenStories.has(read.storyId);
+		seenStories.add(read.storyId);
+		if (read.day !== day) continue;
+		readings++;
+		const title = input.storyTitles?.get(read.storyId);
+		const parts = [
+			read.total ? `${read.correct} of ${read.total} right` : "",
+			readingSupport(read.tapped?.length, reread),
+			read.ms === undefined ? "" : `${minutesLabel(read.ms)} elapsed`,
+		];
+		entries.push({
+			at: read.at,
+			time: localTime(read.at, tz),
+			kind: "read",
+			title: title ? `Read · ${title}` : "Read",
+			line: parts.filter(Boolean).join(" · "),
+		});
+	}
+
 	for (const e of lessons) {
 		const time = localTime(e.at, tz);
 		const info = allUnits().find((u) => u.id === e.unit);
@@ -158,7 +163,6 @@ export function buildDayLog(day: string, input: DayLogInput): DayLog {
 			rules.push({ time, unit: info.id, title: info.title, rule: info.rule });
 		}
 		for (const r of e.reps) {
-			// A repeat after the last rep is the same miss again; the first try is the one that counts.
 			const wrongFirst = r.first ? r.first.verdict === "wrong" : r.verdict === "wrong" && !r.again;
 			const given = (r.first?.given ?? r.given ?? "").trim();
 			if (wrongFirst && !r.again && given && given !== r.answer)
@@ -166,7 +170,6 @@ export function buildDayLog(day: string, input: DayLogInput): DayLog {
 		}
 	}
 
-	// Review answers, grouped into sittings.
 	let sitting: DayLogReview[] = [];
 	const flush = () => {
 		if (!sitting.length) return;
@@ -217,7 +220,7 @@ export function buildDayLog(day: string, input: DayLogInput): DayLog {
 	const total = parts.minutes.input + parts.minutes.output + parts.minutes.form + parts.minutes.fluency;
 	const rec = input.record;
 	const also = [
-		counted(rec?.reads, "episode read", "episodes read"),
+		counted(Math.max(0, (rec?.reads ?? 0) - readings), "episode read", "episodes read"),
 		counted(rec?.watches, "video watched", "videos watched"),
 		counted(rec?.stories, "story told", "stories told"),
 		counted(rec?.talks, "talk in writing", "talks in writing"),
@@ -236,7 +239,6 @@ export function buildDayLog(day: string, input: DayLogInput): DayLog {
 	};
 }
 
-/** Whether a day's log has anything to show. */
 export function dayLogIsEmpty(log: DayLog): boolean {
 	return log.entries.length === 0 && log.words.length === 0 && log.also.length === 0 && log.strands.total === 0;
 }

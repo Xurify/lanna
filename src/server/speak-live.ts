@@ -1,15 +1,5 @@
-/**
- * Live speaking (2026-11-17) — behind /speak/live and /api/speak/live.
- * A full-duplex call with the tutor on one of two engines, both with the
- * learner's own key. Phonic-1: POST /v1/auth/session_token with a bearer key
- * returns { session_token, expires_at }, and the browser opens
- * wss://api.phonic.ai/v1/sts/ws?session_token=… (docs.phonic.ai). OpenAI:
- * POST /v1/realtime/client_secrets returns an ek_ client secret the browser
- * posts its SDP offer with to /v1/realtime/calls (GA Realtime API). The key
- * never reaches the browser, the prompt and the tools are built here, and the
- * talk's transcript and timing are read back at the end
- * (src/server/speaking-analysis.ts).
- */
+// Phonic: POST /v1/auth/session_token with a bearer key returns session_token and expires_at (docs.phonic.ai).
+// OpenAI: POST /v1/realtime/client_secrets returns an ek_ client secret for the GA Realtime API.
 
 import { briefParts, SPEAK_SCENES, type SpeakScene } from "../core/speak.ts";
 import { islandReadiness, type Island } from "../core/islands.ts";
@@ -24,8 +14,10 @@ import {
 	type LiveConfig,
 	type LivePageData,
 	type LiveProviderId,
+	type LiveRescueMove,
 	type LiveStart,
 } from "../core/live.ts";
+import { RESCUE_MOVE_IDS, rescueSupport } from "../core/rescue.ts";
 import type { SpeakingReport, SpeakingTrends } from "../core/speaking-trends.ts";
 import { speakingTrends } from "../core/speaking-trends.ts";
 import { islandStore } from "../store/islands.ts";
@@ -33,21 +25,22 @@ import { speakingStore } from "../store/speaking.ts";
 import { activeLanguage } from "./active-language.ts";
 import { fillerKit } from "./fillers.ts";
 import { keyValue, redactSecrets } from "./keys.ts";
+import { rescueKit } from "./rescue.ts";
 import { sceneFor } from "./speak.ts";
 import { analyseTalk, speakingReports, talkLevel, type TalkOutcome } from "./speaking-analysis.ts";
 
 const PHONIC_TOKEN_URL = "https://api.phonic.ai/v1/auth/session_token";
-const PHONIC_SOCKET = "wss://api.phonic.ai/v1/sts/ws";
+export const PHONIC_SOCKET = "wss://api.phonic.ai/v1/sts/ws";
 const PHONIC_TTL_SEC = 600;
 // GA Realtime API: the server mints the client secret, the browser posts its
 // SDP offer to this URL with it (developers.openai.com/api/docs/guides/realtime-webrtc).
 const OPENAI_SECRETS_URL = "https://api.openai.com/v1/realtime/client_secrets";
-const OPENAI_CALLS_URL = "https://api.openai.com/v1/realtime/calls";
+export const OPENAI_CALLS_URL = "https://api.openai.com/v1/realtime/calls";
 const OPENAI_MODEL = "gpt-realtime-2.1";
 const OPENAI_TRANSCRIBE = "gpt-4o-transcribe";
 const OPENAI_VOICE = "marin";
 
-export function hasPhonicKey(): boolean {
+function hasPhonicKey(): boolean {
 	return !!keyValue("PHONIC_API_KEY");
 }
 
@@ -78,10 +71,10 @@ export function livePage(now = new Date()): LivePageData {
 		minTalkSec: LIVE_MIN_TALK_SEC,
 		kit: !!fillerKit(),
 		recent: speakingStore.list().slice(-6).reverse(),
+		rescue: rescueMovesNow(),
+		lang: activeLanguage().tag,
 	};
 }
-
-// ─── The prompt ─────────────────────────────────────────────────────────────
 
 function liveSystem(): string {
 	const lang = activeLanguage();
@@ -92,6 +85,7 @@ How you talk:
 - Ask one question at a time and make it answerable at their level. React to what they actually said before you ask.
 - Never correct them out loud and never explain grammar. If a form is wrong, use the right form naturally in your own reply and carry on.
 - If they go quiet, help: offer a choice, or say the beginning of an answer they can finish.
+- If they ask how to say something, or describe a thing they have no word for, say the word once inside a short sentence and let them carry on with it. If they ask you to repeat or slow down, do it, more slowly and with simpler words.
 - If they speak English, answer in ${lang.english} and give them an easy way back into it.
 
 Your screen tools (use them, they do not interrupt the talk):
@@ -121,8 +115,6 @@ function sceneBrief(scene: SpeakScene): string {
 	const { role, situation } = briefParts(scene.brief);
 	return `The scene: you are ${role}${situation ? `; ${situation}` : ""}.\nThe learner's task: ${scene.task}\n\nOpen the scene in character with one short line, then let them answer.`;
 }
-
-// ─── The call ───────────────────────────────────────────────────────────────
 
 async function mintPhonic(): Promise<{ token: string; url: string }> {
 	const key = keyValue("PHONIC_API_KEY");
@@ -213,6 +205,7 @@ export async function liveStart(kind: "scene" | "island", ref: string, provider?
 		ref,
 		vault: (island?.chunks ?? []).map((c) => ({ id: c.id, sk: c.sk, en: c.en })),
 		fillers: kit?.entries.slice(0, 8).map((e) => e.sk) ?? [],
+		rescue: rescueMovesNow(),
 	};
 	if (option.id === "openai") {
 		const { token, model } = await mintOpenAI({ instructions, language: option.lang });
@@ -229,6 +222,15 @@ export async function liveStart(kind: "scene" | "island", ref: string, provider?
 		tools: LIVE_TOOLS,
 	};
 	return { ...common, provider: "phonic", token, url, config };
+}
+
+function rescueMovesNow(): LiveRescueMove[] {
+	const lines = rescueKit()?.lines ?? [];
+	const support = rescueSupport(speakingReports().map((r) => r.rescue));
+	return RESCUE_MOVE_IDS.flatMap((id) => {
+		const line = lines.find((l) => l.move === id);
+		return line ? [{ ...line, support: support[id] }] : [];
+	});
 }
 
 export async function liveEnd(input: LiveCallInput, tz?: number): Promise<TalkOutcome> {

@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assertSafeDataDir, explainFailure, freePort, planSandbox } from "./dev-sandbox.ts";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."));
 const LANGUAGE_FILES = ["language.json", "course.json", "lexicon.json"] as const;
 const SNAPSHOT_DIR_NAME = ".seed-snapshot";
 
@@ -93,11 +93,17 @@ export function resetSandboxProfiles(sandboxDir: string, root: string = ROOT): v
 	fs.cpSync(snapshotProfiles, liveProfiles, { recursive: true });
 }
 
-export function copyLanguageAssets(sourceDir: string, sandboxDir: string): string[] {
-	const sourceLanguagesDir = fs.existsSync(path.join(sourceDir, "languages"))
+export function copyLanguageAssets(sourceDir: string, sandboxDir: string, root: string = ROOT): string[] {
+	const candidateSource = fs.existsSync(path.join(sourceDir, "languages"))
 		? path.join(sourceDir, "languages")
 		: sourceDir;
-	if (!fs.existsSync(sourceLanguagesDir)) return [];
+	const fixtureFallback = path.join(root, "scripts", "fixtures", "languages");
+	const sourceLanguagesDir = fs.existsSync(candidateSource)
+		? candidateSource
+		: fs.existsSync(fixtureFallback)
+			? fixtureFallback
+			: "";
+	if (!sourceLanguagesDir) return [];
 	const copied: string[] = [];
 	const targetLanguagesDir = path.join(sandboxDir, "languages");
 	for (const entry of fs.readdirSync(sourceLanguagesDir, { withFileTypes: true })) {
@@ -107,14 +113,44 @@ export function copyLanguageAssets(sourceDir: string, sandboxDir: string): strin
 		let copiedAny = false;
 		for (const fileName of LANGUAGE_FILES) {
 			const srcFile = path.join(srcFolder, fileName);
-			if (!fs.existsSync(srcFile)) continue;
+			const fallbackCourse = fileName === "course.json" ? path.join(root, "curriculum", entry.name, "course.json") : "";
+			const chosenFile = fs.existsSync(srcFile)
+				? srcFile
+				: fallbackCourse && fs.existsSync(fallbackCourse)
+					? fallbackCourse
+					: "";
+			if (!chosenFile) continue;
 			fs.mkdirSync(dstFolder, { recursive: true });
-			fs.copyFileSync(srcFile, path.join(dstFolder, fileName));
+			fs.copyFileSync(chosenFile, path.join(dstFolder, fileName));
 			copiedAny = true;
 		}
 		if (copiedAny) copied.push(entry.name);
 	}
 	return copied.sort();
+}
+
+export function seedAddedLanguageProfiles(sandboxDir: string, languages: readonly string[], root: string = ROOT): void {
+	assertSafeDataDir(sandboxDir, root);
+	for (const language of languages) {
+		const profileDir = path.join(sandboxDir, "profiles", language);
+		const progressFile = path.join(profileDir, "progress.json");
+		if (fs.existsSync(progressFile)) continue;
+		fs.mkdirSync(profileDir, { recursive: true });
+		fs.writeFileSync(
+			progressFile,
+			JSON.stringify(
+				{
+					xp: 120,
+					streak: 2,
+					days: {},
+					goal: { level: "A2", minutesPerDay: 20, daysPerWeek: 5, onboarded: true },
+				},
+				null,
+				"\t",
+			),
+			"utf-8",
+		);
+	}
 }
 
 export function substituteCommandArgs(command: readonly string[], url: string, dataDir: string): string[] {
@@ -139,7 +175,8 @@ async function waitForServerReady(
 	timeoutMs: number,
 	hasExited: () => { exited: boolean; output: string },
 ): Promise<void> {
-	const deadline = Date.now() + timeoutMs;
+	const startedAt = Date.now();
+	const deadline = startedAt + timeoutMs;
 	while (Date.now() < deadline) {
 		const status = hasExited();
 		if (status.exited) {
@@ -152,9 +189,22 @@ async function waitForServerReady(
 		} catch {
 			// Server still booting; retry until deadline.
 		}
-		await new Promise((resolve) => setTimeout(resolve, 400));
+		const pollMs = Date.now() - startedAt < 1000 ? 50 : 150;
+		await new Promise((resolve) => setTimeout(resolve, pollMs));
 	}
 	throw new Error(`Sandbox server at ${url} did not become ready within ${Math.round(timeoutMs / 1000)}s`);
+}
+
+function runSeedScript(scriptName: string, loaderArgs: readonly string[], env: NodeJS.ProcessEnv): Promise<number> {
+	return new Promise((resolve) => {
+		const child = spawn(process.execPath, [...loaderArgs, path.join(ROOT, "scripts", scriptName)], {
+			cwd: ROOT,
+			env,
+			stdio: "inherit",
+		});
+		child.on("close", (code) => resolve(code ?? 1));
+		child.on("error", () => resolve(1));
+	});
 }
 
 async function main(): Promise<void> {
@@ -183,20 +233,25 @@ async function main(): Promise<void> {
 	let serverPid: number | undefined;
 
 	try {
+		let copiedLanguages: string[] = [];
 		if (options.copyLanguagesFrom) {
-			const copied = copyLanguageAssets(options.copyLanguagesFrom, plan.dir);
-			if (copied.length > 0) console.log(`Copied read-only language data: ${copied.join(", ")}`);
+			copiedLanguages = copyLanguageAssets(options.copyLanguagesFrom, plan.dir);
+			if (copiedLanguages.length > 0) console.log(`Copied read-only language data: ${copiedLanguages.join(", ")}`);
 		}
 
 		if (options.seed) {
 			const loaderArgs = process.versions.bun ? [] : ["--import", "tsx"];
-			for (const seedScript of ["demo-measured-minutes.ts", "seed-stories.ts"]) {
-				const result = spawnSync(process.execPath, [...loaderArgs, path.join(ROOT, "scripts", seedScript)], {
-					cwd: ROOT,
-					env: plan.env as NodeJS.ProcessEnv,
-					stdio: "inherit",
-				});
-				if (result.status !== 0) process.exit(result.status ?? 1);
+			const seedEnv = plan.env as NodeJS.ProcessEnv;
+			const demoStatus = await runSeedScript("demo-measured-minutes.ts", loaderArgs, seedEnv);
+			if (demoStatus !== 0) process.exit(demoStatus);
+			const parallelStatuses = await Promise.all([
+				runSeedScript("seed-stories.ts", loaderArgs, seedEnv),
+				runSeedScript("seed-watch.ts", loaderArgs, seedEnv),
+			]);
+			const failedStatus = parallelStatuses.find((status) => status !== 0);
+			if (failedStatus !== undefined) process.exit(failedStatus);
+			if (copiedLanguages.length > 0) {
+				seedAddedLanguageProfiles(plan.dir, copiedLanguages);
 			}
 		}
 		snapshotSandboxProfiles(plan.dir);

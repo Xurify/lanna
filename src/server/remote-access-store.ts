@@ -1,17 +1,8 @@
-/**
- * The remote-access file (E21): <data root>/access.json. It holds the switch,
- * at most one pairing code (salted digest, 5 minutes, 5 wrong tries) and the
- * paired devices (digests of their session tokens, 180 days, revocable).
- *
- * Every change runs one at a time and is written to a temporary file and then
- * renamed, so two requests cannot both spend the same wrong try. A file that
- * cannot be read means ON with no devices: phones are refused until
- * `npm run remote:off` writes the file back to off.
- */
 import { randomBytes, randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
+import { emit } from "../core/events.ts";
 import {
 	DEVICE_COOKIE,
 	DEVICE_SESSION_DAYS,
@@ -63,9 +54,7 @@ type RedeemResult =
 	| { ok: false; reason: "off" | "no-code" | "expired" }
 	| { ok: false; reason: "wrong"; attemptsLeft: number };
 
-/** The shared data root (next to settings.json), never the repo: a repo-side file would be committed by accident. */
 const FILE = path.join(PATHS.base, "access.json");
-/** A device's last-seen time moves at most this often: one write per quarter hour, not per request. */
 const LAST_SEEN_EVERY_MS = 15 * 60_000;
 const DAY_MS = 86_400_000;
 
@@ -93,14 +82,7 @@ function isPairing(value: unknown): value is PairingRecord {
 	return Boolean(p && typeof p.salt === "string" && typeof p.codeHash === "string" && typeof p.expiresAt === "string");
 }
 
-/** The file as it stands: missing means off, unreadable means on with no devices (fail closed). */
-export function readAccess(): AccessFile {
-	let text: string;
-	try {
-		text = fs.readFileSync(FILE, "utf8");
-	} catch (err) {
-		return (err as NodeJS.ErrnoException).code === "ENOENT" ? emptyAccess() : unreadableAccess();
-	}
+function parseAccess(text: string): AccessFile {
 	try {
 		const parsed = JSON.parse(text) as Partial<AccessFile>;
 		if (typeof parsed?.enabled !== "boolean" || !Array.isArray(parsed.devices)) return unreadableAccess();
@@ -116,16 +98,43 @@ export function readAccess(): AccessFile {
 	}
 }
 
-function writeAccess(next: AccessFile): void {
-	fs.mkdirSync(PATHS.base, { recursive: true });
-	const tmp = `${FILE}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-	fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
-	fs.renameSync(tmp, FILE);
+function frozen(access: AccessFile): AccessFile {
+	access.devices.forEach((d) => Object.freeze(d));
+	Object.freeze(access.devices);
+	if (access.pairing) Object.freeze(access.pairing);
+	return Object.freeze(access);
 }
 
-/** One change at a time: the read, the check and the write happen as a unit. */
+let cached: { stamp: string; access: AccessFile } | null = null;
+
+export function readAccess(): AccessFile {
+	let stamp: string;
+	let text: string;
+	try {
+		const stat = fs.statSync(FILE);
+		stamp = `${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+		if (cached?.stamp === stamp) return cached.access;
+		text = fs.readFileSync(FILE, "utf8");
+	} catch (err) {
+		cached = null;
+		return (err as NodeJS.ErrnoException).code === "ENOENT" ? emptyAccess() : unreadableAccess();
+	}
+	const access = frozen(parseAccess(text));
+	cached = { stamp, access };
+	return access;
+}
+
+async function writeAccess(next: AccessFile): Promise<void> {
+	await fs.promises.mkdir(PATHS.base, { recursive: true });
+	const tmp = `${FILE}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+	await fs.promises.writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
+	await fs.promises.rename(tmp, FILE);
+	cached = null;
+	emit("access-changed", {});
+}
+
 let turn: Promise<unknown> = Promise.resolve();
-function exclusive<T>(work: () => T): Promise<T> {
+function exclusive<T>(work: () => T | Promise<T>): Promise<T> {
 	const run = turn.then(() => work());
 	turn = run.then(
 		() => undefined,
@@ -150,7 +159,6 @@ function newDevice(name: string, token: string, at: Date): DeviceRecord {
 	};
 }
 
-/** The live device a token belongs to, or null. Reads only. */
 function findLiveDevice(access: AccessFile, token: string, at: Date): DeviceRecord | null {
 	const tokenHash = hashSecret(token);
 	const device = access.devices.find((d) => sameHash(d.tokenHash, tokenHash));
@@ -158,12 +166,11 @@ function findLiveDevice(access: AccessFile, token: string, at: Date): DeviceReco
 	return device;
 }
 
-/** Turns remote access on. The window that asked is handed a session as "This computer", unless it already has one or is the desktop window. */
 export function enableRemoteAccess(options: {
 	issueThisComputer: boolean;
 	at?: Date;
 }): Promise<{ token: string | null; access: AccessFile }> {
-	return exclusive(() => {
+	return exclusive(async () => {
 		const at = options.at ?? new Date();
 		const current = readAccess();
 		let next: AccessFile = current.enabled
@@ -174,124 +181,118 @@ export function enableRemoteAccess(options: {
 			token = newToken();
 			next = { ...next, devices: [...next.devices, newDevice("This computer", token, at)] };
 		}
-		if (next !== current) writeAccess(next);
+		if (next !== current) await writeAccess(next);
 		return { token, access: next };
 	});
 }
 
-/** Turns remote access off and signs every device out. Also the recovery path (npm run remote:off). */
 export function disableRemoteAccess(): Promise<AccessFile> {
-	return exclusive(() => {
+	return exclusive(async () => {
 		const next = emptyAccess();
-		writeAccess(next);
+		await writeAccess(next);
 		return next;
 	});
 }
 
-/** One pairing code at a time: a new one replaces the old. Resolves to "off" while remote access is off. */
 export function createPairingCode(at: Date = new Date()): Promise<{ code: string; expiresAt: string } | "off"> {
-	return exclusive(() => {
+	return exclusive(async () => {
 		const access = readAccess();
 		if (!access.enabled) return "off";
 		const code = String(randomInt(0, 10 ** PAIRING_CODE_DIGITS)).padStart(PAIRING_CODE_DIGITS, "0");
 		const salt = randomBytes(16).toString("hex");
 		const expiresAt = new Date(at.getTime() + PAIRING_CODE_MINUTES * 60_000).toISOString();
-		writeAccess({ ...access, pairing: { salt, codeHash: hashSecret(`${salt}:${code}`), expiresAt, failures: 0 } });
+		await writeAccess({
+			...access,
+			pairing: { salt, codeHash: hashSecret(`${salt}:${code}`), expiresAt, failures: 0 },
+		});
 		return { code, expiresAt };
 	});
 }
 
-/** Spends a try on the waiting code. The right code signs the new device in and retires the code. */
 export function redeemPairingCode(input: { code: string; name: string; at?: Date }): Promise<RedeemResult> {
-	return exclusive((): RedeemResult => {
+	return exclusive(async (): Promise<RedeemResult> => {
 		const at = input.at ?? new Date();
 		const access = readAccess();
 		if (!access.enabled) return { ok: false, reason: "off" };
 		const pairing = access.pairing;
 		if (!pairing) return { ok: false, reason: "no-code" };
 		if (Date.parse(pairing.expiresAt) <= at.getTime()) {
-			writeAccess({ ...access, pairing: null });
+			await writeAccess({ ...access, pairing: null });
 			return { ok: false, reason: "expired" };
 		}
 		if (!sameHash(hashSecret(`${pairing.salt}:${input.code}`), pairing.codeHash)) {
 			const failures = pairing.failures + 1;
 			const attemptsLeft = Math.max(0, PAIRING_MAX_FAILURES - failures);
-			writeAccess({ ...access, pairing: attemptsLeft > 0 ? { ...pairing, failures } : null });
+			await writeAccess({ ...access, pairing: attemptsLeft > 0 ? { ...pairing, failures } : null });
 			return { ok: false, reason: "wrong", attemptsLeft };
 		}
 		const token = newToken();
 		const device = newDevice(input.name, token, at);
-		writeAccess({ ...access, pairing: null, devices: [...access.devices, device] });
+		await writeAccess({ ...access, pairing: null, devices: [...access.devices, device] });
 		return { ok: true, token, device };
 	});
 }
 
-/** The device a session cookie belongs to, or null. Refreshes its last-seen time now and then, and drops it once expired. */
 export function resolveDevice(token: string, at: Date = new Date()): Promise<DeviceRecord | null> {
-	return exclusive(() => {
+	return exclusive(async () => {
 		const access = readAccess();
 		if (!access.enabled) return null;
 		const device = findLiveDevice(access, token, at);
 		const tokenHash = hashSecret(token);
-		const expired = access.devices.find((d) => sameHash(d.tokenHash, tokenHash));
+		const expired = access.devices.find((entry) => sameHash(entry.tokenHash, tokenHash));
 		if (!device) {
-			if (expired) writeAccess({ ...access, devices: access.devices.filter((d) => d !== expired) });
+			if (expired) await writeAccess({ ...access, devices: access.devices.filter((entry) => entry !== expired) });
 			return null;
 		}
 		if (at.getTime() - Date.parse(device.lastSeenAt) < LAST_SEEN_EVERY_MS) return device;
 		const seen = { ...device, lastSeenAt: at.toISOString() };
-		writeAccess({ ...access, devices: access.devices.map((d) => (d.id === device.id ? seen : d)) });
+		await writeAccess({ ...access, devices: access.devices.map((entry) => (entry.id === device.id ? seen : entry)) });
 		return seen;
 	});
 }
 
-/** Signs a browser in after a right password (E93). Null while access is off, so a sign-in that raced a switch-off creates nothing. */
 export function issueSession(
 	name: string,
 	at: Date = new Date(),
 ): Promise<{ token: string; device: DeviceRecord } | null> {
-	return exclusive(() => {
+	return exclusive(async () => {
 		const access = readAccess();
 		if (!access.enabled) return null;
 		const token = newToken();
 		const device: DeviceRecord = { ...newDevice(name, token, at), via: "password" };
-		writeAccess({ ...access, devices: [...access.devices, device] });
+		await writeAccess({ ...access, devices: [...access.devices, device] });
 		return { token, device };
 	});
 }
 
-/** Signs every device out and keeps the switch as it is: what changing the password does. */
 export function signEveryoneOut(): Promise<void> {
-	return exclusive(() => {
+	return exclusive(async () => {
 		const access = readAccess();
-		if (access.devices.length > 0 || access.pairing) writeAccess({ ...access, devices: [], pairing: null });
+		if (access.devices.length > 0 || access.pairing) await writeAccess({ ...access, devices: [], pairing: null });
 	});
 }
 
-/** Signs out the device a token belongs to. False when it names none. */
 export function revokeToken(token: string): Promise<boolean> {
-	return exclusive(() => {
+	return exclusive(async () => {
 		const access = readAccess();
 		const tokenHash = hashSecret(token);
-		const devices = access.devices.filter((d) => !sameHash(d.tokenHash, tokenHash));
+		const devices = access.devices.filter((entry) => !sameHash(entry.tokenHash, tokenHash));
 		if (devices.length === access.devices.length) return false;
-		writeAccess({ ...access, devices });
+		await writeAccess({ ...access, devices });
 		return true;
 	});
 }
 
-/** Signs one device out. False when no such device is paired. */
 export function revokeDevice(id: string): Promise<boolean> {
-	return exclusive(() => {
+	return exclusive(async () => {
 		const access = readAccess();
-		const devices = access.devices.filter((d) => d.id !== id);
+		const devices = access.devices.filter((entry) => entry.id !== id);
 		if (devices.length === access.devices.length) return false;
-		writeAccess({ ...access, devices });
+		await writeAccess({ ...access, devices });
 		return true;
 	});
 }
 
-/** The Settings → Devices view. Reads only. `current` marks the device that asked. */
 export function accessStatus(headers: Headers, port: number, at: Date = new Date()): AccessStatus {
 	const access = readAccess();
 	const token = readCookie(headers, DEVICE_COOKIE);
@@ -316,7 +317,6 @@ export function accessStatus(headers: Headers, port: number, at: Date = new Date
 	};
 }
 
-/** Whether a token names a live device. Reads only; the proxy uses resolveDevice, which also refreshes it. */
 export function isPairedToken(token: string | null, at: Date = new Date()): boolean {
 	if (!token) return false;
 	const access = readAccess();

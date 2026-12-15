@@ -1,6 +1,6 @@
 # Watch: write a sentence with the video's words
 
-Status: agreed in chat on 2026-11-03 (the owner said yes to the recommended options). Built on branch `feat/watch-sentences`, stacked on `feat/czech-captions` because the Slovak-only rule depends on the caption language check there. Not merged.
+Status: agreed in chat on 2026-11-03 (the owner said yes to the recommended options). Built and merged: the step is in `components/watch/watch-shared.tsx`, its rules in `tests/watch-sentences.test.ts`.
 
 ## What the learner does
 

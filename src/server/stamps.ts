@@ -1,11 +1,3 @@
-/**
- * The stamp book's evidence and record (2026-11-02; E31).
- * Gathers what the stamps are judged on from the progress record, the
- * review deck and the story log, judges every stamp (src/core/stamps.ts)
- * and writes the newly earned ones into progress.json with the day, so a
- * stamp keeps its date and is never earned twice.
- */
-
 import {
 	classifyWordState,
 	examSummaries,
@@ -27,22 +19,17 @@ import type { ProgressRecord } from "../store/progress.ts";
 import { reviewStore } from "../store/review.ts";
 import { storyStore } from "../store/stories.ts";
 
-/** A week counts as balanced from this many minutes, each strand at this share. */
 const BALANCED_WEEK_MINUTES = 60;
 const BALANCED_STRAND_SHARE = 0.15;
 
 export interface StampReport {
-	/** Every stamp, book order: summits, chapters, then the deeds. */
 	all: StampState[];
 	earned: number;
 	total: number;
-	/** The last three earned, newest first. */
 	recent: StampState[];
-	/** The three closest to being earned. */
 	next: StampState[];
 }
 
-/** The evidence and the trail log, from what is on record. */
 export function stampEvidence(
 	p: ProgressRecord,
 	curriculum: CurriculumState,
@@ -52,28 +39,29 @@ export function stampEvidence(
 ): { evidence: StampEvidence; log: TrailLog } {
 	const days = Object.values(p.days);
 	const sum = (pick: (d: (typeof days)[number]) => number | undefined) => days.reduce((n, d) => n + (pick(d) ?? 0), 0);
-	let cards: Array<{
+	let cards: readonly {
 		state: "new" | "learning" | "review";
 		reps?: number;
 		lapses?: number;
 		memory?: { stability?: number };
 		suspended?: boolean;
-	}> = [];
+	}[] = [];
 	try {
-		cards = Object.values(reviewStore.readCards()).filter((c) => !c.suspended);
+		cards = reviewStore.readCardsSnapshot().list;
 	} catch {
 		cards = [];
 	}
 	let wordsKnown = 0;
 	let comebacks = 0;
-	for (const c of cards) {
-		if (classifyWordState(c) !== "mastered") continue;
-		wordsKnown++;
-		if ((c.lapses ?? 0) > 0) comebacks++;
+	for (const card of cards) {
+		if (card.suspended) continue;
+		if (classifyWordState(card) !== "mastered") continue;
+		wordsKnown += 1;
+		if ((card.lapses ?? 0) > 0) comebacks += 1;
 	}
 	let storiesRead = 0;
 	try {
-		storiesRead = storyStore.reads().length;
+		storiesRead = storyStore.readsSnapshot().entries.length;
 	} catch {
 		storiesRead = 0;
 	}
@@ -123,8 +111,6 @@ export function stampEvidence(
 	return { evidence, log };
 }
 
-/** Judge every stamp and put the newly earned ones on record (in `p`,
- *  which the caller writes). */
 export function syncStamps(
 	p: ProgressRecord,
 	curriculum: CurriculumState,

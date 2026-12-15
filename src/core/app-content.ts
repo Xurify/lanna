@@ -1,6 +1,6 @@
 import { curriculumUnit, STAGES, type CurriculumState, type UnitState } from "./curriculum.ts";
 
-export interface AppContentInput {
+interface AppContentInput {
 	pages: ReadonlyArray<{ href: string; label: string; hint: string }>;
 	state: CurriculumState | null;
 	scenes: ReadonlyArray<{ id: string; title: string; blurb: string }>;
@@ -21,7 +21,7 @@ export function tutorUnitAt(href: string): string | null {
 	return unit?.kind === "tutor" ? unit.id : null;
 }
 
-export type ChatLinkTarget =
+type ChatLinkTarget =
 	| { kind: "app"; path: string }
 	| { kind: "tutor"; unit: string }
 	| { kind: "anchor"; href: string }

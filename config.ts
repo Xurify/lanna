@@ -165,6 +165,10 @@ export function shownProfiles(): string[] {
 export function curriculumFile(profile: string, name: string): string {
 	const shipped = path.join(ROOT, "curriculum", profile, name);
 	if (fs.existsSync(shipped)) return shipped;
+	const shippedBrotli = `${shipped}.br`;
+	if (fs.existsSync(shippedBrotli)) return shippedBrotli;
+	const shippedGzip = `${shipped}.gz`;
+	if (fs.existsSync(shippedGzip)) return shippedGzip;
 	const added = path.join(LANGUAGES_DIR, profile, name);
 	return fs.existsSync(added) ? added : shipped;
 }

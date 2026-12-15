@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * Zvuk, the sound step (phase 7, src/core/sounds.ts): a listening check on
- * the two twins, then shadowing. Each line plays, the learner has the gap
- * the tutorial asks for (SHADOW_GAP_MS), then speaks the line; the recording
- * goes through the same speech-to-text and clarity score a Speak line uses,
- * so nothing here needs an Azure key. A line is clear at the Speak bar
- * (PRON_CLEAR); three tries, then it is left as not yet. A finished round
- * is saved to its path unit (POST /api/sound).
- */
-
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,10 +10,12 @@ import { micSupported, Recorder, scoreClip, transcribeClip } from "@/components/
 import { PronChip } from "@/components/speak/pron";
 import { useActiveTime } from "@/components/use-active-time";
 import { SettingsLink } from "@/components/settings/settings-link";
+import { keepSession, onSessionSaved, RefusedError, sendSession, type PendingSession } from "@/components/session-save";
 import {
 	COLUMN,
 	Dock,
 	endEnterBlocked,
+	NotSaved,
 	onFocusedControl,
 	OptionTile,
 	PracticeCard,
@@ -40,6 +32,7 @@ import {
 	shadowVerdict,
 	type PronScore,
 	type SoundDef,
+	belongsToLayoutAccent,
 } from "@/src/core";
 
 type Phase = "listen" | "shadow" | "done";
@@ -68,30 +61,63 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 	const [sttMissing, setSttMissing] = useState(false);
 	const [aloudOnly, setAloudOnly] = useState(false);
 	const [results, setResults] = useState<LineResult[]>([]);
+	const [saving, setSaving] = useState(false);
+	const [saveFailed, setSaveFailed] = useState(false);
+	const [saveRefused, setSaveRefused] = useState(false);
+	const lastSave = useRef<PendingSession | null>(null);
 
 	const activeTime = useActiveTime("speak", "interactive");
 	const saved = useRef(false);
 	useEffect(() => {
 		if (phase !== "done" || saved.current) return;
 		saved.current = true;
-		void fetch("/api/sound", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				id: sound.id,
-				clear: results.filter((r) => r === "clear").length,
-				scored: results.filter((r) => r !== "unscored").length,
-				ms: activeTime.finish(),
-				tz: new Date().getTimezoneOffset(),
-			}),
-		}).catch(() => {});
-	}, [phase, results, sound, activeTime]);
+		setSaving(true);
+		setSaveFailed(false);
+		setSaveRefused(false);
+		const session = keepSession(langCode, "/api/sound", {
+			id: sound.id,
+			clear: results.filter((result) => result === "clear").length,
+			scored: results.filter((result) => result !== "unscored").length,
+			ms: activeTime.finish(),
+			tz: new Date().getTimezoneOffset(),
+		});
+		lastSave.current = session;
+		void sendSession(session)
+			.catch((caughtError) => {
+				setSaveFailed(true);
+				setSaveRefused(caughtError instanceof RefusedError);
+			})
+			.finally(() => {
+				setSaving(false);
+			});
+	}, [phase, results, sound, activeTime, langCode]);
+
+	const retrySave = async () => {
+		if (!lastSave.current || saving) return;
+		setSaving(true);
+		try {
+			await sendSession(lastSave.current);
+			setSaveFailed(false);
+			setSaveRefused(false);
+		} catch (caughtError) {
+			setSaveFailed(true);
+			setSaveRefused(caughtError instanceof RefusedError);
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	useEffect(() => {
+		const session = lastSave.current;
+		if (!saveFailed || saveRefused || !session) return;
+		return onSessionSaved(session.id, () => {
+			setSaveFailed(false);
+		});
+	}, [saveFailed, saveRefused]);
 
 	const recorder = useRef<Recorder | null>(null);
-	/** Bumped on every step, so a late timer or recording never writes into a later one. */
 	const run = useRef(0);
 
-	// The order is drawn after mount, so the server and the first paint agree.
 	useEffect(() => {
 		setOrder(listenOrder(sound));
 		setMicOk(micSupported());
@@ -116,7 +142,15 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+			if (
+				belongsToLayoutAccent(event) ||
+				event.defaultPrevented ||
+				event.repeat ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.altKey
+			)
+				return;
 			if (event.key === "Escape") {
 				event.preventDefault();
 				run.current++;
@@ -171,8 +205,6 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 		return () => window.removeEventListener("keydown", onKey);
 	});
 
-	// ── Listening check ────────────────────────────────────────────────
-
 	function pick(sk: string) {
 		if (chosen || !order) return;
 		setChosen(sk);
@@ -192,8 +224,6 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 		setItem(item + 1);
 	}
 
-	// ── Shadowing ──────────────────────────────────────────────────────
-
 	async function listenLine(index: number) {
 		const id = ++run.current;
 		setStage("playing");
@@ -206,7 +236,6 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 		setStage("gap");
 		await delay(SHADOW_GAP_MS);
 		if (id !== run.current) return;
-		// Without a microphone there is nothing to score: the learner says it aloud and presses Next.
 		if (!micOk) {
 			setStage("ready");
 			setAloudOnly(true);
@@ -222,7 +251,11 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 		recorder.current = rec;
 		setStage("saying");
 		try {
-			await rec.start({ maxMs: SHADOW_MAX_MS, silenceMs: 900, onAutoStop: () => void finishSaying() });
+			await rec.start({
+				maxMs: SHADOW_MAX_MS,
+				silenceMs: 900,
+				onAutoStop: () => void finishSaying(),
+			});
 		} catch {
 			recorder.current = null;
 			setStage("ready");
@@ -261,9 +294,23 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 			} else {
 				setTries((t) => t + 1);
 			}
-		} catch {
+		} catch (caughtError) {
 			if (id !== run.current) return;
-			setSttMissing(true);
+			const message = caughtError instanceof Error ? caughtError.message : String(caughtError);
+			const missingKey = /503|no speech-to-text key|no way to score|missing.*key|not set up|not configured/i.test(
+				message,
+			);
+			if (missingKey) {
+				setSttMissing(true);
+				setNote(null);
+			} else {
+				setSttMissing(false);
+				setNote(
+					!message || /^HTTP \d+$/i.test(message)
+						? "Could not check what you said right now. Try again, or say it aloud without scoring."
+						: message,
+				);
+			}
 			setStage("ready");
 		}
 	}
@@ -290,7 +337,6 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 	}
 
 	function nextLine() {
-		// Clear leaves the line clear; any other scored try leaves it not yet (the learner chose to move on, or had no tries left); nothing scored is unscored.
 		if (scoreIsClear()) advance("clear");
 		else if (score) advance("not-yet");
 		else advance("unscored");
@@ -307,6 +353,9 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 	function restart() {
 		run.current++;
 		saved.current = false;
+		lastSave.current = null;
+		setSaveFailed(false);
+		setSaveRefused(false);
 		activeTime.restart();
 		setPhase("listen");
 		setOrder(listenOrder(sound));
@@ -322,8 +371,6 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 		setSttMissing(false);
 		setStage("ready");
 	}
-
-	// ── Views ──────────────────────────────────────────────────────────
 
 	const progress =
 		phase === "listen"
@@ -443,63 +490,85 @@ export function SoundPlayer({ sound, chapterTitle }: { sound: SoundDef; chapterT
 			</div>
 
 			<Dock>
-				<div className={cn(COLUMN, "flex flex-wrap items-center justify-end gap-2 py-4")}>
-					{phase === "listen" && chosen !== null && (
-						<button type="button" onClick={nextItem} className={PRIMARY} data-testid="sound-next">
-							{item + 1 >= LISTEN_ITEMS ? "Start shadowing" : "Next"}
-						</button>
+				<div className={cn(COLUMN, "flex flex-wrap items-center justify-between gap-2 py-4")}>
+					{phase === "done" && saveFailed && (
+						<NotSaved onRetry={() => void retrySave()} busy={saving} refused={saveRefused} />
 					)}
-					{phase === "shadow" && stage === "ready" && !aloudOnly && (
-						<button type="button" onClick={() => void listenLine(line)} className={PRIMARY} data-testid="sound-start">
-							{score ? "Try again" : "Listen, then say it"}
-						</button>
-					)}
-					{phase === "shadow" && stage === "ready" && aloudOnly && (
-						<>
-							<button type="button" onClick={() => void speak(shadowLine).catch(() => undefined)} className={SECONDARY}>
-								Hear it again
+					<div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+						{phase === "listen" && chosen !== null && (
+							<button type="button" onClick={nextItem} className={PRIMARY} data-testid="sound-next">
+								{item + 1 >= LISTEN_ITEMS ? "Start shadowing" : "Next"}
 							</button>
-							<button type="button" onClick={nextLine} className={PRIMARY} data-testid="sound-next">
-								Next
+						)}
+						{phase === "shadow" && stage === "ready" && !score && (
+							<button type="button" onClick={() => advance("unscored")} className={QUIET}>
+								Skip this line
 							</button>
-						</>
-					)}
-					{phase === "shadow" && stage === "saying" && (
-						<button type="button" onClick={() => void finishSaying()} className={PRIMARY}>
-							Done
-						</button>
-					)}
-					{phase === "shadow" && stage === "scored" && (
-						<>
-							{!scoreIsClear() && tries < SHADOW_TRIES && (
-								<button type="button" onClick={retry} className={SECONDARY}>
-									Try again
+						)}
+						{phase === "shadow" && stage === "ready" && !aloudOnly && (note || sttMissing) && (
+							<button
+								type="button"
+								onClick={() => {
+									setSttMissing(false);
+									setNote("Say it aloud, then press Next. The line is not scored.");
+									setAloudOnly(true);
+								}}
+								className={SECONDARY}
+							>
+								Say aloud without scoring
+							</button>
+						)}
+						{phase === "shadow" && stage === "ready" && !aloudOnly && (
+							<button type="button" onClick={() => void listenLine(line)} className={PRIMARY} data-testid="sound-start">
+								{score ? "Try again" : "Listen, then say it"}
+							</button>
+						)}
+						{phase === "shadow" && stage === "ready" && aloudOnly && (
+							<>
+								<button
+									type="button"
+									onClick={() => void speak(shadowLine).catch(() => undefined)}
+									className={SECONDARY}
+								>
+									Hear it again
 								</button>
-							)}
-							<button type="button" onClick={nextLine} className={PRIMARY} data-testid="sound-next">
-								{scoreIsClear() || tries >= SHADOW_TRIES
-									? line + 1 >= sound.lines.length
-										? "Finish"
-										: "Next line"
-									: "Skip this line"}
+								<button type="button" onClick={nextLine} className={PRIMARY} data-testid="sound-next">
+									Next
+								</button>
+							</>
+						)}
+						{phase === "shadow" && stage === "saying" && (
+							<button type="button" onClick={() => void finishSaying()} className={PRIMARY}>
+								Done
 							</button>
-						</>
-					)}
-					{phase === "shadow" && stage === "ready" && !note && !score && (
-						<button type="button" onClick={() => advance("unscored")} className={QUIET}>
-							Skip this line
-						</button>
-					)}
-					{phase === "done" && (
-						<>
-							<button type="button" onClick={restart} className={SECONDARY}>
-								Start again
-							</button>
-							<Link href="/curriculum" className={PRIMARY}>
-								Back to the path
-							</Link>
-						</>
-					)}
+						)}
+						{phase === "shadow" && stage === "scored" && (
+							<>
+								{!scoreIsClear() && tries < SHADOW_TRIES && (
+									<button type="button" onClick={retry} className={SECONDARY}>
+										Try again
+									</button>
+								)}
+								<button type="button" onClick={nextLine} className={PRIMARY} data-testid="sound-next">
+									{scoreIsClear() || tries >= SHADOW_TRIES
+										? line + 1 >= sound.lines.length
+											? "Finish"
+											: "Next line"
+										: "Skip this line"}
+								</button>
+							</>
+						)}
+						{phase === "done" && (
+							<>
+								<button type="button" onClick={restart} className={SECONDARY}>
+									Start again
+								</button>
+								<Link href="/curriculum" className={PRIMARY}>
+									Back to the path
+								</Link>
+							</>
+						)}
+					</div>
 				</div>
 			</Dock>
 		</TaskFrame>

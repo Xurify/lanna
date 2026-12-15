@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { KBD, SECONDARY, SMALL } from "@/components/ui/learn-buttons";
 import { onFocusedControl, PracticeCard } from "@/components/task-frame";
 import { SourcesNote } from "@/components/sources/sources-note";
-import { getPhonologyData, getSoundNote, getSoundNotes, type SoundNote } from "@/src/core";
+import { belongsToLayoutAccent, getPhonologyData, getSoundNote, getSoundNotes, type SoundNote } from "@/src/core";
 import { hearSoundWord, SoundPictures } from "./sound-pictures";
 
 export function SoundGuide({
@@ -32,16 +32,25 @@ export function SoundGuide({
 	const note = sounds[index];
 
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || sounds.length === 0) return;
-			if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-				e.preventDefault();
-				const next = sounds[(index + (e.key === "ArrowRight" ? 1 : sounds.length - 1)) % sounds.length];
+		const onKey = (event: KeyboardEvent) => {
+			if (
+				belongsToLayoutAccent(event) ||
+				event.defaultPrevented ||
+				event.repeat ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.altKey ||
+				sounds.length === 0
+			)
+				return;
+			if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+				event.preventDefault();
+				const next = sounds[(index + (event.key === "ArrowRight" ? 1 : sounds.length - 1)) % sounds.length];
 				if (next) setSymbol(next.symbol);
 				return;
 			}
-			if (e.key === " " && note && !onFocusedControl(e)) {
-				e.preventDefault();
+			if (event.key === " " && note && !onFocusedControl(event)) {
+				event.preventDefault();
 				hearSoundWord(note.word);
 			}
 		};

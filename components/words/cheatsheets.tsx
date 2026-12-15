@@ -22,6 +22,7 @@ import { SheetProgressBar } from "@/components/words/sheet-progress";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { cn } from "@/lib/utils";
 import {
+	belongsToLayoutAccent,
 	CheatsheetParseError,
 	cheatsheetRowCount,
 	countOverlap,
@@ -50,7 +51,6 @@ function listenHref(sheetId: string, sectionId?: string): string {
 	return sectionId ? `${href}&section=${encodeURIComponent(sectionId)}` : href;
 }
 
-/** The sheet's address, so a link (or a second window during a game) opens it directly. */
 function setSheetInUrl(id: string | null) {
 	const url = new URL(window.location.href);
 	url.searchParams.set("tab", "cheatsheets");
@@ -112,7 +112,6 @@ export function CheatsheetsTab({
 	const [openId, setOpenId] = useState<string | null>(initialSheet ?? null);
 	const [creating, setCreating] = useState(false);
 	const [query, setQuery] = useState("");
-	// The sheets whose title or phrases hold the search; null while the answer is on its way.
 	const [found, setFound] = useState<CheatsheetSummary[] | null>(null);
 
 	useEffect(() => {
@@ -258,7 +257,6 @@ function parseOrError(text: string): { sections: CheatSection[] | null; error: s
 	}
 }
 
-/** The editor's own shape: strings for every field, so an input is never uncontrolled. `key` only keeps React from mixing rows up. */
 interface DraftRow {
 	key: number;
 	text: string;
@@ -291,7 +289,6 @@ function draftFromSections(sections: ReadonlyArray<CheatSection>): DraftSection[
 	}));
 }
 
-/** What a draft means: blank phrases dropped, sections with no phrase dropped, a blank section name is "Phrases". */
 function sectionsFromDraft(draft: DraftSection[]): Array<{ title: string; rows: CheatRow[] }> {
 	const out: Array<{ title: string; rows: CheatRow[] }> = [];
 	for (const s of draft) {
@@ -314,8 +311,6 @@ function sectionsFromDraft(draft: DraftSection[]): Array<{ title: string; rows: 
 const phraseCount = (sections: ReadonlyArray<{ rows: ReadonlyArray<unknown> }>) =>
 	sections.reduce((n, s) => n + s.rows.length, 0);
 
-/** One dialog for the phrases, in three uses: a new sheet, adding phrases to an open one, and editing a sheet.
- *  It edits as a table; the text view pastes a list, such as an assistant's answer, as one phrase per line. */
 type DialogMode = { kind: "new" } | { kind: "add"; sheet: Cheatsheet } | { kind: "edit"; sheet: Cheatsheet };
 
 type RowField = keyof Omit<DraftRow, "key">;
@@ -329,7 +324,6 @@ const COLUMNS =
 
 const isFilled = (r: DraftRow) => !!(r.text.trim() || r.pron.trim() || r.meaning.trim() || r.note.trim());
 
-/** One phrase's inputs. Memoised, so typing in one row of a long sheet re-renders that row only. */
 const RowFields = memo(function RowFields({
 	sectionKey,
 	row,
@@ -353,10 +347,10 @@ const RowFields = memo(function RowFields({
 			value={row[field]}
 			lang={lang}
 			onChange={(e) => onChange(sectionKey, row.key, field, e.target.value)}
-			onKeyDown={(e) => {
-				if (e.key !== "Enter" || e.nativeEvent.isComposing || e.metaKey || e.ctrlKey) return;
-				e.preventDefault();
-				onEnter(sectionKey, e.currentTarget);
+			onKeyDown={(event) => {
+				if (belongsToLayoutAccent(event.nativeEvent) || event.key !== "Enter" || event.metaKey || event.ctrlKey) return;
+				event.preventDefault();
+				onEnter(sectionKey, event.currentTarget);
 			}}
 			className={className}
 		/>
@@ -382,7 +376,6 @@ const RowFields = memo(function RowFields({
 	);
 });
 
-/** One section of the table: its name and its phrases. Memoised with RowFields, so a keystroke rebuilds only the section being typed in. */
 const SectionEditor = memo(function SectionEditor({
 	section,
 	first,
@@ -422,9 +415,10 @@ const SectionEditor = memo(function SectionEditor({
 					aria-label="Section name"
 					value={section.title}
 					onChange={(e) => onRename(section.key, e.target.value)}
-					onKeyDown={(e) => {
-						if (e.key !== "Enter" || e.metaKey || e.ctrlKey) return;
-						e.preventDefault();
+					onKeyDown={(event) => {
+						if (belongsToLayoutAccent(event.nativeEvent) || event.key !== "Enter" || event.metaKey || event.ctrlKey)
+							return;
+						event.preventDefault();
 						onFirstPhrase(section.key);
 					}}
 					placeholder={first ? "Section name (optional)" : "Section name"}
@@ -497,7 +491,6 @@ function SheetDialog({
 	onSaved: (sheet: Cheatsheet) => void;
 }) {
 	const lang = useActiveLanguage();
-	// Adding to a sheet is mostly pasting a list; writing or editing one is the table.
 	const [view, setView] = useState<"table" | "text">(mode.kind === "add" ? "text" : "table");
 	const [draft, setDraft] = useState<DraftSection[]>(() =>
 		mode.kind === "edit" ? draftFromSections(mode.sheet.sections) : [emptySection()],
@@ -514,7 +507,6 @@ function SheetDialog({
 	const fileRef = useRef<HTMLInputElement>(null);
 	const formRef = useRef<HTMLFormElement>(null);
 	const bodyRef = useRef<HTMLDivElement>(null);
-	// A selector to focus once the draft has rendered (a new row or section).
 	const pendingFocus = useRef<string | null>(null);
 
 	const textParse = useMemo(() => (view === "text" ? parseOrError(text) : null), [view, text]);
@@ -621,7 +613,6 @@ function SheetDialog({
 		setDraft((d) => d.map((s) => (s.key === sectionKey ? { ...s, rows: [...s.rows, row] } : s)));
 	}, []);
 
-	/** Enter goes down to the next phrase, and past the last one starts a new phrase. */
 	const onEnter = useCallback(
 		(sectionKey: number, from: HTMLElement) => {
 			const next = from.closest("[data-row-key]")?.nextElementSibling;
@@ -747,9 +738,15 @@ function SheetDialog({
 								type="text"
 								value={title}
 								onChange={(e) => setTitle(e.target.value)}
-								onKeyDown={(e) => {
-									if (e.key !== "Enter" || e.metaKey || e.ctrlKey) return;
-									e.preventDefault();
+								onKeyDown={(event) => {
+									if (
+										belongsToLayoutAccent(event.nativeEvent) ||
+										event.key !== "Enter" ||
+										event.metaKey ||
+										event.ctrlKey
+									)
+										return;
+									event.preventDefault();
 									if (view === "table") focusFirstPhrase();
 								}}
 								placeholder="Sample sheet"

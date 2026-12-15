@@ -1,14 +1,7 @@
-/**
- * Watch lines to hear again in Listen (2026-11-05): the active
- * profile's data/profiles/<language>/watch-reps.json, one entry per line
- * (the scheduling is in src/core/watch-reps.ts). Written through a temp file
- * and a rename, as the milestones file is (src/store/milestones.ts).
- */
-
-import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { WatchRep } from "../core/watch-reps.ts";
+import { readJsonFile, writeFileAtomic } from "./atomic-file.ts";
 
 interface WatchRepsFile {
 	lines: WatchRep[];
@@ -18,22 +11,18 @@ const FILE = () => path.join(PATHS.data, "watch-reps.json");
 
 export const watchRepStore = {
 	read(): WatchRepsFile {
-		try {
-			const raw = JSON.parse(fs.readFileSync(FILE(), "utf-8")) as Partial<WatchRepsFile>;
-			return { lines: Array.isArray(raw.lines) ? raw.lines : [] };
-		} catch {
-			return { lines: [] };
-		}
+		return readJsonFile(
+			FILE(),
+			(value) => {
+				const raw = value as Partial<WatchRepsFile>;
+				return { lines: Array.isArray(raw.lines) ? raw.lines : [] };
+			},
+			() => ({ lines: [] }),
+		);
 	},
 	write(file: WatchRepsFile): void {
-		const target = FILE();
-		fs.mkdirSync(path.dirname(target), { recursive: true });
-		const tmp = `${target}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(file, null, 2), "utf-8");
-		fs.renameSync(tmp, target);
+		writeFileAtomic(FILE(), JSON.stringify(file, null, 2));
 	},
-	/** Adds the lines whose id is not on file, waiting or retired: a line is
-	 *  queued once. Returns the ids added. */
 	addNew(lines: readonly WatchRep[]): string[] {
 		const file = this.read();
 		const have = new Set(file.lines.map((l) => l.id));

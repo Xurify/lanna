@@ -1,9 +1,9 @@
-import { recordEstimateDay } from "@/src/server";
+import { apiRoute, tzOf } from "@/src/server/api-route";
+import { recordEstimateDay } from "@/src/server/word-estimate";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
-	const tzParam = Number(new URL(req.url).searchParams.get("tz"));
-	const tz = Number.isFinite(tzParam) && Math.abs(tzParam) <= 840 ? tzParam : undefined;
+export const GET = apiRoute(async function GET(req: Request) {
+	const tz = tzOf(req);
 	return Response.json(recordEstimateDay(new Date(), tz));
-}
+});

@@ -1,4 +1,4 @@
-export const TOGGLEABLE_TOOLS = ["research", "pdf"] as const;
+const TOGGLEABLE_TOOLS = ["research", "pdf"] as const;
 
 export const RETIRED_TOOL_KEYS = ["visual", "explain"] as const;
 

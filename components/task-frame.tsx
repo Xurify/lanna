@@ -1,14 +1,5 @@
 "use client";
 
-/**
- * The full-screen task frame (2026-10-28) — what the lesson,
- * exam, Listen, Speak and Fluency screens share, in the Quiet tool look
- * (the mockup's practice screen): a fixed frame over the app (a focus
- * mode; Escape leaves), the one content column, the top bar with
- * exit · progress · count, the practice card, the option tile and the
- * stat row the end screens use.
- */
-
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { TimerIcon, Volume2Icon, XIcon } from "lucide-react";
@@ -20,6 +11,7 @@ import { fillStyle } from "@/components/ui/fill";
 import { KBD } from "@/components/ui/learn-buttons";
 import { renderAhead } from "@/components/instant-navigation";
 import { readOrigin } from "@/components/origin";
+import { SoundControl } from "@/components/sound-control";
 
 export { PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
 
@@ -39,8 +31,6 @@ export function TaskFrame({ children, strip = true }: { children: React.ReactNod
 const LEAVE =
 	"-ml-1.5 pointer-coarse:-ml-3 rounded-lg p-1.5 pointer-coarse:p-3 text-ink-3 transition-colors hover:bg-well hover:text-ink-2";
 
-/** Exit · progress bar · count. The band drags the window. The bar is the
- *  teal of work done; only a clock running low turns it red (`ink` is kept for older callers). */
 export function TaskTop({
 	progress,
 	label,
@@ -150,10 +140,12 @@ export function TaskRound({
 export function TaskBar({
 	href = "/",
 	onLeave,
+	right,
 	children,
 }: {
 	href?: string;
 	onLeave?: () => void;
+	right?: React.ReactNode;
 	children?: React.ReactNode;
 }) {
 	return (
@@ -169,6 +161,10 @@ export function TaskBar({
 					</Link>
 				)}
 				{children}
+				<div className="ml-auto flex shrink-0 items-center gap-2">
+					{right}
+					<SoundControl className="-mr-1.5 flex items-center justify-center text-ink-3 transition-colors hover:bg-well hover:text-ink-2 pointer-coarse:-mr-3 pointer-coarse:p-3" />
+				</div>
 			</div>
 		</div>
 	);
@@ -202,8 +198,6 @@ export function PracticeCard({
 	);
 }
 
-/** One answer to pick: a raised tile with its key. Right is the teal, a
- *  wrong pick the muted red, the rest step back once an answer is in. */
 export function OptionTile({
 	n,
 	state = "idle",
@@ -228,7 +222,6 @@ export function OptionTile({
 			onClick={onClick}
 			data-testid={testId}
 			className={cn(
-				// The tile sits on a card, so it needs its own line: the raise shadow alone vanishes in the dark theme.
 				"lanna-press flex min-h-12 items-center gap-3 rounded-[10px] bg-card px-3.5 py-2.5 text-left font-prose text-[19px] font-medium tracking-[-0.01em] text-foreground shadow-[0_0_0_1px_var(--q-line-2),0_1px_2px_rgb(var(--q-shadow-rgb)/0.05)]",
 				state === "idle" && !disabled && "hover:bg-well",
 				state === "right" && "bg-teal-wash text-teal-2 shadow-[inset_0_0_0_1.5px_var(--q-teal)]",
@@ -243,7 +236,6 @@ export function OptionTile({
 	);
 }
 
-/** The bar under the question, in the same place every time. */
 export function Dock({
 	tone = "plain",
 	children,
@@ -276,6 +268,7 @@ export function TaskEnd({
 	actions,
 	hint,
 	wide = false,
+	animate = true,
 	label = "Your result",
 	testId,
 }: {
@@ -283,6 +276,7 @@ export function TaskEnd({
 	actions: React.ReactNode;
 	hint?: React.ReactNode;
 	wide?: boolean;
+	animate?: boolean;
 	label?: string;
 	testId?: string;
 }) {
@@ -305,7 +299,7 @@ export function TaskEnd({
 				className="flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
 				data-testid={testId}
 			>
-				<div className={cn(column, "q-rise my-auto pb-12 pt-16")}>{children}</div>
+				<div className={cn(column, animate && "q-rise", "my-auto pb-12 pt-16")}>{children}</div>
 			</div>
 			<Dock>
 				<div className={cn(column, "flex min-h-20 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4")}>
@@ -433,7 +427,6 @@ export function EnterHint({ children }: { children: React.ReactNode }) {
 	);
 }
 
-/** The verdict mark: a small filled disc with a tick or a cross. */
 export function VerdictDisc({ ok }: { ok: boolean }) {
 	return (
 		<span
@@ -456,7 +449,6 @@ export function VerdictDisc({ ok }: { ok: boolean }) {
 	);
 }
 
-/** A placeholder in the shape of what is coming, so its slot keeps its size. */
 export function Pulse({ className }: { className?: string }) {
 	return (
 		<span
@@ -466,8 +458,6 @@ export function Pulse({ className }: { className?: string }) {
 	);
 }
 
-/** Numbers on an end screen, in one card divided into cells (the mockup's
- *  score card). */
 export function Stats({ children, className }: { children: React.ReactNode; className?: string }) {
 	return (
 		<div
@@ -519,9 +509,9 @@ export function PracticeTime({ ms, how }: { ms: number | null; how: string }) {
 			{ms === null ? (
 				<Pulse className="h-4 w-10" />
 			) : (
-				<span className="tabular-nums text-foreground">{practiceClock(ms)}</span>
+				<span className="cap-center tabular-nums text-foreground">{practiceClock(ms)}</span>
 			)}
-			<span>practice time</span>
+			<span className="cap-center">practice time</span>
 			<span className="sr-only">. {how}</span>
 		</p>
 	);

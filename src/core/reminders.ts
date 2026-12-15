@@ -1,15 +1,3 @@
-/**
- * Daily Goal Activity Reminders & Smart Scheduler (pure core, browser-safe).
- *
- * Implements:
- * 1. Trend analysis over historical session logs to identify learner habit peaks.
- * 2. Smart auto-nudge scheduling throughout the day aligned with study patterns.
- * 3. Daily plan task allocation (kickoff morning words/blitz, focused midday lessons,
- *    and evening review/listening consolidation).
- * 4. Goal deadline warnings before midnight when daily minutes are unmet.
- * 5. Notification & sound customization configurations.
- */
-
 import type { DayLog } from "./daylog.ts";
 
 export const NOTIFICATION_SOUND_PRESETS = ["chime", "bell", "harp", "gentle", "subtle", "custom", "none"] as const;
@@ -17,56 +5,42 @@ export const NOTIFICATION_SOUND_PRESETS = ["chime", "bell", "harp", "gentle", "s
 export type NotificationSoundPreset = (typeof NOTIFICATION_SOUND_PRESETS)[number];
 
 export interface NotificationSettings {
-	/** Overall on/off switch for daily goal activity reminders. */
 	enabled: boolean;
-	/** Specific fixed reminder times in 24h HH:MM format (e.g. ["09:00", "18:00"]). */
 	times: string[];
-	/** Sound played when reminder fires. */
 	soundPreset: NotificationSoundPreset;
-	/** Human-readable name of custom uploaded audio file (if custom preset chosen). */
 	customSoundName?: string;
-	/** Show floating banner within the app window. */
 	inAppBanner: boolean;
-	/** Dispatch system/OS desktop notifications. */
 	systemNotification: boolean;
-	/** Analyze past study habits to automatically nudge during high-retention windows. */
 	smartAutoNudge: boolean;
-	/** Automatically map pending daily plan tasks to optimal study times of day. */
+	extraTimesOptIn?: boolean;
 	autoScheduleTasks: boolean;
-	/** AI-assisted personalized coaching messages when AI model is available. */
 	aiAssisted: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_SETTINGS: Required<NotificationSettings> = {
 	enabled: true,
-	times: ["09:00", "18:30"],
+	times: [],
 	soundPreset: "chime",
 	customSoundName: "",
 	inAppBanner: true,
 	systemNotification: true,
-	smartAutoNudge: true,
+	smartAutoNudge: false,
+	extraTimesOptIn: false,
 	autoScheduleTasks: true,
 	aiAssisted: false,
 };
 
 export interface StudyTrendInsights {
-	/** Peak hour of day (0-23) or null if no session data. */
 	peakHour: number | null;
-	/** Peak hours of day (0-23) sorted by session frequency descending. */
 	peakHours: number[];
-	/** Suggested nudge times (HH:MM) inferred from habit clusters. */
 	suggestedTimes: string[];
-	/** Distribution of completed sessions across 24 hours. */
 	hourlyDistribution: number[];
-	/** Total sessions evaluated across history. */
 	totalSessions: number;
-	/** Concise summary for learner display. */
 	summary: string;
 }
 
 export interface ScheduledNudge {
 	id: string;
-	/** 24h format HH:MM */
 	time: string;
 	source: "scheduled" | "smart_trend" | "evening_deadline" | "deadline_warning" | "streak_saver";
 	languageId?: string;
@@ -79,7 +53,7 @@ export interface ScheduledNudge {
 	urgent?: boolean;
 }
 
-export interface DayLanguageItem {
+interface DayLanguageItem {
 	id: string;
 	english: string;
 	endonym: string;
@@ -103,17 +77,6 @@ export function normalizeTimeString(time: string): string {
 	return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-function parseHourMinute(time: string): { hour: number; minute: number } {
-	const [h, m] = time.split(":").map(Number);
-	return {
-		hour: h !== undefined && Number.isFinite(h) ? Math.min(Math.max(h, 0), 23) : 9,
-		minute: m !== undefined && Number.isFinite(m) ? Math.min(Math.max(m, 0), 59) : 0,
-	};
-}
-
-/**
- * Analyzes session history from DayLogs to find the learner's habitual study windows.
- */
 export function analyzeStudyTrends(
 	days: Array<{ entries?: Array<{ time?: string }>; sessions?: Array<{ time?: string }> } | DayLog>,
 ): StudyTrendInsights {
@@ -141,7 +104,6 @@ export function analyzeStudyTrends(
 		}
 	}
 
-	// Rank hours by session count
 	const rankedHours = Array.from({ length: 24 }, (_, i) => i)
 		.filter((h) => (hourly[h] ?? 0) > 0)
 		.sort((a, b) => (hourly[b] ?? 0) - (hourly[a] ?? 0));
@@ -150,11 +112,8 @@ export function analyzeStudyTrends(
 	let summary = "";
 
 	if (totalSessions < 3) {
-		// New or light learner: default to morning kickstart and evening wind-down
-		suggestedTimes = ["09:00", "18:30"];
-		summary = "No recent practice history. We'll start with 09:00 morning and 18:30 evening reminders.";
+		summary = "After three practice sessions, you’ll see your usual study times here.";
 	} else {
-		// Pick top 1-2 distinct habit clusters separated by at least 3 hours
 		const peaks: number[] = [];
 		for (const h of rankedHours) {
 			if (peaks.every((p) => Math.abs(p - h) >= 3)) {
@@ -183,15 +142,10 @@ export interface PlanTaskItem {
 	id: string;
 	title: string;
 	kind?: string;
+	href?: string;
 	done?: boolean;
 }
 
-/**
- * Intelligent task mapper based on circadian focus and task demands:
- * - Morning (<12:00): quick lightweight retrieval (words, blitz, spaced review).
- * - Afternoon (12:00 - 18:00): focused learning (lesson, grammar, units).
- * - Evening (>18:00): consolidation (review, listening, stories, speaking).
- */
 export function pickNextOptimalTask(tasks: readonly PlanTaskItem[], hour: number): PlanTaskItem | undefined {
 	const undone = tasks.filter((t) => !t.done);
 	if (undone.length === 0) return undefined;
@@ -202,15 +156,12 @@ export function pickNextOptimalTask(tasks: readonly PlanTaskItem[], hour: number
 	};
 
 	if (hour < 12) {
-		// Morning preference: blitz, words, review
 		const morningMatch = undone.find((t) => matchesKeywords(t, ["words", "word", "blitz", "flashcard"]));
 		if (morningMatch) return morningMatch;
 	} else if (hour < 18) {
-		// Afternoon preference: lesson, grammar, units
 		const middayMatch = undone.find((t) => matchesKeywords(t, ["lesson", "grammar", "chapter", "unit"]));
 		if (middayMatch) return middayMatch;
 	} else {
-		// Evening preference: review, listen, talk
 		const eveningMatch = undone.find((t) => matchesKeywords(t, ["listen", "story", "review", "speak"]));
 		if (eveningMatch) return eveningMatch;
 	}
@@ -218,9 +169,6 @@ export function pickNextOptimalTask(tasks: readonly PlanTaskItem[], hour: number
 	return undone[0];
 }
 
-/**
- * Builds the complete schedule of activity nudges for today.
- */
 export function buildDailyNudges(options: {
 	settings: NotificationSettings;
 	trends?: StudyTrendInsights;
@@ -233,164 +181,58 @@ export function buildDailyNudges(options: {
 	const { settings } = options;
 	if (!settings.enabled) return [];
 
-	const rawLanguages = options.languages ?? [];
-	const isMulti = rawLanguages.length > 0;
+	const languages = options.languages
+		?.filter(
+			(language) =>
+				language.setUp && language.practiced < language.minutes && language.tasks?.some((task) => !task.done),
+		)
+		.sort((a, b) => b.minutes - b.practiced - (a.minutes - a.practiced));
+	if (languages?.length === 0) return [];
+	if (
+		!languages &&
+		((options.todayMinutes ?? 0) >= (options.dailyGoal ?? 20) || !options.tasks?.some((task) => !task.done))
+	)
+		return [];
 
-	// Total goals and minutes (across all languages if multi-language)
-	const dailyGoal = isMulti ? rawLanguages.reduce((n, l) => n + l.minutes, 0) : (options.dailyGoal ?? 20);
-
-	const todayMinutes = isMulti ? rawLanguages.reduce((n, l) => n + l.practiced, 0) : (options.todayMinutes ?? 0);
-
-	if (todayMinutes >= dailyGoal) return [];
-
-	const remainingMinutes = Math.max(0, dailyGoal - todayMinutes);
-
-	// Find languages that need attention (sorted by largest remaining deficit)
-	const unmetLanguages = isMulti
-		? rawLanguages
-				.filter((l) => (l.setUp ?? true) && l.practiced < l.minutes)
-				.sort((a, b) => b.minutes - b.practiced - (a.minutes - a.practiced))
-		: [];
-
-	const fallbackTasks = options.tasks ?? [];
-	const fallbackLangName = options.languageName ?? "your language";
-
-	const trends = options.trends ?? analyzeStudyTrends([]);
-	const timeMap = new Map<string, ScheduledNudge>();
-
-	let slotIdx = 0;
-
-	// 1. Add configured fixed reminder times
-	for (const t of settings.times) {
-		if (isValidTimeString(t)) {
-			const norm = normalizeTimeString(t);
-			const { hour } = parseHourMinute(norm);
-
-			// Interleave or pick the language that needs practice for this slot
-			const lang = unmetLanguages.length > 0 ? unmetLanguages[slotIdx % unmetLanguages.length]! : null;
-			slotIdx++;
-
-			const langTasks = lang?.tasks ?? fallbackTasks;
-			const task = settings.autoScheduleTasks ? pickNextOptimalTask(langTasks, hour) : langTasks.find((tk) => !tk.done);
-			const langRemaining = lang ? Math.max(0, lang.minutes - lang.practiced) : remainingMinutes;
-
-			const title = lang
-				? unmetLanguages.length > 1
-					? `[${lang.endonym}] ${langRemaining} min left (${remainingMinutes}m total)`
-					: `Daily Goal: ${remainingMinutes} min left`
-				: remainingMinutes > 0
-					? `Daily Goal: ${remainingMinutes} min left`
-					: "Time for Practice";
-
-			const message = lang
-				? task
-					? `Up next in ${lang.english}: ${task.title}. (${lang.practiced} of ${lang.minutes} min done)`
-					: `Spend ${langRemaining} minutes with ${lang.english} to maintain your daily streak!`
-				: task
-					? `Up next: ${task.title}. Keep your daily learning streak alive!`
-					: `Spend a few minutes with ${fallbackLangName} to maintain your momentum.`;
-
-			timeMap.set(norm, {
-				id: `nudge-sched-${norm}`,
-				time: norm,
-				source: "scheduled",
-				languageId: lang?.id,
-				languageName: lang?.endonym ?? lang?.english,
-				taskKind: task?.kind ?? task?.id,
-				taskTitle: task?.title,
-				title,
-				message,
-			});
+	const slots = new Map<string, ScheduledNudge["source"]>();
+	for (const time of settings.times) {
+		if (isValidTimeString(time)) slots.set(normalizeTimeString(time), "scheduled");
+	}
+	if (settings.smartAutoNudge && options.trends && options.trends.totalSessions >= 3) {
+		for (const time of options.trends.suggestedTimes) {
+			if (!isValidTimeString(time)) continue;
+			const normalized = normalizeTimeString(time);
+			if (!slots.has(normalized)) slots.set(normalized, "smart_trend");
 		}
 	}
 
-	// 2. Add smart auto-nudges from trends (if enabled)
-	if (settings.smartAutoNudge && trends.suggestedTimes.length > 0) {
-		for (const st of trends.suggestedTimes) {
-			const norm = normalizeTimeString(st);
-			if (!timeMap.has(norm)) {
-				const { hour } = parseHourMinute(norm);
-
-				const lang = unmetLanguages.length > 0 ? unmetLanguages[slotIdx % unmetLanguages.length]! : null;
-				slotIdx++;
-
-				const langTasks = lang?.tasks ?? fallbackTasks;
-				const task = settings.autoScheduleTasks
-					? pickNextOptimalTask(langTasks, hour)
-					: langTasks.find((tk) => !tk.done);
-				const langName = lang?.endonym ?? lang?.english ?? fallbackLangName;
-
-				const title = lang ? `Best time for ${lang.english}` : `Best time for ${fallbackLangName}`;
-
-				const message = task
-					? `Your peak study window is now! Perfect time for ${task.title}${lang ? ` (${lang.english})` : ""}.`
-					: `You usually make great progress at this hour. Ready for a quick session?`;
-
-				timeMap.set(norm, {
-					id: `nudge-smart-${norm}`,
-					time: norm,
-					source: "smart_trend",
-					languageId: lang?.id,
-					languageName: langName,
-					taskKind: task?.kind ?? task?.id,
-					taskTitle: task?.title,
-					title,
-					message,
-				});
-			}
-		}
-	}
-
-	// 3. Evening deadline warning (if goal unmet by 20:30 and no existing nudge at 20:30-21:30)
-	if (remainingMinutes > 0) {
-		const deadlineTime = "20:30";
-		const hasEvening = Array.from(timeMap.keys()).some((k) => {
-			const h = Number(k.split(":")[0]);
-			return h >= 20 && h <= 21;
+	return [...slots]
+		.sort(([a], [b]) => a.localeCompare(b))
+		.flatMap(([time, source], index) => {
+			const language = languages?.[index % languages.length];
+			const tasks = language?.tasks ?? options.tasks ?? [];
+			const task = settings.autoScheduleTasks
+				? pickNextOptimalTask(tasks, Number(time.slice(0, 2)))
+				: tasks.find((item) => !item.done);
+			if (!task) return [];
+			const name = language?.english ?? options.languageName;
+			return [
+				{
+					id: `nudge-${source === "scheduled" ? "sched" : "smart"}-${time}`,
+					time,
+					source,
+					languageId: language?.id,
+					languageName: language?.endonym ?? name,
+					taskKind: task.kind ?? task.id,
+					taskTitle: task.title,
+					href: task.href,
+					title: name ? `${name} practice` : "Practice reminder",
+					message: `Up next: ${task.title}`,
+				},
+			];
 		});
-
-		if (!hasEvening) {
-			if (unmetLanguages.length > 1) {
-				const breakdown = unmetLanguages.map((l) => `${l.endonym} (${l.minutes - l.practiced}m)`).join(", ");
-				timeMap.set(deadlineTime, {
-					id: `nudge-deadline-${deadlineTime}`,
-					time: deadlineTime,
-					source: "deadline_warning",
-					title: `Goal Alert: ${remainingMinutes} min needed across ${unmetLanguages.length} languages`,
-					message: `Finish today's goals before midnight! Remaining: ${breakdown}.`,
-					urgent: true,
-				});
-			} else {
-				const singleLang = unmetLanguages[0];
-				const lastTask = (singleLang?.tasks ?? fallbackTasks).find((tk) => !tk.done);
-				const langDisplayName = singleLang?.endonym ?? fallbackLangName;
-				timeMap.set(deadlineTime, {
-					id: `nudge-deadline-${deadlineTime}`,
-					time: deadlineTime,
-					source: "deadline_warning",
-					languageId: singleLang?.id,
-					languageName: langDisplayName,
-					taskKind: lastTask?.kind ?? lastTask?.id,
-					taskTitle: lastTask?.title,
-					title: `Goal Alert: ${remainingMinutes} min needed today`,
-					message: lastTask
-						? `Finish ${lastTask.title} before midnight to complete your daily goal!`
-						: `You have ${remainingMinutes} minutes left to protect your goal. Dive in before the day ends!`,
-					urgent: true,
-				});
-			}
-		}
-	}
-
-	return Array.from(timeMap.values()).sort((a, b) => a.time.localeCompare(b.time));
 }
 
-/**
- * Evaluates whether a nudge should fire right now.
- * - Current time HH:MM must match a scheduled nudge.
- * - Goal must be unmet (todayMinutes < dailyGoal).
- * - Must not have already fired today for this slot.
- */
 export function shouldTriggerNudge(options: {
 	nudges: readonly ScheduledNudge[];
 	firedKeys: readonly string[];

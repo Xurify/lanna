@@ -13,7 +13,6 @@ const TEXT = {
 	"too-hard": "text-ink-3",
 } as const;
 
-/** "92% known" in the colour of its band; `about` for a share estimated from another language's captions. */
 export function Known({ coverage, about }: { coverage: number; about?: boolean }) {
 	const band = coverageBand(coverage);
 	return (
@@ -25,13 +24,6 @@ export function Known({ coverage, about }: { coverage: number; about?: boolean }
 	);
 }
 
-/**
- * The one shape every video takes on the Watch shelf (a pick, a creator's
- * video, a video of yours): a 16:9 poster with its length and, when it is
- * measured, how much of it you know as a bar along the foot, then the title,
- * the channel, one line of facts, and the actions. Cards in a row align their
- * actions at the foot, so a one-line title does not stagger them.
- */
 export function VideoCard({
 	id,
 	title,
@@ -57,9 +49,7 @@ export function VideoCard({
 	badge?: React.ReactNode;
 	by?: React.ReactNode;
 	line?: React.ReactNode;
-	/** Poster and title open this on YouTube. */
 	href?: string;
-	/** Poster and title open the video here instead. */
 	onOpen?: () => void;
 	dim?: boolean;
 	children?: React.ReactNode;
@@ -69,7 +59,7 @@ export function VideoCard({
 	const poster = (
 		<span className="relative block overflow-hidden rounded-xl">
 			<Poster id={id} watched={watched} className="rounded-xl" />
-			<span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 font-ui text-[11.5px] font-[600] tabular-nums leading-none text-white">
+			<span className="absolute bottom-2 right-2 rounded-sm bg-black/75 px-1.5 py-0.5 font-ui text-[11.5px] font-[600] tabular-nums leading-none text-white">
 				{formatClock(durationSec)}
 			</span>
 			{badge && <span className="absolute left-2 top-2">{badge}</span>}
@@ -83,7 +73,8 @@ export function VideoCard({
 			)}
 		</span>
 	);
-	const label = "line-clamp-2 text-left font-ui text-[15px] font-[600] leading-snug text-foreground hover:underline";
+	const label =
+		"line-clamp-2 text-left font-ui text-[15px] font-[600] leading-snug text-foreground hover:underline pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center";
 	return (
 		<article className={cn("flex h-full min-w-0 flex-col", dim && "opacity-70")} data-testid={testid}>
 			{href ? (
@@ -138,7 +129,6 @@ export function VideoCard({
 	);
 }
 
-/** A square icon action on a card: the same 32px target everywhere. */
 export function CardIconButton({
 	label,
 	onClick,
@@ -170,7 +160,6 @@ export function CardIconButton({
 	);
 }
 
-/** The grid every list of cards sits in. */
 export function CardGrid({ children, testid }: { children: React.ReactNode; testid?: string }) {
 	return (
 		<ul className="grid grid-cols-1 gap-x-4 gap-y-7 @xl:grid-cols-2 @4xl:grid-cols-3" data-testid={testid}>

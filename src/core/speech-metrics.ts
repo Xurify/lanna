@@ -1,20 +1,10 @@
-/**
- * What a conversation measures without a model. Speech rate and the mean
- * length of run between pauses predict how fluent listeners judge a
- * speaker (Kormos & Dénes 2004; de Jong et al. 2013); fast turn-taking is
- * what a conversation runs on (Stivers et al. 2009). Everything here is
- * counted from the timed turns and the pauses the microphone measured. Pure
- * and browser-safe.
- */
+// Speech rate and mean length of run predict how fluent listeners judge a speaker (Kormos & Dénes 2004; de Jong et al. 2013).
+// Fast turn-taking is what conversation runs on (Stivers et al. 2009).
 
 import type { LiveTurn } from "./live.ts";
 
-/** Vowels per language, counted in groups: the syllable estimate. */
 const VOWELS = /[aeiouyáäéíóôŕúýеёуыаоэяиюõ]/giu;
 
-/** English words that are not also a word of Slovak, Russian or Estonian:
- *  "a", "no", "so", "do", "to", "my", "i" and "je" are, so counting them
- *  would report English in a target-language sentence. */
 const ENGLISH = new Set([
 	"the",
 	"and",
@@ -41,9 +31,8 @@ const ENGLISH = new Set([
 	"okay",
 ]);
 
-export const PAUSE_FLOOR_MS = 1_000;
+const PAUSE_FLOOR_MS = 1_000;
 export const REPLY_BAR_MS = 2_500;
-/** Syllables a minute a learner turn needs to count as a fluent turn. */
 export const SPEECH_RATE_BAR = 90;
 
 export interface SpeechMetrics {
@@ -85,7 +74,7 @@ function syllablesOf(text: string): number {
 	return groups ? groups.length : 0;
 }
 
-export function median(values: readonly number[]): number | null {
+function median(values: readonly number[]): number | null {
 	if (!values.length) return null;
 	const sorted = [...values].sort((a, b) => a - b);
 	const mid = Math.floor(sorted.length / 2);

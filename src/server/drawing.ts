@@ -23,7 +23,7 @@ export function latestReplyText(messages: readonly AgentMessage[]): string {
 	return (reply?.content ?? []).flatMap((c) => (c.type === "text" && c.text ? [c.text] : [])).join("\n\n");
 }
 
-export const DRAWING_TIMEOUT_MS = 25_000;
+const DRAWING_TIMEOUT_MS = 25_000;
 
 export async function drawForReply(opts: {
 	engine: PiEngine;

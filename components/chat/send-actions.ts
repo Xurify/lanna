@@ -2,7 +2,7 @@ import type { ChatInput } from "@/src/core";
 import type { SessionKind } from "@/components/session/state";
 import type { ChatDictation } from "@/components/chat/use-chat-dictation";
 
-export interface SendActionsInput {
+interface SendActionsInput {
 	kind: SessionKind;
 	busy: boolean;
 	compacting: boolean;
@@ -15,7 +15,7 @@ export interface SendActionsInput {
 	holdAnswer: (text: string) => void;
 }
 
-export interface SendActions {
+interface SendActions {
 	onSend: () => void;
 	sendQuickReply: (reply: string) => void;
 }

@@ -38,8 +38,7 @@ function hostOf(url: string): string {
 
 const previews = new Map<string, Promise<NoteLink | null>>();
 
-/** A link's card, asked once per page load; the server keeps it in link-previews.json. */
-export function previewOf(url: string): Promise<NoteLink | null> {
+function previewOf(url: string): Promise<NoteLink | null> {
 	let p = previews.get(url);
 	if (!p) {
 		p = fetch(`/api/notes/preview?url=${encodeURIComponent(url)}`)
@@ -50,8 +49,6 @@ export function previewOf(url: string): Promise<NoteLink | null> {
 	}
 	return p;
 }
-
-// ─── Mention: a link shown as the page's icon and title ─────────────────────
 
 function MentionChip({ node, updateAttributes }: NodeViewProps) {
 	const url = String(node.attrs.url ?? "");
@@ -149,8 +146,6 @@ const LinkMention = Node.create({
 	},
 });
 
-// ─── Stamp: a moment in the video, which jumps there ────────────────────────
-
 const STAMP_SOURCE = /^\[(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\](?!\()/;
 
 function StampChip({ node, extension }: NodeViewProps) {
@@ -213,8 +208,6 @@ const NoteStamp = Node.create<{ onSeek: (sec: number) => void }>({
 	},
 });
 
-// ─── The paste menu ─────────────────────────────────────────────────────────
-
 type Choice = "mention" | "card" | "link";
 
 interface PasteMenu {
@@ -261,7 +254,7 @@ function PasteChoices({
 		<div
 			role="listbox"
 			aria-label="Paste the link as"
-			className="fixed z-50 w-72 rounded-xl bg-popover p-1 shadow-raise-hi"
+			className="lanna-menu-in origin-top-left fixed z-50 w-72 rounded-xl bg-popover p-1.5 shadow-raise-hi"
 			style={{ left: menu.left, top: menu.top }}
 			onMouseDown={(e) => e.preventDefault()}
 			data-testid="notes-paste-menu"
@@ -276,7 +269,7 @@ function PasteChoices({
 					onMouseEnter={() => onHover(i)}
 					onClick={() => onPick(c.id)}
 					className={cn(
-						"flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left",
+						"flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left",
 						i === active ? "bg-well" : "hover:bg-well/60",
 					)}
 					data-testid={`notes-paste-${c.id}`}
@@ -293,8 +286,6 @@ function PasteChoices({
 		document.body,
 	);
 }
-
-// ─── The editor ─────────────────────────────────────────────────────────────
 
 const PROSE = cn(
 	"min-h-40 font-[family-name:var(--font-read)] text-[18px] leading-[1.68] text-foreground",

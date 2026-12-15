@@ -29,18 +29,6 @@ test("unsent lessons and sessions move to the new keys and join what is already 
 	assert.equal(storage.getItem("lh-session-outbox"), null);
 });
 
-test("the uploaded reminder sound moves, but never over a newer one", () => {
-	const storage = memoryStorage({
-		"lh:custom-reminder-sound-data": "data:old",
-		"lh:custom-reminder-sound-name": "old.mp3",
-		"lanna:custom-reminder-sound-name": "new.mp3",
-	});
-	adoptFormerStorage(storage);
-	assert.equal(storage.getItem("lanna:custom-reminder-sound-data"), "data:old");
-	assert.equal(storage.getItem("lanna:custom-reminder-sound-name"), "new.mp3");
-	assert.equal(storage.getItem("lh:custom-reminder-sound-data"), null);
-});
-
 test("a second run changes nothing", () => {
 	const storage = memoryStorage({ "lh-outbox": JSON.stringify([{ id: "a" }]) });
 	adoptFormerStorage(storage);

@@ -21,7 +21,6 @@ import { useActiveLanguage } from "@/components/speech";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-// For a cause, "better" means it happens less often than before.
 const TREND: Record<Trend, { label: string; ink: string }> = {
 	better: { label: "less often", ink: "text-teal-2" },
 	worse: { label: "more often", ink: "text-miss" },
@@ -75,7 +74,6 @@ const DEEP_ADDS = [
 
 function DeepBody({ data }: { data: ListenGuideData }) {
 	const lang = useActiveLanguage();
-	// A read saved before these two existed has neither.
 	const noticed = data.noticed ?? [];
 	const tips = data.tips ?? [];
 	return (
@@ -158,7 +156,6 @@ function DeepBody({ data }: { data: ListenGuideData }) {
 	);
 }
 
-/** The deep read: one model call over the figures above, written once per set of figures. The page shows the saved one without a call. */
 function DeepRead({
 	report,
 	busy,
@@ -234,7 +231,6 @@ function DeepRead({
 	);
 }
 
-/** What the Listen task says about hearing: how it is going, why sentences were missed, and whether that is changing. The figures are local, no model; the deep read is the optional model call. */
 export function ListeningSection({
 	l,
 	report,

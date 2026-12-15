@@ -1,13 +1,3 @@
-/**
- * "Why?" from a lesson (corpus, 2026-10-27) — behind
- * POST /api/why. The explanation for a (sentence, answer) pair is paid
- * for once: the profile's Why? index (data/profiles/<language>/lessons/
- * why-index.json, store/corpus.ts) remembers which chat answered it, and a
- * repeat question reopens that chat with no new model turn. A first
- * question creates the practice chat exactly as POST /api/chats does for
- * a Talk or Story (cheap slot) and records it in the index.
- */
-
 import { activeLanguage } from "./active-language.ts";
 import { chatStore } from "../store/chats.ts";
 import { countWhyReuse, findWhy, forgetWhy, listWhy, rememberWhy, whyKey } from "../store/corpus.ts";
@@ -28,7 +18,6 @@ interface WhyRequest {
 
 interface WhyOutcome {
 	id: string;
-	/** True = an earlier chat for the same sentence was reopened; nothing was generated. */
 	reused: boolean;
 }
 
@@ -41,7 +30,7 @@ export function openWhy(req: WhyRequest, now = new Date()): WhyOutcome {
 			countWhyReuse(key);
 			return { id: known.chatId, reused: true };
 		}
-		forgetWhy(key); // the chat was deleted — ask again
+		forgetWhy(key);
 	}
 	const chat = chatStore.createChat(titleFromPrompt(req.title || `Why ${req.answer}?`), "chat");
 	const models = readSettings()?.models;

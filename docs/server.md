@@ -2,7 +2,7 @@
 
 This guide puts the server on a machine that stays on, so the phone and the iPad work while the PC is off. The plan and the reasons are in [plans/always-on-server.md](plans/always-on-server.md) and [research/always-on-server.md](research/always-on-server.md). The decision is E91.
 
-The server runs as a container. The image holds the app, Chromium and yt-dlp. Your data, keys and cheatsheets stay in three folders on the machine and never go into the image.
+The server runs as a container. The image holds the app, Node and yt-dlp, and no browser: nothing in the server starts one. Your data, keys and cheatsheets stay in three folders on the machine and never go into the image.
 
 ```
 /srv/lanna/            LANNA_HOME: everything that is yours
@@ -27,7 +27,7 @@ Run these before you set anything up. They decide where the server goes.
 
    A table of subtitle languages means YouTube accepts the address today. "Sign in to confirm you're not a bot" means it does not, and Watch could not prepare new videos from that machine (videos already prepared still play). Run it two or three times over a day, because an address's reputation changes. Home addresses (the NAS) are usually accepted.
 
-2. **Memory on the VPS.** Run `free -h` and read the `available` column. The app uses about 260 MiB idle (measured, with no browser open). While the tutor builds a demo, Chromium adds several hundred MiB more (not measured). The compose file caps the container at 2 GB. Building the image needs about 3 GB, so build elsewhere if `available` is under that (section 2, step 8 shows how).
+2. **Memory on the VPS.** Run `free -h` and read the `available` column. The app uses about 260 MiB idle (measured). The compose file caps the container at 2 GB. Building the image needs about 3 GB, so build elsewhere if `available` is under that (section 2, step 8 shows how).
 3. **The NAS model.** In DSM open Control Panel → Info Center and note the model and the memory. Then open Package Center and look for **Container Manager**. If it is not offered, the NAS cannot run the server. Most Plus models can; j and value models often cannot. An ARM model needs the image built for arm64 (section 2, step 8).
 
 ## 1. The VPS
@@ -58,7 +58,7 @@ Run these before you set anything up. They decide where the server goes.
    TZ=Europe/Bratislava
    ```
 
-   For a public address (7b) add `LANNA_PUBLIC_HOST` and `LANNA_PROXY_SECRET` as shown there. Other settings, all optional: `LANNA_PORT` (default 3010), `LANNA_MEM_LIMIT` (default 2g), `LANNA_UPDATE_YTDLP=1` (update yt-dlp each time the container starts, instead of using the version pinned in the image), `LANNA_DOCKER_BUILD_ARGS` (extra `docker build` arguments, such as `--build-arg NODE_IMAGE=mirror.gcr.io/library/node:26-bookworm-slim` when Docker Hub refuses with "429 Too Many Requests").
+   For a public address (7b) add `LANNA_PUBLIC_HOST` and `LANNA_PROXY_SECRET` as shown there. Other settings, all optional: `LANNA_PORT` (default 3010), `LANNA_MEM_LIMIT` (default 2g), `LANNA_UPDATE_YTDLP=1` (update yt-dlp each time the container starts, instead of using the version pinned in the image), `LANNA_DOCKER_BUILD_ARGS` (extra `docker build` arguments, such as `--build-arg NODE_IMAGE=mirror.gcr.io/library/node:26-bookworm-slim --build-arg RUNTIME_IMAGE=mirror.gcr.io/library/debian:bookworm-slim --build-arg BUN_IMAGE=mirror.gcr.io/oven/bun:1.4.3-slim` when Docker Hub refuses with "429 Too Many Requests").
 
 5. **First start.** The update script builds the image, runs the boot check, and starts the container:
 

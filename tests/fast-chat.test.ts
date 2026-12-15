@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { after, describe, it } from "node:test";
-import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, getCurrentTools } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../src/agent/models.ts";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-fast-chat-"));
@@ -97,14 +97,22 @@ describe("a chat reply that ends on its record", () => {
 		assert.equal(needsContinuation(agent.state.messages as never), false);
 	});
 
-	it("still takes a second call when the record comes before any text", async () => {
+	it("disables pose after a silent attempt and restores it on the next learner turn", async () => {
 		const model = scripted([
 			() => fauxAssistantMessage([fauxToolCall("pose", POSE, { id: "p1" })]),
-			() => fauxAssistantMessage([fauxText('Say "this book".')]),
+			() => fauxAssistantMessage([fauxText("Here is the explanation.")]),
+			() => fauxAssistantMessage([fauxText("Next reply.")]),
 		]);
+		const stream = model.engine.streamFn;
+		const canPose: boolean[] = [];
+		model.engine.streamFn = (request, context, options) => {
+			canPose.push(getCurrentTools(context.messages).some((tool) => tool.name === "pose"));
+			return stream(request, context, options);
+		};
 		const agent = createChatAgent({}, { engine: model.engine });
 		await agent.prompt({ role: "user", content: "Explain this and that", timestamp: Date.now() });
-		assert.equal(model.calls(), 2);
+		await agent.prompt({ role: "user", content: "Quiz me", timestamp: Date.now() });
+		assert.deepEqual(canPose, [true, false, true]);
 	});
 
 	it("refuses a pose before any reply text, so the learner never gets an empty reply", async () => {

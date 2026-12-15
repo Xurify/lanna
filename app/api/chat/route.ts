@@ -1,7 +1,6 @@
-import { BODY_LIMITS, bodyTooLarge, handleChatRequest } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { handleChatRequest } from "@/src/server/turn/request";
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, BODY_LIMITS.json);
-	if (oversized) return oversized;
+export const POST = apiRoute(async function POST(req: Request) {
 	return handleChatRequest(req);
-}
+});

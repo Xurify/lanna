@@ -15,9 +15,7 @@ export function routerEngineFor(
 	if (cheapSlot && hasProviderKey(cheapSlot.provider)) {
 		try {
 			return piEngineForSpec({ ...cheapSlot, thinkingLevel: "off" });
-		} catch {
-			// Fall back to the active conversation engine when the cheap slot pin is absent from the catalog.
-		}
+		} catch {}
 	}
 	return withThinkingLevel(fallbackEngine, "off");
 }
@@ -43,7 +41,7 @@ export async function routeExplanationQuestion(options: {
 		const subagentResult = await runSubagent([], {
 			role: "researcher",
 			engine: withThinkingLevel(options.engine, "off"),
-			systemPrompt: routerSystemPrompt(bank),
+			systemPrompt: routerSystemPrompt(bank, options.profile),
 			prompt,
 			maxTurns: 1,
 			abortSignal: options.signal,

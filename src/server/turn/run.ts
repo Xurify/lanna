@@ -120,7 +120,7 @@ export async function runTurn(chatId: string, input: TurnInput, buildAgent?: Age
 	try {
 		const latestUserText = input.type === "text" ? input.text : undefined;
 		let explainDecision: ExplainTurnDecision | undefined;
-		if (!buildAgent && latestUserText && activeProfile() === "slovak") {
+		if (!buildAgent && latestUserText) {
 			const draft = splitAttachedPdfs(latestUserText);
 			const hasAttachment = draft.pdfs.length > 0 || draft.images.length > 0;
 			const openQuestion = questionOpen(projectView(turn.record.messages));

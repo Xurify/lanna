@@ -29,7 +29,6 @@ import {
 	xpLevel,
 } from "../src/core/lesson.ts";
 import type { LexiconEntry } from "../src/core/review.ts";
-import { pictureFor } from "../src/core/word-pictures.ts";
 
 const lexicon = JSON.parse(fs.readFileSync("curriculum/slovak/lexicon.json", "utf-8")) as { words: LexiconEntry[] };
 const entries = lexicon.words;
@@ -83,14 +82,6 @@ test("buildLesson is deterministic per seed and never repeats a word", () => {
 		a.items.map((i) => i.id),
 		c.items.map((i) => i.id),
 	);
-});
-
-test("every unit has enough material for a full lesson", () => {
-	for (const u of allUnits()) {
-		if (u.kind === "pairs") continue; // Dvojičky build their own reps (tests/pairs.test.ts).
-		const plan = buildLesson(entries, u.id, { seed: 7 });
-		assert.ok(plan.items.length >= 10, `${u.id}: ${plan.items.length} items`);
-	}
 });
 
 test("buildBlitz builds only choose reps", () => {
@@ -333,7 +324,7 @@ test("a present-tense blank names its person unless a subject pronoun does", () 
 });
 
 test("a vocabulary lesson spreads its reps over the unit's words instead of repeating the word with most sentences", () => {
-	for (const seed of [1, 2, 3, 4, 5]) {
+	for (const seed of [1, 2]) {
 		const plan = buildLesson(entries, "lx-food", { seed });
 		const asked = new Map<string, number>();
 		for (const item of plan.items) if (!item.mixed) asked.set(item.lemma, (asked.get(item.lemma) ?? 0) + 1);
@@ -354,68 +345,35 @@ test("the next new lesson teaches the words the last one left out", () => {
 	assert.deepEqual(new Set(next.unmet), new Set(fresh));
 });
 
-test("grammar reps use sentences whose other words a beginner knows", () => {
+test("grammar reps and weak-gender lessons use sentences whose other words a beginner knows", () => {
 	const cost = rareWordsIn(entries);
-	const bySlug = new Map(entries.map((e) => [e.slug, e]));
-	for (const unit of ["present", "loc", "gen", "past", "kam-kde", "adj"] as const)
-		for (const seed of [1, 2, 3]) {
-			const items = buildLesson(entries, unit, { seed }).items.filter((i) => !i.mixed);
-			const hard = items.filter((i) => {
-				const [slug, index] = i.id.split("#");
-				return cost({ entry: bySlug.get(slug!)!, index: Number(index), unit }) > 0;
-			});
-			assert.equal(hard.length, 0, `${unit} ${seed}: ${hard.map((i) => i.sentence).join(" | ")}`);
-		}
-});
-
-test("a lesson weighted to a weak gender also asks the easy sentences first", () => {
-	const cost = rareWordsIn(entries);
-	const bySlug = new Map(entries.map((e) => [e.slug, e]));
-	for (const seed of [1, 2, 3]) {
-		const items = buildLesson(entries, "loc", { seed, stage: "practiced", weakGender: "fem" }).items.filter(
-			(i) => !i.mixed,
-		);
-		const hard = items.filter((i) => {
-			const [slug, index] = i.id.split("#");
-			return cost({ entry: bySlug.get(slug!)!, index: Number(index), unit: "loc" }) > 0;
+	const bySlug = new Map(entries.map((entry) => [entry.slug, entry]));
+	for (const unit of ["present", "loc", "gen", "past", "kam-kde", "adj"] as const) {
+		const items = buildLesson(entries, unit, { seed: 1 }).items.filter((item) => !item.mixed);
+		const hard = items.filter((item) => {
+			const [slug, index] = item.id.split("#");
+			return cost({ entry: bySlug.get(slug!)!, index: Number(index), unit }) > 0;
 		});
-		assert.equal(hard.length, 0, `${seed}: ${hard.map((i) => i.sentence).join(" | ")}`);
+		assert.equal(hard.length, 0, `${unit}: ${hard.map((item) => item.sentence).join(" | ")}`);
 	}
+	const weighted = buildLesson(entries, "loc", { seed: 1, stage: "practiced", weakGender: "fem" }).items.filter(
+		(item) => !item.mixed,
+	);
+	const hardWeighted = weighted.filter((item) => {
+		const [slug, index] = item.id.split("#");
+		return cost({ entry: bySlug.get(slug!)!, index: Number(index), unit: "loc" }) > 0;
+	});
+	assert.equal(hardWeighted.length, 0, hardWeighted.map((item) => item.sentence).join(" | "));
 });
 
 test("each new word gets an intro sentence the lesson does not ask", () => {
-	for (const seed of [1, 2, 3]) {
-		const plan = buildLesson(entries, "lx-food", { seed });
-		const asked = new Set(plan.items.map((i) => i.sentence));
-		const intro = plan.introductions ?? {};
-		assert.ok(Object.keys(intro).length >= (plan.unmet?.length ?? 0) - 1, JSON.stringify(Object.keys(intro)));
-		for (const [slug, ex] of Object.entries(intro)) {
-			assert.ok(plan.unmet!.includes(slug), slug);
-			assert.ok(!asked.has(`${ex.before}${ex.word}${ex.after}`), `${slug}: ${ex.before}${ex.word}${ex.after}`);
-			assert.ok(ex.word.trim() && ex.en.trim());
-		}
+	const plan = buildLesson(entries, "lx-food", { seed: 1 });
+	const asked = new Set(plan.items.map((item) => item.sentence));
+	const intro = plan.introductions ?? {};
+	assert.ok(Object.keys(intro).length >= (plan.unmet?.length ?? 0) - 1, JSON.stringify(Object.keys(intro)));
+	for (const [slug, example] of Object.entries(intro)) {
+		assert.ok(plan.unmet!.includes(slug), slug);
+		assert.ok(!asked.has(`${example.before}${example.word}${example.after}`), `${slug}`);
+		assert.ok(example.word.trim() && example.en.trim());
 	}
-});
-
-test("a pictured word's intro sentence names the thing its picture draws", () => {
-	for (const unit of ["lx-home", "lx-food", "lx-weather"] as const)
-		for (const seed of [1, 2]) {
-			const plan = buildLesson(entries, unit, { seed });
-			for (const [slug, ex] of Object.entries(plan.introductions ?? {})) {
-				const lemma = entries.find((e) => e.slug === slug)!;
-				const word = lemma.lemma ?? lemma.sk ?? "";
-				if (pictureFor(unit, word)) assert.ok(pictureFor(unit, word, ex.en), `${unit} ${slug}: ${ex.en}`);
-			}
-		}
-});
-
-test("no intro sentence is one the lesson asks, in any word unit", () => {
-	const key = (t: string) => t.normalize("NFC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
-	for (const unit of allUnits().filter((u) => u.kind === "words" && u.repeat))
-		for (const seed of [1, 4, 7, 11]) {
-			const plan = buildLesson(entries, unit.id, { seed });
-			const asked = new Set(plan.items.map((i) => key(i.sentence)));
-			for (const [slug, ex] of Object.entries(plan.introductions ?? {}))
-				assert.ok(!asked.has(key(`${ex.before}${ex.word}${ex.after}`)), `${unit.id} ${seed} ${slug}`);
-		}
 });

@@ -1,30 +1,3 @@
-/**
- * Form-reading tasks for the aspect chapters (2026-11-04). Two
- * kinds of rep, both built from data the learner can already see, so they
- * reach them in the shipped state (the aspect pairs have no two-sided deck
- * yet, so the drills do not):
- *
- * - grid: one aspect pair's grid (past, present, future by imperfective and
- *   perfective) with its cells labeled and empty. The question names a form,
- *   and the learner places it: picks the label of the cell it belongs in. The
- *   cells fill, with their notes, once the rep is answered. The perfective
- *   future cell has no form: budem + a perfective is never offered. Each formed
- *   cell of each pair is one task: five per pair, sixty in all.
- * - cue: an approved row's own sentence, with the word or phrase that decided
- *   its form (the row's span) among same-length windows of the same sentence.
- *   A window is dropped when it overlaps the span, repeats it, contains the
- *   form, touches the form, crosses a comma, holds a cue word of the verifier's
- *   list (habit, duration, phase verb, perfective, present moment: cueMarks),
- *   or is made only of function words (STOPWORDS). A row with fewer than three
- *   windows left gives no cue rep.
- *
- * Neither is a drill for the first-try measure or the mix-up record (the
- * player and the server read `task`). The grid's forms come from the paradigms,
- * so a pair with an unverified list (unless the family accepts it) gets no grid.
- *
- * Pure and browser-safe: the family file is bundled, no fs.
- */
-
 import {
 	ASPECT_FAMILY_ID,
 	MIXUP_FAMILIES,
@@ -51,7 +24,6 @@ const CELL_COLS = ["past", "present", "future"];
 const PERFECTIVE_PRESENT_NOTE = "present form = future meaning";
 const PERFECTIVE_FUTURE_NOTE = "perfective future: no such form";
 
-/** Function words and clitics a cue window is never made of alone (lowercase). */
 export const STOPWORDS: ReadonlySet<string> = new Set([
 	"a",
 	"i",
@@ -124,22 +96,17 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
 
 const aspectFamily = (): MixupFamily | undefined => MIXUP_FAMILIES.find((f) => f.id === ASPECT_FAMILY_ID);
 
-/** The masculine singular past (bral, čítal): the only past form the grid reads. */
 const isPastMasc = (form: string) => /l$/iu.test(form.trim());
 
-/** A paradigm the verifier has checked: flagged in the lexicon, or accepted by the family. */
 const verified = (e: LexiconEntry, accepted: ReadonlySet<string>) =>
 	(e as { formsVerified?: boolean }).formsVerified === true || accepted.has(e.slug);
 
-/** The family's pair as [imperfective, perfective] entries, or null when either is missing. */
 function aspectTwins(entries: readonly LexiconEntry[], pair: [string, string]): [LexiconEntry, LexiconEntry] | null {
 	const imp = entries.find((e) => e.slug === pair[0]);
 	const perf = entries.find((e) => e.slug === pair[1]);
 	return imp && perf ? [imp, perf] : null;
 }
 
-/** The six cells of the grid for one aspect pair, row by row, or null when a
- *  paradigm is missing or not verified. */
 export function gridCells(
 	imp: LexiconEntry,
 	perf: LexiconEntry,
@@ -163,13 +130,10 @@ export function gridCells(
 
 const cellLabel = (row: number, col: number) => `${CELL_ROWS[row]} · ${CELL_COLS[col]}`;
 
-/** The explanation a family's pair shows after a miss (aspect only). */
 function explainFor(family: MixupFamily): { cue?: string; explain?: LessonExplain } {
 	return { ...(family.cue ? { cue: family.cue } : {}), ...(family.explain ? { explain: family.explain } : {}) };
 }
 
-/** The pair block a task rep carries: the family's rule, bridge, cue and explanation.
- *  The id is the Dvojičky pair's (curriculum/slovak/pairs.json) when the chapter has it. */
 const pairOf = (family: MixupFamily, imp: string, perf: string, ids: ReadonlyMap<string, string>) => ({
 	id: ids.get(mixupKey(imp, perf)) ?? mixupKey(imp, perf),
 	rule: family.rule,
@@ -177,8 +141,6 @@ const pairOf = (family: MixupFamily, imp: string, perf: string, ids: ReadonlyMap
 	...explainFor(family),
 });
 
-/** The grid tasks of one aspect pair: one per formed cell. The question names
- *  the cell's form and the options are three cell labels, the answer among them. */
 function gridTasks(
 	entries: readonly LexiconEntry[],
 	family: MixupFamily,
@@ -229,14 +191,11 @@ function gridTasks(
 	});
 }
 
-/** Word tokens of a sentence, with where each starts and ends. */
 const WORD = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
 function wordsOf(text: string): Array<{ start: number; end: number }> {
 	return [...text.matchAll(WORD)].map((m) => ({ start: m.index!, end: m.index! + m[0].length }));
 }
 
-/* The cue words a window may not hold (N9; the verifier's list, lowercase). A
- * window that holds one is dropped, unless it is the row's span. */
 const HABIT_WORDS: ReadonlySet<string> = new Set([
 	"každý",
 	"každá",
@@ -251,7 +210,6 @@ const HABIT_WORDS: ReadonlySet<string> = new Set([
 	"bežne",
 	"občas",
 ]);
-/** "každom" counts only with a time noun next. */
 const EACH_IN_TIME = "každom";
 const TIME_NOUNS: ReadonlySet<string> = new Set([
 	"deň",
@@ -286,7 +244,6 @@ const TIME_NOUNS: ReadonlySet<string> = new Set([
 	"polhodinu",
 ]);
 const DURATION_WORDS: ReadonlySet<string> = new Set(["dlho"]);
-/** "celý", "celú", "celé" count with a time noun next (celý deň, celé ráno, celú noc). */
 const WHOLE_WORDS: ReadonlySet<string> = new Set(["celý", "celú", "celé"]);
 const NUMBER_WORDS: ReadonlySet<string> = new Set([
 	"jeden",
@@ -316,10 +273,8 @@ const NUMBER_WORDS: ReadonlySet<string> = new Set([
 	"deväťdesiat",
 	"sto",
 ]);
-/** A number before one of these is a duration. */
 const HOUR_MINUTE_WORDS: ReadonlySet<string> = new Set(["hodiny", "hodín", "minút", "minúty", "hodinu", "dni", "dní"]);
 const PHASE_WORDS: ReadonlySet<string> = new Set(["budem", "budeš", "bude", "budeme", "budete", "budú"]);
-/** Every form of začať, prestať and skončiť, by its stem. */
 const PHASE_STEMS = [
 	"začn",
 	"začal",
@@ -333,11 +288,8 @@ const PHASE_STEMS = [
 	"skonč",
 	"konč",
 ];
-/** The perfective cue words that are whole words. */
 const PERFECTIVE_WORDS: ReadonlySet<string> = new Set(["nakoniec", "konečne"]);
-/** podaril-, podarí and stihol, stihne, stihnú, stihnúť by stem. "podari" alone misses the accented podarí, so both are listed. */
 const PERFECTIVE_STEMS = ["podari", "podarí", "stih"];
-/** "za" counts with a time noun within the next two words. */
 const FOR_WORD = "za";
 const PRESENT_WORDS: ReadonlySet<string> = new Set(["práve"]);
 
@@ -353,7 +305,6 @@ const GROUP_REASON: Record<CueGroup, WindowDrop["reason"]> = {
 
 const isNumberWord = (w: string) => /^\p{N}+$/u.test(w) || NUMBER_WORDS.has(w);
 
-/** The cue-word tokens of a sentence, by token index, each with its group. */
 function cueMarks(sentence: string, tokens: ReadonlyArray<{ start: number; end: number }>): Map<number, CueGroup> {
 	const words = tokens.map((t) => sentence.slice(t.start, t.end).toLocaleLowerCase("sk-SK"));
 	const marks = new Map<number, CueGroup>();
@@ -381,7 +332,6 @@ function cueMarks(sentence: string, tokens: ReadonlyArray<{ start: number; end: 
 	return marks;
 }
 
-/** Why a candidate window was not offered as a cue option. */
 type WindowDrop = {
 	text: string;
 	reason:
@@ -399,11 +349,6 @@ type WindowDrop = {
 		| "repeats another window";
 };
 
-/** The cue windows of a sentence: the same number of words as the span, each
- *  kept or dropped with its reason. `form` is the verb form the row names (its
- *  first and last words are read from the sentence; none when absent). `keep`
- *  is the row's keep list: a window that is exactly one of its words skips the
- *  cue-word drop only (the other drops still apply). */
 export function cueWindowReport(
 	sentence: string,
 	span: string,
@@ -450,13 +395,10 @@ export function cueWindowReport(
 	return { kept, dropped };
 }
 
-/** The windows a cue offers (see cueWindowReport). */
 export function cueWindows(sentence: string, span: string, form?: string, keep: readonly string[] = []): string[] {
 	return cueWindowReport(sentence, span, form, keep).kept;
 }
 
-/** The cue groups the span's own words belong to (habit, duration, phase,
- *  perfective, present), so a test can name which kind of cue a row is. */
 export function spanCueGroups(sentence: string, span: string): CueGroup[] {
 	const at = sentence.indexOf(span);
 	if (at < 0 || span.length === 0) return [];
@@ -473,11 +415,6 @@ export function spanCueGroups(sentence: string, span: string): CueGroup[] {
 	return [...groups];
 }
 
-/** The cue rep's question, built from the row: the verb the sentence holds and
- *  its twin, so a cue word on another verb cannot be mistaken for the answer
- *  (N10). A finite row names the parallel form ("kúpil and not kupoval"); an
- *  infinitive row names the two lemmas ("robiť and not urobiť"). Null when the
- *  twin's form cannot be found. */
 export function cueQuestion(entries: readonly LexiconEntry[], family: MixupFamily, row: MixupProbe): string | null {
 	const entry = entries.find((e) => e.slug === row.slug);
 	const pair = family.pairs.find(([x, y]) => x === row.slug || y === row.slug);
@@ -492,8 +429,6 @@ export function cueQuestion(entries: readonly LexiconEntry[], family: MixupFamil
 	return `Which word made it ${row.form} and not ${theirs}?`;
 }
 
-/** One cue rep per approved row of the chapter's aspect twins that has a span
- *  with at least three windows to offer. */
 function cueTasks(
 	entries: readonly LexiconEntry[],
 	family: MixupFamily,
@@ -534,9 +469,6 @@ function cueTasks(
 	return out;
 }
 
-/** The form-reading tasks of a chapter's aspect pairs: every grid and cue task
- *  in a shuffled order, the tasks not seen in the last lessons first (`recent`
- *  holds the rep ids). Empty when the chapter has no aspect pair. */
 export function aspectTasks(
 	entries: readonly LexiconEntry[],
 	pairs: readonly PairDef[],
@@ -565,7 +497,6 @@ export function aspectTasks(
 	return [...pool.filter((t) => !recent?.has(t.id)), ...pool.filter((t) => recent?.has(t.id))];
 }
 
-/** The cue and explanation an aspect pair's Dvojičky reps carry; none for other pairs. */
 export function aspectPairInfo(
 	entries: readonly LexiconEntry[],
 ): (pair: PairDef) => { cue?: string; explain?: LessonExplain } | undefined {
@@ -578,8 +509,6 @@ export function aspectPairInfo(
 	};
 }
 
-/** A Dvojičky lesson for a chapter, with its aspect pairs' tasks and explanations.
- *  A chapter with no aspect pair is the plain Dvojičky lesson. */
 export function pairsLessonFor(
 	entries: readonly LexiconEntry[],
 	unit: UnitId,

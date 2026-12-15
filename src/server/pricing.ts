@@ -1,7 +1,3 @@
-/** Read-time API-dollar estimates. Pi owns both rates and arithmetic.
- * Catalog resolution is key-independent; no provider dispatch/auth is needed.
- * Never mutate saved native messages: calculateCost mutates its usage.cost.
- */
 import { calculateCost, type Usage } from "@earendil-works/pi-ai";
 import { piModels } from "../agent/models.ts";
 import type { CallUsage, ChatRecord, JobRecord, TurnUsage } from "../core/contracts.ts";
@@ -31,8 +27,6 @@ export function callCost(call: Partial<CallUsage>, modelId: string): number | nu
 		cacheWrite1h > cacheWrite
 	)
 		return null;
-	// Old records discarded this split. Only price them if it cannot affect
-	// the result; do not invent short-retention precision from a missing field.
 	if (
 		cacheWrite > 0 &&
 		call.cacheWrite1hTokens === undefined &&

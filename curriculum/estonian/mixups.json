@@ -1,0 +1,52 @@
+{
+	"language": "estonian",
+	"version": 1,
+	"families": [
+		{
+			"id": "kuhu-vs-kus",
+			"title": "Where to vs where",
+			"rule": "After a verb of motion the word says where to: Kuhu sa lähed? Lähen sinna. With olema and other verbs of staying it says where: Kus sa oled? Olen seal.",
+			"bridge": "Russian and Slovak split them the same way: куда / где, туда / там; kam / kde, sem / tu.",
+			"pairs": [
+				["kuhu", "kus"],
+				["siia", "siin"],
+				["sinna", "seal"]
+			]
+		},
+		{
+			"id": "juba-vs-veel",
+			"title": "juba vs veel",
+			"rule": "juba is already (Ta on juba kodus). veel is still, and with ei it is not yet (Ta ei ole veel tulnud).",
+			"bridge": "Russian: juba is уже, veel is ещё (veel mitte ≈ ещё не); Slovak: už / ešte.",
+			"pairs": [["juba", "veel"]]
+		},
+		{
+			"id": "teadma-vs-tundma",
+			"title": "teadma vs tundma",
+			"rule": "teadma is to know a fact (Ma tean, kus ta elab); tundma is to know a person or a place, to be acquainted (Ma tunnen teda), and also to feel.",
+			"bridge": "Slovak splits it the same way: vedieť / poznať; Russian знать covers both.",
+			"pairs": [["teadma", "tundma"]]
+		},
+		{
+			"id": "oskama-vs-voima",
+			"title": "oskama vs võima",
+			"rule": "oskama is to know how, a skill you learned (Ma oskan ujuda); võima is can as a possibility or a permission (Kas ma võin sisse tulla?).",
+			"bridge": "Russian: уметь / мочь; Slovak: vedieť / môcť.",
+			"pairs": [["oskama", "voima"]]
+		},
+		{
+			"id": "kusima-vs-paluma",
+			"title": "küsima vs paluma",
+			"rule": "küsima is to ask a question (Ta küsis, kus jaam on); paluma is to ask for something or ask someone to do it (Ma palun arvet).",
+			"bridge": "Russian: спрашивать / просить; Slovak: pýtať sa / prosiť.",
+			"pairs": [["kusima", "paluma"]]
+		},
+		{
+			"id": "oppima-vs-opetama",
+			"title": "õppima vs õpetama",
+			"rule": "õppima is to learn or study (Ma õpin eesti keelt); õpetama is to teach someone (Ta õpetab lapsi).",
+			"bridge": "Russian: учиться / учить; Slovak: učiť sa / učiť.",
+			"pairs": [["oppima", "opetama"]]
+		}
+	]
+}

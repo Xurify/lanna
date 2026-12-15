@@ -331,7 +331,7 @@ function FilterSwitch({ value, onChange }: { value: Filter; onChange: (next: Fil
 		{ id: "unknown", label: "To learn" },
 	];
 	return (
-		<div role="group" aria-label="Show" className="flex rounded-lg bg-well p-0.5">
+		<div role="group" aria-label="Show" className="flex rounded-md bg-well p-0.5">
 			{options.map((option) => (
 				<button
 					key={option.id}
@@ -339,7 +339,7 @@ function FilterSwitch({ value, onChange }: { value: Filter; onChange: (next: Fil
 					aria-pressed={value === option.id}
 					onClick={() => onChange(option.id)}
 					className={cn(
-						"h-8 rounded-md px-3 font-ui text-sm transition-colors",
+						"h-8 rounded-sm px-3 font-ui text-sm transition-colors",
 						value === option.id
 							? "bg-card font-semibold text-foreground shadow-[0_0_0_1px_var(--q-line-2)]"
 							: "text-muted-foreground hover:text-foreground",

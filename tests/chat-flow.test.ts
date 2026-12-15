@@ -42,11 +42,15 @@ const steerRoute = await import("../app/api/chats/[id]/steer/route.ts");
 const streamRoute = await import("../app/api/chats/[id]/stream/route.ts");
 const recordRoute = await import("../app/api/chats/[id]/route.ts");
 import { PATHS } from "../config.ts";
+import { patchEnv } from "./helpers/globals.ts";
 
 // The key-presence turn gate (provider-key interlude, 2026-09-25): scripted
 // turns pin openrouter per chat — the gate reads env-first truth, so the
 // key must be present in the test process like any real setup.
-process.env.OPENROUTER_API_KEY ??= "test-key-presence-gate";
+const restoreEnv = process.env.OPENROUTER_API_KEY
+	? () => {}
+	: patchEnv({ OPENROUTER_API_KEY: "test-key-presence-gate" });
+after(() => restoreEnv());
 
 const POSE_INPUT = {
 	answer: "Mercury",

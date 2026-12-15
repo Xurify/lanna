@@ -1,18 +1,10 @@
 "use client";
 
-/**
- * A tappable word (2026-10-28) — shared by the Read and
- * Watch tasks. The popover under (or above) the word shows the dictionary
- * form, the form "here", the gloss, the part of speech and whether the word
- * is new to the learner. A fresh word carries a dotted underline so the eye
- * knows where the new ground is; a word looked up keeps a faint mark.
- */
-
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookmarkCheckIcon, CheckIcon, ExternalLinkIcon, PlusIcon, StarIcon, Volume2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { speak, useActiveLanguage } from "@/components/speech";
-import { useWordTranslationMode } from "@/components/settings/device-prefs";
+import { useWordTranslationMode } from "@/components/settings/word-translation-mode";
 import { translationEngineLabel, type StoryToken, type TranslationEngine } from "@/src/core";
 import { wordLinks } from "@/components/words/word-links";
 
@@ -37,9 +29,6 @@ interface LookupFallback {
 	known?: boolean;
 }
 
-/** One tappable word. A fresh word (not met before) carries a dotted
- *  underline so the eye knows where the new ground is; a word looked up
- *  keeps a faint mark. The popover opens above or under the word depending on viewport space. */
 export function Word({
 	token,
 	looked,
@@ -63,26 +52,39 @@ export function Word({
 	const [addingToBank, setAddingToBank] = useState(false);
 	const [lookupData, setLookupData] = useState<LookupFallback | null>(null);
 	const [loadingLookup, setLoadingLookup] = useState(false);
+	const [actionError, setActionError] = useState<string | null>(null);
 	const [translationMode] = useWordTranslationMode();
 	const activeLang = useActiveLanguage();
 
 	useEffect(() => {
 		if (!open) return;
-		const s = token.text || token.slug || token.lemma;
-		if (s) {
-			setLoadingLookup(true);
-			const wantGt = translationMode !== "dictionary";
-			void fetch(`/api/words?lookup=${encodeURIComponent(s)}${wantGt ? "&gt=1" : ""}`)
-				.then((r) => r.json())
-				.then((d: LookupFallback) => {
-					setLookupData(d);
-					if (typeof d?.favorite === "boolean") setIsFav(d.favorite);
-					if (typeof d?.inDeck === "boolean") setInDeck(d.inDeck);
-					if (typeof d?.known === "boolean") setKnown(d.known);
-				})
-				.catch(() => {})
-				.finally(() => setLoadingLookup(false));
-		}
+		setActionError(null);
+		const queryWord = token.text || token.slug || token.lemma;
+		if (!queryWord) return;
+		let cancelled = false;
+		setLoadingLookup(true);
+		const wantGt = translationMode !== "dictionary";
+		void fetch(`/api/words?lookup=${encodeURIComponent(queryWord)}${wantGt ? "&gt=1" : ""}`)
+			.then(async (response) => {
+				if (!response.ok) throw new Error("Could not look up this word.");
+				return (await response.json()) as LookupFallback;
+			})
+			.then((data) => {
+				if (cancelled) return;
+				setLookupData(data);
+				if (typeof data?.favorite === "boolean") setIsFav(data.favorite);
+				if (typeof data?.inDeck === "boolean") setInDeck(data.inDeck);
+				if (typeof data?.known === "boolean") setKnown(data.known);
+			})
+			.catch(() => {
+				if (!cancelled) setActionError("Could not look up this word right now.");
+			})
+			.finally(() => {
+				if (!cancelled) setLoadingLookup(false);
+			});
+		return () => {
+			cancelled = true;
+		};
 	}, [open, token, translationMode]);
 
 	const langCode = lookupData?.langCode ?? activeLang?.code ?? "sk";
@@ -112,38 +114,56 @@ export function Word({
 
 	const toggleFav = async () => {
 		if (!resolvedSlug) return;
-		setIsFav((prev) => !prev);
-		await fetch("/api/words/favorite", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ slug: resolvedSlug }),
-		}).catch(() => {});
+		const previousFav = isFav;
+		setActionError(null);
+		setIsFav(!previousFav);
+		try {
+			const response = await fetch("/api/words/favorite", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ slug: resolvedSlug }),
+			});
+			if (!response.ok) {
+				setIsFav(previousFav);
+				setActionError("Could not update favorites. Try again.");
+			}
+		} catch {
+			setIsFav(previousFav);
+			setActionError("Could not update favorites. Try again.");
+		}
 	};
 
-	/** "I know this" (E71): the word counts as known from now on, everywhere the app measures what you know. Press again to undo. */
 	const toggleKnown = async () => {
 		if (!resolvedSlug) return;
 		const next = !known;
+		setActionError(null);
 		setKnown(next);
 		try {
-			const res = await fetch("/api/words/known", {
+			const response = await fetch("/api/words/known", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ slug: resolvedSlug, known: next }),
 			});
-			if (!res.ok) setKnown(!next);
+			if (!response.ok) {
+				setKnown(!next);
+				setActionError("Could not update word status. Try again.");
+			}
 		} catch {
 			setKnown(!next);
+			setActionError("Could not update word status. Try again.");
 		}
 	};
 
 	const handleAddToBank = async () => {
 		if (!resolvedSlug || addingToBank) return;
+		const previousInDeck = inDeck;
+		const previousFav = isFav;
+		setActionError(null);
 		setAddingToBank(true);
 		setInDeck(true);
 		setIsFav(true);
 		try {
-			await fetch("/api/words", {
+			const response = await fetch("/api/words", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
@@ -153,8 +173,15 @@ export function Word({
 					favorite: true,
 				}),
 			});
+			if (!response.ok) {
+				setInDeck(previousInDeck);
+				setIsFav(previousFav);
+				setActionError("Could not add to Review. Try again.");
+			}
 		} catch {
-			// ignore
+			setInDeck(previousInDeck);
+			setIsFav(previousFav);
+			setActionError("Could not add to Review. Try again.");
 		} finally {
 			setAddingToBank(false);
 		}
@@ -186,17 +213,13 @@ export function Word({
 		};
 	}, [open]);
 
-	// The card is wider than a phone's margins allow for a word near the middle
-	// of the line, so it is nudged inside the screen edges with a CSS translate
-	// (the open animation and the anchor word are untouched).
 	useLayoutEffect(() => {
 		const pop = popRef.current;
 		if (!open || !pop) return;
 		pop.style.translate = "";
 		const anchor = ref.current?.getBoundingClientRect();
 		if (!anchor) return;
-		// The open animation scales the card, so its size comes from the layout box
-		// and its edge from the anchor word: the card hangs off the word's left or right.
+		// offsetWidth ignores CSS transforms, while getBoundingClientRect includes the open-animation scale.
 		const width = pop.offsetWidth;
 		const r = {
 			left: side === "left" ? anchor.left : anchor.right - width,
@@ -248,7 +271,7 @@ export function Word({
 					role="dialog"
 					aria-label={`About ${token.text}`}
 					className={cn(
-						"lanna-menu-in absolute z-30 block w-max min-w-[15rem] max-w-[22rem] rounded-lg border bg-card p-4 text-left font-prose text-base shadow-raise-hi",
+						"lanna-menu-in absolute z-30 block w-max min-w-[15rem] max-w-[22rem] rounded-xl border bg-card p-4 text-left font-prose text-base shadow-raise-hi",
 						placeAbove ? "bottom-full mb-2" : "top-full mt-2",
 						side === "left" ? "left-0" : "right-0",
 						placeAbove
@@ -265,7 +288,6 @@ export function Word({
 						<span className="font-ui text-xl leading-7 font-[600] text-foreground" lang={langCode}>
 							{token.text}
 						</span>
-						{/* -mr: the icons' own padding would push their glyphs in from the card's right edge. */}
 						<span className="-mr-1.5 flex shrink-0 items-center gap-0.5">
 							<button
 								type="button"
@@ -289,7 +311,7 @@ export function Word({
 								aria-label="Play the word"
 								className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
 							>
-								<Volume2Icon className="size-4" />
+								<Volume2Icon className="size-4" strokeWidth={1.6} />
 							</button>
 						</span>
 					</span>
@@ -341,7 +363,6 @@ export function Word({
 								</span>
 							</>
 						)}
-						{/* The language's own reference can already be Wiktionary (Estonian); one link is enough. */}
 						{!/wiktionary/i.test(referenceLabel ?? "") && (
 							<>
 								<a
@@ -388,6 +409,11 @@ export function Word({
 							Forvo <ExternalLinkIcon className="size-3" />
 						</a>
 					</span>
+					{actionError && (
+						<span role="alert" className="mt-2.5 block font-ui text-xs text-miss">
+							{actionError}
+						</span>
+					)}
 					<span className="mt-3 flex gap-1.5 border-t border-border pt-3">
 						<button
 							type="button"
@@ -397,7 +423,7 @@ export function Word({
 							title={known ? "Counted as known. Press to undo." : "Count this word as known from now on"}
 							data-testid="word-popover-known"
 							className={cn(
-								"lanna-press flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-3 font-ui text-[13px] font-[550] transition-colors",
+								"lanna-press flex h-8 flex-1 items-center justify-center gap-1.5 rounded-sm px-3 font-ui text-[13px] font-[550] transition-colors",
 								known ? "bg-teal-wash text-teal-2" : "bg-well text-foreground hover:bg-well-2",
 							)}
 						>
@@ -411,7 +437,7 @@ export function Word({
 							disabled={inDeck && isFav}
 							data-testid="word-popover-add-bank"
 							className={cn(
-								"lanna-press flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-3 font-ui text-[13px] font-[550] transition-colors",
+								"lanna-press flex h-8 flex-1 items-center justify-center gap-1.5 rounded-sm px-3 font-ui text-[13px] font-[550] transition-colors",
 								inDeck && isFav ? "bg-teal-wash text-teal-2" : "bg-well text-foreground hover:bg-well-2",
 							)}
 						>
@@ -434,7 +460,7 @@ export function Word({
 	);
 }
 
-export function Tag({ children, className }: { children: React.ReactNode; className?: string }) {
+function Tag({ children, className }: { children: React.ReactNode; className?: string }) {
 	return (
 		<span className={cn("rounded-md bg-well-2 px-1.5 py-0.5 font-ui text-xs font-[550] text-ink-2", className)}>
 			{children}
@@ -452,7 +478,10 @@ export function splitFormNote(formNote: string | undefined, lemma: string): { be
 	const marker = ` of ${lemma}`;
 	const at = formNote?.indexOf(marker) ?? -1;
 	if (formNote && at >= 0) {
-		return { before: formNote.slice(0, at + 4), after: formNote.slice(at + marker.length) };
+		return {
+			before: formNote.slice(0, at + 4),
+			after: formNote.slice(at + marker.length),
+		};
 	}
 	return { before: "from ", after: formNote ? ` · ${formNote}` : "" };
 }

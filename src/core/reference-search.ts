@@ -1,4 +1,4 @@
-export type ReferencePassage = { chapter: string; heading: string; text: string; score: number };
+type ReferencePassage = { chapter: string; heading: string; text: string; score: number };
 
 const IGNORED = new Set(
 	"the and for with when what why how does that this than not are was use used using slovak word words form forms rule rules say mean means between which take takes into from like about after before there their they them have has can to of in is it on at an or be as by if we he me my different difference change changes changed always never same both another thing things person people really actually explain instead question sentence example way ways one two".split(

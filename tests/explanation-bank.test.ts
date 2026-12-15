@@ -122,10 +122,12 @@ describe("the explanation bank", () => {
 		assert.ok(fullNote.startsWith(BANK_INTRO));
 	});
 
-	it("does not hijack unrelated questions on generic single words", () => {
-		assert.deepEqual(ids("why is it nezabudni si kľúče but nezatváraj okno?"), []);
-		assert.deepEqual(ids("why do I write ticho (quiet) with an i after the t but ten (that) with an e?"), []);
-		assert.deepEqual(ids("why is it čítal som dve hodiny but prečítal som to za dve hodiny?"), []);
+	it("matches the topic, not a generic single word", () => {
+		assert.deepEqual(ids("why is it nezabudni si kľúče but nezatváraj okno?"), ["imperative"]);
+		assert.deepEqual(ids("why do I write ticho (quiet) with an i after the t but ten (that) with an e?"), [
+			"i-y-spelling",
+		]);
+		assert.deepEqual(ids("why is it čítal som dve hodiny but prečítal som to za dve hodiny?"), ["aspect"]);
 		assert.deepEqual(ids("why do i write nie som with a space but nebol and nebude without one?"), ["negation"]);
 		assert.deepEqual(ids("why do people say v Rakúsku and na Slovensku? which ending goes with the country?"), [
 			"v-na-places",
@@ -145,7 +147,7 @@ describe("explanationContextFor", () => {
 	});
 
 	it("falls back to reference passages when no bank entry matches, excluding wiki authoring docs", () => {
-		const note = explanationContextFor("Why do I say verím ti but verím v Boha?") ?? "";
+		const note = explanationContextFor("Why do I say ďakujem za pomoc but ďakujem ti?") ?? "";
 		assert.ok(note.includes("[Reference passages for this question]"));
 		assert.ok(!note.includes("slovak-wiki-authoring"));
 		assert.equal(explanationContextFor("Ahoj, ako sa máš?"), null);

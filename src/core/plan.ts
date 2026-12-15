@@ -1,22 +1,11 @@
-/**
- * The Plan page's what-if (2026-10-28): drag the minutes a day
- * or the days a week and every date moves. The sums are the app's usual
- * ones (guided hours at planned hours a week; src/core/milestones.ts for the
- * milestones), run again on the client with the slider's values in place of
- * the saved plan, so nothing waits on the server.
- */
-
 import { CEFR_ORDER, GUIDED_HOURS, type Cefr } from "./curriculum.ts";
 import { weeklyHours } from "./onboarding.ts";
 import type { LearnerFacts } from "./milestones.ts";
 
 interface LevelDate {
 	level: Cefr;
-	/** Guided hours from zero to the top of this level. */
 	hours: number;
-	/** Days from now to reach it at the pace; 0 when already there; null at 0 hours a week. */
 	days: number | null;
-	/** ISO date, or null with `days`. */
 	date: string | null;
 }
 
@@ -24,7 +13,6 @@ function addDaysIso(from: Date, days: number): string {
 	return new Date(from.getTime() + Math.round(days) * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** When each level, up to the goal, lands at `minutesPerDay` × `daysPerWeek`. */
 export function levelDates(opts: {
 	goal: Cefr;
 	hoursDone: number;
@@ -41,12 +29,10 @@ export function levelDates(opts: {
 	});
 }
 
-/** The learner's facts with the slider's pace in place of the saved plan. */
 export function withPlan(facts: LearnerFacts, minutesPerDay: number, daysPerWeek: number): LearnerFacts {
 	return { ...facts, minutesPerDay, daysPerWeek };
 }
 
-/** "3 months sooner", "2 weeks later", or null when the dates are within a week. */
 export function shiftLine(fromDays: number | null, toDays: number | null): string | null {
 	if (fromDays === null || toDays === null) return null;
 	const diff = toDays - fromDays;

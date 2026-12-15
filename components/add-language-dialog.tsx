@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Add a language: pick one from the catalog, and the app builds it in the
- * background (src/server/language-add.ts). The dialog closes as soon as the
- * work starts; the sidebar's Background section shows its progress and a
- * notice offers the switch when it is ready.
- */
-
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -17,6 +10,7 @@ import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { addLanguage } from "@/components/switch-language";
 import { thinkingLabel } from "@/components/thinking-default";
 import { useHiddenLanguages } from "@/components/hidden-languages";
+import { belongsToLayoutAccent } from "@/src/core";
 
 interface CatalogRow {
 	id: string;
@@ -25,7 +19,6 @@ interface CatalogRow {
 	tag: string;
 	ready: boolean;
 	adding: boolean;
-	/** A removed built-in language: adding puts it back at once. */
 	restoreOnly?: boolean;
 	writtenCourse?: boolean;
 }
@@ -42,7 +35,6 @@ interface Estimate {
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
-/** What a course will cost on one model, before anything is spent. */
 function priceLine(e: Estimate): string {
 	if (e.slot === "dictionary") return "Free";
 	if (e.subscription) return "Included in your subscription";
@@ -92,11 +84,10 @@ export function AddLanguageDialog({
 	}, []);
 
 	useEffect(() => {
-		// Capture phase: opened from Settings, one Escape must close this dialog and leave Settings open.
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopImmediatePropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
 			onClose();
 		};
 		document.addEventListener("keydown", onKey, true);
@@ -132,16 +123,13 @@ export function AddLanguageDialog({
 		) : null;
 
 	return createPortal(
-		<div
-			className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
-			{...dismiss}
-		>
+		<div className="lanna-fade fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" {...dismiss}>
 			<div
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="add-lang-title"
 				data-testid="add-language-dialog"
-				className="flex max-h-[min(44rem,calc(100dvh-2rem))] w-full max-w-md flex-col overflow-hidden rounded-xl bg-card shadow-raise-hi animate-in zoom-in-95 duration-150"
+				className="lanna-dialog-in flex max-h-[min(44rem,calc(100dvh-2rem))] w-full max-w-md flex-col overflow-hidden rounded-xl bg-card shadow-raise-hi"
 			>
 				<div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-5 pb-3">
 					<div>
@@ -164,7 +152,6 @@ export function AddLanguageDialog({
 					</button>
 				</div>
 
-				{/* One scroll for the whole middle: the title and the buttons stay in view, and no list scrolls inside another. */}
 				<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-1">
 					<div
 						role="listbox"

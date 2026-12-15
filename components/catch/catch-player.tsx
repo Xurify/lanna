@@ -1,12 +1,7 @@
 "use client";
 
-/**
- * Catch the mistake (app/catch): two or three sentences with one wrong word. The learner taps the wrong
- * word, types the word that belongs there, and then sees the whole item. The card keeps its height while
- * an item loads, so nothing below it moves.
- */
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { readOrigin } from "@/components/origin";
@@ -14,11 +9,11 @@ import { SidebarToggle } from "@/components/sidebar";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { useActiveLanguage } from "@/components/speech";
 import { TodayLink } from "@/components/today-link";
-import type { CatchNext, CatchResult, CatchToken } from "@/src/core";
+import { belongsToLayoutAccent, type CatchNext, type CatchResult, type CatchToken } from "@/src/core";
 
 type Tap = { sentence: number; token: number };
 
-const BUTTON = "min-h-11 rounded-lg px-4 font-ui text-sm font-[600] transition-colors disabled:opacity-50";
+const BUTTON = "min-h-11 rounded-md px-4 font-ui text-sm font-[600] transition-colors disabled:opacity-50";
 
 export function CatchPlayer() {
 	const router = useRouter();
@@ -30,10 +25,14 @@ export function CatchPlayer() {
 	const [typed, setTyped] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [started, setStarted] = useState(false);
+	const inputRef = useRef<HTMLInputElement>(null);
+
+	useEffect(() => {
+		if (tap && !result) inputRef.current?.focus();
+	}, [tap, result]);
 
 	const load = useCallback(async () => {
-		setStarted(true);
+		setNext(null);
 		setBusy(true);
 		setError(null);
 		setResult(null);
@@ -62,19 +61,25 @@ export function CatchPlayer() {
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				if (event.target instanceof HTMLInputElement && tap) {
-					event.preventDefault();
-					setTap(null);
-					return;
-				}
+			if (belongsToLayoutAccent(event) || event.defaultPrevented || event.key !== "Escape") return;
+			if (tap && !result) {
 				event.preventDefault();
-				router.push(readOrigin());
+				setTap(null);
+				return;
 			}
+			event.preventDefault();
+			router.push(readOrigin());
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [router, tap]);
+	}, [router, tap, result]);
+
+	const selectToken = (nextTap: Tap) => {
+		if (tap?.sentence !== nextTap.sentence || tap.token !== nextTap.token) {
+			setTyped("");
+		}
+		setTap(nextTap);
+	};
 
 	async function check() {
 		if (!next?.view || !tap) return;
@@ -84,7 +89,12 @@ export function CatchPlayer() {
 			const res = await fetch("/api/catch", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ id: next.view.id, sentence: tap.sentence, token: tap.token, typed }),
+				body: JSON.stringify({
+					id: next.view.id,
+					sentence: tap.sentence,
+					token: tap.token,
+					typed,
+				}),
 			});
 			const body = (await res.json()) as CatchResult & { message?: string };
 			if (!res.ok) setError(body.message ?? "Your answer wasn't saved.");
@@ -113,28 +123,11 @@ export function CatchPlayer() {
 					className="mt-6 flex min-h-[16rem] flex-col rounded-xl bg-card p-5 shadow-[0_0_0_1px_var(--q-line-2)]"
 					aria-live="polite"
 				>
-					{!started && (
-						<button
-							type="button"
-							onClick={() => void load()}
-							className={`${BUTTON} bg-primary text-primary-foreground self-start`}
-						>
-							Show a text
-						</button>
-					)}
-					{started && !next && <p className="font-ui text-sm text-muted-foreground">Getting a text…</p>}
-
+					{!next && <p className="font-ui text-sm text-muted-foreground">Getting a text…</p>}
 					{next && !next.view && (
 						<div className="flex flex-col gap-3">
 							<p className="font-ui text-sm text-foreground">{error ?? next.reason}</p>
-							<button
-								type="button"
-								onClick={() => void load()}
-								disabled={busy}
-								className={`${BUTTON} bg-card text-foreground shadow-[0_0_0_1px_var(--q-line-2)] self-start`}
-							>
-								Try again
-							</button>
+							<CatchNextAction retryable={!!error || !!next.retryable} onRetry={load} />
 						</div>
 					)}
 
@@ -147,7 +140,7 @@ export function CatchPlayer() {
 										tokens={tokens}
 										sentence={sentenceIndex}
 										tap={tap}
-										onTap={setTap}
+										onTap={selectToken}
 										disabled={busy}
 										lang={langCode}
 									/>
@@ -163,6 +156,7 @@ export function CatchPlayer() {
 								>
 									<div className="flex flex-col gap-3 sm:flex-row">
 										<input
+											ref={inputRef}
 											value={typed}
 											onChange={(event) => setTyped(event.target.value)}
 											aria-label="The word that belongs there"
@@ -172,7 +166,7 @@ export function CatchPlayer() {
 											spellCheck={false}
 											disabled={busy}
 											lang={langCode}
-											className="q-field min-h-11 min-w-0 flex-1 rounded-lg px-4 py-2.5 font-ui text-base"
+											className="q-field min-h-11 min-w-0 flex-1 rounded-md px-4 py-2.5 font-ui text-base"
 										/>
 										<button
 											type="submit"
@@ -187,7 +181,11 @@ export function CatchPlayer() {
 							) : (
 								<p className="font-ui text-sm text-muted-foreground">Tap the wrong word.</p>
 							)}
-							{error && <p className="font-ui text-sm text-miss">{error}</p>}
+							{error && (
+								<p role="alert" className="font-ui text-sm text-miss">
+									{error}
+								</p>
+							)}
 						</div>
 					)}
 
@@ -228,6 +226,18 @@ export function CatchPlayer() {
 				<SourcesNote feature="mixups" className="mt-6" />
 			</div>
 		</div>
+	);
+}
+
+export function CatchNextAction({ retryable, onRetry }: { retryable: boolean; onRetry: () => void }) {
+	return retryable ? (
+		<button type="button" onClick={onRetry} className="q-btn sec self-start">
+			Try again
+		</button>
+	) : (
+		<Link href="/review" className="q-btn primary self-start">
+			Go to Review
+		</Link>
 	);
 }
 

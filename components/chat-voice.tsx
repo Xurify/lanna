@@ -70,7 +70,7 @@ function ImageChips({ images, className }: { images: readonly AttachedImage[]; c
 								<img
 									src={src}
 									alt=""
-									className="max-h-60 max-w-xs rounded-lg object-contain bg-background/40 max-sm:max-w-full"
+									className="max-h-60 max-w-xs rounded-lg object-contain bg-background/40 outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 max-sm:max-w-full"
 									onError={(e) => {
 										(e.currentTarget as HTMLElement).style.display = "none";
 									}}

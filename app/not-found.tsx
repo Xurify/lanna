@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { QIcon } from "@/components/quiet/icon";
 
-/** The app's own not-found page (instead of the framework's bare 404). */
 export default function NotFound() {
 	return (
 		<div className="flex min-h-dvh items-center justify-center px-6">

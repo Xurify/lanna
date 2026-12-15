@@ -1,6 +1,6 @@
 import type { WireEvent } from "./wire";
 
-export const STREAM_DROPPED = "The connection dropped before the turn completed.";
+const STREAM_DROPPED = "The connection dropped before the turn completed.";
 
 export class ConnectionDrop extends Error {
 	constructor() {

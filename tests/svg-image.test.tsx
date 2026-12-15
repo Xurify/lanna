@@ -1,12 +1,14 @@
 import React from "react";
-(globalThis as Record<string, unknown>).React = React;
-
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { SvgImage, svgImageSource } from "../components/artifacts/svg-image.tsx";
 import { MermaidOverlay } from "../components/session-overlay.tsx";
+import { patchGlobals } from "./helpers/globals.ts";
+
+const restoreGlobals = patchGlobals({ React });
+after(() => restoreGlobals());
 
 // Structure-only checks: linkedom does not load images or implement CSS cascade.
 // No fixture script, link, or external reference is executed by these tests.

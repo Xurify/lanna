@@ -29,7 +29,7 @@ import {
 import { postTurnInput, TURN_RETRY_DEADLINE_MS, TURN_RETRY_POLL_MS, type TurnRetryTiming } from "./session/turn-post";
 import { reduceWireEvent, type WireEvent } from "./session/wire";
 
-export type { SessionState, SessionStatus, SteerQueueItem } from "./session/state";
+export type { SessionState } from "./session/state";
 export { absorbed } from "./session/absorb";
 export { visibleQueuedSteers } from "./session/steer-queue";
 
@@ -109,7 +109,7 @@ export class SessionModel {
 		controller: AbortController | null = this.consumeAbort,
 		allowRecovery = true,
 	): Promise<void> {
-		if (!response.body) throw new Error("The turn stream body is empty.");
+		if (!response.body) throw new Error("The response ended unexpectedly. Try again.");
 		const reader = response.body.getReader();
 		let end: ConsumeEnd = DROPPED;
 		try {

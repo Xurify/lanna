@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
 import { measureIconRows } from "./icon-align-check.mjs";
 
@@ -16,11 +16,13 @@ export function parseVerifyArgs(args) {
 		waitFor: "",
 		click: "",
 		checkIcons: false,
+		checkLayout: false,
+		noShots: false,
 		iconLimit: 0.5,
 		ignoreMissingAudio: true,
 		resetBetweenShots: false,
 		asJson: false,
-		settleMs: 500,
+		settleMs: 100,
 	};
 	const positional = [];
 	for (let index = 0; index < args.length; index += 1) {
@@ -36,6 +38,8 @@ export function parseVerifyArgs(args) {
 		else if (arg === "--wait-for") options.waitFor = args[++index] ?? "";
 		else if (arg === "--click") options.click = args[++index] ?? "";
 		else if (arg === "--check-icons") options.checkIcons = true;
+		else if (arg === "--check-layout") options.checkLayout = true;
+		else if (arg === "--no-shots") options.noShots = true;
 		else if (arg === "--icon-limit") options.iconLimit = Number(args[++index]);
 		else if (arg === "--fail-on-missing-audio") options.ignoreMissingAudio = false;
 		else if (arg === "--reset-between-shots") options.resetBetweenShots = true;
@@ -60,8 +64,14 @@ export function parseShotSpec(spec) {
 	return { name, route: route || "/", selector };
 }
 
-export function isIgnoredMissingAudio(text) {
-	return /\/api\/audio|NotAllowedError|play\(\) failed|MEDIA_ERR_SRC_NOT_SUPPORTED/i.test(text);
+export function isIgnoredMissingAudio(text, url = "") {
+	const combined = `${text} ${url}`;
+	return /\/api\/audio|\/api\/tts|NotAllowedError|play\(\) failed|MEDIA_ERR_SRC_NOT_SUPPORTED/i.test(combined);
+}
+
+export function isIgnoredExternalAsset404(text, url = "") {
+	if (!/status of 404|ERR_NAME_NOT_RESOLVED/i.test(text)) return false;
+	return /^https:\/\/(?:i\.ytimg\.com|yt\d\.ggpht\.com|lh\d\.googleusercontent\.com)\//i.test(url);
 }
 
 function findChrome(override) {
@@ -94,13 +104,123 @@ function restoreSandboxSnapshotIfPresent() {
 	fs.cpSync(snapshotProfiles, liveProfiles, { recursive: true });
 }
 
+export function measurePageLayout(routePath) {
+	const standaloneMobileRoutes = new Set(["/start", "/login", "/pair", "/alarm"]);
+	const issues = [];
+	const doc = document.documentElement;
+	const overflowPx = Math.round(doc.scrollWidth - window.innerWidth);
+	if (overflowPx > 1) {
+		let offender = "";
+		let worstRight = window.innerWidth;
+		for (const element of document.querySelectorAll("body *")) {
+			if (!(element instanceof HTMLElement)) continue;
+			const rect = element.getBoundingClientRect();
+			if (rect.width === 0 || rect.height === 0) continue;
+			if (rect.right > worstRight + 1) {
+				const style = getComputedStyle(element);
+				if (style.position === "fixed" || style.visibility === "hidden" || style.display === "none") continue;
+				worstRight = rect.right;
+				const cls =
+					typeof element.className === "string" ? element.className.trim().split(/\s+/).slice(0, 3).join(".") : "";
+				offender = `${element.tagName.toLowerCase()}${cls ? `.${cls}` : ""}`;
+			}
+		}
+		issues.push({
+			kind: "overflow",
+			message: `horizontal overflow of ${overflowPx}px (scrollWidth=${doc.scrollWidth}, innerWidth=${window.innerWidth})${offender ? ` near ${offender}` : ""}`,
+		});
+	}
+
+	const fields = document.querySelectorAll("input.q-field, textarea.q-field");
+	for (const field of fields) {
+		if (!(field instanceof HTMLElement)) continue;
+		const rect = field.getBoundingClientRect();
+		if (rect.width === 0 || rect.height === 0) continue;
+		const style = getComputedStyle(field);
+		if (style.visibility === "hidden" || style.display === "none") continue;
+		const padLeft = Number.parseFloat(style.paddingLeft) || 0;
+		const padRight = Number.parseFloat(style.paddingRight) || 0;
+		if (padLeft < 6 || padRight < 6) {
+			issues.push({
+				kind: "field-padding",
+				message: `${field.tagName.toLowerCase()}.q-field has cramped horizontal padding (${padLeft}px / ${padRight}px)`,
+			});
+		}
+		const minHeight = window.innerWidth <= 480 ? 40 : 32;
+		if (rect.height < minHeight) {
+			issues.push({
+				kind: "field-height",
+				message: `${field.tagName.toLowerCase()}.q-field height ${Math.round(rect.height)}px is below ${minHeight}px`,
+			});
+		}
+	}
+
+	for (const image of document.querySelectorAll("img")) {
+		const rect = image.getBoundingClientRect();
+		if (rect.width === 0 || rect.height === 0) continue;
+		if (image.complete && image.naturalWidth === 0) {
+			issues.push({ kind: "broken-image", message: `broken image: ${image.getAttribute("src") ?? "(no src)"}` });
+		}
+	}
+
+	const normalizedRoute = routePath.split("?")[0] || "/";
+	if (window.innerWidth <= 480 && !standaloneMobileRoutes.has(normalizedRoute)) {
+		const escapeControls = document.querySelectorAll(
+			'button[aria-label="Open sidebar"], button[aria-label="Close sidebar"], a[href="/"], button[aria-label*="Back" i], a[aria-label*="Back" i]',
+		);
+		let hasVisibleNav = false;
+		for (const control of escapeControls) {
+			const rect = control.getBoundingClientRect();
+			if (rect.width > 0 && rect.height > 0) {
+				hasVisibleNav = true;
+				break;
+			}
+		}
+		if (!hasVisibleNav) {
+			issues.push({
+				kind: "mobile-dead-end",
+				message: `no visible navigation or back control found at ${window.innerWidth}px on ${normalizedRoute}`,
+			});
+		}
+	}
+
+	return issues;
+}
+
+async function waitForPageReady(page, settleMs) {
+	await page.evaluate(async () => {
+		if (document.fonts && "ready" in document.fonts) {
+			await document.fonts.ready;
+		}
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+	});
+	if (settleMs > 0) {
+		await new Promise((resolve) => setTimeout(resolve, settleMs));
+	}
+}
+
+async function applyThemeInPlace(page, themeValue) {
+	await page.evaluate(async (theme) => {
+		const style = document.createElement("style");
+		style.id = "__verify-ui-no-transition";
+		style.textContent = "*, *::before, *::after { transition: none !important; }";
+		document.head.appendChild(style);
+		const root = document.documentElement;
+		root.dataset.theme = theme;
+		root.classList.toggle("dark", theme === "night");
+		void root.offsetHeight;
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		style.remove();
+	}, themeValue);
+}
+
 async function main() {
 	const { baseUrl, outDir, shots, options } = parseVerifyArgs(process.argv.slice(2));
 	if (!baseUrl || !outDir || shots.length === 0) {
 		console.error(
 			"usage: node scripts/verify-ui.mjs <baseUrl> <outDir> <name=/route[@selector]>... " +
 				"[--languages slovak,russian,estonian] [--themes day,night] [--widths 1280,390] " +
-				"[--expand-chapters] [--wait-for selector] [--click selector] [--reduced-motion] [--check-icons] [--json]",
+				"[--expand-chapters] [--wait-for selector] [--click selector] [--reduced-motion] [--check-icons] [--check-layout] [--no-shots] [--json]",
 		);
 		process.exit(1);
 	}
@@ -111,7 +231,7 @@ async function main() {
 		process.exit(1);
 	}
 
-	fs.mkdirSync(outDir, { recursive: true });
+	if (!options.noShots) fs.mkdirSync(outDir, { recursive: true });
 	const parsedShots = shots.map(parseShotSpec);
 	const browser = await puppeteer.launch({ executablePath, headless: true });
 	const page = await browser.newPage();
@@ -119,8 +239,10 @@ async function main() {
 	const written = [];
 	const runtimeErrors = [];
 	const iconMisses = [];
+	const layoutIssues = [];
 	let iconRowsMeasured = 0;
 	let currentContext = "";
+	let pendingIgnored404s = 0;
 
 	page.on("pageerror", (error) => {
 		runtimeErrors.push({ context: currentContext, kind: "pageerror", message: String(error) });
@@ -128,15 +250,35 @@ async function main() {
 	page.on("console", (message) => {
 		if (message.type() !== "error") return;
 		const text = message.text();
-		if (options.ignoreMissingAudio && isIgnoredMissingAudio(text)) return;
-		runtimeErrors.push({ context: currentContext, kind: "console", message: text });
+		const url = message.location()?.url ?? "";
+		if (options.ignoreMissingAudio && isIgnoredMissingAudio(text, url)) return;
+		if (isIgnoredExternalAsset404(text, url)) return;
+		if (/status of 404/i.test(text) && pendingIgnored404s > 0) {
+			pendingIgnored404s -= 1;
+			return;
+		}
+		runtimeErrors.push({
+			context: currentContext,
+			kind: "console",
+			message: url ? `${text} (${url})` : text,
+		});
 	});
 	page.on("response", (response) => {
-		if (response.status() >= 500) {
+		const status = response.status();
+		const url = response.url();
+		if (
+			status === 404 &&
+			((options.ignoreMissingAudio && isIgnoredMissingAudio("", url)) ||
+				isIgnoredExternalAsset404("status of 404", url))
+		) {
+			pendingIgnored404s += 1;
+			return;
+		}
+		if (status >= 500) {
 			runtimeErrors.push({
 				context: currentContext,
 				kind: "http",
-				message: `${response.status()} ${response.url()}`,
+				message: `${status} ${url}`,
 			});
 		}
 	});
@@ -160,30 +302,39 @@ async function main() {
 						isMobile,
 						hasTouch: isMobile,
 					});
+					let loadedOnWidth = false;
+					let hasEmbeddedFrame = false;
 					for (const theme of options.themes) {
 						currentContext = `${language}:${shot.name}:${theme}:${width}`;
 						await page.setCookie(
 							{ name: "lanna-theme", value: theme, url: baseUrl },
 							{ name: "lanna-language", value: language, url: baseUrl },
 						);
-						await page.goto(new URL(shot.route, baseUrl).href, { waitUntil: "domcontentloaded", timeout: 60000 });
-						await page.evaluate((themeValue) => {
-							const root = document.documentElement;
-							root.dataset.theme = themeValue;
-							root.classList.toggle("dark", themeValue === "night");
-						}, theme);
-						if (options.waitFor) {
-							await page.waitForSelector(options.waitFor, { timeout: 15000 });
-						}
-						await new Promise((resolve) => setTimeout(resolve, options.settleMs));
-						if (options.expandChapters) {
-							await expandCollapsedChapters(page);
-							await new Promise((resolve) => setTimeout(resolve, 250));
-						}
-						if (options.click) {
-							await page.waitForSelector(options.click, { timeout: 10000 });
-							await page.click(options.click);
-							await new Promise((resolve) => setTimeout(resolve, options.settleMs));
+						const canReusePage = loadedOnWidth && !options.click && !options.resetBetweenShots && !hasEmbeddedFrame;
+						if (canReusePage) {
+							await applyThemeInPlace(page, theme);
+						} else {
+							await page.goto(new URL(shot.route, baseUrl).href, { waitUntil: "domcontentloaded", timeout: 60000 });
+							await page.evaluate((themeValue) => {
+								const root = document.documentElement;
+								root.dataset.theme = themeValue;
+								root.classList.toggle("dark", themeValue === "night");
+							}, theme);
+							if (options.waitFor) {
+								await page.waitForSelector(options.waitFor, { timeout: 15000 });
+							}
+							await waitForPageReady(page, options.settleMs);
+							if (options.expandChapters) {
+								await expandCollapsedChapters(page);
+								await waitForPageReady(page, 100);
+							}
+							if (options.click) {
+								await page.waitForSelector(options.click, { timeout: 10000 });
+								await page.click(options.click);
+								await waitForPageReady(page, options.settleMs);
+							}
+							hasEmbeddedFrame = await page.evaluate(() => document.querySelector("iframe") !== null);
+							loadedOnWidth = true;
 						}
 						if (options.checkIcons) {
 							const rows = await page.evaluate(measureIconRows);
@@ -194,14 +345,22 @@ async function main() {
 								}
 							}
 						}
-						const prefix = multiLanguage ? `${shot.name}-${language}` : shot.name;
-						const file = path.join(outDir, `${prefix}-${theme}-${width}.png`);
-						const element = shot.selector ? await page.$(shot.selector) : null;
-						if (shot.selector && !element) {
-							throw new Error(`${currentContext}: selector "${shot.selector}" matched nothing`);
+						if (options.checkLayout) {
+							const found = await page.evaluate(measurePageLayout, shot.route);
+							for (const item of found) {
+								layoutIssues.push({ context: currentContext, kind: item.kind, message: item.message });
+							}
 						}
-						await (element ?? page).screenshot({ path: file });
-						written.push(file);
+						if (!options.noShots) {
+							const prefix = multiLanguage ? `${shot.name}-${language}` : shot.name;
+							const file = path.join(outDir, `${prefix}-${theme}-${width}.png`);
+							const element = shot.selector ? await page.$(shot.selector) : null;
+							if (shot.selector && !element) {
+								throw new Error(`${currentContext}: selector "${shot.selector}" matched nothing`);
+							}
+							await (element ?? page).screenshot({ path: file });
+							written.push(file);
+						}
 					}
 				}
 			}
@@ -215,6 +374,7 @@ async function main() {
 		runtimeErrors,
 		iconRowsMeasured,
 		iconMisses,
+		layoutIssues,
 	};
 
 	if (options.asJson) {
@@ -227,6 +387,12 @@ async function main() {
 				console.error(`  [${miss.context}] ${miss.offset}px ${miss.row}`);
 			}
 		}
+		if (options.checkLayout) {
+			console.log(`Layout check: ${layoutIssues.length} issue(s)`);
+			for (const item of layoutIssues) {
+				console.error(`  [${item.context}] (${item.kind}) ${item.message}`);
+			}
+		}
 		if (runtimeErrors.length > 0) {
 			console.error(`\n${runtimeErrors.length} runtime error(s):`);
 			for (const item of runtimeErrors) {
@@ -235,11 +401,20 @@ async function main() {
 		}
 	}
 
-	const failed = runtimeErrors.length > 0 || iconMisses.length > 0;
+	const failed = runtimeErrors.length > 0 || iconMisses.length > 0 || layoutIssues.length > 0;
 	process.exit(failed ? 1 : 0);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+function isDirectExecution() {
+	if (!process.argv[1]) return false;
+	try {
+		return fs.realpathSync(fileURLToPath(import.meta.url)) === fs.realpathSync(path.resolve(process.argv[1]));
+	} catch {
+		return import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+	}
+}
+
+if (isDirectExecution()) {
 	main().catch((error) => {
 		console.error(error instanceof Error ? error.message : error);
 		process.exit(1);

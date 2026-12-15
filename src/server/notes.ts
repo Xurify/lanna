@@ -12,7 +12,7 @@ import {
 import { notesStore, NOTE_IMAGE_TYPES } from "../store/notes.ts";
 import { videoStore } from "../store/videos.ts";
 
-export type LinkLookup = (link: Pick<NoteLink, "url" | "videoId">) => Promise<NoteLink>;
+type LinkLookup = (link: Pick<NoteLink, "url" | "videoId">) => Promise<NoteLink>;
 
 const BROWSER_AGENT =
 	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
@@ -94,15 +94,13 @@ async function webCard(link: Pick<NoteLink, "url">): Promise<NoteLink> {
 	}
 }
 
-/** A link's card: YouTube's own title and picture for a video, the page's preview tags for anything else. */
-export const lookUpLink: LinkLookup = async (link) => {
+const lookUpLink: LinkLookup = async (link) => {
 	if (process.env.NODE_ENV === "test") return { ...link };
 	if (!link.videoId) return webCard(link);
 	const [card, icon] = await Promise.all([youTubeCard(link), keepImage("https://www.youtube.com/favicon.ico")]);
 	return icon ? { ...card, icon } : card;
 };
 
-/** The card for a link, from link-previews.json when it was looked up before. */
 async function cardFor(wanted: Pick<NoteLink, "url" | "videoId">, lookUp: LinkLookup): Promise<NoteLink> {
 	const kept = notesStore.previews()[wanted.url];
 	if (kept) {
@@ -114,7 +112,6 @@ async function cardFor(wanted: Pick<NoteLink, "url" | "videoId">, lookUp: LinkLo
 	return card;
 }
 
-/** The card for one pasted link, for a mention; null when it is not a link. */
 export async function previewLink(raw: string, lookUp: LinkLookup = lookUpLink): Promise<NoteLink | null> {
 	const wanted = normalizeLink(raw);
 	return wanted ? cardFor(wanted, lookUp) : null;
@@ -156,7 +153,6 @@ function parseChange(change: NoteChange): { ok: true; parsed: ParsedChange } | {
 	return { ok: true, parsed };
 }
 
-/** Cards for the links, reusing the ones the note already has so a link is looked up once. */
 async function cardsFor(
 	wanted: Array<Pick<NoteLink, "url" | "videoId">>,
 	before: NoteLink[] | undefined,

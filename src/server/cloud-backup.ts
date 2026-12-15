@@ -4,8 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { mediaBackupPath } from "../core/media-path.ts";
+import { isStrictSubpath } from "../core/path-safety.ts";
 import type { BackupAuth } from "../core/backup.ts";
 import { authStore } from "../store/auth.ts";
+import { isMissingFileError, isTempFileName, writeFileAtomicNew } from "../store/atomic-file.ts";
 import { BACKUP_PLACE_FILE } from "../store/backup-place.ts";
 import { deleteKey, keyValue } from "./keys.ts";
 
@@ -35,12 +37,39 @@ export interface Bucket {
 	remove?(file: string): Promise<void>;
 }
 
-export function backedUp(relative: string): boolean {
+function unfinishedWrite(relative: string): boolean {
+	const name = relative.slice(relative.lastIndexOf("/") + 1);
+	return isTempFileName(name) || name.endsWith(".part");
+}
+
+function backedUp(relative: string): boolean {
+	if (!relative.endsWith("/") && unfinishedWrite(relative)) return false;
 	return !LEFT_OUT.some((rule) => (rule.path.endsWith("/") ? relative.startsWith(rule.path) : relative === rule.path));
+}
+
+function restorable(relative: string): boolean {
+	if (!relative || /[\u0000\\:]/.test(relative) || relative.startsWith("/")) return false;
+	return relative.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
 
 export function leftOut(): string[] {
 	return LEFT_OUT.map((rule) => `${rule.path} (${rule.why})`);
+}
+
+async function hashBackupFile(filePath: string): Promise<{ size: number; md5: string }> {
+	const stat = await fs.promises.stat(filePath);
+	if (stat.size <= 256 * 1024) {
+		const data = await fs.promises.readFile(filePath);
+		return { size: data.length, md5: createHash("md5").update(data).digest("hex") };
+	}
+	const hash = createHash("md5");
+	await new Promise<void>((resolve, reject) => {
+		const stream = fs.createReadStream(filePath);
+		stream.on("data", (chunk) => hash.update(chunk));
+		stream.once("end", resolve);
+		stream.once("error", reject);
+	});
+	return { size: stat.size, md5: hash.digest("hex") };
 }
 
 export async function localFiles(root: string): Promise<BackupFile[]> {
@@ -52,16 +81,26 @@ export async function localFiles(root: string): Promise<BackupFile[]> {
 			if (entry.isDirectory()) {
 				if (backedUp(`${relative}/`)) await walk(absolute);
 			} else if (entry.isFile() && backedUp(relative)) {
-				const data = await fs.promises.readFile(absolute);
-				files.push({ path: relative, size: data.length, md5: createHash("md5").update(data).digest("hex") });
+				let hashed: { size: number; md5: string };
+				try {
+					hashed = await hashBackupFile(absolute);
+				} catch (error) {
+					if (isMissingFileError(error)) continue;
+					throw error;
+				}
+				files.push({ path: relative, size: hashed.size, md5: hashed.md5 });
 			}
 		}
 	};
-	if (fs.existsSync(root)) await walk(root);
+	const exists = await fs.promises
+		.access(root)
+		.then(() => true)
+		.catch(() => false);
+	if (exists) await walk(root);
 	return files.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-export interface PushPlan {
+interface PushPlan {
 	upload: BackupFile[];
 	same: number;
 	onlyInCloud: string[];
@@ -78,7 +117,7 @@ export function pushPlan(local: BackupFile[], remote: BackupFile[]): PushPlan {
 	};
 }
 
-export interface PullPlan {
+interface PullPlan {
 	download: BackupFile[];
 	same: number;
 	different: string[];
@@ -88,7 +127,7 @@ export function pullPlan(local: BackupFile[], remote: BackupFile[]): PullPlan {
 	const here = new Map(local.map((file) => [file.path, file]));
 	const preferred = new Map<string, BackupFile>();
 	for (const file of remote) {
-		if (!backedUp(file.path)) continue;
+		if (!backedUp(file.path) || !restorable(file.path)) continue;
 		const target = mediaBackupPath(file.path);
 		if (!preferred.has(target) || target === file.path) preferred.set(target, file);
 	}
@@ -116,7 +155,8 @@ export async function push(
 	done: (file: BackupFile) => void,
 ): Promise<string[]> {
 	return inParallel(files, async (file) => {
-		await bucket.put(file.path, fs.readFileSync(path.join(root, file.path)));
+		const data = await fs.promises.readFile(path.join(root, file.path));
+		await bucket.put(file.path, data);
 		done(file);
 	});
 }
@@ -128,10 +168,12 @@ export async function pull(
 	done: (file: BackupFile) => void,
 ): Promise<string[]> {
 	return inParallel(files, async (file) => {
-		const target = path.join(root, mediaBackupPath(file.path));
+		const relative = mediaBackupPath(file.path);
+		const target = path.join(root, relative);
+		if (!restorable(file.path) || !restorable(relative) || !isStrictSubpath(root, target))
+			throw new Error("the name points outside the data folder");
 		const data = await bucket.get(file.path);
-		fs.mkdirSync(path.dirname(target), { recursive: true });
-		fs.writeFileSync(target, data, { flag: "wx" });
+		writeFileAtomicNew(target, data);
 		done(file);
 	});
 }
@@ -179,13 +221,11 @@ async function cloudflareToken(run: ShellRun = shellRun): Promise<string> {
 	return (JSON.parse(stdout) as { token: string }).token;
 }
 
-/** The token in use, described without keeping it: a saved token, a replaced one and none at all read differently. */
 export function tokenPrint(): string {
 	const token = keyValue(ENV_TOKEN)?.trim();
 	return token ? `token ${token.length} ${token.slice(-4)}` : "wrangler";
 }
 
-/** A token saved under API keys reads as Settings; anything else, a shadowing .env.local included, as the environment. */
 function tokenSource(token: string): "settings" | "env" {
 	return authStore.authVars()[ENV_TOKEN]?.trim() === token ? "settings" : "env";
 }
@@ -209,7 +249,7 @@ export async function wranglerAuth(run: ShellRun = shellRun): Promise<BackupAuth
 	}
 }
 
-/** Wrangler's own sign-in: it opens the browser and waits for the callback. */
+// Wrangler's login opens the browser and waits for the callback.
 export async function cloudflareSignIn(run: ShellRun = shellRun): Promise<void> {
 	await run(`${WRANGLER} login`, { timeout: LOGIN_TIMEOUT });
 }
@@ -218,8 +258,7 @@ export async function cloudflareSignOut(run: ShellRun = shellRun): Promise<void>
 	await run(`${WRANGLER} logout`);
 }
 
-/** Cloudflare's own answer, so a caller can tell a missing bucket from a real refusal. */
-export class CloudflareHttpError extends Error {
+class CloudflareHttpError extends Error {
 	constructor(
 		readonly status: number,
 		readonly url: string,
@@ -228,13 +267,10 @@ export class CloudflareHttpError extends Error {
 	}
 }
 
-/** The bucket is not in the account yet: a check says that instead of reading out a 404. */
 export class BucketMissing extends Error {}
 
-/** The token is real but cannot list an account, which reading the bucket needs before anything else. */
 export class AccountNotVisible extends Error {}
 
-/** Drop the token saved under API keys, so Settings → Backup can sign this computer out of it. */
 export function forgetStoredToken(): void {
 	deleteKey(ENV_TOKEN);
 }
@@ -269,7 +305,6 @@ async function cloudflareAccount(call: (url: string, init?: RequestInit) => Prom
 	return account;
 }
 
-/** Create the bucket when the account has none yet, so the first upload needs no terminal. */
 export async function ensureBucket(name = BACKUP_BUCKET, fetcher: Fetcher = fetch): Promise<void> {
 	const call = cloudflareCall(fetcher);
 	const account = await cloudflareAccount(call);

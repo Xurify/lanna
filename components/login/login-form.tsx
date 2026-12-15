@@ -32,7 +32,6 @@ export function LoginForm({ next }: { next: string }) {
 				retryAfterSec?: number;
 			} | null;
 			if (res.ok) {
-				// A full load, so the new cookie is in place for every request that follows.
 				window.location.assign(body?.next ?? "/");
 				return;
 			}

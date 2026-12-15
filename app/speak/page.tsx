@@ -1,12 +1,11 @@
 import { redirect } from "next/navigation";
 import { SpeakHome } from "@/components/speak/speak-home";
-import { liveAvailabilityNow } from "@/src/server";
+import { liveAvailabilityNow, scoredChapterScene, upcomingSpeakTargetLadder } from "@/src/server";
 
 export const metadata = { title: "Speak" };
 
 export const dynamic = "force-dynamic";
 
-/** The four ways to speak. Older links that open a scene (`?scene=`, `?mode=`) now live under /speak/tutor. */
 export default async function SpeakPage({
 	searchParams,
 }: {
@@ -19,5 +18,11 @@ export default async function SpeakPage({
 		if (mode) forward.set("mode", mode);
 		redirect(`/speak/tutor?${forward.toString()}`);
 	}
-	return <SpeakHome live={liveAvailabilityNow()} />;
+	return (
+		<SpeakHome
+			chapterScene={scoredChapterScene()}
+			live={liveAvailabilityNow()}
+			initialLadder={upcomingSpeakTargetLadder(new Date().getTimezoneOffset())}
+		/>
+	);
 }

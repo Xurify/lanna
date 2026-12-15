@@ -36,11 +36,12 @@ const kindOf = (unit: Parameters<typeof unitInfo>[0]) => unitInfo(unit).kind ?? 
 // A chapter with no word or drill units at all: media (its units are the
 // reading, listening and writing tutors plus the goal — nothing to draw from).
 const NO_EXAM = new Set(["media"]);
+const SEED_42_DRAWS = new Map(allChapters().map((chapter) => [chapter.id, examItems(chapter.id, 42, entries)]));
 
 describe("the draw", () => {
 	it("gives every chapter with word or drill units eight choose items, answers among the options, no item twice", () => {
 		for (const ch of allChapters()) {
-			const draw = examItems(ch.id, 42, entries);
+			const draw = SEED_42_DRAWS.get(ch.id);
 			assert.ok(draw, `${ch.id}: no draw`);
 			if (NO_EXAM.has(ch.id)) {
 				assert.equal(draw!.items.length, 0, `${ch.id}: has nothing to draw from`);
@@ -64,7 +65,7 @@ describe("the draw", () => {
 	});
 
 	it("three items come from the chapter's word units, at least three from its form drill", () => {
-		const draw = examItems("cafe", 42, entries)!;
+		const draw = SEED_42_DRAWS.get("cafe")!;
 		const words = draw.items.filter((i) => kindOf(i.unit) === "words" && !i.pair);
 		assert.ok(words.length >= 3, `at least three word items, got ${words.length}`);
 		const forms = draw.items.filter((i) => kindOf(i.unit) === "grammar" && !i.pair);
@@ -72,10 +73,10 @@ describe("the draw", () => {
 	});
 
 	it("a chapter without a pairs unit draws three form items; with one, the Dvojičky rep takes a form slot", () => {
-		const cafe = examItems("cafe", 42, entries)!;
+		const cafe = SEED_42_DRAWS.get("cafe")!;
 		assert.equal(cafe.items.filter((i) => i.pair).length, 0, "cafe: no pair item");
 
-		const town = examItems("town", 42, entries)!;
+		const town = SEED_42_DRAWS.get("town")!;
 		const townForms = town.items.filter((i) => kindOf(i.unit) === "grammar" && !i.pair);
 		const pairs = town.items.filter((i) => i.pair);
 		assert.ok(townForms.length >= 2, `at least two form items, got ${townForms.length}`);
@@ -86,7 +87,7 @@ describe("the draw", () => {
 
 describe("the score", () => {
 	it("counts the right picks and lists the misses in exam order", () => {
-		const draw = examItems("cafe", 42, entries)!;
+		const draw = SEED_42_DRAWS.get("cafe")!;
 		const right = draw.items.map((i) => i.options!.findIndex((o) => o === i.answer));
 		const score = scoreExam(draw.items, right);
 		assert.equal(score.correct, EXAM_LENGTH);
@@ -105,14 +106,14 @@ describe("the score", () => {
 	});
 
 	it("an out-of-range or missing pick is a miss, never a crash", () => {
-		const draw = examItems("cafe", 42, entries)!;
+		const draw = SEED_42_DRAWS.get("cafe")!;
 		const score = scoreExam(draw.items, [99, ...draw.items.slice(1).map(() => -1)]);
 		assert.equal(score.correct, 0);
 		assert.equal(score.misses.length, EXAM_LENGTH);
 	});
 
 	it(`the pass rule is ${Math.round(EXAM_PASS_MARK * 100)}%: 7 of 8 passes, 6 of 8 does not`, () => {
-		const draw = examItems("cafe", 42, entries)!;
+		const draw = SEED_42_DRAWS.get("cafe")!;
 		const right = draw.items.map((i) => i.options!.findIndex((o) => o === i.answer));
 		assert.equal(
 			scoreExam(

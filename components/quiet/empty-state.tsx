@@ -1,12 +1,6 @@
 import { cn } from "@/lib/utils";
 import { SettingsLink } from "@/components/settings/settings-link";
 
-/**
- * An empty, blocked or failed screen (Quiet tool). It sits near the top of a normal page, under the
- * page's own header, and does four things in plain words: says what the screen is for, why it is
- * empty, what still works, and offers ONE primary action (plus at most a text link). It never blames
- * the learner and never names an internal term (slot, token, strong, cheap).
- */
 export function EmptyState({
 	title,
 	children,
@@ -45,7 +39,6 @@ export function EmptyState({
 	);
 }
 
-/** The quiet line for a feature that needs an AI key, with the one place to add it. */
 export function KeyNote({ children = "New ones are written with an AI key." }: { children?: React.ReactNode }) {
 	return (
 		<p className="q-needs" data-testid="key-note">
@@ -59,7 +52,6 @@ export function KeyNote({ children = "New ones are written with an AI key." }: {
 	);
 }
 
-/** The primary action that opens Settings on the keys page. */
 export function AddKeyButton({ label = "Add an AI key" }: { label?: string }) {
 	return (
 		<SettingsLink keys className="q-btn primary">

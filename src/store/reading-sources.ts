@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { Cefr } from "../core/curriculum.ts";
+import { processWide } from "../core/process-wide.ts";
 import type { ReadingDifficulty } from "../core/reading.ts";
+import { readJsonCached, statFile, writeJsonAtomicCached } from "./file-cache.ts";
 
 export interface ReadingSource {
 	id: string;
@@ -19,6 +21,14 @@ export interface ReadingSource {
 	removedAt?: string;
 }
 
+interface SourceListCache {
+	dirMtimeNs: bigint;
+	generations: Map<string, number>;
+	sources: ReadingSource[];
+}
+
+const listCache = processWide("store.readingSources.list", () => new Map<string, SourceListCache>());
+
 function sourcesDir(): string {
 	return path.join(PATHS.stories, "sources");
 }
@@ -28,51 +38,63 @@ function sourceFile(id: string): string {
 	return path.join(sourcesDir(), `${id}.json`);
 }
 
-function writeJsonAtomic(target: string, value: unknown): void {
-	fs.mkdirSync(path.dirname(target), { recursive: true });
-	const tmp = `${target}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(value, null, "\t"), "utf-8");
-	fs.renameSync(tmp, target);
-}
-
 export const readingSourceStore = {
 	list(): ReadingSource[] {
 		const dir = sourcesDir();
-		let entries: string[];
-		try {
-			entries = fs.readdirSync(dir);
-		} catch {
+		const dirStat = statFile(dir);
+		if (!dirStat) {
+			listCache.delete(dir);
 			return [];
 		}
-		const out: ReadingSource[] = [];
-		for (const name of entries) {
-			if (!name.endsWith(".json")) continue;
-			try {
-				const raw = fs.readFileSync(path.join(dir, name), "utf-8");
-				out.push(JSON.parse(raw) as ReadingSource);
-			} catch {
-				continue;
-			}
+		let filenames: string[];
+		try {
+			filenames = fs.readdirSync(dir).filter((name) => name.endsWith(".json"));
+		} catch {
+			listCache.delete(dir);
+			return [];
 		}
-		return out.sort((a, b) => a.addedAt.localeCompare(b.addedAt));
+		const cached = listCache.get(dir);
+		let unchanged =
+			cached !== undefined && cached.dirMtimeNs === dirStat.mtimeNs && cached.generations.size === filenames.length;
+		const items: Array<{ name: string; source: ReadingSource; generation: number }> = [];
+		for (const name of filenames) {
+			const result = readJsonCached<ReadingSource | null>(
+				path.join(dir, name),
+				(raw) => JSON.parse(raw) as ReadingSource,
+				() => null,
+			);
+			if (!result.value) continue;
+			if (unchanged && cached!.generations.get(name) !== result.generation) unchanged = false;
+			items.push({ name, source: result.value, generation: result.generation });
+		}
+		if (unchanged && cached) return structuredClone(cached.sources);
+		const sources = items.map((item) => item.source).sort((left, right) => left.addedAt.localeCompare(right.addedAt));
+		const generations = new Map(items.map((item) => [item.name, item.generation]));
+		listCache.set(dir, { dirMtimeNs: dirStat.mtimeNs, generations, sources });
+		return structuredClone(sources);
 	},
 
 	get(id: string): ReadingSource | null {
 		try {
-			const file = sourceFile(id);
-			const raw = fs.readFileSync(file, "utf-8");
-			return JSON.parse(raw) as ReadingSource;
+			const cached = readJsonCached<ReadingSource | null>(
+				sourceFile(id),
+				(raw) => JSON.parse(raw) as ReadingSource,
+				() => null,
+			).value;
+			return cached ? structuredClone(cached) : null;
 		} catch {
 			return null;
 		}
 	},
 
 	put(source: ReadingSource): void {
-		writeJsonAtomic(sourceFile(source.id), source);
+		const file = sourceFile(source.id);
+		writeJsonAtomicCached(file, JSON.stringify(source, null, "\t"), structuredClone(source));
+		listCache.delete(sourcesDir());
 	},
 
 	findByUrl(url: string, difficulty: ReadingDifficulty): ReadingSource | null {
-		return this.list().find((s) => s.url === url && (s.difficulty ?? "level") === difficulty) ?? null;
+		return this.list().find((source) => source.url === url && (source.difficulty ?? "level") === difficulty) ?? null;
 	},
 
 	setRemoved(id: string, removedAt: string | null): void {

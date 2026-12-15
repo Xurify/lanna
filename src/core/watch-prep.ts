@@ -1,27 +1,5 @@
-/**
- * Get ready (2026-11-07; docs/research/pre-listening.md): what a
- * learner studies before a video they cannot yet follow. One cheap-slot
- * request reads the caption lines and returns a briefing:
- *
- *   about    what the video is and who speaks, in English;
- *   parts    the video in order, each part a range of real lines and one
- *            English statement of what is said there (an advance organizer:
- *            Herron 1994; declarative beats questions, Herron et al. 1998);
- *   keys     the words and short phrases that carry the topic, each copied
- *            from a real line (the program checks it is there);
- *   summary  the same content in a few short sentences in the language, at
- *            the learner's level, glossed and measured like a Read episode.
- *
- * Chang & Read (2006) found that telling learners what a passage is about
- * helped listening more than teaching its words did, and helped weaker
- * listeners most; so the briefing leads with the content and ends with the
- * words. The words are then typed into their real lines (retrieval, P3).
- *
- * The model never writes a caption line: a key that is not a word of its
- * line is dropped, and the summary is the only language it writes, kept as
- * graded input like a story (E27 covers drill sentences, not graded text).
- * Pure: the server runs the model, glosses the summary and keeps the answer.
- */
+// Telling learners what a passage is about helped listening more than teaching its words did, most for weaker listeners (Chang & Read 2006).
+// An advance organizer helps listening (Herron 1994), and declarative statements beat questions (Herron et al. 1998).
 
 import { COVERAGE_FLOOR, type StoryToken, type StoryUsage, type StoryWord } from "./reading.ts";
 import { sectionRepId, type SectionRep } from "./watch-sections.ts";
@@ -30,18 +8,12 @@ const PREP_PARTS_MIN = 3;
 const PREP_PARTS_MAX = 8;
 const PREP_KEYS_MIN = 6;
 const PREP_KEYS_MAX = 12;
-/** Words in one key: a word, or a phrase of up to three. */
 const PREP_KEY_WORDS_MAX = 3;
 export const PREP_SUMMARY_MIN = 3;
 const PREP_SUMMARY_MAX = 10;
-/** Lines shown to the model at most; a longer video is briefed from its start. */
 export const PREP_PROMPT_LINES = 400;
-/** Below this share of words the level expects (the keys counted as taught)
- *  the summary is written again once, like a Read episode. */
 export const PREP_SUMMARY_FLOOR = COVERAGE_FLOOR;
 
-/** A line the briefing is built on: a caption line, or (foreign captions)
- *  its rendering in the learner's language, glossed. */
 export interface PrepLine {
 	i: number;
 	start: number;
@@ -54,23 +26,16 @@ export interface PrepLine {
 type Line = Pick<PrepLine, "i" | "start" | "end" | "sk" | "en"> & { tokens: readonly StoryToken[] };
 
 export interface PrepPart {
-	/** First and last segment index, inclusive. */
 	from: number;
 	to: number;
-	/** One English statement of what is said there. */
 	what: string;
 }
 
 export interface PrepKey {
-	/** The segment index of the line. */
 	at: number;
-	/** The index of the first word token in that line. */
 	token: number;
-	/** How many word tokens the key spans (1 for a word). */
 	span: number;
-	/** The key as the line has it. */
 	text: string;
-	/** What it means here, in a few English words. */
 	why: string;
 	lemma?: string;
 	slug?: string;
@@ -92,21 +57,12 @@ export interface PrepRecord {
 	parts: PrepPart[];
 	keys: PrepKey[];
 	summary: PrepSentence[];
-	/** Share of the summary's words the learner has studied (grammar words,
-	 *  names and numbers count), as Watch measures a video. */
 	summaryKnown: number;
-	/** The share a learner at the level is expected to know, the keys counted. */
 	summaryExpected: number;
-	/** How many times the summary was written (1, or 2 after a redraft). */
 	drafts: number;
-	/** Lines the model saw, from the start of the video. */
 	linesShown: number;
-	/** Foreign captions only: the lines in the learner's language (the model's
-	 *  rendering of the captions, glossed) the parts, keys and gaps refer to.
-	 *  Absent when the captions are in the language: the video's own lines. */
 	lines?: PrepLine[];
 	usage: StoryUsage;
-	/** The last time the keys were typed into their lines. */
 	done?: { at: string; right: number; total: number; xp: number };
 }
 
@@ -124,9 +80,6 @@ Rules:
 - Never correct, invent or translate the caption lines themselves. Nothing outside the JSON.`;
 }
 
-/** The numbered lines, unstudied words marked, for the model (the same view
- *  the study sections get). `rendering` names the captions' language when the
- *  lines are a rendering of them in the learner's language. */
 export function prepPrompt(
 	video: { title: string; channel?: string; segments: readonly Line[] },
 	level: string,
@@ -147,7 +100,6 @@ export function prepPrompt(
 	return `The video: ${JSON.stringify(video.title)}.${by} The learner's level: ${level}.${cut}${note}\n\n${lines.join("\n")}`;
 }
 
-/** The system prompt for the one redraft of the summary. */
 export function summaryAgainSystem(name: string, level: string): string {
 	return `You write a short summary in ${name} for a learner at level ${level}. Answer with ONE JSON object and nothing else: {"summary": [{"sk": "...", "en": "..."}]}. ${PREP_SUMMARY_MIN + 2} to ${PREP_SUMMARY_MAX - 2} sentences, at most 10 words each, the commonest words, short main clauses. Nothing outside the JSON.`;
 }
@@ -181,8 +133,6 @@ function firstJson(text: string): unknown {
 
 const clip = (s: unknown, n: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, n) : "");
 
-/** The model's parts, kept where they are real line ranges in order that do
- *  not overlap, each with a statement. */
 export function parseParts(raw: unknown, video: { segments: readonly Line[] }): PrepPart[] {
 	if (!Array.isArray(raw)) return [];
 	const byIndex = new Map(video.segments.map((s) => [s.i, s]));
@@ -208,9 +158,6 @@ export function parseParts(raw: unknown, video: { segments: readonly Line[] }): 
 	return out;
 }
 
-/** Where the words of a key sit in a line: the index of its first word
- *  token when the words follow each other with nothing but spaces between
- *  them, else -1. Case does not count; accents do. */
 export function findSpan(tokens: readonly StoryToken[], words: readonly string[]): number {
 	if (!words.length) return -1;
 	const wanted = words.map(norm);
@@ -221,7 +168,6 @@ export function findSpan(tokens: readonly StoryToken[], words: readonly string[]
 		let ok = true;
 		while (k < wanted.length) {
 			j++;
-			// Spaces between the words are fine; punctuation or the end is not.
 			while (j < tokens.length && !tokens[j]!.word && /^\s+$/.test(tokens[j]!.text)) j++;
 			if (j >= tokens.length || !tokens[j]!.word || norm(tokens[j]!.text) !== wanted[k]) {
 				ok = false;
@@ -234,8 +180,6 @@ export function findSpan(tokens: readonly StoryToken[], words: readonly string[]
 	return -1;
 }
 
-/** The index just past the last token of a span that starts at `token` and
- *  holds `span` words. */
 function spanEnd(tokens: readonly StoryToken[], token: number, span: number): number {
 	let words = 0;
 	let j = token;
@@ -247,8 +191,6 @@ function spanEnd(tokens: readonly StoryToken[], token: number, span: number): nu
 	return j;
 }
 
-/** The model's keys, kept where each is a run of words of its line as
- *  written; one per line, no two the same. */
 export function parseKeys(raw: unknown, video: { segments: readonly Line[] }): PrepKey[] {
 	if (!Array.isArray(raw)) return [];
 	const byIndex = new Map(video.segments.map((s) => [s.i, s]));
@@ -290,7 +232,6 @@ export function parseKeys(raw: unknown, video: { segments: readonly Line[] }): P
 	return out.sort((a, b) => a.at - b.at);
 }
 
-/** The model's summary sentences: a sentence in the language with its English. */
 export function parsePrepSummary(raw: unknown): Array<{ sk: string; en: string }> {
 	if (!Array.isArray(raw)) return [];
 	return raw
@@ -310,9 +251,6 @@ interface ParsedPrep {
 	summary: Array<{ sk: string; en: string }>;
 }
 
-/** The model's answer, kept only where it holds against the video's own
- *  lines. Null when nothing usable came back: no parts and no keys and no
- *  summary. */
 export function parsePrep(text: string, video: { segments: readonly Line[] }): ParsedPrep | null {
 	const raw = firstJson(text) as Record<string, unknown> | null;
 	if (!raw) return null;
@@ -323,16 +261,12 @@ export function parsePrep(text: string, video: { segments: readonly Line[] }): P
 	return { about: clip(raw.about, 500), parts, keys, summary };
 }
 
-/** The keys as words a summary may use freely (they are about to be studied). */
 export function keyWords(keys: readonly PrepKey[]): StoryWord[] {
 	return keys
 		.filter((k) => k.span === 1 && k.lemma)
 		.map((k) => ({ lemma: k.lemma!, gloss: k.gloss ?? k.why, ...(k.slug ? { slug: k.slug } : {}) }));
 }
 
-/** The keys as typed gaps in their lines, in line order, built from the
- *  stored lines alone (the same shape the study sections drill). `lines` are
- *  the briefing's own when it has them (foreign captions), else the video's. */
 export function prepReps(
 	video: { id: string; segments: readonly Line[] },
 	keys: readonly PrepKey[],
@@ -372,16 +306,10 @@ export function prepReps(
 	});
 }
 
-/** A caption line shown as an excerpt: a comma, semicolon or dash left at the
- *  end by the cut (the sentence runs on in the next line) is dropped; a full
- *  stop, question or exclamation mark stays. */
 export function excerpt(text: string): string {
 	return text.trim().replace(/[\s,;:–—-]+$/u, "");
 }
 
-/** The quotation marks a language writes an excerpt in: „…“ for Slovak,
- *  Czech, Estonian, German and Polish, «…» for Russian and French, “…”
- *  otherwise. */
 export function quotesFor(code: string | undefined): [string, string] {
 	const c = (code ?? "").toLowerCase().split("-")[0];
 	if (["sk", "cs", "et", "de", "pl", "bg", "ro"].includes(c!)) return ["„", "“"];

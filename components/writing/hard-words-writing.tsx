@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircleIcon } from "lucide-react";
+import { DiacriticBar } from "@/components/diacritic-bar";
 import { SidebarToggle } from "@/components/sidebar";
 import { SettingsLink } from "@/components/settings/settings-link";
+import { CapLabel } from "@/components/ui/cap-label";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveTime } from "@/components/use-active-time";
 import { MIN_SEND_MS, WRITING_MAX_CHARS, type WritingFeedback, type WritingTarget } from "@/src/core";
@@ -21,8 +23,10 @@ export function HardWordsWriting({
 	const [text, setText] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [reply, setReply] = useState<WritingFeedback | null>(null);
+	const [editedAfterReply, setEditedAfterReply] = useState(false);
 	const [error, setError] = useState("");
 	const [draftSaved, setDraftSaved] = useState(true);
+	const textareaRef = useRef<HTMLTextAreaElement>(null);
 	const submitting = useRef(false);
 	const timing = useRef(false);
 	const time = useActiveTime("writing", "interactive", { start: false });
@@ -39,6 +43,8 @@ export function HardWordsWriting({
 			setDraftSaved(false);
 		}
 		setReply(null);
+		setEditedAfterReply(false);
+		textareaRef.current?.focus();
 	}, [key]);
 
 	const edit = (value: string) => {
@@ -47,7 +53,7 @@ export function HardWordsWriting({
 			timing.current = true;
 		}
 		setText(value);
-		setReply(null);
+		if (reply) setEditedAfterReply(true);
 		setError("");
 		try {
 			localStorage.setItem(key, value);
@@ -70,14 +76,15 @@ export function HardWordsWriting({
 				body: JSON.stringify({ activity: "writing", ms, tz: new Date().getTimezoneOffset() }),
 			}).catch(() => {});
 		try {
-			const res = await fetch("/api/writing", {
+			const response = await fetch("/api/writing", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ slugs: targets.map((target) => target.slug), text }),
 			});
-			const data = (await res.json()) as WritingFeedback & { message?: string };
-			if (!res.ok) throw new Error(data.message ?? "The check could not be reached.");
+			const data = (await response.json()) as WritingFeedback & { message?: string };
+			if (!response.ok) throw new Error(data.message ?? "The check could not be reached.");
 			setReply(data);
+			setEditedAfterReply(false);
 		} catch (failure) {
 			setError(failure instanceof Error ? failure.message : "The check could not be reached.");
 		} finally {
@@ -126,6 +133,7 @@ export function HardWordsWriting({
 								Your writing
 							</label>
 							<Textarea
+								ref={textareaRef}
 								id="writing-text"
 								value={text}
 								onChange={(event) => edit(event.target.value)}
@@ -139,6 +147,7 @@ export function HardWordsWriting({
 								placeholder="Start with your own idea…"
 								data-testid="writing-input"
 							/>
+							<DiacriticBar className="mt-2 px-0 pb-0 sm:justify-start" />
 							<div className="mt-3 flex flex-wrap items-center justify-between gap-3">
 								<p className="text-xs text-ink-3">
 									{text.length}/{WRITING_MAX_CHARS}
@@ -150,9 +159,7 @@ export function HardWordsWriting({
 									data-testid="writing-check"
 								>
 									{busy && <LoaderCircleIcon className="q-ico animate-spin" aria-hidden="true" />}
-									<span className="cap-center">
-										{busy ? "Reading your writing…" : reply ? "Check revision" : "Get feedback"}
-									</span>
+									<CapLabel>{busy ? "Reading your writing…" : reply ? "Check revision" : "Get feedback"}</CapLabel>
 								</button>
 							</div>
 						</form>
@@ -171,7 +178,10 @@ export function HardWordsWriting({
 						<div aria-live="polite" aria-atomic="true">
 							{reply && (
 								<section className="mt-7 border-t border-border pt-5" data-testid="writing-feedback">
-									<h2 className="text-sm font-semibold text-ink-2">AI feedback</h2>
+									<div className="flex flex-wrap items-baseline justify-between gap-2">
+										<h2 className="text-sm font-semibold text-ink-2">AI feedback</h2>
+										{editedAfterReply && <span className="text-xs text-ink-3">Edited since last feedback</span>}
+									</div>
 									<p className="mt-2 whitespace-pre-wrap font-prose text-base leading-relaxed text-foreground">
 										{reply.feedback}
 									</p>

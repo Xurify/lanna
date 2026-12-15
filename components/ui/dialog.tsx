@@ -45,10 +45,7 @@ export function DialogOverlay({
 
 	return (
 		<div
-			className={cn(
-				"fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100",
-				className,
-			)}
+			className={cn("fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 lanna-fade", className)}
 			{...(handleClose ? backdropDismiss : {})}
 			{...props}
 		>
@@ -76,7 +73,7 @@ export function DialogContent({
 			aria-modal="true"
 			onClick={(e) => e.stopPropagation()}
 			className={cn(
-				"relative flex w-full max-w-lg flex-col overflow-hidden rounded-xl bg-card p-6 shadow-raise-hi animate-in zoom-in-95 duration-150",
+				"relative flex w-full max-w-lg flex-col overflow-hidden rounded-xl bg-card p-6 shadow-raise-hi lanna-dialog-in",
 				className,
 			)}
 			{...props}

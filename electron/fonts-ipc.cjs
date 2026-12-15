@@ -1,20 +1,6 @@
 "use strict";
 
-/*
- * Settings → Appearance → Reading font (desktop). The renderer's
- * window.queryLocalFonts resolves with an empty list in Electron 44 even when
- * the user allows it, so the picker had nothing to show but a short list of
- * common families. The families come from the OS instead, asked in the main
- * process with a fixed command per platform (no shell, no input from the
- * page), deduped and sorted, and kept for the life of the app:
- *
- *   win32   System.Drawing's installed font families, through PowerShell
- *   darwin  NSFontManager's families, through osascript (JavaScript)
- *   linux   fontconfig's families (fc-list)
- *
- * An empty result or a failure resolves with [] and the picker falls back to
- * its common families. Only family names leave this file.
- */
+// Electron 44's renderer window.queryLocalFonts resolves with an empty list even when the user allows it.
 
 const { execFile } = require("node:child_process");
 
@@ -40,9 +26,6 @@ const COMMANDS = {
 	linux: { file: "fc-list", args: [":", "family"] },
 };
 
-/** Family names out of a command's output: one per line (fontconfig may give
- *  "Family,Alias" or "Family:style"; the first name is the family), no hidden
- *  system faces (a leading "." or "@"), deduped, A to Z. */
 function parseFontList(stdout) {
 	const names = new Set();
 	for (const line of String(stdout).split(/\r?\n/)) {
@@ -53,22 +36,38 @@ function parseFontList(stdout) {
 }
 
 let cached = null;
+const activeChildren = new Set();
 
-/** The installed families, once per run. `run` is a test seam. */
 function listInstalledFonts({ platform = process.platform, run = execFile } = {}) {
 	if (cached) return cached;
 	const command = COMMANDS[platform] ?? COMMANDS.linux;
 	const read = new Promise((resolve) => {
-		run(command.file, command.args, { timeout: 15_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }, (err, stdout) =>
-			resolve(err ? [] : parseFontList(stdout)),
+		let child = null;
+		child = run(
+			command.file,
+			command.args,
+			{ timeout: 15_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
+			(error, stdout) => {
+				if (child) activeChildren.delete(child);
+				resolve(error ? [] : parseFontList(stdout));
+			},
 		);
+		if (child && typeof child.kill === "function") activeChildren.add(child);
 	});
 	cached = read;
-	// A failed or empty read is tried again next time instead of staying empty until a restart.
 	void read.then((families) => {
 		if (families.length === 0 && cached === read) cached = null;
 	});
 	return cached;
+}
+
+function killPendingFontProcesses() {
+	for (const child of [...activeChildren]) {
+		activeChildren.delete(child);
+		try {
+			child.kill("SIGTERM");
+		} catch {}
+	}
 }
 
 function registerFontsIPC(ipcMain, { trusted }) {
@@ -76,11 +75,12 @@ function registerFontsIPC(ipcMain, { trusted }) {
 		if (!trusted(event)) throw new Error("Untrusted desktop request.");
 		return listInstalledFonts();
 	});
+	return { killPendingFontProcesses };
 }
 
-/** Test seam: forget the kept list. */
 function resetFontCache() {
+	killPendingFontProcesses();
 	cached = null;
 }
 
-module.exports = { registerFontsIPC, listInstalledFonts, parseFontList, resetFontCache };
+module.exports = { registerFontsIPC, listInstalledFonts, parseFontList, resetFontCache, killPendingFontProcesses };

@@ -17,33 +17,17 @@ import {
 import { cn } from "@/lib/utils";
 import { fitPopoverTop, POPOVER_EDGE, POPOVER_GAP } from "@/components/words/popover-fit";
 import { speak, useActiveLanguage } from "@/components/speech";
-import { useWordTranslationMode, type WordTranslationMode } from "@/components/settings/device-prefs";
+import { useWordTranslationMode, type WordTranslationMode } from "@/components/settings/word-translation-mode";
 import { wordLinks } from "@/components/words/word-links";
 import { translationEngineLabel, type TranslationEngine } from "@/src/core";
 import { askAbout } from "@/components/lesson/tutor";
 
-/**
- * Evaluates whether a DOM node is valid target-language learning content.
- * Strictly adheres to an opt-in (enabled-only) mental model:
- *
- * 1. Word/phrase selection lookup is DISABLED by default everywhere.
- * 2. It is ONLY enabled inside explicitly designated learning containers:
- *    [data-word-lookup-enabled="true"], [data-selectable-words="true"],
- *    [data-word-column], .lanna-source-passage. A bare <article> is not a container.
- * 3. In exercises & drills (lessons, reviews, exams, fluency, listen):
- *    Lookup is strictly disabled before the learner answers ([data-word-lookup-enabled="false"])
- *    to prevent cheating / giving away hints (Clozemaster rule).
- *    Once the answer is submitted/graded, lookup becomes enabled ([data-word-lookup-enabled="true"]).
- * 4. General app chrome, dashboard widgets, headers, navigation, buttons, and
- *    English translations have no enabled container and are never eligible.
- */
 export function isEligibleLearningTarget(node: Node | null | undefined, activeLangCode?: string): boolean {
 	if (!node) return false;
 	const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
 	if (!el) return false;
 	if (typeof el.isConnected === "boolean" && !el.isConnected) return false;
 
-	// 1. Strictly prohibit interactive controls, inputs, navigation, sidebars, dialogs, and popovers
 	if (
 		el.closest(
 			"input, textarea, select, [contenteditable='true'], button, [role='button'], nav, aside, [role='navigation'], [role='menu'], [role='tab'], [role='dialog'], [data-selection-bar], [data-word-popover], [data-no-word-lookup], [data-translation], [data-cue-meaning], [aria-hidden='true']",
@@ -52,12 +36,10 @@ export function isEligibleLearningTarget(node: Node | null | undefined, activeLa
 		return false;
 	}
 
-	// 2. Reject if any ancestor explicitly disables lookup (e.g. an unanswered exercise or drill)
 	if (el.closest("[data-word-lookup-enabled='false'], [data-no-word-lookup='true']")) {
 		return false;
 	}
 
-	// 3. Opt-in only: Must be inside an explicitly enabled learning container
 	const lookupContainer = el.closest(
 		"[data-word-lookup-enabled='true'], [data-selectable-words='true'], [data-learning-content='true'], [data-word-column], .lanna-source-passage",
 	);
@@ -66,7 +48,6 @@ export function isEligibleLearningTarget(node: Node | null | undefined, activeLa
 		return false;
 	}
 
-	// 4. Ensure we do not trigger on English translations or English UI inside the learning container
 	const rootDoc = el.ownerDocument?.documentElement;
 	const langEl = el.closest("[lang]");
 	if (langEl && langEl !== rootDoc && lookupContainer.contains(langEl)) {
@@ -146,19 +127,15 @@ export function SelectionWordBankBar() {
 	const barRef = useRef<HTMLDivElement>(null);
 	const activeRangeRef = useRef<Range | null>(null);
 
-	// Automatically dismiss popover whenever navigating or leaving a screen
 	useEffect(() => {
 		setSelection(null);
 		setLookup(null);
 		activeRangeRef.current = null;
 		try {
 			window.getSelection()?.removeAllRanges();
-		} catch {
-			// ignore
-		}
+		} catch {}
 	}, [pathname]);
 
-	// Listen to browser navigation and pagehide events
 	useEffect(() => {
 		const handleLeave = () => {
 			setSelection(null);
@@ -177,7 +154,6 @@ export function SelectionWordBankBar() {
 		};
 	}, []);
 
-	// Observe DOM mutations: if the selected element was unmounted or removed from document, dismiss immediately
 	useEffect(() => {
 		if (typeof MutationObserver === "undefined") return;
 		const observer = new MutationObserver(() => {
@@ -203,9 +179,7 @@ export function SelectionWordBankBar() {
 	useEffect(() => {
 		try {
 			setDocked(localStorage.getItem(DOCK_STORAGE_KEY) === "1");
-		} catch {
-			// ignore
-		}
+		} catch {}
 	}, []);
 
 	const toggleDocked = () => {
@@ -213,9 +187,7 @@ export function SelectionWordBankBar() {
 			const next = !prev;
 			try {
 				localStorage.setItem(DOCK_STORAGE_KEY, next ? "1" : "0");
-			} catch {
-				// ignore
-			}
+			} catch {}
 			return next;
 		});
 	};
@@ -254,7 +226,6 @@ export function SelectionWordBankBar() {
 				return;
 			}
 
-			// LingQ / Clozemaster scoping: only allow selections in target-language learning content
 			const activeCode = activeLang?.code;
 			if (!isEligibleLearningTarget(anchor, activeCode) || !isEligibleLearningTarget(focus, activeCode)) {
 				setSelection(null);
@@ -269,7 +240,6 @@ export function SelectionWordBankBar() {
 				return;
 			}
 
-			// Must contain at least one letter
 			if (!/\p{L}/u.test(raw)) {
 				setSelection(null);
 				activeRangeRef.current = null;
@@ -376,7 +346,6 @@ export function SelectionWordBankBar() {
 			const target = e.target as Node;
 			if (barRef.current?.contains(target)) return;
 
-			// Dismiss immediately if clicking any interactive button, link, navigation, or control
 			const el = target.nodeType === 1 ? (target as Element) : target.parentElement;
 			if (el?.closest("button, a, [role='button'], nav, header, aside, [data-dismiss-popover]")) {
 				setSelection(null);
@@ -388,7 +357,6 @@ export function SelectionWordBankBar() {
 				return;
 			}
 
-			// Dismiss if clicking outside the active selection
 			const range = activeRangeRef.current;
 			if (range && range.startContainer?.isConnected) {
 				try {
@@ -471,9 +439,6 @@ export function SelectionWordBankBar() {
 		};
 	}, [selection?.text, selection?.isSingleWord, translationMode]);
 
-	// The card's real height is only known once it is drawn, so its top is fitted
-	// after layout and again whenever it resizes (the lookup arrives, a section opens):
-	// above the word when it fits under the top edge, else below it, else held inside the window.
 	const [fitTop, setFitTop] = useState<number | null>(null);
 	const floating = !!selection && !docked;
 	const selTop = selection?.top;
@@ -587,8 +552,7 @@ export function SelectionWordBankBar() {
 			}
 		: fitTop !== null
 			? { left: `${selection.x}px`, top: `${fitTop}px`, transform: "translateX(-50%)" }
-			: // First paint, before the card is measured: the old estimate, replaced before it shows.
-				selection.placeAbove
+			: selection.placeAbove
 				? {
 						left: `${selection.x}px`,
 						bottom: `${Math.max(POPOVER_EDGE, viewportHeight - selection.top + POPOVER_GAP)}px`,
@@ -609,10 +573,12 @@ export function SelectionWordBankBar() {
 			className="lanna-no-drag fixed z-50 w-max min-w-[18.5rem] max-w-[23.5rem] pointer-events-auto"
 		>
 			<div
-				className="lanna-menu-in origin-top flex flex-col gap-2 overflow-y-auto rounded-2xl border-2 border-border bg-card/98 p-3 shadow-2xl"
+				className={cn(
+					"lanna-menu-in flex flex-col gap-2 overflow-y-auto rounded-2xl border border-border bg-card p-3 shadow-raise-hi",
+					docked ? "origin-bottom-right" : selection.placeAbove ? "origin-bottom" : "origin-top",
+				)}
 				style={{ maxHeight: `calc(100dvh - ${POPOVER_EDGE * 2}px)` }}
 			>
-				{/* Always-visible header: headword, POS/morphology, and translation */}
 				<div className="flex flex-col gap-1 border-b border-border/60 pb-2">
 					<div className="flex items-start justify-between gap-2">
 						<div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
@@ -688,7 +654,6 @@ export function SelectionWordBankBar() {
 						</p>
 					)}
 
-					{/* Translation line — never blank */}
 					<div className="mt-0.5 min-h-[1.25rem]">
 						{loadingLookup && !lookup ? (
 							<span className="inline-block h-4 w-36 animate-pulse rounded bg-accent" />
@@ -704,7 +669,6 @@ export function SelectionWordBankBar() {
 						)}
 					</div>
 
-					{/* Quick external reference links (profile-aware) */}
 					<div className="mt-1 flex flex-wrap items-center gap-2 pt-0.5 font-ui text-[11px] text-muted-foreground">
 						{referenceUrl && referenceLabel && (
 							<>
@@ -766,7 +730,6 @@ export function SelectionWordBankBar() {
 					</div>
 				</div>
 
-				{/* Action buttons */}
 				<div className="flex flex-wrap items-center gap-1.5">
 					<button
 						type="button"
@@ -774,7 +737,7 @@ export function SelectionWordBankBar() {
 						onClick={() => void speak(selection.text).catch(() => {})}
 						aria-label="Listen to selection"
 						title="Play pronunciation"
-						className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent/60 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent/60 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						<Volume2Icon className="size-4" />
 					</button>
@@ -787,7 +750,7 @@ export function SelectionWordBankBar() {
 							disabled={wordSaved}
 							data-testid="selection-add-word"
 							className={cn(
-								"flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 font-ui text-xs font-semibold transition-colors whitespace-nowrap",
+								"flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-ui text-xs font-semibold transition-colors whitespace-nowrap",
 								wordSaved ? "bg-go/15 text-go" : "bg-go text-primary-foreground hover:brightness-105",
 							)}
 						>
@@ -812,7 +775,7 @@ export function SelectionWordBankBar() {
 						disabled={phraseSaved}
 						data-testid="selection-save-phrase"
 						className={cn(
-							"flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 font-ui text-xs font-semibold transition-colors whitespace-nowrap",
+							"flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-ui text-xs font-semibold transition-colors whitespace-nowrap",
 							phraseSaved
 								? "bg-xp/15 text-xp"
 								: selection.isSingleWord
@@ -840,7 +803,7 @@ export function SelectionWordBankBar() {
 						disabled={asking}
 						title="Ask the tutor about this, in a chat"
 						data-testid="selection-ask"
-						className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 font-ui text-xs font-semibold text-foreground transition-colors whitespace-nowrap hover:bg-well-2 disabled:opacity-60"
+						className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-1.5 font-ui text-xs font-semibold text-foreground transition-colors whitespace-nowrap hover:bg-well-2 disabled:opacity-60"
 					>
 						<MessageCircleQuestionIcon className="size-3.5" />
 						Ask

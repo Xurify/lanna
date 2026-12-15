@@ -1,23 +1,7 @@
 "use strict";
 
-/*
- * Connect YouTube (Watch picks, 2026-11-05). YouTube's API gives no watch
- * history and no recommendations, so the app reads them the way the YouTube
- * site does: the learner signs in to Google in a window of the app's own,
- * with its own browser session (partition "persist:lanna-youtube", nothing
- * shared with the app window), and the main process later fetches three
- * pages through that session: the history, the home page's
- * recommendations and the subscribed channels, and YouTube's account
- * switcher, which says who is signed in. Only the page text leaves this
- * file; the renderer hands it to the server, which keeps the lists of
- * videos and channels and the account's name, handle and picture link
- * (src/server/discover.ts). Cookies stay in the session's own storage;
- * Disconnect clears it.
- *
- * The sign-in window may go to Google's and YouTube's own hosts only and
- * has no preload. Google may refuse a sign-in from a window it does not
- * recognize as a browser; the Watch page then offers a Takeout export.
- */
+// YouTube's Data API gives no watch history or recommendations; those pages need a signed-in session.
+// Google may refuse a sign-in from a window it does not recognize as a browser.
 
 const PARTITION = "persist:lanna-youtube";
 const SIGN_IN =
@@ -30,12 +14,10 @@ const LISTS = {
 	recommended: "https://www.youtube.com/",
 	subscriptions: "https://www.youtube.com/feed/channels",
 };
-/** Who is signed in: YouTube's own account menu data (the name, the handle, the picture). */
 const ACCOUNT = "https://www.youtube.com/getAccountSwitcherEndpoint";
 const MAX_PAGE = 12_000_000;
 const MAX_ACCOUNT = 2_000_000;
 
-/** Google's and YouTube's hosts: the sign-in flow, consent and 2-step pages. */
 function allowedUrl(target) {
 	try {
 		const u = new URL(target);
@@ -62,8 +44,6 @@ function createYouTube({ session, BrowserWindow, userAgent }) {
 		return cookies.some((c) => c.name === "LOGIN_INFO" || c.name === "SAPISID" || c.name === "__Secure-3PAPISID");
 	}
 
-	/** Open the sign-in window; resolves when YouTube has a signed-in session
-	 *  or the window is closed. */
 	function connect(parent) {
 		if (pending && win && !win.isDestroyed()) {
 			win.focus();
@@ -97,9 +77,7 @@ function createYouTube({ session, BrowserWindow, userAgent }) {
 			contents.on("did-navigate", async (_event, target) => {
 				try {
 					if (new URL(target).hostname === "www.youtube.com" && (await signedIn())) finish(true);
-				} catch {
-					// a page that is not a URL is not the end of the sign-in
-				}
+				} catch {}
 			});
 			win.on("closed", () => {
 				win = null;
@@ -110,7 +88,6 @@ function createYouTube({ session, BrowserWindow, userAgent }) {
 		return pending;
 	}
 
-	/** One list's page, fetched through the signed-in session. */
 	async function read(list) {
 		const url = LISTS[list];
 		if (!url) throw new Error("Unknown YouTube list.");
@@ -121,7 +98,6 @@ function createYouTube({ session, BrowserWindow, userAgent }) {
 		return { signedIn: true, html: html.length > MAX_PAGE ? html.slice(0, MAX_PAGE) : html };
 	}
 
-	/** The account switcher's answer, fetched through the signed-in session. */
 	async function account() {
 		if (!(await signedIn())) return { signedIn: false };
 		const res = await ses().fetch(ACCOUNT, {
@@ -149,7 +125,6 @@ function createYouTube({ session, BrowserWindow, userAgent }) {
 	};
 }
 
-/** The renderer's only door to it: status, connect, read a list, who is signed in, disconnect. */
 function registerYouTubeIPC(ipcMain, { trusted, youtube, BrowserWindow }) {
 	ipcMain.handle("lanna:youtube", async (event, command) => {
 		if (!trusted(event)) throw new Error("Untrusted desktop request.");

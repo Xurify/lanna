@@ -1,0 +1,53 @@
+{
+	"scene": "station",
+	"turns": [
+		{
+			"tutor": { "text": "Tere. Kuhu te sõidate?", "en": "Hello. Where are you travelling to?" },
+			"options": [
+				{ "text": "Tere. Mul on vaja piletit Tartusse.", "correct": true, "lemmas": ["vaja", "pilet"] },
+				{ "text": "Tere. Mul on vaja piletit Tartus.", "why": "Travelling to Tartu is the illative: 'Tartusse'; 'Tartus' means in Tartu." },
+				{ "text": "Tere. Ma on vaja piletit Tartusse.", "why": "Needing is said with the adessive: 'mul on vaja'." }
+			]
+		},
+		{
+			"tutor": { "text": "Üks suund või edasi-tagasi?", "en": "One way or return?" },
+			"options": [
+				{ "text": "Edasi-tagasi, palun.", "correct": true, "lemmas": ["edasi", "tagasi", "palun"] },
+				{ "text": "Tagasi-edasi, palun.", "why": "The fixed phrase is 'edasi-tagasi': there first, then back." },
+				{ "text": "Siia-tagasi, palun.", "why": "A return ticket is 'edasi-tagasi', there and back; 'siia' means here." }
+			]
+		},
+		{
+			"tutor": { "text": "Mis päevaks?", "en": "For which day?" },
+			"options": [
+				{ "text": "Reede hommikuks.", "correct": true, "lemmas": ["reede", "hommik"] },
+				{ "text": "Reede hommikusse.", "why": "For a time Estonian uses the translative -ks: 'reede hommikuks'; '-sse' is into a place." },
+				{ "text": "Reede hommikut.", "why": "For a time the ending is -ks: 'reede hommikuks'; 'hommikut' is the partitive." }
+			]
+		},
+		{
+			"tutor": { "text": "Rong läheb kell kaheksa.", "en": "The train leaves at eight o'clock." },
+			"options": [
+				{ "text": "Hästi. Kui palju pilet maksab?", "correct": true, "lemmas": ["pilet", "maksma"] },
+				{ "text": "Hästi. Kui palju pilet maksad?", "why": "'Maksad' is you pay; the ticket costs: 'maksab'." },
+				{ "text": "Hästi. Kui palju piletit maksab?", "why": "The ticket is the subject: the nominative 'pilet', not the partitive 'piletit'." }
+			]
+		},
+		{
+			"tutor": { "text": "Kaksteist eurot.", "en": "Twelve euros." },
+			"options": [
+				{ "text": "Ma maksan kaardiga.", "correct": true, "lemmas": ["maksma", "kaart"] },
+				{ "text": "Ma maksan kaardi.", "why": "Paying by card is the comitative -ga: 'kaardiga'." },
+				{ "text": "Ma maksma kaardiga.", "why": "With ma the verb ends in -n: 'maksan'." }
+			]
+		},
+		{
+			"tutor": { "text": "Siin on teie pilet. Rong väljub kolmandalt platvormilt.", "en": "Here is your ticket. The train leaves from platform three." },
+			"options": [
+				{ "text": "Kolmandalt platvormilt. Aitäh!", "correct": true, "lemmas": ["kolmas", "aitäh"] },
+				{ "text": "Kolmandale platvormile. Aitäh!", "why": "The train leaves from the platform: the ablative -lt, 'platvormilt'; '-le' is onto it." },
+				{ "text": "Kolmandalt platvormil. Aitäh!", "why": "Both words take the same case: 'kolmandalt platvormilt'." }
+			]
+		}
+	]
+}

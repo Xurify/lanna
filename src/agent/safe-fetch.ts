@@ -12,7 +12,7 @@ export class SafeFetchError extends Error {
 	}
 }
 
-/** Reserved ranges from IANA's IPv4 and IPv6 special-purpose address registries (RFC 6890). */
+// The reserved ranges come from IANA's IPv4 and IPv6 special-purpose address registries (RFC 6890).
 const BLOCKED = new net.BlockList();
 for (const [address, prefix] of [
 	["0.0.0.0", 8],
@@ -40,6 +40,8 @@ for (const [address, prefix] of [
 	["2001::", 23],
 	["2001:db8::", 32],
 	["2002::", 16],
+	["3fff::", 20],
+	["5f00::", 16],
 	["fc00::", 7],
 	["fe80::", 10],
 	["fec0::", 10],
@@ -48,18 +50,18 @@ for (const [address, prefix] of [
 	BLOCKED.addSubnet(address, prefix, "ipv6");
 }
 
-/** The IPv4 address an IPv6 address carries: IPv4-mapped (::ffff:a.b.c.d) and the NAT64 prefix (RFC 6052). */
+// IPv4-translated addresses (::ffff:0:a.b.c.d) are defined in RFC 2765.
+// The NAT64 prefix is defined in RFC 6052.
 function embeddedIPv4(ip: string): string | null {
 	// The URL parser writes every IPv6 form in one canonical shape, so one pattern covers them all.
 	const canonical = new URL(`http://[${ip}]/`).hostname.slice(1, -1);
-	const match = /^(?:::ffff:|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(canonical);
+	const match = /^(?:::ffff:(?:0:)?|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(canonical);
 	if (!match) return null;
 	const high = Number.parseInt(match[1]!, 16);
 	const low = Number.parseInt(match[2]!, 16);
 	return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
 }
 
-/** True only for an address on the public internet. */
 export function isPublicAddress(address: string): boolean {
 	const ip = address.replace(/^\[|\]$/g, "").split("%")[0] ?? "";
 	const family = net.isIP(ip);
@@ -72,7 +74,7 @@ export function isPublicAddress(address: string): boolean {
 
 const INTERNAL_SUFFIXES = [".localhost", ".local", ".internal", ".lan", ".home.arpa", ".intranet"];
 
-export type Resolver = (host: string) => Promise<string[]>;
+type Resolver = (host: string) => Promise<string[]>;
 export interface TransportRequest {
 	url: URL;
 	method: string;
@@ -101,7 +103,6 @@ function toHeaders(raw: http.IncomingHttpHeaders): Headers {
 	return headers;
 }
 
-/** Connects to the addresses it was given and to nothing else, so a name that resolves differently a moment later cannot reach another host. */
 const connectPinned: Transport = (request) =>
 	new Promise((resolve, reject) => {
 		const client = request.url.protocol === "https:" ? https : http;
@@ -135,7 +136,6 @@ const connectPinned: Transport = (request) =>
 		outgoing.end();
 	});
 
-/** What the guard calls out to. Tests replace these; nothing else does. */
 export const safeFetchSeams: {
 	resolve: Resolver;
 	transport: Transport;
@@ -148,14 +148,12 @@ export const safeFetchSeams: {
 	allowedPorts: new Set(["", "80", "443"]),
 };
 
-export interface SafeFetchOptions {
+interface SafeFetchOptions {
 	method?: string;
 	headers?: Record<string, string>;
 	body?: Uint8Array | string;
 	signal?: AbortSignal;
-	/** Decoded bytes the response may hold. */
 	maxBytes?: number;
-	/** The whole request, redirects and body included. */
 	timeoutMs?: number;
 	maxRedirects?: number;
 }
@@ -164,9 +162,15 @@ const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+// The Fetch spec drops the Authorization header on a cross-origin redirect (the authorization step of HTTP-redirect fetch).
+// undici and browsers never forward cookie or proxy-authorization headers either.
+const CREDENTIAL_HEADERS = new Set(["authorization", "cookie", "proxy-authorization"]);
+
+function withoutCredentials(headers: Record<string, string>): Record<string, string> {
+	return Object.fromEntries(Object.entries(headers).filter(([name]) => !CREDENTIAL_HEADERS.has(name.toLowerCase())));
+}
 const NO_BODY_STATUSES = new Set([101, 204, 205, 304]);
 
-/** Throws unless the URL is plain http(s) to a public host; returns the addresses to connect to. */
 export async function assertPublicUrl(input: string | URL): Promise<{ url: URL; addresses: string[] }> {
 	let url: URL;
 	try {
@@ -227,12 +231,6 @@ function decoderFor(encoding: string): Transform | null {
 	}
 }
 
-/**
- * A fetch for URLs that someone other than the app chose. It refuses anything
- * that is not plain http(s) on the standard ports to a public address, checks
- * every redirect the same way, connects only to the addresses it checked, and
- * caps the redirects, the time and the decoded size.
- */
 export async function safeFetch(input: string | URL, options: SafeFetchOptions = {}): Promise<Response> {
 	const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
 	const signal = AbortSignal.any([
@@ -241,14 +239,18 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
 	]);
 	let method = (options.method ?? "GET").toUpperCase();
 	let body = options.body;
+	let headers = options.headers ?? {};
+	let origin: string | null = null;
 	let target: string | URL = input;
 	for (let hop = 0; ; hop++) {
 		const { url, addresses } = await assertPublicUrl(target);
+		if (origin !== null && url.origin !== origin) headers = withoutCredentials(headers);
+		origin = url.origin;
 		signal.throwIfAborted();
 		const response = await safeFetchSeams.transport({
 			url,
 			method,
-			headers: { "accept-encoding": "gzip, deflate, br", ...options.headers },
+			headers: { "accept-encoding": "gzip, deflate, br", ...headers },
 			body,
 			addresses,
 			signal,
@@ -264,15 +266,15 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
 			}
 			continue;
 		}
-		const headers = new Headers(response.headers);
-		const declared = Number(headers.get("content-length") ?? 0);
-		if (!headers.get("content-encoding") && declared > maxBytes) {
+		const received = new Headers(response.headers);
+		const declared = Number(received.get("content-length") ?? 0);
+		if (!received.get("content-encoding") && declared > maxBytes) {
 			response.body?.destroy();
 			throw new SafeFetchError("response too large");
 		}
-		const decoder = decoderFor(headers.get("content-encoding") ?? "");
-		headers.delete("content-encoding");
-		headers.delete("content-length");
+		const decoder = decoderFor(received.get("content-encoding") ?? "");
+		received.delete("content-encoding");
+		received.delete("content-length");
 		let payload: ReadableStream | null = null;
 		if (response.body && !NO_BODY_STATUSES.has(response.status) && method !== "HEAD") {
 			const source = response.body;
@@ -281,7 +283,11 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
 			else pipeline(source, limited, () => {});
 			payload = Readable.toWeb(limited) as ReadableStream;
 		} else response.body?.destroy();
-		const result = new Response(payload, { status: response.status, statusText: response.statusText, headers });
+		const result = new Response(payload, {
+			status: response.status,
+			statusText: response.statusText,
+			headers: received,
+		});
 		Object.defineProperty(result, "url", { value: url.href });
 		return result;
 	}

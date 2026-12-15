@@ -5,22 +5,15 @@ import { createPortal } from "react-dom";
 import { Trash2 } from "lucide-react";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { Button } from "@/components/ui/button";
-import type { ChatListItem } from "@/src/core";
+import { belongsToLayoutAccent, type ChatListItem } from "@/src/core";
 
-/**
- * Confirms sending one chat to the trash. A 409 (a turn or background job is
- * still running) keeps the dialog open with the server's own line and a
- * Try again.
- */
 export function DeleteSessionDialog({
 	chat,
 	onClose,
 	onDeleted,
 }: {
-	/** The session up for deletion; null = closed. */
 	chat: Pick<ChatListItem, "id" | "title"> | null;
 	onClose: () => void;
-	/** Success path — the sidebar owns navigation + list patching. */
 	onDeleted: (id: string) => void;
 }) {
 	const [busy, setBusy] = useState(false);
@@ -29,7 +22,6 @@ export function DeleteSessionDialog({
 	});
 	const [failure, setFailure] = useState<{ code: string; error: string } | null>(null);
 
-	// Fresh state per session: closing resets, opening a new chat starts clean.
 	useEffect(() => {
 		if (!chat) {
 			setBusy(false);
@@ -37,16 +29,13 @@ export function DeleteSessionDialog({
 		}
 	}, [chat]);
 
-	// Esc closes (claimed — a menu/dialog Esc must not also abort a turn).
 	useEffect(() => {
 		if (!chat) return;
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				// THE ONE-ESC LAW (keyboard round 2026-10-06): claim at the
-				// document level — a window-level stopPropagation cannot stop
-				// the earlier-registered global window listener.
-				e.preventDefault();
-				e.stopPropagation();
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key === "Escape") {
+				event.preventDefault();
+				event.stopPropagation();
 				onClose();
 			}
 		};
@@ -62,7 +51,6 @@ export function DeleteSessionDialog({
 			const res = await fetch(`/api/chats/${chat.id}`, { method: "DELETE" });
 			const body = (await res.json()) as { ok?: boolean; error?: string; code?: string };
 			if (!res.ok) {
-				// 409 (turn/jobs running) is retryable — keep the dialog open, show the server's line.
 				setFailure({ code: body.code ?? "error", error: body.error ?? `Delete failed (${res.status})` });
 				setBusy(false);
 				return;
@@ -78,7 +66,7 @@ export function DeleteSessionDialog({
 
 	return createPortal(
 		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
+			className="lanna-fade fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
 			{...backdropDismiss}
 		>
 			<DeleteSessionBody chat={chat} busy={busy} failure={failure} onClose={onClose} onRun={() => void run()} />
@@ -87,8 +75,6 @@ export function DeleteSessionDialog({
 	);
 }
 
-/** The dialog's pure body — exported for SSR pins (the settings-dialog /
- *  node-dialog body pattern). The wrapper owns state + effects + portal. */
 function DeleteSessionBody({
 	chat,
 	busy,
@@ -109,7 +95,7 @@ function DeleteSessionBody({
 			aria-labelledby="delete-session-title"
 			data-testid="delete-session-dialog"
 			onClick={(e) => e.stopPropagation()}
-			className="w-[28rem] max-w-[calc(100vw-2rem)] rounded-xl bg-card p-6 shadow-raise-hi animate-in zoom-in-95 duration-150"
+			className="lanna-dialog-in w-[28rem] max-w-[calc(100vw-2rem)] rounded-xl bg-card p-6 shadow-raise-hi"
 		>
 			<h2 id="delete-session-title" className="text-base font-semibold text-foreground">
 				Delete this chat?

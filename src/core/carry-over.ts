@@ -1,11 +1,7 @@
-/**
- * Carry-over: the plan tasks left unfinished on earlier days. Each day keeps
- * a snapshot of its plan (id, title, done); a task counts as carried until a
- * later day or today finishes it. Pure, so the rules are tested directly.
- */
+import { isoDaysBetween } from "./dated-scene.ts";
 
-/** How many days back unfinished tasks are carried, and the window the
- *  "logged vs goal" pace is averaged over. */
+export const STALE_PLAN_DAYS = 2;
+
 export const RECENT_DAYS = 7;
 
 export interface PlannedSnapshot {
@@ -15,12 +11,10 @@ export interface PlannedSnapshot {
 }
 
 export interface DayPlanSnapshot {
-	/** Local day, YYYY-MM-DD. */
 	day: string;
 	tasks: PlannedSnapshot[];
 }
 
-/** The counters of a day's ledger that say a task was done. */
 interface DayLedger {
 	reviews?: number;
 	blitz?: number;
@@ -33,9 +27,6 @@ interface DayLedger {
 	fasts?: number;
 }
 
-/** A day's snapshot is only written when the plan is read, and some work
- *  (a review answer) never reads it: so the ledger has the last word on the
- *  tasks it counts one by one. Lessons, strengthen and words keep the snapshot. */
 export function doneInLedger(id: string, day: DayLedger): boolean {
 	switch (id) {
 		case "review":
@@ -60,23 +51,32 @@ export function doneInLedger(id: string, day: DayLedger): boolean {
 interface CarriedTask {
 	id: string;
 	title: string;
-	/** The latest day the task was planned and left unfinished. */
 	from: string;
 }
 
-/** Unfinished tasks from the days before `today`, newest appearance per task.
- *  A task finished on a later day, or done today, is not carried. */
+export function missedDaysBefore(days: readonly DayPlanSnapshot[], today: string): number {
+	const past = days.filter((day) => day.day < today).sort((left, right) => left.day.localeCompare(right.day));
+	const latestDay = past.at(-1)?.day;
+	if (!latestDay) return 0;
+	return Math.max(0, isoDaysBetween(latestDay, today) - 1);
+}
+
 export function carriedTasks(
 	days: readonly DayPlanSnapshot[],
 	today: string,
 	doneToday: ReadonlySet<string>,
+	opts?: { maxMissedDays?: number },
 ): CarriedTask[] {
+	const maxMissedDays = opts?.maxMissedDays ?? STALE_PLAN_DAYS;
+	if (Number.isFinite(maxMissedDays) && missedDaysBefore(days, today) >= maxMissedDays) {
+		return [];
+	}
 	const latest = new Map<string, CarriedTask>();
-	const past = days.filter((d) => d.day < today).sort((a, b) => a.day.localeCompare(b.day));
-	for (const d of past) {
-		for (const t of d.tasks) {
-			if (t.done) latest.delete(t.id);
-			else latest.set(t.id, { id: t.id, title: t.title, from: d.day });
+	const past = days.filter((day) => day.day < today).sort((left, right) => left.day.localeCompare(right.day));
+	for (const day of past) {
+		for (const task of day.tasks) {
+			if (task.done) latest.delete(task.id);
+			else latest.set(task.id, { id: task.id, title: task.title, from: day.day });
 		}
 	}
 	for (const id of doneToday) latest.delete(id);

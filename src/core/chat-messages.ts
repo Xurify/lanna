@@ -128,8 +128,7 @@ export function concludedByDismissalPair(
 ): [LannaMessage & AssistantMessage, LannaMessage & ToolResultMessage] {
 	const callId = `call_conc_${problemCallId}`;
 	const now = Date.now();
-	// pi-ai's history serializers read only the content blocks, so these
-	// stamps are placeholders.
+	// pi-ai's history serializers read only the content blocks, not the message stamps.
 	const syntheticStamps = {
 		api: "faux",
 		provider: "synthetic",
@@ -173,7 +172,7 @@ function cleanToolCallIds(messages: readonly LannaMessage[]): Set<string> {
 	return ids;
 }
 
-export interface ActiveProblem {
+interface ActiveProblem {
 	toolCallId: string;
 	input: unknown;
 }
@@ -225,7 +224,7 @@ export function modelSolutionForConclude(
 	return typeof input?.modelSolution === "string" ? input.modelSolution : undefined;
 }
 
-export interface ProblemPoseInput {
+interface ProblemPoseInput {
 	statement?: unknown;
 	mode?: unknown;
 	target?: unknown;

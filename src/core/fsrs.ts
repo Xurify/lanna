@@ -1,26 +1,17 @@
-/**
- * FSRS-5 scheduler (spaced review) — pure, browser-safe.
- *
- * The Free Spaced Repetition Scheduler models each card's memory with two
- * numbers: STABILITY (days until recall probability falls to 90%) and
- * DIFFICULTY (1–10). Every review updates both from the rating and from
- * how retrievable the card was at that moment. Formulas and the default
- * weights are FSRS-5's published ones (open-spaced-repetition/fsrs4anki,
- * "The Algorithm" wiki page); nothing here is fitted to one learner yet —
- * per-learner optimization needs a few hundred reviews first.
- */
+// FSRS-5 models stability as the days until recall probability falls to 90%.
+// Its formulas and default weights are published on the open-spaced-repetition fsrs4anki wiki, 'The Algorithm' page.
 
-export type Rating = 1 | 2 | 3 | 4; // Again · Hard · Good · Easy
+export type Rating = 1 | 2 | 3 | 4;
 
 export const RATING_LABELS: Record<Rating, string> = { 1: "Again", 2: "Hard", 3: "Good", 4: "Easy" };
 
-/** FSRS-5 default parameters. */
+// These are FSRS-5's published default weights.
 export const FSRS5_WEIGHTS = [
 	0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046, 1.54575, 0.1192, 1.01925, 1.9395, 0.11, 0.29605,
 	2.2698, 0.2315, 2.9898, 0.51655, 0.6621,
 ] as const;
 
-/** The 19 FSRS-5 parameters. */
+// FSRS-5 has 19 parameters.
 type Weights = readonly [
 	number,
 	number,
@@ -52,25 +43,20 @@ export interface MemoryState {
 }
 
 interface SchedulerOptions {
-	/** Target recall probability at the due date (0.7–0.97). */
 	retention?: number;
-	/** Longest interval in days. */
 	maxInterval?: number;
 	weights?: Weights;
 }
 
 const DAY_MS = 86_400_000;
-/** A failed card comes back within the session (minutes), not tomorrow. */
 const RELEARN_MS = 10 * 60_000;
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
-/** Probability of recall after `elapsedDays` at `stability`. */
 export function retrievability(elapsedDays: number, stability: number): number {
 	return Math.pow(1 + (FACTOR * Math.max(0, elapsedDays)) / stability, DECAY);
 }
 
-/** Days until retrievability falls to `retention`. */
 export function intervalDays(stability: number, retention = 0.9, maxInterval = 36500): number {
 	const raw = (stability / FACTOR) * (Math.pow(retention, 1 / DECAY) - 1);
 	return clamp(Math.round(raw), 1, maxInterval);
@@ -90,7 +76,7 @@ export function initialState(rating: Rating, weights: Weights = FSRS5_WEIGHTS): 
 function nextDifficulty(w: Weights, d: number, rating: Rating): number {
 	const delta = -w[6] * (rating - 3);
 	const damped = d + (delta * (10 - d)) / 9; // linear damping near 10
-	const reverted = w[7] * initDifficulty(w, 4) + (1 - w[7]) * damped; // mean reversion
+	const reverted = w[7] * initDifficulty(w, 4) + (1 - w[7]) * damped;
 	return clamp(reverted, 1, 10);
 }
 
@@ -109,10 +95,6 @@ function sameDayStability(w: Weights, s: number, rating: Rating): number {
 	return s * Math.exp(w[17] * (rating - 3 + w[18]));
 }
 
-/**
- * Apply one review. `state` is undefined for a card's first review;
- * `elapsedDays` is the time since the previous review (fractional).
- */
 export function review(
 	state: MemoryState | undefined,
 	rating: Rating,
@@ -133,15 +115,12 @@ export function review(
 	return { stability: clamp(stability, 0.1, 36500), difficulty };
 }
 
-/** When the card is due next, given its new state and the rating. Again
- *  re-queues within the session; everything else waits whole days. */
 export function nextDue(now: Date, state: MemoryState, rating: Rating, opts: SchedulerOptions = {}): Date {
 	if (rating === 1) return new Date(now.getTime() + RELEARN_MS);
 	const days = intervalDays(state.stability, opts.retention ?? 0.9, opts.maxInterval ?? 36500);
 	return new Date(now.getTime() + days * DAY_MS);
 }
 
-/** What each button would do — for the "Good · 4d" labels. */
 export function previewIntervals(
 	state: MemoryState | undefined,
 	elapsedDays: number,
@@ -156,7 +135,6 @@ export function previewIntervals(
 	return out;
 }
 
-/** "10m", "3d", "2mo", "1.5y" */
 export function formatInterval(days: number): string {
 	if (days < 1) return `${Math.max(1, Math.round(days * 1440))}m`;
 	if (days < 30) return `${Math.round(days)}d`;

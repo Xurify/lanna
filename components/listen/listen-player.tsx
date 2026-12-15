@@ -1,22 +1,5 @@
 "use client";
 
-/**
- * Listen (2026-10-28) — the input task's screen. Ten real
- * sentences the learner can follow (src/core/listen.ts picks them: at most
- * one unknown word each): each is played with the text hidden, and the
- * Slovak it said is typed (dictation). Picking one of three meanings was
- * dropped on 2026-11-03: it was too easy at the owner's level and could not
- * say why a sentence was missed. Then the Slovak appears with its one
- * stretch word marked and glossed. No grammar grading. A right answer shows
- * the typing matched, not that the meaning was understood.
- *
- * Full screen like a lesson (a focus mode; Escape leaves). Keys: Space plays
- * again, Enter checks the typed sentence or continues.
- * Space types a space when the answer field has focus. Audio comes from the
- * cached library (components/speech.tsx → /api/tts), so a sentence is
- * paid for once. The research the task rests on is in src/core/listen.ts.
- */
-
 import { EmptyState } from "@/components/quiet/empty-state";
 import { CapLabel } from "@/components/ui/cap-label";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -51,7 +34,7 @@ import {
 } from "@/components/task-frame";
 import { cn } from "@/lib/utils";
 import { useActiveTime } from "@/components/use-active-time";
-import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { prefetchSpeechQueue, speak, SpeechNotice, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { sfx, soundOn } from "@/components/lesson/sound";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import {
@@ -74,35 +57,29 @@ import {
 } from "@/src/core";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { SheetProgressBar } from "@/components/words/sheet-progress";
-import { keepSession, onSessionSaved, RefusedError, sendSession, type PendingSession } from "@/components/session-save";
+import { keepSession } from "@/components/session-save";
+import { useSessionSave } from "@/components/use-session-save";
 
 interface Rep {
 	item: ListenItem;
-	/** The Slovak typed; empty when the learner did not catch it. */
 	given: string;
 	verdict: ListenVerdict;
-	/** The text was shown before the answer. */
 	peeked: boolean;
-	/** Sentence shown (audio starts) → answer checked. */
 	ms: number;
-	/** How long the first playback took, when it finished before the answer; the
-	 *  speed model reads it (src/server/milestones.ts). */
 	heardMs?: number;
-	/** Plays after the first (the slow play counts). */
 	replays: number;
 }
 
 interface Outcome {
 	xp: number;
 	correct: number;
-	/** Typed, with only a missing accent (half XP). */
 	almost: number;
 	total: number;
 	queued: string[];
 	progress?: SheetProgress;
 }
 
-export interface ListenSheet {
+interface ListenSheet {
 	id: string;
 	title: string;
 	section?: string;
@@ -118,6 +95,7 @@ function sheetHref(sheet: ListenSheet): string {
 }
 
 const SHEET_GONE = "It was removed, or it belongs to another language.";
+const SHEET_EMPTY = "This cheatsheet has no phrase to play. A phrase with … in it is skipped.";
 
 const TOUCH_TALL = "pointer-coarse:h-11";
 const ENTER_KEY = "q-kbd hidden pointer-fine:inline-flex";
@@ -145,7 +123,15 @@ function sourceOf(item: ListenItem): string {
 			: `${item.stretch.length} new words`;
 }
 
-export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: ListenPlan | null; sheet?: ListenSheet }) {
+export function ListenPlayer({
+	initialPlan = null,
+	sheet,
+	count,
+}: {
+	initialPlan?: ListenPlan | null;
+	sheet?: ListenSheet;
+	count?: number;
+}) {
 	const lang = useActiveLanguage();
 	const router = useRouter();
 	const [plan, setPlan] = useState<ListenPlan | null>(initialPlan);
@@ -155,57 +141,60 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 	const [current, setCurrent] = useState<Rep | null>(null);
 	const [peeked, setPeeked] = useState(false);
 	const [draft, setDraft] = useState("");
-	// Replays of the current sentence (mirrors timing.current for the
-	// render): the text can be shown only once it has been heard twice.
 	const [replays, setReplays] = useState(0);
-	const [outcome, setOutcome] = useState<Outcome | null>(null);
 	const [practiceMs, setPracticeMs] = useState<number | null>(null);
-	const [saving, setSaving] = useState(false);
-	const [saveFailed, setSaveFailed] = useState(false);
-	const [saveRefused, setSaveRefused] = useState(false);
-	const lastSave = useRef<PendingSession | null>(null);
 	const startedAt = useRef(Date.now());
-	// Listening is mostly hearing, not clicking: the day's minutes count the
-	// time this tab is visible and focused (`ms` stays the wall-clock).
 	const activeTime = useActiveTime("listen", "passive");
-	// Per-sentence timing: when it was shown, how long the first playback
-	// took, how many times it was played again. The milestones page reads
-	// these as parsing speed, so they travel with every rep.
 	const timing = useRef<{ shownAt: number; heardMs?: number; replays: number }>({ shownAt: Date.now(), replays: 0 });
 	const finishing = useRef(false);
 	const loadSeq = useRef(0);
+	const { outcome, save, retrySave, resetSave, saving, saveFailed, saveRefused } = useSessionSave<Outcome>();
 
 	const load = useCallback(async () => {
 		const seq = ++loadSeq.current;
+		resetSave();
 		setPlan(null);
 		setError(null);
 		setIndex(0);
 		setReps([]);
 		setCurrent(null);
 		setPeeked(false);
-		setOutcome(null);
-		setSaveFailed(false);
-		setSaveRefused(false);
+		setDraft("");
+		setPracticeMs(null);
 		finishing.current = false;
 		try {
-			const res = await fetch(sheet ? sheetListenUrl(sheet) : "/api/listen");
-			if (sheet && res.status === 404) throw new Error(SHEET_GONE);
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const next = (await res.json()) as ListenPlan;
+			const response = await fetch(
+				sheet ? sheetListenUrl(sheet) : count ? `/api/listen?count=${count}` : "/api/listen",
+			);
+			if (sheet && response.status === 404) throw new Error(SHEET_GONE);
+			if (!response.ok) {
+				const body = (await response.json().catch(() => ({}))) as {
+					message?: string;
+				};
+				throw new Error(
+					typeof body?.message === "string" && body.message
+						? body.message
+						: sheet
+							? "Could not load this cheatsheet right now. Try again."
+							: "Could not load sentences right now. Try again.",
+				);
+			}
+			const next = (await response.json()) as ListenPlan;
 			if (seq !== loadSeq.current) return;
 			if (next.items.length === 0)
-				throw new Error(
-					sheet
-						? "This cheatsheet has no phrase to play. A phrase with … in it is skipped."
-						: "No sentences to listen to yet. Finish a lesson or two first.",
-				);
+				throw new Error(sheet ? SHEET_EMPTY : "No sentences to listen to yet. Finish a lesson or two first.");
 			setPlan(next);
 			startedAt.current = Date.now();
 			activeTime.restart();
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch (caughtError) {
+			if (seq !== loadSeq.current) return;
+			setError(
+				caughtError instanceof Error && caughtError.message
+					? caughtError.message
+					: "Could not load sentences right now. Try again.",
+			);
 		}
-	}, [activeTime, sheet]);
+	}, [activeTime, sheet, count, resetSave]);
 
 	const hadInitial = useRef(initialPlan !== null);
 	useEffect(() => {
@@ -216,14 +205,18 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 	const item = plan?.items[index] ?? null;
 	const total = plan?.items.length ?? 0;
 
-	// Stop any active audio when leaving the Listen page
 	useEffect(() => {
 		return () => {
 			stopSpeaking();
 		};
 	}, []);
 
-	// Each sentence plays as it arrives: the ear meets it before the eye.
+	useEffect(() => {
+		if (!plan || !lang || outcome) return;
+		const upcoming = plan.items.slice(index + 1, index + 4).map((upcomingItem) => upcomingItem.sentence);
+		if (upcoming.length > 0) prefetchSpeechQueue(upcoming, lang.code);
+	}, [plan, index, lang, outcome]);
+
 	useEffect(() => {
 		if (!item || current || outcome) return;
 		const t0 = Date.now();
@@ -248,12 +241,10 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 	};
 
 	const finish = useCallback(
-		async (all: Rep[]) => {
+		(all: Rep[]) => {
 			if (finishing.current) return;
 			finishing.current = true;
-			setSaving(true);
 			sfx.done();
-			// A right answer with the text shown first is not counted.
 			const correct = understood(all);
 			const almost = almostCount(all);
 			const tally: Outcome = {
@@ -263,100 +254,75 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 				total: all.length,
 				queued: [],
 			};
-			setOutcome(tally);
 			const activeMs = activeTime.finish();
 			setPracticeMs(activeMs);
-			try {
-				const timed = { ms: Date.now() - startedAt.current, activeMs, tz: new Date().getTimezoneOffset() };
-				lastSave.current = sheet
-					? keepSession(lang?.code ?? "sk", sheetListenUrl(sheet), {
-							reps: all.map((r) => ({
-								itemId: r.item.id,
-								given: r.given,
-								peeked: r.peeked,
-								replays: r.replays,
-								ms: r.ms,
-								heardMs: r.heardMs,
-							})),
-							section: sheet.section,
-							...timed,
-						})
-					: keepSession(lang?.code ?? "sk", "/api/listen", {
-							reps: all.map((r) => ({
-								itemId: r.item.id,
-								slug: r.item.slug,
-								lemma: r.item.lemma,
-								gloss: r.item.gloss,
-								sentence: r.item.sentence,
-								translation: r.item.translation,
-								given: r.given,
-								answer: "type",
-								verdict: r.verdict,
-								stretch: r.item.stretch.map((w) => w.slug).filter((s): s is string => !!s),
-								ms: r.ms,
-								heardMs: r.heardMs,
-								replays: r.replays,
-								peeked: r.peeked,
-								words: r.item.words,
-								stretchText: r.item.stretch.map((w) => w.text),
-							})),
-							...timed,
-						});
-				setOutcome(await sendSession<Outcome>(lastSave.current));
-			} catch (err) {
-				setSaveFailed(true);
-				setSaveRefused(err instanceof RefusedError);
-				setOutcome(tally);
-			} finally {
-				setSaving(false);
-			}
+			const timed = {
+				ms: Date.now() - startedAt.current,
+				activeMs,
+				tz: new Date().getTimezoneOffset(),
+			};
+			const session = sheet
+				? keepSession(lang?.code ?? "sk", sheetListenUrl(sheet), {
+						reps: all.map((r) => ({
+							itemId: r.item.id,
+							given: r.given,
+							peeked: r.peeked,
+							replays: r.replays,
+							ms: r.ms,
+							heardMs: r.heardMs,
+						})),
+						section: sheet.section,
+						...timed,
+					})
+				: keepSession(lang?.code ?? "sk", "/api/listen", {
+						reps: all.map((r) => ({
+							itemId: r.item.id,
+							slug: r.item.slug,
+							lemma: r.item.lemma,
+							gloss: r.item.gloss,
+							sentence: r.item.sentence,
+							translation: r.item.translation,
+							given: r.given,
+							answer: "type",
+							verdict: r.verdict,
+							stretch: r.item.stretch.map((w) => w.slug).filter((s): s is string => !!s),
+							ms: r.ms,
+							heardMs: r.heardMs,
+							replays: r.replays,
+							peeked: r.peeked,
+							words: r.item.words,
+							stretchText: r.item.stretch.map((w) => w.text),
+						})),
+						...timed,
+					});
+			save(session, tally);
 		},
-		[activeTime, lang, sheet],
+		[activeTime, lang, sheet, save],
 	);
 
-	const retrySave = async () => {
-		if (!lastSave.current || saving) return;
-		setSaving(true);
-		try {
-			setOutcome(await sendSession<Outcome>(lastSave.current));
-			setSaveFailed(false);
-			setSaveRefused(false);
-		} catch (err) {
-			setSaveFailed(true);
-			setSaveRefused(err instanceof RefusedError);
-		} finally {
-			setSaving(false);
-		}
-	};
-
-	useEffect(() => {
-		const session = lastSave.current;
-		if (!saveFailed || saveRefused || !session) return;
-		return onSessionSaved(session.id, (saved) => {
-			setOutcome(saved as Outcome);
-			setSaveFailed(false);
-		});
-	}, [saveFailed, saveRefused]);
-
-	/** Grade and show one answer. The time since the text was first shown
-	 *  is the speed model's; the first playback's length is kept too. */
 	const answerWith = (given: string, verdict: ListenVerdict) => {
 		if (!item || current) return;
 		if (verdict === "exact") sfx.right(1);
 		else if (verdict === "accents") sfx.almost();
 		else sfx.wrong();
 		const t = timing.current;
-		setCurrent({ item, given, verdict, peeked, ms: Date.now() - t.shownAt, heardMs: t.heardMs, replays: t.replays });
+		setCurrent({
+			item,
+			given,
+			verdict,
+			peeked,
+			ms: Date.now() - t.shownAt,
+			heardMs: t.heardMs,
+			replays: t.replays,
+		});
 	};
 
-	/** A typed sentence: the same grading the server repeats (judgeTyped). */
 	const submit = () => {
 		const given = draft.trim();
 		if (!item || current || !given) return;
 		answerWith(given, sheet ? judgeTyped(given, item.sentence, lang?.tag) : judgeTyped(given, item.sentence));
 	};
 
-	/** Nothing was caught: a miss, without typing something random to get past it. */
 	const giveUp = () => {
 		if (!item || current) return;
 		answerWith("", "wrong");
@@ -369,38 +335,34 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 		setCurrent(null);
 		setPeeked(false);
 		setDraft("");
-		if (index + 1 >= total) void finish(all);
+		if (index + 1 >= total) finish(all);
 		else setIndex((i) => i + 1);
 	};
 
-	// Keys: Escape leaves, Space replays, Enter continues. While
-	// the answer field has focus, only Escape and Enter reach the page: the
-	// field needs Space for a space.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			// The Enter that sends a typed answer is already handled by the field. This listener is re-registered on every render, so it is new by the time that same keypress reaches the window with the answer in place, and it would "continue" at once: the sentence and the verdict never showed. A held key must not skip a sentence either.
-			if (e.defaultPrevented || e.repeat) return;
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.defaultPrevented || event.repeat) return;
+			if (event.key === "Escape") {
 				router.push(sheet ? sheetHref(sheet) : readOrigin());
 				return;
 			}
 			if (outcome) {
-				if (e.key === "Enter" && !endEnterBlocked(e)) {
-					e.preventDefault();
+				if (event.key === "Enter" && !endEnterBlocked(event)) {
+					event.preventDefault();
 					router.push(sheet ? sheetHref(sheet) : "/");
 				}
 				return;
 			}
 			if (!item) return;
-			const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-			if (inField && !(e.key === "Enter" && current)) return;
-			if (current && e.key === "Enter") {
-				e.preventDefault();
+			const inField = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+			if (inField && !(event.key === "Enter" && current)) return;
+			if (current && event.key === "Enter") {
+				event.preventDefault();
 				advance();
 				return;
 			}
-			if (!current && e.key === " ") {
-				e.preventDefault();
+			if (!current && event.key === " ") {
+				event.preventDefault();
 				replay();
 			}
 		};
@@ -409,16 +371,37 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 	});
 
 	if (error && sheet) {
+		const isGone = error === SHEET_GONE;
+		const isEmpty = error === SHEET_EMPTY;
 		return (
 			<Frame>
 				<div className="mx-auto w-full max-w-3xl px-6 pt-[8vh]">
 					<EmptyState
 						testid="listen-error"
-						title={error === SHEET_GONE ? "This cheatsheet is not here" : "Nothing to listen to in this cheatsheet"}
+						title={
+							isGone
+								? "This cheatsheet is not here"
+								: isEmpty
+									? "Nothing to listen to in this cheatsheet"
+									: "Listen could not start"
+						}
 						action={
-							<Link href={error === SHEET_GONE ? "/words?tab=cheatsheets" : sheetHref(sheet)} className="q-btn primary">
-								{error === SHEET_GONE ? "All cheatsheets" : "Back to the cheatsheet"}
-							</Link>
+							isGone || isEmpty ? (
+								<Link href={isGone ? "/words?tab=cheatsheets" : sheetHref(sheet)} className="q-btn primary">
+									{isGone ? "All cheatsheets" : "Back to the cheatsheet"}
+								</Link>
+							) : (
+								<button type="button" onClick={() => void load()} className="q-btn primary">
+									Try again
+								</button>
+							)
+						}
+						secondary={
+							isGone || isEmpty ? undefined : (
+								<Link href={sheetHref(sheet)} className="q-btn ghost">
+									Back to the cheatsheet
+								</Link>
+							)
 						}
 					>
 						<p>{error}</p>
@@ -494,7 +477,7 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 					failed={saveFailed}
 					refused={saveRefused}
 					onAgain={() => void load()}
-					onRetrySave={() => void retrySave()}
+					onRetrySave={retrySave}
 				/>
 			</Frame>
 		);
@@ -562,6 +545,7 @@ export function ListenPlayer({ initialPlan = null, sheet }: { initialPlan?: List
 								<span className="hidden min-[360px]:inline">Slowly</span>
 							</button>
 						</div>
+						<SpeechNotice className="mt-3" />
 
 						{(current || peeked) && (
 							<div className="lanna-rise mt-6" data-testid="listen-sentence" data-word-lookup-enabled="true">
@@ -825,7 +809,7 @@ function SheetEndScreen({
 				<>
 					<button type="button" onClick={onAgain} className={cn(SECONDARY, TOUCH_TALL)} data-testid="listen-again">
 						<RepeatIcon className="size-4" />
-						Ten more
+						<CapLabel>{reps.length} more</CapLabel>
 					</button>
 					<Link href={sheetHref(sheet)} className={cn(PRIMARY, TOUCH_TALL)} data-testid="listen-sheet">
 						Back to the cheatsheet
@@ -902,9 +886,7 @@ function DictionaryEndScreen({
 	const words = reps
 		.flatMap((r) => r.item.stretch)
 		.filter((w, i, all) => all.findIndex((x) => x.lemma === w.lemma) === i);
-	// Missing an accent counts too: those sentences are worth hearing again.
 	const missed = reps.filter((r) => r.verdict !== "exact");
-	// The ones that went right are kept out of sight until asked for, but never lost: the sentence you got right is one you may want to see too.
 	const understood = reps.filter((r) => r.verdict === "exact");
 	return (
 		<TaskEnd
@@ -916,7 +898,7 @@ function DictionaryEndScreen({
 				<>
 					<button type="button" onClick={onAgain} className={cn(SECONDARY, TOUCH_TALL)} data-testid="listen-again">
 						<RepeatIcon className="size-4" />
-						Ten more
+						<CapLabel>{reps.length} more</CapLabel>
 					</button>
 					<Link href="/" className={cn(PRIMARY, TOUCH_TALL)} data-testid="listen-today">
 						Today

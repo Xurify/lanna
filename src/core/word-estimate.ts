@@ -184,7 +184,7 @@ function wordsUnderPriorCurve(centerLogRank: number, dictionarySize: number): nu
 
 const priorCenters = new Map<string, number>();
 
-export function priorCenterLogRank(priorSize: number, dictionarySize: number): number {
+function priorCenterLogRank(priorSize: number, dictionarySize: number): number {
 	const target = Math.round(Math.min(Math.max(MIN_PRIOR_SIZE, priorSize), dictionarySize * PRIOR_SHARE_CEILING));
 	const key = `${target}/${dictionarySize}`;
 	const kept = priorCenters.get(key);

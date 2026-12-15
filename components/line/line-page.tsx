@@ -1,16 +1,5 @@
 "use client";
 
-/**
- * Today's line (2026-11-06; docs/research/creator-hooks.md,
- * proposal 1), in the task frame the lessons and Listen use: a focus mode
- * (Escape leaves), one card, one bar at the bottom. The sentence plays as the
- * card opens and nothing is shown until the learner has typed what they
- * caught. The result is a count, the learner's own, never a grade: the words
- * caught stand in full, the missed ones fade, a missing mark is underlined.
- * In the evening the same sentence comes back and the two counts sit side by
- * side. Keys: Space plays, Enter checks, then Enter leaves.
- */
-
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -21,12 +10,12 @@ import { EmptyState } from "@/components/quiet/empty-state";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { useActiveTime } from "@/components/use-active-time";
-import { COLUMN, Dock, PracticeCard, PRIMARY, SECONDARY, TaskTop } from "@/components/task-frame";
+import { COLUMN, Dock, onFocusedControl, PracticeCard, PRIMARY, SECONDARY, TaskTop } from "@/components/task-frame";
 import type { QIconName } from "@/components/quiet/icon-paths";
 import { QUIET } from "@/components/ui/learn-buttons";
 import { LineHistory } from "@/components/line/line-history";
 import { SourcesNote } from "@/components/sources/sources-note";
-import { scoreLine, sentenceWordSpans, type LineRecord, type LineState } from "@/src/core";
+import { belongsToLayoutAccent, scoreLine, sentenceWordSpans, type LineRecord, type LineState } from "@/src/core";
 
 type Phase = "ask-morning" | "ask-evening" | "waiting" | "done" | "no-line";
 
@@ -48,7 +37,6 @@ export function LinePage({ initial }: { initial: LineState }) {
 	const [plays, setPlays] = useState(0);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	// The hearing just answered stays on the card until the learner goes on.
 	const [justHeard, setJustHeard] = useState<"morning" | "evening" | null>(null);
 	const [showTable, setShowTable] = useState(false);
 	const time = useActiveTime("listen", "interactive");
@@ -69,9 +57,7 @@ export function LinePage({ initial }: { initial: LineState }) {
 		[item],
 	);
 
-	// The line plays as the card opens: the ear meets it before anything is
-	// shown. Once per hearing: the ref outlives React's second effect pass in
-	// development, so the first play is not counted twice.
+	// React StrictMode runs effects twice in development, so a ref is needed to count the first play once.
 	const autoPlayed = useRef<string | null>(null);
 	useEffect(() => {
 		if (!asking || !item) return;
@@ -91,16 +77,17 @@ export function LinePage({ initial }: { initial: LineState }) {
 			setError(null);
 			const activeMs = time.finish();
 			try {
-				const res = await fetch("/api/line", {
+				const response = await fetch("/api/line", {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify({ phase: askPhase, itemId: item.id, typed: given, plays, activeMs }),
 				});
-				const body = (await res.json().catch(() => null)) as { state?: LineState; message?: string } | null;
-				if (!res.ok || !body?.state) {
-					setError(body?.message ?? "The line could not be saved. Reload the page and try again.");
+				const body = (await response.json().catch(() => null)) as { state?: LineState; message?: string } | null;
+				if (!response.ok || !body?.state) {
+					time.restart();
+					setError(body?.message ?? "Could not save your line. Check your connection and try again.");
 					const fresh = await fetch("/api/line")
-						.then((r) => r.json() as Promise<LineState>)
+						.then((refreshResponse) => (refreshResponse.ok ? (refreshResponse.json() as Promise<LineState>) : null))
 						.catch(() => null);
 					if (fresh) setView(fresh);
 					return;
@@ -110,6 +97,9 @@ export function LinePage({ initial }: { initial: LineState }) {
 				setJustHeard(askPhase);
 				setTyped("");
 				setPlays(0);
+			} catch {
+				time.restart();
+				setError("Could not save your line. Check your connection and try again.");
 			} finally {
 				setBusy(false);
 			}
@@ -122,23 +112,22 @@ export function LinePage({ initial }: { initial: LineState }) {
 		time.restart();
 	};
 
-	// Keys: Escape leaves, Space plays, Enter checks (the field) or leaves (the result).
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.defaultPrevented || e.repeat) return;
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.defaultPrevented || event.repeat) return;
+			if (event.key === "Escape") {
 				router.push("/");
 				return;
 			}
-			const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+			if (onFocusedControl(event)) return;
 			if (asking) {
-				if (!inField && e.key === " ") {
-					e.preventDefault();
+				if (event.key === " ") {
+					event.preventDefault();
 					play();
 				}
 				return;
 			}
-			if (e.key === "Enter" && !inField && phase !== "no-line") router.push("/");
+			if (event.key === "Enter" && phase !== "no-line") router.push("/");
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
@@ -347,9 +336,6 @@ export function LinePage({ initial }: { initial: LineState }) {
 	);
 }
 
-/** One hearing: the count as the figure, the sentence with every word marked,
- *  what was typed when it fell short, the meaning and the new words. With a
- *  morning record to compare to, the change since then sits by the figure. */
 function Result({ record, compare }: { record: LineRecord; compare: LineRecord | null }) {
 	const lang = useActiveLanguage();
 	const score = scoreLine(record.sentence, record.typed);
@@ -433,8 +419,6 @@ function Result({ record, compare }: { record: LineRecord; compare: LineRecord |
 	);
 }
 
-/** The whole window, not a column beside the sidebar. The sidebar stays
- *  underneath, so the page is centred in the window and the rail never shows. */
 function Frame({ children }: { children: React.ReactNode }) {
 	return (
 		<div data-testid="line-frame" className="fixed inset-0 z-40 flex flex-col bg-background">

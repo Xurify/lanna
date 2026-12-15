@@ -1,8 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 
-// Remove this migration and src/server/media-backup.ts after all local profiles and backups
-// are verified on media/. Keep src/core/media-path.ts so older backups still restore correctly.
 function checkMerge(source: string, target: string): void {
 	const from = fs.lstatSync(source);
 	const to = fs.existsSync(target) ? fs.lstatSync(target) : null;

@@ -1,0 +1,53 @@
+{
+	"scene": "way",
+	"turns": [
+		{
+			"tutor": { "text": "Kas ma saan teid aidata?", "en": "Can I help you?" },
+			"options": [
+				{ "text": "Jah, palun. Kus on rongijaam?", "correct": true, "lemmas": ["kus", "jaam"] },
+				{ "text": "Jah, palun. Kuhu on rongijaam?", "why": "The station is not moving: 'kus' asks where something is; 'kuhu' asks where to." },
+				{ "text": "Jah, palun. Kus olen rongijaam?", "why": "'Olen' goes with ma; for the station the verb is 'on': 'kus on'." }
+			]
+		},
+		{
+			"tutor": { "text": "Jaam ei ole kaugel. Minge otse ristmikuni.", "en": "The station is not far. Go straight on to the crossroads." },
+			"options": [
+				{ "text": "Otse ristmikuni ja siis?", "correct": true, "lemmas": ["otse", "siis"] },
+				{ "text": "Otse ristmikul ja siis?", "why": "Up to the crossroads is the terminative 'ristmikuni'; 'ristmikul' means at the crossroads." },
+				{ "text": "Otse ristmikus ja siis?", "why": "Up to the crossroads is 'ristmikuni'; 'ristmikus' would mean inside it." }
+			]
+		},
+		{
+			"tutor": { "text": "Siis keerake vasakule.", "en": "Then turn left." },
+			"options": [
+				{ "text": "Vasakule, selge. Kas see on kaugel?", "correct": true, "lemmas": ["vasak", "selge", "kaugel"] },
+				{ "text": "Vasakul, selge. Kas see on kaugel?", "why": "Turning goes to the left: 'vasakule'; 'vasakul' is on the left, where something is." },
+				{ "text": "Vasakule, selge. Kas see olen kaugel?", "why": "'See' is it, so the verb is 'on'; 'olen' goes with ma." }
+			]
+		},
+		{
+			"tutor": { "text": "Ei, umbes kümme minutit jala.", "en": "No, about ten minutes on foot." },
+			"options": [
+				{ "text": "Kas ma saan ka bussiga minna?", "correct": true, "lemmas": ["saama", "buss", "minema"] },
+				{ "text": "Kas ma saan ka bussiga minema?", "why": "After saama the da-infinitive follows: 'minna'; 'minema saama' means to get away." },
+				{ "text": "Kas ma saan ka bussis minna?", "why": "By bus is the comitative -ga: 'bussiga'; 'bussis' means inside the bus." }
+			]
+		},
+		{
+			"tutor": { "text": "Jah, viies buss läheb jaama.", "en": "Yes, bus number five goes to the station." },
+			"options": [
+				{ "text": "Kus on bussipeatus?", "correct": true, "lemmas": ["kus", "peatus"] },
+				{ "text": "Kuhu on bussipeatus?", "why": "'Kus' asks where something is; 'kuhu' asks where to, after a verb of motion." },
+				{ "text": "Kus on bussipeatust?", "why": "The stop is the subject: the nominative 'bussipeatus', not the partitive 'bussipeatust'." }
+			]
+		},
+		{
+			"tutor": { "text": "Peatus on seal, nurga peal.", "en": "The stop is over there, on the corner." },
+			"options": [
+				{ "text": "Suur aitäh!", "correct": true, "lemmas": ["suur", "aitäh"] },
+				{ "text": "Suurt aitäh!", "why": "Thank you very much is 'suur aitäh'; the partitive 'suurt' does not go with aitäh." },
+				{ "text": "Suur palun!", "why": "'Palun' is please or you're welcome; the thanks is 'aitäh'." }
+			]
+		}
+	]
+}

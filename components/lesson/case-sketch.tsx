@@ -4,15 +4,6 @@ import { cn } from "@/lib/utils";
 import { Arrow, Box, Curve, Dot, Figure, House, Line, Loop, Note, Patch, Sheet, Stroke } from "@/components/lesson/ink";
 import type { UnitId } from "@/src/core";
 
-/**
- * Case sketches (the click-through diagrams on the learn-first intro):
- * one drawing per case that shows what the preposition does, staged across
- * the unit's trigger words and across the genders, then landing on a real
- * sentence with the case ending marked. Drawn in ink (components/lesson/ink.tsx),
- * so it works offline and needs no generation. Built for the Slovak atlas
- * units; other languages get no sketch and keep the plain intro.
- */
-
 export type SceneKind =
 	| "into"
 	| "outof"
@@ -54,9 +45,6 @@ export interface SummaryRow {
 	note?: string;
 }
 
-/** The ending logic of one case, after the sketch stages: one row per kind
- *  of word, so the whole case reads at a glance. Every Slovak form is checked
- *  against the site's own case pages (slovak.wiki: /grammar/cases/<case>). */
 export const ROW_GLOSS: Partial<Record<SummaryRow["who"], string>> = {
 	"masculine animate": "životný: a person or an animal",
 	"masculine inanimate": "neživotný: a thing",

@@ -9,7 +9,12 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createNotifyHub, wireSource, type NotifySource } from "../components/server-events.tsx";
+import {
+	createNotifyHub,
+	wireSource,
+	wireVisibilityFallback,
+	type NotifySource,
+} from "../components/server-events.tsx";
 
 /** A source the test drives by hand — recordable, closable, honest. */
 function fakeSource() {
@@ -104,5 +109,82 @@ describe("notify hub + wireSource (the client channel wiring)", () => {
 		assert.equal(src.closed, false, "connected until the provider unmounts");
 		disconnect();
 		assert.equal(src.closed, true, "the effect's cleanup closes the source");
+	});
+});
+
+describe("wireVisibilityFallback", () => {
+	it("pauses timers while hidden, refreshes on return to visible, and cleans up on dispose", () => {
+		const listeners = new Map<string, Set<() => void>>();
+		const timers = new Map<number, { callback: () => void; delay: number }>();
+		let nextTimerId = 1;
+		let visibilityState: "visible" | "hidden" = "visible";
+
+		const previousWindow = (globalThis as { window?: unknown }).window;
+		const previousDocument = (globalThis as { document?: unknown }).document;
+		const previousNow = Date.now;
+		let fakeNow = 10_000;
+		Date.now = () => fakeNow;
+
+		(globalThis as { window: unknown }).window = {
+			setTimeout(callback: () => void, delay: number) {
+				const id = nextTimerId++;
+				timers.set(id, { callback, delay });
+				return id;
+			},
+			clearTimeout(id: number) {
+				timers.delete(id);
+			},
+		};
+		(globalThis as { document: unknown }).document = {
+			get visibilityState() {
+				return visibilityState;
+			},
+			addEventListener(name: string, listener: () => void) {
+				const set = listeners.get(name) ?? new Set();
+				listeners.set(name, set);
+				set.add(listener);
+			},
+			removeEventListener(name: string, listener: () => void) {
+				listeners.get(name)?.delete(listener);
+			},
+		};
+
+		try {
+			let ticks = 0;
+			const disposeInactive = wireVisibilityFallback({ active: false, intervalMs: 30_000, onTick: () => ticks++ });
+			assert.equal(timers.size, 0);
+			assert.equal(listeners.get("visibilitychange")?.size ?? 0, 0);
+			disposeInactive();
+
+			const dispose = wireVisibilityFallback({ active: true, intervalMs: 30_000, onTick: () => ticks++ });
+			assert.equal(timers.size, 1);
+			assert.equal(listeners.get("visibilitychange")?.size, 1);
+
+			visibilityState = "hidden";
+			for (const listener of listeners.get("visibilitychange") ?? []) listener();
+			assert.equal(timers.size, 0);
+
+			fakeNow += 5_000;
+			visibilityState = "visible";
+			for (const listener of listeners.get("visibilitychange") ?? []) listener();
+			assert.equal(ticks, 1);
+			assert.equal(timers.size, 1);
+
+			const pending = [...timers.values()][0]!;
+			timers.clear();
+			pending.callback();
+			assert.equal(ticks, 2);
+			assert.equal(timers.size, 1);
+
+			dispose();
+			assert.equal(timers.size, 0);
+			assert.equal(listeners.get("visibilitychange")?.size, 0);
+		} finally {
+			Date.now = previousNow;
+			if (previousWindow === undefined) delete (globalThis as { window?: unknown }).window;
+			else (globalThis as { window?: unknown }).window = previousWindow;
+			if (previousDocument === undefined) delete (globalThis as { document?: unknown }).document;
+			else (globalThis as { document?: unknown }).document = previousDocument;
+		}
 	});
 });

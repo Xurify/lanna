@@ -1,11 +1,3 @@
-/**
- * Guided Self-Talk Server Handler (2026-11-12)
- *
- * Records finished self-talk sessions into the day's ledger, counting
- * active speaking time toward the Speaking strand (P9 & P2), awarding XP,
- * and logging the practice session.
- */
-
 import {
 	calculateSelfTalkXp,
 	findUsedSuggestedWords,
@@ -18,14 +10,14 @@ import { progressStore } from "../store/progress.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { appendLessonLog } from "../store/corpus.ts";
 
-export interface SelfTalkCompleteInput {
+interface SelfTalkCompleteInput {
 	promptId: string;
 	activeSec: number;
 	transcript?: string;
 	tz?: number;
 }
 
-export interface SelfTalkOutcome {
+interface SelfTalkOutcome {
 	promptId: string;
 	xp: number;
 	metTarget: boolean;

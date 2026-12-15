@@ -1,31 +1,7 @@
-/**
- * Picks for Watch (2026-11-05) — behind /api/watch/discover.
- * The learner saves creators (a channel link, an @handle or one of their
- * videos); the app reads their newest uploads from the channel's feed,
- * and the videos from the learner's YouTube history, recommendations and
- * subscriptions when those were read (the desktop app's signed-in window,
- * electron/youtube.cjs, or a Google Takeout export). With a model set, the
- * cheap slot writes a handful of searches in the language from those
- * interests, once, and YouTube's search finds videos with subtitles.
- *
- * Every candidate is checked for free: YouTube's player data says which
- * caption tracks it has; `judgeSpoken` decides from the automatic track and
- * the original title whether it is spoken in the language; the track is
- * fetched and glossed locally for the known-word share. No model reads a
- * transcript here: a video is translated only when the learner picks it
- * (src/server/watch.ts prepareVideo), or when "keep one ready" prepares the
- * best pick because no video is waiting.
- *
- * Nothing about the account is kept but the lists themselves: the cookies
- * stay in the desktop app's own browser session.
- */
-
 import { createHash } from "node:crypto";
 import { activeProfile } from "../../config.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
-import type { Usage } from "@earendil-works/pi-ai";
 import {
 	agoToIso,
 	channelImage,
@@ -56,59 +32,43 @@ import {
 	accountFromSwitcher,
 	type YouTubeAccount,
 } from "../core/discover.ts";
+import { emit } from "../core/events.ts";
 import { tokenize, type StoryUsage } from "../core/reading.ts";
 import { TtlMemo } from "../core/ttl-memo.ts";
-import { MAX_SEGMENTS, MAX_VIDEO_SEC, segmentCues, videoCoverage, videoExpected, videoUrl } from "../core/watch.ts";
+import { MAX_SEGMENTS, MAX_VIDEO_SEC, segmentCues, videoUrl } from "../core/watch.ts";
 import { discoverStore, type YouTubeSignals } from "../store/discover.ts";
 import { knownWordStore } from "../store/known-words.ts";
 import { videoStore } from "../store/videos.ts";
 import { activeLanguage } from "./active-language.ts";
-import { knownWords, storyEngine, type KnownWords } from "./reading.ts";
-import {
-	extractJsonAfter,
-	fetchTrack,
-	fetchVideoMeta,
-	glossSegments,
-	pickTrack,
-	prepareStage,
-	prepareVideo,
-	watchState,
-} from "./watch.ts";
+import { knownWords, type KnownWords } from "./reading.ts";
+import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
+import { prepareStage, prepareVideo, watchState } from "./watch.ts";
+import { extractJsonAfter, fetchTrack, fetchVideoMeta, pickTrack } from "./watch-captions.ts";
+import { measurePlainLines } from "./watch-gloss.ts";
+import { usageStep } from "./usage-step.ts";
 
 const UA =
 	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 const WEB_VERSION = "2.20251101.00.00";
-/** YouTube's search filter for videos with subtitles or CC. */
+// YouTube's search filter for videos with subtitles or CC.
 const SUBTITLES_FILTER = "EgIoAQ==";
-/** A channel's videos tab, for the browse fallback when the feed fails. */
 const VIDEOS_TAB = "EgZ2aWRlb3PyBgQKAjoA";
-/** A channel's search tab: browse with this and a `query`. */
 const CHANNEL_SEARCH = "EgZzZWFyY2jyBgQKAloA";
 
-/** How long the picks stay fresh before a visit reads the feeds again. */
 const REFRESH_AFTER_MS = 6 * 3_600_000;
-/** Newest uploads read per creator, and per subscribed channel not saved. */
 const PER_CREATOR = 12;
 const PER_SUBSCRIPTION = 2;
 const MAX_SUBSCRIPTIONS = 120;
-/** History and recommendations checked per refresh, newest first. */
 const MAX_HISTORY = 60;
 const MAX_RECOMMENDED = 60;
-/** Videos checked per refresh at most; the rest wait for the next one. */
 const MAX_SCANS = 250;
 const SEARCH_COUNT = 6;
 const PER_SEARCH = 8;
-/** Searches are written again after this long, or when the interests change. */
 const SEARCHES_AFTER_MS = 14 * 86_400_000;
-/** A measured share older than this is measured again (the learner learns). */
 const REMEASURE_AFTER_MS = 7 * 86_400_000;
-/** Below this the best pick is not prepared on its own: it would cost a model call for a video that is too hard. */
 const KEEP_READY_FLOOR = 0.88;
-/** Channels suggested on the Watch page. */
 const SUGGESTIONS_SHOWN = 12;
-/** Videos listed under a creator on the Watch page. */
 const CREATOR_VIDEOS = 4;
-/** Videos checked when the learner lists a creator's newest or searches the channel. */
 const CREATOR_LIST = 20;
 
 const captionLangs = (): string[] => [
@@ -139,7 +99,6 @@ async function innertube(
 	return (await res.json()) as Json;
 }
 
-/** Up to `n` jobs at a time. */
 async function pool<T>(
 	items: readonly T[],
 	n: number,
@@ -161,9 +120,6 @@ async function pool<T>(
 	await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
 }
 
-// ─── Channels ───────────────────────────────────────────────────────────────
-
-/** A channel's newest uploads: its feed, or its videos tab when the feed fails. */
 async function channelVideos(
 	channelId: string,
 	signal?: AbortSignal,
@@ -200,10 +156,7 @@ async function channelVideos(
 	};
 }
 
-/** Videos in one channel that match `query`, as YouTube's channel search
- *  ranks them. The page is read twice: in the language for the titles as
- *  written (an English page translates them), and in English for the
- *  relative dates, which only English can be read in. */
+// Relative dates on YouTube pages can only be read in English.
 async function channelSearch(
 	channelId: string,
 	query: string,
@@ -212,7 +165,6 @@ async function channelSearch(
 	return withDates(channelId, { browseId: channelId, params: CHANNEL_SEARCH, query }, opts);
 }
 
-/** A browse page's videos with titles from the page in the language and dates from the page in English. */
 async function withDates(
 	channelId: string,
 	body: Json,
@@ -231,9 +183,6 @@ async function withDates(
 	});
 }
 
-/** A channel's uploads, newest first, from its videos tab (withDates), with
- *  the feed's exact dates where the feed has the video. The feed alone lists
- *  only a few, and no older ones. */
 async function channelUploads(
 	channelId: string,
 	opts: { signal?: AbortSignal; now?: Date } = {},
@@ -244,21 +193,12 @@ async function channelUploads(
 	return listed.length ? listed : feed.videos;
 }
 
-/** A saved creator's newest uploads (channelUploads), or the videos a search of
- *  the channel finds, each checked as for a pick (free: player data and
- *  captions, glossed locally; no model). A video checked before is not
- *  fetched again. The checks are kept, so they feed the picks as well. */
-/** What YouTube listed for a channel, kept so opening a creator again, or
- *  switching Best and Newest, is not three more requests to YouTube. The
- *  list is what is kept; whether each video is in the library, dismissed or
- *  checked is read fresh each time. "Check again" clears it. */
 const CREATOR_LIST_TTL_MS = 10 * 60_000;
 const listings = (): TtlMemo<FoundVideo[]> =>
 	((globalThis as { __lhListings?: TtlMemo<FoundVideo[]> }).__lhListings ??= new TtlMemo({
 		ttlMs: CREATOR_LIST_TTL_MS,
 		max: 60,
 	}));
-/** A shared load is not the caller's to cancel: it finishes and is kept, so a click that was left is not wasted. */
 const LISTING_TIMEOUT_MS = 45_000;
 
 export async function creatorVideos(
@@ -293,7 +233,6 @@ export async function creatorVideos(
 	for (const v of found) {
 		const s = scans[v.id];
 		if (!s) continue;
-		// A failed check kept the title it was found with, which an English page had translated.
 		const title = s.skip === "unavailable" ? v.title : s.title;
 		if ((v.at && !s.publishedAt) || title !== s.title)
 			scans[v.id] = { ...s, title, ...(v.at && !s.publishedAt ? { publishedAt: v.at } : {}) };
@@ -307,7 +246,6 @@ export async function creatorVideos(
 	).map((v) => (pics[id] ? { ...v, avatar: pics[id] } : v));
 }
 
-/** The channel a pasted link, @handle or video belongs to. */
 async function resolveChannel(input: string, signal?: AbortSignal): Promise<FoundChannel> {
 	const parsed = parseChannelInput(input);
 	if (!parsed)
@@ -347,7 +285,7 @@ async function resolveChannel(input: string, signal?: AbortSignal): Promise<Foun
 	const feed = await channelVideos(id, signal);
 	name = feed.channel?.name ?? name;
 	if (!name) throw new Error("YouTube did not answer for that channel. Try again in a minute.");
-	// The feed has no picture; the channel page does.
+	// YouTube's channel feed carries no avatar image; the channel page does.
 	const avatar = feed.channel?.avatar ?? (await channelAvatar(id, signal));
 	return {
 		id,
@@ -357,7 +295,6 @@ async function resolveChannel(input: string, signal?: AbortSignal): Promise<Foun
 	};
 }
 
-/** A channel's picture, from its page; undefined when YouTube gives none. */
 async function channelAvatar(channelId: string, signal?: AbortSignal): Promise<string | undefined> {
 	try {
 		const data = await innertube("browse", { browseId: channelId, params: VIDEOS_TAB }, signal);
@@ -368,29 +305,34 @@ async function channelAvatar(channelId: string, signal?: AbortSignal): Promise<s
 	}
 }
 
-/** Channels worth saving: not saved, not turned down. */
+function suggestionsFrom(
+	scans: readonly ScannedVideo[],
+	creators: readonly Creator[],
+	dismissedChannels: ReadonlySet<string>,
+	subscriptions?: readonly FoundChannel[],
+): CreatorSuggestion[] {
+	const skip = new Set<string>(dismissedChannels);
+	for (const creator of creators) skip.add(creator.id);
+	return suggestCreators(scans, skip, subscriptions).slice(0, SUGGESTIONS_SHOWN);
+}
+
 function suggestions(): CreatorSuggestion[] {
-	const skip = new Set([...discoverStore.creators().creators.map((c) => c.id), ...discoverStore.dismissedChannels()]);
-	return suggestCreators(
-		Object.values(discoverStore.scans()),
-		skip,
+	return suggestionsFrom(
+		Object.values(discoverStore.scansSnapshot()),
+		discoverStore.creators().creators,
+		discoverStore.dismissedChannels(),
 		discoverStore.youtube().subscriptions?.channels,
-	).slice(0, SUGGESTIONS_SHOWN);
+	);
 }
 
 function rememberAvatars(found: Record<string, string>): void {
 	discoverStore.putAvatars({ ...discoverStore.avatars(), ...found });
 }
 
-// A channel YouTube gave no picture for is asked again on the next server run, not on every visit.
 const noAvatar = (): Set<string> => ((globalThis as { __lhNoAvatar?: Set<string> }).__lhNoAvatar ??= new Set());
 
-/** Fetch the picture of every saved creator and suggested channel that has
- *  none yet: creators saved before pictures were kept, and channels read
- *  from the account's history. */
 export function fillAvatars(signal?: AbortSignal): Promise<void> {
 	const g = globalThis as { __lhFillAvatars?: Promise<void> };
-	// One fill at a time: a page and the poll that follows it share the same requests.
 	return (g.__lhFillAvatars ??= fillAvatarsNow(signal).finally(() => {
 		g.__lhFillAvatars = undefined;
 	}));
@@ -416,14 +358,16 @@ async function fillAvatarsNow(signal?: AbortSignal): Promise<void> {
 		},
 		signal,
 	);
-	if (Object.keys(found).length) rememberAvatars(found);
+	if (Object.keys(found).length) {
+		rememberAvatars(found);
+		emit("activity-changed", {});
+	}
 }
 
-export function listCreators(): Creator[] {
+function listCreators(): Creator[] {
 	return discoverStore.creators().creators;
 }
 
-/** Save a creator; a creator already saved is returned as it is. */
 export async function addCreator(
 	input: string,
 	from: CreatorFrom = "link",
@@ -445,7 +389,6 @@ export async function addCreator(
 	return creator;
 }
 
-/** Save several channels from pasted text; the ones that fail are named. */
 export async function addCreators(
 	inputs: readonly string[],
 	opts: { signal?: AbortSignal } = {},
@@ -468,7 +411,6 @@ export async function addCreators(
 	return { saved, failed };
 }
 
-/** Save the suggested channels (all, or the ones named) as the page shows them: no request to YouTube is needed. */
 export function saveSuggestions(ids?: readonly string[]): Creator[] {
 	const want = ids ? new Set(ids) : null;
 	const out: Creator[] = [];
@@ -506,10 +448,6 @@ export function setKeepReady(on: boolean): void {
 	discoverStore.putCreators({ ...discoverStore.creators(), keepReady: on });
 }
 
-// ─── Checking a video ───────────────────────────────────────────────────────
-
-/** Share of a text's words that are words of the language (the lexicon's
- *  forms), lowercased so a title in capitals counts. */
 function languageShare(text: string, lexicon: Lexicon | null): { share: number; words: number } {
 	if (!lexicon) return { share: 0, words: 0 };
 	const tag = activeLanguage().tag;
@@ -521,31 +459,14 @@ function languageShare(text: string, lexicon: Lexicon | null): { share: number; 
 	return { share: Math.round((hits / words.length) * 100) / 100, words: words.length };
 }
 
-/** The known-word share of a video's caption lines, measured locally. */
 function measureLines(
 	lines: readonly string[],
 	lexicon: Lexicon | null,
-	k: KnownWords,
+	known: KnownWords,
 ): { coverage: number; expected: number; wordCount: number; unknownCount: number } {
-	const segments = glossSegments(
-		lines.map((sk, i) => ({ start: i, end: i + 1, sk })),
-		[],
-		lexicon,
-		k,
-	);
-	const words = segments.flatMap((s) => s.tokens.filter((t) => t.word));
-	const tag = activeLanguage().tag;
-	return {
-		coverage: Math.round(videoCoverage(segments) * 1000) / 1000,
-		expected: Math.round(videoExpected(segments) * 1000) / 1000,
-		wordCount: words.length,
-		unknownCount: new Set(words.filter((t) => t.fresh || t.assumed).map((t) => t.slug ?? t.text.toLocaleLowerCase(tag)))
-			.size,
-	};
+	return measurePlainLines(lines, lexicon, known);
 }
 
-/** Check one video for the offer: its tracks, whether it is spoken in the
- *  language, and the known-word share of its captions. No model call. */
 async function scanVideo(
 	found: FoundVideo,
 	sources: readonly PickSource[],
@@ -607,8 +528,6 @@ async function scanVideo(
 	return { ...withSpeed, ...measureLines(lines, ctx.lexicon, ctx.k), level: ctx.k.level, measuredAt: now };
 }
 
-// ─── Searches from the learner's interests ──────────────────────────────────
-
 function searchSystem(name: string = activeLanguage().english): string {
 	return `You write YouTube searches in ${name} for someone learning ${name}. From the titles of videos they watch (in any language) and the channels they follow, work out what they are interested in, then write searches a ${name} speaker would type to find videos SPOKEN in ${name} on those interests. You answer with ONE JSON object and nothing else: {"queries": ["...", "..."]}.
 
@@ -622,19 +541,6 @@ function hashOf(parts: readonly string[]): string {
 	return createHash("sha256").update(parts.join("\n")).digest("hex").slice(0, 16);
 }
 
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
-/** The interests the searches are written from: the history and
- *  recommendations (titles and channels), the subscriptions, the creators. */
 function interestLines(yt: YouTubeSignals, creators: readonly Creator[]): string[] {
 	const titles = [...(yt.history?.videos ?? []).slice(0, 60), ...(yt.recommended?.videos ?? []).slice(0, 30)].map(
 		(v) => `${v.title}${v.channel ? ` — ${v.channel}` : ""}`,
@@ -646,8 +552,6 @@ function interestLines(yt: YouTubeSignals, creators: readonly Creator[]): string
 	return [...titles, ...(channels.length ? [`Channels: ${[...new Set(channels)].join(", ")}`] : [])];
 }
 
-/** The searches, written once per set of interests on the cheap slot and
- *  kept; reused for two weeks or until the interests change. */
 async function interestSearches(
 	opts: { engine?: PiEngine; model?: string; now?: Date; force?: boolean } = {},
 ): Promise<string[]> {
@@ -659,17 +563,18 @@ async function interestSearches(
 	const kept = discoverStore.searches();
 	if (kept && !opts.force && kept.key === key && now.getTime() - Date.parse(kept.at) < SEARCHES_AFTER_MS)
 		return kept.queries;
-	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : storyEngine();
+	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : await loadStoryEngine();
 	if (!resolved) return kept?.queries ?? [];
 	const usage: StoryUsage = { model: resolved.model, steps: [] };
 	const prompt = `Write ${SEARCH_COUNT} searches.\n\nWhat they watch and follow:\n${lines.map((l) => `- ${l}`).join("\n")}`;
+	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
 	const { text } = await runSubagent([], {
 		role: "researcher",
 		engine: resolved.engine,
 		systemPrompt: searchSystem(),
 		prompt,
 		maxTurns: 1,
-		onUsage: (u) => usage.steps.push(stepOf(u)),
+		onUsage: (u) => usage.steps.push(usageStep(u)),
 	});
 	let queries: string[] = [];
 	try {
@@ -688,13 +593,10 @@ async function interestSearches(
 	return queries;
 }
 
-/** YouTube's search for videos with subtitles, in the language's region. */
 async function searchVideos(query: string, signal?: AbortSignal): Promise<FoundVideo[]> {
 	const data = await innertube("search", { query, params: SUBTITLES_FILTER }, signal);
 	return data ? extractVideos(data) : [];
 }
-
-// ─── Reading YouTube ────────────────────────────────────────────────────────
 
 type YouTubeList = YouTubeListName;
 
@@ -735,8 +637,6 @@ function cleanChannels(list: readonly unknown[]): FoundChannel[] {
 	return [...out.values()];
 }
 
-/** The lists out of a YouTube page the desktop app read while signed in,
- *  and the signed-in account's picture from its top bar when the page has one. */
 function listsFromPage(
 	list: YouTubeList,
 	html: string,
@@ -755,7 +655,6 @@ function listsFromPage(
 	};
 }
 
-/** Keep what was read from YouTube. Returns how many items the list has. */
 export function importYouTube(
 	list: YouTubeList,
 	payload: { html?: string; videos?: unknown[]; channels?: unknown[] },
@@ -774,15 +673,12 @@ export function importYouTube(
 	if (list === "subscriptions") yt.subscriptions = { at, via, channels: read.channels };
 	else if (list === "history") yt.history = { at, via, videos: read.videos };
 	else yt.recommended = { at, via: "account", videos: read.videos };
-	// The page's top bar carries the signed-in picture; the account switcher, read after the lists, adds the name.
+	// YouTube's page header shows the signed-in picture; the account switcher is where the name appears.
 	if (read.account?.photo) yt.account = { ...(yt.account ?? {}), at, photo: read.account.photo };
 	discoverStore.putYoutube(yt);
 	return list === "subscriptions" ? read.channels.length : read.videos.length;
 }
 
-/** Keep who the YouTube session is signed in as, from the account switcher's
- *  answer the desktop app read: the name, the @handle and the picture link.
- *  The email in that answer is never kept. */
 export function importYouTubeAccount(text: string, now = new Date()): YouTubeAccount & { at: string } {
 	const account = accountFromSwitcher(text);
 	if (!account) throw new Error("YouTube did not say who is signed in.");
@@ -792,7 +688,6 @@ export function importYouTubeAccount(text: string, now = new Date()): YouTubeAcc
 	return yt.account;
 }
 
-/** Signed out: who it was is dropped; what was read stays until forgotten. */
 export function forgetYouTubeAccount(): void {
 	const yt = discoverStore.youtube();
 	if (!yt.account) return;
@@ -814,8 +709,6 @@ export function forgetYouTube(): void {
 	if (changed) discoverStore.putScans(scans);
 }
 
-// ─── The refresh ────────────────────────────────────────────────────────────
-
 type RefreshStatus = DiscoverStateView["refresh"];
 
 interface RefreshState extends RefreshStatus {
@@ -834,9 +727,6 @@ function refreshStatus(): RefreshStatus {
 	return status;
 }
 
-/** Read the creators' feeds and the YouTube lists, search, check the new
- *  videos, measure the old ones again, keep one video ready. One refresh at
- *  a time; a second caller shares the first. */
 export function refreshDiscover(
 	opts: { now?: Date; engine?: PiEngine; model?: string; keepReady?: boolean } = {},
 ): Promise<void> {
@@ -845,6 +735,11 @@ export function refreshDiscover(
 	const abort = new AbortController();
 	const profile = activeProfile();
 	listings().forget();
+	const notifyDiscover = () => emit("activity-changed", {});
+	const setStep = (step: string) => {
+		s.step = step;
+		notifyDiscover();
+	};
 	Object.assign(s, {
 		running: true,
 		step: "Reading your creators' newest videos",
@@ -853,6 +748,7 @@ export function refreshDiscover(
 		error: undefined,
 		abort,
 	});
+	notifyDiscover();
 	const job = (async () => {
 		const signal = abort.signal;
 		const now = opts.now ?? new Date();
@@ -865,7 +761,6 @@ export function refreshDiscover(
 		const add = (v: FoundVideo, source: PickSource, query?: string) => {
 			const kept = scans[v.id];
 			if (kept && (awaitingCaptions(kept, now) || (kept.skip === "too-long" && kept.durationSec <= MAX_VIDEO_SEC))) {
-				// Its captions may have arrived since, or the longest video taken may have grown: check it again, keeping what found it.
 				const q = queue.get(v.id) ?? {
 					found: { ...v, at: kept.publishedAt },
 					sources: new Set<PickSource>(kept.sources),
@@ -897,7 +792,7 @@ export function refreshDiscover(
 		const saved = new Set(f.creators.map((c) => c.id));
 		const subs = (yt.subscriptions?.channels ?? []).filter((c) => !saved.has(c.id)).slice(0, MAX_SUBSCRIPTIONS);
 		if (subs.length) {
-			s.step = "Reading the channels you subscribe to";
+			setStep("Reading the channels you subscribe to");
 			await pool(
 				subs,
 				6,
@@ -914,7 +809,7 @@ export function refreshDiscover(
 
 		try {
 			const queries = await interestSearches({ now, engine: opts.engine, model: opts.model });
-			if (queries.length) s.step = "Searching YouTube for your interests";
+			if (queries.length) setStep("Searching YouTube for your interests");
 			await pool(
 				queries,
 				3,
@@ -928,8 +823,9 @@ export function refreshDiscover(
 		}
 
 		const todo = [...queue.values()].slice(0, MAX_SCANS);
-		s.step = "Checking the videos";
 		s.total = todo.length;
+		setStep("Checking the videos");
+		let lastProgressEmit = Date.now();
 		await pool(
 			todo,
 			4,
@@ -937,19 +833,22 @@ export function refreshDiscover(
 				try {
 					const prev = scans[q.found.id];
 					const next = await scanVideo(q.found, [...q.sources], { lexicon, k, now, query: q.query, signal });
-					// Still no captions: the wait is counted from the first check.
 					scans[q.found.id] =
 						prev?.skip === "no-captions" && next.skip === "no-captions" ? { ...next, scannedAt: prev.scannedAt } : next;
 				} finally {
 					s.done++;
+					const nowMs = Date.now();
+					if (s.done === s.total || nowMs - lastProgressEmit >= 750) {
+						lastProgressEmit = nowMs;
+						notifyDiscover();
+					}
 				}
 			},
 			signal,
 		);
 
-		s.step = "Measuring what you know of each";
+		setStep("Measuring what you know of each");
 		const tooOld = now.getTime() - REMEASURE_AFTER_MS;
-		// A pick measured before the learner marked words as known (E71) is measured again.
 		const marked = knownWordStore.updatedAt();
 		for (const v of Object.values(scans)) {
 			if (v.coverage === undefined || !v.trackLang) continue;
@@ -988,10 +887,10 @@ export function refreshDiscover(
 				abort: undefined,
 				finishedAt: new Date().toISOString(),
 			});
+			notifyDiscover();
 		});
 }
 
-/** Refresh when the picks are stale and there is something to read. */
 export function refreshIfStale(now = new Date()): void {
 	if (refreshState().running) return;
 	const f = discoverStore.creators();
@@ -1001,24 +900,18 @@ export function refreshIfStale(now = new Date()): void {
 	void refreshDiscover();
 }
 
-// ─── The offer ──────────────────────────────────────────────────────────────
-
-/** Videos already in the library or dismissed are not offered. */
-function excluded(): Set<string> {
-	const out = discoverStore.dismissed();
-	for (const v of videoStore.list()) out.add(v.id);
+function excluded(dismissed: ReadonlySet<string> = discoverStore.dismissed()): Set<string> {
+	const out = new Set<string>(dismissed);
+	for (const video of videoStore.listSnapshot().entries) out.add(video.id);
 	return out;
 }
 
-export function picks(now = new Date()): PickedVideo[] {
-	return rankPicks(Object.values(discoverStore.scans()), { exclude: excluded(), now });
+function picks(now = new Date()): PickedVideo[] {
+	return rankPicks(Object.values(discoverStore.scansSnapshot()), { exclude: excluded(), now });
 }
 
-/** When no video waits and a model is set, prepare the best pick in the
- *  background (one or two cheap requests), so Today's Watch task has one.
- *  Only a pick the learner can follow (88% known or more). */
 export function keepOneReady(): string | null {
-	if (!discoverStore.creators().keepReady || !storyEngine()) return null;
+	if (!discoverStore.creators().keepReady || !hasStoryModel()) return null;
 	const watched = new Set(videoStore.watches().map((w) => w.videoId));
 	if (videoStore.list().some((v) => !watched.has(v.id)) || watchState().preparing.length > 0) return null;
 	const top = picks().find(
@@ -1038,31 +931,63 @@ export function dismissPick(id: string): void {
 }
 
 export function discoverState(now = new Date()): DiscoverStateView {
-	const f = discoverStore.creators();
+	const creatorsFile = discoverStore.creators();
 	const yt = discoverStore.youtube();
-	const scans = Object.values(discoverStore.scans());
-	const all = picks(now);
-	const pics = discoverStore.avatars();
+	const scans = Object.values(discoverStore.scansSnapshot());
 	const dismissed = discoverStore.dismissed();
+	const dismissedChannels = discoverStore.dismissedChannels();
+	const all = rankPicks(scans, { exclude: excluded(dismissed), now });
+	const pics = discoverStore.avatars();
 	const picture = (id: string) => (pics[id] ? { avatar: pics[id] } : {});
-	const withPicture = (p: PickedVideo): PickedVideo =>
-		p.channelId && pics[p.channelId] ? { ...p, avatar: pics[p.channelId]! } : p;
+	const withPicture = (pick: PickedVideo): PickedVideo =>
+		pick.channelId && pics[pick.channelId] ? { ...pick, avatar: pics[pick.channelId]! } : pick;
+
+	const picksByChannel = new Map<string, { count: number; videos: PickedVideo[] }>();
+	for (const pick of all) {
+		if (!pick.channelId) continue;
+		let bucket = picksByChannel.get(pick.channelId);
+		if (!bucket) {
+			bucket = { count: 0, videos: [] };
+			picksByChannel.set(pick.channelId, bucket);
+		}
+		bucket.count += 1;
+		if (bucket.videos.length < CREATOR_VIDEOS) bucket.videos.push(withPicture(pick));
+	}
+
+	const statsByChannel = new Map<string, { tooLong: number; awaitingCaptions: number }>();
+	for (const scan of scans) {
+		if (!scan.channelId) continue;
+		const isTooLong = scan.skip === "too-long" && !dismissed.has(scan.id);
+		const isAwaiting = awaitingCaptions(scan, now);
+		if (!isTooLong && !isAwaiting) continue;
+		let bucket = statsByChannel.get(scan.channelId);
+		if (!bucket) {
+			bucket = { tooLong: 0, awaitingCaptions: 0 };
+			statsByChannel.set(scan.channelId, bucket);
+		}
+		if (isTooLong) bucket.tooLong += 1;
+		if (isAwaiting) bucket.awaitingCaptions += 1;
+	}
+
 	return {
-		creators: f.creators.map((c) => ({
-			...c,
-			picks: all.filter((p) => p.channelId === c.id).length,
-			videos: all
-				.filter((p) => p.channelId === c.id)
-				.slice(0, CREATOR_VIDEOS)
-				.map(withPicture),
-			tooLong: scans.filter((v) => v.channelId === c.id && v.skip === "too-long" && !dismissed.has(v.id)).length,
-			awaitingCaptions: scans.filter((v) => v.channelId === c.id && awaitingCaptions(v, now)).length,
-			...picture(c.id),
-		})),
+		creators: creatorsFile.creators.map((creator) => {
+			const pickBucket = picksByChannel.get(creator.id);
+			const statBucket = statsByChannel.get(creator.id);
+			return {
+				...creator,
+				picks: pickBucket?.count ?? 0,
+				videos: pickBucket?.videos ?? [],
+				tooLong: statBucket?.tooLong ?? 0,
+				awaitingCaptions: statBucket?.awaitingCaptions ?? 0,
+				...picture(creator.id),
+			};
+		}),
 		picks: all.slice(0, 40).map(withPicture),
-		suggestions: suggestions().map((s) => ({ ...s, ...picture(s.id) })),
-		keepReady: f.keepReady,
-		...(f.refreshedAt ? { refreshedAt: f.refreshedAt } : {}),
+		suggestions: suggestionsFrom(scans, creatorsFile.creators, dismissedChannels, yt.subscriptions?.channels).map(
+			(suggestion) => ({ ...suggestion, ...picture(suggestion.id) }),
+		),
+		keepReady: creatorsFile.keepReady,
+		...(creatorsFile.refreshedAt ? { refreshedAt: creatorsFile.refreshedAt } : {}),
 		refresh: refreshStatus(),
 		youtube: {
 			...(yt.history ? { history: { at: yt.history.at, via: yt.history.via, count: yt.history.videos.length } } : {}),
@@ -1081,7 +1006,7 @@ export function discoverState(now = new Date()): DiscoverStateView {
 		},
 		...(yt.account && (yt.account.name || yt.account.photo) ? { youtubeAccount: yt.account } : {}),
 		searches: discoverStore.searches()?.queries ?? [],
-		canSearch: storyEngine() !== null,
+		canSearch: hasStoryModel(),
 		checked: scans.length,
 		offered: all.length,
 	};

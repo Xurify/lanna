@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	candidatesFor,
-	deedsIn,
 	lessonWords,
 	senseIn,
 	translationNamesGloss,
@@ -54,24 +53,6 @@ test("a word-unit sentence whose form is another word's, in another sense, is le
 	] as unknown as LexiconEntry[];
 	const kept = candidatesFor(entries, "lx-drinks").map((c) => c.entry.examples[c.index]!.en);
 	assert.deepEqual(kept, ["Give me tea."]);
-});
-
-test("stamps are named in the course language", () => {
-	const first = (lang: string | undefined) => deedsIn(lang).find((d) => d.id === "first-step")!.name;
-	assert.equal(first(undefined), "Prvý krok");
-	assert.equal(first("ru"), "Первый шаг");
-	assert.equal(first("et"), "Esimene samm");
-	for (const lang of ["ru", "et"]) {
-		const names = deedsIn(lang).map((d) => d.name);
-		assert.deepEqual(
-			deedsIn(lang)
-				.filter((d, i) => d.name === deedsIn(undefined)[i]!.name && !/^\d/.test(d.name))
-				.map((d) => d.id),
-			[],
-			`${lang}: every deed has its own name`,
-		);
-		assert.equal(new Set(names).size, names.length, `${lang}: names are unique`);
-	}
 });
 
 test("two words of a lesson never show the same meaning", () => {

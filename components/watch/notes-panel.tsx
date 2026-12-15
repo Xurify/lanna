@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
-import { NoteList } from "@/components/notes/notes-page";
+import { NoteList } from "@/components/notes/note-list";
 import type { Note } from "@/src/core";
 
 export function NotesPanel() {

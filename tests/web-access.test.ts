@@ -261,15 +261,19 @@ describe("the Tailscale path beside the public address", () => {
 		"tailscale-user-login": "me@example.com",
 	};
 
+	const fromTailnet = (paired: boolean): AccessInput => {
+		const headers = new Headers(phone);
+		return { ...request({ paired }), host: phone.host, headers, publicMode: publicModeFrom(headers, ENV) };
+	};
+
 	it("still pairs a phone that names a tailnet host, and lets a paired one through", () => {
-		const unpaired = decideAccess({ ...request({ headers: phone }), host: phone.host, headers: new Headers(phone) });
-		assert.deepEqual(unpaired, { action: "pair" });
-		const paired = decideAccess({
-			...request({ headers: phone, paired: true }),
-			host: phone.host,
-			headers: new Headers(phone),
-		});
-		assert.deepEqual(paired, { action: "allow" });
+		assert.deepEqual(decideAccess(fromTailnet(false)), { action: "pair" });
+		assert.deepEqual(decideAccess(fromTailnet(true)), { action: "allow" });
+	});
+
+	it("keeps the public rules for a request through the proxy that names a tailnet host", () => {
+		const spoofed = decideAccess(request({ headers: phone }));
+		assert.equal(spoofed.action, "refuse");
 	});
 
 	it("is not reachable by a request that the proxy sent for the public host", () => {

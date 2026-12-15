@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * "Show the tutor's working" (redesign, 2026-10-27): the chat
- * hides the agent's reasoning and its bookkeeping tool calls (file reads)
- * by default — a learner reads the lesson,
- * not the engine room. One chip in the chat header turns them back on; the
- * choice is remembered in this browser.
- */
-
 import { useSyncExternalStore } from "react";
 
 const KEY = "lanna-show-working";
@@ -24,9 +16,7 @@ function read(): boolean {
 export function setShowWorking(on: boolean): void {
 	try {
 		localStorage.setItem(KEY, on ? "1" : "0");
-	} catch {
-		// not remembered
-	}
+	} catch {}
 	for (const l of listeners) l();
 }
 
@@ -41,5 +31,4 @@ export function useShowWorking(): boolean {
 	);
 }
 
-/** Tool cards that are machinery, not teaching. */
 export const WORKING_TOOLS = new Set(["read", "ls", "find", "grep"]);

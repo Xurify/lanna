@@ -1,12 +1,7 @@
 "use client";
-/**
- * Settings → Devices (E21): the remote-access switch, the pairing code, and the
- * devices that may open Lanna. Off by default. While the switch is off,
- * nothing on this screen changes what the computer does. Turning it off signs
- * every device out, so the confirmation names that first.
- */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
 import { Button } from "@/components/ui/button";
 import { CommitInput, SettingsDisclosure, SettingsGroup, SettingsRow, Toggle } from "./controls.tsx";
 
@@ -61,10 +56,8 @@ async function readStatus(response: Response): Promise<Status> {
 	return (await response.json()) as Status;
 }
 
-const PAIRING_POLL_MS = 2000;
-
-function fetchStatus(): Promise<Status> {
-	return fetch("/api/access", { cache: "no-store" }).then(readStatus);
+function fetchStatus(signal?: AbortSignal): Promise<Status> {
+	return fetch("/api/access", { cache: "no-store", signal }).then(readStatus);
 }
 
 export function DevicesSection() {
@@ -77,23 +70,50 @@ export function DevicesSection() {
 	const [notice, setNotice] = useState<Notice | null>(null);
 	const [code, setCode] = useState<Code | null>(null);
 	const [now, setNow] = useState(() => Date.now());
-	/** "off" while the turn-off confirmation is open, a device id while its sign-out is. */
 	const [confirming, setConfirming] = useState<string | null>(null);
 	const [copied, setCopied] = useState(false);
-	/** The saved preferred port as text ("" = factory 31551); null until read. */
 	const [port, setPort] = useState<string | null>(null);
 
-	// Read on open, and again whenever the window regains focus: a phone may have
-	// paired (or been signed out) while this screen was in the background.
-	useEffect(() => {
-		const refresh = () =>
-			fetchStatus()
-				.then(setStatus)
-				.catch(() => setLoadFailed(true));
-		void refresh();
-		window.addEventListener("focus", refresh);
-		return () => window.removeEventListener("focus", refresh);
+	const statusControllerRef = useRef<AbortController | null>(null);
+	const copiedTimerRef = useRef<number | null>(null);
+	const knownDevices = useRef<Set<string>>(new Set());
+	const codeRef = useRef<Code | null>(code);
+	codeRef.current = code;
+
+	const refreshAccess = useCallback(() => {
+		statusControllerRef.current?.abort();
+		const controller = new AbortController();
+		statusControllerRef.current = controller;
+		fetchStatus(controller.signal)
+			.then((next) => {
+				if (controller.signal.aborted) return;
+				if (codeRef.current) {
+					const joined = next.devices.find((device) => !knownDevices.current.has(device.id));
+					setStatus(next);
+					if (!next.pairing) {
+						setCode(null);
+						if (joined) setNotice({ tone: "ok", text: `${joined.name} is paired.` });
+					}
+				} else {
+					setStatus(next);
+				}
+				setLoadFailed(false);
+			})
+			.catch((error: unknown) => {
+				if ((error as { name?: string })?.name === "AbortError") return;
+				if (!codeRef.current) setLoadFailed(true);
+			});
 	}, []);
+
+	useEffect(() => {
+		refreshAccess();
+		window.addEventListener("focus", refreshAccess);
+		return () => {
+			statusControllerRef.current?.abort();
+			if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+			window.removeEventListener("focus", refreshAccess);
+		};
+	}, [refreshAccess]);
 
 	useEffect(() => {
 		if (!status?.enabled) {
@@ -117,8 +137,6 @@ export function DevicesSection() {
 		};
 	}, [status?.enabled]);
 
-	// The port lives in settings.json, which the desktop shell reads before it
-	// starts the server — so this screen shows the saved value, not the running one.
 	useEffect(() => {
 		let live = true;
 		fetch("/api/settings", { cache: "no-store" })
@@ -134,35 +152,23 @@ export function DevicesSection() {
 		};
 	}, []);
 
-	const knownDevices = useRef<Set<string>>(new Set());
 	useEffect(() => {
 		if (status) knownDevices.current = new Set(status.devices.map((device) => device.id));
 	}, [status]);
 
-	// The phone pairs on its own screen, so this window has to ask. The server retires
-	// the code the moment it is used, which is what ends the poll.
-	useEffect(() => {
-		if (!code) return;
-		const timer = window.setInterval(() => {
-			fetchStatus()
-				.then((next) => {
-					const joined = next.devices.find((device) => !knownDevices.current.has(device.id));
-					setStatus(next);
-					if (next.pairing) return;
-					setCode(null);
-					if (joined) setNotice({ tone: "ok", text: `${joined.name} is paired.` });
-				})
-				.catch(() => {});
-		}, PAIRING_POLL_MS);
-		return () => window.clearInterval(timer);
-	}, [code]);
+	const codeActive = Boolean(code && Date.parse(code.expiresAt) > now);
+	useServerPushSync("access-changed", refreshAccess, {
+		active: codeActive,
+		debounceMs: 150,
+		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
+		resyncWhenIdle: false,
+	});
 
-	// The countdown ticks only while a code is on screen.
 	useEffect(() => {
-		if (!code) return;
+		if (!codeActive) return;
 		const timer = window.setInterval(() => setNow(Date.now()), 1000);
 		return () => window.clearInterval(timer);
-	}, [code]);
+	}, [codeActive]);
 
 	async function setEnabled(next: boolean) {
 		setBusy(true);
@@ -326,7 +332,11 @@ export function DevicesSection() {
 		try {
 			await navigator.clipboard.writeText(text);
 			setCopied(true);
-			window.setTimeout(() => setCopied(false), 2000);
+			if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+			copiedTimerRef.current = window.setTimeout(() => {
+				copiedTimerRef.current = null;
+				setCopied(false);
+			}, 2000);
 		} catch {
 			setNotice({ tone: "error", text: COPY_FAILED });
 		}
@@ -553,7 +563,6 @@ export function DevicesSection() {
 								{code || status.pairing ? "New code" : "Make a code"}
 							</Button>
 						</div>
-						{/* Holds its height with or without a code, so the list below never moves. */}
 						<div className="flex min-h-14 items-center" aria-live="polite">
 							{code && left > 0 && (
 								<span
@@ -620,7 +629,6 @@ export function DevicesSection() {
 					</SettingsGroup>
 				</>
 			)}
-			{/* At the end, where its reserved line is not a gap under the title. */}
 			<p
 				role={notice?.tone === "error" ? "alert" : "status"}
 				className={`min-h-5 text-xs ${notice?.tone === "error" ? "text-destructive" : "text-muted-foreground"}`}

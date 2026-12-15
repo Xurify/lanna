@@ -1,13 +1,11 @@
 import { foldDiacritics, normalizeAnswer } from "./language.ts";
 
-/** The order of the six rows in the lexicon's `declension` lists, as the
- *  slovak.wiki export writes them (scripts/export-slovakwiki-lexicon.mjs). */
 export const DECLENSION_CASES = ["nominative", "genitive", "dative", "accusative", "locative", "instrumental"] as const;
 
 export type CaseName = (typeof DECLENSION_CASES)[number];
 export type GrammarNumber = "singular" | "plural";
 
-export interface FormCell {
+interface FormCell {
 	grammarCase: CaseName;
 	number: GrammarNumber;
 }
@@ -90,7 +88,7 @@ export function numberByEnding(word: string, grammarCase: CaseName, tag = "sk-SK
 	return numbers.length === 1 ? numbers[0] : undefined;
 }
 
-export interface FormContrastInput {
+interface FormContrastInput {
 	given: string;
 	answer: string;
 	lemma: string;
@@ -100,7 +98,7 @@ export interface FormContrastInput {
 	forms?: readonly string[];
 }
 
-export interface FormContrast {
+interface FormContrast {
 	givenForm?: string;
 	mismatch?: FormMismatch;
 }

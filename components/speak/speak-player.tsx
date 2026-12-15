@@ -1,20 +1,5 @@
 "use client";
-
-/**
- * Speak (2026-10-28) — the output strand's screen. A scene
- * from what Slovak is for (src/core/speak.ts), said out loud: the tutor's
- * line arrives as audio and text (meaning on demand), the learner holds
- * the mic and says theirs (the clip is transcribed and sent as the line;
- * typing is always there too), and a slip in a case, verb or aspect
- * ending comes back as a prompt chip to repair, never a silent recast.
- * "Koniec" (or the tutor's goodbye) ends the scene with a summary: at
- * most three corrections, two phrases to keep, the slips' words into the
- * review deck.
- *
- * Full screen like a lesson. Keys: Space holds the mic (press to start,
- * press to send), Enter sends a typed line, M shows the meaning, R
- * replays the tutor, Escape leaves.
- */
+import { saveSpeakPractice } from "@/components/speak/ladder-progress";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -30,6 +15,7 @@ import {
 	Volume2Icon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { IconSwap } from "@/components/ui/icon-swap";
 import { useActiveTime } from "@/components/use-active-time";
 import { SpeedToggle, speak, stopSpeaking, useActiveLanguage, useVoicing } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
@@ -54,9 +40,10 @@ import { Recorder, micSupported, scoreClip, transcribeClip } from "@/components/
 import { readOrigin } from "@/components/origin";
 import { PronChip, PronWorkOn } from "@/components/speak/pron";
 import { SceneBoard } from "@/components/speak/scene-board";
-import { InkThinking, VoiceArcs } from "@/components/speak/speak-motion";
+import { InkThinking, TutorPreparing, VoiceArcs } from "@/components/speak/speak-motion";
 import { SettingsLink } from "@/components/settings/settings-link";
 import {
+	belongsToLayoutAccent,
 	PRON_CLEAR,
 	PRON_GOOD,
 	praiseFor,
@@ -75,6 +62,7 @@ import {
 } from "@/src/core";
 import { QIcon } from "@/components/quiet/icon";
 import { SourcesNote } from "@/components/sources/sources-note";
+import { CapLabel } from "@/components/ui/cap-label";
 import { useServerValue } from "@/components/use-server-value";
 
 type SttEngine = "elevenlabs" | "deepgram" | "groq";
@@ -125,27 +113,24 @@ export function SpeakPlayer({
 	const [error, setError] = useState<string | null>(null);
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
 	const [practiceMs, setPracticeMs] = useState<number | null>(null);
-	// Browser globals are read after mount so server and client agree.
+	// Browser globals are read after mount so the server render and hydration agree.
 	const [micOk, setMicOk] = useState(false);
 	useEffect(() => setMicOk(micSupported()), []);
 	const [draft, setDraft] = useState("");
 	const [sending, setSending] = useState(false);
 	const [listening, setListening] = useState(false);
-	// Press-and-hold on touch (2026-11-01): "down" while a finger holds the mic;
-	// "up" when it let go before the mic was live. A mouse or a key never sets it.
 	const holdRef = useRef<"idle" | "down" | "up">("idle");
 	const touchPressRef = useRef(false);
 	const [hearing, setHearing] = useState(false);
-	// True while the captured line is sent (the tutor answers): drives "Heard" for screen readers.
 	const [heard, setHeard] = useState(false);
 	const [level, setLevel] = useState(0);
 	const [meaning, setMeaning] = useState(false);
 	const [typing, setTyping] = useState(typed);
+	const [endingSoon, setEndingSoon] = useState(false);
 	const startedAt = useRef(Date.now());
-	// Only the scene itself is practice (not picking one or the summary
-	// after): the gaps between actions, each capped (`ms` stays the wall-clock).
 	const activeTime = useActiveTime("speak", "interactive", { start: false });
 	const recorder = useRef<Recorder | null>(null);
+	const endTimer = useRef<number | null>(null);
 	const listRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const autoStarted = useRef(false);
@@ -179,6 +164,7 @@ export function SpeakPlayer({
 	const start = useCallback(
 		async (scene: string) => {
 			setError(null);
+			setEndingSoon(false);
 			setPhase("starting");
 			setMeaning(false);
 			try {
@@ -199,9 +185,8 @@ export function SpeakPlayer({
 
 	const resume = useCallback(
 		async (id: string) => {
-			// The unfinished scene's record comes back through "turn" only; a
-			// resume re-reads it via the state's id by starting nothing new.
 			setError(null);
+			setEndingSoon(false);
 			try {
 				const res = await fetch(`/api/speak?id=${encodeURIComponent(id)}`);
 				if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -218,7 +203,6 @@ export function SpeakPlayer({
 		[activeTime],
 	);
 
-	// ?scene=… opens the scene at once (the daily plan's link).
 	useEffect(() => {
 		if (sceneId && state && !autoStarted.current && phase === "pick" && state.canSpeak) {
 			autoStarted.current = true;
@@ -228,6 +212,11 @@ export function SpeakPlayer({
 
 	const finish = useCallback(async () => {
 		if (!session || phase !== "scene") return;
+		if (endTimer.current !== null) {
+			window.clearTimeout(endTimer.current);
+			endTimer.current = null;
+		}
+		setEndingSoon(false);
 		recorder.current?.cancel();
 		setListening(false);
 		setPhase("ending");
@@ -243,23 +232,23 @@ export function SpeakPlayer({
 			});
 			setPracticeMs(activeMs);
 			setOutcome(o);
+			if (o.session.turns.some((turn) => turn.role === "learner"))
+				void saveSpeakPractice("/speak/tutor?scene=" + o.session.scene);
 			setSession(o.session);
 			setPhase("done");
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 			setPhase("scene");
-			// The scene goes on: count it again.
 			activeTime.restart();
 		}
 	}, [session, phase, activeTime]);
 
 	const send = useCallback(
 		async (text: string, via: "voice" | "typed", clip?: { wav: Blob; ms: number; pron?: PronScore | null }) => {
-			if (!session || sending || !text.trim()) return;
+			if (!session || sending || endingSoon || !text.trim()) return;
 			setSending(true);
 			setDraft("");
 			setMeaning(false);
-			// The learner's line shows at once; the tutor's follows.
 			const mine: SpeakTurn = {
 				role: "learner",
 				text: text.trim(),
@@ -285,8 +274,9 @@ export function SpeakPlayer({
 				else if (out.reply.prompt) sfx.wrong();
 				const spoken = speak(out.reply.text).catch(() => {});
 				if (out.end) {
+					setEndingSoon(true);
 					void Promise.race([spoken, new Promise<void>((resolve) => setTimeout(resolve, 8000))]).then(() => {
-						setTimeout(() => void finishRef.current(), 400);
+						endTimer.current = window.setTimeout(() => void finishRef.current(), 400);
 					});
 				}
 			} catch (err) {
@@ -297,13 +287,13 @@ export function SpeakPlayer({
 				setSending(false);
 			}
 		},
-		[session, sending],
+		[session, sending, endingSoon],
 	);
 	const finishRef = useRef(finish);
 	finishRef.current = finish;
 
 	const toggleMic = useCallback(async () => {
-		if (!state?.stt || sending || hearing || phase !== "scene") return;
+		if (!state?.stt || sending || hearing || endingSoon || phase !== "scene") return;
 		if (listening) {
 			const rec = recorder.current;
 			if (!rec) return;
@@ -345,7 +335,7 @@ export function SpeakPlayer({
 			recorder.current = null;
 			setError("The microphone was not allowed. Type your line, or allow the mic and try again.");
 		}
-	}, [state, sending, hearing, phase, listening, send]);
+	}, [state, sending, hearing, endingSoon, phase, listening, send]);
 	const toggleRef = useRef(toggleMic);
 	toggleRef.current = toggleMic;
 	const onMicDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -382,22 +372,23 @@ export function SpeakPlayer({
 	}, [listening]);
 
 	useEffect(() => {
-		listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: reduced ? "auto" : "smooth" });
 	}, [session?.turns.length, sending]);
 
 	useEffect(
 		() => () => {
+			if (endTimer.current !== null) window.clearTimeout(endTimer.current);
 			stopSpeaking();
 			recorder.current?.cancel();
 		},
 		[],
 	);
 
-	// Keys.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			const inField = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement;
-			if (e.key === "Escape") {
+		const onKey = (event: KeyboardEvent) => {
+			const inField = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
+			if (event.key === "Escape") {
 				if (listening) {
 					recorder.current?.cancel();
 					recorder.current = null;
@@ -405,32 +396,37 @@ export function SpeakPlayer({
 					setLevel(0);
 					return;
 				}
+				if (inField) {
+					event.preventDefault();
+					if (event.target instanceof HTMLElement) event.target.blur();
+					return;
+				}
 				if (phase === "scene" && session && speakCounts(session.turns).learner === 0)
 					void post({ action: "drop", id: session.id }).catch(() => undefined);
 				router.push(readOrigin());
 				return;
 			}
-			if (phase === "done" && e.key === "Enter" && !endEnterBlocked(e)) {
-				e.preventDefault();
+			if (phase === "done" && event.key === "Enter" && !endEnterBlocked(event)) {
+				event.preventDefault();
 				router.push("/");
 				return;
 			}
 			if (phase !== "scene" || inField) return;
-			if (e.key === " ") {
-				e.preventDefault();
+			if (event.key === " " && !endingSoon) {
+				event.preventDefault();
 				void toggleMic();
-			} else if (e.key === "m" || e.key === "M") setMeaning((v) => !v);
-			else if (e.key === "r" || e.key === "R") {
-				const last = [...(session?.turns ?? [])].reverse().find((t) => t.role === "tutor");
+			} else if (event.key === "m" || event.key === "M") setMeaning((value) => !value);
+			else if (event.key === "r" || event.key === "R") {
+				const last = [...(session?.turns ?? [])].reverse().find((turn) => turn.role === "tutor");
 				if (last) void speak(last.text).catch(() => {});
-			} else if (e.key === "t" || e.key === "T") {
+			} else if ((event.key === "t" || event.key === "T") && !endingSoon) {
 				setTyping(true);
 				setTimeout(() => inputRef.current?.focus(), 0);
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [phase, listening, session, router, toggleMic]);
+	}, [phase, listening, endingSoon, session, router, toggleMic]);
 
 	if (phase === "pick") {
 		return (
@@ -454,10 +450,7 @@ export function SpeakPlayer({
 		return (
 			<TaskFrame>
 				<Centered testId="speak-loading">
-					<p className="flex items-center justify-center gap-3 font-ui text-sm text-muted-foreground">
-						<LoaderCircleIcon className="size-5 animate-spin" />
-						The tutor is getting into character…
-					</p>
+					<TutorPreparing label="The tutor is getting into character…" />
 				</Centered>
 			</TaskFrame>
 		);
@@ -543,40 +536,58 @@ export function SpeakPlayer({
 				</div>
 			</div>
 
-			{/* The bottom bar: the mic (or the keyboard), what it hears, Koniec. */}
 			<div className={cn("border-t border-border", listening && "bg-teal-wash")}>
 				<p role="status" aria-live="polite" className="sr-only">
 					{listening ? "Listening" : heard ? "Heard" : hearing ? "Hearing you" : ""}
 				</p>
 				<div className={cn(COLUMN, "flex min-h-24 flex-col gap-3 py-4")}>
-					{typing || !canMic ? (
+					{endingSoon ? (
+						<div className="flex flex-wrap items-center justify-between gap-3 py-2" data-testid="speak-wrapping-up">
+							<p className="flex items-center gap-2 font-ui text-sm font-[600] text-foreground">
+								<LoaderCircleIcon className="size-4 animate-spin text-teal" aria-hidden="true" />
+								<CapLabel>Scene wrapping up…</CapLabel>
+							</p>
+							<button
+								type="button"
+								onClick={() => {
+									stopSpeaking();
+									void finish();
+								}}
+								className={PRIMARY}
+								data-testid="speak-see-summary"
+							>
+								See summary now
+							</button>
+						</div>
+					) : typing || !canMic ? (
 						<form
 							className="flex items-end gap-2"
-							onSubmit={(e) => {
-								e.preventDefault();
+							onSubmit={(event) => {
+								event.preventDefault();
 								void send(draft, "typed");
 							}}
 						>
 							<textarea
 								ref={inputRef}
 								value={draft}
-								onChange={(e) => setDraft(e.target.value)}
-								onKeyDown={(e) => {
-									if (e.key === "Enter" && !e.shiftKey) {
-										e.preventDefault();
+								onChange={(event) => setDraft(event.target.value)}
+								onKeyDown={(event) => {
+									if (belongsToLayoutAccent(event.nativeEvent)) return;
+									if (event.key === "Enter" && !event.shiftKey) {
+										event.preventDefault();
 										void send(draft, "typed");
 									}
 								}}
 								rows={1}
 								lang={lang?.code}
 								placeholder="Your line…"
-								disabled={sending || phase !== "scene"}
+								disabled={sending || endingSoon || phase !== "scene"}
 								className="min-h-12 flex-1 resize-none rounded-lg bg-card px-4 py-3 font-prose text-lg text-foreground shadow-[inset_0_0_0_1.5px_var(--q-line-2)] outline-none placeholder:text-ink-3 focus:shadow-[inset_0_0_0_2px_var(--q-teal)] dark:bg-background"
 								data-testid="speak-input"
 							/>
 							<button
 								type="submit"
-								disabled={sending || !draft.trim()}
+								disabled={sending || endingSoon || !draft.trim()}
 								className={cn(PRIMARY, "h-12 px-4")}
 								aria-label="Send"
 								data-testid="speak-send"
@@ -586,6 +597,7 @@ export function SpeakPlayer({
 							{canMic && (
 								<button
 									type="button"
+									disabled={endingSoon}
 									onClick={() => setTyping(false)}
 									className={cn(SECONDARY, "h-12 px-3")}
 									aria-label="Use the microphone"
@@ -600,11 +612,11 @@ export function SpeakPlayer({
 							<button
 								type="button"
 								onClick={onMicClick}
-								disabled={sending || hearing}
+								disabled={sending || hearing || endingSoon}
 								aria-pressed={listening}
 								aria-label={listening ? "Stop and send" : "Say your line"}
 								className={cn(
-									"lanna-press relative flex size-16 shrink-0 touch-none select-none items-center justify-center rounded-full text-sun-ink disabled:opacity-60 [-webkit-touch-callout:none]",
+									"lanna-press relative flex size-16 shrink-0 touch-none select-none items-center justify-center rounded-full text-sun-ink transition-colors disabled:opacity-60 [-webkit-touch-callout:none]",
 									listening ? "bg-miss" : "bg-teal hover:bg-teal-2",
 								)}
 								data-testid="speak-mic"
@@ -612,22 +624,24 @@ export function SpeakPlayer({
 								onPointerUp={onMicUp}
 								onPointerCancel={onMicUp}
 								onLostPointerCapture={onMicUp}
-								onContextMenu={(e) => e.preventDefault()}
+								onContextMenu={(event) => event.preventDefault()}
 							>
 								{listening && (
 									<span
-										className="absolute inset-0 rounded-full bg-miss/40"
+										className="absolute inset-0 rounded-full bg-miss/40 motion-reduce:hidden"
 										style={{ transform: `scale(${1 + level * 0.6})` }}
 										aria-hidden="true"
 									/>
 								)}
-								{hearing ? (
-									<LoaderCircleIcon className="relative size-7 animate-spin" />
-								) : listening ? (
-									<SquareIcon className="relative size-6 fill-current" />
-								) : (
-									<MicIcon className="relative size-7" />
-								)}
+								<IconSwap
+									activeKey={hearing ? "hearing" : listening ? "listening" : "idle"}
+									className="relative"
+									icons={[
+										{ key: "idle", icon: <MicIcon className="size-7" /> },
+										{ key: "listening", icon: <SquareIcon className="size-6 fill-current" /> },
+										{ key: "hearing", icon: <LoaderCircleIcon className="size-7 animate-spin" /> },
+									]}
+								/>
 							</button>
 							<div className="min-w-0 flex-1">
 								{listening ? (
@@ -660,8 +674,9 @@ export function SpeakPlayer({
 							</div>
 							<button
 								type="button"
+								disabled={endingSoon}
 								onClick={() => setTyping(true)}
-								className="rounded-md p-2 pointer-coarse:p-3 text-ink-3 hover:bg-well hover:text-foreground"
+								className="rounded-md p-2 pointer-coarse:p-3 text-ink-3 hover:bg-well hover:text-foreground disabled:opacity-50"
 								aria-label="Type instead"
 								title="Type instead (T)"
 							>
@@ -669,20 +684,21 @@ export function SpeakPlayer({
 							</button>
 						</div>
 					)}
-					<div className="flex items-center justify-between gap-3">
-						{!state?.stt ? (
-							<p className="font-ui text-xs text-muted-foreground">
-								Voice needs an ElevenLabs, Groq or Deepgram key —{" "}
-								<SettingsLink keys className="underline hover:text-foreground">
-									Settings → API keys
-								</SettingsLink>
-								. Typing works meanwhile.
-							</p>
-						) : (
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
 							<span className="flex items-center gap-2 font-ui text-xs text-muted-foreground">
 								<SpeedToggle /> tutor speed
 							</span>
-						)}
+							{!state?.stt && (
+								<p className="font-ui text-xs text-muted-foreground">
+									Voice needs an ElevenLabs, Groq or Deepgram key —{" "}
+									<SettingsLink keys className="underline hover:text-foreground">
+										Settings → API keys
+									</SettingsLink>
+									. Typing works meanwhile.
+								</p>
+							)}
+						</div>
 						<button
 							type="button"
 							onClick={() => void finish()}
@@ -715,13 +731,19 @@ function Meter({ level }: { level: number }) {
 	const lit = Math.round(level * cells);
 	return (
 		<div className="flex h-6 items-center gap-0.5" aria-label="Microphone level" data-testid="speak-meter">
-			{Array.from({ length: cells }, (_, i) => (
-				<span
-					key={i}
-					className={cn("w-1.5 rounded-sm transition-[height] duration-75", i < lit ? "bg-teal" : "bg-accent")}
-					style={{ height: `${6 + (i < lit ? 14 * Math.min(1, (i + 1) / cells + 0.3) : 0)}px` }}
-				/>
-			))}
+			{Array.from({ length: cells }, (_, index) => {
+				const ratio = index < lit ? 0.3 + 0.7 * Math.min(1, (index + 1) / cells + 0.3) : 0.3;
+				return (
+					<span
+						key={index}
+						className={cn(
+							"h-5 w-1.5 origin-center rounded-sm transition-transform duration-75",
+							index < lit ? "bg-teal" : "bg-accent",
+						)}
+						style={{ transform: `scaleY(${ratio})` }}
+					/>
+				);
+			})}
 		</div>
 	);
 }
@@ -768,7 +790,6 @@ function TutorBubble({
 				className={cn(
 					"rounded-lg rounded-bl-md bg-well px-4 py-3",
 					last && "lanna-rise shadow-[0_0_0_1.5px_var(--q-teal)]",
-					voicing && "speak-voicing",
 				)}
 				data-voicing={voicing || undefined}
 			>
@@ -779,7 +800,13 @@ function TutorBubble({
 						aria-label={voicing ? "Playing" : "Play"}
 						className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-teal-wash text-teal-2 hover:bg-well-2"
 					>
-						{voicing ? <VoiceArcs active className="h-4 w-4" /> : <Volume2Icon className="size-4" strokeWidth={1.6} />}
+						<IconSwap
+							activeKey={voicing ? "playing" : "idle"}
+							icons={[
+								{ key: "idle", icon: <Volume2Icon className="size-4" strokeWidth={1.6} /> },
+								{ key: "playing", icon: <VoiceArcs active className="h-4 w-4" /> },
+							]}
+						/>
 					</button>
 					<p className={cn("font-prose text-foreground", last ? "text-2xl leading-snug" : "text-lg")} lang={lang?.code}>
 						{turn.text}
@@ -835,8 +862,6 @@ function EndScreen({
 	const s = outcome.session;
 	const counts = speakCounts(s.turns);
 	const sum = s.summary;
-	// Praise only a scene that earned it: a readable summary with nothing to
-	// fix and every prompt repaired. Otherwise the heading just counts lines.
 	const earned = !!sum && !sum.unreadable && sum.corrections.length === 0 && counts.repaired >= counts.prompts;
 	const praise = earned ? praiseFor(lang?.code, counts.learner) : null;
 	return (
@@ -959,7 +984,7 @@ function EndScreen({
 									type="button"
 									onClick={() => void speak(k).catch(() => {})}
 									aria-label={`Play: ${k}`}
-									className="flex size-6 items-center justify-center rounded-full text-ink-3 hover:bg-well hover:text-ink-2 pointer-coarse:size-11"
+									className="flex size-6 items-center justify-center rounded-full text-ink-3 hover:bg-well-2 hover:text-ink-2 pointer-coarse:size-11"
 								>
 									<Volume2Icon className="size-3.5" />
 								</button>

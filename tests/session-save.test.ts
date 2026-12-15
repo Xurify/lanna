@@ -1,28 +1,26 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, describe, it } from "node:test";
+import { patchGlobals } from "./helpers/globals.ts";
 
 const store = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", {
-	configurable: true,
-	value: {
-		getItem: (k: string) => store.get(k) ?? null,
-		setItem: (k: string, v: string) => void store.set(k, v),
-		removeItem: (k: string) => void store.delete(k),
-	},
-});
-
 type Reply = { status: number } | "network";
 let replies: Reply[] = [];
 const sent: Array<{ url: string; clientId: string }> = [];
-const realFetch = globalThis.fetch;
-globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
-	const body = JSON.parse(String(init?.body)) as { clientId: string };
-	sent.push({ url: String(url), clientId: body.clientId });
-	const reply = replies.shift() ?? { status: 200 };
-	if (reply === "network") throw new TypeError("fetch failed");
-	if (reply.status !== 200) return new Response("no", { status: reply.status });
-	return new Response(JSON.stringify({ xp: 10 }), { status: 200 });
-}) as typeof fetch;
+const restoreGlobals = patchGlobals({
+	localStorage: {
+		getItem: (key: string) => store.get(key) ?? null,
+		setItem: (key: string, value: string) => void store.set(key, value),
+		removeItem: (key: string) => void store.delete(key),
+	},
+	fetch: (async (url: unknown, init?: RequestInit) => {
+		const body = JSON.parse(String(init?.body)) as { clientId: string };
+		sent.push({ url: String(url), clientId: body.clientId });
+		const reply = replies.shift() ?? { status: 200 };
+		if (reply === "network") throw new TypeError("fetch failed");
+		if (reply.status !== 200) return new Response("no", { status: reply.status });
+		return new Response(JSON.stringify({ xp: 10 }), { status: 200 });
+	}) as typeof fetch,
+});
 
 const { _resetSessionsForTests, keepSession, onSessionSaved, RefusedError, sendSession } =
 	await import("../components/session-save.ts");
@@ -36,7 +34,7 @@ beforeEach(() => {
 });
 after(() => {
 	_resetSessionsForTests();
-	globalThis.fetch = realFetch;
+	restoreGlobals();
 });
 
 describe("a Listen, Read or Watch session is kept until the server has it (E77)", () => {

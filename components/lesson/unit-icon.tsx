@@ -86,11 +86,6 @@ import {
 	type LucideProps,
 } from "lucide-react";
 
-/** The path's unit icons, by the name allUnits()[].glyph (src/core/lesson.ts,
- *  src/core/word-clusters.ts) and curriculumUnits()[].glyph (src/core/curriculum.ts)
- *  carry. A picture of what the unit is about (a coffee for "what you
- *  drink", a pin for "where?") instead of an ending like "-u", which reads
- *  as noise before the unit is learned. */
 const ICONS = {
 	book: BookAIcon,
 	"book-a": BookAIcon,
@@ -105,7 +100,6 @@ const ICONS = {
 	palette: PaletteIcon,
 	history: HistoryIcon,
 	gift: GiftIcon,
-	// grammar drills
 	key: KeyIcon,
 	signpost: SignpostIcon,
 	briefcase: BriefcaseIcon,
@@ -119,7 +113,6 @@ const ICONS = {
 	paintbrush: PaintbrushIcon,
 	shuffle: ShuffleIcon,
 	dices: DicesIcon,
-	// tutor units and goals
 	smile: SmileIcon,
 	ear: EarIcon,
 	"message-circle-question": MessageCircleQuestionMarkIcon,
@@ -149,7 +142,6 @@ const ICONS = {
 	film: FilmIcon,
 	"pen-line": PenLineIcon,
 	flag: FlagIcon,
-	// word clusters
 	hand: HandIcon,
 	"circle-help": CircleHelpIcon,
 	user: UserIcon,

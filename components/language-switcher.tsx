@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -18,28 +19,29 @@ import {
 	PlusIcon,
 	RepeatIcon,
 	SunIcon,
-	CircleAlertIcon,
 	ClapperboardIcon,
 	NotebookPenIcon,
-	FlagIcon,
 	HeadphonesIcon,
-	HistoryIcon,
 	type LucideIcon,
 	TableIcon,
 	XIcon,
 	ZapIcon,
 } from "lucide-react";
 import { CapLabel, withCapLabels } from "@/components/ui/cap-label";
-import { NAV, navItemFor, type NavId } from "@/lib/nav";
+import { isNavGroupOpen, NAV, navItemFor, saveNavGroups, type NavGroupOpenState, type NavId } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { MenuShell } from "@/components/menu-shell";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { sharedJson } from "@/lib/shared-fetch";
 import { useActivity, type FeedTask } from "@/components/activity-dock";
 import { useLanguageActions, type ProfileEntry, type ProfileInfo } from "@/components/language-actions";
-import { catalogLanguage } from "@/src/core";
+import { useSidebar } from "@/components/sidebar";
+import { belongsToLayoutAccent, catalogLanguage } from "@/src/core";
 import { shownLanguages, useHiddenLanguages } from "@/components/hidden-languages";
+
+const MenuShell = dynamic(() => import("@/components/menu-shell").then((module) => module.MenuShell), {
+	ssr: false,
+});
 
 interface Counts {
 	due: number;
@@ -47,7 +49,7 @@ interface Counts {
 	newLeft: number;
 }
 
-export function AddingRow({ task, sheet = false }: { task: FeedTask; sheet?: boolean }) {
+function AddingRow({ task, sheet = false }: { task: FeedTask; sheet?: boolean }) {
 	const id = task.language?.id ?? "";
 	const english = task.language?.english ?? task.title;
 	const endonym = catalogLanguage(id)?.endonym ?? english;
@@ -55,7 +57,7 @@ export function AddingRow({ task, sheet = false }: { task: FeedTask; sheet?: boo
 		<div
 			className={cn(
 				"flex w-full items-center justify-between gap-2 text-left text-muted-foreground",
-				sheet ? "min-h-12 rounded-xl px-3 py-2.5 text-sm" : "rounded-md px-2.5 py-1.5 text-xs",
+				sheet ? "min-h-12 rounded-md px-3 py-2.5 text-sm" : "rounded-md px-2.5 py-1.5 text-xs",
 			)}
 			data-testid="profile-adding"
 		>
@@ -70,7 +72,7 @@ export function AddingRow({ task, sheet = false }: { task: FeedTask; sheet?: boo
 	);
 }
 
-export function LanguageSheetBody({
+function LanguageSheetBody({
 	profiles,
 	active,
 	switching,
@@ -96,7 +98,7 @@ export function LanguageSheetBody({
 			aria-labelledby="language-sheet-title"
 			data-testid="language-menu"
 			onClick={(event) => event.stopPropagation()}
-			className="flex w-full flex-col rounded-t-2xl border-t border-border bg-card shadow-raise-hi animate-in slide-in-from-bottom-4 duration-150 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+			className="lanna-sheet-in flex w-full flex-col rounded-t-2xl border-t border-border bg-card shadow-raise-hi pb-[max(0.75rem,env(safe-area-inset-bottom))]"
 		>
 			<div className="flex items-center justify-between px-4 pt-3.5 pb-2">
 				<h2 id="language-sheet-title" className="text-[15px] font-semibold text-foreground">
@@ -130,7 +132,7 @@ export function LanguageSheetBody({
 							data-testid={`profile-${entry.id}`}
 							onClick={() => onChoose(entry.id)}
 							className={cn(
-								"flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors disabled:opacity-50",
+								"flex min-h-12 w-full items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left text-sm transition-colors disabled:opacity-50",
 								running ? "bg-accent font-semibold text-foreground" : "text-foreground/90 hover:bg-accent",
 							)}
 						>
@@ -164,7 +166,7 @@ export function LanguageSheetBody({
 					data-testid="add-language-open"
 					disabled={switching !== null}
 					onClick={onOpenAdd}
-					className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+					className="flex min-h-12 w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
 				>
 					<PlusIcon className="size-4 shrink-0" aria-hidden />
 					<CapLabel>Add a language…</CapLabel>
@@ -200,7 +202,7 @@ function LanguageSheet({
 	useEffect(() => {
 		const previous = document.activeElement as HTMLElement | null;
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
 			closeRef.current();
@@ -215,7 +217,7 @@ function LanguageSheet({
 	if (typeof document === "undefined") return null;
 	return createPortal(
 		<div
-			className="fixed inset-0 z-[60] flex items-end bg-black/55 animate-in fade-in duration-100"
+			className="lanna-fade fixed inset-0 z-[60] flex items-end bg-black/55"
 			data-testid="language-sheet-backdrop"
 			{...dismiss}
 		>
@@ -234,9 +236,17 @@ function LanguageSheet({
 	);
 }
 
-export function LanguageSwitcher({ phone = false, drawerOpen = true }: { phone?: boolean; drawerOpen?: boolean }) {
+export function LanguageSwitcher({
+	phone = false,
+	drawerOpen = true,
+	initialProfile = null,
+}: {
+	phone?: boolean;
+	drawerOpen?: boolean;
+	initialProfile?: ProfileInfo | null;
+}) {
 	const pathname = usePathname();
-	const [profile, setProfile] = useState<ProfileInfo | null>(null);
+	const [profile, setProfile] = useState<ProfileInfo | null>(initialProfile);
 	const [counts, setCounts] = useState<Counts | null>(null);
 	const [open, setOpen] = useState(false);
 	const { feed } = useActivity();
@@ -246,19 +256,28 @@ export function LanguageSwitcher({ phone = false, drawerOpen = true }: { phone?:
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const menuRef = useRef<HTMLDivElement>(null);
 
-	const refresh = useCallback(() => {
-		const timezoneOffset = new Date().getTimezoneOffset();
+	const refreshProfile = useCallback(() => {
 		void sharedJson<ProfileInfo>("/api/profile")
 			.then(setProfile)
 			.catch(() => {});
-		void sharedJson<{ counts: Counts }>(`/api/review?peek&tz=${timezoneOffset}`, 300)
+	}, []);
+
+	const refreshCounts = useCallback(() => {
+		const timezoneOffset = new Date().getTimezoneOffset();
+		void sharedJson<{ counts: Counts }>(`/api/review?peek&tz=${timezoneOffset}`, 5000)
 			.then((snapshot) => setCounts(snapshot.counts))
 			.catch(() => {});
 	}, []);
 
+	const refresh = useCallback(() => {
+		refreshProfile();
+		refreshCounts();
+	}, [refreshProfile, refreshCounts]);
+
 	useEffect(() => {
-		refresh();
-	}, [refresh, pathname]);
+		if (!initialProfile) refreshProfile();
+		refreshCounts();
+	}, [initialProfile, refreshProfile, refreshCounts]);
 	useEffect(() => {
 		if (open) refresh();
 	}, [open, refresh]);
@@ -266,9 +285,9 @@ export function LanguageSwitcher({ phone = false, drawerOpen = true }: { phone?:
 		if (phone && !drawerOpen) setOpen(false);
 	}, [phone, drawerOpen]);
 	useEffect(() => {
-		window.addEventListener("lanna:review-changed", refresh);
-		return () => window.removeEventListener("lanna:review-changed", refresh);
-	}, [refresh]);
+		window.addEventListener("lanna:review-changed", refreshCounts);
+		return () => window.removeEventListener("lanna:review-changed", refreshCounts);
+	}, [refreshCounts]);
 
 	useEffect(() => {
 		if (!open || phone) return;
@@ -301,9 +320,12 @@ export function LanguageSwitcher({ phone = false, drawerOpen = true }: { phone?:
 		languages.choose(id);
 	};
 
+	const { defaultNavGroups } = useSidebar();
+	const [groupOpen, setGroupOpen] = useState<NavGroupOpenState>(defaultNavGroups);
 	const activeNav = navItemFor(pathname);
 	const [pressed, setPressed] = useState<{ id: NavId; from: string } | null>(null);
-	const lit = pressed && pressed.from === pathname ? pressed.id : activeNav?.id;
+	const current = activeNav?.id;
+	const lit = pressed && pressed.from === pathname ? pressed.id : current;
 	useEffect(() => {
 		setPressed(null);
 	}, [pathname]);
@@ -446,61 +468,74 @@ export function LanguageSwitcher({ phone = false, drawerOpen = true }: { phone?:
 					{languages.note}
 				</p>
 			)}
-			<nav className="flex flex-col gap-3" aria-label="Main">
-				{NAV.map((group) => (
-					<div
-						key={group.id}
-						className="flex flex-col gap-0.5"
-						role={group.label ? "group" : undefined}
-						aria-label={group.label ?? undefined}
-						data-testid={`nav-group-${group.id}`}
-					>
-						{group.id === "trial" && <div className="mb-2 border-t border-border/40" />}
-						{group.label && <p className="px-2.5 pb-0.5 pt-1 text-xs font-bold text-muted-foreground">{group.label}</p>}
-						{group.items.map((item) => {
-							const Icon = NAV_ICONS[item.id];
-							return (
-								<NavItem
-									key={item.id}
-									href={item.href}
-									testid={`${item.id}-door`}
-									active={lit === item.id}
-									accent="sun"
-									onPress={() => setPressed({ id: item.id, from: pathname })}
-									icon={<Icon className="size-[18px]" />}
-								>
-									{item.label}
-									{item.badge && (
-										<span
-											className="ml-auto rounded-full border border-teal/30 bg-teal-wash px-1.5 py-0.5 text-[10px] font-semibold text-teal tabular-nums"
-											data-testid={`${item.id}-badge`}
-										>
-											{item.badge}
-										</span>
-									)}
-									{item.id === "review" && counts && (reviewDue > 0 || reviewNew > 0) && (
-										<span
-											className={cn(
-												"ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-												reviewDue > 0 ? "bg-sun text-sun-ink" : "bg-accent text-foreground",
-											)}
-											data-testid="review-badge"
-										>
-											{reviewDue > 0 ? reviewDue : `${reviewNew} new`}
-										</span>
-									)}
-								</NavItem>
-							);
-						})}
-					</div>
-				))}
+			<nav className="flex flex-col gap-1" aria-label="Main">
+				{NAV.map((group) => {
+					const links = (
+						<div key={group.id} className="flex flex-col gap-0.5" data-testid={`nav-group-${group.id}`}>
+							{group.items.map((item) => {
+								const Icon = NAV_ICONS[item.id];
+								return (
+									<NavItem
+										key={item.id}
+										href={item.href}
+										testid={`${item.id}-door`}
+										active={lit === item.id}
+										accent="sun"
+										onPress={() => setPressed({ id: item.id, from: pathname })}
+										icon={<Icon className="size-[18px]" />}
+									>
+										{item.label}
+										{item.badge && (
+											<span
+												className="ml-auto rounded-full border border-teal/30 bg-teal-wash px-1.5 py-0.5 text-[10px] font-semibold text-teal tabular-nums"
+												data-testid={`${item.id}-badge`}
+											>
+												{item.badge}
+											</span>
+										)}
+										{item.id === "review" && counts && (reviewDue > 0 || reviewNew > 0) && (
+											<span
+												className={cn(
+													"ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+													reviewDue > 0 ? "bg-sun text-sun-ink" : "bg-accent text-foreground",
+												)}
+												data-testid="review-badge"
+											>
+												{reviewDue > 0 ? reviewDue : `${reviewNew} new`}
+											</span>
+										)}
+									</NavItem>
+								);
+							})}
+						</div>
+					);
+					if (!group.label) return links;
+					const groupIsOpen = isNavGroupOpen(group, current, groupOpen);
+					return (
+						<details key={group.id} className="group" open={groupIsOpen}>
+							<summary
+								onClick={(event) => {
+									event.preventDefault();
+									setGroupOpen((previous) => {
+										const next = { ...previous, [group.id]: !isNavGroupOpen(group, current, previous) };
+										saveNavGroups(next);
+										return next;
+									});
+								}}
+								className="flex min-h-9 cursor-pointer list-none items-center justify-between rounded-lg px-2.5 text-sm font-semibold text-ink-2 hover:bg-accent pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden"
+							>
+								<CapLabel>{group.label}</CapLabel>
+								<ChevronDownIcon aria-hidden className="size-4 -rotate-90 group-open:rotate-0" />
+							</summary>
+							{links}
+						</details>
+					);
+				})}
 			</nav>
 		</div>
 	);
 }
 
-/** One primary destination: a trail-sign row. The one you are on is lit
- *  with a sun bar at its edge and a brighter icon, no pill. */
 const NAV_ICONS: Record<NavId, LucideIcon> = {
 	today: SunIcon,
 	ask: PenLineIcon,
@@ -516,9 +551,6 @@ const NAV_ICONS: Record<NavId, LucideIcon> = {
 	grammar: TableIcon,
 	notes: NotebookPenIcon,
 	progress: ChartNoAxesColumnIcon,
-	milestones: FlagIcon,
-	mistakes: CircleAlertIcon,
-	log: HistoryIcon,
 };
 
 function NavItem({
@@ -549,7 +581,7 @@ function NavItem({
 			onPointerDown={(e) => {
 				wentOnMouseDown.current = e.pointerType === "mouse" && plain(e);
 				if (!wentOnMouseDown.current) return;
-				// UI Events: the click, when there is one, is dispatched right after pointerup, before a timer set in it runs. A press let go off the row has no click to clear the mark.
+				// Browsers dispatch click right after pointerup, before any timer set during pointerup runs.
 				const pressEnded = new AbortController();
 				const forget = () => {
 					pressEnded.abort();
@@ -572,7 +604,7 @@ function NavItem({
 			}}
 			aria-current={active ? "page" : undefined}
 			className={cn(
-				"relative flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold transition-colors",
+				"relative flex h-8 pointer-coarse:h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold transition-colors",
 				active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
 			)}
 		>

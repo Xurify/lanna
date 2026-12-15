@@ -28,7 +28,6 @@ export function Stroke({
 	tone?: InkTone;
 	width?: number;
 	opacity?: number;
-	/** The stroke is drawn at a steady pace over this long, to show a length of time. */
 	seconds?: number;
 }) {
 	return (

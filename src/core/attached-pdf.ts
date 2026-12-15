@@ -16,7 +16,7 @@ export function attachedPdfLine(pdf: AttachedPdf): string {
 	return `My PDF "${pdf.name}" (${pdf.pages} page${pdf.pages === 1 ? "" : "s"}): ${pdf.path}`;
 }
 
-export function attachedImageLine(img: AttachedImage): string {
+function attachedImageLine(img: AttachedImage): string {
 	return `My image "${img.name}": ${img.path}`;
 }
 

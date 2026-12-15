@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * Tasks (/tasks, 2026-11-05): every background task (src/server/tasks.ts),
- * running first, then the finished ones, newest first, until the learner
- * removes them. The sidebar's Background section shows what runs; the ready
- * card says what just finished; this page is where both stay. The list is
- * the activity feed, so it moves on its own. It is in memory: a server
- * restart empties it, and the videos it prepared stay in Watch, the
- * languages it added in the language menu.
- */
-
 import { useState } from "react";
 import Link from "next/link";
 import { TodayLink } from "@/components/today-link";

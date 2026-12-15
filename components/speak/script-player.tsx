@@ -1,20 +1,11 @@
 "use client";
-
-/**
- * The scripted scene (2026-10-30, E13): the scene walked
- * through on its rails before saying it live. The tutor's line is shown
- * (and read out), the learner picks the next line from three — one right,
- * two plausible slips. A slip is explained once and may be retried once;
- * after a second miss the right line shows and the scene moves on. No
- * model, no /api/speak — the grading is local (src/core/speak-script.ts).
- * "Say it live" at the end hands over to the real scene.
- */
+import { saveSpeakPractice } from "@/components/speak/ladder-progress";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { readOrigin } from "@/components/origin";
-import { MicIcon, XIcon } from "lucide-react";
+import { MicIcon, Volume2Icon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
@@ -29,7 +20,7 @@ import {
 	TaskTop,
 } from "@/components/task-frame";
 import { QIcon } from "@/components/quiet/icon";
-import { scriptFor, grade, sceneOptionText, tutorLineText, type SceneOption } from "@/src/core";
+import { belongsToLayoutAccent, scriptFor, grade, sceneOptionText, tutorLineText, type SceneOption } from "@/src/core";
 
 export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: string }) {
 	const router = useRouter();
@@ -37,35 +28,22 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 	const script = scriptFor(sceneId, langId);
 	const [turnIndex, setTurnIndex] = useState(0);
 	const [miss, setMiss] = useState<{ choice: number; explanation: string } | null>(null);
-	// The lines said so far, tutor and learner alternating.
 	const [said, setSaid] = useState<Array<{ role: "tutor" | "learner"; sk: string; shown?: boolean }>>([]);
 	const [done, setDone] = useState(false);
 	const listRef = useRef<HTMLDivElement>(null);
 
-	// The script ends where the live scene begins.
-	if (!script) {
-		return (
-			<TaskFrame>
-				<div className={cn(COLUMN, "my-auto py-10")}>
-					<p className="font-prose text-base text-foreground">This scene has no script yet.</p>
-					<Link href="/speak/tutor" className={cn(PRIMARY, "mt-6 self-start")}>
-						Other scenes
-					</Link>
-				</div>
-			</TaskFrame>
-		);
-	}
-
-	const scene = script.scene;
-	const total = script.turns.length;
-	const turn = script.turns[Math.min(turnIndex, total - 1)]!;
+	const scene = script?.scene ?? sceneId;
+	const total = script?.turns.length ?? 0;
+	const turn = script ? script.turns[Math.min(turnIndex, total - 1)]! : null;
 
 	const advance = useCallback(
-		(sk: string, shown: boolean) => {
-			setSaid((prev) => [...prev, { role: "learner", sk, shown }]);
+		(text: string, shown: boolean) => {
+			if (!script) return;
+			setSaid((prev) => [...prev, { role: "learner", sk: text, shown }]);
 			setMiss(null);
 			if (turnIndex + 1 >= total) {
 				setDone(true);
+				void saveSpeakPractice("/speak/tutor?scene=" + script.scene + "&mode=script");
 			} else {
 				const next = script.turns[turnIndex + 1]!;
 				setSaid((prev) => [...prev, { role: "tutor", sk: tutorLineText(next.tutor) }]);
@@ -78,6 +56,7 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 
 	const pick = useCallback(
 		(option: SceneOption, choice: number) => {
+			if (!script) return;
 			if (miss && miss.choice === choice) return;
 			const result = grade(script, turnIndex, choice);
 			if (!result) return;
@@ -87,7 +66,6 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 				return;
 			}
 			if (miss) {
-				// Second miss on the same turn: the right line shows, the scene moves on.
 				sfx.wrong();
 				advance(result.right, true);
 			} else {
@@ -100,37 +78,58 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 
 	const greeted = useRef(false);
 	useEffect(() => {
+		if (!script) return;
 		if (!greeted.current) {
 			greeted.current = true;
-			void speak(script.turns[0]?.tutor.sk ?? "").catch(() => {});
+			const firstTurn = script.turns[0];
+			if (firstTurn) void speak(tutorLineText(firstTurn.tutor)).catch(() => {});
 		}
 		return () => stopSpeaking();
 	}, [script]);
 
 	useEffect(() => {
-		listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: reduced ? "auto" : "smooth" });
 	}, [said.length, miss, done]);
 
-	// Keys 1 to 3 pick an option.
 	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event)) return;
+			if (event.key === "Escape") {
+				event.preventDefault();
+				router.push(readOrigin());
+				return;
+			}
+			if (!script || !turn) return;
 			if (done) {
-				if (e.key === "Escape") {
-					e.preventDefault();
-					router.push(readOrigin());
-					return;
-				}
-				if (e.key !== "Enter" || endEnterBlocked(e)) return;
-				e.preventDefault();
+				if (event.key !== "Enter" || endEnterBlocked(event)) return;
+				event.preventDefault();
 				router.push(`/speak/tutor?scene=${scene}`);
 				return;
 			}
-			const n = Number(e.key);
-			if (n >= 1 && n <= 3) pick(turn.options[n - 1]!, n - 1);
+			if (event.key === "r" || event.key === "R") {
+				void speak(tutorLineText(turn.tutor)).catch(() => {});
+				return;
+			}
+			const choiceNumber = Number(event.key);
+			if (choiceNumber >= 1 && choiceNumber <= 3) pick(turn.options[choiceNumber - 1]!, choiceNumber - 1);
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [pick, turn, done, router, scene]);
+	}, [pick, script, turn, done, router, scene]);
+
+	if (!script || !turn) {
+		return (
+			<TaskFrame>
+				<div className={cn(COLUMN, "my-auto py-10")}>
+					<p className="font-prose text-base text-foreground">This scene has no script yet.</p>
+					<Link href="/speak/tutor" className={cn(PRIMARY, "mt-6 self-start")}>
+						Other scenes
+					</Link>
+				</div>
+			</TaskFrame>
+		);
+	}
 
 	if (done) {
 		return (
@@ -200,15 +199,29 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 						))}
 					</ol>
 
-					<p
-						className="font-prose text-xl text-foreground"
-						lang={lang?.code}
-						data-testid="script-tutor"
-						data-word-lookup-enabled="true"
-					>
-						{turn.tutor.sk}
-					</p>
-					<p className="-mt-2 font-prose text-sm text-muted-foreground">{turn.tutor.en}</p>
+					<div className="flex items-start gap-2.5">
+						<button
+							type="button"
+							onClick={() => void speak(tutorLineText(turn.tutor)).catch(() => {})}
+							aria-label="Replay tutor line (R)"
+							title="Replay (R)"
+							className="lanna-press mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-teal-wash text-teal-2 hover:bg-well-2"
+							data-testid="script-replay"
+						>
+							<Volume2Icon className="size-4" strokeWidth={1.6} />
+						</button>
+						<div className="min-w-0 flex-1">
+							<p
+								className="font-prose text-xl text-foreground"
+								lang={lang?.code}
+								data-testid="script-tutor"
+								data-word-lookup-enabled="true"
+							>
+								{tutorLineText(turn.tutor)}
+							</p>
+							<p className="mt-1 font-prose text-sm text-muted-foreground">{turn.tutor.en}</p>
+						</div>
+					</div>
 
 					<div className="flex flex-col gap-2" data-testid="script-options" data-word-lookup-enabled="false">
 						{turn.options.map((o, i) => {
@@ -221,7 +234,7 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 									disabled={failed}
 									className={cn(
 										"flex items-center gap-3 rounded-xl border bg-card px-4 py-3.5 text-left font-prose text-lg transition-colors",
-										failed ? "border-miss/50 opacity-60" : "border-border hover:shadow-raise-hi hover:bg-accent",
+										failed ? "border-miss/50 opacity-60" : "border-border hover:bg-well",
 									)}
 									data-testid={`script-option-${i}`}
 								>
@@ -229,7 +242,7 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 										{i + 1}
 									</span>
 									<span lang={lang?.code} className="text-foreground">
-										{o.sk}
+										{sceneOptionText(o)}
 									</span>
 									{failed && <XIcon className="ml-auto size-4 shrink-0 text-miss" />}
 								</button>

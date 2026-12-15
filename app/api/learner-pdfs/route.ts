@@ -1,10 +1,9 @@
-import { bodyTooLarge, LEARNER_PDF_MAX_BYTES, LearnerPdfError, saveLearnerPdf } from "@/src/server";
+import { apiRoute } from "@/src/server/api-route";
+import { LEARNER_PDF_MAX_BYTES, LearnerPdfError, saveLearnerPdf } from "@/src/server/learner-pdfs";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
-	const oversized = bodyTooLarge(req, LEARNER_PDF_MAX_BYTES + 64 * 1024);
-	if (oversized) return oversized;
+export const POST = apiRoute({ maxBytes: LEARNER_PDF_MAX_BYTES + 64 * 1024 }, async function POST(req: Request) {
 	let file: File;
 	try {
 		const form = await req.formData();
@@ -20,4 +19,4 @@ export async function POST(req: Request) {
 		if (err instanceof LearnerPdfError) return Response.json({ message: err.message }, { status: 400 });
 		throw err;
 	}
-}
+});

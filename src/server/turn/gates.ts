@@ -13,13 +13,13 @@ const CHARS_PER_TOKEN_ESTIMATE = 4;
 type ConversationSpec = NonNullable<ReturnType<typeof resolveConversationSpec>>;
 type RefusalEnvelope = ReturnType<typeof modelsNotConfigured> | ReturnType<typeof providerKeyMissing>;
 
-export interface OpenTurn {
+interface OpenTurn {
 	record: ChatRecord;
 	engine: PiEngine;
 	settings: EffectiveSettings;
 }
 
-export type TurnGateOutcome = { outcome: "open"; turn: OpenTurn } | { outcome: "refused"; response: Response };
+type TurnGateOutcome = { outcome: "open"; turn: OpenTurn } | { outcome: "refused"; response: Response };
 
 export function unknownChatResponse(): Response {
 	return Response.json({ error: "Unknown chat" }, { status: 404 });

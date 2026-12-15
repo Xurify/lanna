@@ -1,18 +1,13 @@
-import {
-	clientAddress,
-	deviceCookie,
-	deviceNameFromAgent,
-	safeNext,
-	secureRequest,
-	signInWithPassword,
-} from "@/src/server";
+import { apiRoute, readJsonBody } from "@/src/server/api-route";
+import { clientAddress, deviceCookie, deviceNameFromAgent, safeNext, secureRequest } from "@/src/server/remote-access";
+import { signInWithPassword } from "@/src/server/web-login-store";
 
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-export async function POST(request: Request) {
-	const body = (await request.json().catch(() => null)) as { password?: unknown; next?: unknown } | null;
+export const POST = apiRoute(async function POST(request: Request) {
+	const body = (await readJsonBody(request)) as { password?: unknown; next?: unknown } | null;
 	const result = await signInWithPassword({
 		password: body?.password,
 		client: clientAddress(request.headers),
@@ -53,4 +48,4 @@ export async function POST(request: Request) {
 	const headers = new Headers(NO_STORE);
 	headers.append("Set-Cookie", deviceCookie(result.token, secureRequest(request.url, request.headers)));
 	return Response.json({ ok: true, next: safeNext(typeof body?.next === "string" ? body.next : null) }, { headers });
-}
+});

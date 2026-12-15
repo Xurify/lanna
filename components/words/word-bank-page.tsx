@@ -1,7 +1,10 @@
 "use client";
 
 import { EmptyState } from "@/components/quiet/empty-state";
+import { SidebarToggle } from "@/components/sidebar";
+import { TodayLink } from "@/components/today-link";
 import { Button } from "@/components/ui/button";
+import { CapLabel } from "@/components/ui/cap-label";
 import { AddPhraseDialog, type PhraseDraft } from "@/components/words/add-phrase-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -65,7 +68,6 @@ export function WordBankPage({
 		window.history.replaceState(null, "", url);
 	};
 
-	// Word Bank state
 	const [words, setWords] = useState<WordBankItem[]>(initialWords?.items ?? []);
 	const [totalWords, setTotalWords] = useState(initialWords?.total ?? 0);
 	const [summary, setSummary] = useState<WordBankSummary | null>(initialWords?.summary ?? null);
@@ -80,14 +82,15 @@ export function WordBankPage({
 	const latestWordsRequest = useRef(0);
 	const PAGE_SIZE = WORDS_PAGE_SIZE;
 
-	// Saved Phrases state
 	const [phrases, setPhrases] = useState<SavedPhrase[]>([]);
 	const [phraseFilter, setPhraseFilter] = useState<string>("all");
 	const [phraseSearch, setPhraseSearch] = useState("");
 	const [loadingPhrases, setLoadingPhrases] = useState(false);
+	const [phrasesError, setPhrasesError] = useState("");
+	const [phraseError, setPhraseError] = useState("");
+	const [confirmingPhraseId, setConfirmingPhraseId] = useState<string | null>(null);
 	const [showAddModal, setShowAddModal] = useState(false);
 
-	// Load Word Bank
 	const fetchWords = useCallback(
 		async (nextPage: number) => {
 			const request = ++latestWordsRequest.current;
@@ -119,23 +122,21 @@ export function WordBankPage({
 		[searchQuery, statusFilter, posFilter],
 	);
 
-	// Load Saved Phrases
 	const fetchPhrases = useCallback(async () => {
 		setLoadingPhrases(true);
+		setPhrasesError("");
 		try {
-			const res = await fetch("/api/phrases");
-			if (res.ok) {
-				const data = (await res.json()) as { phrases: SavedPhrase[] };
-				setPhrases(data.phrases);
-			}
-		} catch (err) {
-			console.error("Failed to load phrases", err);
+			const response = await fetch("/api/phrases");
+			if (!response.ok) throw new Error();
+			const data = (await response.json()) as { phrases: SavedPhrase[] };
+			setPhrases(data.phrases);
+		} catch {
+			setPhrasesError("Could not load your saved phrases. Check your connection and try again.");
 		} finally {
 			setLoadingPhrases(false);
 		}
 	}, []);
 
-	// Initial load and filter effect
 	useEffect(() => {
 		void fetchWords(0);
 	}, [fetchWords]);
@@ -157,7 +158,6 @@ export function WordBankPage({
 			.catch(() => {});
 	}, []);
 
-	// Toggle word favorite
 	const patchWord = (slug: string, patch: Partial<WordBankItem>) =>
 		setWords((prev) => prev.map((w) => (w.slug === slug ? { ...w, ...patch } : w)));
 	const shiftSummary = (key: "wordsFavorited" | "wordsKnown" | "wordsLearning", delta: number) =>
@@ -237,20 +237,30 @@ export function WordBankPage({
 		}
 	};
 
-	// Delete saved phrase
-	const handleDeletePhrase = async (id: string) => {
-		setPhrases((prev) => prev.filter((p) => p.id !== id));
-		if (summary) {
-			setSummary({ ...summary, savedPhrasesCount: Math.max(0, summary.savedPhrasesCount - 1) });
-		}
+	const handleDeletePhrase = async (phrase: SavedPhrase) => {
+		setConfirmingPhraseId(null);
+		setPhraseError("");
+		const removedIndex = phrases.findIndex((item) => item.id === phrase.id);
+		if (removedIndex === -1) return;
+		setPhrases((previous) => previous.filter((item) => item.id !== phrase.id));
+		setSummary((current) =>
+			current ? { ...current, savedPhrasesCount: Math.max(0, current.savedPhrasesCount - 1) } : current,
+		);
 		try {
-			await fetch(`/api/phrases?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-		} catch (err) {
-			console.error("Failed to delete phrase", err);
+			const response = await fetch(`/api/phrases?id=${encodeURIComponent(phrase.id)}`, { method: "DELETE" });
+			if (!response.ok) throw new Error();
+		} catch {
+			setPhrases((previous) => {
+				if (previous.some((item) => item.id === phrase.id)) return previous;
+				const next = [...previous];
+				next.splice(Math.min(removedIndex, next.length), 0, phrase);
+				return next;
+			});
+			setSummary((current) => (current ? { ...current, savedPhrasesCount: current.savedPhrasesCount + 1 } : current));
+			setPhraseError("Could not remove that phrase. Try again.");
 		}
 	};
 
-	// Create custom phrase
 	const savePhrase = async (draft: PhraseDraft): Promise<boolean> => {
 		try {
 			const res = await fetch("/api/phrases", {
@@ -274,7 +284,6 @@ export function WordBankPage({
 		}
 	};
 
-	// Filtered phrases
 	const filteredPhrases = phrases.filter((p) => {
 		if (phraseFilter !== "all" && p.source !== phraseFilter) return false;
 		if (phraseSearch.trim()) {
@@ -285,16 +294,21 @@ export function WordBankPage({
 	});
 
 	return (
-		<div className="min-h-dvh bg-background pb-28 pt-8">
+		<div className="relative min-h-dvh bg-background pb-28">
+			<div className="lanna-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
+			<header className="sticky top-0 z-10 flex items-center gap-2 bg-background px-3 py-2">
+				<SidebarToggle />
+			</header>
 			<div className={COLUMN}>
 				{!sheetOpen && (
 					<>
-						<div className="mb-5 flex min-h-11 items-center justify-between gap-3">
+						<TodayLink />
+						<div className="mb-5 mt-3 flex min-h-11 items-center justify-between gap-3">
 							<h1 className="font-title text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Words</h1>
 							{summary && summary.wordsDue > 0 && (
 								<Link href="/review" className="q-btn sec pointer-coarse:min-h-11">
 									<RepeatIcon className="size-4" />
-									{summary.wordsDue} due for review
+									<CapLabel>{summary.wordsDue} due for review</CapLabel>
 								</Link>
 							)}
 						</div>
@@ -373,12 +387,9 @@ export function WordBankPage({
 					/>
 				)}
 
-				{/* ──────────────── TAB 1: WORD BANK ──────────────── */}
 				{activeTab === "words" && (
 					<div className="space-y-6">
-						{/* Search & Filter Controls */}
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-							{/* Search input */}
 							<div className="relative flex-1">
 								<SearchIcon
 									aria-hidden
@@ -404,7 +415,6 @@ export function WordBankPage({
 								)}
 							</div>
 
-							{/* Part of Speech Dropdown */}
 							<ChoiceMenu
 								value={posFilter}
 								onChange={setPosFilter}
@@ -439,16 +449,14 @@ export function WordBankPage({
 									aria-pressed={statusFilter === tab.id}
 									onClick={() => setStatusFilter(tab.id)}
 									className={cn(
-										"rounded-xl px-3 py-1.5 transition-colors",
+										"rounded-xl px-3 py-1.5 transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11",
 										statusFilter === tab.id
 											? "bg-primary text-primary-foreground shadow-sm"
 											: "bg-accent/50 text-muted-foreground hover:bg-accent hover:text-foreground",
 									)}
 								>
 									{tab.label}
-									{tab.count !== undefined && (
-										<span className="ml-1.5 font-normal tabular-nums opacity-80">{tab.count}</span>
-									)}
+									{tab.count !== undefined && <span className="ml-1.5 font-normal tabular-nums">{tab.count}</span>}
 								</button>
 							))}
 						</div>
@@ -502,14 +510,13 @@ export function WordBankPage({
 								</EmptyState>
 							)}
 
-							{/* Load More Button */}
 							{words.length < totalWords && (
 								<div className="pt-4 text-center">
 									<button
 										type="button"
 										onClick={() => void fetchWords(page + 1)}
 										disabled={loadingWords}
-										className="rounded-2xl bg-accent px-6 py-2.5 font-ui text-xs font-semibold text-foreground transition-colors hover:bg-well-2 disabled:opacity-50"
+										className="rounded-2xl bg-accent px-6 py-2.5 font-ui text-xs font-semibold text-foreground transition-colors hover:bg-well-2 disabled:opacity-50 pointer-coarse:min-h-11"
 									>
 										{loadingWords ? "Loading…" : "Show more words"}
 									</button>
@@ -519,10 +526,8 @@ export function WordBankPage({
 					</div>
 				)}
 
-				{/* ──────────────── TAB 2: SAVED PHRASES ──────────────── */}
 				{activeTab === "phrases" && (
 					<div className="space-y-6">
-						{/* Phrases Filter and Add Phrase Button */}
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 							<div className="relative flex-1">
 								<SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -542,7 +547,6 @@ export function WordBankPage({
 							</Button>
 						</div>
 
-						{/* Source Filters */}
 						<div className="flex flex-wrap items-center gap-1.5 font-ui text-xs font-semibold">
 							{[
 								{ id: "all", label: "All" },
@@ -557,7 +561,7 @@ export function WordBankPage({
 									type="button"
 									onClick={() => setPhraseFilter(tab.id)}
 									className={cn(
-										"rounded-xl px-3 py-1.5 transition-colors",
+										"rounded-xl px-3 py-1.5 transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11",
 										phraseFilter === tab.id
 											? "bg-primary text-primary-foreground shadow-sm"
 											: "bg-accent/50 text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -568,12 +572,35 @@ export function WordBankPage({
 							))}
 						</div>
 
-						{/* Phrases Cards List */}
+						{phrasesError && (
+							<div
+								role="alert"
+								data-testid="phrases-error"
+								className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"
+							>
+								<p className="font-prose text-sm text-foreground">{phrasesError}</p>
+								<button
+									type="button"
+									onClick={() => void fetchPhrases()}
+									disabled={loadingPhrases}
+									className="q-btn sec"
+								>
+									Try again
+								</button>
+							</div>
+						)}
+
+						{phraseError && (
+							<p role="alert" className="font-prose text-sm text-miss">
+								{phraseError}
+							</p>
+						)}
+
 						<div className="space-y-3">
 							{filteredPhrases.map((phrase) => (
 								<div
 									key={phrase.id}
-									className="group rounded-2xl border border-border/80 bg-card p-4 transition-colors hover:border-border hover:bg-card"
+									className="group rounded-2xl border border-border/80 bg-card p-4 transition-colors hover:border-border"
 								>
 									<div className="flex items-start justify-between gap-4">
 										<div className="flex items-start gap-3">
@@ -582,9 +609,9 @@ export function WordBankPage({
 												onClick={() => void speak(phrase.text).catch(() => {})}
 												title="Play the pronunciation"
 												aria-label="Play the pronunciation"
-												className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-accent/80 text-foreground transition-transform hover:scale-105 active:scale-95"
+												className="lanna-press mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-accent/80 text-foreground hover:bg-well-2"
 											>
-												<Volume2Icon className="size-4" />
+												<Volume2Icon className="size-4" strokeWidth={1.6} />
 											</button>
 											<div>
 												<p
@@ -605,20 +632,40 @@ export function WordBankPage({
 											</div>
 										</div>
 
-										<button
-											type="button"
-											onClick={() => void handleDeletePhrase(phrase.id)}
-											title="Remove the phrase"
-											aria-label={`Remove ${phrase.text}`}
-											className="grid size-8 place-items-center rounded-xl text-muted-foreground opacity-60 transition-[color,background-color,opacity] hover:bg-miss/10 hover:text-miss group-hover:opacity-100"
-										>
-											<Trash2Icon className="size-4" />
-										</button>
+										{confirmingPhraseId === phrase.id ? (
+											<span className="flex shrink-0 items-center gap-1" role="group" aria-label="Remove this phrase?">
+												<button
+													type="button"
+													onClick={() => void handleDeletePhrase(phrase)}
+													className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px] text-miss"
+													data-testid="phrase-delete-confirm"
+												>
+													Remove
+												</button>
+												<button
+													type="button"
+													onClick={() => setConfirmingPhraseId(null)}
+													className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px]"
+												>
+													Keep
+												</button>
+											</span>
+										) : (
+											<button
+												type="button"
+												onClick={() => setConfirmingPhraseId(phrase.id)}
+												title="Remove the phrase"
+												aria-label={`Remove ${phrase.text}`}
+												className="grid size-8 shrink-0 place-items-center rounded-xl text-muted-foreground opacity-60 transition-[color,background-color,opacity] hover:bg-miss/10 hover:text-miss pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-coarse:size-11"
+											>
+												<Trash2Icon className="size-4" />
+											</button>
+										)}
 									</div>
 								</div>
 							))}
 
-							{filteredPhrases.length === 0 && !loadingPhrases && (
+							{filteredPhrases.length === 0 && !loadingPhrases && !phrasesError && (
 								<EmptyState testid="phrases-empty" title="No saved phrases yet">
 									<p>
 										Press Save on a phrase in a story, a scene, a lesson or a review card to keep it here, or add your
@@ -710,7 +757,7 @@ function WordRow({
 		: measured
 			? `Review score: ${item.retention}%`
 			: item.inDeck
-				? "In Review, not practised yet"
+				? "In Review, not practiced yet"
 				: "Not in Review";
 	const showBar = item.known || measured;
 	const facts = [item.pos, item.gender?.replace("-", " "), item.rank && item.rank <= 1000 ? `#${item.rank}` : null]
@@ -736,9 +783,9 @@ function WordRow({
 						onClick={() => void speak(item.lemma).catch(() => {})}
 						title="Say the word"
 						aria-label={`Say ${item.lemma}`}
-						className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-well hover:text-foreground"
+						className="-ml-1.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-well hover:text-foreground pointer-coarse:size-11"
 					>
-						<Volume2Icon aria-hidden className="size-4" />
+						<Volume2Icon aria-hidden className="size-4" strokeWidth={1.6} />
 					</button>
 					<span className="cap-center font-prose text-lg font-semibold text-foreground">
 						{partialMatch ? (
@@ -777,9 +824,9 @@ function WordRow({
 							onClick={() => void speak(item.example!.sk).catch(() => {})}
 							title="Play the sentence"
 							aria-label="Play the sentence"
-							className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-well-2 hover:text-foreground"
+							className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-well-2 hover:text-foreground pointer-coarse:size-11"
 						>
-							<Volume2Icon aria-hidden className="size-3.5" />
+							<Volume2Icon aria-hidden className="size-3.5" strokeWidth={1.6} />
 						</button>
 						<div className="min-w-0 pt-1">
 							<p className="font-prose text-sm text-foreground">{item.example.sk}</p>
@@ -820,7 +867,7 @@ function WordRow({
 						<button
 							type="button"
 							onClick={() => void keepFocus(onEnqueue)}
-							title="Practise this word in Review"
+							title="Practice this word in Review"
 							className={action}
 						>
 							<BookmarkIcon aria-hidden className="size-4" />

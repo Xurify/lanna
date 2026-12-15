@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
-import { setLanguageHidden, shownLanguages } from "../components/hidden-languages.ts";
+import { after, beforeEach, test } from "node:test";
+import { deviceLanguageQuery, setLanguageHidden, shownLanguages } from "../components/hidden-languages.ts";
+import { patchGlobals } from "./helpers/globals.ts";
 
 const store = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", {
-	configurable: true,
-	value: {
-		getItem: (k: string) => store.get(k) ?? null,
-		setItem: (k: string, v: string) => void store.set(k, v),
-		removeItem: (k: string) => void store.delete(k),
+const restoreGlobals = patchGlobals({
+	localStorage: {
+		getItem: (key: string) => store.get(key) ?? null,
+		setItem: (key: string, value: string) => void store.set(key, value),
+		removeItem: (key: string) => void store.delete(key),
 	},
 });
+after(() => restoreGlobals());
 
 const KEY = "lanna-hidden-languages";
 const hiddenNow = (): string[] => JSON.parse(store.get(KEY) ?? "[]") as string[];
@@ -48,4 +49,14 @@ test("a damaged saved value hides nothing and is replaced on the next change", (
 	store.set(KEY, JSON.stringify(["russian", 3, null]));
 	setLanguageHidden("slovak", true);
 	assert.deepEqual(hiddenNow(), ["russian", "slovak"]);
+});
+
+test("alarm and reminder requests carry only this device’s hides, encoded separately", () => {
+	setLanguageHidden("slovak", true);
+	setLanguageHidden("example&count=99", true);
+	const query = new URLSearchParams(deviceLanguageQuery({ tz: "90", count: "5" }).toString());
+	assert.deepEqual(query.getAll("hidden"), ["slovak", "example&count=99"]);
+	assert.deepEqual(query.getAll("count"), ["5"]);
+	setLanguageHidden("slovak", false);
+	assert.deepEqual(deviceLanguageQuery({}).getAll("hidden"), ["example&count=99"]);
 });

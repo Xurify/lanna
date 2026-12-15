@@ -1,8 +1,4 @@
 "use client";
-/**
- * Device preferences stored on this device: spoken audio speed, volume, lesson sounds,
- * and word lookup translation mode (Dictionary, Hybrid, or Translator).
- */
 
 import { useEffect, useState, type ReactNode } from "react";
 import { SPEEDS, setSpeed, useSpeed } from "@/components/speech";
@@ -14,57 +10,8 @@ import type { AuthKeyStatus } from "@/src/core";
 import { SettingsRow, SettingsSegmented, Toggle } from "./controls.tsx";
 import { ProviderIcon } from "./provider-icons.tsx";
 
-export type WordTranslationMode = "dictionary" | "hybrid" | "google";
+import { useWordTranslationMode, type WordTranslationMode } from "./word-translation-mode.ts";
 
-const WORD_TRANSLATION_MODE_KEY = "lanna:word-translation-mode";
-const WORD_TRANSLATION_MODE_EVENT = "lanna:word-translation-mode-change";
-
-function getWordTranslationMode(): WordTranslationMode {
-	if (typeof window === "undefined") return "hybrid";
-	try {
-		const raw = localStorage.getItem(WORD_TRANSLATION_MODE_KEY);
-		if (raw === "dictionary" || raw === "hybrid" || raw === "google") {
-			return raw;
-		}
-	} catch {
-		// ignore
-	}
-	return "hybrid";
-}
-
-function setWordTranslationMode(mode: WordTranslationMode): void {
-	if (typeof window === "undefined") return;
-	try {
-		localStorage.setItem(WORD_TRANSLATION_MODE_KEY, mode);
-		window.dispatchEvent(new CustomEvent(WORD_TRANSLATION_MODE_EVENT, { detail: mode }));
-	} catch {
-		// ignore
-	}
-}
-
-export function useWordTranslationMode(): [WordTranslationMode, (next: WordTranslationMode) => void] {
-	const [mode, setMode] = useState<WordTranslationMode>("hybrid");
-
-	useEffect(() => {
-		setMode(getWordTranslationMode());
-		const onUpdate = () => setMode(getWordTranslationMode());
-		window.addEventListener(WORD_TRANSLATION_MODE_EVENT, onUpdate);
-		window.addEventListener("storage", onUpdate);
-		return () => {
-			window.removeEventListener(WORD_TRANSLATION_MODE_EVENT, onUpdate);
-			window.removeEventListener("storage", onUpdate);
-		};
-	}, []);
-
-	const update = (next: WordTranslationMode) => {
-		setMode(next);
-		setWordTranslationMode(next);
-	};
-
-	return [mode, update];
-}
-
-/** Whether lookups go to DeepL: its key is stored and switched on. Re-read whenever a key is saved, deleted or switched. */
 function useDeeplActive(): boolean {
 	const [active, setActive] = useState(false);
 	const load = () =>

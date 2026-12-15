@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * /grammar — the grammar atlas (phase 4). Six cases down the
- * side, three genders across the top; each cell is the drill that teaches
- * it, showing the learner's first-try accuracy (or "not yet"). Pointing at a
- * cell — hover, focus or press — shows the unit's rule under the table, and
- * what the learner got wrong there; the cell itself opens the drill. The
- * rule panel is always on the page, so pointing at cells never shifts the
- * layout.
- */
-
 import { useState } from "react";
 import Link from "next/link";
 import { TodayLink } from "@/components/today-link";
@@ -24,7 +14,6 @@ export function GrammarAtlas({ initial }: { initial: AtlasCell[] | null }) {
 	const lang = useActiveLanguage();
 	const cells = initial ?? [];
 	const byKey = new Map(cells.map((c) => [cellKey(c.row, c.col), c]));
-	// The first mapped cell starts selected, so the rule panel is never empty.
 	const first = cells.find((c) => c.unit) ?? null;
 	const [selected, setSelected] = useState<AtlasCell | null>(first);
 	const sel = selected?.unit ? unitInfo(selected.unit) : null;
@@ -46,8 +35,8 @@ export function GrammarAtlas({ initial }: { initial: AtlasCell[] | null }) {
 				) : (
 					<>
 						<p className="q-line dim mt-2 max-w-2xl">
-							Each cell is one drill, and the percentage is how often you were right on the first try, with no help.
-							Point at a cell to read its rule and what went wrong, then click it to practice.{" "}
+							Each cell shows how often your first answer was exact, including accents, without help. Point at a cell to
+							read its rule and what went wrong, then click it to practice.{" "}
 							<span className="font-semibold text-foreground">Not tried</span> means the drill is there and you have not
 							done it. A grey cell with a reason in it, like{" "}
 							<span className="font-semibold text-foreground">dictionary form</span>, has no drill because the word does
@@ -88,7 +77,6 @@ export function GrammarAtlas({ initial }: { initial: AtlasCell[] | null }) {
 							</tbody>
 						</table>
 
-						{/* The selected cell's rule; a fixed region, so pointing around never shifts the page. */}
 						<div className="q-card mt-6 min-h-24 p-5" data-testid="grammar-rule" aria-live="polite">
 							{sel && selected ? (
 								<>
@@ -114,8 +102,6 @@ export function GrammarAtlas({ initial }: { initial: AtlasCell[] | null }) {
 	);
 }
 
-/** The selected cell's first-try record: how many were right, what the wrong
- *  ones got wrong, and what was said wrong in Speak. */
 function CellRecord({ cell }: { cell: AtlasCell }) {
 	const wrong = slipLine(cell.slips);
 	const spoken = slipLine(cell.spoken);
@@ -124,10 +110,10 @@ function CellRecord({ cell }: { cell: AtlasCell }) {
 		<div className="mt-3 flex flex-col gap-1 text-sm text-ink-3">
 			{cell.reps > 0 && (
 				<p>
-					First tries: {cell.right} of {cell.reps} right
-					{cell.accents > 0 ? `, ${cell.accents} with only an accent missing` : ""}.
+					Exact on the first try · {cell.right} of {cell.reps}
 				</p>
 			)}
+			{cell.accents > 0 && <p>Accent-only misses · {cell.accents}</p>}
 			{wrong && <p>Wrong on the first try: {wrong}.</p>}
 			{spoken && <p>Said wrong in Speak: {spoken}.</p>}
 			{cell.unit && (
@@ -144,8 +130,6 @@ function CellRecord({ cell }: { cell: AtlasCell }) {
 	);
 }
 
-/** One cell: a link to its drill showing the first-try accuracy (or "not
- *  tried"), or a quiet cell that says why there is no drill. */
 function Cell({ cell, selected, onSelect }: { cell: AtlasCell; selected: boolean; onSelect: (c: AtlasCell) => void }) {
 	const base = "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-2 transition-colors";
 	if (!cell.unit) {
@@ -199,7 +183,7 @@ function Cell({ cell, selected, onSelect }: { cell: AtlasCell; selected: boolean
 					}
 					onSelect(cell);
 				}}
-				title={cell.reps > 0 ? `${cell.right} of ${cell.reps} right on the first try` : "No first tries yet"}
+				title={cell.reps > 0 ? `${cell.right} of ${cell.reps} exact on the first try` : "No first tries yet"}
 			>
 				{inner}
 				{cell.accuracy === null ? null : (

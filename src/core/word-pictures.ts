@@ -352,9 +352,6 @@ const PAINT_WORDS: Readonly<Record<Paint, RegExp>> = {
 	purple: /(?<!\p{L})(?:purple|violet)/iu,
 };
 
-/** The English sentence split around the words the picture stands for:
- *  odd indices are the pictured word (with its ending), so the sentence
- *  does not answer the rep the picture asks. */
 export function translationAroundPicture(translation: string, picture: WordPicture): string[] {
 	const word = picture.kind === "paint" ? PAINT_WORDS[picture.paint] : SCENE_WORDS[picture.scene];
 	return translation.split(new RegExp(`((?:${word.source})(?:e|es|s|n?y|ing|ed)?(?!\\p{L}))`, "giu"));
@@ -369,7 +366,6 @@ export function pictureFor(unit: string, lemma: string, translation?: string): W
 		const scene = entry.of[key];
 		if (!scene) continue;
 		const picture = { kind: "scene", set: entry.set, scene } as ScenePicture;
-		// Shown only when the sentence names the drawn thing in a form the English blank can hide.
 		if (translation !== undefined && translationAroundPicture(translation, picture).length < 3) return undefined;
 		return picture;
 	}

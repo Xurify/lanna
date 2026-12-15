@@ -1,11 +1,5 @@
-/**
- * The appearance mapping, pure and shared: the root layout (server) applies
- * it to <html> in the first HTML so a customized background or font never
- * flashes in after load; the client provider re-applies it on change.
- */
 import { FACTORY_SETTINGS, type AppearanceSettings } from "@/src/core";
 
-/** The resolved, fully-concrete appearance view (delta + factory merged). */
 export function resolveAppearance(delta: AppearanceSettings | undefined) {
 	const f = FACTORY_SETTINGS.appearance;
 	return {
@@ -22,10 +16,6 @@ export function resolveAppearance(delta: AppearanceSettings | undefined) {
 	};
 }
 
-/** One channel clamped on the dark curve: additive offsets matching today's
- *  hand-picked palette (#141414 → card #1c1c1c (+8) → accent #2a2a2a (+22)
- *  → border #434343 (+47)) — the "per-mode derivation in code" the schema
- *  promises, as the thinnest curve that keeps the palette's relationships. */
 function raise(hex: string, add: number): string {
 	const n =
 		hex.length === 4
@@ -43,10 +33,6 @@ function raise(hex: string, add: number): string {
 		.join("")}`;
 }
 
-/** The derived palette a chosen background implies (dark curve): background
- *  itself, the raised surfaces (card/popover/secondary/muted, +8), the
- *  accent (+22), the edges (border/input, +47), and primary-foreground
- *  (the inverted text on primary = the background's own color, as today). */
 function derivedPalette(background: string): Record<string, string> {
 	const card = raise(background, 8);
 	const accent = raise(background, 22);
@@ -64,35 +50,20 @@ function derivedPalette(background: string): Record<string, string> {
 	};
 }
 
-/** THE mapping: resolved appearance → the CSS variables to set on <html>.
- *  Absent entries = leave the factory stylesheet value in place. Pure —
- *  exported for tests. */
 export function appearanceVars(a: ReturnType<typeof resolveAppearance>): Record<string, string> {
 	const vars: Record<string, string> = {};
 	if (a.background !== null) Object.assign(vars, derivedPalette(a.background));
 	if (a.fontFamily !== null) {
 		vars["--font-prose"] = `"${a.fontFamily}", var(--font-geist), ui-sans-serif, system-ui, sans-serif`;
 	}
-	// The ONE documented reading-size variable (typography round 4): prose,
-	// inputs, and session titles all read it, so one setProperty moves them.
 	vars["--lanna-prose-size"] = `${a.proseFontSize}px`;
-	// Session names: CMU Serif by default; the toggle swaps the title font
-	// to the prose family — covers chat.tsx + new-session.tsx titles with
-	// zero component edits (they use the .font-title utility).
 	if (!a.sessionNameSerif) vars["--font-title"] = "var(--font-ui)";
-	// Markdown rendering: heading weight + the emphasis inks (the vars
-	// were built "ready for the settings UI").
 	vars["--lanna-heading-weight"] = String(a.mdRendering.headingWeight);
 	if (a.mdRendering.boldColor !== null) vars["--lanna-ink-strong"] = a.mdRendering.boldColor;
 	if (a.mdRendering.italicColor !== null) vars["--lanna-ink-italic"] = a.mdRendering.italicColor;
 	return vars;
 }
 
-/** Pure: the previously-applied names ABSENT from the next var set —
- *  these get removeProperty so the factory stylesheet value returns.
- *  (Owner repro, fix wave: resets and toggle-backs never reverted because
- *  application only ever SET properties — the removal half was missing.)
- *  Exported for tests. */
 export function staleVarNames(prevNames: readonly string[], nextVars: Record<string, string>): string[] {
 	return prevNames.filter((n) => !(n in nextVars));
 }

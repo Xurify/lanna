@@ -5,7 +5,7 @@ description: How a Lanna pull request description is written and what it carries
 
 # Pull request description
 
-The rule is **W5**; the shape is `.github/pull_request_template.md`. This repo's PRs are reviewed by the owner on a local app, with no preview URL and no CI (W3), so the description has to carry what a preview would: pictures of the change, how to see it, and where it lives.
+The rule is **W5**; the shape is `.github/pull_request_template.md`. This repo's PRs are reviewed by the owner on a local app, with no preview URL; CI (W3) checks the build but shows none of the UI, so the description has to carry what a preview would: pictures of the change, how to see it, and where it lives.
 
 ## Steps
 

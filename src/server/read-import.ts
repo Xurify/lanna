@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { safeFetch } from "../agent/safe-fetch.ts";
+import { emit } from "../core/events.ts";
 import {
 	MAX_LINKS_PER_ADD,
 	MAX_SOURCE_WORDS,
@@ -14,14 +15,8 @@ import {
 } from "../core/reading.ts";
 import { readingSourceStore, type ReadingSource } from "../store/reading-sources.ts";
 import { storyStore } from "../store/stories.ts";
-import {
-	kickSourceParts,
-	knownWords,
-	sourcePart,
-	storyEngine,
-	writeFirstParts,
-	type GenerateOptions,
-} from "./reading.ts";
+import { kickSourceParts, knownWords, sourcePart, writeFirstParts, type GenerateOptions } from "./reading.ts";
+import { hasStoryModel } from "./story-engine.ts";
 
 export class ReadImportError extends Error {
 	constructor(message: string) {
@@ -44,13 +39,13 @@ const SINGLE_LINK = /^https?:\/\/\S+$/i;
 // Zero-width space, non-joiner, joiner, byte order mark and soft hyphen: mail clients and web pages put them inside words.
 const INVISIBLE_CHARACTERS = /[​-‍﻿­]/g;
 
-export interface FetchedPage {
+interface FetchedPage {
 	html: string;
 	contentType: string;
 	finalUrl: string;
 }
 
-export type FetchPage = (url: string) => Promise<FetchedPage>;
+type FetchPage = (url: string) => Promise<FetchedPage>;
 
 const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
 
@@ -182,14 +177,14 @@ function restored(source: ReadingSource): ReadingSource {
 	return readingSourceStore.get(source.id)!;
 }
 
-export interface AddSourceInput {
+interface AddSourceInput {
 	url?: string;
 	text?: string;
 	title?: string;
 	difficulty?: ReadingDifficulty;
 }
 
-export async function addSource(
+async function addSource(
 	input: AddSourceInput,
 	opts: { now?: Date; fetchPage?: FetchPage } = {},
 ): Promise<ReadingSource> {
@@ -232,6 +227,7 @@ export async function addSource(
 		...(limited.truncated ? { truncated: true } : {}),
 	};
 	readingSourceStore.put(source);
+	emit("reading-changed", { sourceId: source.id });
 	return source;
 }
 
@@ -245,7 +241,7 @@ export async function importReading(
 	input: AddSourceInput,
 	opts: GenerateOptions & { fetchPage?: FetchPage } = {},
 ): Promise<{ source: ReadingSource; story: StoryRecord }> {
-	if (!opts.engine && !storyEngine()) throw new Error("No model is configured. Pick one in Settings → AI models.");
+	if (!opts.engine && !hasStoryModel()) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const { fetchPage, ...generate } = opts;
 	const source = await addSource(input, { now: opts.now, fetchPage });
 	const part = firstUnreadPart(source);
@@ -256,7 +252,7 @@ export async function importReading(
 
 const LINKS_READ_AT_ONCE = 3;
 
-export interface LinksImport {
+interface LinksImport {
 	added: string[];
 	failed: Array<{ url: string; message: string }>;
 	firstParts: Promise<void>;
@@ -267,7 +263,7 @@ export async function importLinks(
 	difficulty: ReadingDifficulty = "level",
 	opts: GenerateOptions & { fetchPage?: FetchPage } = {},
 ): Promise<LinksImport> {
-	if (!opts.engine && !storyEngine()) throw new Error("No model is configured. Pick one in Settings → AI models.");
+	if (!opts.engine && !hasStoryModel()) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const { fetchPage, ...generate } = opts;
 	const links = [...new Set(urls.map((url) => url.trim()).filter(Boolean))].slice(0, MAX_LINKS_PER_ADD);
 	const added: string[] = [];
@@ -294,4 +290,5 @@ export async function importLinks(
 
 export function removeSource(id: string, now = new Date()): void {
 	readingSourceStore.setRemoved(id, now.toISOString());
+	emit("reading-changed", { sourceId: id });
 }

@@ -1,19 +1,3 @@
-/**
- * Background tasks (2026-11-05): work that takes a while (preparing a
- * video, adding a language) runs here instead of holding a page.
- * The caller starts a task and returns; the task reports its step, ends
- * done or in error, and the sidebar's Background section, a ready notice and
- * the Tasks page read it from the activity feed (server/observability.ts). Nothing here
- * calls a model: a task is the bookkeeping around work some module already
- * does.
- *
- * In memory, on globalThis (Next dev gives each route its own module
- * instances). A finished task stays until the learner removes it (the notice
- * can be closed without removing it), so a "ready" notice is not lost to a
- * reload and the Tasks page has a history; a restart drops them, and the
- * work they point to (a saved video) is still in its own library.
- */
-
 import { emit } from "../core/events.ts";
 
 export type TaskKind = "video" | "language";
@@ -23,22 +7,15 @@ export interface TaskRecord {
 	id: string;
 	kind: TaskKind;
 	title: string;
-	/** What it is doing now, one human line. */
 	step: string;
 	status: TaskStatus;
 	startedAt: number;
 	finishedAt?: number;
-	/** Where the result is, once done. */
 	href?: string;
 	error?: string;
-	/** The learner closed its "ready" notice; it stays in the Tasks list. */
 	dismissed?: boolean;
-	/** A failed task the learner can start again in one step (a video with no
-	 *  captions, whose audio can be transcribed instead). */
 	retry?: { label: string; url: string; transcribe: boolean };
-	/** The language a "language" task adds, for the notice's switch button. */
 	language?: { id: string; english: string };
-	/** One more line for the ready notice (what was built, what was skipped). */
 	note?: string;
 }
 
@@ -53,7 +30,6 @@ function state(): TaskState {
 	return (g[KEY] ??= { tasks: new Map(), aborts: new Map() });
 }
 
-/** Finished tasks kept for the notice; the oldest go first. */
 export const TASKS_KEPT = 20;
 
 const TERMINAL_CODES = /\x1b\[[0-9;?]*[A-Za-z]/g;
@@ -89,7 +65,6 @@ function providerMessage(line: string): string {
 		: sentence;
 }
 
-/** What a Tasks row shows for a failure: the last line, with terminal codes removed, a provider's JSON body read, and a length cap. */
 export function briefError(message: string): string {
 	const lines = message
 		.replace(TERMINAL_CODES, "")
@@ -102,8 +77,6 @@ export function briefError(message: string): string {
 
 const changed = () => emit("activity-changed", {});
 
-/** Start a task. One task per id: starting a running id returns it with
- *  its abort signal unchanged, so a second request shares the first. */
 export function startTask(init: {
 	id: string;
 	kind: TaskKind;
@@ -161,8 +134,6 @@ export function failTask(id: string, error: string, retry?: TaskRecord["retry"])
 	end(id, { status: "error", step: "Failed", error, ...(retry ? { retry } : {}) });
 }
 
-/** Ask a running task to stop: its signal fires, and the work ends it.
- *  False when nothing runs under the id. */
 export function abortTask(id: string): boolean {
 	const controller = state().aborts.get(id);
 	if (!controller || state().tasks.get(id)?.status !== "running") return false;
@@ -170,8 +141,6 @@ export function abortTask(id: string): boolean {
 	return true;
 }
 
-/** Close a finished task's notice. It stays in the Tasks list (removeTask
- *  takes it out). A running one is left alone. */
 export function dismissTask(id: string): boolean {
 	const task = state().tasks.get(id);
 	if (!task || task.status === "running" || task.dismissed) return false;
@@ -180,7 +149,6 @@ export function dismissTask(id: string): boolean {
 	return true;
 }
 
-/** Take a finished task out of the Tasks list. A running one is left alone. */
 export function removeTask(id: string): boolean {
 	const s = state();
 	const task = s.tasks.get(id);
@@ -190,7 +158,6 @@ export function removeTask(id: string): boolean {
 	return true;
 }
 
-/** Take every finished task out of the list; how many went. */
 export function clearFinishedTasks(): number {
 	const s = state();
 	const done = [...s.tasks.values()].filter((t) => t.status !== "running");
@@ -199,12 +166,10 @@ export function clearFinishedTasks(): number {
 	return done.length;
 }
 
-/** Every task, oldest first. */
 export function listTasks(): TaskRecord[] {
 	return [...state().tasks.values()].sort((a, b) => a.startedAt - b.startedAt).map((t) => ({ ...t }));
 }
 
-/** Test seam: forget every task. */
 export function resetTasks(): void {
 	const s = state();
 	s.tasks.clear();

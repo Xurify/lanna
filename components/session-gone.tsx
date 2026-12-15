@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * What the chat page shows instead of a stock 404 when the session at this
- * address is not in the list: it was deleted (and can be put back, since
- * deletion only moves the file to the trash), or it never existed here.
- */
-
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

@@ -1,10 +1,3 @@
-/**
- * The saved analysis of the learner's answers (src/core/mistakes.ts): read
- * from the lesson log and the mix-up record, saved with its time, no model.
- * Kept apart from the guide (mistakes-guide.ts) so the lesson service can
- * refresh it without pulling the model code in.
- */
-
 import { analyzeChats } from "../core/chat-analysis.ts";
 import { analyzeListening } from "../core/listen-analysis.ts";
 import { listenGuideFacts, type ListenGuideRecord } from "../core/listen-guide.ts";
@@ -43,14 +36,12 @@ export function mistakesReportOf(
 	};
 }
 
-/** The saved snapshot; the first visit takes one. */
 export function mistakesReport(now = new Date()): MistakesReport {
-	const saved = analysisStore.read();
+	const saved = analysisStore.readSnapshot().file;
 	if (saved.analysis) return mistakesReportOf(saved.analysis, saved.guide, saved.listenGuide ?? null);
 	return analyzeNow(now);
 }
 
-/** Read the log again and save the snapshot with its time, keeping the guide. */
 export function analyzeNow(now = new Date()): MistakesReport {
 	const log = readLessonLog();
 	const analysis = {
@@ -69,9 +60,6 @@ export function refreshChatSnapshot(now = new Date()): void {
 	analysisStore.write({ ...saved, analysis: { ...saved.analysis, chat: analyzeChats(readChatAnswers(), now) } });
 }
 
-/** After a lesson: take a new snapshot when the saved one is old, so the
- *  daily plan reads trends that are about today. A failure is not the
- *  lesson's. */
 export function refreshSnapshotIfStale(now = new Date()): void {
 	try {
 		const saved = analysisStore.read().analysis;
@@ -82,9 +70,9 @@ export function refreshSnapshotIfStale(now = new Date()): void {
 }
 
 export function slippingUnits(): UnitId[] {
-	const units = analysisStore.read().analysis?.units ?? [];
+	const units = analysisStore.readSnapshot().file.analysis?.units ?? [];
 	return units
-		.filter((u) => u.trend === "worse")
-		.sort((a, b) => (a.recent ?? 1) - (b.recent ?? 1))
-		.map((u) => u.unit as UnitId);
+		.filter((unit) => unit.trend === "worse")
+		.sort((left, right) => (left.recent ?? 1) - (right.recent ?? 1))
+		.map((unit) => unit.unit as UnitId);
 }

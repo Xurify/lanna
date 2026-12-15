@@ -1,14 +1,3 @@
-/**
- * The personal lesson (2026-11-01): the guide's model names
- * what to drill (words, units, pairs of words) from the learner's own
- * mistakes, and the app builds the lesson from its own verified sentences.
- * The model never writes a sentence a learner practices (P8): a target it
- * names is kept only when the lexicon can back it, and the reps are the
- * same cloze, unit and pair reps the other lessons use.
- *
- * Pure and browser-safe, given the lexicon entries.
- */
-
 import {
 	buildItem,
 	buildLesson,
@@ -38,20 +27,14 @@ import {
 } from "./mixups.ts";
 import { entryLemma, type LexiconEntry } from "./review.ts";
 
-/** The targets, as the lexicon backs them. */
 export interface PersonalPractice {
-	/** Lexicon slugs of words with verified sentences. */
 	words: string[];
 	units: UnitId[];
-	/** Pairs of slugs with enough sentences that hold only one of the two. */
 	pairs: Array<[string, string]>;
-	/** The guide's pattern titles, for the plan and the lesson's line. */
 	focus: string[];
-	/** The targets in words a learner reads: lemmas, "a / b" pairs, unit titles. */
 	shown: string[];
 }
 
-/** A unit needs this many sentences before the lesson takes it. */
 const MIN_UNIT_SENTENCES = 3;
 
 const verified = (e: LexiconEntry) => e.examples.some((x) => x.cloze && !x.rejected);
@@ -61,9 +44,6 @@ function entryOfLemma(lex: MixupLexicon, lemma: string): LexiconEntry | undefine
 	return list.filter(verified).sort((a, b) => (a.rank ?? 100_000) - (b.rank ?? 100_000))[0];
 }
 
-/** Keep what the lexicon can back: a word with a verified sentence, a unit
- *  that lessons can build (not a pairs or tutor unit) with enough sentences,
- *  a pair whose twins both exist and can be drilled. */
 export function resolvePractice(
 	raw: { words: string[]; units: string[]; pairs: Array<[string, string]> } | undefined,
 	focus: string[],
@@ -100,14 +80,6 @@ export function resolvePractice(
 	return { words, units, pairs, focus: focus.slice(0, 3), shown };
 }
 
-/**
- * The lesson: the pairs first in each round (two sides in turn: typed when
- * the pair is an open mix-up, a choice when it is not tested yet), then the
- * words (a typed cloze from one of the word's verified sentences), then the
- * units (typed reps from the unit's own lesson builder). Targets take turns,
- * one rep each, so the lesson is interleaved rather than blocked. `recent`
- * sentence ids go to the back while fresher ones remain.
- */
 export function buildPersonalLesson(
 	entries: readonly LexiconEntry[],
 	practice: PersonalPractice | null | undefined,

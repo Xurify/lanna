@@ -1,22 +1,6 @@
-/**
- * A small time-limited memo for async results, shared by the server (what
- * YouTube answered, what a caption analysis measured) and the browser (what a
- * panel already fetched), so one rule keeps both.
- *
- *   - a result younger than `ttlMs` is returned without asking again;
- *   - callers that ask while the first is still running share its promise,
- *     so two clicks or two tabs make one request;
- *   - a load that fails is forgotten, never kept;
- *   - at most `max` results are kept, the oldest dropped first.
- *
- * Browser-safe: no file or network access. The result is shared: read it, do
- * not change it.
- */
-
 interface TtlMemoOptions {
 	ttlMs: number;
 	max?: number;
-	/** For tests. */
 	now?: () => number;
 }
 
@@ -33,7 +17,6 @@ export class TtlMemo<V> {
 		this.now = opts.now ?? Date.now;
 	}
 
-	/** A kept result that is still fresh. */
 	peek(key: string): V | undefined {
 		const hit = this.done.get(key);
 		if (!hit) return undefined;
@@ -50,7 +33,6 @@ export class TtlMemo<V> {
 		while (this.done.size > this.max) this.done.delete(this.done.keys().next().value as string);
 	}
 
-	/** The fresh result, the load already running, or a new load. */
 	run(key: string, load: () => Promise<V>): Promise<V> {
 		const hit = this.peek(key);
 		if (hit !== undefined) return Promise.resolve(hit);
@@ -73,7 +55,6 @@ export class TtlMemo<V> {
 		return p;
 	}
 
-	/** Forget one result, or every one whose key starts with `prefix`; a load still running is not shared after this. */
 	forget(prefix = ""): void {
 		for (const k of [...this.done.keys()]) if (k.startsWith(prefix)) this.done.delete(k);
 		for (const k of [...this.running.keys()]) if (k.startsWith(prefix)) this.running.delete(k);

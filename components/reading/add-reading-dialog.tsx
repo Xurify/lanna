@@ -6,7 +6,7 @@ import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { useActiveLanguage } from "@/components/speech";
-import { MAX_LINKS_PER_ADD, READING_DIFFICULTIES, type ReadingDifficulty } from "@/src/core";
+import { belongsToLayoutAccent, MAX_LINKS_PER_ADD, READING_DIFFICULTIES, type ReadingDifficulty } from "@/src/core";
 
 export interface ReadingDraft {
 	value: string;
@@ -62,11 +62,10 @@ export function AddReadingDialog({
 	const tooManyLinks = links.length > MAX_LINKS_PER_ADD;
 
 	useEffect(() => {
-		// Capture phase: the reader's own Escape handler leaves the page, and this dialog must close first.
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.preventDefault();
-			e.stopImmediatePropagation();
+		const onKey = (event: KeyboardEvent) => {
+			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
 			onClose();
 		};
 		document.addEventListener("keydown", onKey, true);
@@ -74,16 +73,13 @@ export function AddReadingDialog({
 	}, [onClose]);
 
 	return createPortal(
-		<div
-			className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-100"
-			{...dismiss}
-		>
+		<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 lanna-fade" {...dismiss}>
 			<form
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="add-reading-title"
 				data-testid="add-reading-dialog"
-				className="flex max-h-[min(44rem,calc(100dvh-2rem))] w-full max-w-lg flex-col overflow-y-auto rounded-xl bg-card p-5 shadow-raise-hi animate-in zoom-in-95 duration-150"
+				className="flex max-h-[min(44rem,calc(100dvh-2rem))] w-full max-w-lg flex-col overflow-y-auto rounded-xl bg-card p-5 shadow-raise-hi lanna-dialog-in"
 				onSubmit={(e) => {
 					e.preventDefault();
 					if (!empty && !tooManyLinks) onSubmit(draft);

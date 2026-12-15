@@ -1,7 +1,5 @@
-/** A failed model call said so a learner can act on it: which provider and model, what went wrong, and where to fix it. */
-
 import { AUTH_PROVIDER_KEYS } from "../core/auth-keys.ts";
-import { piModels } from "../agent/models.ts";
+import { lookupModelName } from "../agent/subscription-credentials-registry.ts";
 import { briefError } from "./tasks.ts";
 
 // Provider SDKs (Anthropic, OpenAI) put the HTTP status and the raw body in Error.message: `401 {"error":{...}}`.
@@ -43,7 +41,7 @@ function parseFailure(line: string): ProviderFailure | null {
 
 function catalogName(provider: string, id: string): string | undefined {
 	try {
-		return piModels().getModel(provider, id)?.name;
+		return lookupModelName(provider, id);
 	} catch {
 		return undefined;
 	}
@@ -60,7 +58,6 @@ function clip(text: string, max: number): string {
 	return text.length > max ? `${text.slice(0, max - 3).trimEnd()}...` : text;
 }
 
-/** One message for a failed model call. `model` is the slot's "provider:id". */
 export function describeModelError(
 	err: unknown,
 	model?: string | null,
@@ -105,10 +102,16 @@ export function describeModelError(
 	return clip(`${what} ${detail}`, MESSAGE_CHARS);
 }
 
-/** A `.catch` for a model call: rethrows the failure described, a stop as it is. */
 export function rethrowModelError(model: string | null | undefined): (err: unknown) => never {
 	return (err) => {
 		if (err instanceof Error && err.name === "AbortError") throw err;
 		throw new Error(describeModelError(err, model));
 	};
+}
+
+export function modelErrorStatus(message: string, problems: { notFound?: RegExp; badRequest?: RegExp } = {}): number {
+	if (/No model is configured/.test(message)) return 503;
+	if (problems.notFound?.test(message)) return 404;
+	if (problems.badRequest?.test(message)) return 400;
+	return 502;
 }

@@ -1,14 +1,5 @@
 "use client";
 
-/**
- * The day of a scene with a date (2026-11-05): five quick
- * choices, then a month and year stepper for any other day. The stepper holds
- * the day it starts from and clamps it to the month's length, so the 31st
- * becomes the 28th or 29th in February. The chosen date is said in words under
- * the controls. Custom buttons only, no native date input (E4); the chips and
- * arrows reach 44 px on a touch screen (E20).
- */
-
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -46,7 +37,6 @@ export function DatePicker({
 	today: string;
 	onChange: (iso: string) => void;
 }) {
-	// With nothing chosen, the steppers start from today, so one step is the next month.
 	const shown = value ?? today;
 	const allowed = (iso: string) => (datedDateProblem(iso, today) === null ? iso : null);
 	const prevMonth = allowed(isoAddMonths(shown, -1));

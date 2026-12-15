@@ -104,6 +104,13 @@ describe("response headers", () => {
 			);
 	});
 
+	it("a production build lets the browser reach both live-call engines", async () => {
+		const { PHONIC_SOCKET, OPENAI_CALLS_URL } = await import("../src/server/speak-live.ts");
+		const headers = headersOf(await rulesFor("production"), "/:path*");
+		const connect = directives(headers.get("Content-Security-Policy")!).get("connect-src")!;
+		for (const url of [PHONIC_SOCKET, OPENAI_CALLS_URL]) assert.ok(connect.includes(new URL(url).origin), url);
+	});
+
 	it("the widget host's own policy is framed by this app alone and holds eval inside the sandbox", async () => {
 		const headers = headersOf(await rulesFor("production"), "/declare/host.html");
 		const policy = directives(headers.get("Content-Security-Policy")!);

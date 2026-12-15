@@ -8,12 +8,10 @@ export interface ChartData {
 	longestStreak?: number;
 	level: { level: number; into: number; span: number };
 	balance: StrandBalance | null;
-	/** Minutes practiced per day, oldest first (the trajectory's day record). */
 	days: readonly { day: string; minutes: number }[];
 	goalMinutes: number;
 }
 
-/** What a chart needs from the progress summary. */
 export function chartData(s: {
 	week: Array<{ day: string; xp: number }>;
 	dailyGoal: number;

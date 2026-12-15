@@ -1,0 +1,53 @@
+{
+	"scene": "way",
+	"turns": [
+		{
+			"tutor": { "text": "Вам помочь? Вы что-то ищете?", "en": "Can I help you? Are you looking for something?" },
+			"options": [
+				{ "text": "Да, скажите, пожалуйста, где вокзал?", "correct": true, "lemmas": ["сказать", "где", "вокзал"] },
+				{ "text": "Да, скажите, пожалуйста, куда вокзал?", "why": "The station is not moving: 'где' asks where something is; 'куда' asks where to." },
+				{ "text": "Да, скажи, пожалуйста, где вокзал?", "why": "To a stranger you say 'вы': 'скажите'; 'скажи' is for friends." }
+			]
+		},
+		{
+			"tutor": { "text": "Вокзал недалеко. Идите прямо до перекрёстка.", "en": "The station is not far. Go straight on to the crossroads." },
+			"options": [
+				{ "text": "Прямо до перекрёстка, а потом?", "correct": true, "lemmas": ["прямо", "потом"] },
+				{ "text": "Прямо до перекрёсток, а потом?", "why": "'До' takes the genitive: 'до перекрёстка'." },
+				{ "text": "Прямо в перекрёсток, а потом?", "why": "Up to the crossroads is 'до перекрёстка'; 'в перекрёсток' would mean into it." }
+			]
+		},
+		{
+			"tutor": { "text": "Потом поверните налево.", "en": "Then turn left." },
+			"options": [
+				{ "text": "Налево, понятно. Это далеко?", "correct": true, "lemmas": ["налево", "понятно", "далеко"] },
+				{ "text": "Слева, понятно. Это далеко?", "why": "'Налево' is to the left, the way you turn; 'слева' is on the left, where something is." },
+				{ "text": "Налево, понятно. Это далёкий?", "why": "Is it far uses the adverb 'далеко'; 'далёкий' is the adjective and needs a noun." }
+			]
+		},
+		{
+			"tutor": { "text": "Нет, минут десять пешком.", "en": "No, about ten minutes on foot." },
+			"options": [
+				{ "text": "А можно поехать на автобусе?", "correct": true, "lemmas": ["можно", "поехать", "автобус"] },
+				{ "text": "А можно поехать автобус?", "why": "Going by bus is 'на автобусе', the prepositional after на." },
+				{ "text": "А можно поехать на автобус?", "why": "'На автобус', the accusative, is onto the bus, as in 'сесть на автобус'; travelling by bus is 'на автобусе'." }
+			]
+		},
+		{
+			"tutor": { "text": "Да, пятый автобус идёт до вокзала.", "en": "Yes, bus number five goes to the station." },
+			"options": [
+				{ "text": "А где остановка?", "correct": true, "lemmas": ["где", "остановка"] },
+				{ "text": "А куда остановка?", "why": "'Где' asks where something is; 'куда' asks where to, after a verb of motion." },
+				{ "text": "А где остановку?", "why": "The stop is the subject, nominative: 'остановка', not the accusative 'остановку'." }
+			]
+		},
+		{
+			"tutor": { "text": "Остановка вон там, на углу.", "en": "The stop is over there, on the corner." },
+			"options": [
+				{ "text": "Большое спасибо!", "correct": true, "lemmas": ["большой", "спасибо"] },
+				{ "text": "Большая спасибо!", "why": "'Спасибо' is neuter: 'большое спасибо'; 'большая' is feminine." },
+				{ "text": "Большой спасибо!", "why": "'Спасибо' is neuter: 'большое спасибо'; 'большой' is masculine." }
+			]
+		}
+	]
+}

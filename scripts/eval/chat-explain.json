@@ -4,60 +4,70 @@
 		{
 			"id": "demonstratives",
 			"question": "What's the difference between ten, tento and tamten?",
+			"bank": "demonstratives",
 			"rubric": "tento/táto/toto = this (near); ten/tá/to = the plain pointing word, 'the/that' (in speech it can stand for either); tamten = that (over there). Wrong if ten/tá/to is taught as the word for 'this' against tento, or tamten as 'this'.",
 			"ref": "adjectives-pronouns-numerals"
 		},
 		{
 			"id": "hodiny",
 			"question": "Why is it tri hodiny but päť hodín?",
+			"bank": "numbers-and-nouns",
 			"rubric": "2, 3 and 4 take the nominative plural; 5 and more take the genitive plural. Wrong if the cases are swapped or another reason is given.",
 			"ref": "adjectives-pronouns-numerals"
 		},
 		{
 			"id": "dva-dve-dvaja",
 			"question": "When do I say dva, dve or dvaja?",
+			"bank": "two-dva-dve-dvaja",
 			"rubric": "dva: masculine nouns other than male persons (dva stoly, dva psy); dve: feminine and neuter; dvaja: male persons. Wrong if any of the three is misassigned, including dvaja for animals.",
 			"ref": "adjectives-pronouns-numerals"
 		},
 		{
 			"id": "rhythmic-law",
 			"question": "Why is it krásny and not krásný?",
+			"bank": "rhythmic-law",
 			"rubric": "The rhythmic law: two long syllables do not follow each other in a word, so the ending shortens after a long syllable, and the spelling shows it. Wrong if it says the spelling keeps a length the speech drops, or gives another reason.",
 			"ref": "phonology-and-orthography"
 		},
 		{
 			"id": "clitics",
 			"question": "In Páči sa mi to, why does sa come before mi?",
+			"bank": "clitic-order",
 			"rubric": "Clitics have a fixed order: the auxiliary (som, si…), then sa/si, then the dative (mi), then other short pronouns. Wrong if it says the dative comes first or that the order is free.",
 			"ref": "syntax-and-style"
 		},
 		{
 			"id": "so",
 			"question": "When do I write so instead of s?",
+			"bank": "preposition-vowels",
 			"rubric": "so before a word starting with s, z, š or ž (so sestrou, so ženou), and in so mnou; s otherwise. Wrong if it names other letters (vowels, any consonant cluster) as the rule.",
 			"ref": "orthography-and-punctuation"
 		},
 		{
 			"id": "budem",
 			"question": "Why can't I say budem napísať?",
+			"bank": "aspect",
 			"rubric": "budem + infinitive makes the future of imperfective verbs only; a perfective verb's present form already means the future (napíšem). Wrong if it allows budem napísať or swaps the aspects.",
 			"ref": "aspect-and-motion"
 		},
 		{
 			"id": "nie-je",
 			"question": "Why is nie je two words but nemám is one?",
+			"bank": "negation",
 			"rubric": "Verbs take ne- written together (nemám, nerobím); the present of byť is the exception and is negated with a separate nie in every person (nie som, nie je, nie sú). Wrong if it says ne- is generally written apart, writes nieje, or limits the exception to 'je' in a way that implies *nesom.",
 			"ref": "verb-forms"
 		},
 		{
 			"id": "animate-accusative",
 			"question": "Why is it vidím brata but vidím stôl?",
+			"bank": "animate-accusative",
 			"rubric": "Masculine animate nouns (people, animals) take -a in the accusative singular, the same form as the genitive; masculine inanimate nouns keep the nominative form. Wrong if it says vidieť takes the genitive, or gives another reason.",
 			"ref": "nouns"
 		},
 		{
 			"id": "past-auxiliary",
 			"question": "Why do I say čítal som but just on čítal?",
+			"bank": "past-tense",
 			"rubric": "The past is the l-form plus the present of byť in the first and second person (som, si, sme, ste); the third person has no auxiliary. Wrong if it says the third person needs je, or that the auxiliary is optional everywhere.",
 			"ref": "verb-forms"
 		}

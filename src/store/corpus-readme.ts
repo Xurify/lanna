@@ -1,10 +1,3 @@
-/**
- * The README files the corpus store writes next to the data (store/corpus.ts
- * ensureReadmes). Plain Markdown, no app knowledge needed to read the
- * folders: this is the map someone opening <data>/ for the first time
- * (or Xurify in a year, building something new from it) should find.
- */
-
 const ROOT = `# Lanna data
 
 Everything the app generates or the learner produces lives in this folder,

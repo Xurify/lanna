@@ -1,20 +1,6 @@
 "use client";
 
-/**
- * The Media shelf (2026-11-07): what the learner sees before a
- * video starts, behind five tabs that stay in reach while the page scrolls:
- *
- *   For you       the picks from creators and YouTube, by how much each is known
- *   My videos     what is prepared, newest first
- *   Creators      the saved channels and their videos
- *   Your YouTube  the link to the learner's account, or a Takeout export
- *   Notes         the learner's notes, which open on /notes
- *
- * Above the tabs, always: a link field (paste, Enter) and, when something is
- * ready, the one next step: the newest video not yet watched, or else the best
- * pick at the learner's level. "/" focuses the link field.
- */
-
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -35,16 +21,28 @@ import { KeyNote } from "@/components/quiet/empty-state";
 import { PRIMARY } from "@/components/ui/learn-buttons";
 import { cn } from "@/lib/utils";
 import { ChannelLink } from "@/components/watch/channel-link";
-import { CreatorsPanel } from "@/components/watch/creators-panel";
 import { useAddToRead } from "@/components/watch/read-import";
-import { YouTubeSection, type useDiscover } from "@/components/watch/discover";
-import { NotesPanel } from "@/components/watch/notes-panel";
+import type { useDiscover } from "@/components/watch/use-discover";
 import { atLevel, PicksPanel } from "@/components/watch/picks-panel";
 import { PreparingContext, usePreparing } from "@/components/watch/preparing";
-import { StretchDialog } from "@/components/watch/stretch-dialog";
+
+const CreatorsPanel = dynamic(
+	() => import("@/components/watch/creators-panel").then((module) => module.CreatorsPanel),
+	{ ssr: false },
+);
+const NotesPanel = dynamic(() => import("@/components/watch/notes-panel").then((module) => module.NotesPanel), {
+	ssr: false,
+});
+const YouTubeSection = dynamic(() => import("@/components/watch/discover").then((module) => module.YouTubeSection), {
+	ssr: false,
+});
+const StretchDialog = dynamic(
+	() => import("@/components/watch/stretch-dialog").then((module) => module.StretchDialog),
+	{ ssr: false },
+);
 import { selectOnRightClick } from "@/components/ui/select-on-right-click";
 import { Poster } from "@/components/watch/thumb";
-import { isShelfTab, type ShelfTab } from "@/components/watch/shelf-tab";
+import { resolveShelfTab, tabFromSearch, type ShelfTab } from "@/components/watch/shelf-tab";
 import { CardGrid, CardIconButton, Known, VideoCard } from "@/components/watch/video-card";
 import {
 	captionLanguageName,
@@ -65,16 +63,13 @@ import {
 export type { ShelfTab };
 type TabId = ShelfTab;
 
-// Survives the shelf unmounting for a video; the address bar keeps it across a reload.
 let lastTab: TabId | null = null;
 
 function tabInAddress(): TabId | null {
 	if (typeof window === "undefined") return null;
-	const tab = new URLSearchParams(window.location.search).get("tab");
-	return isShelfTab(tab) ? tab : null;
+	return tabFromSearch(window.location.search);
 }
 
-/** The video a stretch is being picked for. */
 interface Cutting {
 	id: string;
 	title?: string;
@@ -106,22 +101,31 @@ export function Shelf({
 	const picks = discover.state?.picks ?? [];
 
 	const upNextVideo = library.find((v) => v.watches === 0) ?? null;
+	const easier =
+		upNextVideo && coverageKind(upNextVideo) !== "none" && coverageBand(upNextVideo.coverage).band === "too-hard"
+			? library.find((v) => coverageKind(v) !== "none" && atLevel(v))
+			: undefined;
 	const upNextPick = upNextVideo ? null : (picks.find(atLevel) ?? null);
 	const shownPicks = picks.length - (upNextPick ? 1 : 0);
 
-	const [tab, setTab] = useState<TabId>(
-		() =>
-			tabInAddress() ??
-			initialTab ??
-			lastTab ??
-			(shownPicks > 0
-				? "picks"
-				: library.length > 0
-					? "videos"
-					: (discover.state?.creators.length ?? 0) > 0
-						? "creators"
-						: "picks"),
+	const [tab, setTab] = useState<TabId>(() =>
+		resolveShelfTab({
+			addressSearch: typeof window !== "undefined" ? window.location.search : undefined,
+			initialTab,
+			lastTab,
+			shownPicks,
+			libraryCount: library.length,
+			creatorCount: discover.state?.creators.length ?? 0,
+		}),
 	);
+	useEffect(() => {
+		const onPop = () => {
+			const nextTab = tabInAddress();
+			if (nextTab) setTab(nextTab);
+		};
+		window.addEventListener("popstate", onPop);
+		return () => window.removeEventListener("popstate", onPop);
+	}, []);
 	useEffect(() => {
 		lastTab = tab;
 		const params = new URLSearchParams(window.location.search);
@@ -130,8 +134,6 @@ export function Shelf({
 		window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}`);
 	}, [tab]);
 	const [cutting, setCutting] = useState<Cutting | null>(null);
-	// A background task's id is "video:<id>". The shelf's own "Adding" row is
-	// only for the moment before the server's task exists; then the task's row says it.
 	const runningIds = running.map((t) => t.id.replace(/^video:/, ""));
 	const startingId = starting ? parseVideoUrl(starting) : null;
 	const showStarting = !!starting && !(startingId && runningIds.includes(startingId));
@@ -145,7 +147,7 @@ export function Shelf({
 					<SidebarToggle />
 					<Link
 						href="/"
-						className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-ink-3 hover:text-ink-2 lanna-no-drag"
+						className="lanna-no-drag inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-ink-3 hover:text-ink-2 pointer-coarse:min-h-11"
 					>
 						<ArrowLeftIcon className="size-3.5" strokeWidth={1.6} />
 						Today
@@ -191,7 +193,15 @@ export function Shelf({
 						</ul>
 					)}
 
-					{upNextVideo && <UpNext video={upNextVideo} lang={upNextVideo.lang} onOpen={() => onOpen(upNextVideo.id)} />}
+					{upNextVideo && (
+						<UpNext
+							video={upNextVideo}
+							lang={upNextVideo.lang}
+							canPrepare={canPrepare}
+							onOpen={() => onOpen(upNextVideo.id)}
+							onEasier={easier ? () => onOpen(easier.id) : undefined}
+						/>
+					)}
 					{upNextPick && (
 						<UpNext
 							pick={upNextPick}
@@ -283,8 +293,6 @@ function UpNextAdd({ id, canPrepare, onPrepare }: { id: string; canPrepare: bool
 		</button>
 	);
 }
-
-// ─── The link field ─────────────────────────────────────────────────────────
 
 function LinkField({
 	name,
@@ -394,14 +402,11 @@ function LinkField({
 	);
 }
 
-// ─── Up next ────────────────────────────────────────────────────────────────
-
 type UpNextProps = { lang?: string } & (
-	| { video: VideoLibraryEntry; onOpen: () => void; pick?: never }
+	| { video: VideoLibraryEntry; onOpen: () => void; canPrepare: boolean; onEasier?: () => void; pick?: never }
 	| { pick: PickedVideo; name: string; canPrepare: boolean; onPrepare: () => void; onCut: () => void; video?: never }
 );
 
-/** The one next step: a prepared video waiting, or the best pick the learner can follow. */
 function UpNext(props: UpNextProps) {
 	const v = props.video;
 	const p = props.pick;
@@ -412,6 +417,9 @@ function UpNext(props: UpNextProps) {
 	const coverage = v ? (coverageKind(v) === "none" ? undefined : v.coverage) : p!.coverage;
 	const about = !!v && coverageKind(v) === "estimated";
 	const band = coverage !== undefined ? coverageBand(coverage) : null;
+	const tooHard = band?.band === "too-hard";
+	const prepareFirst = tooHard && v && (props.canPrepare || v.preTeach.length > 0);
+	const offerAlternative = tooHard && v && (!!props.onEasier || !prepareFirst);
 	return (
 		<section
 			className="q-card mt-6 flex flex-col overflow-hidden @2xl:flex-row"
@@ -441,13 +449,13 @@ function UpNext(props: UpNextProps) {
 						<Poster id={id} className="absolute inset-0 aspect-auto h-full" />
 					</a>
 				)}
-				<span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 font-ui text-[11.5px] font-[600] tabular-nums leading-none text-white">
+				<span className="absolute bottom-2 right-2 rounded-sm bg-black/75 px-1.5 py-0.5 font-ui text-[11.5px] font-[600] tabular-nums leading-none text-white">
 					{formatClock(sec)}
 				</span>
 			</div>
 			<div className="flex min-w-0 flex-1 flex-col justify-center gap-3 p-5">
 				<p className="font-ui text-[13px] font-[600] text-teal-2">
-					{v ? (v.watches === 0 ? "Ready to watch" : "Up next") : "Best pick for you"}
+					{tooHard ? "Too hard for now" : v ? "Ready to watch" : "Best pick for you"}
 				</p>
 				<h2
 					className="line-clamp-2 font-ui text-[22px] font-[600] leading-snug tracking-[-0.015em] text-foreground"
@@ -485,15 +493,36 @@ function UpNext(props: UpNextProps) {
 				</p>
 				{band && <p className="max-w-xl font-prose text-[13px] leading-snug text-ink-3">{band.line}</p>}
 				<div className="mt-1 flex flex-wrap items-center gap-2">
+					{offerAlternative &&
+						(props.onEasier ? (
+							<button type="button" onClick={props.onEasier} className={cn(PRIMARY, "h-11 rounded-xl px-5")}>
+								Try an easier clip
+							</button>
+						) : (
+							<Link href="/listen" className={cn(PRIMARY, "h-11 rounded-xl px-5")}>
+								Try easier listening
+							</Link>
+						))}
 					{v ? (
 						<button
 							type="button"
 							onClick={props.onOpen}
-							className={cn(PRIMARY, "h-11 rounded-xl px-6")}
+							className={cn(offerAlternative ? "q-btn sec" : PRIMARY, "h-11 rounded-xl px-6")}
 							data-testid="watch-up-next-start"
 						>
-							<PlayIcon className="size-4 fill-current" />
-							<CapLabel>{isSpotifyId(v.id) ? "Start playing" : "Start watching"}</CapLabel>
+							{prepareFirst ? (
+								<>
+									<BookOpenIcon className="size-4" aria-hidden />
+									<CapLabel>{props.canPrepare ? "Get ready for this clip" : "Review key words"}</CapLabel>
+								</>
+							) : (
+								<>
+									<PlayIcon className="size-4 translate-x-[0.5px] fill-current" />
+									<CapLabel>
+										{tooHard ? "Open clip anyway" : isSpotifyId(v.id) ? "Start playing" : "Start watching"}
+									</CapLabel>
+								</>
+							)}
 						</button>
 					) : (
 						<>
@@ -514,8 +543,6 @@ function UpNext(props: UpNextProps) {
 		</section>
 	);
 }
-
-// ─── Tabs ───────────────────────────────────────────────────────────────────
 
 const TABS: Array<{ id: TabId; label: string; count?: boolean }> = [
 	{ id: "picks", label: "For you", count: true },
@@ -562,7 +589,6 @@ function Tabs({
 		document.getElementById(`watch-tab-${t.id}`)?.focus();
 	};
 	return (
-		// Sticks under the header (52px), so the way to the other lists is in reach however far down the page is scrolled.
 		<div className="sticky top-[52px] z-10 -mx-5 mt-8 bg-background px-5">
 			<div
 				role="tablist"
@@ -586,7 +612,7 @@ function Tabs({
 							onClick={() => onTab(t.id)}
 							onKeyDown={(e) => move(e, i)}
 							className={cn(
-								"relative flex h-11 shrink-0 items-center gap-2 font-ui text-[15px] transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full",
+								"relative flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 font-ui text-[15px] transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full",
 								on ? "font-[600] text-foreground after:bg-teal-2" : "font-[500] text-ink-3 hover:text-foreground",
 							)}
 							data-testid={`watch-tab-${t.id}`}
@@ -610,8 +636,6 @@ function Tabs({
 	);
 }
 
-// ─── My videos ──────────────────────────────────────────────────────────────
-
 function LibraryPanel({
 	library,
 	exclude,
@@ -622,7 +646,7 @@ function LibraryPanel({
 	onFind,
 }: {
 	library: VideoLibraryEntry[];
-	/** Shown above as the next step, so not twice. */ exclude?: string;
+	exclude?: string;
 	watchedToday: number;
 	onOpen: (id: string) => void;
 	onDelete: (id: string) => void;
@@ -680,7 +704,7 @@ function LibraryPanel({
 								onOpen={() => onOpen(v.id)}
 								badge={
 									v.watches === 0 ? (
-										<span className="rounded-md bg-sun px-1.5 py-0.5 font-ui text-[11.5px] font-[600] leading-none text-sun-ink">
+										<span className="rounded-sm bg-sun px-1.5 py-0.5 font-ui text-[11.5px] font-[600] leading-none text-sun-ink">
 											New
 										</span>
 									) : undefined
@@ -737,7 +761,7 @@ function LibraryPanel({
 											className="q-btn sec t h-8 min-w-0 flex-1 px-3 pointer-coarse:h-11"
 											data-testid="watch-shelf-open"
 										>
-											<PlayIcon className="size-3.5 fill-current" />
+											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />
 											{isSpotifyId(v.id) ? "Play" : "Watch"}
 											{v.watches > 0 ? " again" : ""}
 										</button>

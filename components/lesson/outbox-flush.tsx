@@ -1,21 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
-import { useActiveLanguage } from "@/components/speech";
 import { watchOutbox } from "@/components/lesson/outbox";
 import { watchSessions } from "@/components/session-save";
 
-/** Sends the lessons still waiting in the outbox, on every page (see outbox.ts). */
-export function OutboxFlush() {
-	const lang = useActiveLanguage();
+export function OutboxFlush({ langCode }: { langCode: string }) {
 	useEffect(() => {
-		if (!lang) return;
-		const stopLessons = watchOutbox(() => lang.code);
-		const stopSessions = watchSessions(() => lang.code);
+		if (!langCode) return;
+		const stopLessons = watchOutbox(() => langCode);
+		const stopSessions = watchSessions(() => langCode);
 		return () => {
 			stopLessons();
 			stopSessions();
 		};
-	}, [lang]);
+	}, [langCode]);
 	return null;
 }

@@ -1,13 +1,5 @@
-/**
- * Word variants and doublets — accepted alternate spellings
- * and synonymous lexical twins (e.g. zas ↔ zase / zasa, späť ↔ naspäť).
- * Pure and browser-safe.
- */
-
 import { normalizeAnswer } from "./language.ts";
 
-/** Sets of mutually interchangeable variants / doublets.
- *  Any word in a set is an accepted alternative for any other word in the same set. */
 const SLOVAK_VARIANTS: readonly (readonly string[])[] = [
 	["zas", "zase", "zasa"],
 	["späť", "naspäť"],
@@ -15,25 +7,38 @@ const SLOVAK_VARIANTS: readonly (readonly string[])[] = [
 	["tiež", "taktiež"],
 	["dovidenia", "do videnia"],
 	["pretože", "lebo"],
-	["opäť", "znova", "znovu", "opätovne"],
-	["akoby", "ako by"],
+	["opäť", "znova", "znovu"],
 	["odvtedy", "od vtedy"],
-	["dokiaľ", "pokiaľ"],
-	["stále", "stále ešte"],
-	["nateraz", "teraz"],
 ];
+
+const SLOVAK_STAND_INS: Readonly<Record<string, readonly string[]>> = {
+	opätovne: ["opäť", "znova", "znovu"],
+	"stále ešte": ["stále"],
+};
 
 const VARIANTS_BY_TAG: Record<string, readonly (readonly string[])[]> = {
 	"sk-SK": SLOVAK_VARIANTS,
 	sk: SLOVAK_VARIANTS,
 };
 
-/** Get accepted variants for a given word and language tag. */
+const ESTONIAN_STAND_INS: Readonly<Record<string, readonly string[]>> = {
+	kuid: ["aga", "ent"],
+	ent: ["aga", "kuid"],
+};
+
+const STAND_INS_BY_TAG: Record<string, Readonly<Record<string, readonly string[]>>> = {
+	"sk-SK": SLOVAK_STAND_INS,
+	sk: SLOVAK_STAND_INS,
+	"et-EE": ESTONIAN_STAND_INS,
+	et: ESTONIAN_STAND_INS,
+};
+
 export function knownVariants(word: string, tag = "sk-SK"): string[] {
 	const n = normalizeAnswer(word, tag);
 	if (!n) return [];
 	const sets = VARIANTS_BY_TAG[tag] ?? VARIANTS_BY_TAG[tag.slice(0, 2)] ?? [];
-	const results: string[] = [];
+	const standIns = STAND_INS_BY_TAG[tag] ?? STAND_INS_BY_TAG[tag.slice(0, 2)] ?? {};
+	const results: string[] = [...(standIns[n] ?? [])];
 	for (const set of sets) {
 		const matches = set.some((member) => normalizeAnswer(member, tag) === n);
 		if (matches) {
@@ -48,8 +53,6 @@ export function knownVariants(word: string, tag = "sk-SK"): string[] {
 	return results;
 }
 
-/** Whether the given answer matches one of the accepted variants/alternatives
- *  rather than the primary expected word. */
 export function isVariantMatch(
 	expected: string,
 	given: string,

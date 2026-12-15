@@ -1,11 +1,7 @@
-import type { Usage } from "@earendil-works/pi-ai";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
-import { addMinutes } from "../core/active-time.ts";
-import { repXp } from "../core/lesson.ts";
 import { knownCoverage, type StoryUsage } from "../core/reading.ts";
-import { dayKey } from "../core/review.ts";
 import { captionLanguageName } from "../core/language.ts";
 import { foreignCaptions, videoCoverage, type VideoRecord } from "../core/watch.ts";
 import {
@@ -25,28 +21,16 @@ import {
 	type PrepRecord,
 	type PrepSentence,
 } from "../core/watch-prep.ts";
-import { missedWatchReps } from "../core/watch-reps.ts";
 import type { GapResult } from "../core/watch-sections.ts";
-import { progressStore } from "../store/progress.ts";
+import { settleGapReps, type GapOutcome } from "./watch-sections.ts";
 import { videoStore } from "../store/videos.ts";
-import { watchRepStore } from "../store/watch-reps.ts";
 import { activeLanguage } from "./active-language.ts";
-import { progressSummary, type ProgressSummary } from "./lesson.ts";
-import { glossSentence, knownWords, storyEngine, storyNames, type KnownWords } from "./reading.ts";
+import { glossSentence, knownWords, storyNames, type KnownWords } from "./reading.ts";
+import { storyEngine } from "./story-engine-sync.ts";
 import { rethrowModelError } from "./model-error.ts";
-import { enqueueWords } from "./review.ts";
-import { glossSegments, renderInLanguage } from "./watch.ts";
-
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
+import { glossSegments } from "./watch-gloss.ts";
+import { renderInLanguage } from "./watch-translate.ts";
+import { usageStep } from "./usage-step.ts";
 
 function videoFor(id: string) {
 	const video = videoStore.get(id);
@@ -56,11 +40,6 @@ function videoFor(id: string) {
 
 const isForeign = (video: VideoRecord) => foreignCaptions({ lang: video.lang, trackLang: video.source.trackLang });
 
-/** The lines the briefing is built on. Captions in the language: the video's
- *  own lines. Foreign captions (Czech): their rendering in the language, kept
- *  on the lines since E70 and glossed here with no model call; a video kept
- *  before that is rendered once more (one chunked request, on the briefing's
- *  cost) and the rendering kept in the record. */
 async function linesFor(
 	video: VideoRecord,
 	engine: PiEngine,
@@ -92,7 +71,6 @@ async function linesFor(
 	return { lines: glossed.map((g, i) => ({ ...g, i: video.segments[i]!.i })), rendered: true };
 }
 
-/** The kept briefing, or null when none was made yet. */
 export function keptPrep(id: string): PrepRecord | null {
 	return videoStore.prep(id);
 }
@@ -102,13 +80,9 @@ interface PrepOptions {
 	engine?: PiEngine;
 	model?: string;
 	now?: Date;
-	/** Tests: gloss against this lexicon (null for none) instead of the profile's. */
 	lexicon?: Lexicon | null;
 }
 
-/** The summary glossed and measured: the words the learner knows, the words
- *  the level expects (the keys counted as taught, so a summary that uses
- *  them is not punished for it). */
 function measureSummary(
 	sentences: readonly { sk: string; en: string }[],
 	lexicon: Lexicon | null,
@@ -126,10 +100,6 @@ function measureSummary(
 	return { summary, known: round(videoCoverage(summary)), expected: round(knownCoverage(summary, taught)) };
 }
 
-/** The briefing: the kept one, or one cheap-slot request (two when the
- *  summary needs a redraft) when there is none or `force` asks again.
- *  Throws when no model is set or nothing in the answer held against the
- *  video. */
 export async function makePrep(id: string, opts: PrepOptions = {}): Promise<PrepRecord> {
 	const video = videoFor(id);
 	const kept = videoStore.prep(id);
@@ -145,7 +115,7 @@ export async function makePrep(id: string, opts: PrepOptions = {}): Promise<Prep
 			systemPrompt: system,
 			prompt,
 			maxTurns: 1,
-			onUsage: (u) => usage.steps.push(stepOf(u)),
+			onUsage: (u) => usage.steps.push(usageStep(u)),
 		}).catch(rethrowModelError(resolved.model));
 		return text;
 	};
@@ -170,7 +140,6 @@ export async function makePrep(id: string, opts: PrepOptions = {}): Promise<Prep
 	let measured = measureSummary(parsed.summary, lexicon, k, parsed.keys, lines);
 	let drafts = parsed.summary.length ? 1 : 0;
 	if (parsed.summary.length >= PREP_SUMMARY_MIN && measured.expected < PREP_SUMMARY_FLOOR) {
-		// Written again once with the hard words named; the better draft stays.
 		const taught = new Set(keyWords(parsed.keys).map((w) => w.lemma.toLocaleLowerCase()));
 		const hard = [
 			...new Set(
@@ -196,9 +165,7 @@ export async function makePrep(id: string, opts: PrepOptions = {}): Promise<Prep
 				const second = measureSummary(again, lexicon, k, parsed.keys, lines);
 				if (second.expected >= measured.expected) measured = second;
 			}
-		} catch {
-			// the first draft stays: a summary a little hard beats none
-		}
+		} catch {}
 	}
 	const rec: PrepRecord = {
 		videoId: id,
@@ -227,61 +194,27 @@ function firstObject(text: string): string {
 	return text.slice(start, end + 1);
 }
 
-interface PrepOutcome {
-	xp: number;
-	right: number;
-	total: number;
-	/** Words put into the Review deck. */
-	queued: string[];
-	/** Lines that will come back in Listen. */
-	lines: number;
-	summary: ProgressSummary;
-}
-
-/** The keys typed into their lines: XP per gap (a typed rep; half when
- *  accents only or helped), the day's reps and minutes, missed words to
- *  Review, missed lines to the Watch lines in Listen (as for a watching: not
- *  from foreign or automatic captions), and the record marked done. Only the
- *  briefing's own gaps count. */
 export function recordPrep(
 	input: { videoId: string; results: readonly GapResult[]; activeMs?: number; tz?: number },
 	now = new Date(),
-): PrepOutcome {
+): GapOutcome {
 	const video = videoFor(input.videoId);
 	const kept = videoStore.prep(input.videoId);
 	if (!kept) throw new Error("No briefing for this video. Get ready first.");
-	const reps = new Map(prepReps(video, kept.keys, kept.lines ?? video.segments).map((r) => [r.id, r]));
-	const seen = new Set<string>();
-	const results = input.results.filter((r) => reps.has(r.id) && !seen.has(r.id) && seen.add(r.id));
-	let combo = 0;
-	let xp = 0;
-	for (const r of results) {
-		const clean = r.verdict === "exact" && !r.assisted;
-		combo = clean ? combo + 1 : 0;
-		xp += repXp("type", r.verdict, combo, r.assisted);
-	}
-	const missed = results.filter((r) => r.verdict === "wrong" || r.assisted).map((r) => reps.get(r.id)!);
-	const slugs = [...new Set(missed.map((r) => r.slug).filter((s): s is string => !!s))];
-	const queued = slugs.length ? enqueueWords(slugs, now) : [];
-	const day = dayKey(now, input.tz);
-	const toListen = !isForeign(video) && video.source.kind !== "auto-captions";
-	const lines = toListen
-		? watchRepStore.addNew(
-				missedWatchReps(
-					video,
-					[...new Set(missed.map((r) => r.at))].map((i) => ({ i, got: "no" as const })),
-					day,
-				),
-			).length
-		: 0;
-	const p = progressStore.read();
-	const d = (p.days[day] ??= { xp: 0, lessons: 0, reps: 0, reviews: 0 });
-	d.xp += xp;
-	d.reps += results.length;
-	if (input.activeMs !== undefined) addMinutes(d, "watch", Math.max(0, input.activeMs));
-	p.xp += xp;
-	progressStore.write(p);
-	const right = results.filter((r) => r.verdict !== "wrong" && !r.assisted).length;
-	videoStore.putPrep({ ...kept, done: { at: now.toISOString(), right, total: results.length, xp } });
-	return { xp, right, total: results.length, queued, lines, summary: progressSummary(input.tz, now) };
+	const outcome = settleGapReps(
+		video,
+		prepReps(video, kept.keys, kept.lines ?? video.segments),
+		input,
+		{
+			toListen: !isForeign(video) && video.source.kind !== "auto-captions",
+			rungDay: () => 2,
+			rungNote: (right, total) => `${right}/${total} Get ready keys right`,
+		},
+		now,
+	);
+	videoStore.putPrep({
+		...kept,
+		done: { at: now.toISOString(), right: outcome.right, total: outcome.total, xp: outcome.xp },
+	});
+	return outcome;
 }

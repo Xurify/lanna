@@ -1,35 +1,10 @@
-/**
- * Reading service (2026-10-28) — behind /read and /api/read.
- * Writes graded episodes of an ongoing story at the learner's level on the
- * cheap model slot, glosses every word against the lexicon, keeps every
- * episode on disk (src/store/stories.ts), and records each reading: the
- * comprehension score, the words tapped, the words sent to review, the
- * XP and the minutes.
- *
- * The brief the model gets is built from what the app already knows:
- *   - the level and chapter the learner is working in (curriculum state),
- *   - the words they have met: the review deck and the word units with
- *     lessons behind them, plus the common words at the level,
- *   - the grammar held (units done), so the text uses it and nothing
- *     beyond it,
- *   - the setting, rotated through what Slovak is for (the profile's
- *     purposes), so an episode about the market comes to someone who
- *     picked daily life, and one about a meeting to someone who picked
- *     work,
- *   - the recaps of the last episodes, so people and places come back.
- *
- * After generation the text is measured (src/core/reading.ts knownCoverage):
- * a draft under the coverage floor is written again once, with the fresh
- * words it used named as the ones to drop. The second draft is kept
- * whatever its coverage — an episode a little hard beats no episode —
- * and the number of drafts is on the record.
- */
-
-import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import fs from "node:fs";
+import path from "node:path";
+import { activeProfile } from "../../config.ts";
+import { fastLower, lexiconMetadata, loadLexicon, type Lexicon } from "../agent/lexicon.ts";
+import { emit } from "../core/events.ts";
 import { processWide } from "../core/process-wide.ts";
-import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
-import type { Usage } from "@earendil-works/pi-ai";
+import type { PiEngine } from "../agent/models.ts";
 import { addMinutes, sessionMs } from "../core/active-time.ts";
 import { curriculumState, curriculumUnit, allChapters, STAGES, type Cefr } from "../core/curriculum.ts";
 import { COVER_MOTIFS } from "../core/cover.ts";
@@ -78,20 +53,21 @@ import {
 	type StoryWord,
 } from "../core/reading.ts";
 import { dayKey, entryLemma, exampleText, type LexiconEntry } from "../core/review.ts";
-import { checkSlovak } from "../core/slovak-check.ts";
+import { checkText } from "../core/language-check.ts";
 import { slovakLookup } from "../agent/lexicon.ts";
 import { ensureReadmes } from "../store/corpus.ts";
 import { defaultGoal, progressStore } from "../store/progress.ts";
 import { reviewStore } from "../store/review.ts";
 import { knownWordStore } from "../store/known-words.ts";
-import { latestMeasuredVocabulary } from "../store/word-check.ts";
-import { readSettings } from "../store/settings.ts";
+import { latestMeasuredVocabulary, wordCheckStore } from "../store/word-check.ts";
 import { storyStore } from "../store/stories.ts";
 import { readingSourceStore, type ReadingSource } from "../store/reading-sources.ts";
 import { assignVoices, availableVoiceIds, NARRATOR_VOICE } from "./voices.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { enqueueWords, warmLexicon } from "./review.ts";
+import { hasStoryModel, loadStoryEngine } from "./story-engine.ts";
 import { loadWorld, type World } from "./world.ts";
+import { usageStep } from "./usage-step.ts";
 
 const STORY_SERIES = "robo";
 export const UNKNOWN_TEXT = "unknown text";
@@ -99,51 +75,28 @@ export const UNKNOWN_TEXT = "unknown text";
 const tag = () => activeLanguage().tag;
 const code = () => activeLanguage().code;
 
-// ─── What the learner knows ─────────────────────────────────────────────────
-
 export interface KnownWords {
 	level: Cefr;
 	chapter: string;
 	chapterTitle: string;
-	/** Lexicon slugs the learner has met: the deck, the word units with
-	 *  lessons behind them. */
 	met: Set<string>;
-	/** Everything that counts as known for the coverage estimate: `met`
-	 *  plus the common words at the level (rank ≤ KNOWN_RANK). */
 	known: Set<string>;
-	/** What Watch measures real speech against: `met`, plus the commonest
-	 *  `expectedWords` words, plus the beginner set and place names. Smaller
-	 *  than `known`, which is a tolerance for written texts. */
 	expected: Set<string>;
-	/** How many words the level credits beyond the ones met (the word check's
-	 *  estimate, else the level's band through the progress made in it): the
-	 *  figure the Milestones page uses. */
 	expectedWords: number;
-	/** Lemmas to hand the model as "use these", most useful first. */
 	sample: string[];
-	/** Grammar units held (titles), for the brief. */
 	grammar: string[];
-	/** Units with lessons behind them but not yet held: the i+1 grammar. */
 	practicing: string[];
 	purposes: Purpose[];
-	/** "Something else", in the learner's own words (onboarding). */
 	note?: string;
 }
 
 const orderCache = processWide("reading.order", () => new WeakMap<Lexicon, string[]>());
 
-/** Whether every word is ranked on one list (Estonian, Russian) rather than
- *  within its part of speech (Slovak): nearly all the ranks are different. */
 export function isOneList(lexicon: Lexicon): boolean {
 	const ranked = lexicon.entries.filter((e) => e.rank !== undefined);
 	return ranked.length > 0 && new Set(ranked.map((e) => e.rank)).size > ranked.length * 0.9;
 }
 
-/** How far down its own list a word sits, 0 to 1. Slovak ranks restart in
- *  each part of speech (noun #1,500 of 3,000 sits beside verb #1,000 of
- *  2,000); a lexicon built from a corpus (Estonian, Russian) ranks every
- *  word on one list, where the rank itself is the order and the share is
- *  its place on that list. */
 function rankShare(lexicon: Lexicon): (e: LexiconEntry) => number {
 	const ranked = lexicon.entries.filter((e) => e.rank !== undefined);
 	const oneList = isOneList(lexicon);
@@ -152,28 +105,109 @@ function rankShare(lexicon: Lexicon): (e: LexiconEntry) => number {
 	return (e) => (e.rank === undefined ? 2 : e.rank / (size.get(oneList ? "" : e.cat) ?? e.rank));
 }
 
-/** Every dictionary word, commonest first, by how often its forms occur
- *  across the dictionary's example sentences. Words whose forms never occur
- *  keep their rank order after the rest. Computed once per process. */
+const WORD_TOKEN_RE = /[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu;
+const DIGITS_ONLY_RE = /^\p{N}+$/u;
+
+function bestByRank(list: readonly LexiconEntry[] | undefined): LexiconEntry | undefined {
+	if (!list || list.length === 0) return undefined;
+	if (list.length === 1) return list[0];
+	let best = list[0]!;
+	let bestRank = best.rank ?? 1e9;
+	for (let index = 1; index < list.length; index++) {
+		const candidate = list[index]!;
+		const candidateRank = candidate.rank ?? 1e9;
+		if (candidateRank < bestRank) {
+			best = candidate;
+			bestRank = candidateRank;
+		}
+	}
+	return best;
+}
+
+interface PrecomputedFrequencyIndex {
+	bytes: number;
+	count: number;
+	order: string[];
+	uses: Record<string, number>;
+}
+
+function tryLoadPrecomputedFrequency(lexicon: Lexicon): {
+	order: string[];
+	unplaced: Set<string>;
+	uses: Map<string, number>;
+} | null {
+	const meta = lexiconMetadata(lexicon);
+	if (!meta) return null;
+	const indexFile = path.join(path.dirname(meta.filePath), "lexicon-freq.json");
+	try {
+		const raw = JSON.parse(fs.readFileSync(indexFile, "utf-8")) as Partial<PrecomputedFrequencyIndex>;
+		if (
+			raw.bytes !== meta.bytes ||
+			raw.count !== lexicon.entries.length ||
+			!Array.isArray(raw.order) ||
+			!raw.uses ||
+			typeof raw.uses !== "object"
+		) {
+			return null;
+		}
+		const uses = new Map<string, number>();
+		for (const [slug, count] of Object.entries(raw.uses)) {
+			if (typeof count === "number") uses.set(slug, count);
+		}
+		const unplaced = new Set<string>();
+		for (const slug of raw.order) {
+			if (!uses.has(slug)) unplaced.add(slug);
+		}
+		return { order: raw.order, unplaced, uses };
+	} catch {
+		return null;
+	}
+}
+
 export function frequencyOrder(lexicon: Lexicon): string[] {
 	const hit = orderCache.get(lexicon);
 	if (hit) return hit;
-	const all = new Set(lexicon.entries.map((e) => e.slug));
+
+	const precomputed = tryLoadPrecomputedFrequency(lexicon);
+	if (precomputed) {
+		orderCache.set(lexicon, precomputed.order);
+		unplacedCache.set(lexicon, precomputed.unplaced);
+		usesCache.set(lexicon, precomputed.uses);
+		return precomputed.order;
+	}
+
+	const langTag = lexiconMetadata(lexicon)?.tag ?? tag();
+	const byForm = lexicon.byForm;
+	let byFolded: Map<string, LexiconEntry[]> | null = null;
 	const counts = new Map<string, number>();
-	for (const e of lexicon.entries)
-		for (const ex of e.examples.filter((x) => !x.rejected))
-			for (const t of tokenize(exampleText(ex))) {
-				if (!t.word || /^\p{N}+$/u.test(t.text)) continue;
-				const entry = resolveWord(lexicon, t.text, all, { stem: false });
-				if (entry) counts.set(entry.slug, (counts.get(entry.slug) ?? 0) + 1);
+	for (const entry of lexicon.entries) {
+		for (const example of entry.examples) {
+			if (example.rejected) continue;
+			const sentence = exampleText(example);
+			WORD_TOKEN_RE.lastIndex = 0;
+			let match: RegExpExecArray | null;
+			while ((match = WORD_TOKEN_RE.exec(sentence)) !== null) {
+				const token = match[0];
+				if (DIGITS_ONLY_RE.test(token)) continue;
+				const lower = fastLower(token, langTag);
+				let resolved = bestByRank(byForm.get(lower));
+				if (!resolved) {
+					if (!byFolded) byFolded = lexicon.byFolded;
+					resolved = bestByRank(byFolded.get(foldDiacritics(lower)));
+				}
+				if (resolved) counts.set(resolved.slug, (counts.get(resolved.slug) ?? 0) + 1);
 			}
+		}
+	}
 	const share = rankShare(lexicon);
 	const order = [...lexicon.entries]
 		.sort(
-			(x, y) =>
-				(counts.get(y.slug) ?? 0) - (counts.get(x.slug) ?? 0) || share(x) - share(y) || x.slug.localeCompare(y.slug),
+			(left, right) =>
+				(counts.get(right.slug) ?? 0) - (counts.get(left.slug) ?? 0) ||
+				share(left) - share(right) ||
+				left.slug.localeCompare(right.slug),
 		)
-		.map((e) => e.slug);
+		.map((entry) => entry.slug);
 	orderCache.set(lexicon, order);
 	unplacedCache.set(lexicon, new Set(order.filter((slug) => !counts.has(slug))));
 	usesCache.set(lexicon, counts);
@@ -201,9 +235,6 @@ export function wordsWithNoPlaceInTheFrequencyOrder(lexicon: Lexicon): ReadonlyS
 
 const commonnessCache = processWide("reading.commonness", () => new WeakMap<Lexicon, Map<string, number>>());
 
-/** Where a word sits among all the dictionary's words by use (1 = commonest),
- *  the same in every language and part of speech. Thresholds on "how common"
- *  (what a new word is worth, what to pre-teach) read this, not the raw rank. */
 export function commonness(lexicon: Lexicon | null): (slug: string) => number | undefined {
 	if (!lexicon) return () => undefined;
 	let pos = commonnessCache.get(lexicon);
@@ -214,72 +245,109 @@ export function commonness(lexicon: Lexicon | null): (slug: string) => number | 
 	return (slug) => pos.get(slug);
 }
 
-/** What the learner knows, as the brief and the coverage measure see it.
- *  `level` writes for another level than the learner's own (the shelf
- *  keeps a story one level down and one up): the met words stay, the
- *  frequency bound moves. */
+interface KnownWordsCacheEntry {
+	lexicon: Lexicon | null;
+	progressGeneration: number;
+	cardsGeneration: number;
+	knownGeneration: number;
+	wordCheckGeneration: number;
+	result: KnownWords;
+}
+
+const knownWordsCache = processWide("reading.knownWords", () => new Map<string, KnownWordsCacheEntry>());
+const SAMPLE_CAP = 160;
+
 export function knownWords(lexicon: Lexicon | null = loadLexicon(), level?: Cefr): KnownWords {
-	const p = progressStore.read();
-	const goal = p.goal ?? defaultGoal();
-	const state = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
+	const profile = activeProfile();
+	const progressSnapshot = progressStore.readSnapshot();
+	const cardsSnapshot = reviewStore.readCardsSnapshot();
+	const knownSnapshot = knownWordStore.readSnapshot();
+	const wordCheckSnapshot = wordCheckStore.sessionsSnapshot();
+	const cacheKey = `${profile}|${level ?? ""}`;
+	const cached = knownWordsCache.get(cacheKey);
+	if (
+		cached &&
+		cached.lexicon === lexicon &&
+		cached.progressGeneration === progressSnapshot.generation &&
+		cached.cardsGeneration === cardsSnapshot.generation &&
+		cached.knownGeneration === knownSnapshot.generation &&
+		cached.wordCheckGeneration === wordCheckSnapshot.generation
+	) {
+		return cached.result;
+	}
+
+	const progress = progressSnapshot.record;
+	const goal = progress.goal ?? defaultGoal();
+	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
 	const at = level ?? state.level;
-	const chapter = allChapters().find((c) => c.id === state.current);
+	const chapter = allChapters().find((entry) => entry.id === state.current);
 	const met = new Set<string>();
 	const sample: string[] = [];
-	// The deck: every word the learner has been asked about. Stable words
-	// first in the sample — they are the ones that read as "known".
-	const cards = Object.values(reviewStore.readCards()).filter((c) => !c.suspended);
-	cards.sort((a, b) => (b.memory?.stability ?? 0) - (a.memory?.stability ?? 0));
-	for (const c of cards) {
-		met.add(c.slug);
-		sample.push(c.lemma);
-	}
-	// Word units with a lesson behind them: their clusters' lemmas.
-	for (const u of allUnits()) {
-		if (u.kind !== "words" || (p.units[u.id]?.lessons ?? 0) === 0) continue;
-		for (const lemma of u.lemmas ?? []) {
-			const entries = lexicon?.byForm.get(lemma.toLocaleLowerCase(tag())) ?? [];
-			for (const e of entries) met.add(e.slug);
-			if (!sample.includes(lemma)) sample.push(lemma);
+	const sampleSeen = new Set<string>();
+	const activeCards = cardsSnapshot.list.filter((card) => !card.suspended);
+	activeCards.sort((left, right) => (right.memory?.stability ?? 0) - (left.memory?.stability ?? 0));
+	for (const card of activeCards) {
+		met.add(card.slug);
+		if (sample.length < SAMPLE_CAP) {
+			sample.push(card.lemma);
+			sampleSeen.add(card.lemma);
 		}
 	}
-	// Words the learner marked as known (E71) count as met wherever "known" is measured.
-	for (const [slug, w] of Object.entries(knownWordStore.read().words)) {
+	const langTag = tag();
+	for (const unit of allUnits()) {
+		if (unit.kind !== "words" || (progress.units[unit.id]?.lessons ?? 0) === 0) continue;
+		for (const lemma of unit.lemmas ?? []) {
+			const matched = lexicon?.byForm.get(fastLower(lemma, langTag)) ?? [];
+			for (const entry of matched) met.add(entry.slug);
+			if (sample.length < SAMPLE_CAP && !sampleSeen.has(lemma)) {
+				sampleSeen.add(lemma);
+				sample.push(lemma);
+			}
+		}
+	}
+	for (const [slug, word] of Object.entries(knownSnapshot.file.words)) {
 		met.add(slug);
-		if (!sample.includes(w.lemma)) sample.push(w.lemma);
+		if (sample.length < SAMPLE_CAP && !sampleSeen.has(word.lemma)) {
+			sampleSeen.add(word.lemma);
+			sample.push(word.lemma);
+		}
 	}
 	const known = new Set(met);
 	const bound = KNOWN_RANK[at];
-	// The common words at the level, slovak.wiki's curated beginner set
-	// (greetings, question words, pronouns) and place names (Bratislava is
-	// not vocabulary to learn) count as known at every level.
 	if (lexicon) {
-		// A corpus-ranked lexicon has no per-class ranks: the level's whole band of commonest words stands in.
 		const oneList = isOneList(lexicon);
 		const wide = oneList ? new Set(frequencyOrder(lexicon).slice(0, LEVEL_VOCAB[at])) : null;
-		for (const e of lexicon.entries)
+		for (const entry of lexicon.entries) {
 			if (
-				(wide ? wide.has(e.slug) : e.rank !== undefined && e.rank <= bound) ||
-				e.origin === "curated" ||
-				e.cat === "Places"
-			)
-				known.add(e.slug);
+				(wide ? wide.has(entry.slug) : entry.rank !== undefined && entry.rank <= bound) ||
+				entry.origin === "curated" ||
+				entry.cat === "Places"
+			) {
+				known.add(entry.slug);
+			}
+		}
 	}
-	// The same credit the Milestones page gives: the word check's estimate, or the level's band through the progress made in it.
 	const expectedWords = level
 		? LEVEL_VOCAB[at]
 		: creditedWords(latestMeasuredVocabulary(goal.vocabulary), at, state.levelProgress);
 	const expected = new Set(met);
 	if (lexicon) {
-		for (const slug of frequencyOrder(lexicon).slice(0, expectedWords)) expected.add(slug);
-		for (const e of lexicon.entries) if (e.origin === "curated" || e.cat === "Places") expected.add(e.slug);
+		const order = frequencyOrder(lexicon);
+		const limit = Math.min(expectedWords, order.length);
+		for (let index = 0; index < limit; index++) expected.add(order[index]!);
+		for (const entry of lexicon.entries) {
+			if (entry.origin === "curated" || entry.cat === "Places") expected.add(entry.slug);
+		}
 	}
-	const all = state.chapters.flatMap((c) => c.units);
+	const all = state.chapters.flatMap((entry) => entry.units);
 	const grammar = all
-		.filter((u) => (u.kind === "drill" || u.kind === "tutor") && (u.status === "done" || u.status === "skipped"))
-		.map((u) => u.title);
-	const practicing = all.filter((u) => u.kind === "drill" && u.status === "started").map((u) => u.title);
-	return {
+		.filter(
+			(unit) =>
+				(unit.kind === "drill" || unit.kind === "tutor") && (unit.status === "done" || unit.status === "skipped"),
+		)
+		.map((unit) => unit.title);
+	const practicing = all.filter((unit) => unit.kind === "drill" && unit.status === "started").map((unit) => unit.title);
+	const result: KnownWords = {
 		level: at,
 		chapter: state.current,
 		chapterTitle: chapter?.title ?? state.current,
@@ -287,57 +355,47 @@ export function knownWords(lexicon: Lexicon | null = loadLexicon(), level?: Cefr
 		known,
 		expected,
 		expectedWords,
-		sample: sample.slice(0, 160),
+		sample,
 		grammar,
 		practicing,
 		purposes: goal.purposes ?? [],
 		note: goal.purposeNote?.trim() || undefined,
 	};
+	knownWordsCache.set(cacheKey, {
+		lexicon,
+		progressGeneration: progressSnapshot.generation,
+		cardsGeneration: cardsSnapshot.generation,
+		knownGeneration: knownSnapshot.generation,
+		wordCheckGeneration: wordCheckSnapshot.generation,
+		result,
+	});
+	return result;
 }
 
-// ─── Glossing ───────────────────────────────────────────────────────────────
-
-/**
- * Stems for the 4,000-odd entries the dictionary lists no forms for
- * (most nouns, many verbs): the lemma's letters without its ending, so
- * "kávu" finds káva and "pekného" finds pekný. Built once per lexicon.
- * Keyed by the folded stem's first four letters to keep the scan short.
- */
 interface Stemmed {
 	entry: LexiconEntry;
-	/** The folded lemma without its ending ("kava" → "kav", "robit" → "robi"). */
 	stem: string;
 	folded: string;
 }
 const stemIndex = new WeakMap<Lexicon, Map<string, Stemmed[]>>();
 
-/** The stems a lemma's forms can start with: the infinitive without -ť
- *  (robiť → robi-), a noun or adjective without its final vowel (káva →
- *  káv-, pekný → pekn-), and, for a lemma ending in consonant + e/o +
- *  consonant, the same without that fleeting vowel (cukor → cukr-,
- *  kaviareň → kaviarn-, začiatok → začiatk-). */
 function stemsOf(folded: string, infinitive: boolean): string[] {
 	const out = new Set<string>();
 	if (infinitive && folded.length > 3) {
 		out.add(folded.slice(0, -1));
-		// -ovať verbs conjugate with -uj- (pracovať → pracujem, potrebovať → potrebujem)
 		if (folded.endsWith("ovat") && folded.length > 5) {
 			out.add(folded.slice(0, -4) + "uj");
 		}
-		// Verb root before infinitive vowel (-iť, -ať, -ieť, -núť → robia, vidia)
 		const root = folded.replace(/(?:iet|nut|at|it|ut)$/, "");
 		if (root.length >= 3) out.add(root);
 	} else {
 		const bare = folded.replace(/[aeiouy]$/, "");
 		if (bare.length >= 2) out.add(bare);
-		// -ia / -ie nouns (reštaurácia → reštauráci-u, námestie → námest-ia)
 		const bareMulti = folded.replace(/(?:ia|ie)$/, "");
 		if (bareMulti.length >= 3) out.add(bareMulti);
-		// Latin/Greek -um loanwords (múzeum → múze-a, centrum → centr-a, štúdium → štúdi-a)
 		if (folded.endsWith("um") && folded.length > 4) {
 			out.add(folded.slice(0, -2));
 		}
-		// The fleeting vowel: kaviareň → kaviarn-e, cukor → cukr-u, pes → ps-a.
 		const m = /^(.*[^aeiouy])[eo]([^aeiouy])$/.exec(folded);
 		if (m) out.add(m[1]! + m[2]!);
 	}
@@ -345,8 +403,6 @@ function stemsOf(folded: string, infinitive: boolean): string[] {
 	return [...out];
 }
 
-/** Endings a Slovak noun, adjective or verb form can carry after its stem
- *  (folded). A leftover outside this list is not a form of the stem. */
 const ENDINGS = new Set(
 	"|a|u|e|o|y|i|om|ou|am|ach|iach|och|ov|mi|ami|ia|ie|iu|eho|emu|ej|ych|ym|ymi|ych|l|la|lo|li|m|s|me|te|ju|u|em|es|eme|ete|im|is|ime|ite|aju|ia|ej|ov|ovi|ove|ovia|ami|ou|eni|ena|eny|eno|eniu|ene|eni|ani|ana|any|ano|ut|ute|uc|at|ajte|ite|ite|uj|ujem|ujes|uje|ujeme|ujete|uju|il|ila|ilo|ili|al|ala|alo|ali|el|ela|elo|eli|ol|ola|olo|oli|t|ti|ice|ica|icu|ici|iciach|icou|ic|iek|iam|iach|ami|ov|ou|ami".split(
 		"|",
@@ -361,7 +417,7 @@ function stems(lexicon: Lexicon): Map<string, Stemmed[]> {
 		const rawSk = entryLemma(entry)
 			.toLocaleLowerCase(tag())
 			.replace(/\s+s[ai]$/, "");
-		if (/\s/.test(rawSk)) continue; // multi-word phrases (other than reflexive verbs) are matched whole
+		if (/\s/.test(rawSk)) continue;
 		const folded = foldDiacritics(rawSk);
 		for (const stem of stemsOf(folded, rawSk.endsWith("ť"))) {
 			const key = stem.slice(0, 2);
@@ -374,9 +430,6 @@ function stems(lexicon: Lexicon): Map<string, Stemmed[]> {
 	return idx;
 }
 
-/** A form's entry by stem: the longest stem that starts the folded form,
- *  with at most four letters of ending left over; among ties the commonest
- *  word. Short forms (under four letters) are not guessed at. */
 function byStem(lexicon: Lexicon, lower: string, folded: string, known: Set<string>): LexiconEntry | undefined {
 	if (folded.length < 3) return undefined;
 	const candidates = stems(lexicon).get(folded.slice(0, 2)) ?? [];
@@ -385,9 +438,6 @@ function byStem(lexicon: Lexicon, lower: string, folded: string, known: Set<stri
 		while (i < a.length && i < b.length && a[i] === b[i]) i++;
 		return i;
 	};
-	// Longest stem (the most specific lemma) first; then the lemma whose
-	// letters WITH diacritics match furthest (chýba → chýbať, not chyba);
-	// then a known word; then the commoner one.
 	const score = (s: Stemmed) => [
 		s.stem.length,
 		sharedPrefix(lower, entryLemma(s.entry).toLocaleLowerCase(tag())),
@@ -397,8 +447,6 @@ function byStem(lexicon: Lexicon, lower: string, folded: string, known: Set<stri
 	let best: Stemmed | undefined;
 	let bestScore: number[] = [];
 	for (const s of candidates) {
-		// A two-letter stem is only the fleeting-vowel form of a three-letter
-		// word (pes → psa, deň → dňa), and only with a short ending.
 		const minStem = s.folded.length <= 3 ? 2 : 3;
 		const rest = folded.slice(s.stem.length);
 		if (
@@ -422,52 +470,52 @@ function byStem(lexicon: Lexicon, lower: string, folded: string, known: Set<stri
 	return best?.entry;
 }
 
-/** The dictionary entry a surface form most likely belongs to: an exact
- *  form match first (the commonest word when several share it, a known
- *  word before an unknown one), then the same letters without diacritics,
- *  then the stem heuristic for entries without a form list. */
 export function resolveWord(
 	lexicon: Lexicon,
 	form: string,
 	known: Set<string>,
 	opts: { stem?: boolean } = {},
 ): LexiconEntry | undefined {
-	const lower = form.toLocaleLowerCase(tag());
+	const langTag = tag();
+	const lower = fastLower(form, langTag);
 	const pick = (list: LexiconEntry[] | undefined) => {
-		if (!list?.length) return undefined;
-		return [...list].sort(
-			(a, b) => Number(known.has(b.slug)) - Number(known.has(a.slug)) || (a.rank ?? 1e9) - (b.rank ?? 1e9),
-		)[0];
+		if (!list || list.length === 0) return undefined;
+		if (list.length === 1) return list[0];
+		let best = list[0]!;
+		let bestKnown = known.has(best.slug) ? 1 : 0;
+		let bestRank = best.rank ?? 1e9;
+		for (let index = 1; index < list.length; index++) {
+			const candidate = list[index]!;
+			const candidateKnown = known.has(candidate.slug) ? 1 : 0;
+			const candidateRank = candidate.rank ?? 1e9;
+			if (candidateKnown > bestKnown || (candidateKnown === bestKnown && candidateRank < bestRank)) {
+				best = candidate;
+				bestKnown = candidateKnown;
+				bestRank = candidateRank;
+			}
+		}
+		return best;
 	};
-	const folded = foldDiacritics(lower);
 	const exact = pick(lexicon.byForm.get(lower));
 	if (exact) return exact;
-	// Without diacritics two words can collide (chýba / chyba): the one
-	// whose own letters match the form furthest wins.
+	const folded = foldDiacritics(lower);
 	const loose = pick(lexicon.byFolded.get(folded));
 	const stemmed = opts.stem === false ? undefined : byStem(lexicon, lower, folded, known);
 	if (loose && stemmed && stemmed !== loose) {
-		const shared = (a: string, b: string) => {
-			let i = 0;
-			while (i < a.length && i < b.length && a[i] === b[i]) i++;
-			return i;
+		const shared = (left: string, right: string) => {
+			let index = 0;
+			while (index < left.length && index < right.length && left[index] === right[index]) index++;
+			return index;
 		};
-		return shared(lower, entryLemma(stemmed).toLocaleLowerCase(tag())) >
-			shared(lower, entryLemma(loose).toLocaleLowerCase(tag()))
+		return shared(lower, fastLower(entryLemma(stemmed), langTag)) > shared(lower, fastLower(entryLemma(loose), langTag))
 			? stemmed
 			: loose;
 	}
 	return loose ?? stemmed;
 }
 
-/** Tokenize one sentence and gloss every word. A word the dictionary
- *  lacks keeps the story's own gloss when the model introduced it. */
-/** The series cast: never vocabulary, whatever the dictionary says. */
 export const STORY_NAMES: ReadonlySet<string> = new Set(["martin"]);
 
-/** The proper names in a text: capitalised words inside a sentence (not
- *  its first word) that no dictionary form claims — Zuzka, Petržalka. A
- *  sentence that starts with one of them is then read the same way. */
 export function storyNames(sentences: readonly { sk: string }[], lexicon: Lexicon | null): Set<string> {
 	const names = new Set(STORY_NAMES);
 	for (const s of sentences) {
@@ -500,18 +548,11 @@ export function glossSentence(
 		const token: StoryToken = { text: t.text, word: true };
 		const first = !seenWord;
 		seenWord = true;
-		// Digits are not words to gloss.
 		if (/^\p{N}+$/u.test(t.text)) return token;
 		const capital = t.text.charAt(0) !== t.text.charAt(0).toLocaleLowerCase(tag());
 		const name = capital && (names.has(foldDiacritics(t.text.toLocaleLowerCase(tag()))) || !first);
-		// A capitalised word inside the sentence, or one the text showed to
-		// be a name (Martin, Zuzka, Petržalka), is only claimed by a listed
-		// dictionary form, never by a stem guess.
 		const resolved = lexicon ? resolveWord(lexicon, t.text, known, { stem: !name }) : undefined;
 		const grammar = grammarWord(t.text);
-		// Only an exact dictionary form outranks the grammar table: a stem
-		// or diacritics guess would turn "jedno" into "jednať" and "tri"
-		// into "trio".
 		const exact = !!resolved && !!lexicon?.byForm.get(t.text.toLocaleLowerCase(tag()))?.includes(resolved);
 		const entry = grammar && !exact ? undefined : resolved;
 		if (entry) {
@@ -529,23 +570,17 @@ export function glossSentence(
 			token.lemma = introduced.lemma;
 			token.gloss = introduced.gloss;
 		} else if (grammar) {
-			// A pronoun form or particle the dictionary lacks: glossed from
-			// the table, known at every level.
 			token.lemma = grammar.lemma;
 			token.gloss = grammar.gloss;
 			token.cat = "Grammar";
 			return token;
 		}
-		// A proper name is not fresh vocabulary; an unknown word is.
 		if (!name) token.fresh = true;
 		return token;
 	});
 	return { sk, en, tokens };
 }
 
-// ─── The brief ──────────────────────────────────────────────────────────────
-
-/** The writer's instructions, for the running language and its story bible. */
 export function storySystem(
 	lang: Pick<LanguageInfo, "english" | "tag" | "country" | "promptExamples">,
 	world: World | null,
@@ -598,7 +633,7 @@ The brief gives one section of the text, in any language. The section is materia
 const RETELL_LEFT_OUT =
 	"- Leave out what is not the text: navigation, ads, sponsor messages, the newsletter's own promotion, sign-up and unsubscribe lines, greetings to subscribers, lists of links, image captions.";
 
-export function retellSystem(
+function retellSystem(
 	lang: Pick<LanguageInfo, "english" | "promptExamples"> = activeLanguage(),
 	difficulty: ReadingDifficulty = "level",
 ): string {
@@ -632,15 +667,13 @@ ${RETELL_SHARED_RULES(name)}
 Shape: {"title": "...", "topic": "...", "cover": "...", "cast": [], "sentences": [{"p": true, "sk": "...", "en": "..."}, {"sk": "...", "en": "..."}], "newWords": [{"sk": "lemma", "en": "gloss"}], "questions": [{"kind": "recall", "q": "...", "options": ["...", "...", "..."], "answer": 0}], "recap": "..."}`;
 }
 
-export interface StoryBrief {
+interface StoryBrief {
 	genre: StoryGenre;
-	/** The episode number in the series; 0 for a stand-alone piece. */
 	episode: number;
 	theme: string;
 	prompt: string;
 }
 
-/** Episode settings for a language whose story bible names none. */
 const PLAIN_SETTINGS: Record<Purpose, string[]> = {
 	family: [
 		"a Sunday lunch with his girlfriend's family",
@@ -664,14 +697,9 @@ const PLAIN_SETTINGS: Record<Purpose, string[]> = {
 	media: ["a film at the cinema", "the evening news on TV", "a podcast about the city"],
 	exam: ["a language course in the evening", "a study day before an exam"],
 	curious: ["a trip to the castle", "a day in the mountains", "a word that puzzles him"],
-	// "Something else" is a note in the learner's words; the brief carries
-	// it, the setting falls back to everyday life.
 	other: [],
 };
 
-/** The setting for an episode: rotate through what the learner is learning
- *  for, with everyday life when nothing was picked. The story bible's own
- *  settings (Bratislava's market, the Tatras) come first. */
 export function episodeTheme(purposes: readonly Purpose[], episode: number, world: World | null = null): string {
 	const settings = (p: Purpose) => world?.settings?.[p] ?? PLAIN_SETTINGS[p] ?? [];
 	const pool = (purposes.length ? purposes : (["daily"] as Purpose[])).flatMap(settings);
@@ -679,7 +707,6 @@ export function episodeTheme(purposes: readonly Purpose[], episode: number, worl
 	return pool[(episode - 1) % pool.length]!;
 }
 
-/** What the brief asks for in questions at a level: the plan spelled out. */
 export function questionLine(level: Cefr): string {
 	const plan = QUESTION_PLAN[level];
 	const kinds = plan.kinds.map((kind, i) => `${i + 1}. ${kind}: ${QUESTION_KIND_INFO[kind].brief}`);
@@ -705,12 +732,6 @@ function learnerBriefLines(k: KnownWords): string[] {
 	];
 }
 
-/** The brief for one text. `previous` lists the shelf (every kept story):
- *  series episodes count the series, the others' topics are named so the
- *  new text is about something else. A series episode is seeded from the
- *  language's story bible (`world.json`, src/server/world.ts):
- *  its cast, its places, and the chapter the learner is in as this
- *  episode's plot beat. */
 export function storyBrief(
 	k: KnownWords,
 	previous: readonly StoryIndexEntry[],
@@ -776,10 +797,10 @@ export function storyBrief(
 const RULE_ISSUES_NAMED = 12;
 
 export function ruleIssues(story: Pick<StoryRecord, "sentences">): string[] {
-	if (code() !== "sk") return [];
-	const lookup = slovakLookup() ?? undefined;
+	const profile = activeProfile();
+	const lookup = profile === "slovak" ? (slovakLookup(profile) ?? undefined) : undefined;
 	return story.sentences.flatMap((s) =>
-		checkSlovak(s.sk, lookup).issues.map(
+		(checkText(profile, s.sk, lookup)?.issues ?? []).map(
 			(issue) => `"${issue.found}"${issue.fix ? ` should be "${issue.fix}"` : ""}: ${issue.why}`,
 		),
 	);
@@ -808,57 +829,23 @@ export function retellBrief(
 	return { genre: "own", episode: part, theme: source.site ?? "your reading", prompt: lines.join("\n") };
 }
 
-// ─── Generation ─────────────────────────────────────────────────────────────
-
 export interface GenerateOptions {
-	/** Test seam: a scripted engine replaces the cheap slot's. */
 	engine?: PiEngine;
 	now?: Date;
-	/** The model's label for the record ("provider:id"); the engine's when absent. */
 	model?: string;
-	/** The level to write for; the learner's own when absent. */
 	level?: Cefr;
-	/** The kind of text; a series episode when absent. */
 	genre?: StoryGenre;
-	/** A reader is waiting for it (true) or the shelf is being filled. */
 	wanted?: boolean;
 	source?: { id: string; part: number };
 	topic?: string;
 }
 
-/** The cheap slot (stories are reading input, not teaching), else the
- *  strong one; null when no model is configured. */
-export function storyEngine(): { engine: PiEngine; model: string } | null {
-	const models = readSettings()?.models;
-	const slot = models?.cheap?.model ? models.cheap : models?.strong?.model ? models.strong : null;
-	if (!slot?.model) return null;
-	// Writing a short graded text needs no extended thinking: with the
-	// slot's thinking on, the wait doubled for no better Slovak.
-	const spec = { provider: slot.model.provider, id: slot.model.id, thinkingLevel: "off" as const };
-	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
-}
-
-function stepOf(u: Usage): StoryUsage["steps"][number] {
-	return {
-		inputTokens: u.input,
-		outputTokens: u.output,
-		cacheReadTokens: u.cacheRead,
-		cacheWriteTokens: u.cacheWrite,
-		cacheWrite1hTokens: u.cacheWrite1h ?? 0,
-		reasoningTokens: u.reasoning,
-	};
-}
-
-/** The Slovak sentences in the model's text so far (a screen shows them
- *  while the rest is still being written). */
 export function sentencesSoFar(partial: string): string[] {
 	const out: string[] = [];
 	for (const m of partial.matchAll(/"sk"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) {
 		try {
 			out.push(JSON.parse(`"${m[1]}"`) as string);
-		} catch {
-			// a half-escaped sequence at the cut: skip it
-		}
+		} catch {}
 	}
 	return out;
 }
@@ -871,27 +858,25 @@ async function draft(
 	onPartial?: (text: string) => void,
 	chatId?: string,
 ): Promise<StoryDraft> {
+	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
 	const { text } = await runSubagent([], {
 		role: "researcher",
 		engine,
 		systemPrompt,
 		prompt,
 		maxTurns: 1,
-		onUsage: (u) => usage.steps.push(stepOf(u)),
+		onUsage: (u) => usage.steps.push(usageStep(u)),
 		onPartialText: onPartial,
 		chatId,
 	});
 	return parseStoryDraft(text);
 }
 
-/** The level's share of the questions, each stamped with its kind when
- *  the model forgot (the plan's kind at that position). */
 function withKinds(questions: readonly StoryQuestion[], level: Cefr): StoryQuestion[] {
 	const plan = QUESTION_PLAN[level];
 	return questions.slice(0, plan.count).map((q, i) => (q.kind ? q : { ...q, kind: plan.kinds[i] ?? "recall" }));
 }
 
-/** Turn a draft into the record: gloss, measure, number. */
 export function assembleStory(
 	d: StoryDraft,
 	brief: StoryBrief,
@@ -915,11 +900,7 @@ export function assembleStory(
 		...(s.p ? { startsParagraph: true } : {}),
 	}));
 	const cast = assignVoices(d.cast, voices);
-	// Coverage counts the words the model introduced ON PURPOSE as taught,
-	// not as unknown: they are the i+1. Every other fresh word is a stray.
 	const coverage = knownCoverage(sentences, newWords);
-	// A stray the dictionary knows is still a word met and glossed: on the
-	// list after the deliberate ones, so it is queued for review too.
 	for (const t of sentences.flatMap((s) => s.tokens)) {
 		if (t.fresh && t.slug && !newWords.some((w) => w.slug === t.slug))
 			newWords.push({ lemma: t.lemma!, gloss: t.gloss ?? "", slug: t.slug });
@@ -962,9 +943,7 @@ export function assembleStory(
 	};
 }
 
-// One story at a time, in a queue: a reader's request and the shelf's
-// background writing never run two model calls at once. On globalThis:
-// Next dev gives each route its own module instances.
+// Next dev gives each route its own module instances, so shared state is kept on globalThis.
 interface Writing {
 	queue: Promise<unknown>;
 	progress: WritingProgress | null;
@@ -984,12 +963,10 @@ const writing: Writing = (g.__lhStoryWriting ??= {
 writing.firstPartsBeingWritten ??= new Set();
 writing.firstPartsGivenUp ??= new Set();
 
-/** What is being written right now, if anything. */
 export function generating(): WritingProgress | null {
 	return writing.progress;
 }
 
-/** Write one story and keep it. Calls queue behind each other. */
 export function generateStory(opts: GenerateOptions = {}): Promise<StoryRecord> {
 	const run = writing.queue.then(
 		() => writeStory(opts),
@@ -1052,7 +1029,7 @@ async function writeStory(opts: GenerateOptions): Promise<StoryRecord> {
 	let engine = opts.engine;
 	let model = opts.model;
 	if (!engine) {
-		const resolved = storyEngine();
+		const resolved = await loadStoryEngine();
 		if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
 		engine = resolved.engine;
 		model ??= resolved.model;
@@ -1068,8 +1045,15 @@ async function writeStory(opts: GenerateOptions): Promise<StoryRecord> {
 		...(sourceRecord ? { title: sourceRecord.title } : {}),
 	};
 	writing.progress = progress;
+	emit("reading-changed", sourceRecord ? { sourceId: sourceRecord.id } : {});
+	let lastSentenceCount = 0;
 	const onPartial = (text: string) => {
-		progress.sentences = sentencesSoFar(text);
+		const sentences = sentencesSoFar(text);
+		progress.sentences = sentences;
+		if (sentences.length !== lastSentenceCount) {
+			lastSentenceCount = sentences.length;
+			emit("reading-changed", sourceRecord ? { sourceId: sourceRecord.id } : {});
+		}
 	};
 	try {
 		const voices = opts.engine ? null : await availableVoiceIds();
@@ -1129,20 +1113,20 @@ async function writeStory(opts: GenerateOptions): Promise<StoryRecord> {
 		}
 		const rulesStillBroken = ruleIssues(first).length;
 		if (rulesStillBroken > 0) first = { ...first, ruleIssues: rulesStillBroken };
-		// Two texts on the same day cannot share an id.
 		if (!opts.source && storyStore.get(first.id))
 			first = { ...first, id: `${first.id}-${now.getTime().toString(36).slice(-4)}` };
 		storyStore.put(first);
 		ensureReadmes();
+		emit("reading-changed", { storyId: first.id, ...(sourceRecord ? { sourceId: sourceRecord.id } : {}) });
 		return first;
 	} finally {
-		if (writing.progress === progress) writing.progress = null;
+		if (writing.progress === progress) {
+			writing.progress = null;
+			emit("reading-changed", sourceRecord ? { sourceId: sourceRecord.id } : {});
+		}
 	}
 }
 
-// ─── The shelf ──────────────────────────────────────────────────────────────
-
-/** Unread stories, as full records (the picker reads their words). */
 function unreadStories(): StoryRecord[] {
 	return library()
 		.filter((s) => s.reads === 0)
@@ -1159,20 +1143,14 @@ function recentReads(): { genres: StoryGenre[]; topics: string[] } {
 	};
 }
 
-/** How many stories were written today (the shelf's spend guard). */
 function writtenToday(now: Date): number {
 	const day = now.toISOString().slice(0, 10);
 	return storyStore.list().filter((s) => s.createdAt.slice(0, 10) === day).length;
 }
 
-/** Fill the shelf: the current chapter's story episode first (the arc's
- *  story step — one episode per chapter, seeded from the story bible),
- *  then what `shelfNeeds` lists, one story after the other on the cheap
- *  slot, within the day's cap. Returns how many were written. Safe to
- *  call often: a second call while one runs returns 0. */
 export async function fillShelf(opts: GenerateOptions = {}): Promise<number> {
 	if (writing.shelfRunning) return 0;
-	if (!opts.engine && !storyEngine()) return 0;
+	if (!opts.engine && !hasStoryModel()) return 0;
 	writing.shelfRunning = true;
 	let written = 0;
 	try {
@@ -1180,8 +1158,6 @@ export async function fillShelf(opts: GenerateOptions = {}): Promise<number> {
 			const now = opts.now ?? new Date();
 			if (writtenToday(now) >= SHELF_DAILY_CAP) break;
 			const k = knownWords(loadLexicon());
-			// The chapter's episode is written once, read or not (read ones
-			// are listed too), before the shelf's generic top-up.
 			if (!storyStore.list().some((s) => s.chapter === k.chapter)) {
 				await generateStory({ ...opts, wanted: false });
 				written++;
@@ -1205,7 +1181,7 @@ export async function sourcePart(sourceId: string, part: number, opts: GenerateO
 	return generateStory({ ...opts, source: { id: sourceId, part }, wanted: true });
 }
 
-export async function writeSourceParts(sourceId: string, upTo: number, opts: GenerateOptions = {}): Promise<void> {
+async function writeSourceParts(sourceId: string, upTo: number, opts: GenerateOptions = {}): Promise<void> {
 	const source = readingSourceStore.get(sourceId);
 	if (!source || source.removedAt) return;
 	const target = Math.min(upTo, source.sections.length);
@@ -1226,12 +1202,16 @@ export function writeFirstParts(sourceIds: readonly string[], opts: GenerateOpti
 	);
 	const jobs = waiting.map((id) => {
 		writing.firstPartsBeingWritten.add(id);
+		emit("reading-changed", { sourceId: id });
 		return generateStory({ ...opts, source: { id, part: 1 }, wanted: false })
-			.catch((err) => {
+			.catch((error) => {
 				writing.firstPartsGivenUp.add(id);
-				console.warn("[read] own part:", err instanceof Error ? err.message : err);
+				console.warn("[read] own part:", error instanceof Error ? error.message : error);
 			})
-			.finally(() => writing.firstPartsBeingWritten.delete(id));
+			.finally(() => {
+				writing.firstPartsBeingWritten.delete(id);
+				emit("reading-changed", { sourceId: id });
+			});
 	});
 	return Promise.all(jobs).then(() => undefined);
 }
@@ -1242,68 +1222,76 @@ export function kickSourceParts(sourceId: string, upTo: number, opts: GenerateOp
 	);
 }
 
-/** Start filling the shelf in the background; errors are logged, never thrown. */
 function kickShelf(): void {
 	void fillShelf().catch((err) => console.warn("[read] shelf:", err instanceof Error ? err.message : err));
 }
 
-// ─── What to read ───────────────────────────────────────────────────────────
-
 export function library(): LibraryEntry[] {
-	const reads = storyStore.reads();
+	const reads = storyStore.readsSnapshot().entries;
+	const readsByStory = new Map<string, { count: number; last: ReadLogEntry }>();
+	for (const entry of reads) {
+		const existing = readsByStory.get(entry.storyId);
+		if (existing) {
+			existing.count += 1;
+			existing.last = entry;
+		} else {
+			readsByStory.set(entry.storyId, { count: 1, last: entry });
+		}
+	}
 	const sources = readingSourceStore.list();
-	const removedSourceIds = new Set(sources.filter((s) => s.removedAt).map((s) => s.id));
+	const removedSourceIds = new Set(sources.filter((source) => source.removedAt).map((source) => source.id));
 	return storyStore
-		.list()
-		.filter((s) => !s.source || !removedSourceIds.has(s.source.id))
-		.map((s) => {
-			const mine = reads.filter((r) => r.storyId === s.id);
-			const last = mine[mine.length - 1];
+		.listSnapshot()
+		.entries.filter((story) => !story.source || !removedSourceIds.has(story.source.id))
+		.map((story) => {
+			const stats = readsByStory.get(story.id);
 			return {
-				...s,
-				reads: mine.length,
-				...(last ? { lastReadAt: last.at, lastScore: { correct: last.correct, total: last.total } } : {}),
+				...story,
+				reads: stats?.count ?? 0,
+				...(stats
+					? {
+							lastReadAt: stats.last.at,
+							lastScore: { correct: stats.last.correct, total: stats.last.total, lookups: stats.last.tapped?.length },
+						}
+					: {}),
 			};
 		});
 }
 
-export function sourceEntries(): SourceEntry[] {
-	const written = new Set(storyStore.list().map((s) => s.id));
-	const read = new Set(storyStore.reads().map((r) => r.storyId));
+function sourceEntries(): SourceEntry[] {
+	const written = new Set(storyStore.listSnapshot().entries.map((story) => story.id));
+	const read = new Set(storyStore.readsSnapshot().entries.map((entry) => entry.storyId));
 	return readingSourceStore
 		.list()
-		.filter((s) => !s.removedAt)
-		.map((s) => {
-			const partIds = s.sections.map((_, i) => ownStoryId(s.id, i + 1));
+		.filter((source) => !source.removedAt)
+		.map((source) => {
+			const partIds = source.sections.map((_, index) => ownStoryId(source.id, index + 1));
 			const firstUnread = partIds.findIndex((id) => !read.has(id));
 			const nextPart = firstUnread < 0 ? 1 : firstUnread + 1;
 			const nextStoryId = partIds[nextPart - 1]!;
-			const difficulty = s.difficulty ?? "level";
+			const difficulty = source.difficulty ?? "level";
 			return {
-				id: s.id,
-				title: s.title,
-				...(s.url ? { url: s.url } : {}),
-				...(s.site ? { site: s.site } : {}),
-				addedAt: s.addedAt,
+				id: source.id,
+				title: source.title,
+				...(source.url ? { url: source.url } : {}),
+				...(source.site ? { site: source.site } : {}),
+				addedAt: source.addedAt,
 				parts: partIds.length,
 				written: partIds.filter((id) => written.has(id)).length,
 				read: partIds.filter((id) => read.has(id)).length,
 				nextPart,
 				...(written.has(nextStoryId) ? { nextStoryId } : {}),
 				finished: firstUnread < 0,
-				shortened: sourceIsShortened(s.wordCount, partIds.length, s.level, difficulty),
+				shortened: sourceIsShortened(source.wordCount, partIds.length, source.level, difficulty),
 				difficulty,
-				level: s.level,
-				wordCount: s.wordCount,
-				preparing: writing.firstPartsBeingWritten.has(s.id),
-				truncated: s.truncated === true,
+				level: source.level,
+				wordCount: source.wordCount,
+				preparing: writing.firstPartsBeingWritten.has(source.id),
+				truncated: source.truncated === true,
 			};
 		});
 }
 
-/** The picker's choice among the unread stories, with its reason. The
- *  current chapter's unread episodes come before the fit scoring (the
- *  arc's story step). */
 function pickNext(lexicon: Lexicon | null = loadLexicon()): { story: StoryRecord; reason: PickReason } | null {
 	const k = knownWords(lexicon);
 	const recent = recentReads();
@@ -1316,7 +1304,6 @@ function pickNext(lexicon: Lexicon | null = loadLexicon()): { story: StoryRecord
 	});
 }
 
-/** The story the plan's Read task names: the one read on `day`, else the one /read opens next. */
 export function planStoryTitle(day: string): string | undefined {
 	const readToday = storyStore
 		.reads()
@@ -1330,7 +1317,7 @@ export function readingState(tz?: number, now = new Date(), opts: { topUpShelf?:
 	const lib = library();
 	const today = dayKey(now, tz);
 	const readToday = storyStore.reads().filter((r) => r.day === today).length;
-	const canWrite = storyEngine() !== null;
+	const canWrite = hasStoryModel();
 	const pick = pickNext();
 	const sources = sourceEntries();
 	if (canWrite && opts.topUpShelf !== false) {
@@ -1378,15 +1365,11 @@ export async function nextStory(opts: GenerateOptions = {}): Promise<StoryRecord
 	return writeNewStory(opts);
 }
 
-// ─── Recording a reading ────────────────────────────────────────────────────
-
 interface ReadResultInput {
 	storyId: string;
 	answers: number[];
-	/** Slugs tapped for a gloss. */
 	tapped: string[];
 	ms?: number;
-	/** Active milliseconds since the last send (src/core/active-time.ts). */
 	activeMs?: number;
 	tz?: number;
 }
@@ -1395,15 +1378,11 @@ interface ReadOutcome {
 	xp: number;
 	correct: number;
 	total: number;
-	/** Words now in the review deck because of this reading. */
 	queued: string[];
 	reread: boolean;
 	summary: ProgressSummary;
 }
 
-/** A finished reading: the check is graded, the new words and the words
- *  looked up go to the review deck (the next meetings, spaced), the day
- *  gets its XP and minutes, and the reading goes to the log. */
 export function recordRead(input: ReadResultInput, now = new Date()): ReadOutcome {
 	const story = storyStore.get(input.storyId);
 	if (!story) throw new Error(`unknown story ${input.storyId}`);
@@ -1445,9 +1424,11 @@ export function recordRead(input: ReadResultInput, now = new Date()): ReadOutcom
 		xp,
 	};
 	storyStore.appendRead(entry);
-	if (story.source && storyEngine()) {
+	emit("reading-changed", { storyId: story.id, ...(story.source ? { sourceId: story.source.id } : {}) });
+	emit("reminders-changed", {});
+	if (story.source && hasStoryModel()) {
 		kickSourceParts(story.source.id, story.source.part + 2);
-	} else if (storyEngine()) {
+	} else if (hasStoryModel()) {
 		kickShelf();
 	}
 	return { xp, correct, total, queued, reread, summary: progressSummary(input.tz, now) };

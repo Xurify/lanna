@@ -4,8 +4,6 @@ import type { ReactNode } from "react";
 
 export function ComposerActions({ setup }: { setup?: ReactNode }) {
 	if (!setup) return null;
-	// Zero in-flow height: the row floats just above the composer, so a
-	// pill that appears after load (the key check) never moves the dock (CLS).
 	return (
 		<div className="relative h-0">
 			<div

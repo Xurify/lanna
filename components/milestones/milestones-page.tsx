@@ -1,21 +1,5 @@
 "use client";
 
-/**
- * /milestones — "When can I…?" (2026-10-28). Xurify asked for
- * a calculator with a memory: one that knows what they know and says when
- * they will understand most of a Slovak YouTube video. The page shows,
- * for each situation, the two gaps the research separates — words
- * (coverage) and speed (parsing at the speaker's pace) — against what the
- * app has measured, and the date where both close, at the planned pace
- * and at the real one. Evidence first, like the placement screen: every
- * number says where it comes from.
- *
- * Marks follow the hours sheet: thin bars in the app's accent, the target
- * as a tick, text in text tokens. No native widgets; the add box is the
- * app's own input. The model (src/core/milestones.ts) and its sources are
- * the page's footnotes.
- */
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { TodayLink } from "@/components/today-link";
@@ -73,7 +57,7 @@ import { MilestoneForm } from "@/components/milestones/milestone-form";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { useServerValue } from "@/components/use-server-value";
 
-const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+const ICONS: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
 	"monitor-play": MonitorPlayIcon,
 	video: VideoIcon,
 	headphones: HeadphonesIcon,
@@ -100,7 +84,7 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
 
 function Icon({ name, className }: { name: string; className?: string }) {
 	const C = ICONS[name] ?? SparklesIcon;
-	return <C className={className} />;
+	return <C className={className} strokeWidth={1.6} />;
 }
 
 const n = (x: number) => x.toLocaleString("en-GB");
@@ -111,7 +95,6 @@ function monthOf(iso: string | null): string | null {
 	return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 }
 
-/** "now", "in 3 weeks", "Mar 2027" or "—". */
 function when(days: number | null, iso: string | null): string {
 	if (days === null) return "—";
 	if (days <= 0) return "now";
@@ -166,20 +149,40 @@ export function MilestonesPage({
 	const [changingVisibility, setChangingVisibility] = useState(false);
 	const changeVisibility = async (id: string, hidden: boolean) => {
 		if (changingVisibility) return;
+		const previous = report;
+		const previousOpen = open;
+		if (report && hidden) {
+			const target = report.milestones.find((entry) => entry.def.id === id);
+			if (target) {
+				setReport({
+					...report,
+					milestones: report.milestones.filter((entry) => entry.def.id !== id),
+					hiddenMilestones: [...report.hiddenMilestones, target.def],
+				});
+				if (open === id) setOpen(null);
+			}
+		} else if (report && !hidden) {
+			setReport({
+				...report,
+				hiddenMilestones: report.hiddenMilestones.filter((entry) => entry.id !== id),
+			});
+		}
 		setChangingVisibility(true);
 		setError(null);
 		try {
 			const url = `/api/milestones?tz=${new Date().getTimezoneOffset()}${hidden ? `&id=${encodeURIComponent(id)}` : ""}`;
-			const res = await fetch(url, {
+			const response = await fetch(url, {
 				method: hidden ? "DELETE" : "PATCH",
 				...(hidden ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }),
 			});
-			const body = (await res.json()) as { message?: string; report?: MilestonesReport };
-			if (!res.ok || !body.report) throw new Error(body.message ?? `HTTP ${res.status}`);
+			const body = (await response.json()) as { message?: string; report?: MilestonesReport };
+			if (!response.ok || !body.report) throw new Error(body.message ?? `HTTP ${response.status}`);
 			setReport(body.report);
 			if (hidden) setOpen(null);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+		} catch (error) {
+			setReport(previous);
+			setOpen(previousOpen);
+			setError(error instanceof Error ? error.message : String(error));
 		} finally {
 			setChangingVisibility(false);
 		}
@@ -302,7 +305,10 @@ export function MilestonesPage({
 								data-testid="hidden-milestones-toggle"
 							>
 								Hidden ({report.hiddenMilestones.length})
-								<ChevronDownIcon className={cn("size-4 shrink-0 transition-transform", hiddenOpen && "rotate-180")} />
+								<ChevronDownIcon
+									className={cn("size-4 shrink-0 transition-transform", hiddenOpen && "rotate-180")}
+									strokeWidth={1.6}
+								/>
 							</button>
 							<ul id="hidden-milestone-list" hidden={!hiddenOpen} className="mt-1 q-card divide-y divide-line-2 px-4">
 								{report.hiddenMilestones.map((milestone) => (
@@ -337,19 +343,19 @@ export function MilestonesPage({
 					<NextWords words={nextWords} queued={queued} onQueue={queue} onKnownChange={() => void reload()} />
 				)}
 
-				{/* The assumptions and the studies. */}
 				<section className="mt-8 border-t pt-5" data-testid="milestone-sources">
 					<button
 						type="button"
 						onClick={() => setSourcesOpen((o) => !o)}
 						aria-expanded={sourcesOpen}
-						className="flex w-full items-center justify-between gap-3 text-left"
+						className="flex w-full items-center justify-between gap-3 text-left pointer-coarse:min-h-11"
 					>
 						<span className="font-ui text-xs font-semibold tracking-wide text-muted-foreground">
 							How the numbers are made, and the studies behind them
 						</span>
 						<ChevronDownIcon
 							className={cn("size-4 text-muted-foreground transition-transform", sourcesOpen && "rotate-180")}
+							strokeWidth={1.6}
 						/>
 					</button>
 					{sourcesOpen && (
@@ -405,8 +411,6 @@ export function MilestonesPage({
 	);
 }
 
-// ─── What the app knows ──────────────────────────────────────────────────────
-
 function Evidence({ facts }: { facts: LearnerFacts }) {
 	const speedLine =
 		facts.speed.basis === "level"
@@ -435,7 +439,7 @@ function Evidence({ facts }: { facts: LearnerFacts }) {
 					value={facts.level}
 					line={`where the curriculum has you${facts.placed ? " (placement set the start; lessons move it)" : ""} · ${Math.round(facts.levelProgress * 100)}% through it`}
 				/>
-				<Fact label="Words" value={n(facts.vocabulary)} line={wordsLine(facts)} />
+				<Fact label="Estimated vocabulary" value={n(facts.vocabulary)} line={wordsLine(facts)} />
 				<Fact label="Speed" value={`${facts.speed.wpm} w/min`} line={speedLine} dim={facts.speed.basis === "level"} />
 				<Fact
 					label="Pace"
@@ -454,12 +458,9 @@ function Evidence({ facts }: { facts: LearnerFacts }) {
 			)}
 			{facts.listen.knownSentences.total >= 10 && (
 				<p className="mt-3 font-prose text-sm text-muted-foreground">
-					Of the {facts.listen.knownSentences.total} Listen sentences built only from words the app counts as known, you
-					understood {facts.listen.knownSentences.right} (
-					{pct(facts.listen.knownSentences.right / facts.listen.knownSentences.total)}).{" "}
-					{facts.listen.knownSentences.right / facts.listen.knownSentences.total < 0.75
-						? "The word count above is generous, then; the speed figure is the one to trust."
-						: "So the word count above holds up."}
+					You got {facts.listen.knownSentences.right} of {facts.listen.knownSentences.total} listening sentences exactly
+					right ({pct(facts.listen.knownSentences.right / facts.listen.knownSentences.total)}). These sentences use
+					words included in your vocabulary estimate.
 				</p>
 			)}
 		</section>
@@ -483,19 +484,7 @@ function Fact({ label, value, line, dim }: { label: string; value: string; line:
 	);
 }
 
-// ─── The timeline ───────────────────────────────────────────────────────────
-
-/** Every milestone as one row on a shared time axis from today: a thin
- *  line to its planned date (filled dot), a dashed tail to the real-pace
- *  date (hollow dot). One series, labels in the left column, so no two
- *  labels can collide. */
-export function Timeline({
-	items,
-	paceKnown = true,
-}: {
-	items: MilestoneEstimate[];
-	/** False until a real pace can be quoted (MIN_PACE_DAYS of study). */ paceKnown?: boolean;
-}) {
+export function Timeline({ items, paceKnown = true }: { items: MilestoneEstimate[]; paceKnown?: boolean }) {
 	const [tip, setTip] = useState<string | null>(null);
 	const dated = items.filter((m) => m.eta.daysPlanned !== null);
 	if (dated.length === 0) return null;
@@ -513,7 +502,6 @@ export function Timeline({
 	const now = new Date();
 	const ticks: Array<{ d: number; label: string }> = [];
 	for (let y = 1; y * 365.25 <= maxDays; y++) ticks.push({ d: y * 365.25, label: String(now.getFullYear() + y) });
-	// Half-years when the span is short enough to show them.
 	if (maxDays <= 800)
 		for (let h = 1; h * 182.6 <= maxDays; h += 2)
 			ticks.push({ d: h * 182.6, label: `${Math.floor(h / 2) === 0 ? "" : ""}${h * 6} mo` });
@@ -604,7 +592,6 @@ export function Timeline({
 					);
 				})}
 			</svg>
-			{/* Phones: the same rows as a list, since the SVG labels are too small below sm. */}
 			<ol
 				className="space-y-2 sm:hidden"
 				aria-label="When each milestone lands at your planned pace and at your real pace"
@@ -686,7 +673,6 @@ export function Timeline({
 					</div>
 				);
 			})()}
-			{/* The legend describes the chart only; phones read the list, which states its own pace lines. */}
 			<figcaption className="mt-1 hidden font-ui text-xs text-muted-foreground sm:block">
 				Filled dot: at your planned minutes.{" "}
 				{paceKnown
@@ -697,8 +683,6 @@ export function Timeline({
 		</figure>
 	);
 }
-
-// ─── One milestone ──────────────────────────────────────────────────────────
 
 function MilestoneCard({
 	m,
@@ -734,7 +718,7 @@ function MilestoneCard({
 			>
 				<span
 					className={cn(
-						"mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-xl",
+						"mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-md",
 						m.status === "reached" ? "bg-teal-wash text-teal-2" : "bg-well text-ink-2",
 					)}
 				>
@@ -787,122 +771,120 @@ function MilestoneCard({
 				</span>
 				<ChevronDownIcon
 					className={cn("mt-1 size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
+					strokeWidth={1.6}
 				/>
 			</button>
 			{scene && onSaveOutcome && <SceneDates scene={scene} onSave={onSaveOutcome} />}
 			{open && (
-				<div
-					className="border-t px-4 pb-4 pt-3 font-prose text-sm leading-relaxed text-muted-foreground lanna-rise"
-					data-testid={`milestone-${m.def.id}-details`}
-				>
-					<p className="text-foreground">{m.verdict}</p>
-					{m.missing.length > 0 && (
-						<ul className="mt-2 flex flex-col gap-1.5">
-							{m.missing.map((line) => (
-								<li key={line} className="flex gap-2">
-									<span className="mt-2 size-1.5 shrink-0 rounded-full bg-foreground/40" aria-hidden="true" />
-									<span>{line}</span>
-								</li>
-							))}
-						</ul>
-					)}
-					<dl className="mt-3 grid gap-x-6 gap-y-2 font-ui text-xs sm:grid-cols-2">
-						<Row
-							k="Words at your plan"
-							v={`${when(m.words.eta.daysPlanned, m.words.eta.planned)}${facts ? ` · ${Math.round(((facts.wordsPerDayPlanned * facts.daysPerWeek) / 7) * 10) / 10} new words a day` : ""}`}
-						/>
-						<Row
-							k="Words at your real pace"
-							v={
-								m.words.eta.daysPace === null
-									? facts?.wordsPerDayReal === null
-										? "after two weeks in the deck"
-										: "no new words lately"
-									: `${when(m.words.eta.daysPace, m.words.eta.pace)}${facts?.wordsPerDayReal ? ` · ${Math.round(facts.wordsPerDayReal * 10) / 10} a day` : ""}`
-							}
-						/>
-						{m.speed.need > 0 && (
-							<Row
-								k="Speed at your plan"
-								v={`${when(m.speed.eta.daysPlanned, m.speed.eta.planned)} · about ${n(m.speed.hoursToGo)} guided hours${m.speed.hoursBasis === "trend" ? ", from your own Listen trend" : ", by the hours ladder"}`}
-							/>
+				<div className="lanna-fade overflow-hidden border-t" data-testid={`milestone-${m.def.id}-details`}>
+					<div className="px-4 pb-4 pt-3 font-prose text-sm leading-relaxed text-muted-foreground">
+						<p className="text-foreground">{m.verdict}</p>
+						{m.missing.length > 0 && (
+							<ul className="mt-2 flex flex-col gap-1.5">
+								{m.missing.map((line) => (
+									<li key={line} className="flex gap-2">
+										<span className="mt-2 size-1.5 shrink-0 rounded-full bg-foreground/40" aria-hidden="true" />
+										<span>{line}</span>
+									</li>
+								))}
+							</ul>
 						)}
-						{m.speed.need > 0 && (
+						<dl className="mt-3 grid gap-x-6 gap-y-2 font-ui text-xs sm:grid-cols-2">
 							<Row
-								k="Speed at your real pace"
+								k="Words at your plan"
+								v={`${when(m.words.eta.daysPlanned, m.words.eta.planned)}${facts ? ` · ${Math.round(((facts.wordsPerDayPlanned * facts.daysPerWeek) / 7) * 10) / 10} new words a day` : ""}`}
+							/>
+							<Row
+								k="Words at your real pace"
 								v={
-									m.speed.eta.daysPace === null
-										? "not enough data yet (needs 7 study days of the last 14)"
-										: when(m.speed.eta.daysPace, m.speed.eta.pace)
+									m.words.eta.daysPace === null
+										? facts?.wordsPerDayReal === null
+											? "after two weeks in the deck"
+											: "no new words lately"
+										: `${when(m.words.eta.daysPace, m.words.eta.pace)}${facts?.wordsPerDayReal ? ` · ${Math.round(facts.wordsPerDayReal * 10) / 10} a day` : ""}`
 								}
 							/>
-						)}
-						{m.speed.need > 0 && m.speed.outside && (
+							{m.speed.need > 0 && (
+								<Row
+									k="Speed at your plan"
+									v={`${when(m.speed.eta.daysPlanned, m.speed.eta.planned)} · about ${n(m.speed.hoursToGo)} guided hours${m.speed.hoursBasis === "trend" ? ", from your own Listen trend" : ", by the hours ladder"}`}
+								/>
+							)}
+							{m.speed.need > 0 && (
+								<Row
+									k="Speed at your real pace"
+									v={
+										m.speed.eta.daysPace === null
+											? "not enough data yet (needs 7 study days of the last 14)"
+											: when(m.speed.eta.daysPace, m.speed.eta.pace)
+									}
+								/>
+							)}
+							{m.speed.need > 0 && m.speed.outside && (
+								<Row
+									k="Speed with outside listening"
+									v={
+										m.speed.outside.basis === "in-trend"
+											? "already in your Listen trend: it is measured per hour in the app, so what you hear outside shows up in it"
+											: `${when(m.speed.outside.days, m.speed.outside.date)} · ${m.speed.outside.measuredPerDay > 0 ? `${m.speed.outside.measuredPerDay} min a day measured + ` : "no measured pace yet, so only "}${Math.round(m.speed.outside.creditedPerDay)} min a day from outside (focused time at half)`
+									}
+								/>
+							)}
 							<Row
-								k="Speed with outside listening"
-								v={
-									m.speed.outside.basis === "in-trend"
-										? "already in your Listen trend: it is measured per hour in the app, so what you hear outside shows up in it"
-										: `${when(m.speed.outside.days, m.speed.outside.date)} · ${m.speed.outside.measuredPerDay > 0 ? `${m.speed.outside.measuredPerDay} min a day measured + ` : "no measured pace yet, so only "}${Math.round(m.speed.outside.creditedPerDay)} min a day from outside (focused time at half)`
-								}
+								k="Kind of language"
+								v={`${genre.title}: about ${n(lemmas.n95)} lemmas for 95% of the words, ${n(lemmas.n98)} for 98%`}
 							/>
+							<Row k="Support" v={SUPPORT_LINE[m.def.support]} />
+							{m.def.cefr && <Row k="CEFR" v={m.def.cefr} />}
+							{m.def.custom && <Row k="Your words" v={`“${m.def.custom}”`} />}
+						</dl>
+						{m.def.goals && m.def.goals.some((g) => goals[g]) && (
+							<p className="mt-3">
+								<span className="font-ui text-xs font-semibold text-foreground">In the curriculum: </span>
+								{m.def.goals
+									.filter((g) => goals[g])
+									.map((g) => `${goals[g]!.title} (${goals[g]!.done ? "done" : goals[g]!.open ? "open" : "ahead"})`)
+									.join(" · ")}
+							</p>
 						)}
-						<Row
-							k="Kind of language"
-							v={`${genre.title}: about ${n(lemmas.n95)} lemmas for 95% of the words, ${n(lemmas.n98)} for 98%`}
-						/>
-						<Row k="Support" v={SUPPORT_LINE[m.def.support]} />
-						{m.def.cefr && <Row k="CEFR" v={m.def.cefr} />}
-						{m.def.custom && <Row k="Your words" v={`“${m.def.custom}”`} />}
-					</dl>
-					{m.def.goals && m.def.goals.some((g) => goals[g]) && (
-						<p className="mt-3">
-							<span className="font-ui text-xs font-semibold text-foreground">In the curriculum: </span>
-							{m.def.goals
-								.filter((g) => goals[g])
-								.map((g) => `${goals[g]!.title} (${goals[g]!.done ? "done" : goals[g]!.open ? "open" : "ahead"})`)
-								.join(" · ")}
+						<p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-ui text-xs">
+							<span className="font-semibold text-foreground">What moves it:</span>
+							<Link href="/listen" className="underline hover:text-foreground">
+								Listen
+							</Link>
+							<Link href="/read" className="underline hover:text-foreground">
+								Read
+							</Link>
+							<Link href="/review" className="underline hover:text-foreground">
+								Review
+							</Link>
+							{m.binding === "speed" && (
+								<span>— speed grows from hearing what you already know, at pace, every day.</span>
+							)}
+							{m.binding === "words" && <span>— the next words are below; the deck spaces them for you.</span>}
 						</p>
-					)}
-					<p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-ui text-xs">
-						<span className="font-semibold text-foreground">What moves it:</span>
-						<Link href="/listen" className="underline hover:text-foreground">
-							Listen
-						</Link>
-						<Link href="/read" className="underline hover:text-foreground">
-							Read
-						</Link>
-						<Link href="/review" className="underline hover:text-foreground">
-							Review
-						</Link>
-						{m.binding === "speed" && (
-							<span>— speed grows from hearing what you already know, at pace, every day.</span>
+						<p className="mt-2 font-ui text-xs text-muted-foreground/80">
+							Source for this kind of language: {genre.source}.
+						</p>
+						{onRemove && (
+							<button
+								type="button"
+								onClick={onRemove}
+								disabled={removing}
+								className="mt-3 -ml-2 inline-flex h-8 items-center gap-1.5 rounded-md px-2 font-ui pointer-coarse:h-11 text-xs font-semibold text-muted-foreground hover:bg-[var(--q-miss-wash)] hover:text-miss"
+								data-testid={`milestone-${m.def.id}-remove`}
+							>
+								<XIcon className="size-3.5" strokeWidth={1.6} />
+								<span className="cap-center">Hide this milestone</span>
+							</button>
 						)}
-						{m.binding === "words" && <span>— the next words are below; the deck spaces them for you.</span>}
-					</p>
-					<p className="mt-2 font-ui text-xs text-muted-foreground/80">
-						Source for this kind of language: {genre.source}.
-					</p>
-					{onRemove && (
-						<button
-							type="button"
-							onClick={onRemove}
-							disabled={removing}
-							className="mt-3 -ml-2 inline-flex h-8 items-center gap-1.5 rounded-md px-2 font-ui pointer-coarse:h-11 text-xs font-semibold text-muted-foreground hover:bg-[var(--q-miss-wash)] hover:text-miss"
-							data-testid={`milestone-${m.def.id}-remove`}
-						>
-							<XIcon className="size-3.5" />
-							Hide this milestone
-						</button>
-					)}
+					</div>
 				</div>
 			)}
 		</li>
 	);
 }
 
-/** A scene's date, its days and where the estimate stands. Once the date has
- *  passed, the one line "How did it go?" saves through /api/milestones/dated. */
 function SceneDates({ scene, onSave }: { scene: DatedSceneView; onSave: (line: string) => Promise<string | null> }) {
 	const [line, setLine] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -1006,8 +988,6 @@ function Row({ k, v }: { k: string; v: string }) {
 	);
 }
 
-/** A thin meter: what you have against what it needs, the target at the
- *  right edge, the binding gap in the accent. */
 function Meter({
 	label,
 	have,
@@ -1055,8 +1035,6 @@ function Meter({
 		</span>
 	);
 }
-
-// ─── The next words ─────────────────────────────────────────────────────────
 
 function NextWords({
 	words,
@@ -1161,7 +1139,7 @@ function NextWords({
 					className="q-btn sec t"
 					data-testid="milestone-queue"
 				>
-					<PlusIcon className="size-4" />
+					<PlusIcon className="size-4" strokeWidth={1.6} />
 					{left.length === 0 ? "None left to add" : `Put the next ${Math.min(10, left.length)} I don't know in Review`}
 				</button>
 				<span className="font-prose text-xs text-muted-foreground">
