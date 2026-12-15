@@ -131,6 +131,101 @@ export function measurePageLayout(routePath) {
 		});
 	}
 
+	const coarse = window.matchMedia("(pointer: coarse)").matches;
+	const tapSize = (element, box) => {
+		const hit = window.getComputedStyle(element, "::after");
+		const area = (side) => (hit.position === "absolute" ? parseFloat(hit[side]) || 0 : 0);
+		return [Math.max(box.width, area("width")), Math.max(box.height, area("height"))];
+	};
+	const drawsBox = (element) => {
+		const style = window.getComputedStyle(element);
+		return (
+			style.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(style.borderTopWidth) > 0 || style.boxShadow !== "none"
+		);
+	};
+	const lineCount = (element) => {
+		const range = document.createRange();
+		range.selectNodeContents(element);
+		return new Set([...range.getClientRects()].filter((box) => box.width).map((box) => Math.round(box.top))).size;
+	};
+
+	for (const row of document.querySelectorAll("[data-dialog-actions]")) {
+		const rect = row.getBoundingClientRect();
+		if (!rect.width || !rect.height) continue;
+		const dialog = row.closest('[role="dialog"]')?.getBoundingClientRect();
+		const buttons = [...row.querySelectorAll(":scope > button")].filter(
+			(button) => button.getBoundingClientRect().width,
+		);
+		const first = buttons[0]?.getBoundingClientRect();
+		for (const button of buttons) {
+			const box = button.getBoundingClientRect();
+			const name = button.textContent.trim();
+			if (first && Math.abs(box.top - first.top) > 1) {
+				issues.push({ kind: "dialog-wrap", message: `"${name}" wrapped below the other dialog actions` });
+			}
+			if (
+				box.left < (dialog?.left ?? 0) - 1 ||
+				box.right > (dialog?.right ?? window.innerWidth) + 1 ||
+				box.bottom > window.innerHeight + 1 ||
+				box.top < 0 ||
+				button.scrollWidth > button.clientWidth + 1
+			) {
+				issues.push({ kind: "dialog-clip", message: `"${name}" does not fit in the visible dialog` });
+			}
+			const [hitWidth, hitHeight] = tapSize(button, box);
+			if (coarse && (hitHeight < 43.5 || hitWidth < 43.5)) {
+				issues.push({ kind: "dialog-target", message: `"${name}" is smaller than 44 × 44 px on touch` });
+			}
+		}
+	}
+
+	for (const group of document.querySelectorAll('[role="dialog"] .q-segc')) {
+		if (!group.clientWidth) continue;
+		if (group.scrollWidth > group.clientWidth + 1) {
+			issues.push({ kind: "segment-overflow", message: "Dialog options extend beyond their row" });
+		}
+		for (const button of group.querySelectorAll("button")) {
+			if (!button.clientWidth) continue;
+			if ((!button.childElementCount && lineCount(button) > 1) || button.scrollWidth > button.clientWidth + 1) {
+				issues.push({ kind: "segment-label", message: `"${button.textContent.trim()}" wraps or clips in its segment` });
+			}
+		}
+	}
+
+	if (coarse) {
+		for (const control of document.querySelectorAll(".q-btn, .q-hit, .q-segc button, .q-cov-remove")) {
+			if (control.closest("[data-dialog-actions]")) continue;
+			const box = control.getBoundingClientRect();
+			if (!box.width || !box.height) continue;
+			const name = control.textContent.trim() || control.getAttribute("aria-label") || "button";
+			const [hitWidth, hitHeight] = tapSize(control, box);
+			if (hitWidth < 43.5 || hitHeight < 43.5) {
+				issues.push({ kind: "touch-target", message: `"${name}" is smaller than 44 × 44 px on touch` });
+			}
+			const sizedOnEveryDevice =
+				control.matches(".wide, .q-hero-go") ||
+				/(^|\s)!?(min-)?h-(1[1-9]|[2-9]\d)(\s|$)/.test(control.getAttribute("class") ?? "");
+			if (
+				control.matches(".q-btn, .q-hit") &&
+				drawsBox(control) &&
+				!sizedOnEveryDevice &&
+				box.height > 40.5 &&
+				lineCount(control) <= 1
+			) {
+				issues.push({
+					kind: "touch-thick",
+					message: `"${name}" grows to ${Math.round(box.height)} px on touch; keep 36 px and let the tap area reach 44`,
+				});
+			}
+		}
+	}
+
+	const player = document.querySelector('[data-testid="phrase-loop"]');
+	const main = document.querySelector("main");
+	if (player && main && main.getBoundingClientRect().bottom > player.getBoundingClientRect().top + 1) {
+		issues.push({ kind: "player-overlap", message: "The repeat player covers the scrolling page" });
+	}
+
 	const fields = document.querySelectorAll("input.q-field, textarea.q-field");
 	for (const field of fields) {
 		if (!(field instanceof HTMLElement)) continue;

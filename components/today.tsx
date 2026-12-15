@@ -388,7 +388,7 @@ export function Today({
 										aria-controls="today-split"
 										aria-expanded={split.open}
 										data-testid="day-split-open"
-										className="lanna-press inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-line px-3 text-[13px] font-medium text-ink-2 hover:bg-well aria-expanded:bg-well aria-expanded:text-teal-2 pointer-coarse:min-h-11 @max-sm:size-11 @max-sm:px-0"
+										className="lanna-press inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-line px-3 text-[13px] font-medium text-ink-2 hover:bg-well aria-expanded:bg-well aria-expanded:text-teal-2 q-hit @max-sm:size-9 @max-sm:px-0"
 									>
 										<SlidersHorizontalIcon className="size-4" />
 										<CapLabel className="@max-sm:sr-only">{multi ? "Split the day" : "Session length"}</CapLabel>

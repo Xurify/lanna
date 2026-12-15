@@ -2,8 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { XIcon } from "lucide-react";
+import {
+	FormDialogHeader,
+	FormDialogFooter,
+	formDialogBackdrop,
+	formDialogBody,
+	formDialogPanel,
+} from "@/components/ui/form-dialog";
 import { cn } from "@/lib/utils";
+import { Textarea } from "@/components/ui/textarea";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { useActiveLanguage } from "@/components/speech";
 import { belongsToLayoutAccent, MAX_LINKS_PER_ADD, READING_DIFFICULTIES, type ReadingDifficulty } from "@/src/core";
@@ -30,16 +37,16 @@ export function difficultyInfo(difficulty: ReadingDifficulty, language: string):
 	if (difficulty === "harder")
 		return {
 			label: "A step up",
-			line: `Retold in ${language} one level above yours. More new words, longer sentences.`,
+			line: `Longer sentences and more new words in ${language}.`,
 		};
 	if (difficulty === "full")
 		return {
 			label: "Not simplified",
-			line: `The whole text in ${language} as a native speaker would write it. Slow going with many words to tap, and the screen says how many you know.`,
+			line: `Natural ${language} with no simplification of words or sentences.`,
 		};
 	return {
 		label: "My level",
-		line: `Retold in ${language} with the words you know, in parts of a few minutes each. Easy enough to read without stopping.`,
+		line: `Short sections in ${language} using mostly words you know.`,
 	};
 }
 
@@ -73,107 +80,95 @@ export function AddReadingDialog({
 	}, [onClose]);
 
 	return createPortal(
-		<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 lanna-fade" {...dismiss}>
+		<div className={formDialogBackdrop} {...dismiss}>
 			<form
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="add-reading-title"
 				data-testid="add-reading-dialog"
-				className="flex max-h-[min(44rem,calc(100dvh-2rem))] w-full max-w-lg flex-col overflow-y-auto rounded-xl bg-card p-5 shadow-raise-hi lanna-dialog-in"
+				className={cn(formDialogPanel, "max-w-lg")}
 				onSubmit={(e) => {
 					e.preventDefault();
 					if (!empty && !tooManyLinks) onSubmit(draft);
 				}}
 			>
-				<div className="flex items-start justify-between gap-3">
-					<div>
-						<h2 id="add-reading-title" className="text-base font-semibold text-foreground">
-							Add something to read
-						</h2>
-						<p className="mt-1 text-[13px] leading-relaxed text-ink-3">
-							An article, a newsletter, an email. The first part takes about a minute to write, then it is kept.
+				<FormDialogHeader id="add-reading-title" onClose={onClose}>
+					Add a text
+				</FormDialogHeader>
+				<div className={formDialogBody}>
+					<label htmlFor="add-reading-input" className="block text-sm font-[550] text-ink-2">
+						Link or text
+					</label>
+					<Textarea
+						id="add-reading-input"
+						value={draft.value}
+						onChange={(e) => setDraft({ ...draft, value: e.target.value })}
+						placeholder="Paste text or one link per line"
+						rows={2}
+						autoFocus
+						className="mt-2 field-sizing-content max-h-48 min-h-16 resize-none px-3 py-2.5 font-ui text-base leading-snug sm:text-[15px]"
+						data-testid="add-reading-input"
+					/>
+
+					{links.length > 1 && (
+						<p className="mt-2 text-[13px] leading-relaxed text-ink-3" data-testid="add-reading-links">
+							{tooManyLinks
+								? `That is ${links.length} links. Add at most ${MAX_LINKS_PER_ADD} at a time.`
+								: `Each of the ${links.length} links gets its own book on your shelf.`}
 						</p>
-					</div>
-					<button
-						type="button"
-						onClick={onClose}
-						aria-label="Close"
-						className="-mr-1.5 -mt-1.5 rounded-md p-2.5 text-ink-3 hover:bg-well hover:text-foreground"
+					)}
+
+					{links.length === 0 && !empty && (
+						<>
+							<label htmlFor="add-reading-name" className="mt-4 block text-sm font-[550] text-ink-2">
+								Title (optional)
+							</label>
+							<input
+								id="add-reading-name"
+								type="text"
+								value={draft.title}
+								onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+								className="q-field mt-2 h-11 w-full px-3 text-base sm:text-[15px]"
+								data-testid="add-reading-name"
+							/>
+						</>
+					)}
+
+					<p id="add-reading-difficulty" className="mt-5 text-sm font-[550] text-ink-2">
+						Reading level
+					</p>
+					<div
+						className="q-segc mt-2 grid grid-cols-3 [&>button]:px-1"
+						role="radiogroup"
+						aria-labelledby="add-reading-difficulty"
 					>
-						<XIcon className="size-4" />
-					</button>
-				</div>
-
-				<label htmlFor="add-reading-input" className="mt-4 text-[13px] font-[550] text-ink-2">
-					A link, several links (one on each line), or the text itself
-				</label>
-				<textarea
-					id="add-reading-input"
-					value={draft.value}
-					onChange={(e) => setDraft({ ...draft, value: e.target.value })}
-					rows={6}
-					autoFocus
-					className="q-field mt-1.5 w-full resize-none p-3 text-[14px] leading-relaxed"
-					data-testid="add-reading-input"
-				/>
-
-				{links.length > 1 && (
-					<p className="mt-2 text-[13px] leading-relaxed text-ink-3" data-testid="add-reading-links">
-						{tooManyLinks
-							? `That is ${links.length} links. Add at most ${MAX_LINKS_PER_ADD} at a time.`
-							: `${links.length} links. Each becomes a book on your shelf, and their first parts are written in the background while you do something else.`}
+						{READING_DIFFICULTIES.map((difficulty) => (
+							<button
+								key={difficulty}
+								type="button"
+								role="radio"
+								aria-checked={draft.difficulty === difficulty}
+								className={cn(draft.difficulty === difficulty && "on")}
+								onClick={() => setDraft({ ...draft, difficulty })}
+								data-testid={`add-reading-${difficulty}`}
+							>
+								{difficulty === "full" ? "Full text" : difficultyInfo(difficulty, language).label}
+							</button>
+						))}
+					</div>
+					<p className="mt-2 text-[13px] leading-5 text-ink-2 max-sm:min-h-10" aria-live="polite">
+						{difficultyInfo(draft.difficulty, language).line}
 					</p>
-				)}
-
-				{links.length === 0 && !empty && (
-					<>
-						<label htmlFor="add-reading-name" className="mt-3 text-[13px] font-[550] text-ink-2">
-							Title (optional)
-						</label>
-						<input
-							id="add-reading-name"
-							type="text"
-							value={draft.title}
-							onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-							className="q-field mt-1.5 h-10 w-full px-3 text-[14px]"
-							data-testid="add-reading-name"
-						/>
-					</>
-				)}
-
-				<p id="add-reading-difficulty" className="mt-4 text-[13px] font-[550] text-ink-2">
-					How hard
-				</p>
-				<div
-					className="q-segc mt-1.5 self-start whitespace-nowrap"
-					role="radiogroup"
-					aria-labelledby="add-reading-difficulty"
+				</div>
+				<FormDialogFooter
+					status={
+						error && (
+							<p role="alert" className="text-miss" data-testid="add-reading-error">
+								{error}
+							</p>
+						)
+					}
 				>
-					{READING_DIFFICULTIES.map((difficulty) => (
-						<button
-							key={difficulty}
-							type="button"
-							role="radio"
-							aria-checked={draft.difficulty === difficulty}
-							className={cn(draft.difficulty === difficulty && "on")}
-							onClick={() => setDraft({ ...draft, difficulty })}
-							data-testid={`add-reading-${difficulty}`}
-						>
-							{difficultyInfo(difficulty, language).label}
-						</button>
-					))}
-				</div>
-				<p className="mt-2 min-h-[2.75rem] text-[13px] leading-relaxed text-ink-3">
-					{difficultyInfo(draft.difficulty, language).line}
-				</p>
-
-				{error && (
-					<p role="alert" className="mt-2 text-[13px] text-[var(--q-miss)]" data-testid="add-reading-error">
-						{error}
-					</p>
-				)}
-
-				<div className="mt-4 flex items-center justify-end gap-2">
 					<button type="button" onClick={onClose} className="q-btn sec">
 						Cancel
 					</button>
@@ -183,9 +178,9 @@ export function AddReadingDialog({
 						className="q-btn primary"
 						data-testid="add-reading-submit"
 					>
-						{links.length > 1 ? `Add ${links.length} texts` : "Add to my reading"}
+						{links.length > 1 ? `Add ${links.length} texts` : "Add to shelf"}
 					</button>
-				</div>
+				</FormDialogFooter>
 			</form>
 		</div>,
 		document.body,

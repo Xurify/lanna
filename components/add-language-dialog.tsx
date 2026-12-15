@@ -2,8 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "@/components/ui/button";
-import { CheckIcon, XIcon } from "lucide-react";
+import {
+	FormDialogHeader,
+	FormDialogFooter,
+	formDialogBackdrop,
+	formDialogBody,
+	formDialogPanel,
+} from "@/components/ui/form-dialog";
+import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
@@ -123,36 +129,23 @@ export function AddLanguageDialog({
 		) : null;
 
 	return createPortal(
-		<div className="lanna-fade fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" {...dismiss}>
+		<div className={formDialogBackdrop} {...dismiss}>
 			<div
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="add-lang-title"
 				data-testid="add-language-dialog"
-				className="lanna-dialog-in flex max-h-[min(44rem,calc(100dvh-2rem))] w-full max-w-md flex-col overflow-hidden rounded-xl bg-card shadow-raise-hi"
+				className={cn(formDialogPanel, "max-h-[min(44rem,calc(100dvh-2rem))] max-w-md")}
 			>
-				<div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-5 pb-3">
-					<div>
-						<h3 id="add-lang-title" className="text-base font-semibold text-foreground">
-							Add a language
-						</h3>
-						<p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-							Lanna builds the whole course: about 3,000 common words from Wiktionary with example sentences from
-							Tatoeba, then lessons, chapters, tutor sessions, goals and a story world written by your model. It runs in
-							the background, so you can keep studying.
-						</p>
-					</div>
-					<button
-						type="button"
-						onClick={onClose}
-						aria-label="Close"
-						className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-					>
-						<XIcon className="size-4" />
-					</button>
-				</div>
-
-				<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-1">
+				<FormDialogHeader id="add-lang-title" onClose={onClose}>
+					Add a language
+				</FormDialogHeader>
+				<div className={cn(formDialogBody, "space-y-4")}>
+					<p className="text-[13px] leading-relaxed text-muted-foreground">
+						Lanna builds the whole course: about 3,000 common words from Wiktionary with example sentences from Tatoeba,
+						then lessons, chapters, tutor sessions, goals and a story world written by your model. It runs in the
+						background, so you can keep studying.
+					</p>
 					<div
 						role="listbox"
 						aria-label="Languages you can add"
@@ -222,7 +215,7 @@ export function AddLanguageDialog({
 										data-testid={`add-language-writer-${w.slot}`}
 										onClick={() => setWriter(w.slot)}
 										className={cn(
-											"flex w-full items-start justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
+											"flex w-full flex-col items-start justify-between gap-1 rounded-lg px-2.5 sm:flex-row sm:gap-3 py-2 text-left text-xs transition-colors",
 											on
 												? "bg-accent text-foreground ring-1 ring-inset ring-primary/50"
 												: "text-muted-foreground hover:bg-accent",
@@ -249,33 +242,34 @@ export function AddLanguageDialog({
 					)}
 				</div>
 
-				<div className="flex shrink-0 flex-col gap-2 border-t border-border/60 px-5 py-4">
-					{error && (
-						<p className="rounded-lg bg-miss-soft px-3.5 py-2.5 text-sm text-foreground" role="alert">
-							{error}
-						</p>
-					)}
-					<div className="flex flex-wrap items-center justify-end gap-3">
-						<Button type="button" variant="outline" size="sm" onClick={onClose}>
-							Cancel
-						</Button>
-						<Button
-							type="button"
-							size="sm"
-							data-testid="add-language-start"
-							disabled={!choice || busy || (anyAdding && !choice.restoreOnly)}
-							onClick={() => void start()}
-						>
-							{choice?.restoreOnly
-								? `Put ${choice.english} back`
-								: anyAdding
-									? "Another language is being added"
-									: choice
-										? `Add ${choice.english}`
-										: "Pick a language"}
-						</Button>
-					</div>
-				</div>
+				<FormDialogFooter
+					status={
+						error && (
+							<p className="text-miss" role="alert">
+								{error}
+							</p>
+						)
+					}
+				>
+					<button type="button" className="q-btn sec" onClick={onClose}>
+						Cancel
+					</button>
+					<button
+						type="button"
+						className="q-btn primary"
+						data-testid="add-language-start"
+						disabled={!choice || busy || (anyAdding && !choice.restoreOnly)}
+						onClick={() => void start()}
+					>
+						{choice?.restoreOnly
+							? `Put ${choice.english} back`
+							: anyAdding
+								? "Another language is being added"
+								: choice
+									? `Add ${choice.english}`
+									: "Pick a language"}
+					</button>
+				</FormDialogFooter>
 			</div>
 		</div>,
 		document.body,

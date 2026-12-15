@@ -232,8 +232,10 @@ describe("story-brief, story-gloss-gaps, and affected test resolver", () => {
 		assert.ok(affected.some((file) => file.endsWith("workflow-tooling.test.ts")));
 	});
 
-	it("isolates stateful config/env tests while batching pure unit tests", () => {
+	it("isolates stateful config, environment and fetch tests while batching pure unit tests", () => {
 		assert.equal(needsProcessIsolation('process.env.LANNA_DATA_DIR = "/tmp/x";'), true);
+		assert.equal(needsProcessIsolation("globalThis.fetch = async () => Response.json({});"), true);
+		assert.equal(needsProcessIsolation("globalThis.fetch === originalFetch"), false);
 		assert.equal(needsProcessIsolation('import { chatStore } from "../src/store/chats.ts";'), true);
 		assert.equal(needsProcessIsolation('import { parseSlug } from "../src/core/slug.ts";'), false);
 

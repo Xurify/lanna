@@ -12,6 +12,7 @@ import { registerSpeechStopper, stopSpeaking } from "@/components/speech-control
 import { LANGUAGES, isLanguageId, voiceLanguage, type LanguageInfo } from "@/src/core";
 
 export { stopSpeaking };
+export { stopPageSpeech } from "@/components/speech-control";
 
 let profilePromise: Promise<LanguageInfo> | null = null;
 let knownLanguage: LanguageInfo | null = null;

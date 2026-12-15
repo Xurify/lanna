@@ -154,7 +154,7 @@ export function HardWordsWriting({
 								</p>
 								<button
 									type="submit"
-									className="q-btn primary pointer-coarse:min-h-11"
+									className="q-btn primary"
 									disabled={busy || !text.trim() || !ready}
 									data-testid="writing-check"
 								>

@@ -20,8 +20,9 @@ import {
 import { copyLanguageAssets, seedAddedLanguageProfiles } from "../scripts/sandbox-run.ts";
 import { seedWatchFixtures } from "../scripts/seed-watch.ts";
 import { extractMainChannels, extractPreloadChannels, verifyDesktopStatic } from "../scripts/verify-desktop.mjs";
-import { parseVerifyArgs } from "../scripts/verify-ui.mjs";
+import { measurePageLayout, parseVerifyArgs } from "../scripts/verify-ui.mjs";
 import { isStrictSubpath, isWithinDir } from "../src/core/path-safety.ts";
+import { patchGlobals } from "./helpers/globals.ts";
 
 const tempDirs: string[] = [];
 
@@ -165,6 +166,118 @@ describe("offline Watch and TikTok fixtures", () => {
 });
 
 describe("verify-ui layout flags", () => {
+	it("detects wrapped, clipped and undersized dialog actions and a player covering content", () => {
+		const hitArea = { position: "static", width: "auto", height: "auto" };
+		const box = { left: 20, top: 300, right: 120, bottom: 344, width: 100, height: 44 };
+		const save = { ...box, left: 130, right: 230 };
+		const button = (textContent: string, bounds: typeof box) => ({ textContent, getBoundingClientRect: () => bounds });
+		const row = {
+			getBoundingClientRect: () => box,
+			closest: () => ({ getBoundingClientRect: () => ({ left: 16, right: 304 }) }),
+			querySelectorAll: () => [button("Cancel", box), button("Save", save)],
+		};
+		const main = { bottom: 500 };
+		const lines = [{ top: 100, width: 50 }];
+		const segments = {
+			clientWidth: 240,
+			scrollWidth: 240,
+			querySelectorAll: () => [
+				{ clientWidth: 80, scrollWidth: 80, childElementCount: 0, textContent: "Not simplified" },
+			],
+		};
+		const restore = patchGlobals({
+			window: {
+				innerWidth: 320,
+				innerHeight: 600,
+				matchMedia: () => ({ matches: true }),
+				getComputedStyle: () => hitArea,
+			},
+			document: {
+				documentElement: { scrollWidth: 320 },
+				createRange: () => ({ selectNodeContents() {}, getClientRects: () => lines }),
+				querySelectorAll: (selector: string) => {
+					if (selector === "[data-dialog-actions]") return [row];
+					if (selector === '[role="dialog"] .q-segc') return [segments];
+					return [];
+				},
+				querySelector: (selector: string) => ({
+					getBoundingClientRect: () => (selector === "main" ? main : { top: 500 }),
+				}),
+			},
+		});
+		try {
+			assert.deepEqual(measurePageLayout("/start"), []);
+			Object.assign(box, { bottom: 336, height: 36 });
+			assert.deepEqual(
+				measurePageLayout("/start").map(({ kind }) => kind),
+				["dialog-target"],
+			);
+			Object.assign(hitArea, { position: "absolute", width: "100px", height: "44px" });
+			assert.deepEqual(measurePageLayout("/start"), []);
+			Object.assign(hitArea, { position: "static" });
+			Object.assign(box, { bottom: 344, height: 44 });
+			Object.assign(save, { top: 350, right: 318, height: 32 });
+			lines.push({ top: 120, width: 65 });
+			segments.scrollWidth = 256;
+			main.bottom = 530;
+			assert.deepEqual(
+				measurePageLayout("/start").map(({ kind }) => kind),
+				["dialog-wrap", "dialog-clip", "dialog-target", "segment-overflow", "segment-label", "player-overlap"],
+			);
+		} finally {
+			restore();
+		}
+	});
+
+	it("flags page buttons that grow on touch or lack a 44 px tap area", () => {
+		const hitArea = {
+			position: "static",
+			width: "auto",
+			height: "auto",
+			backgroundColor: "rgb(13, 103, 100)",
+			borderTopWidth: "0px",
+			boxShadow: "none",
+		};
+		const box = { left: 20, top: 100, right: 120, bottom: 136, width: 100, height: 36 };
+		const control = {
+			textContent: "Review",
+			getAttribute: () => null,
+			closest: () => null,
+			matches: (selector: string) => selector.split(", ").includes(".q-btn"),
+			getBoundingClientRect: () => box,
+		};
+		const restore = patchGlobals({
+			window: {
+				innerWidth: 390,
+				innerHeight: 800,
+				matchMedia: () => ({ matches: true }),
+				getComputedStyle: () => hitArea,
+			},
+			document: {
+				documentElement: { scrollWidth: 390 },
+				createRange: () => ({ selectNodeContents() {}, getClientRects: () => [{ top: 110, width: 50 }] }),
+				querySelectorAll: (selector: string) =>
+					selector === ".q-btn, .q-hit, .q-segc button, .q-cov-remove" ? [control] : [],
+				querySelector: () => null,
+			},
+		});
+		try {
+			assert.deepEqual(
+				measurePageLayout("/start").map(({ kind }) => kind),
+				["touch-target"],
+			);
+			Object.assign(hitArea, { position: "absolute", width: "100px", height: "44px" });
+			assert.deepEqual(measurePageLayout("/start"), []);
+			Object.assign(box, { bottom: 144, height: 44 });
+			assert.deepEqual(
+				measurePageLayout("/start").map(({ kind }) => kind),
+				["touch-thick"],
+			);
+		} finally {
+			restore();
+		}
+	});
+
 	it("parses --check-layout and --no-shots flags", () => {
 		const parsed = parseVerifyArgs([
 			"http://127.0.0.1:4100",

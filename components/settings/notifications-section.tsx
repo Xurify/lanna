@@ -370,12 +370,7 @@ export function NotificationsSection({
 							disabled={!current.enabled}
 							className="min-h-9 rounded-md border border-border bg-card px-2.5 py-1 text-sm pointer-coarse:min-h-11 font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
 						/>
-						<button
-							type="button"
-							onClick={handleAddTime}
-							disabled={!current.enabled}
-							className="q-btn sec min-h-9 pointer-coarse:min-h-11"
-						>
+						<button type="button" onClick={handleAddTime} disabled={!current.enabled} className="q-btn sec min-h-9">
 							<PlusIcon className="h-3 w-3" />
 							<CapLabel>Add time</CapLabel>
 						</button>
@@ -463,12 +458,7 @@ export function NotificationsSection({
 			</SettingsGroup>
 
 			<div className="pt-2">
-				<button
-					type="button"
-					onClick={handleTestAlert}
-					disabled={!current.enabled}
-					className="q-btn sec min-h-9 pointer-coarse:min-h-11"
-				>
+				<button type="button" onClick={handleTestAlert} disabled={!current.enabled} className="q-btn sec min-h-9">
 					{testSent ? <CheckCircle2Icon className="h-4 w-4 text-teal" /> : <SendIcon className="h-4 w-4" />}
 					<CapLabel>{testSent ? "Test sent" : "Send test reminder"}</CapLabel>
 				</button>

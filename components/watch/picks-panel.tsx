@@ -94,7 +94,7 @@ export function PickCard({
 					disabled={!canPrepare || preparing}
 					onClick={onPrepare}
 					aria-busy={preparing}
-					className="q-btn sec t h-8 min-w-0 flex-1 px-3 pointer-coarse:h-11"
+					className="q-btn sec t h-8 min-w-0 flex-1 px-3"
 					title={
 						preparing
 							? "Being translated; it lands in My videos"
@@ -224,7 +224,7 @@ export function PicksPanel({
 						type="button"
 						disabled={refresh.running}
 						onClick={() => void post({ action: "refresh" }).then((r) => (apply(r.body), load()))}
-						className="q-btn ghost h-8 shrink-0 pointer-coarse:h-11 pointer-coarse:min-w-11"
+						className="q-btn ghost h-8 shrink-0"
 						data-testid="watch-picks-refresh"
 					>
 						{refresh.running ? (

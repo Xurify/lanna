@@ -1360,21 +1360,41 @@
 
 /* Apple HIG 44x44px minimum touch targets on coarse-pointer devices. */
 @media (pointer: coarse) {
-	.q-btn {
-		min-height: 2.75rem;
-		min-width: 2.75rem;
+	.q-btn,
+	.q-hit {
+		position: relative;
+	}
+	.q-btn::after,
+	.q-hit::after,
+	.q-segc button::after,
+	.q-cov-remove::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 2.75rem);
+		height: max(100%, 2.75rem);
+		translate: -50% -50%;
 	}
 	.q-segc {
+		position: relative;
+		isolation: isolate;
 		max-width: 100%;
 		overflow-x: auto;
+		padding-block: 6px;
+		margin-block: -4px;
+		background: none;
+	}
+	.q-segc::before {
+		content: "";
+		position: absolute;
+		inset: 4px 0;
+		z-index: -1;
+		border-radius: inherit;
+		background: var(--q-well-2);
 	}
 	.q-segc button {
-		min-height: 2.75rem;
 		min-width: 2.75rem;
-	}
-	.q-cov-remove {
-		width: 2.75rem;
-		height: 2.75rem;
 	}
 	.q-jump {
 		min-height: 2.75rem !important;

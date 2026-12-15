@@ -212,7 +212,7 @@ function DeepRead({
 						type="button"
 						disabled={busy || (!!guide && !!current)}
 						onClick={() => onWrite(false)}
-						className="q-btn sec pointer-coarse:min-h-11"
+						className="q-btn sec"
 						data-testid="listen-guide-write"
 					>
 						{busy ? <LoaderCircleIcon className="q-ico animate-spin" /> : <SparklesIcon className="q-ico" />}

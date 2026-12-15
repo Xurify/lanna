@@ -55,7 +55,7 @@ export function DatePicker({
 							type="button"
 							aria-pressed={on}
 							onClick={() => onChange(iso)}
-							className={cn("q-btn sec pointer-coarse:h-11", on && "t")}
+							className={cn("q-btn sec", on && "t")}
 							data-testid={`date-choice-${c.id}`}
 						>
 							{c.label}

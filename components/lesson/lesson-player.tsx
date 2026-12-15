@@ -8,7 +8,7 @@ import { LoaderCircleIcon, TimerIcon, XIcon, ZapIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
 import { useActiveTime } from "@/components/use-active-time";
-import { prefetchSpeechQueue, speak, SpeechNotice, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { prefetchSpeechQueue, speak, SpeechNotice, stopPageSpeech, useActiveLanguage } from "@/components/speech";
 import { sfx, warmSound } from "@/components/lesson/sound";
 import { SoundControl } from "@/components/sound-control";
 import { COLUMN, onFocusedControl, TaskFrame as Frame } from "@/components/task-frame";
@@ -551,7 +551,7 @@ export function LessonPlayer({
 		return () => window.removeEventListener("keydown", onKey);
 	});
 
-	useEffect(() => () => stopSpeaking(), []);
+	useEffect(() => () => stopPageSpeech(), []);
 
 	// A capture listener on window runs before every other listener; stopPropagation leaves a button's default Enter click intact.
 	useEffect(() => {

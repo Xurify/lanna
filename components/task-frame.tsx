@@ -318,7 +318,7 @@ export function TaskEnd({
 }
 
 export const PLAY_ROW =
-	"lanna-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-card text-ink-3 shadow-[0_0_0_1px_var(--q-line-2)] hover:bg-well hover:text-ink-2 pointer-coarse:size-11";
+	"lanna-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-card text-ink-3 shadow-[0_0_0_1px_var(--q-line-2)] hover:bg-well hover:text-ink-2 q-hit";
 
 export function SentenceRows({
 	children,

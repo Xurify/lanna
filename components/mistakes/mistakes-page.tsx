@@ -103,7 +103,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 						type="button"
 						onClick={() => void run("analyze")}
 						disabled={busy !== null}
-						className="q-btn sec pointer-coarse:min-h-11"
+						className="q-btn sec"
 						data-testid="mistakes-analyze"
 					>
 						{busy === "analyze" ? (
@@ -138,7 +138,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 						testid="mistakes-empty"
 						title="No answers to read yet"
 						action={
-							<Link href="/" className="q-btn primary pointer-coarse:min-h-11">
+							<Link href="/" className="q-btn primary">
 								Go to Today
 							</Link>
 						}
@@ -259,7 +259,7 @@ function GuideBody({ data }: { data: GuideData }) {
 								<li key={p.step} className="flex items-center justify-between gap-3 px-3 py-2">
 									<span className="text-sm text-foreground">{p.step}</span>
 									{href && (
-										<Link href={href} className="q-btn sec shrink-0 pointer-coarse:min-h-11">
+										<Link href={href} className="q-btn sec shrink-0">
 											Open
 											<ArrowRightIcon className="q-ico" />
 										</Link>
@@ -357,11 +357,7 @@ function GuideCard({
 							Built from checked sentences on: <span lang={lang?.code}>{guide.practice.shown.join(", ")}</span>
 						</p>
 					</div>
-					<Link
-						href="/lesson?mode=personal"
-						className="q-btn primary shrink-0 pointer-coarse:min-h-11"
-						data-testid="guide-practice"
-					>
+					<Link href="/lesson?mode=personal" className="q-btn primary shrink-0" data-testid="guide-practice">
 						Practice your plan
 						<ArrowRightIcon className="q-ico" />
 					</Link>
@@ -384,7 +380,7 @@ function GuideCard({
 						type="button"
 						disabled={busy || !enough.ready || (!!guide && guideCurrent)}
 						onClick={() => onWrite(false)}
-						className="q-btn sec pointer-coarse:min-h-11"
+						className="q-btn sec"
 						data-testid="mistakes-write-guide"
 					>
 						{busy ? <LoaderCircleIcon className="q-ico animate-spin" /> : <SparklesIcon className="q-ico" />}
@@ -435,11 +431,7 @@ function NextSteps({ a }: { a: MistakeAnalysis }) {
 						title="Write with the words you keep missing"
 						line={`${hardwords} ${hardwords === 1 ? "word" : "words"} missed repeatedly in Review${hardwordsSample}`}
 					>
-						<Link
-							href="/write"
-							className={pairs > 0 ? "q-btn sec t pointer-coarse:min-h-11" : "q-btn primary pointer-coarse:min-h-11"}
-							data-testid="step-hardwords"
-						>
+						<Link href="/write" className={pairs > 0 ? "q-btn sec t" : "q-btn primary"} data-testid="step-hardwords">
 							Start
 							<ArrowRightIcon className="q-ico" />
 						</Link>
@@ -450,11 +442,7 @@ function NextSteps({ a }: { a: MistakeAnalysis }) {
 						title="Practice the words you mix up"
 						line={`${pairs} ${pairs === 1 ? "pair" : "pairs"}, typed, both sides in turn`}
 					>
-						<Link
-							href="/lesson?mode=mixups"
-							className="q-btn primary pointer-coarse:min-h-11"
-							data-testid="step-mixups"
-						>
+						<Link href="/lesson?mode=mixups" className="q-btn primary" data-testid="step-mixups">
 							Start
 							<ArrowRightIcon className="q-ico" />
 						</Link>
@@ -469,11 +457,7 @@ function NextSteps({ a }: { a: MistakeAnalysis }) {
 								: `${pct(weak.accuracy)} right on ${weak.reps} first tries, likely under ${pct(weak.high ?? weak.accuracy)}`
 						}
 					>
-						<Link
-							href={`/lesson?unit=${weak.unit}`}
-							className="q-btn sec t pointer-coarse:min-h-11"
-							data-testid="step-unit"
-						>
+						<Link href={`/lesson?unit=${weak.unit}`} className="q-btn sec t" data-testid="step-unit">
 							Start
 							<ArrowRightIcon className="q-ico" />
 						</Link>
@@ -488,7 +472,7 @@ function NextSteps({ a }: { a: MistakeAnalysis }) {
 							type="button"
 							disabled={added === "adding" || added === "added"}
 							onClick={() => void addWords()}
-							className="q-btn sec pointer-coarse:min-h-11"
+							className="q-btn sec"
 							data-testid="step-review"
 						>
 							{added === "added" ? (
@@ -548,11 +532,7 @@ function MixupsSection({ a }: { a: MistakeAnalysis }) {
 					</li>
 				))}
 			</ul>
-			<Link
-				href="/lesson?mode=mixups"
-				className="q-btn sec t mt-3 pointer-coarse:min-h-11"
-				data-testid="mistakes-practice"
-			>
+			<Link href="/lesson?mode=mixups" className="q-btn sec t mt-3" data-testid="mistakes-practice">
 				Practice them
 				<ArrowRightIcon className="q-ico" />
 			</Link>

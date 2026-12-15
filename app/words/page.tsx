@@ -36,8 +36,6 @@ export default async function Page({
 		<WordBankPage
 			initialWords={firstWords}
 			initialEstimate={firstEstimate}
-			initialTab={initialTab}
-			initialSheet={initialTab === "cheatsheets" ? sheet : undefined}
 			initialSearch={initialTab === "words" ? search : undefined}
 		/>
 	);
