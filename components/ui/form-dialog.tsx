@@ -45,7 +45,7 @@ export function FormDialogFooter({
 			)}
 			<div
 				data-dialog-actions
-				className="flex items-stretch justify-end gap-2 sm:gap-3 [&>button]:h-auto [&>button]:min-h-9 [&>button]:min-w-0 [&>button]:whitespace-normal [&>button]:relative [&>button]:py-1.5 pointer-coarse:[&>button]:after:absolute pointer-coarse:[&>button]:after:inset-x-0 pointer-coarse:[&>button]:after:-inset-y-1 pointer-coarse:[&>button]:after:content-[''] max-sm:[&>button]:px-3 max-[360px]:[&>button]:px-2"
+				className="flex items-stretch justify-end gap-2 sm:gap-3 [&>button]:h-auto [&>button]:min-h-9 [&>button]:min-w-0 [&>button]:whitespace-normal [&>button]:py-1.5 max-sm:[&>button]:px-3 max-[360px]:[&>button]:px-2"
 			>
 				{children}
 			</div>

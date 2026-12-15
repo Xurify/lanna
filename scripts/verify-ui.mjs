@@ -131,6 +131,18 @@ export function measurePageLayout(routePath) {
 		});
 	}
 
+	const coarse = window.matchMedia("(pointer: coarse)").matches;
+	const tapSize = (element, box) => {
+		const hit = window.getComputedStyle(element, "::after");
+		const area = (side) => (hit.position === "absolute" ? parseFloat(hit[side]) || 0 : 0);
+		return [Math.max(box.width, area("width")), Math.max(box.height, area("height"))];
+	};
+	const lineCount = (element) => {
+		const range = document.createRange();
+		range.selectNodeContents(element);
+		return new Set([...range.getClientRects()].filter((box) => box.width).map((box) => Math.round(box.top))).size;
+	};
+
 	for (const row of document.querySelectorAll("[data-dialog-actions]")) {
 		const rect = row.getBoundingClientRect();
 		if (!rect.width || !rect.height) continue;
@@ -154,11 +166,8 @@ export function measurePageLayout(routePath) {
 			) {
 				issues.push({ kind: "dialog-clip", message: `"${name}" does not fit in the visible dialog` });
 			}
-			const hit = window.getComputedStyle(button, "::after");
-			const reach = (side) => (hit.position === "absolute" ? Math.max(0, -parseFloat(hit[side]) || 0) : 0);
-			const hitHeight = box.height + reach("top") + reach("bottom");
-			const hitWidth = box.width + reach("left") + reach("right");
-			if (window.matchMedia("(pointer: coarse)").matches && (hitHeight < 43.5 || hitWidth < 43.5)) {
+			const [hitWidth, hitHeight] = tapSize(button, box);
+			if (coarse && (hitHeight < 43.5 || hitWidth < 43.5)) {
 				issues.push({ kind: "dialog-target", message: `"${name}" is smaller than 44 × 44 px on touch` });
 			}
 		}
@@ -171,11 +180,30 @@ export function measurePageLayout(routePath) {
 		}
 		for (const button of group.querySelectorAll("button")) {
 			if (!button.clientWidth) continue;
-			const range = document.createRange();
-			range.selectNodeContents(button);
-			const lines = new Set([...range.getClientRects()].filter((box) => box.width).map((box) => Math.round(box.top)));
-			if ((!button.childElementCount && lines.size > 1) || button.scrollWidth > button.clientWidth + 1) {
+			if ((!button.childElementCount && lineCount(button) > 1) || button.scrollWidth > button.clientWidth + 1) {
 				issues.push({ kind: "segment-label", message: `"${button.textContent.trim()}" wraps or clips in its segment` });
+			}
+		}
+	}
+
+	if (coarse) {
+		for (const control of document.querySelectorAll(".q-btn, .q-hit, .q-segc button, .q-cov-remove")) {
+			if (control.closest("[data-dialog-actions]")) continue;
+			const box = control.getBoundingClientRect();
+			if (!box.width || !box.height) continue;
+			const name = control.textContent.trim() || control.getAttribute("aria-label") || "button";
+			const [hitWidth, hitHeight] = tapSize(control, box);
+			if (hitWidth < 43.5 || hitHeight < 43.5) {
+				issues.push({ kind: "touch-target", message: `"${name}" is smaller than 44 × 44 px on touch` });
+			}
+			const sizedOnEveryDevice =
+				control.matches(".wide, .q-hero-go") ||
+				/(^|\s)!?(min-)?h-(1[1-9]|[2-9]\d)(\s|$)/.test(control.getAttribute("class") ?? "");
+			if (control.matches(".q-btn") && !sizedOnEveryDevice && box.height > 40.5 && lineCount(control) <= 1) {
+				issues.push({
+					kind: "touch-thick",
+					message: `"${name}" grows to ${Math.round(box.height)} px on touch; keep 36 px and let the tap area reach 44`,
+				});
 			}
 		}
 	}

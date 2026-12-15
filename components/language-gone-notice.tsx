@@ -37,7 +37,7 @@ export function LanguageGoneNotice() {
 			<div className="mt-3 flex">
 				<button
 					type="button"
-					className="q-btn primary pointer-coarse:min-h-11"
+					className="q-btn primary"
 					onClick={() => window.location.assign("/")}
 					data-testid="language-gone-reload"
 				>

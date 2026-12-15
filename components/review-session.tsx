@@ -1380,11 +1380,7 @@ export function ReviewSession({
 											</li>
 										))}
 									</ul>
-									<Link
-										href="/write"
-										className="q-btn sec t mt-4 !pl-4 !pr-3 pointer-coarse:min-h-11"
-										data-testid="review-practice-hardwords"
-									>
+									<Link href="/write" className="q-btn sec t mt-4 !pl-4 !pr-3" data-testid="review-practice-hardwords">
 										Write with these words
 										<ArrowRightIcon className="q-ico" />
 									</Link>

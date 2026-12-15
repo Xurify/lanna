@@ -55,7 +55,7 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 						testid="tasks-empty"
 						title="No tasks yet"
 						action={
-							<Link href="/watch" className="q-btn primary pointer-coarse:min-h-11">
+							<Link href="/watch" className="q-btn primary">
 								Prepare a video
 							</Link>
 						}
@@ -79,7 +79,7 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 										type="button"
 										disabled={busy === t.id}
 										onClick={() => void act(t.id, () => stopTask(t.id))}
-										className="q-btn ghost pointer-coarse:min-h-11"
+										className="q-btn ghost"
 										data-testid="task-stop"
 									>
 										<SquareIcon className="q-ico size-3" />
@@ -100,7 +100,7 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 							{finished.map((t) => (
 								<TaskRow key={t.id} task={t} line={t.status === "done" ? (t.note ?? "Ready") : (t.error ?? "Failed")}>
 									{t.status === "done" && t.href && (
-										<Link href={t.href} className="q-btn sec pointer-coarse:min-h-11" data-testid="task-open">
+										<Link href={t.href} className="q-btn sec" data-testid="task-open">
 											Open
 										</Link>
 									)}
@@ -109,7 +109,7 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 											type="button"
 											disabled={busy === t.id}
 											onClick={() => void act(t.id, () => switchLanguage(t.language!.id, t.language!.english))}
-											className="q-btn sec pointer-coarse:min-h-11"
+											className="q-btn sec"
 											data-testid="task-switch"
 										>
 											Switch to {t.language.english}
@@ -125,7 +125,7 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 													await addLanguage(t.language!.id);
 												})
 											}
-											className="q-btn sec pointer-coarse:min-h-11"
+											className="q-btn sec"
 											data-testid="task-retry"
 										>
 											Try again
@@ -141,7 +141,7 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 													async () => (await retryTask(t)) && (await taskAction({ action: "remove", id: t.id })),
 												)
 											}
-											className="q-btn sec pointer-coarse:min-h-11"
+											className="q-btn sec"
 											data-testid="task-retry"
 										>
 											{t.retry.label}
@@ -152,7 +152,7 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 										disabled={busy === t.id}
 										onClick={() => void act(t.id, () => taskAction({ action: "remove", id: t.id }))}
 										aria-label={`Remove ${t.title}`}
-										className="q-btn ghost pointer-coarse:min-h-11"
+										className="q-btn ghost"
 										data-testid="task-remove"
 									>
 										<XIcon className="q-ico size-3.5" />
@@ -168,7 +168,7 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 						<button
 							type="button"
 							onClick={() => void act("clear", () => taskAction({ action: "clear" }))}
-							className="q-btn ghost mt-3 pointer-coarse:min-h-11"
+							className="q-btn ghost mt-3"
 							data-testid="tasks-clear"
 						>
 							Clear finished

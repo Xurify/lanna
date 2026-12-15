@@ -46,16 +46,16 @@ export function DatedSceneCard({ scene }: DatedSceneCardProps) {
 				</p>
 				<p className="mt-1.5 text-[14px] leading-snug text-ink-2">{scene.line}</p>
 				<div className="mt-3 flex flex-wrap gap-2">
-					<Link href="/speak" className="q-btn sec pointer-coarse:h-11">
+					<Link href="/speak" className="q-btn sec">
 						Open Speak
 					</Link>
 					{!past && (
-						<Link href="/speak#target-ladder" className="q-btn ghost pointer-coarse:h-11">
+						<Link href="/speak#target-ladder" className="q-btn ghost">
 							5-day ladder
 						</Link>
 					)}
 					{scene.outcomeDue && (
-						<Link href="/milestones" className="q-btn sec t pointer-coarse:h-11">
+						<Link href="/milestones" className="q-btn sec t">
 							How did it go?
 						</Link>
 					)}

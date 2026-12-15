@@ -628,7 +628,7 @@ export function ListenPlayer({
 												onClick={() => setPeeked(true)}
 												disabled={!canPeek}
 												className={cn(
-													"lanna-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 font-medium shadow-[inset_0_0_0_1px_var(--q-line-2)] pointer-coarse:h-11",
+													"lanna-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 font-medium shadow-[inset_0_0_0_1px_var(--q-line-2)] q-hit",
 													canPeek ? "text-ink-2 hover:bg-well" : "text-ink-4",
 												)}
 												data-testid="listen-peek"

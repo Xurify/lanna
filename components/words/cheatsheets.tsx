@@ -1025,7 +1025,7 @@ function CheatsheetView({
 
 	return (
 		<div className="min-h-[60vh]" data-testid="cheatsheet-view">
-			<button type="button" onClick={onBack} className="q-btn ghost -ml-2.5 pointer-coarse:min-h-11">
+			<button type="button" onClick={onBack} className="q-btn ghost -ml-2.5">
 				<ArrowLeftIcon className="size-4" />
 				All cheatsheets
 			</button>
@@ -1193,7 +1193,7 @@ function CheatsheetView({
 
 					<div className="mt-6 flex flex-wrap items-center gap-3">
 						<div
-							className="q-segc max-sm:w-full max-sm:[&>button]:flex-1 [&>button]:min-h-9 pointer-coarse:[&>button]:min-h-11"
+							className="q-segc max-sm:w-full max-sm:[&>button]:flex-1 [&>button]:min-h-9"
 							role="radiogroup"
 							aria-label="Show the phrases"
 						>
@@ -1333,7 +1333,7 @@ function CheatRowItem({
 						type="button"
 						onClick={() => void speak(row.text).catch(() => {})}
 						aria-label={`Play ${row.text}`}
-						className="lanna-press grid size-8 place-items-center rounded-full bg-well text-ink-2 hover:text-foreground pointer-coarse:size-11"
+						className="lanna-press grid size-8 place-items-center rounded-full bg-well text-ink-2 hover:text-foreground q-hit"
 					>
 						<Volume2Icon className="size-4" />
 					</button>

@@ -304,7 +304,7 @@ export function WordBankPage({
 						<div className="mb-5 mt-3 flex min-h-11 items-center justify-between gap-3">
 							<h1 className="font-title text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Words</h1>
 							{summary && summary.wordsDue > 0 && (
-								<Link href="/review" className="q-btn sec pointer-coarse:min-h-11">
+								<Link href="/review" className="q-btn sec">
 									<RepeatIcon className="size-4" />
 									<CapLabel>{summary.wordsDue} due for review</CapLabel>
 								</Link>
@@ -445,7 +445,7 @@ export function WordBankPage({
 									aria-pressed={statusFilter === tab.id}
 									onClick={() => setStatusFilter(tab.id)}
 									className={cn(
-										"rounded-xl px-3 py-1.5 transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+										"rounded-xl px-3 py-1.5 transition-colors q-hit",
 										statusFilter === tab.id
 											? "bg-primary text-primary-foreground shadow-sm"
 											: "bg-accent/50 text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -512,7 +512,7 @@ export function WordBankPage({
 										type="button"
 										onClick={() => void fetchWords(page + 1)}
 										disabled={loadingWords}
-										className="rounded-2xl bg-accent px-6 py-2.5 font-ui text-xs font-semibold text-foreground transition-colors hover:bg-well-2 disabled:opacity-50 pointer-coarse:min-h-11"
+										className="rounded-2xl bg-accent px-6 py-2.5 font-ui text-xs font-semibold text-foreground transition-colors hover:bg-well-2 disabled:opacity-50 q-hit"
 									>
 										{loadingWords ? "Loading…" : "Show more words"}
 									</button>
@@ -557,7 +557,7 @@ export function WordBankPage({
 									type="button"
 									onClick={() => setPhraseFilter(tab.id)}
 									className={cn(
-										"rounded-xl px-3 py-1.5 transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+										"rounded-xl px-3 py-1.5 transition-colors q-hit",
 										phraseFilter === tab.id
 											? "bg-primary text-primary-foreground shadow-sm"
 											: "bg-accent/50 text-muted-foreground hover:bg-accent hover:text-foreground",

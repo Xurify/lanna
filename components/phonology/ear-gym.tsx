@@ -566,7 +566,7 @@ function ViewSwitch({ views, view, onChange }: { views: readonly View[]; view: V
 	return (
 		<>
 			<div
-				className={cn("q-segc shrink-0 pointer-coarse:[&>button]:h-10", crowded && "hidden sm:inline-flex")}
+				className={cn("q-segc shrink-0", crowded && "hidden sm:inline-flex")}
 				role="group"
 				aria-label="View"
 				data-testid="phonology-views"

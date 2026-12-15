@@ -167,7 +167,7 @@ describe("offline Watch and TikTok fixtures", () => {
 
 describe("verify-ui layout flags", () => {
 	it("detects wrapped, clipped and undersized dialog actions and a player covering content", () => {
-		const hitArea = { position: "static", top: "auto", right: "auto", bottom: "auto", left: "auto" };
+		const hitArea = { position: "static", width: "auto", height: "auto" };
 		const box = { left: 20, top: 300, right: 120, bottom: 344, width: 100, height: 44 };
 		const save = { ...box, left: 130, right: 230 };
 		const button = (textContent: string, bounds: typeof box) => ({ textContent, getBoundingClientRect: () => bounds });
@@ -212,7 +212,7 @@ describe("verify-ui layout flags", () => {
 				measurePageLayout("/start").map(({ kind }) => kind),
 				["dialog-target"],
 			);
-			Object.assign(hitArea, { position: "absolute", top: "-4px", right: "-4px", bottom: "-4px", left: "-4px" });
+			Object.assign(hitArea, { position: "absolute", width: "100px", height: "44px" });
 			assert.deepEqual(measurePageLayout("/start"), []);
 			Object.assign(hitArea, { position: "static" });
 			Object.assign(box, { bottom: 344, height: 44 });
@@ -223,6 +223,48 @@ describe("verify-ui layout flags", () => {
 			assert.deepEqual(
 				measurePageLayout("/start").map(({ kind }) => kind),
 				["dialog-wrap", "dialog-clip", "dialog-target", "segment-overflow", "segment-label", "player-overlap"],
+			);
+		} finally {
+			restore();
+		}
+	});
+
+	it("flags page buttons that grow on touch or lack a 44 px tap area", () => {
+		const hitArea = { position: "static", width: "auto", height: "auto" };
+		const box = { left: 20, top: 100, right: 120, bottom: 136, width: 100, height: 36 };
+		const control = {
+			textContent: "Review",
+			getAttribute: () => null,
+			closest: () => null,
+			matches: (selector: string) => selector === ".q-btn",
+			getBoundingClientRect: () => box,
+		};
+		const restore = patchGlobals({
+			window: {
+				innerWidth: 390,
+				innerHeight: 800,
+				matchMedia: () => ({ matches: true }),
+				getComputedStyle: () => hitArea,
+			},
+			document: {
+				documentElement: { scrollWidth: 390 },
+				createRange: () => ({ selectNodeContents() {}, getClientRects: () => [{ top: 110, width: 50 }] }),
+				querySelectorAll: (selector: string) =>
+					selector === ".q-btn, .q-hit, .q-segc button, .q-cov-remove" ? [control] : [],
+				querySelector: () => null,
+			},
+		});
+		try {
+			assert.deepEqual(
+				measurePageLayout("/start").map(({ kind }) => kind),
+				["touch-target"],
+			);
+			Object.assign(hitArea, { position: "absolute", width: "100px", height: "44px" });
+			assert.deepEqual(measurePageLayout("/start"), []);
+			Object.assign(box, { bottom: 144, height: 44 });
+			assert.deepEqual(
+				measurePageLayout("/start").map(({ kind }) => kind),
+				["touch-thick"],
 			);
 		} finally {
 			restore();
