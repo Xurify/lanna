@@ -528,12 +528,15 @@ function SessionsSidebar() {
 		return () => document.removeEventListener("keydown", onKeyDown);
 	}, [selectMode, bulkOpen, exitSelect]);
 
-	const openContext = (e: React.MouseEvent<HTMLButtonElement>, chat: ChatListItem) => {
-		e.preventDefault();
-		ctxAnchorRef.current = e.currentTarget;
+	const openContextFor = (anchor: HTMLButtonElement, chat: ChatListItem) => {
+		ctxAnchorRef.current = anchor;
 		setCtxChatId(chat.id);
 	};
 
+	const openContext = (event: React.MouseEvent<HTMLButtonElement>, chat: ChatListItem) => {
+		event.preventDefault();
+		openContextFor(event.currentTarget, chat);
+	};
 	useEffect(() => {
 		if (ctxChatId === null) return;
 		const onPointerDown = (e: PointerEvent) => {
@@ -979,7 +982,8 @@ function SessionsSidebar() {
 											selectMode={selectMode}
 											selected={selected.has(c.id)}
 											onOpen={(e) => onRowClick(e, c, i)}
-											onContextMenu={(e) => openContext(e, c)}
+											onContextMenu={(event) => openContext(event, c)}
+											onLongPress={(anchor) => openContextFor(anchor, c)}
 										/>
 									),
 								)

@@ -39,6 +39,13 @@
 		min-height: 2.75rem;
 		padding: 0.625rem 0.875rem;
 	}
+
+	/* iOS Safari zooms the viewport on focus whenever a form field computes below 16 px. */
+	@media (pointer: coarse) {
+		:where(input, textarea).q-field {
+			font-size: 16px;
+		}
+	}
 }
 
 .q-field {

@@ -8,6 +8,7 @@ import { QIcon } from "@/components/quiet/icon";
 import { CapLabel } from "@/components/ui/cap-label";
 import { SECONDARY, SMALL } from "@/components/ui/learn-buttons";
 import { PLAY_ROW, SentenceRow, SentenceRows } from "@/components/task-frame";
+import { markAudioInline } from "@/components/audio-unlock";
 import { speak } from "@/components/speech";
 
 export interface TargetWordChip {
@@ -106,6 +107,7 @@ function FlowTimeline({ flow, audioUrl }: { flow: FlowSummary; audioUrl?: string
 			return;
 		}
 		const audio = audioRef.current ?? new Audio(audioUrl);
+		markAudioInline(audio);
 		audioRef.current = audio;
 		audio.onended = () => setPlayingPause(false);
 		audio.onpause = () => setPlayingPause(false);

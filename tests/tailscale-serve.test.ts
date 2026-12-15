@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { fromThisComputer } from "../src/server/remote-access.ts";
 import {
 	canOpenTailscale,
+	parseServeEntries,
 	portAnswers,
 	serveFailureMessage,
 	serveMappedPort,
@@ -49,6 +50,35 @@ describe("the target Serve points at", () => {
 
 	it("is absent when Serve has no mapping", () => {
 		assert.equal(serveMappedPort("No serve config"), null);
+	});
+
+	it("matches Lanna's port when another service is also served on a custom port", () => {
+		const multi = [
+			"https://desktop-4l81e30.buffalo-mora.ts.net:42020 (tailnet only)",
+			"|-- / proxy http://127.0.0.1:3773",
+			"",
+			"https://desktop-4l81e30.buffalo-mora.ts.net (tailnet only)",
+			"|-- / proxy http://127.0.0.1:31551",
+			"",
+			"https://desktop-4l81e30.tail74951a.ts.net (tailnet only)",
+			"|-- / proxy http://127.0.0.1:3010",
+		].join("\n");
+		assert.equal(parseServeEntries(multi).length, 3);
+		assert.equal(servesPort(multi, 31551), true);
+		assert.equal(servesPort(multi, 3010), true);
+		assert.equal(serveUrl(multi, 31551), "https://desktop-4l81e30.buffalo-mora.ts.net");
+		assert.equal(serveUrl(multi, 3010), "https://desktop-4l81e30.tail74951a.ts.net");
+		assert.equal(serveMappedPort(multi, 31551), 31551);
+		assert.equal(serveMappedPort(multi), 31551);
+	});
+
+	it("ignores unrelated custom-port entries when the default HTTPS port is free", () => {
+		const otherOnly = [
+			"https://desktop-4l81e30.buffalo-mora.ts.net:42020 (tailnet only)",
+			"|-- / proxy http://127.0.0.1:3773",
+		].join("\n");
+		assert.equal(servesPort(otherOnly, 31551), false);
+		assert.equal(serveMappedPort(otherOnly, 31551), null);
 	});
 });
 

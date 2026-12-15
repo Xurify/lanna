@@ -1,5 +1,7 @@
 "use client";
 
+import { createAudioContext } from "@/components/audio-unlock";
+
 export type BeatAudioMode = "off" | "click" | "groove";
 
 export class BeatPulse {
@@ -30,8 +32,9 @@ export class BeatPulse {
 	}
 
 	private ensureContext(): AudioContext | null {
-		if (typeof window === "undefined" || typeof AudioContext === "undefined") return null;
-		const context = (this.audioContext ??= new AudioContext());
+		if (!this.audioContext) this.audioContext = createAudioContext();
+		const context = this.audioContext;
+		if (!context) return null;
 		if (context.state === "suspended") {
 			void context.resume().catch(() => undefined);
 		}

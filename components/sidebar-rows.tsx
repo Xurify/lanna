@@ -24,32 +24,77 @@ function sessionMeta(chat: ChatListItem): string {
 	return timeAgo(chat.updatedAt);
 }
 
+const SESSION_LONG_PRESS_MS = 450;
+const SESSION_LONG_PRESS_MOVE_PX = 8;
+
 export function SessionRow({
 	chat,
 	active,
 	onOpen,
 	kbdSelected = false,
 	onContextMenu,
+	onLongPress,
 	selectMode = false,
 	selected = false,
 }: {
 	chat: ChatListItem;
 	active: boolean;
-	onOpen: (e: React.MouseEvent<HTMLButtonElement>) => void;
+	onOpen: (event: React.MouseEvent<HTMLButtonElement>) => void;
 	selectMode?: boolean;
 	selected?: boolean;
 	kbdSelected?: boolean;
-	onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+	onContextMenu?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+	onLongPress?: (anchor: HTMLButtonElement) => void;
 }) {
+	const pressTimerRef = useRef<number | undefined>(undefined);
+	const pressOriginRef = useRef<{ x: number; y: number } | null>(null);
+	const swallowClickRef = useRef(false);
+
+	const clearLongPress = () => {
+		window.clearTimeout(pressTimerRef.current);
+		pressTimerRef.current = undefined;
+		pressOriginRef.current = null;
+	};
+
+	useEffect(() => () => clearLongPress(), []);
+
 	return (
 		<button
 			type="button"
-			onClick={onOpen}
+			onClick={(event) => {
+				if (swallowClickRef.current) {
+					swallowClickRef.current = false;
+					event.preventDefault();
+					return;
+				}
+				onOpen(event);
+			}}
 			onContextMenu={onContextMenu}
+			onPointerDown={(event) => {
+				if (event.pointerType !== "touch" || selectMode || !onLongPress) return;
+				const anchor = event.currentTarget;
+				pressOriginRef.current = { x: event.clientX, y: event.clientY };
+				window.clearTimeout(pressTimerRef.current);
+				pressTimerRef.current = window.setTimeout(() => {
+					pressTimerRef.current = undefined;
+					pressOriginRef.current = null;
+					swallowClickRef.current = true;
+					onLongPress(anchor);
+				}, SESSION_LONG_PRESS_MS);
+			}}
+			onPointerMove={(event) => {
+				const origin = pressOriginRef.current;
+				if (!origin) return;
+				if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > SESSION_LONG_PRESS_MOVE_PX) {
+					clearLongPress();
+				}
+			}}
+			onPointerUp={clearLongPress}
+			onPointerCancel={clearLongPress}
 			data-testid={kbdSelected ? "session-row-kbd" : "session-row"}
 			aria-pressed={selectMode ? selected : undefined}
 			className={cn(
-				"relative mb-0.5 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-accent",
+				"relative mb-0.5 flex w-full select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors [-webkit-touch-callout:none] hover:bg-accent",
 				active && !selectMode && "bg-accent",
 				selected && "bg-accent",
 				kbdSelected && !active && "bg-accent/60 ring-1 ring-border",

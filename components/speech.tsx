@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import { CapLabel } from "@/components/ui/cap-label";
 import { IconSwap } from "@/components/ui/icon-swap";
 import { sharedJson } from "@/lib/shared-fetch";
-import { soundOn, subscribeSound, volume } from "@/components/lesson/sound";
+import { markAudioInline, SILENT_WAV_DATA_URI } from "@/components/audio-unlock";
+import { soundOn, subscribeSound, unlockSound, volume } from "@/components/lesson/sound";
 import { registerSpeechStopper, stopSpeaking } from "@/components/speech-control";
 import { LANGUAGES, isLanguageId, voiceLanguage, type LanguageInfo } from "@/src/core";
 
@@ -132,11 +133,45 @@ export function SpeedToggle({ className }: { className?: string }) {
 }
 
 let playing: { audio: HTMLAudioElement; gain: number; url: string } | null = null;
+let unlockedAudio: HTMLAudioElement | null = null;
+let audioUnlocked = false;
 subscribeSound(() => {
 	if (playing) playing.audio.volume = Math.min(1, volume() * playing.gain);
 	if (!soundOn()) clearSpeechNotice();
 });
 
+// WebKit unlocks HTMLAudioElement per instance inside a user gesture (touchstart/click/keydown);
+// reusing that single element lets async TTS fetches and next-card autoplay play on iOS Safari.
+export function unlockSpeechAudio(): void {
+	unlockSound();
+	if (audioUnlocked || typeof Audio === "undefined") return;
+	if (!unlockedAudio) unlockedAudio = new Audio();
+	const element = unlockedAudio;
+	markAudioInline(element);
+	if (playing?.audio === element) {
+		audioUnlocked = true;
+		return;
+	}
+	element.src = SILENT_WAV_DATA_URI;
+	const attempt = element.play();
+	if (attempt && typeof attempt.then === "function") {
+		void attempt
+			.then(() => {
+				audioUnlocked = true;
+				if (element.src === SILENT_WAV_DATA_URI) element.pause();
+			})
+			.catch(() => {});
+	} else {
+		audioUnlocked = true;
+	}
+}
+
+export function resetSpeechAudioForTests(): void {
+	stopSpeaking();
+	clearSpeechCache();
+	unlockedAudio = null;
+	audioUnlocked = false;
+}
 let stopCurrent: (() => void) | null = null;
 let generation = 0;
 
@@ -561,8 +596,20 @@ function playClipEntry(entry: CachedClip, text: string, rate: number): Promise<v
 	clearSpeechNotice();
 	if (entry.tier) setTtsTier(entry.tier);
 	const preloaded = takeWarmPreload(entry.url);
-	const objectUrl = preloaded ? preloaded.objectUrl : URL.createObjectURL(entry.blob);
-	const audio = preloaded ? preloaded.audio : new Audio(objectUrl);
+	let objectUrl: string;
+	let audio: HTMLAudioElement;
+	if (unlockedAudio) {
+		if (preloaded) releaseAudioElement(preloaded.audio, preloaded.objectUrl);
+		objectUrl = URL.createObjectURL(entry.blob);
+		audio = unlockedAudio;
+		audio.onended = null;
+		audio.onerror = null;
+		audio.src = objectUrl;
+	} else {
+		objectUrl = preloaded ? preloaded.objectUrl : URL.createObjectURL(entry.blob);
+		audio = preloaded ? preloaded.audio : new Audio(objectUrl);
+	}
+	markAudioInline(audio);
 	audio.preload = "auto";
 	audio.volume = Math.min(1, volume() * entry.gain);
 	audio.playbackRate = rate;
@@ -602,6 +649,9 @@ function playClipEntry(entry: CachedClip, text: string, rate: number): Promise<v
 export function speak(text: string, lang?: LanguageInfo, options: SpeakOptions = {}): Promise<void> {
 	stopSpeaking();
 	if (!soundOn()) return Promise.resolve();
+	if (typeof document !== "undefined" && !audioUnlocked && !unlockedAudio) {
+		unlockSpeechAudio();
+	}
 	const mine = generation;
 	const rate = options.slow ? slowRate(currentSpeed()) : currentSpeed();
 	const immediateLanguage = lang ?? resolveLanguageSync();

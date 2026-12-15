@@ -1,6 +1,7 @@
 "use client";
 
 import type { AlarmToneId } from "@/src/core";
+import { markAudioInline } from "@/components/audio-unlock";
 import { CUSTOM_SOUND_URL } from "@/components/notifications/reminder-sound";
 
 const RAMP_DURATION_MS = 30_000;
@@ -112,6 +113,7 @@ export async function previewAlarmTone(tone: AlarmToneId): Promise<void> {
 	await unlockAlarmAudio();
 	if (tone === "custom") {
 		const audio = new Audio(CUSTOM_SOUND_URL);
+		markAudioInline(audio);
 		audio.volume = 0.7;
 		await audio.play();
 		setTimeout(() => {
@@ -158,6 +160,7 @@ export async function startAlarmSound(
 	if (tone === "custom") {
 		try {
 			const audio = new Audio(CUSTOM_SOUND_URL);
+			markAudioInline(audio);
 			audio.loop = true;
 			audio.volume = rampFactor(activeRamp);
 			customAudioElement = audio;

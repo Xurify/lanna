@@ -1,5 +1,6 @@
 "use client";
 
+import { createAudioContext, markAudioInline } from "@/components/audio-unlock";
 import type { LiveStart } from "@/src/core";
 import { emptyRealtimeTokens, type RealtimeTokens } from "@/src/core";
 import { soundOn, subscribeSound, volume } from "@/components/lesson/sound";
@@ -27,8 +28,20 @@ export interface Transport {
 	usage(): RealtimeTokens | null;
 }
 
-export function openTransport(start: LiveStart, mic: MediaStream, cb: TransportCallbacks): Transport {
-	return start.provider === "openai" ? new OpenAITransport(start, mic, cb) : new PhonicTransport(start, cb);
+export interface PreparedPlayback {
+	audio?: HTMLAudioElement;
+	outputContext?: AudioContext;
+}
+
+export function openTransport(
+	start: LiveStart,
+	mic: MediaStream,
+	cb: TransportCallbacks,
+	prepared: PreparedPlayback = {},
+): Transport {
+	return start.provider === "openai"
+		? new OpenAITransport(start, mic, cb, prepared.audio)
+		: new PhonicTransport(start, cb, prepared.outputContext);
 }
 
 function toInt16(raw: string): Int16Array {
@@ -58,7 +71,7 @@ interface PhonicFrame {
 	id?: string;
 }
 
-const PHONIC_OUTPUT_RATE = 24_000;
+export const PHONIC_OUTPUT_RATE = 24_000;
 
 class PhonicTransport implements Transport {
 	readonly sendsPcm = true;
@@ -77,6 +90,7 @@ class PhonicTransport implements Transport {
 	constructor(
 		private call: Extract<LiveStart, { provider: "phonic" }>,
 		private cb: TransportCallbacks,
+		private preparedOutputContext?: AudioContext,
 	) {}
 
 	async start(): Promise<void> {
@@ -180,8 +194,11 @@ class PhonicTransport implements Transport {
 	}
 
 	private async openOutput(): Promise<void> {
-		const context = new AudioContext({ sampleRate: PHONIC_OUTPUT_RATE });
+		const context = this.preparedOutputContext ?? createAudioContext(PHONIC_OUTPUT_RATE);
+		this.preparedOutputContext = undefined;
+		if (!context) throw new Error("Audio playback is not supported in this browser.");
 		this.out = context;
+		if (context.state === "suspended") void context.resume().catch(() => {});
 		const gain = context.createGain();
 		const syncGain = () => {
 			gain.gain.value = soundOn() ? volume() : 0;
@@ -204,7 +221,7 @@ class PhonicTransport implements Transport {
 
 	private play(raw: string | undefined): void {
 		if (!raw || !this.out) return;
-		if (this.out.state === "suspended") void this.out.resume();
+		if (this.out.state === "suspended") void this.out.resume().catch(() => {});
 		const samples = toInt16(raw);
 		if (!samples.length) return;
 		if (this.player) this.enqueue(samples);
@@ -269,13 +286,15 @@ class OpenAITransport implements Transport {
 		private call: Extract<LiveStart, { provider: "openai" }>,
 		private mic: MediaStream,
 		private cb: TransportCallbacks,
+		private preparedAudio?: HTMLAudioElement,
 	) {}
 
 	async start(): Promise<void> {
 		stopSpeaking();
 		const pc = new RTCPeerConnection();
 		this.pc = pc;
-		const audio = new Audio();
+		const audio = this.preparedAudio ?? new Audio();
+		markAudioInline(audio);
 		audio.autoplay = true;
 		this.audio = audio;
 		const syncSound = () => {

@@ -22,6 +22,7 @@ import { OutboxFlush } from "@/components/lesson/outbox-flush";
 import { LanguageGoneNotice } from "@/components/language-gone-notice";
 import { InstantNavigation } from "@/components/instant-navigation";
 import { ReminderScheduler } from "@/components/notifications/reminder-scheduler";
+import { AudioUnlock } from "@/components/audio-unlock-mount";
 import { AlarmRuntime } from "@/components/alarm/alarm-runtime";
 
 // next/font accepts only literal option values, so an option cannot switch between dev and production.
@@ -138,6 +139,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					<ReminderScheduler />
 				</ServerEventsProvider>
 				<ThemeSync />
+				<AudioUnlock />
 				<InstantNavigation />
 				<KeyboardFocusMode />
 				<OriginStamp />
