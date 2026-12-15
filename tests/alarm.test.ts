@@ -263,6 +263,25 @@ describe("wake-up alarm server drill and grading", () => {
 			assert.equal(rightOutcome.accepted, true);
 			assert.equal(rightOutcome.verdict, "exact");
 
+			const { enqueueWords } = await import("../src/server/review.ts");
+			const enqueued = enqueueWords(payload.items.slice(2).map((item) => item.slug));
+			assert.ok(enqueued.length > 0, "expected a word to enter review");
+			const reviewItem = alarmDrillFor({ count: 8, tz: 0 }).items.find(
+				(item) => item.source === "review" && enqueued.includes(item.slug),
+			);
+			assert.ok(reviewItem, "expected a review item in the drill");
+			const helpedOutcome = answerAlarmDrillItem({
+				source: "review",
+				cardId: reviewItem.cardId,
+				given: reviewItem.answer,
+				spans: reviewItem.spans,
+				ms: 1500,
+				tz: 0,
+				hints: 2,
+			});
+			assert.equal(helpedOutcome.verdict, "exact");
+			assert.equal(helpedOutcome.rating, 2, "a base-form hint caps the review rating at Hard");
+
 			const blitzItem = payload.items.find((item) => item.source === "blitz");
 			if (blitzItem) {
 				const completion = completeAlarmDrill({
