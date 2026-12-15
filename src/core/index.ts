@@ -101,6 +101,8 @@ export * from "./translation-engine.ts";
 export * from "./saved-phrases.ts";
 export * from "./cheatsheets.ts";
 export * from "./sheet-listen.ts";
+export * from "./phrase-loop.ts";
+export * from "./cheatsheet-draft.ts";
 export * from "./word-search.ts";
 export * from "./pronounce.ts";
 export * from "./phonology.ts";

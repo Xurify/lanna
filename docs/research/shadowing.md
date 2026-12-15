@@ -42,6 +42,14 @@ Kjellin's method rests on his teaching and on the mirror-neuron literature he ci
 - **No drilled pairs.** The twins appear together only in the listening check. Mix-ups (E24) drill look-alike pairs on purpose, and the reason for that is in [mixups.md](mixups.md): contrast known confusions, do not introduce look-alikes together on day one. Kjellin and Krashen warn against the opposite, and the two positions are not reconciled here.
 - **Only the vowel-length pairs so far.** The plan also asked for the soft consonant pair (de, te, ne). The lexicon has no verified twins for it (`ň`, `ď`, `ť` do not appear as entries), so the app does not invent one. It is left for when a verified pair exists.
 
+## Cheatsheet repeat player (2026-12-15)
+
+The owner asked for what a "100 phrases with slow pronunciation" video gives: phrases playing in the background, to shadow or just listen. Kjellin's self-study loop fits that case, because no attempt is scored. **Play on repeat** on a cheatsheet goes through the phrases in sheet order, or only the search matches. It plays each phrase slowly, waits 700 ms (Kjellin's gap), plays it at normal speed, then leaves a silence to say it back in: 1.1 times the spoken length plus 400 ms, kept between 1.5 and 8 s. After the last phrase it starts again at the first. "Normal only" drops the slow pass. The lock screen controls work through the Media Session API.
+
+It is meaning-focused input (P2) with optional output. Nothing is graded, so it earns no XP and no practice time (P9). It is extra listening, not a replacement for the scored Say-it and Listen tasks. Open question: does an hour of background loop help recall later? The app does not log loop time, so it cannot tell yet.
+
+Generated cheatsheets come from the Cheap model (P7). The learner sees the draft before saving it, with a line saying it has not been checked against the dictionary (P8).
+
 ## Open questions
 
 - Does the 700 ms gap improve vowel-length accuracy for an adult in this app? That needs the scores logged over weeks, which the current build does not save. The result is on screen only.

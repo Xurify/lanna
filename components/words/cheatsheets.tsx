@@ -7,10 +7,12 @@ import {
 	FileTextIcon,
 	FolderGit2Icon,
 	HeadphonesIcon,
+	ListMusicIcon,
 	PencilIcon,
 	PlusIcon,
 	RepeatIcon,
 	SearchIcon,
+	SparklesIcon,
 	Trash2Icon,
 	UploadIcon,
 	Volume2Icon,
@@ -19,6 +21,8 @@ import {
 import { EmptyState } from "@/components/quiet/empty-state";
 import { speak, useActiveLanguage } from "@/components/speech";
 import { SheetProgressBar } from "@/components/words/sheet-progress";
+import { PhraseLoopPlayer } from "@/components/words/phrase-loop-player";
+import { GenerateSheetDialog } from "@/components/words/generate-sheet-dialog";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { cn } from "@/lib/utils";
 import {
@@ -27,6 +31,7 @@ import {
 	cheatsheetRowCount,
 	countOverlap,
 	formatSheetText,
+	loopItems,
 	parseSheetText,
 	searchSections,
 	type Cheatsheet,
@@ -111,6 +116,7 @@ export function CheatsheetsTab({
 	const [sheets, setSheets] = useState<CheatsheetSummary[] | null>(null);
 	const [openId, setOpenId] = useState<string | null>(initialSheet ?? null);
 	const [creating, setCreating] = useState(false);
+	const [generating, setGenerating] = useState(false);
 	const [query, setQuery] = useState("");
 	const [found, setFound] = useState<CheatsheetSummary[] | null>(null);
 
@@ -172,8 +178,9 @@ export function CheatsheetsTab({
 
 	return (
 		<div className="space-y-4" data-testid="cheatsheets">
-			<div className="flex items-center gap-3">
+			<div className="flex flex-wrap items-center gap-3">
 				<SearchField
+					className="basis-full sm:basis-0"
 					value={query}
 					onChange={(v) => {
 						setQuery(v);
@@ -184,7 +191,16 @@ export function CheatsheetsTab({
 				/>
 				<button
 					type="button"
-					className="q-btn primary shrink-0"
+					className="q-btn sec shrink-0 max-sm:flex-1"
+					onClick={() => setGenerating(true)}
+					data-testid="cheatsheet-generate"
+				>
+					<SparklesIcon className="size-4" />
+					Generate
+				</button>
+				<button
+					type="button"
+					className="q-btn primary shrink-0 max-sm:flex-1"
 					onClick={() => setCreating(true)}
 					data-testid="cheatsheet-new"
 				>
@@ -225,7 +241,10 @@ export function CheatsheetsTab({
 				)}
 				{!searching && sheets && sheets.length === 0 && (
 					<EmptyState testid="cheatsheets-empty" title="No cheatsheets yet">
-						<p>A cheatsheet is a list of phrases you keep at hand. Press New cheatsheet to make one.</p>
+						<p>
+							A cheatsheet is a list of phrases you keep at hand. Press New cheatsheet to paste one, or Generate to have
+							one written for a topic.
+						</p>
 					</EmptyState>
 				)}
 			</div>
@@ -236,6 +255,16 @@ export function CheatsheetsTab({
 					onClose={() => setCreating(false)}
 					onSaved={(sheet) => {
 						setCreating(false);
+						void load();
+						open(sheet.id);
+					}}
+				/>
+			)}
+			{generating && (
+				<GenerateSheetDialog
+					onClose={() => setGenerating(false)}
+					onSaved={(sheet) => {
+						setGenerating(false);
 						void load();
 						open(sheet.id);
 					}}
@@ -943,6 +972,8 @@ function CheatsheetView({
 	const [dialog, setDialog] = useState<DialogMode | null>(null);
 	const [jump, setJump] = useState("");
 	const [find, setFind] = useState("");
+	const [looping, setLooping] = useState(false);
+	const [loopCurrent, setLoopCurrent] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
 		const res = await fetch(`/api/cheatsheets/${encodeURIComponent(id)}`).catch(() => null);
@@ -991,6 +1022,7 @@ function CheatsheetView({
 	};
 
 	const sections = useMemo(() => searchSections(sheet?.sections ?? [], find, lang?.tag), [sheet, find, lang?.tag]);
+	const loop = useMemo(() => loopItems(sections), [sections]);
 
 	if (missing) {
 		return (
@@ -1011,6 +1043,7 @@ function CheatsheetView({
 	const waiting = review ? review.inDictionary - review.inReview : 0;
 	const canReview = waiting > 0;
 	const canListen = !!heard && heard.lines > 0;
+	const canLoop = loop.length > 0;
 	const languageName = lang?.english ?? "phrases";
 
 	return (
@@ -1118,7 +1151,7 @@ function CheatsheetView({
 						</span>
 					</header>
 
-					{(canListen || canReview || reviewNote) && (
+					{(canListen || canLoop || canReview || reviewNote) && (
 						<section className="mt-6" aria-label="Practice this cheatsheet" data-testid="cheatsheet-listen">
 							<div className="flex flex-wrap items-center gap-2 pointer-coarse:[&>.q-btn]:min-h-11">
 								{canListen && (
@@ -1126,6 +1159,19 @@ function CheatsheetView({
 										<HeadphonesIcon className="size-4" />
 										Listen and type
 									</Link>
+								)}
+								{canLoop && (
+									<button
+										type="button"
+										className={cn("q-btn", canListen ? "sec" : "primary")}
+										onClick={() => setLooping(true)}
+										disabled={looping}
+										title={find.trim() ? "Plays the phrases that match your search" : undefined}
+										data-testid="phrase-loop-start"
+									>
+										<ListMusicIcon className="size-4" />
+										{find.trim() ? `Play ${plural(loop.length, "match", "matches")} on repeat` : "Play on repeat"}
+									</button>
 								)}
 								{canReview && (
 									<button
@@ -1225,7 +1271,7 @@ function CheatsheetView({
 										data-testid="cheatsheet-listen-section"
 									>
 										<HeadphonesIcon className="size-3.5" strokeWidth={1.8} />
-										Listen
+										<span className="cap-center">Listen</span>
 									</Link>
 								</h2>
 								<ul className="q-card border border-border/70 divide-y divide-border/70 overflow-hidden">
@@ -1237,6 +1283,7 @@ function CheatsheetView({
 												row={row}
 												tag={lang?.tag}
 												hidden={cover && !shown.has(key)}
+												current={loopCurrent === key}
 												onReveal={() => setShown((prev) => new Set(prev).add(key))}
 											/>
 										);
@@ -1245,6 +1292,16 @@ function CheatsheetView({
 							</section>
 						))}
 					</div>
+					{looping && (
+						<PhraseLoopPlayer
+							items={loop}
+							sheetTitle={sheet.title}
+							tag={lang?.tag}
+							code={lang?.code}
+							onCurrent={setLoopCurrent}
+							onClose={() => setLooping(false)}
+						/>
+					)}
 				</>
 			)}
 
@@ -1269,15 +1326,23 @@ function CheatRowItem({
 	row,
 	tag,
 	hidden,
+	current,
 	onReveal,
 }: {
 	row: CheatRow;
 	tag?: string;
 	hidden: boolean;
+	current: boolean;
 	onReveal: () => void;
 }) {
 	return (
-		<li className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] sm:items-baseline">
+		<li
+			aria-current={current || undefined}
+			className={cn(
+				"grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 px-4 py-3 transition-colors sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] sm:items-baseline",
+				current && "bg-teal-wash",
+			)}
+		>
 			<span className="row-span-2 pt-0.5 sm:row-span-1">
 				{hidden ? (
 					<span className="block size-8 pointer-coarse:size-11" aria-hidden="true" />
