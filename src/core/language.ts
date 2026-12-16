@@ -238,8 +238,22 @@ export function languageByCode(code: string): LanguageInfo | undefined {
 }
 
 // Unicode NFD splits a letter with a mark into its base letter and the combining mark.
+export const TUTOR_VOICE: LanguageInfo = {
+	id: "english",
+	tag: "en-US",
+	code: "en",
+	endonym: "English",
+	english: "English",
+	specialLetters: [],
+	edgeVoices: ["en-US-AvaNeural", "en-US-AndrewNeural"],
+};
+
 export function voiceLanguage(code: string): LanguageInfo | undefined {
-	return languageByCode(code) ?? LANGUAGE_CATALOG.find((l) => l.code === code);
+	return (
+		languageByCode(code) ??
+		LANGUAGE_CATALOG.find((l) => l.code === code) ??
+		(code === TUTOR_VOICE.code ? TUTOR_VOICE : undefined)
+	);
 }
 
 export function foldDiacritics(text: string): string {

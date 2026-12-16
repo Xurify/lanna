@@ -131,7 +131,9 @@ type Dictation = {
 	phase: DictationPhase;
 	error: string | null;
 	levelRef: { current: number };
+	heardRef: { current: number };
 	active: boolean;
+	start: () => Promise<void>;
 	toggle: () => void;
 	stop: () => void;
 	finish: () => Promise<void>;
@@ -148,6 +150,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 	const [phase, setPhase] = useState<DictationPhase>("idle");
 	const [error, setError] = useState<string | null>(null);
 	const levelRef = useRef(0);
+	const heardRef = useRef(0);
 	const activeLang = useActiveLanguage();
 	const langCodeRef = useRef(activeLang?.code ?? "sk");
 	langCodeRef.current = activeLang?.code ?? "sk";
@@ -242,7 +245,10 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 				}
 				if (msg.type === "Results") {
 					const text: string | undefined = msg.channel?.alternatives?.[0]?.transcript;
-					if (msg.is_final && text) bufferRef.current.push(text);
+					if (msg.is_final && text) {
+						bufferRef.current.push(text);
+						heardRef.current = Date.now();
+					}
 				}
 			});
 			ws.addEventListener("close", (ev) => {
@@ -279,6 +285,7 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 		reconnectsRef.current = 0;
 		bufferRef.current = [];
 		pendingRef.current = [];
+		heardRef.current = 0;
 		const gen = ++genRef.current;
 
 		// WebKit requires AudioContext creation and resume inside the synchronous tap gesture,
@@ -438,7 +445,9 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 		phase,
 		error,
 		levelRef,
+		heardRef,
 		active: phase !== "idle",
+		start,
 		toggle,
 		stop,
 		finish,
