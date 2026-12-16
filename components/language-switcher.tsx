@@ -515,12 +515,12 @@ export function LanguageSwitcher({
 								return (
 									<div key={item.id} className="flex items-center gap-1">
 										<div className="min-w-0 flex-1">{navItem}</div>
-										<Hint label={voiceOn ? "Turn off Ask by voice" : "Ask by voice"} side="right">
+										<Hint label={voiceOn ? "Turn off Lanna Voice" : "Lanna Voice"} side="right">
 											<button
 												type="button"
 												data-testid="sidebar-voice-toggle"
 												aria-pressed={voiceOn}
-												aria-label={voiceOn ? "Turn off Ask by voice" : "Ask by voice"}
+												aria-label={voiceOn ? "Turn off Lanna Voice" : "Lanna Voice"}
 												onClick={(event) => {
 													blurAfterPointerClick(event);
 													const next = !voiceOn;

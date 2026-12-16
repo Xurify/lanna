@@ -167,7 +167,7 @@ export function SpeechEngineSettingsRows() {
 		<>
 			<SettingsRow
 				label="Speech recognition"
-				hint={`Which service listens when you dictate, use Speak, or Ask by voice. Deepgram Nova-3 streams words live; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
+				hint={`Which service listens when you dictate, use Speak, or use Lanna Voice. Deepgram Nova-3 streams words live; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
 				testid="row-voice-stt-engine"
 			>
 				<ProviderChoiceGroup
@@ -182,7 +182,7 @@ export function SpeechEngineSettingsRows() {
 				label="Spoken voice"
 				hint={
 					catalog?.elevenLabsReady
-						? "Auto uses ElevenLabs when keyed, or Edge Neural voices for free across lessons, reading, and Ask by voice. Pick Edge to save ElevenLabs characters."
+						? "Auto uses ElevenLabs when keyed, or Edge Neural voices for free across lessons, reading, and Lanna Voice. Pick Edge to save ElevenLabs characters."
 						: "Uses free Edge Neural voices across the app until you add an ElevenLabs key in API keys."
 				}
 				testid="row-voice-tts-engine"
@@ -239,13 +239,13 @@ export function AskVoiceSettingsRows() {
 				/>
 			</SettingsRow>
 			<SettingsRow
-				label="Share current page with Ask"
-				hint="When you speak from the Ask by voice bar on Grammar, Words, or Mistakes, share the page and heading you are looking at."
+				label="Share current page"
+				hint="When you speak from the Lanna Voice bar on Grammar, Words, or Mistakes, share the page and heading you are looking at."
 				testid="row-voice-share-screen"
 			>
 				<Toggle
 					checked={shareScreen}
-					label="Share current page with Ask"
+					label="Share current page"
 					testid="toggle-voice-share-screen"
 					onChange={setVoiceShareScreen}
 				/>

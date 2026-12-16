@@ -139,7 +139,7 @@ export function VoiceDock({
 			ref={dockRef}
 			className="@container relative z-40 shrink-0 border-t border-line-2 bg-card pb-[env(safe-area-inset-bottom)]"
 			role="region"
-			aria-label="Ask by voice"
+			aria-label="Lanna Voice"
 			data-testid="voice-dock"
 			data-state={state}
 		>
@@ -195,7 +195,7 @@ export function VoiceDock({
 							data-testid="voice-dock-title"
 							className="truncate font-ui text-[15px] leading-snug font-semibold text-foreground"
 						>
-							Ask by voice
+							Lanna Voice
 						</p>
 					)}
 
@@ -263,7 +263,7 @@ export function VoiceDock({
 								type="button"
 								data-testid="voice-dock-screen"
 								aria-pressed={shareScreen}
-								aria-label={`Share ${pageLabel} with Ask`}
+								aria-label={`Share ${pageLabel} with Lanna Voice`}
 								onClick={(event) => {
 									blurAfterPointerClick(event);
 									onToggleShareScreen();
@@ -364,11 +364,11 @@ export function VoiceDock({
 						</Hint>
 					)}
 
-					<Hint label="Turn off Ask by voice" side="top">
+					<Hint label="Turn off Lanna Voice" side="top">
 						<button
 							type="button"
 							data-testid="voice-dock-close"
-							aria-label="Turn off Ask by voice"
+							aria-label="Turn off Lanna Voice"
 							onClick={(event) => {
 								blurAfterPointerClick(event);
 								onClose();
@@ -503,11 +503,11 @@ function PrimaryControl({
 	}
 
 	return (
-		<Hint label={needsMicSetup ? "Add a speech-to-text key to talk" : "Ask by voice"} side="top">
+		<Hint label={needsMicSetup ? "Add a speech-to-text key to talk" : "Talk to Lanna"} side="top">
 			<button
 				type="button"
 				data-testid="voice-dock-talk"
-				aria-label={needsMicSetup ? "Set up microphone" : "Ask by voice"}
+				aria-label={needsMicSetup ? "Set up microphone" : "Talk to Lanna"}
 				onClick={(event) => {
 					blurAfterPointerClick(event);
 					onTalk();
@@ -562,21 +562,21 @@ function StatusText({
 	if (state === "speaking") {
 		return (
 			<span data-testid="voice-dock-status" className="truncate text-teal-2">
-				Ask by voice · Speaking
+				Lanna Voice · Speaking
 			</span>
 		);
 	}
 	if (state === "listening") {
 		return (
 			<span data-testid="voice-dock-status" className="truncate text-destructive">
-				Ask by voice · Listening
+				Lanna Voice · Listening
 			</span>
 		);
 	}
 	if (state === "thinking") {
 		return (
 			<span data-testid="voice-dock-status" className="truncate text-teal-2">
-				Ask by voice · Answering
+				Lanna Voice · Answering
 			</span>
 		);
 	}

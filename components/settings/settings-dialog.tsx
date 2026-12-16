@@ -82,7 +82,7 @@ export type SectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 const SECTION_KEYWORDS: Record<SectionId, string> = {
 	learner: "languages goals level explain parallels purpose minutes days",
 	sound:
-		"volume speed voice voices playback lesson sounds audio elevenlabs deepgram groq nova scribe dictation speech ask by voice",
+		"volume speed voice voices playback lesson sounds audio elevenlabs deepgram groq nova scribe dictation speech lanna voice",
 	notifications: "reminders alerts notify alarm wake bedside",
 	appearance: "theme day night dark light font colors text",
 	keyboard: "shortcuts keys rebind hotkeys",
@@ -440,7 +440,7 @@ function SettingsDialogBody({
 								{active === "sound" && (
 									<SettingsSection
 										title="Sound"
-										hint="Volume, speech speed, providers, Ask by voice and lesson sounds. Saved on this device."
+										hint="Volume, speech speed, providers, Lanna Voice and lesson sounds. Saved on this device."
 										testid="section-sound"
 									>
 										<SettingsGroup label="Voice" testid="group-voice">
@@ -449,7 +449,7 @@ function SettingsDialogBody({
 											<SpeechEngineSettingsRows />
 											<SystemVoicesRow />
 										</SettingsGroup>
-										<SettingsGroup label="Ask by voice" testid="group-ask-voice">
+										<SettingsGroup label="Lanna Voice" testid="group-lanna-voice">
 											<AskVoiceSettingsRows />
 										</SettingsGroup>
 										<SettingsGroup label="Lessons" testid="group-sound">

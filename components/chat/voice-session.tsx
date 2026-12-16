@@ -130,7 +130,7 @@ function readBoundChat(): BoundVoiceChat | null {
 		if (typeof parsed.id !== "string" || !parsed.id) return null;
 		return {
 			id: parsed.id,
-			title: typeof parsed.title === "string" && parsed.title ? parsed.title : "Ask by voice",
+			title: typeof parsed.title === "string" && parsed.title ? parsed.title : "Lanna Voice",
 			kind: parsed.kind === "practice" ? "practice" : "chat",
 			...(parsed.ephemeral ? { ephemeral: true } : {}),
 		};
@@ -245,7 +245,7 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
-					title: firstPrompt.slice(0, 60) || "Ask by voice",
+					title: firstPrompt.slice(0, 60) || "Lanna Voice",
 					kind: "chat",
 					ephemeral: true,
 				}),
@@ -258,7 +258,7 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 			const created = (await response.json()) as { id: string; title?: string; ephemeral?: boolean };
 			const chat: BoundVoiceChat = {
 				id: created.id,
-				title: created.title || "Ask by voice",
+				title: created.title || "Lanna Voice",
 				kind: "chat",
 				ephemeral: created.ephemeral ?? true,
 			};
