@@ -76,6 +76,8 @@ export function useVoiceMode({ messages, busy, dictation, canAnswer, sendAnswer 
 	const answeringRef = useRef(false);
 	const latest = useLatest({ on, dictation, canAnswer, sendAnswer, reply });
 
+	useEffect(() => () => stopVoiceReply(), []);
+
 	useEffect(() => {
 		const started = busy && !wasBusyRef.current;
 		wasBusyRef.current = busy;
