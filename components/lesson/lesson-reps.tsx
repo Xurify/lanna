@@ -129,8 +129,14 @@ export function RepView({
 	const task = (
 		<PracticeCard
 			icon={repIcon(item)}
-			title={item.again ? `${eyebrow} · Once more` : eyebrow}
-			sub={miss !== null && item.kind === "choose" ? kindLabel({ ...item, kind: "type" }) : kindLabel(item)}
+			title={item.againLike ? `Again: ${item.againLike}` : item.again ? `${eyebrow} · Once more` : eyebrow}
+			sub={
+				item.againLike
+					? "New word, same ending"
+					: miss !== null && item.kind === "choose"
+						? kindLabel({ ...item, kind: "type" })
+						: kindLabel(item)
+			}
 			right={place}
 		>
 			{item.task ? (
