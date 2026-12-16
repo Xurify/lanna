@@ -51,6 +51,7 @@ export * from "./lesson-words.ts";
 export * from "./verb-pattern.ts";
 export * from "./reference-pages.ts";
 export * from "./grammar.ts";
+export * from "./grammar-reference.ts";
 export * from "./course-grammar.ts";
 export * from "./form-cells.ts";
 export * from "./form-slip.ts";
