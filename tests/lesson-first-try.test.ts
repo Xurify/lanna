@@ -128,3 +128,26 @@ test("a mixed lesson counts the rep toward the case it drilled, not the lesson's
 	assert.equal(p.units["loc"]?.first?.reps, 1, "the locative tally");
 	assert.equal(p.units["loc"]?.byGender?.fem?.right, 1, "the L × feminine cell");
 });
+
+test("the log keeps the form a grammar rep drilled, so misses can be counted by case and number", async () => {
+	const { buildLesson, formSlot } = await import("../src/core/lesson.ts");
+	const lexicon = JSON.parse(fs.readFileSync("curriculum/slovak/lexicon.json", "utf-8"));
+	const forms = buildLesson(lexicon.words, "gen", { seed: 3 })
+		.items.filter((i) => / \((feminine|neuter|masculine-\w+)\)$/.test(i.form ?? ""))
+		.map((i) => formSlot(i.form));
+	assert.ok(forms.length > 0);
+	for (const form of forms) assert.match(form!, /^genitive (singular|plural)$/);
+	assert.equal(formSlot("she (past) form of robiť"), "she (past) form");
+	assert.equal(formSlot(undefined), undefined);
+
+	recordLesson({
+		unit: "gen",
+		mode: "lesson",
+		reps: [stanica({ given: "stanica", verdict: "wrong" }, { form: "genitive singular" })],
+		tz: 0,
+		clientId: "first-0009-form",
+	});
+	assert.equal(readLessonLog().at(-1)!.reps[0]!.form, "genitive singular");
+	recordLesson({ unit: "gen", mode: "lesson", reps: [stanica()], tz: 0, clientId: "first-0010-noform" });
+	assert.equal(readLessonLog().at(-1)!.reps[0]!.form, undefined, "an old client logs no form");
+});

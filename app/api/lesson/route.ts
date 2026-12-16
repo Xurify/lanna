@@ -48,6 +48,7 @@ function repDetail(v: unknown): RepResult["detail"] {
 			: undefined,
 		mixed: d.mixed === true,
 		again: d.again === true,
+		form: str(d.form, 80),
 		latencyMs: num(d.latencyMs),
 	};
 }

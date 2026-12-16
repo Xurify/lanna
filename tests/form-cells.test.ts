@@ -100,6 +100,25 @@ test("missReason names what was typed and what differs from the needed form", ()
 	assert.equal(plain.mismatch, undefined);
 });
 
+test("numberByEnding: the genitive and accusative tell the number once the gender is known", () => {
+	assert.equal(numberByEnding("ženy", "genitive", "sk-SK", "feminine"), "singular");
+	assert.equal(numberByEnding("žien", "genitive", "sk-SK", "feminine"), "plural");
+	assert.equal(numberByEnding("kostí", "genitive", "sk-SK", "feminine"), "plural");
+	assert.equal(numberByEnding("mesta", "genitive", "sk-SK", "neuter"), "singular");
+	assert.equal(numberByEnding("miest", "genitive", "sk-SK", "neuter"), "plural");
+	assert.equal(numberByEnding("parku", "genitive", "sk-SK", "masculine-inanimate"), "singular");
+	assert.equal(numberByEnding("parkov", "genitive", "sk-SK", "masculine-inanimate"), "plural");
+	assert.equal(numberByEnding("ženu", "accusative", "sk-SK", "feminine"), "singular");
+	assert.equal(numberByEnding("ženy", "accusative", "sk-SK", "feminine"), "plural");
+	assert.equal(numberByEnding("byt", "accusative", "sk-SK", "masculine-inanimate"), "singular");
+	assert.equal(numberByEnding("byty", "accusative", "sk-SK", "masculine-inanimate"), "plural");
+	assert.equal(numberByEnding("chlapa", "accusative", "sk-SK", "masculine-animate"), "singular");
+	assert.equal(numberByEnding("chlapov", "accusative", "sk-SK", "masculine-animate"), "plural");
+	assert.equal(numberByEnding("mestá", "accusative", "sk-SK", "neuter"), "plural");
+	assert.equal(numberByEnding("čísla", "accusative", "sk-SK", "neuter"), undefined, "-a is singular in dievča");
+	assert.equal(numberByEnding("ženy", "genitive"), undefined, "no gender, no guess");
+});
+
 test("numberByEnding: the dative, locative and instrumental tell the number by their ending", () => {
 	assert.equal(numberByEnding("bytmi", "instrumental"), "plural");
 	assert.equal(numberByEnding("bytom", "instrumental"), "singular");

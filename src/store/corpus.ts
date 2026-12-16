@@ -272,6 +272,7 @@ export interface LessonLogRep {
 	words?: number;
 	stretch?: string[];
 	gender?: string;
+	form?: string;
 	first?: FirstAnswer;
 	slip?: FormSlip;
 	drill?: string;
