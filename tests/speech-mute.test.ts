@@ -37,6 +37,7 @@ const fetchedUrls: string[] = [];
 let voiceCalls = 0;
 let holdVoice = false;
 let releases: Array<() => void> = [];
+let allowedAudio: FakeAudio | null = null;
 
 class FakeAudioElement implements FakeAudio {
 	src: string;
@@ -52,6 +53,9 @@ class FakeAudioElement implements FakeAudio {
 		made.push(this);
 	}
 	play(): Promise<void> {
+		if (allowedAudio && this !== allowedAudio) {
+			return Promise.reject(new DOMException("Blocked outside gesture", "NotAllowedError"));
+		}
 		this.paused = false;
 		return Promise.resolve();
 	}
@@ -112,6 +116,7 @@ beforeEach(() => {
 	voiceCalls = 0;
 	holdVoice = false;
 	releases = [];
+	allowedAudio = null;
 });
 
 test("muted: speak plays nothing and fetches no voice", async () => {
@@ -223,23 +228,22 @@ test("prefetchSpeech forwards voice, gender, style, and prefer options", async (
 	assert.equal(params.get("prefer"), "elevenlabs");
 });
 
-test("unlockSpeechAudio primes one inline Audio element and reuses it for subsequent speech", async () => {
+test("unlockSpeechAudio primes one inline Audio element and replays on it after NotAllowedError", async () => {
 	setSoundOn(true);
 	unlockSpeechAudio();
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	assert.equal(made.length, 1);
 	assert.equal((made[0] as FakeAudioElement).playsInline, true);
 	assert.equal(made[0]!.paused, true);
+	allowedAudio = made[0]!;
 
 	const first = speak("Ahoj");
 	await waitFor(() => made[0]!.src === "blob:test" && !made[0]!.paused);
-	assert.equal(made.length, 1);
 	made[0]!.onended?.();
 	await first;
 
 	const second = speak("Dobrý deň");
 	await waitFor(() => made[0]!.src === "blob:test" && !made[0]!.paused);
-	assert.equal(made.length, 1);
 	stopSpeaking();
 	await second;
 });

@@ -611,23 +611,15 @@ function playClipEntry(entry: CachedClip, text: string, rate: number): Promise<v
 	clearSpeechNotice();
 	if (entry.tier) setTtsTier(entry.tier);
 	const preloaded = takeWarmPreload(entry.url);
-	let objectUrl: string;
-	let audio: HTMLAudioElement;
-	if (unlockedAudio) {
-		if (preloaded) releaseAudioElement(preloaded.audio, preloaded.objectUrl);
-		objectUrl = URL.createObjectURL(entry.blob);
-		audio = unlockedAudio;
-		audio.onended = null;
-		audio.onerror = null;
-		audio.src = objectUrl;
-	} else {
-		objectUrl = preloaded ? preloaded.objectUrl : URL.createObjectURL(entry.blob);
-		audio = preloaded ? preloaded.audio : new Audio(objectUrl);
-	}
-	markAudioInline(audio);
-	audio.preload = "auto";
-	audio.volume = Math.min(1, volume() * entry.gain);
-	audio.playbackRate = rate;
+	const objectUrl = preloaded ? preloaded.objectUrl : URL.createObjectURL(entry.blob);
+	let audio = preloaded ? preloaded.audio : new Audio(objectUrl);
+	const prepare = (element: HTMLAudioElement) => {
+		markAudioInline(element);
+		element.preload = "auto";
+		element.volume = Math.min(1, volume() * entry.gain);
+		element.playbackRate = rate;
+	};
+	prepare(audio);
 	if (!entry.gainMeasured) void ensureGain(entry);
 
 	return new Promise<void>((resolve) => {
@@ -646,17 +638,39 @@ function playClipEntry(entry: CachedClip, text: string, rate: number): Promise<v
 			stopped = true;
 			finish();
 		};
-		stopCurrent = stop;
-		playing = { audio, gain: entry.gain, url: entry.url };
-		setVoicing(text);
-		audio.onended = finish;
-		audio.onerror = (error) => {
-			if (!stopped) console.warn("[Speech] audio element error:", error);
-			finish();
+		const attach = (element: HTMLAudioElement) => {
+			playing = { audio: element, gain: entry.gain, url: entry.url };
+			element.onended = finish;
+			element.onerror = (error) => {
+				if (!stopped) console.warn("[Speech] audio element error:", error);
+				finish();
+			};
 		};
-		audio.play().catch((error) => {
+		const fail = (error: unknown) => {
 			if (!stopped) console.warn("[Speech] audio play rejected:", error);
 			finish();
+		};
+		stopCurrent = stop;
+		setVoicing(text);
+		attach(audio);
+		audio.play().catch((error: unknown) => {
+			if (settled) return;
+			const fallback = unlockedAudio;
+			const blocked = error instanceof DOMException && error.name === "NotAllowedError";
+			if (!blocked || !fallback || fallback === audio) return fail(error);
+			// WebKit refuses an element created outside a gesture; replay on the one unlocked from a tap.
+			audio.onended = null;
+			audio.onerror = null;
+			audio.pause();
+			audio.removeAttribute("src");
+			audio.load();
+			audio = fallback;
+			audio.onended = null;
+			audio.onerror = null;
+			prepare(audio);
+			audio.src = objectUrl;
+			attach(audio);
+			audio.play().catch(fail);
 		});
 	});
 }
