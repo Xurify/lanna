@@ -61,17 +61,17 @@ export function PronounsTab({ reference }: { reference: PronounReference }) {
 				<table
 					className={cn(
 						"w-full border-collapse text-left text-sm",
-						reference.columns.length >= 7 ? "min-w-[46rem]" : "min-w-[38rem]",
+						reference.columns.length >= 7 ? "min-w-[44rem]" : "min-w-[38rem]",
 					)}
 					data-testid="pronouns-table"
 				>
 					<thead>
 						<tr className="border-b border-border bg-well">
-							<th scope="col" className="sticky left-0 z-10 bg-well px-3.5 py-2.5 text-xs font-semibold text-ink-2">
+							<th scope="col" className="sticky left-0 z-10 bg-well px-3 py-2.5 text-xs font-semibold text-ink-2">
 								Case
 							</th>
 							{reference.columns.map((column) => (
-								<th key={column.id} scope="col" className="px-3 py-2.5 align-bottom">
+								<th key={column.id} scope="col" className="px-2.5 py-2.5 align-bottom">
 									<span
 										className="block whitespace-nowrap font-prose text-sm font-semibold text-foreground"
 										lang={reference.languageCode}

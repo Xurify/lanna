@@ -308,6 +308,32 @@ const RUSSIAN_CASES: Readonly<Record<string, CaseReferenceInfo>> = {
 			{ text: "Мы говорим о музыке.", en: "We are talking about music." },
 		],
 	},
+	locative: {
+		tag: "locative",
+		english: "locative",
+		native: "местный",
+		question: "где?",
+		role: "The second prepositional in stressed -у́ / -ю́ used for location with a small group of masculine nouns.",
+		markersLabel: "Common prepositions",
+		markers: ["в / во", "на"],
+		examples: [
+			{ text: "в лесу", en: "in the forest" },
+			{ text: "на мосту", en: "on the bridge" },
+		],
+	},
+	partitive: {
+		tag: "partitive",
+		english: "partitive",
+		native: "частичный",
+		question: "чего?",
+		role: "The second genitive in -у / -ю for an amount of a substance with a small group of masculine nouns.",
+		markersLabel: "Typical endings",
+		markers: ["-у / -ю (singular only)"],
+		examples: [
+			{ text: "чашка чаю", en: "a cup of tea" },
+			{ text: "много народу", en: "a lot of people" },
+		],
+	},
 };
 
 // Estonian case facts from .agents/skills/eesti-language/references/{grammar-core,valency-and-prepositions}.md.
@@ -656,11 +682,12 @@ const SLOVAK_PRONOUN_REFERENCE: PronounReference = {
 	],
 };
 
-// Russian personal pronouns from .agents/skills/russian-language/references/adjectives-pronouns-numerals.md §2.
+// Russian personal and reflexive pronouns from
+// .agents/skills/russian-language/references/adjectives-pronouns-numerals.md §2 and Gramota.ru.
 const RUSSIAN_PRONOUN_REFERENCE: PronounReference = {
 	languageId: "russian",
 	languageCode: "ru",
-	intro: "Personal pronouns across all six cases. Tap any cell to hear it.",
+	intro: "Personal and reflexive pronouns across all six cases. Tap any cell to hear it.",
 	hasAfterPrepToggle: true,
 	columns: [
 		{ id: "ya", label: "я", english: "I" },
@@ -670,6 +697,7 @@ const RUSSIAN_PRONOUN_REFERENCE: PronounReference = {
 		{ id: "my", label: "мы", english: "we" },
 		{ id: "vy", label: "вы", english: "you (pl. / formal)" },
 		{ id: "oni", label: "они", english: "they" },
+		{ id: "reflexive", label: "себя", english: "oneself" },
 	],
 	rows: [
 		{
@@ -685,6 +713,7 @@ const RUSSIAN_PRONOUN_REFERENCE: PronounReference = {
 				my: { all: "мы", afterPrep: null },
 				vy: { all: "вы", afterPrep: null },
 				oni: { all: "они", afterPrep: null },
+				reflexive: { all: "—", afterPrep: null },
 			},
 		},
 		{
@@ -700,6 +729,7 @@ const RUSSIAN_PRONOUN_REFERENCE: PronounReference = {
 				my: { all: "нас", afterPrep: "нас", prepExample: "у нас" },
 				vy: { all: "вас", afterPrep: "вас", prepExample: "у вас" },
 				oni: { all: "их, них", afterPrep: "них", prepExample: "у них", highlightAfterPrep: true },
+				reflexive: { all: "себя", afterPrep: "себя", prepExample: "для себя" },
 			},
 		},
 		{
@@ -715,6 +745,7 @@ const RUSSIAN_PRONOUN_REFERENCE: PronounReference = {
 				my: { all: "нам", afterPrep: "нам", prepExample: "к нам" },
 				vy: { all: "вам", afterPrep: "вам", prepExample: "к вам" },
 				oni: { all: "им, ним", afterPrep: "ним", prepExample: "к ним", highlightAfterPrep: true },
+				reflexive: { all: "себе", afterPrep: "себе", prepExample: "к себе" },
 			},
 		},
 		{
@@ -730,6 +761,7 @@ const RUSSIAN_PRONOUN_REFERENCE: PronounReference = {
 				my: { all: "нас", afterPrep: "нас", prepExample: "про нас" },
 				vy: { all: "вас", afterPrep: "вас", prepExample: "про вас" },
 				oni: { all: "их, них", afterPrep: "них", prepExample: "про них", highlightAfterPrep: true },
+				reflexive: { all: "себя", afterPrep: "себя", prepExample: "на себя" },
 			},
 		},
 		{
@@ -745,6 +777,7 @@ const RUSSIAN_PRONOUN_REFERENCE: PronounReference = {
 				my: { all: "нами", afterPrep: "нами", prepExample: "с нами" },
 				vy: { all: "вами", afterPrep: "вами", prepExample: "с вами" },
 				oni: { all: "ими, ними", afterPrep: "ними", prepExample: "с ними", highlightAfterPrep: true },
+				reflexive: { all: "собой (собою)", afterPrep: "собой", prepExample: "с собой" },
 			},
 		},
 		{
@@ -760,6 +793,7 @@ const RUSSIAN_PRONOUN_REFERENCE: PronounReference = {
 				my: { all: "нас", afterPrep: "нас", prepExample: "о нас" },
 				vy: { all: "вас", afterPrep: "вас", prepExample: "о вас" },
 				oni: { all: "них", afterPrep: "них", prepExample: "о них", highlightAfterPrep: true },
+				reflexive: { all: "себе", afterPrep: "себе", prepExample: "о себе" },
 			},
 		},
 	],
@@ -776,14 +810,19 @@ const RUSSIAN_PRONOUN_REFERENCE: PronounReference = {
 			title: "Prepositions add -о before мне and мной",
 			body: "Use ко мне (dative), со мной (instrumental), and обо мне (prepositional) to break up the consonant cluster.",
 		},
+		{
+			title: "себя refers back to the subject",
+			body: "It has no nominative form and works for any person: Возьми это с собой (instrumental). Он думает только о себе (prepositional).",
+		},
 	],
 };
 
-// Estonian personal pronouns from .agents/skills/eesti-language/references/adjectives-pronouns-numerals.md §3.
+// Estonian 14-case personal and reflexive pronouns from EKI (Eesti Keele Instituut)
+// and .agents/skills/eesti-language/references/adjectives-pronouns-numerals.md §3.
 const ESTONIAN_PRONOUN_REFERENCE: PronounReference = {
 	languageId: "estonian",
 	languageCode: "et",
-	intro: "Core personal pronoun forms in Estonian. Tap any cell to hear it.",
+	intro: "Personal and reflexive pronouns across all fourteen cases. Tap any cell to hear it.",
 	hasAfterPrepToggle: false,
 	columns: [
 		{ id: "mina", label: "mina / ma", english: "I" },
@@ -792,6 +831,7 @@ const ESTONIAN_PRONOUN_REFERENCE: PronounReference = {
 		{ id: "meie", label: "meie / me", english: "we" },
 		{ id: "teie", label: "teie / te", english: "you (pl. / formal)" },
 		{ id: "nemad", label: "nemad / nad", english: "they" },
+		{ id: "ise", label: "ise / enda", english: "oneself" },
 	],
 	rows: [
 		{
@@ -806,6 +846,7 @@ const ESTONIAN_PRONOUN_REFERENCE: PronounReference = {
 				meie: { all: "meie, me", afterPrep: null },
 				teie: { all: "teie, te", afterPrep: null },
 				nemad: { all: "nemad, nad", afterPrep: null },
+				ise: { all: "ise", afterPrep: null },
 			},
 		},
 		{
@@ -820,6 +861,7 @@ const ESTONIAN_PRONOUN_REFERENCE: PronounReference = {
 				meie: { all: "meie, me", afterPrep: null },
 				teie: { all: "teie, te", afterPrep: null },
 				nemad: { all: "nende", afterPrep: null },
+				ise: { all: "enda, enese", afterPrep: null },
 			},
 		},
 		{
@@ -834,6 +876,52 @@ const ESTONIAN_PRONOUN_REFERENCE: PronounReference = {
 				meie: { all: "meid", afterPrep: null },
 				teie: { all: "teid", afterPrep: null },
 				nemad: { all: "neid", afterPrep: null },
+				ise: { all: "end, ennast", afterPrep: null },
+			},
+		},
+		{
+			caseTag: "illative",
+			english: "illative",
+			native: "sisseütlev",
+			question: "kellesse?",
+			cells: {
+				mina: { all: "minusse", afterPrep: null },
+				sina: { all: "sinusse", afterPrep: null },
+				tema: { all: "temasse", afterPrep: null },
+				meie: { all: "meisse", afterPrep: null },
+				teie: { all: "teisse", afterPrep: null },
+				nemad: { all: "nendesse, neisse", afterPrep: null },
+				ise: { all: "endasse, enesesse", afterPrep: null },
+			},
+		},
+		{
+			caseTag: "inessive",
+			english: "inessive",
+			native: "seesütlev",
+			question: "kelles?",
+			cells: {
+				mina: { all: "minus, mus", afterPrep: null },
+				sina: { all: "sinus, sus", afterPrep: null },
+				tema: { all: "temas, tas", afterPrep: null },
+				meie: { all: "meis", afterPrep: null },
+				teie: { all: "teis", afterPrep: null },
+				nemad: { all: "nendes, neis", afterPrep: null },
+				ise: { all: "endas, eneses", afterPrep: null },
+			},
+		},
+		{
+			caseTag: "elative",
+			english: "elative",
+			native: "seestütlev",
+			question: "kellest?",
+			cells: {
+				mina: { all: "minust, must", afterPrep: null },
+				sina: { all: "sinust, sust", afterPrep: null },
+				tema: { all: "temast, tast", afterPrep: null },
+				meie: { all: "meist", afterPrep: null },
+				teie: { all: "teist", afterPrep: null },
+				nemad: { all: "nendest, neist", afterPrep: null },
+				ise: { all: "endast, enesest", afterPrep: null },
 			},
 		},
 		{
@@ -842,12 +930,13 @@ const ESTONIAN_PRONOUN_REFERENCE: PronounReference = {
 			native: "alaleütlev",
 			question: "kellele?",
 			cells: {
-				mina: { all: "mulle", afterPrep: null },
-				sina: { all: "sulle", afterPrep: null },
-				tema: { all: "talle", afterPrep: null },
+				mina: { all: "minule, mulle", afterPrep: null },
+				sina: { all: "sinule, sulle", afterPrep: null },
+				tema: { all: "temale, talle", afterPrep: null },
 				meie: { all: "meile", afterPrep: null },
 				teie: { all: "teile", afterPrep: null },
-				nemad: { all: "neile", afterPrep: null },
+				nemad: { all: "nendele, neile", afterPrep: null },
+				ise: { all: "endale, enesele", afterPrep: null },
 			},
 		},
 		{
@@ -856,19 +945,110 @@ const ESTONIAN_PRONOUN_REFERENCE: PronounReference = {
 			native: "alalütlev",
 			question: "kellel?",
 			cells: {
-				mina: { all: "mul", afterPrep: null },
-				sina: { all: "sul", afterPrep: null },
-				tema: { all: "tal", afterPrep: null },
+				mina: { all: "minul, mul", afterPrep: null },
+				sina: { all: "sinul, sul", afterPrep: null },
+				tema: { all: "temal, tal", afterPrep: null },
 				meie: { all: "meil", afterPrep: null },
 				teie: { all: "teil", afterPrep: null },
-				nemad: { all: "neil", afterPrep: null },
+				nemad: { all: "nendel, neil", afterPrep: null },
+				ise: { all: "endal, enesel", afterPrep: null },
+			},
+		},
+		{
+			caseTag: "ablative",
+			english: "ablative",
+			native: "alaltütlev",
+			question: "kellelt?",
+			cells: {
+				mina: { all: "minult, mult", afterPrep: null },
+				sina: { all: "sinult, sult", afterPrep: null },
+				tema: { all: "temalt, talt", afterPrep: null },
+				meie: { all: "meilt", afterPrep: null },
+				teie: { all: "teilt", afterPrep: null },
+				nemad: { all: "nendelt, neilt", afterPrep: null },
+				ise: { all: "endalt, eneselt", afterPrep: null },
+			},
+		},
+		{
+			caseTag: "translative",
+			english: "translative",
+			native: "saav",
+			question: "kelleks?",
+			cells: {
+				mina: { all: "minuks", afterPrep: null },
+				sina: { all: "sinuks", afterPrep: null },
+				tema: { all: "temaks", afterPrep: null },
+				meie: { all: "meieks", afterPrep: null },
+				teie: { all: "teieks", afterPrep: null },
+				nemad: { all: "nendeks, neiks", afterPrep: null },
+				ise: { all: "endaks, eneseks", afterPrep: null },
+			},
+		},
+		{
+			caseTag: "terminative",
+			english: "terminative",
+			native: "rajav",
+			question: "kelleni?",
+			cells: {
+				mina: { all: "minuni", afterPrep: null },
+				sina: { all: "sinuni", afterPrep: null },
+				tema: { all: "temani", afterPrep: null },
+				meie: { all: "meieni", afterPrep: null },
+				teie: { all: "teieni", afterPrep: null },
+				nemad: { all: "nendeni", afterPrep: null },
+				ise: { all: "endani, eneseni", afterPrep: null },
+			},
+		},
+		{
+			caseTag: "essive",
+			english: "essive",
+			native: "olev",
+			question: "kellena?",
+			cells: {
+				mina: { all: "minuna", afterPrep: null },
+				sina: { all: "sinuna", afterPrep: null },
+				tema: { all: "temana", afterPrep: null },
+				meie: { all: "meiena", afterPrep: null },
+				teie: { all: "teiena", afterPrep: null },
+				nemad: { all: "nendena", afterPrep: null },
+				ise: { all: "endana, enesena", afterPrep: null },
+			},
+		},
+		{
+			caseTag: "abessive",
+			english: "abessive",
+			native: "ilmaütlev",
+			question: "kelleta?",
+			cells: {
+				mina: { all: "minuta", afterPrep: null },
+				sina: { all: "sinuta", afterPrep: null },
+				tema: { all: "temata", afterPrep: null },
+				meie: { all: "meieta", afterPrep: null },
+				teie: { all: "teieta", afterPrep: null },
+				nemad: { all: "nendeta", afterPrep: null },
+				ise: { all: "endata, eneseta", afterPrep: null },
+			},
+		},
+		{
+			caseTag: "comitative",
+			english: "comitative",
+			native: "kaasaütlev",
+			question: "kellega?",
+			cells: {
+				mina: { all: "minuga", afterPrep: null },
+				sina: { all: "sinuga", afterPrep: null },
+				tema: { all: "temaga", afterPrep: null },
+				meie: { all: "meiega", afterPrep: null },
+				teie: { all: "teiega", afterPrep: null },
+				nemad: { all: "nendega", afterPrep: null },
+				ise: { all: "endaga, enesega", afterPrep: null },
 			},
 		},
 	],
 	notes: [
 		{
 			title: "Full forms carry emphasis",
-			body: "Use the full form (mina, minu, sina, sinu) when contrasting or before a postposition (minu juures, minu jaoks); short forms (ma, mu, sa, su) are everyday unstressed forms.",
+			body: "Use the full form (mina, minu, minule, minul) for contrast or before a postposition (minu juures, minu jaoks); short forms (ma, mu, mulle, mul) are everyday unstressed forms.",
 		},
 		{
 			title: "Third person has no gender",
@@ -877,6 +1057,10 @@ const ESTONIAN_PRONOUN_REFERENCE: PronounReference = {
 		{
 			title: "Adessive expresses possession",
 			body: "Estonian has no verb for have: use the adessive plus on, as in Mul on aega (I have time) or Tal on kass (He or she has a cat).",
+		},
+		{
+			title: "Cases 4–14 build on the genitive",
+			body: "Add the regular case ending to the genitive stem (minu + -ga = minuga, minu + -st = minust, nende + -ga = nendega).",
 		},
 	],
 };
@@ -1283,6 +1467,65 @@ function buildSlovakAdjectiveTable(lemma: string, forms: readonly string[]): Dec
 	};
 }
 
+function buildTaggedAdjectiveTable(
+	lemma: string,
+	forms: readonly string[],
+	formTags: Readonly<Record<string, string[]>>,
+	course: Pick<Course, "cases"> | null | undefined,
+): DeclensionTable | null {
+	const nativeByCase = new Map((course?.cases ?? []).map((item) => [item.tag, item.native]));
+	const order = course?.cases?.length
+		? [
+				...course.cases.map((item) => item.tag),
+				...CASE_ORDER.filter((tag) => !course.cases!.some((courseCase) => courseCase.tag === tag)),
+			]
+		: [...CASE_ORDER];
+
+	const cells = new Map<string, { masculine: string[]; feminine: string[]; neuter: string[]; plural: string[] }>();
+	const slotted = new Set<string>();
+	let sawGender = false;
+
+	for (const [form, tags] of Object.entries(formTags)) {
+		for (const tag of tags) {
+			const parts = tag.split(" ");
+			const caseTag = parts.find((part) => CASE_ORDER.includes(part as (typeof CASE_ORDER)[number]));
+			if (!caseTag) continue;
+			const isPlural = parts.includes("plural");
+			const gender = parts.find((part) => part === "masculine" || part === "feminine" || part === "neuter");
+			if (!isPlural && !gender) continue;
+			const row = cells.get(caseTag) ?? { masculine: [], feminine: [], neuter: [], plural: [] };
+			if (isPlural) {
+				if (!row.plural.includes(form)) row.plural.push(form);
+			} else if (gender) {
+				sawGender = true;
+				if (!row[gender].includes(form)) row[gender].push(form);
+			}
+			cells.set(caseTag, row);
+			slotted.add(form);
+		}
+	}
+
+	if (!sawGender || cells.size < 2) return null;
+
+	const rows: AdjectiveDeclensionRow[] = order
+		.filter((caseTag) => cells.has(caseTag))
+		.map((caseTag) => {
+			const row = cells.get(caseTag)!;
+			return {
+				caseTag,
+				english: caseTag,
+				native: nativeByCase.get(caseTag) ?? "",
+				masculine: row.masculine.join(" / ") || null,
+				feminine: row.feminine.join(" / ") || null,
+				neuter: row.neuter.join(" / ") || null,
+				plural: row.plural.join(" / ") || null,
+			};
+		});
+
+	const otherForms = forms.filter((form) => form !== lemma && !slotted.has(form));
+	return { kind: "adjective", rows, otherForms };
+}
+
 function buildTaggedCaseTable(
 	lemma: string,
 	forms: readonly string[],
@@ -1333,7 +1576,7 @@ function buildTaggedCaseTable(
 }
 
 export function buildDeclensionTable(
-	entry: Pick<LexiconEntry, "lemma" | "sk" | "pos" | "gender" | "forms" | "formTags" | "declension">,
+	entry: Pick<LexiconEntry, "lemma" | "sk" | "cat" | "pos" | "gender" | "forms" | "formTags" | "declension">,
 	options: { languageId?: string; course?: Pick<Course, "cases"> | null } = {},
 ): DeclensionTable {
 	const lemma = entry.lemma ?? entry.sk ?? "";
@@ -1356,6 +1599,11 @@ export function buildDeclensionTable(
 	}
 
 	if (entry.formTags && Object.keys(entry.formTags).length > 0) {
+		const isAdjective = entry.pos?.toLowerCase() === "adjective" || entry.cat === "Adjectives";
+		if (isAdjective) {
+			const taggedAdjective = buildTaggedAdjectiveTable(lemma, forms, entry.formTags, options.course);
+			if (taggedAdjective) return taggedAdjective;
+		}
 		const tagged = buildTaggedCaseTable(lemma, forms, entry.formTags, options.course);
 		if (tagged) return tagged;
 	}

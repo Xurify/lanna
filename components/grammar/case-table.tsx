@@ -58,7 +58,10 @@ export function CaseTable({
 			<header className="sticky top-0 z-10 flex items-center gap-2 bg-background px-3 py-2">
 				<SidebarToggle />
 			</header>
-			<main className="mx-auto w-full max-w-3xl px-5 pb-16" data-testid="grammar">
+			<main
+				className={cn("mx-auto w-full px-5 pb-16", activeTab === "pronouns" ? "max-w-4xl" : "max-w-3xl")}
+				data-testid="grammar"
+			>
 				<TodayLink />
 				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Grammar</h1>
 

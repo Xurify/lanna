@@ -40,9 +40,9 @@ test("caseReferenceFor covers Slovak, Russian, and Estonian with verified questi
 		assert.ok(info, `Estonian case ${courseCase.tag} should have reference metadata`);
 		assert.ok(info.question.length > 0);
 	}
-	for (const tag of ["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]) {
-		const info = caseReferenceFor("russian", tag);
-		assert.ok(info, `Russian case ${tag} should have reference metadata`);
+	for (const courseCase of russianCourse.cases ?? []) {
+		const info = caseReferenceFor("russian", courseCase.tag);
+		assert.ok(info, `Russian case ${courseCase.tag} should have reference metadata`);
 		assert.doesNotMatch(info.role, /\b(hard noun|soft stem|paradigm|declension pattern)\b|\bmen\b/i);
 	}
 	for (const info of Object.values(SLOVAK_CASE_REFERENCE)) {
@@ -65,22 +65,25 @@ test("pronounReferenceFor provides verified pronoun tables for Slovak, Russian, 
 
 	const russian = pronounReferenceFor("russian");
 	assert.ok(russian);
-	assert.equal(russian.columns.length, 7);
+	assert.equal(russian.columns.length, 8);
 	assert.equal(russian.rows.length, 6);
 	assert.equal(russian.hasAfterPrepToggle, true);
 	const russianByCase = new Map(russian.rows.map((row) => [row.caseTag, row]));
 	assert.equal(russianByCase.get("genitive")?.cells.on?.afterPrep, "него");
 	assert.equal(russianByCase.get("dative")?.cells.ya?.prepExample, "ко мне");
 	assert.equal(russianByCase.get("prepositional")?.cells.on?.afterPrep, "нём");
+	assert.equal(russianByCase.get("instrumental")?.cells.reflexive?.afterPrep, "собой");
 
 	const estonian = pronounReferenceFor("estonian");
 	assert.ok(estonian);
-	assert.equal(estonian.columns.length, 6);
-	assert.equal(estonian.rows.length, 5);
+	assert.equal(estonian.columns.length, 7);
+	assert.equal(estonian.rows.length, 14);
 	assert.equal(estonian.hasAfterPrepToggle, false);
 	const estonianByCase = new Map(estonian.rows.map((row) => [row.caseTag, row]));
 	assert.equal(estonianByCase.get("partitive")?.cells.mina?.all, "mind");
-	assert.equal(estonianByCase.get("adessive")?.cells.mina?.all, "mul");
+	assert.equal(estonianByCase.get("adessive")?.cells.mina?.all, "minul, mul");
+	assert.equal(estonianByCase.get("comitative")?.cells.mina?.all, "minuga");
+	assert.equal(estonianByCase.get("elative")?.cells.ise?.all, "endast, enesest");
 
 	for (const ref of [slovak, russian, estonian]) {
 		for (const note of ref.notes) {
@@ -302,6 +305,36 @@ test("buildDeclensionTable builds case tables from Wiktionary formTags for Eston
 	assert.equal(russianByCase.get("prepositional")?.singular, "книге");
 	assert.equal(russianByCase.get("prepositional")?.plural, "книгах");
 	assert.equal(russianByCase.get("genitive")?.plural, "книг");
+
+	const russianAdjective: LexiconEntry = {
+		slug: "novyi",
+		lemma: "новый",
+		en: "new",
+		cat: "Adjectives",
+		pos: "adjective",
+		forms: ["новая", "новое", "новые", "нового", "новой", "новых"],
+		formTags: {
+			новый: ["masculine nominative singular"],
+			новая: ["feminine nominative singular"],
+			новое: ["neuter nominative singular"],
+			новые: ["nominative plural"],
+			нового: ["genitive masculine singular", "genitive neuter singular"],
+			новой: ["feminine genitive singular"],
+			новых: ["genitive plural"],
+		},
+		examples: [],
+		related: [],
+	};
+	const russianAdjTable = buildDeclensionTable(russianAdjective, { languageId: "russian", course: russianCourse });
+	assert.equal(russianAdjTable.kind, "adjective");
+	const adjByCase = new Map(russianAdjTable.rows.map((row) => [row.caseTag, row]));
+	assert.equal(adjByCase.get("nominative")?.masculine, "новый");
+	assert.equal(adjByCase.get("nominative")?.feminine, "новая");
+	assert.equal(adjByCase.get("nominative")?.neuter, "новое");
+	assert.equal(adjByCase.get("nominative")?.plural, "новые");
+	assert.equal(adjByCase.get("genitive")?.masculine, "нового");
+	assert.equal(adjByCase.get("genitive")?.feminine, "новой");
+	assert.equal(adjByCase.get("genitive")?.plural, "новых");
 });
 
 test("buildLexiconPronounReference derives a pronoun table from formTags for any language without a curated table", () => {
