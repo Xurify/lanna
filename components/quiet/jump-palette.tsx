@@ -87,7 +87,21 @@ const ROUTES: Array<{
 		hint: "Cases, genders, and your score on each",
 		href: "/grammar",
 		icon: "grammar",
-		words: "atlas cases",
+		words: "atlas cases prepositions",
+	},
+	{
+		title: "Pronouns",
+		hint: "Personal and reflexive pronoun forms across all six cases",
+		href: "/grammar?tab=pronouns",
+		icon: "grammar",
+		words: "ja ty on ona oni neho nemu nim pronouns",
+	},
+	{
+		title: "Word forms lookup",
+		hint: "Look up any word's case forms from the dictionary",
+		href: "/grammar?tab=lookup",
+		icon: "words",
+		words: "declension forms table lookup sklonuj",
 	},
 	{
 		title: "Mistakes",

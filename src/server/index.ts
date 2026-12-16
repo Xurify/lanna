@@ -75,6 +75,7 @@ export { weakestTopics } from "../agent/learner-profile.ts";
 export { activeProfile } from "../../config.ts";
 export * from "./distractors.ts";
 export * from "./word-bank.ts";
+export * from "./grammar-lookup.ts";
 export * from "./common-words.ts";
 export * from "./word-estimate.ts";
 export { cheatsheetStore } from "../store/cheatsheets.ts";

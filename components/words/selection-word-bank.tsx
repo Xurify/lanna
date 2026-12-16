@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
 	BookmarkCheckIcon,
@@ -670,6 +671,22 @@ export function SelectionWordBankBar() {
 					</div>
 
 					<div className="mt-1 flex flex-wrap items-center gap-2 pt-0.5 font-ui text-[11px] text-muted-foreground">
+						{lookup?.slug && (
+							<>
+								<Link
+									href={`/grammar?tab=lookup&word=${encodeURIComponent(lookup.slug)}`}
+									onMouseDown={(event) => event.stopPropagation()}
+									onClick={() => {
+										setSelection(null);
+										setLookup(null);
+									}}
+									className="font-semibold text-teal-2 hover:text-teal hover:underline"
+								>
+									Forms
+								</Link>
+								<span>·</span>
+							</>
+						)}
 						{referenceUrl && referenceLabel && (
 							<>
 								<a
