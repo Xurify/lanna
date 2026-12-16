@@ -190,8 +190,13 @@ export function Chat({
 	});
 	useThinkingToggle();
 	const voice = useVoiceMode({
+		chatId,
+		title: sessionTitle.titleText,
+		kind,
 		messages,
+		nativeMessages,
 		busy,
+		error: error?.message ?? null,
 		dictation,
 		canAnswer: !activeProblem && !compacting,
 		sendAnswer: sendActions.onSend,
@@ -309,7 +314,7 @@ export function Chat({
 									dictationSlot={
 										<div className="flex min-w-0 flex-1 items-center gap-2">
 											<VoiceModeButton voice={voice} answerByVoice={!dictation.needsSetup} />
-											<DictationBar dictation={dictation} />
+											<DictationBar dictation={dictation} compactOnMobile />
 										</div>
 									}
 									dictationCancel={dictation.cancel}

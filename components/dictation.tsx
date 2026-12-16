@@ -130,8 +130,10 @@ type DictationPhase = "idle" | "connecting" | "recording" | "stopping";
 type Dictation = {
 	phase: DictationPhase;
 	error: string | null;
+	preview: string;
 	levelRef: { current: number };
 	heardRef: { current: number };
+	activityRef: { current: number };
 	active: boolean;
 	start: () => Promise<void>;
 	toggle: () => void;
@@ -141,16 +143,27 @@ type Dictation = {
 	needsSetup: boolean;
 };
 
-export function useDictation({ append }: { append: (text: string) => void }): Dictation {
+export function useDictation({
+	append,
+	shortcuts = true,
+}: {
+	append: (text: string) => void;
+	shortcuts?: boolean;
+}): Dictation {
 	const { catalog } = useModelCatalog();
 	const { open: openSettings } = useSettingsDialog();
 	const ready = catalog?.dictationReady;
 	const readyRef = useRef(ready);
 	readyRef.current = ready;
 	const [phase, setPhase] = useState<DictationPhase>("idle");
+	const phaseRef = useRef<DictationPhase>("idle");
+	phaseRef.current = phase;
 	const [error, setError] = useState<string | null>(null);
+	const [preview, setPreview] = useState("");
 	const levelRef = useRef(0);
 	const heardRef = useRef(0);
+	const activityRef = useRef(0);
+	const mountedRef = useRef(true);
 	const activeLang = useActiveLanguage();
 	const langCodeRef = useRef(activeLang?.code ?? "sk");
 	langCodeRef.current = activeLang?.code ?? "sk";
@@ -211,7 +224,11 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 				ws.close();
 			} catch {}
 		}
-		setPhase("idle");
+		phaseRef.current = "idle";
+		if (mountedRef.current) {
+			setPhase("idle");
+			setPreview("");
+		}
 		for (const waiter of waitersRef.current.splice(0)) waiter();
 		warmTokens.refresh(readyRef.current === true);
 	}, [flush]);
@@ -233,7 +250,8 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 					sentBytesRef.current += frame.byteLength;
 				}
 				pendingRef.current = [];
-				setPhase("recording");
+				phaseRef.current = "recording";
+				if (mountedRef.current) setPhase("recording");
 			});
 			ws.addEventListener("message", (ev) => {
 				if (gen !== genRef.current) return;
@@ -244,10 +262,16 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 					return;
 				}
 				if (msg.type === "Results") {
-					const text: string | undefined = msg.channel?.alternatives?.[0]?.transcript;
-					if (msg.is_final && text) {
-						bufferRef.current.push(text);
-						heardRef.current = Date.now();
+					const text: string | undefined = msg.channel?.alternatives?.[0]?.transcript?.trim();
+					if (text) {
+						activityRef.current = Date.now();
+						if (msg.is_final) {
+							bufferRef.current.push(text);
+							heardRef.current = Date.now();
+							if (mountedRef.current) setPreview(bufferRef.current.join(" "));
+						} else if (mountedRef.current) {
+							setPreview([...bufferRef.current, text].join(" "));
+						}
 					}
 				}
 			});
@@ -279,13 +303,17 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 	);
 
 	const start = useCallback(async () => {
+		if (phaseRef.current !== "idle") return;
 		setDictationActive(true);
 		setError(null);
+		setPreview("");
+		phaseRef.current = "connecting";
 		setPhase("connecting");
 		reconnectsRef.current = 0;
 		bufferRef.current = [];
 		pendingRef.current = [];
 		heardRef.current = 0;
+		activityRef.current = 0;
 		const gen = ++genRef.current;
 
 		// WebKit requires AudioContext creation and resume inside the synchronous tap gesture,
@@ -368,7 +396,8 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 
 	const stop = useCallback(() => {
 		const gen = genRef.current;
-		if (phase !== "recording" && phase !== "connecting") return;
+		if (phaseRef.current !== "recording" && phaseRef.current !== "connecting") return;
+		phaseRef.current = "stopping";
 		setPhase("stopping");
 
 		for (const track of streamRef.current?.getTracks() ?? []) track.stop();
@@ -413,11 +442,25 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 	}, [phase, stop]);
 
 	useEffect(() => {
+		if (!shortcuts) return;
 		dictationFinisher = finish;
 		return () => {
 			if (dictationFinisher === finish) dictationFinisher = null;
 		};
-	}, [finish]);
+	}, [finish, shortcuts]);
+
+	const cleanupRef = useRef(cleanup);
+	cleanupRef.current = cleanup;
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+			if (phaseRef.current !== "idle") {
+				bufferRef.current = [];
+				cleanupRef.current();
+			}
+		};
+	}, []);
 
 	const needsSetup = ready === false || error === DICTATION_KEYLESS;
 	const toggle = useCallback(() => {
@@ -433,19 +476,23 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 		else warmTokens.refresh(false);
 	}, [ready]);
 	useEffect(() => {
+		if (!shortcuts) return;
 		window.addEventListener("lanna:kbd-toggle-dictation", toggle);
 		return () => window.removeEventListener("lanna:kbd-toggle-dictation", toggle);
-	}, [toggle]);
+	}, [toggle, shortcuts]);
 	useEffect(() => {
+		if (!shortcuts) return;
 		window.addEventListener("lanna:kbd-cancel-dictation", cancel);
 		return () => window.removeEventListener("lanna:kbd-cancel-dictation", cancel);
-	}, [cancel]);
+	}, [cancel, shortcuts]);
 
 	return {
 		phase,
 		error,
+		preview,
 		levelRef,
 		heardRef,
+		activityRef,
 		active: phase !== "idle",
 		start,
 		toggle,
@@ -456,7 +503,15 @@ export function useDictation({ append }: { append: (text: string) => void }): Di
 	};
 }
 
-export function DictationBar({ dictation, compact = false }: { dictation: Dictation; compact?: boolean }) {
+export function DictationBar({
+	dictation,
+	compact = false,
+	compactOnMobile = false,
+}: {
+	dictation: Dictation;
+	compact?: boolean;
+	compactOnMobile?: boolean;
+}) {
 	const { phase, error, levelRef, toggle, active, needsSetup } = dictation;
 	const label = needsSetup ? "Set up dictation" : (error ?? "Dictate");
 	const [levels, setLevels] = useState<number[]>(() => new Array(METER_CELLS).fill(0));
@@ -500,13 +555,23 @@ export function DictationBar({ dictation, compact = false }: { dictation: Dictat
 					data-testid="dictation-toggle"
 					className={
 						compact
-							? "flex size-8 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-well hover:text-foreground"
-							: "flex h-7 w-auto items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card px-3 text-xs text-muted-foreground shadow-raise transition-colors hover:border-border hover:text-foreground"
+							? "q-hit flex size-8 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-well hover:text-foreground"
+							: compactOnMobile
+								? "q-hit flex h-7 w-auto shrink-0 items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card px-2.5 text-xs text-muted-foreground shadow-raise transition-colors hover:border-border hover:text-foreground sm:px-3"
+								: "q-hit flex h-7 w-auto items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card px-3 text-xs text-muted-foreground shadow-raise transition-colors hover:border-border hover:text-foreground"
 					}
 				>
 					<MicIcon className={compact ? "size-4" : "size-3.5"} />
 					{(!compact || error) && (
-						<span className="cap-center max-w-full overflow-x-clip text-ellipsis whitespace-nowrap">{label}</span>
+						<span
+							className={
+								compactOnMobile && !error
+									? "cap-center max-w-full overflow-x-clip text-ellipsis whitespace-nowrap max-sm:hidden"
+									: "cap-center max-w-full overflow-x-clip text-ellipsis whitespace-nowrap"
+							}
+						>
+							{label}
+						</span>
 					)}
 				</button>
 			</Hint>

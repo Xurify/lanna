@@ -18,6 +18,7 @@ export interface PhraseQueue {
 const PhraseLoopContext = createContext<{
 	queue: PhraseQueue | null;
 	current: LoopItem | undefined;
+	playing: boolean;
 	start: (queue: PhraseQueue) => void;
 	close: () => void;
 } | null>(null);
@@ -31,13 +32,17 @@ export function usePhraseLoop() {
 export function PhraseLoopProvider({ children }: { children: React.ReactNode }) {
 	const [queue, setQueue] = useState<PhraseQueue | null>(null);
 	const [index, setIndex] = useState(0);
-	const close = () => setQueue(null);
+	const [playing, setPlaying] = useState(false);
+	const close = () => {
+		setPlaying(false);
+		setQueue(null);
+	};
 	const start = (next: PhraseQueue) => {
 		setIndex(0);
 		setQueue(next);
 	};
 	return (
-		<PhraseLoopContext.Provider value={{ queue, current: queue?.items[index], start, close }}>
+		<PhraseLoopContext.Provider value={{ queue, current: queue?.items[index], playing, start, close }}>
 			{children}
 			{queue && (
 				<PhraseLoopPlayer
@@ -45,6 +50,7 @@ export function PhraseLoopProvider({ children }: { children: React.ReactNode }) 
 					{...queue}
 					index={index}
 					setIndex={setIndex}
+					onPlayingChange={setPlaying}
 					onClose={close}
 				/>
 			)}

@@ -4,11 +4,14 @@ import {
 	ANSWER_PAUSE_MS,
 	ANSWER_WAIT_MS,
 	answerMove,
+	isChatRoute,
 	latestReply,
 	VOICE_PIECE_MAX_CHARS,
+	voiceAudioRouteReason,
 	voicePieces,
 } from "../src/core/voice-reply.ts";
 import { TUTOR_VOICE, voiceLanguage } from "../src/core/language.ts";
+import { registerSpeechStopper, stopPageSpeech, stopSpeaking } from "../components/speech-control.ts";
 
 const tutor = (text: string) => ({ type: "text", text });
 
@@ -35,7 +38,7 @@ describe("what voice mode reads aloud from a tutor reply", () => {
 			"```",
 			"| case | ending |",
 			"| --- | --- |",
-			"- Feminine nouns take *-u*, see [the table](https://example.com/t).",
+			"> - Feminine nouns take *-u*, see [the table](https://example.com/t).",
 			"![sketch](/img/a.png)",
 		].join("\n");
 		assert.deepEqual(
@@ -53,15 +56,31 @@ describe("what voice mode reads aloud from a tutor reply", () => {
 		assert.equal(voicePieces("Good question. The ending is -ou. More soon.", true).length, 3);
 	});
 
+	it("never reads raw say: markup or partial links while streaming", () => {
+		const midSay = voicePieces("First sentence. Say `say: Ahoj. Ako sa", false);
+		assert.deepEqual(midSay, [{ text: "First sentence.", lang: "tutor" }]);
+
+		const midLink = voicePieces("First sentence. Read [part one. Part two](https://example.com/a", false);
+		assert.deepEqual(midLink, [{ text: "First sentence.", lang: "tutor" }]);
+
+		const closedSay = voicePieces("First sentence. Say `say: Ahoj. Ako sa` to a friend.", true);
+		assert.deepEqual(closedSay, [
+			{ text: "First sentence.", lang: "tutor" },
+			{ text: "Say", lang: "tutor" },
+			{ text: "Ahoj. Ako sa", lang: "target" },
+			{ text: "to a friend.", lang: "tutor" },
+		]);
+	});
+
 	it("never reads a code block that is still open", () => {
 		assert.deepEqual(
-			voicePieces('Look at this.\n```lanna-widget\n{"kind": "cloze"', false).map((p) => p.text),
+			voicePieces('Look at this.\n```lanna-widget\n{"kind": "cloze"', false).map((piece) => piece.text),
 			["Look at this."],
 		);
 	});
 
 	it("cuts a sentence longer than one speech request at a comma or a space", () => {
-		const long = Array.from({ length: 160 }, (_, i) => `word${i},`).join(" ");
+		const long = Array.from({ length: 160 }, (_, index) => `word${index},`).join(" ");
 		const pieces = voicePieces(long, true);
 		assert.ok(pieces.length > 1);
 		for (const piece of pieces) assert.ok(piece.text.length <= VOICE_PIECE_MAX_CHARS);
@@ -95,12 +114,108 @@ describe("when a spoken answer is sent", () => {
 		assert.equal(answerMove({ now: openedAt + ANSWER_WAIT_MS + 1, openedAt, heardAt: 0, loudAt: 0 }), "close");
 	});
 
-	it("sends after a pause, counted from the later of the last words heard and the last loud sound", () => {
+	it("waits while interim speech is still arriving even near the silence deadline", () => {
+		const nearEnd = openedAt + ANSWER_WAIT_MS + 500;
+		assert.equal(answerMove({ now: nearEnd, openedAt, heardAt: 0, loudAt: 0, activityAt: nearEnd - 400 }), "wait");
+	});
+
+	it("sends after a pause, counted from the later of final words, loud audio and interim speech", () => {
 		const heardAt = 4_000;
 		assert.equal(answerMove({ now: heardAt + ANSWER_PAUSE_MS - 1, openedAt, heardAt, loudAt: 0 }), "wait");
 		assert.equal(answerMove({ now: heardAt + ANSWER_PAUSE_MS + 1, openedAt, heardAt, loudAt: 0 }), "send");
 		const loudAt = heardAt + 1_500;
 		assert.equal(answerMove({ now: heardAt + ANSWER_PAUSE_MS + 1, openedAt, heardAt, loudAt }), "wait");
+		const activityAt = heardAt + 1_500;
+		assert.equal(answerMove({ now: heardAt + ANSWER_PAUSE_MS + 1, openedAt, heardAt, loudAt: 0, activityAt }), "wait");
+	});
+});
+
+describe("route audio rules for persistent voice mode", () => {
+	it("pauses on audio-bearing exercise routes and names the exercise", () => {
+		assert.equal(voiceAudioRouteReason("/lesson"), "lesson");
+		assert.equal(voiceAudioRouteReason("/lesson/unit-1"), "lesson");
+		assert.equal(voiceAudioRouteReason("/listen"), "listening");
+		assert.equal(voiceAudioRouteReason("/exam"), "exam");
+		assert.equal(voiceAudioRouteReason("/speak/live"), "speaking");
+		assert.equal(voiceAudioRouteReason("/phonology"), "ear gym");
+		assert.equal(voiceAudioRouteReason("/sound"), "sound drill");
+		assert.equal(voiceAudioRouteReason("/read"), "reading");
+		assert.equal(voiceAudioRouteReason("/review"), "review");
+		assert.equal(voiceAudioRouteReason("/watch"), "video");
+		assert.equal(voiceAudioRouteReason("/speed"), "speed drill");
+		assert.equal(voiceAudioRouteReason("/catch"), "listening");
+		assert.equal(voiceAudioRouteReason("/line"), "listening");
+		assert.equal(voiceAudioRouteReason("/alarm"), "alarm");
+	});
+
+	it("stays active on quiet browsing routes and chat pages", () => {
+		for (const route of [
+			"/",
+			"/curriculum",
+			"/progress",
+			"/grammar",
+			"/words",
+			"/words/check",
+			"/notes",
+			"/mistakes",
+			"/milestones",
+			"/log",
+			"/sources",
+			"/tasks",
+			"/write",
+			"/chat/new",
+			"/chat/abc123",
+			null,
+		]) {
+			assert.equal(voiceAudioRouteReason(route), null, `expected quiet route for ${String(route)}`);
+		}
+	});
+
+	it("recognizes chat routes cleanly", () => {
+		assert.equal(isChatRoute("/chat/new"), true);
+		assert.equal(isChatRoute("/chat/abc"), true);
+		assert.equal(isChatRoute("/grammar"), false);
+		assert.equal(isChatRoute(null), false);
+	});
+
+	it("keeps voice audio on navigation when speaking and preserves paused replies across page speech cleanup", () => {
+		let speaking = true;
+		let paused = false;
+		let bufferedPieces = 2;
+		let audioStops = 0;
+
+		const removeAudio = registerSpeechStopper(() => {
+			audioStops += 1;
+		});
+		const removeVoice = registerSpeechStopper(
+			() => {
+				if (!paused) {
+					speaking = false;
+					bufferedPieces = 0;
+				}
+			},
+			() => speaking && !paused,
+		);
+		try {
+			stopPageSpeech();
+			assert.equal(speaking, true);
+			assert.equal(audioStops, 0);
+
+			paused = true;
+			speaking = false;
+			stopPageSpeech();
+			assert.equal(audioStops, 1);
+			assert.equal(bufferedPieces, 2);
+
+			paused = false;
+			speaking = true;
+			stopSpeaking();
+			assert.equal(speaking, false);
+			assert.equal(bufferedPieces, 0);
+		} finally {
+			removeVoice();
+			removeAudio();
+		}
 	});
 });
 

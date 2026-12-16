@@ -43,16 +43,71 @@ export const SPEAKING_RMS = 0.02;
 
 export type AnswerMove = "wait" | "send" | "close";
 
-export function answerMove(input: { now: number; openedAt: number; heardAt: number; loudAt: number }): AnswerMove {
-	if (input.heardAt === 0) return input.now - input.openedAt > ANSWER_WAIT_MS ? "close" : "wait";
-	return input.now - Math.max(input.heardAt, input.loudAt) > ANSWER_PAUSE_MS ? "send" : "wait";
+export function answerMove(input: {
+	now: number;
+	openedAt: number;
+	heardAt: number;
+	loudAt: number;
+	activityAt?: number;
+}): AnswerMove {
+	const lastVoice = Math.max(input.heardAt, input.loudAt, input.activityAt ?? 0);
+	if (input.heardAt === 0) {
+		if (input.activityAt && input.now - input.activityAt <= ANSWER_PAUSE_MS) return "wait";
+		return input.now - input.openedAt > ANSWER_WAIT_MS ? "close" : "wait";
+	}
+	return input.now - lastVoice > ANSWER_PAUSE_MS ? "send" : "wait";
 }
 
 export function voicePieces(markdown: string, final: boolean): VoicePiece[] {
-	const prose = withoutBlocks(markdown);
+	const cleaned = withoutBlocks(markdown);
+	const prose = final ? cleaned : trimUnclosedInline(cleaned);
 	const pieces = splitSpoken(prose);
-	const lineEnded = /\n\s*$/.test(prose);
+	const lineEnded = /\n\s*$/.test(prose) && prose === cleaned;
 	return final || lineEnded ? pieces : pieces.slice(0, -1);
+}
+
+const AUDIO_ROUTE_LABELS: ReadonlyArray<readonly [prefix: string, label: string]> = [
+	["/lesson", "lesson"],
+	["/listen", "listening"],
+	["/exam", "exam"],
+	["/speak", "speaking"],
+	["/phonology", "ear gym"],
+	["/sound", "sound drill"],
+	["/catch", "listening"],
+	["/speed", "speed drill"],
+	["/watch", "video"],
+	["/read", "reading"],
+	["/review", "review"],
+	["/line", "listening"],
+	["/alarm", "alarm"],
+];
+
+export function voiceAudioRouteReason(pathname: string | null | undefined): string | null {
+	if (!pathname) return null;
+	for (const [prefix, label] of AUDIO_ROUTE_LABELS) {
+		if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return label;
+	}
+	return null;
+}
+
+export function isChatRoute(pathname: string | null | undefined): boolean {
+	if (!pathname) return false;
+	return pathname === "/chat" || pathname.startsWith("/chat/");
+}
+
+function trimUnclosedInline(text: string): string {
+	const lastBreak = text.lastIndexOf("\n");
+	const head = lastBreak === -1 ? "" : text.slice(0, lastBreak + 1);
+	let tail = lastBreak === -1 ? text : text.slice(lastBreak + 1);
+	const ticks = tail.match(/`/g)?.length ?? 0;
+	if (ticks % 2 === 1) {
+		tail = tail.slice(0, tail.lastIndexOf("`"));
+	}
+	const unclosedLink = /!?\[[^\]]*(?:\]\([^)]*)?$/.exec(tail);
+	if (unclosedLink) {
+		tail = tail.slice(0, unclosedLink.index);
+	}
+	return head + tail;
 }
 
 function withoutBlocks(markdown: string): string {
@@ -95,7 +150,7 @@ function plainProse(raw: string): string {
 		.replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
 		.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
 		.replace(/https?:\/\/\S+/g, " ")
-		.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/, "")
+		.replace(/^\s*(?:>\s*)*(?:#{1,6}\s+|[-*+]\s+|\d+[.)]\s+)?/, "")
 		.replace(/`([^`]*)`/g, "$1")
 		.replace(/(\*\*|__|~~)(.+?)\1/g, "$2")
 		.replace(/(^|[^\p{L}\p{N}])[*_]([^*_\n]+?)[*_](?![\p{L}\p{N}])/gu, "$1$2")

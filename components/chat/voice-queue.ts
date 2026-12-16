@@ -1,23 +1,52 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { soundOn } from "@/components/lesson/sound";
 import { prefetchSpeech, speak, useActiveLanguage } from "@/components/speech";
 import { registerSpeechStopper, stopSpeaking } from "@/components/speech-control";
 import { TUTOR_VOICE, voiceLanguage, type LanguageInfo, type VoicePiece } from "@/src/core";
 
+export interface VoiceQueueSnapshot {
+	speaking: boolean;
+	paused: boolean;
+	currentPiece: VoicePiece | null;
+	hasPausedReply: boolean;
+}
+
+const SERVER_SNAPSHOT: VoiceQueueSnapshot = {
+	speaking: false,
+	paused: false,
+	currentPiece: null,
+	hasPausedReply: false,
+};
+
 const queue: VoicePiece[] = [];
+const pausedPieces: VoicePiece[] = [];
 const listeners = new Set<() => void>();
 let speaking = false;
+let paused = false;
+let currentPiece: VoicePiece | null = null;
 let ownCall = false;
 let generation = 0;
 let target: LanguageInfo | null = null;
 let drained: (() => void) | null = null;
+let pausedDrained: (() => void) | null = null;
+let snapshot: VoiceQueueSnapshot = SERVER_SNAPSHOT;
 
-registerSpeechStopper(() => {
-	if (!ownCall) clearQueue();
-});
+registerSpeechStopper(
+	() => {
+		if (!ownCall && !paused) clearActiveQueue();
+	},
+	() => speaking && !paused,
+);
 
 function notify(): void {
+	snapshot = {
+		speaking,
+		paused,
+		currentPiece,
+		hasPausedReply: pausedPieces.length > 0,
+	};
 	for (const listener of listeners) listener();
 }
 
@@ -29,25 +58,36 @@ function languageOf(piece: VoicePiece): LanguageInfo | undefined {
 
 function warm(piece: VoicePiece | undefined): void {
 	if (!piece) return;
-	const lang = languageOf(piece);
-	if (lang) prefetchSpeech(piece.text, lang.code);
+	const language = languageOf(piece);
+	if (language) prefetchSpeech(piece.text, language.code);
 }
 
 async function pump(): Promise<void> {
-	if (speaking) return;
+	if (speaking || paused) return;
+	if (!soundOn()) {
+		clearActiveQueue();
+		return;
+	}
 	speaking = true;
-	notify();
 	const mine = generation;
-	while (queue.length > 0 && mine === generation) {
+	while (queue.length > 0 && mine === generation && !paused) {
+		if (!soundOn()) {
+			clearActiveQueue();
+			return;
+		}
 		const piece = queue.shift()!;
+		currentPiece = piece;
+		notify();
 		warm(queue[0]);
+		warm(queue[1]);
 		ownCall = true;
 		const done = speak(piece.text, languageOf(piece));
 		ownCall = false;
 		await done;
 	}
-	if (mine !== generation) return;
+	if (mine !== generation || paused) return;
 	speaking = false;
+	currentPiece = null;
 	notify();
 	const onDrained = drained;
 	drained = null;
@@ -60,12 +100,22 @@ export function setVoiceTarget(language: LanguageInfo | null): void {
 
 export function queueVoiceReply(pieces: readonly VoicePiece[]): void {
 	if (pieces.length === 0) return;
+	if (paused) {
+		pausedPieces.push(...pieces);
+		notify();
+		return;
+	}
 	queue.push(...pieces);
 	warm(queue[0]);
+	warm(queue[1]);
 	void pump();
 }
 
 export function whenVoiceReplyDone(run: () => void): void {
+	if (paused) {
+		pausedDrained = run;
+		return;
+	}
 	if (!speaking && queue.length === 0) {
 		run();
 		return;
@@ -73,18 +123,69 @@ export function whenVoiceReplyDone(run: () => void): void {
 	drained = run;
 }
 
-function clearQueue(): void {
+export function pauseVoiceReply(): void {
+	if (paused) return;
+	paused = true;
+	const wasSpeaking = speaking;
+	generation += 1;
+	const remaining: VoicePiece[] = [];
+	if (currentPiece) remaining.push(currentPiece);
+	if (queue.length > 0) remaining.push(...queue.splice(0));
+	if (remaining.length > 0) pausedPieces.unshift(...remaining);
+	if (drained) {
+		pausedDrained = drained;
+		drained = null;
+	}
+	speaking = false;
+	currentPiece = null;
+	notify();
+	if (wasSpeaking) {
+		ownCall = true;
+		stopSpeaking();
+		ownCall = false;
+	}
+}
+
+export function resumeVoiceReply(): boolean {
+	if (!paused) return false;
+	paused = false;
+	const resumed = pausedPieces.splice(0);
+	const onDrained = pausedDrained;
+	pausedDrained = null;
+	if (resumed.length > 0) {
+		queue.push(...resumed);
+		drained = onDrained;
+		warm(queue[0]);
+		warm(queue[1]);
+		notify();
+		void pump();
+		return true;
+	}
+	notify();
+	return false;
+}
+
+function clearActiveQueue(): void {
 	generation += 1;
 	queue.length = 0;
 	drained = null;
-	if (!speaking) return;
+	const changed = speaking || currentPiece !== null;
 	speaking = false;
-	notify();
+	currentPiece = null;
+	if (changed) notify();
 }
 
 export function stopVoiceReply(): void {
 	const wasSpeaking = speaking;
-	clearQueue();
+	generation += 1;
+	queue.length = 0;
+	pausedPieces.length = 0;
+	drained = null;
+	pausedDrained = null;
+	const changed = speaking || currentPiece !== null || snapshot.hasPausedReply;
+	speaking = false;
+	currentPiece = null;
+	if (changed) notify();
 	if (!wasSpeaking) return;
 	ownCall = true;
 	stopSpeaking();
@@ -95,15 +196,19 @@ export function isVoiceReplySpeaking(): boolean {
 	return speaking;
 }
 
-export function useVoiceReplySpeaking(): boolean {
+export function useVoiceQueueSnapshot(): VoiceQueueSnapshot {
 	return useSyncExternalStore(
 		(listener) => {
 			listeners.add(listener);
 			return () => listeners.delete(listener);
 		},
-		() => speaking,
-		() => false,
+		() => snapshot,
+		() => SERVER_SNAPSHOT,
 	);
+}
+
+export function useVoiceReplySpeaking(): boolean {
+	return useVoiceQueueSnapshot().speaking;
 }
 
 export function useVoiceTarget(): void {

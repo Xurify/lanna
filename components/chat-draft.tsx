@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpIcon, LoaderCircleIcon } from "lucide-react";
 import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
+import { VoiceModeButton } from "@/components/chat/voice-mode-button";
+import { useVoiceModeSetting } from "@/components/chat/voice-setting";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { ChatAttachMenu } from "@/components/chat-attach-menu";
 import { DraftPdfChips } from "@/components/chat-pdf-button";
@@ -81,6 +83,7 @@ export function ChatDraft({
 	const [uploadingImage, setUploadingImage] = useState(false);
 	const [uploadError, setUploadError] = useState<string | null>(null);
 	const dictation = useDictation({ append: (spoken) => onChange(joinDictation(text, spoken)) });
+	const voiceOn = useVoiceModeSetting();
 	const canSend = !busy && !uploadingImage && (text.trim().length > 0 || dictation.active);
 	const draft = splitDraft(text);
 	const send = () => {
@@ -213,7 +216,8 @@ export function ChatDraft({
 							className="block max-h-60 min-h-20 w-full resize-none bg-transparent px-5 pt-4 font-ui text-lg leading-snug text-foreground outline-none [field-sizing:content] placeholder:text-ink-4"
 						/>
 						<div className="flex min-w-0 items-center gap-2 px-3 pb-3">
-							<DictationBar dictation={dictation} />
+							<VoiceModeButton voice={{ on: voiceOn, speaking: false }} answerByVoice={!dictation.needsSetup} />
+							<DictationBar dictation={dictation} compactOnMobile />
 							<ChatAttachMenu
 								onPdfAttached={(pdf) => {
 									onChange(joinDraft([...draft.pdfs, pdf], draft.rest, draft.images));

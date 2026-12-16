@@ -46,6 +46,7 @@ import { notifySettingsSaved } from "@/components/settings-signal";
 import { useNotificationLog } from "@/components/notifications/notification-store";
 import { stopPageSpeech } from "@/components/speech-control";
 import { PhraseLoopProvider } from "@/components/words/phrase-loop-context";
+import { VoiceSessionProvider } from "@/components/chat/voice-session";
 import { SelectionWordBankTrigger } from "@/components/words/selection-word-bank-trigger";
 export { timeAgo };
 
@@ -588,6 +589,7 @@ function SessionsSidebar() {
 		(id: string) => {
 			setDeleting(null);
 			setChats((prev) => (prev ? prev.filter((c) => c.id !== id) : prev));
+			window.dispatchEvent(new CustomEvent("lanna:chat-deleted", { detail: { ids: [id] } }));
 			if (pathname === `/chat/${id}`) router.push("/");
 		},
 		[pathname, router],
@@ -598,6 +600,7 @@ function SessionsSidebar() {
 			const gone = new Set(ids);
 			setChats((prev) => (prev ? prev.filter((c) => !gone.has(c.id)) : prev));
 			setSelected((prev) => new Set([...prev].filter((id) => !gone.has(id))));
+			window.dispatchEvent(new CustomEvent("lanna:chat-deleted", { detail: { ids } }));
 			if (ids.some((id) => pathname === `/chat/${id}`)) router.push("/");
 		},
 		[pathname, router],
@@ -1195,10 +1198,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 				<SessionsSidebar />
 				<div className="flex min-w-0 flex-1 flex-col">
 					<PhraseLoopProvider>
-						<main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] has-[[data-own-scroll]]:[scrollbar-gutter:auto] [&_[data-own-scroll]]:h-full">
-							<div className="lanna-drag sticky top-0 -mb-13 h-13" aria-hidden="true" />
-							{children}
-						</main>
+						<VoiceSessionProvider>
+							<main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] has-[[data-own-scroll]]:[scrollbar-gutter:auto] [&_[data-own-scroll]]:h-full">
+								<div className="lanna-drag sticky top-0 -mb-13 h-13" aria-hidden="true" />
+								{children}
+							</main>
+						</VoiceSessionProvider>
 					</PhraseLoopProvider>
 				</div>
 				<SelectionWordBankTrigger />
