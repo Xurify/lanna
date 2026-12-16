@@ -1,4 +1,5 @@
 import { ChatInputError, parseChatInput, type TurnInput } from "../../core/input-events.ts";
+import { parseVoiceTurnContext, type VoiceTurnContext } from "../../core/voice-reply.ts";
 import type { AgentFactory } from "./agent.ts";
 import { unknownChatResponse } from "./gates.ts";
 import { runTurn } from "./run.ts";
@@ -6,6 +7,7 @@ import { runTurn } from "./run.ts";
 interface TurnRequestBody {
 	chatId?: unknown;
 	input?: unknown;
+	voiceContext?: unknown;
 }
 
 function invalidJsonResponse(): Response {
@@ -28,5 +30,6 @@ export async function handleChatRequest(req: Request, buildAgent?: AgentFactory)
 		if (err instanceof ChatInputError) return Response.json({ error: err.message }, { status: 400 });
 		throw err;
 	}
-	return runTurn(chatId, input, buildAgent);
+	const voiceContext: VoiceTurnContext | undefined = parseVoiceTurnContext(body?.voiceContext);
+	return runTurn(chatId, input, buildAgent, voiceContext);
 }

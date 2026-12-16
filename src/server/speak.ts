@@ -176,6 +176,7 @@ export const STT_MAX_BYTES = 12 * 1024 * 1024;
 
 // ElevenLabs Scribe takes ISO 639-3 language_code values.
 const ISO3: Record<string, string> = {
+	en: "eng",
 	sk: "slk",
 	ru: "rus",
 	et: "est",
@@ -211,20 +212,24 @@ const ISO3: Record<string, string> = {
 
 export async function transcribe(
 	audio: Uint8Array,
-	lang = code(),
-	feature: Extract<VoiceFeature, "speech" | "pronounce"> = "speech",
+	lang: string = code(),
+	feature: Extract<VoiceFeature, "speech" | "pronounce" | "dictation"> = "speech",
+	preferredEngine?: SttEngine | "auto",
 ): Promise<{ text: string; engine: SttEngine }> {
-	const engine = sttEngine();
+	const engine = sttEngine(preferredEngine);
 	if (!engine)
 		throw new Error(
-			"No speech-to-text key: add an ElevenLabs, Groq, or Deepgram key in Settings → API keys, or type your line.",
+			preferredEngine && preferredEngine !== "auto"
+				? `No API key for ${preferredEngine} speech-to-text — add it in Settings → API keys or switch engine in Settings → Sound.`
+				: "No speech-to-text key: add an ElevenLabs, Groq, or Deepgram key in Settings → API keys, or type your line.",
 		);
 	if (audio.byteLength === 0) return { text: "", engine };
 	if (sttScript()) return { text: sttScript()!, engine };
+	const autoDetect = lang === "auto";
 	if (engine === "groq") {
 		const form = new FormData();
 		form.set("model", "whisper-large-v3-turbo");
-		form.set("language", lang);
+		if (!autoDetect) form.set("language", lang);
 		form.set("response_format", "json");
 		form.set("file", new Blob([audio as BlobPart], { type: "audio/wav" }), "line.wav");
 		const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
@@ -250,7 +255,7 @@ export async function transcribe(
 	if (engine === "elevenlabs") {
 		const form = new FormData();
 		form.set("model_id", "scribe_v3");
-		form.set("language_code", ISO3[lang] ?? lang);
+		if (!autoDetect) form.set("language_code", ISO3[lang] ?? lang);
 		form.set("tag_audio_events", "false");
 		form.set("diarize", "false");
 		form.set("file", new Blob([audio as BlobPart], { type: "audio/wav" }), "line.wav");
@@ -274,7 +279,8 @@ export async function transcribe(
 		});
 		return { text, engine };
 	}
-	const url = `https://api.deepgram.com/v1/listen?model=nova-3&language=${encodeURIComponent(lang)}&smart_format=true&punctuate=true`;
+	const query = autoDetect ? "detect_language=true" : `language=${encodeURIComponent(lang)}`;
+	const url = `https://api.deepgram.com/v1/listen?model=nova-3&${query}&smart_format=true&punctuate=true`;
 	const res = await fetch(url, {
 		method: "POST",
 		headers: { Authorization: `Token ${keyValue("DEEPGRAM_API_KEY")!}`, "Content-Type": "audio/wav" },

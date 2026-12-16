@@ -36,6 +36,8 @@ export interface ModelCatalogResponse {
 	slots: SlotPins;
 	providers: CatalogProvider[];
 	dictationReady?: boolean;
+	sttEngines?: ("elevenlabs" | "deepgram" | "groq")[];
+	elevenLabsReady?: boolean;
 }
 
 export interface CatalogProvider {

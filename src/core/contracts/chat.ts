@@ -15,6 +15,7 @@ export interface ChatRecord {
 	tutorUnit?: string;
 	tutorCounted?: boolean;
 	archivedAt?: string;
+	ephemeral?: boolean;
 	version?: number;
 }
 
@@ -63,6 +64,7 @@ export interface ChatSummary {
 	messageCount: number;
 	pendingProblem: boolean;
 	archived: boolean;
+	ephemeral?: boolean;
 	settings?: ChatSettings;
 }
 

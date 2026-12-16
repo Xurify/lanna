@@ -3,7 +3,7 @@ import type { ChatRecord, ChatSettings, ChatSummary, TurnUsage } from "./contrac
 import type { UserSettings } from "./settings.ts";
 
 export interface ChatStore {
-	createChat(title: string, kind?: "practice" | "chat"): ChatRecord;
+	createChat(title: string, kind?: "practice" | "chat", options?: { ephemeral?: boolean }): ChatRecord;
 	getChat(id: string): ChatRecord | null;
 	listChats(): ChatSummary[];
 	saveMessages(id: string, messages: LannaMessage[]): void;
@@ -13,6 +13,7 @@ export interface ChatStore {
 	saveSettings(id: string, settings: ChatSettings): void;
 	renameChat(id: string, title: string): ChatRecord;
 	setArchived(id: string, archived: boolean): ChatRecord;
+	setEphemeral(id: string, ephemeral: boolean): ChatRecord;
 	deleteChat(id: string): boolean;
 }
 

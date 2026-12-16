@@ -40,10 +40,12 @@ export function PhraseLoopPlayer({
 	code,
 	index,
 	setIndex,
+	onPlayingChange,
 	onClose,
 }: PhraseQueue & {
 	index: number;
 	setIndex: (index: number) => void;
+	onPlayingChange?: (playing: boolean) => void;
 	onClose: () => void;
 }) {
 	const [playing, setPlaying] = useState(false);
@@ -154,6 +156,17 @@ export function PhraseLoopPlayer({
 				() => playingRef.current,
 			),
 		[halt],
+	);
+
+	useEffect(() => {
+		onPlayingChange?.(playing);
+	}, [onPlayingChange, playing]);
+
+	useEffect(
+		() => () => {
+			onPlayingChange?.(false);
+		},
+		[onPlayingChange],
 	);
 
 	const current = items[index];

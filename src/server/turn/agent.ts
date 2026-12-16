@@ -11,6 +11,7 @@ import { asAgentMessages, type LannaMessage } from "../../core/chat-messages.ts"
 import type { ChatRecord } from "../../core/contracts/chat.ts";
 import { checkNote, checkText, ownReplyNoteFor } from "../../core/language-check.ts";
 import { resolveRoleSpec, type EffectiveSettings } from "../../core/settings-resolution.ts";
+import { voiceTurnPrompt, type VoiceTurnContext } from "../../core/voice-reply.ts";
 import { appContentNow } from "../app-content.ts";
 import { recordChatAnswer } from "../chat-evidence.ts";
 import { drawForReply, latestReplyText } from "../drawing.ts";
@@ -31,6 +32,7 @@ interface TurnAgentPlan {
 	settings: EffectiveSettings;
 	explainDecision?: ExplainTurnDecision;
 	explainQuestionText?: string;
+	voiceContext?: VoiceTurnContext;
 }
 
 const reviewSeam = {
@@ -148,7 +150,13 @@ function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingA
 			...options,
 			noteLearnerText: (text) => chatCheckerNote(text, plan),
 			checkReply: plan.explainDecision?.kind === "verbatim" ? undefined : replyCheckerNote,
-			appContent: [chatAppContent(plan.chatId), tutorUnitFragment(plan.chatId)].filter(Boolean).join("\n\n---\n\n"),
+			appContent: [
+				chatAppContent(plan.chatId),
+				tutorUnitFragment(plan.chatId),
+				plan.voiceContext ? voiceTurnPrompt(plan.voiceContext) : undefined,
+			]
+				.filter(Boolean)
+				.join("\n\n---\n\n"),
 		},
 	);
 	return agent;

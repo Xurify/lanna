@@ -14,7 +14,14 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { useAppearance } from "./appearance.tsx";
 import { SettingsGroup, SettingsSection } from "./controls.tsx";
-import { LessonSoundsRow, PlaybackSpeedRow, VolumeRow, WordLookupModeRow } from "./device-prefs.tsx";
+import {
+	LannaVoiceSettingsRows,
+	LessonSoundsRow,
+	PlaybackSpeedRow,
+	SpeechEngineSettingsRows,
+	VolumeRow,
+	WordLookupModeRow,
+} from "./device-prefs.tsx";
 import { SystemVoicesRow } from "./system-voices.tsx";
 import { SourcesSection } from "./sources-section.tsx";
 import { UpdateSettings } from "./update-settings.tsx";
@@ -74,7 +81,8 @@ export type SectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 
 const SECTION_KEYWORDS: Record<SectionId, string> = {
 	learner: "languages goals level explain parallels purpose minutes days",
-	sound: "volume speed voice voices playback lesson sounds audio",
+	sound:
+		"volume speed voice voices playback lesson sounds audio elevenlabs deepgram groq nova scribe dictation speech lanna voice",
 	notifications: "reminders alerts notify alarm wake bedside",
 	appearance: "theme day night dark light font colors text",
 	keyboard: "shortcuts keys rebind hotkeys",
@@ -432,13 +440,17 @@ function SettingsDialogBody({
 								{active === "sound" && (
 									<SettingsSection
 										title="Sound"
-										hint="Volume, speech speed, system voices and lesson sounds. Saved on this device."
+										hint="Volume, speech speed, providers, Lanna Voice and lesson sounds. Saved on this device."
 										testid="section-sound"
 									>
-										<SettingsGroup label="Voice" testid="group-voice">
+										<SettingsGroup label="Audio & speech" testid="group-voice">
 											<VolumeRow />
 											<PlaybackSpeedRow />
+											<SpeechEngineSettingsRows />
 											<SystemVoicesRow />
+										</SettingsGroup>
+										<SettingsGroup label="Lanna Voice" testid="group-lanna-voice">
+											<LannaVoiceSettingsRows />
 										</SettingsGroup>
 										<SettingsGroup label="Lessons" testid="group-sound">
 											<LessonSoundsRow />

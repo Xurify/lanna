@@ -68,7 +68,7 @@ export function StatsBar({
 		<div
 			data-testid="stats-bar"
 			// A pointer-events-none ancestor blocks clicks on its children unless they set pointer-events-auto.
-			className="pointer-events-auto relative flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground"
+			className="pointer-events-auto relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 pt-2 text-xs text-muted-foreground"
 		>
 			{leadingSlot}
 			{(chatId || turns.length > 0) && (
@@ -141,7 +141,9 @@ export function StatsBar({
 					)}
 				</div>
 			)}
-			{dictationSlot && <div className="flex min-w-0 flex-1 items-center justify-start">{dictationSlot}</div>}
+			{dictationSlot && (
+				<div className="flex shrink-0 items-center justify-start sm:min-w-0 sm:flex-1">{dictationSlot}</div>
+			)}
 			<ModelControl chatId={chatId} onModelChange={setSelectedModel} />
 		</div>
 	);

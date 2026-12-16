@@ -239,6 +239,12 @@ export async function transcribeClip(wav: Blob, lang?: string): Promise<string> 
 	const form = new FormData();
 	form.set("audio", wav, "line.wav");
 	if (lang) form.set("lang", lang);
+	try {
+		const engine = localStorage.getItem("lanna-voice-stt-engine");
+		if (engine === "elevenlabs" || engine === "deepgram" || engine === "groq") {
+			form.set("engine", engine);
+		}
+	} catch {}
 	const res = await fetch("/api/stt", { method: "POST", body: form });
 	const data = (await res.json().catch(() => ({}))) as { text?: string; message?: string };
 	if (!res.ok) throw new Error(data.message ?? `HTTP ${res.status}`);
