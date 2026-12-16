@@ -17,6 +17,7 @@ import {
 	repXp,
 	sameSentence,
 	sentenceTokens,
+	slotOf,
 	streakOf,
 	triggerOf,
 	unheardWord,
@@ -27,6 +28,8 @@ import {
 	unitStage,
 	allUnits,
 	xpLevel,
+	withRelearn,
+	RELEARN_GAP,
 } from "../src/core/lesson.ts";
 import type { LexiconEntry } from "../src/core/review.ts";
 
@@ -376,4 +379,46 @@ test("each new word gets an intro sentence the lesson does not ask", () => {
 		assert.ok(!asked.has(`${example.before}${example.word}${example.after}`), `${slug}`);
 		assert.ok(example.word.trim() && example.en.trim());
 	}
+});
+
+test("buildLesson keeps spare reps that share a slot with a lesson item, in sentences the lesson never asks", () => {
+	const plan = buildLesson(entries, "gen", { seed: 3 });
+	assert.ok(plan.spares && plan.spares.length > 0, "a grammar lesson carries spares");
+	const asked = new Set(plan.items.map((i) => i.sentence));
+	for (const spare of plan.spares) {
+		assert.equal(spare.kind, "type");
+		assert.ok(slotOf(spare), "every spare names its slot");
+		assert.ok(!asked.has(spare.sentence), "a spare is a sentence the lesson does not ask");
+	}
+	assert.ok(
+		plan.items.some((i) => plan.spares!.some((s) => slotOf(s) === slotOf(i) && s.slug !== i.slug)),
+		"some lesson item has a spare of the same slot in another word",
+	);
+});
+
+test("withRelearn brings a missed slot back as another word, RELEARN_GAP reps later", () => {
+	const plan = buildLesson(entries, "gen", { seed: 3 });
+	const index = plan.items.findIndex((i) => plan.spares!.some((s) => slotOf(s) === slotOf(i) && s.slug !== i.slug));
+	const missed = plan.items[index]!;
+	const next = withRelearn(plan, index, missed);
+	assert.equal(next.items.length, plan.items.length + 1);
+	const at = Math.min(index + 1 + RELEARN_GAP, plan.items.length);
+	const again = next.items[at]!;
+	assert.equal(again.id, `${missed.id}~again`);
+	assert.equal(again.again, true);
+	assert.equal(slotOf(again), slotOf(missed));
+	assert.notEqual(again.slug, missed.slug, "a different word");
+	assert.ok(again.againLike && missed.form?.startsWith(again.againLike));
+	assert.equal(next.spares!.length, plan.spares!.length - 1, "the spare is used once");
+});
+
+test("withRelearn falls back to the same rep at the end when no spare shares the slot", () => {
+	const plan = { ...buildLesson(entries, "gen", { seed: 3 }), spares: [] };
+	const missed = plan.items[0]!;
+	const next = withRelearn(plan, 0, missed);
+	const last = next.items.at(-1)!;
+	assert.equal(last.id, `${missed.id}~again`);
+	assert.equal(last.sentence, missed.sentence);
+	assert.equal(last.kind, "type");
+	assert.equal(last.againLike, undefined);
 });

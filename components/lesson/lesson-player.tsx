@@ -45,6 +45,7 @@ import {
 	type ItemKind,
 	formSlot,
 	type LessonItem,
+	withRelearn,
 	type LessonFocus,
 	type LessonPlan,
 	type LessonScore,
@@ -474,14 +475,7 @@ export function LessonPlayer({
 		const it = current.item;
 		if ((current.verdict === "wrong" || current.assisted) && returnsAtEnd(it)) {
 			relearned.current++;
-			const again: LessonItem = {
-				...it,
-				id: `${it.id}~again`,
-				kind: "type",
-				again: true,
-				options: undefined,
-			};
-			setPlan({ ...plan, items: [...plan.items, again] });
+			setPlan(withRelearn(plan, index, it));
 			nextTotal++;
 		}
 		if (index + 1 < nextTotal) setIndex((i) => i + 1);

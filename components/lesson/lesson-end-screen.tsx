@@ -587,7 +587,7 @@ const WORKED_GROUPS: Array<{ fate: WorkedFate; label: string }> = [
 
 function WorkedGroups({ missed, reps }: { missed: Rep[]; reps: Rep[] }) {
 	const rows = missed.map((rep) => {
-		const back = reps.find((o) => o.item.again && o.item.sentence === rep.item.sentence);
+		const back = reps.find((o) => o.item.again && o.item.id === `${rep.item.id}~again`);
 		const fate: WorkedFate = !back ? "once" : firstTry(back) === "missed" ? "again" : "fixed";
 		return { rep, back, fate };
 	});

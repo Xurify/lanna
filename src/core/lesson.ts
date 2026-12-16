@@ -770,6 +770,7 @@ export interface LessonItem {
 	trigger?: string;
 	mixed?: boolean;
 	again?: boolean;
+	againLike?: string;
 	hint: string;
 	rank?: number;
 	cat?: string;
@@ -1573,6 +1574,7 @@ export interface LessonPlan {
 	introductions?: Record<string, WordCardExample>;
 	gender?: AtlasGender;
 	focus?: LessonFocus;
+	spares?: LessonItem[];
 }
 
 const WARMUP_PATTERN: ItemKind[] = ["meaning", "choose", "type", "type", "type", "type"];
@@ -1723,6 +1725,8 @@ export function buildLesson(
 		if (fromMix) item.mixed = true;
 		items.push(item);
 	});
+	const spares =
+		info.kind === "words" ? [] : spareItems(main.list, used, keyOf, items, pool, rand, glossesOf(main.top));
 	const introductions = unmet
 		? introSentences(unit, main.top, unmet, new Set(items.map((i) => sentenceKey(i.sentence))), cost)
 		: {};
@@ -1734,7 +1738,57 @@ export function buildLesson(
 		...(Object.keys(introductions).length ? { introductions } : {}),
 		...(patterns.length ? { patterns } : {}),
 		...(opts.gender ? { gender: opts.gender } : {}),
+		...(spares.length ? { spares } : {}),
 	};
+}
+
+const SPARE_LIMIT = 12;
+
+function spareItems(
+	list: readonly Candidate[],
+	used: ReadonlySet<string>,
+	keyOf: (c: Candidate) => string,
+	items: readonly LessonItem[],
+	pool: readonly string[],
+	rand: () => number,
+	glosses: ReadonlyMap<string, readonly string[]>,
+): LessonItem[] {
+	const asked = new Set(items.map((i) => sentenceKey(i.sentence)));
+	const spares: LessonItem[] = [];
+	for (const c of list) {
+		if (spares.length >= SPARE_LIMIT) break;
+		if (used.has(keyOf(c)) || asked.has(sentenceKey(exampleText(c.entry.examples[c.index]!)))) continue;
+		const item = buildItem(c, "type", pool, rand, glosses);
+		if (!slotOf(item)) continue;
+		asked.add(sentenceKey(item.sentence));
+		spares.push({ ...item, id: `spare-${item.id}` });
+	}
+	return spares;
+}
+
+export const RELEARN_GAP = 3;
+
+function slotLabel(item: Pick<LessonItem, "form">): string | undefined {
+	const at = item.form?.lastIndexOf(" of ") ?? -1;
+	return at > 0 ? item.form!.slice(0, at) : undefined;
+}
+
+export function slotOf(item: Pick<LessonItem, "unit" | "gender" | "form">): string | undefined {
+	const label = slotLabel(item);
+	return label ? `${item.unit}|${item.gender ?? ""}|${label}` : undefined;
+}
+
+export function withRelearn(plan: LessonPlan, index: number, missed: LessonItem): LessonPlan {
+	const slot = slotOf(missed);
+	const spare = slot ? plan.spares?.find((s) => s.slug !== missed.slug && slotOf(s) === slot) : undefined;
+	const id = `${missed.id}~again`;
+	if (!spare) {
+		return { ...plan, items: [...plan.items, { ...missed, id, kind: "type", again: true, options: undefined }] };
+	}
+	const again: LessonItem = { ...spare, id, again: true, againLike: slotLabel(missed), options: undefined };
+	const items = [...plan.items];
+	items.splice(Math.min(index + 1 + RELEARN_GAP, items.length), 0, again);
+	return { ...plan, items, spares: plan.spares!.filter((s) => s !== spare) };
 }
 
 function introSentences(
