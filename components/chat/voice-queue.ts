@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { soundOn } from "@/components/lesson/sound";
 import { prefetchSpeech, speak, useActiveLanguage } from "@/components/speech";
 import { registerSpeechStopper, stopSpeaking } from "@/components/speech-control";
-import { getVoiceSlowTarget, getVoiceTtsEngine } from "@/components/chat/voice-setting";
+import { getVoiceSlowTarget } from "@/components/chat/voice-setting";
 import { TUTOR_VOICE, voiceLanguage, type LanguageInfo, type VoicePiece } from "@/src/core";
 
 export interface VoiceQueueSnapshot {
@@ -57,18 +57,9 @@ function languageOf(piece: VoicePiece): LanguageInfo | undefined {
 	return voiceLanguage(piece.lang);
 }
 
-function speechOptionsFor(piece: VoicePiece): {
-	slow?: boolean;
-	prefer?: "elevenlabs";
-	skip?: readonly ("elevenlabs" | "edge" | "piper")[];
-} {
-	const ttsEngine = getVoiceTtsEngine();
+function speechOptionsFor(piece: VoicePiece): { slow?: boolean } {
 	const slow = piece.lang !== "tutor" && getVoiceSlowTarget();
-	return {
-		...(slow ? { slow: true } : {}),
-		...(ttsEngine === "elevenlabs" ? { prefer: "elevenlabs" as const } : {}),
-		...(ttsEngine === "edge" ? { skip: ["elevenlabs"] as const } : {}),
-	};
+	return slow ? { slow: true } : {};
 }
 
 function warm(piece: VoicePiece | undefined): void {
@@ -123,6 +114,14 @@ export function queueVoiceReply(pieces: readonly VoicePiece[]): void {
 	queue.push(...pieces);
 	warm(queue[0]);
 	warm(queue[1]);
+	void pump();
+}
+
+export function replayVoicePiece(piece: VoicePiece): void {
+	if (paused) return;
+	stopVoiceReply();
+	queue.push(piece);
+	warm(piece);
 	void pump();
 }
 

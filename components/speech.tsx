@@ -9,7 +9,7 @@ import { sharedJson } from "@/lib/shared-fetch";
 import { markAudioInline, SILENT_WAV_DATA_URI } from "@/components/audio-unlock";
 import { soundOn, subscribeSound, unlockSound, volume } from "@/components/lesson/sound";
 import { registerSpeechStopper, stopSpeaking } from "@/components/speech-control";
-import { LANGUAGES, isLanguageId, voiceLanguage, type LanguageInfo } from "@/src/core";
+import { LANGUAGES, VOICE_TTS_ENGINE_STORAGE_KEY, isLanguageId, voiceLanguage, type LanguageInfo } from "@/src/core";
 
 export { stopSpeaking };
 export { stopPageSpeech } from "@/components/speech-control";
@@ -449,13 +449,25 @@ function ensureGain(entry: CachedClip): Promise<number> {
 	return entry.gainPromise;
 }
 
+function preferredTtsEngine(): "auto" | "elevenlabs" | "edge" {
+	try {
+		const stored = localStorage.getItem(VOICE_TTS_ENGINE_STORAGE_KEY);
+		return stored === "elevenlabs" || stored === "edge" ? stored : "auto";
+	} catch {
+		return "auto";
+	}
+}
+
 function ttsUrl(code: string, text: string, options: SpeakOptions = {}): string {
 	const query = new URLSearchParams({ lang: code, text });
 	if (options.voice) query.set("voice", options.voice);
 	if (options.gender) query.set("gender", options.gender);
 	if (options.style) query.set("style", options.style);
-	if (options.prefer) query.set("prefer", options.prefer);
-	if (options.skip && options.skip.length > 0) query.set("skip", options.skip.join(","));
+	const engine = preferredTtsEngine();
+	const prefer = options.prefer ?? (engine === "elevenlabs" ? "elevenlabs" : undefined);
+	const skip = options.skip ?? (engine === "edge" ? (["elevenlabs"] as const) : undefined);
+	if (prefer) query.set("prefer", prefer);
+	if (skip && skip.length > 0) query.set("skip", skip.join(","));
 	return `/api/tts?${query.toString()}`;
 }
 

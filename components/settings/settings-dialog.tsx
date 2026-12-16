@@ -15,9 +15,10 @@ import { Input } from "@/components/ui/input";
 import { useAppearance } from "./appearance.tsx";
 import { SettingsGroup, SettingsSection } from "./controls.tsx";
 import {
+	AskVoiceSettingsRows,
 	LessonSoundsRow,
 	PlaybackSpeedRow,
-	TutorVoiceSettingsRows,
+	SpeechEngineSettingsRows,
 	VolumeRow,
 	WordLookupModeRow,
 } from "./device-prefs.tsx";
@@ -80,7 +81,8 @@ export type SectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 
 const SECTION_KEYWORDS: Record<SectionId, string> = {
 	learner: "languages goals level explain parallels purpose minutes days",
-	sound: "volume speed voice voices playback lesson sounds audio elevenlabs deepgram groq nova scribe dictation speech",
+	sound:
+		"volume speed voice voices playback lesson sounds audio elevenlabs deepgram groq nova scribe dictation speech ask by voice",
 	notifications: "reminders alerts notify alarm wake bedside",
 	appearance: "theme day night dark light font colors text",
 	keyboard: "shortcuts keys rebind hotkeys",
@@ -438,16 +440,17 @@ function SettingsDialogBody({
 								{active === "sound" && (
 									<SettingsSection
 										title="Sound"
-										hint="Volume, speech speed, system voices and lesson sounds. Saved on this device."
+										hint="Volume, speech speed, providers, Ask by voice and lesson sounds. Saved on this device."
 										testid="section-sound"
 									>
 										<SettingsGroup label="Voice" testid="group-voice">
 											<VolumeRow />
 											<PlaybackSpeedRow />
+											<SpeechEngineSettingsRows />
 											<SystemVoicesRow />
 										</SettingsGroup>
-										<SettingsGroup label="Tutor voice" testid="group-tutor-voice">
-											<TutorVoiceSettingsRows />
+										<SettingsGroup label="Ask by voice" testid="group-ask-voice">
+											<AskVoiceSettingsRows />
 										</SettingsGroup>
 										<SettingsGroup label="Lessons" testid="group-sound">
 											<LessonSoundsRow />

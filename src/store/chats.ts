@@ -17,6 +17,7 @@ interface CachedChatSummary {
 
 interface CachedChatList {
 	dirMtimeNs: bigint;
+	fileCount: number;
 	summaries: ChatSummary[];
 }
 
@@ -45,7 +46,7 @@ function projectSummary(record: ChatRecord): ChatSummary | null {
 	}
 }
 
-function createChat(title: string, kind?: "practice" | "chat"): ChatRecord {
+function createChat(title: string, kind?: "practice" | "chat", options?: { ephemeral?: boolean }): ChatRecord {
 	const now = new Date().toISOString();
 	const record: ChatRecord = {
 		id: `chat_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`,
@@ -54,10 +55,11 @@ function createChat(title: string, kind?: "practice" | "chat"): ChatRecord {
 		updatedAt: now,
 		messages: [],
 		kind: kind ?? "chat",
+		...(options?.ephemeral ? { ephemeral: true } : {}),
 	};
 	fs.mkdirSync(PATHS.chats, { recursive: true });
 	writeChat(record);
-	emit("chats-changed", {});
+	if (!options?.ephemeral) emit("chats-changed", {});
 	return { ...record, version: CURRENT_CHAT_VERSION };
 }
 
@@ -125,7 +127,7 @@ function listChats(): ChatSummary[] {
 		}
 		const names = fs.readdirSync(dir).filter((name) => name.endsWith(".json"));
 		const cachedList = listCache.get(dir);
-		if (cachedList && cachedList.dirMtimeNs === dirStat.mtimeNs && cachedList.summaries.length === names.length) {
+		if (cachedList && cachedList.dirMtimeNs === dirStat.mtimeNs && cachedList.fileCount === names.length) {
 			let allMatch = true;
 			for (const name of names) {
 				const filePath = path.join(dir, name);
@@ -142,10 +144,10 @@ function listChats(): ChatSummary[] {
 		for (const name of names) {
 			const filePath = path.join(dir, name);
 			const summary = summaryForFile(filePath, name.slice(0, -5));
-			if (summary) summaries.push(summary);
+			if (summary && !summary.ephemeral) summaries.push(summary);
 		}
 		summaries.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
-		listCache.set(dir, { dirMtimeNs: dirStat.mtimeNs, summaries });
+		listCache.set(dir, { dirMtimeNs: dirStat.mtimeNs, fileCount: names.length, summaries });
 		return summaries.map((summary) => ({ ...summary }));
 	} catch {
 		return [];
@@ -202,6 +204,16 @@ function setArchived(id: string, archived: boolean): ChatRecord {
 	if (!record) throw new Error(`Chat not found: ${id}`);
 	if (archived) record.archivedAt = record.archivedAt ?? new Date().toISOString();
 	else delete record.archivedAt;
+	writeChat(record);
+	emit("chats-changed", {});
+	return record;
+}
+
+function setEphemeral(id: string, ephemeral: boolean): ChatRecord {
+	const record = getChat(id);
+	if (!record) throw new Error(`Chat not found: ${id}`);
+	if (ephemeral) record.ephemeral = true;
+	else delete record.ephemeral;
 	writeChat(record);
 	emit("chats-changed", {});
 	return record;
@@ -270,6 +282,7 @@ export const chatStore: ChatStore = {
 	markTutorCounted,
 	renameChat,
 	setArchived,
+	setEphemeral,
 	deleteChat,
 	appendTurnUsage,
 };

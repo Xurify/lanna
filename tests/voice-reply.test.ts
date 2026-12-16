@@ -17,6 +17,7 @@ import {
 import { TUTOR_VOICE, voiceLanguage } from "../src/core/language.ts";
 import { registerSpeechStopper, stopPageSpeech, stopSpeaking } from "../components/speech-control.ts";
 import { availableSttEngines, sttEngine } from "../src/server/stt-engine.ts";
+import { chatStore } from "../src/store/chats.ts";
 import { patchEnv } from "./helpers/globals.ts";
 
 const tutor = (text: string) => ({ type: "text", text });
@@ -291,5 +292,26 @@ describe("voice turn prompt and screen context", () => {
 
 		const withScreen = voiceTurnPrompt({ spoken: true, screen: "Page: Grammar (/grammar) — Genitive" });
 		assert.match(withScreen, /Currently on the learner's screen: Page: Grammar \(\/grammar\) — Genitive/);
+	});
+});
+
+describe("ephemeral quick-ask voice sessions", () => {
+	it("keeps ephemeral voice chats out of listChats until promoted to Ask", () => {
+		const saved = chatStore.createChat("Saved chat", "chat");
+		const quick = chatStore.createChat("Quick voice question", "chat", { ephemeral: true });
+		try {
+			const before = chatStore.listChats().map((entry) => entry.id);
+			assert.ok(before.includes(saved.id));
+			assert.ok(!before.includes(quick.id));
+			assert.equal(chatStore.getChat(quick.id)?.ephemeral, true);
+
+			chatStore.setEphemeral(quick.id, false);
+			const after = chatStore.listChats().map((entry) => entry.id);
+			assert.ok(after.includes(quick.id));
+			assert.equal(chatStore.getChat(quick.id)?.ephemeral, undefined);
+		} finally {
+			chatStore.deleteChat(saved.id);
+			chatStore.deleteChat(quick.id);
+		}
 	});
 });

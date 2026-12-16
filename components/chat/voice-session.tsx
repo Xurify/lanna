@@ -12,7 +12,7 @@ import {
 	useState,
 	type ReactNode,
 } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { SessionModel } from "@/components/session-core";
 import { isTurnRunning, type SessionKind, type SessionStatus } from "@/components/session/state";
 import { useServerEvent } from "@/components/server-events";
@@ -36,6 +36,7 @@ import {
 import {
 	pauseVoiceReply,
 	queueVoiceReply,
+	replayVoicePiece,
 	resumeVoiceReply,
 	stopVoiceReply,
 	useVoiceQueueSnapshot,
@@ -66,6 +67,22 @@ export interface BoundVoiceChat {
 	id: string;
 	title: string;
 	kind: SessionKind;
+	ephemeral?: boolean;
+}
+
+const MAX_DOCK_PHRASES = 3;
+
+function extractTargetPieces(pieces: readonly VoicePiece[]): VoicePiece[] {
+	const seen = new Set<string>();
+	const unique: VoicePiece[] = [];
+	for (const piece of pieces) {
+		if (piece.lang === "tutor") continue;
+		const key = `${piece.lang}:${piece.text.trim().toLowerCase()}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		unique.push(piece);
+	}
+	return unique.slice(-MAX_DOCK_PHRASES);
 }
 
 export interface ActiveChatVoiceBridge {
@@ -113,8 +130,9 @@ function readBoundChat(): BoundVoiceChat | null {
 		if (typeof parsed.id !== "string" || !parsed.id) return null;
 		return {
 			id: parsed.id,
-			title: typeof parsed.title === "string" && parsed.title ? parsed.title : "Tutor voice",
+			title: typeof parsed.title === "string" && parsed.title ? parsed.title : "Ask by voice",
 			kind: parsed.kind === "practice" ? "practice" : "chat",
+			...(parsed.ephemeral ? { ephemeral: true } : {}),
 		};
 	} catch {
 		return null;
@@ -153,8 +171,10 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 	const queue = useVoiceQueueSnapshot();
 	useVoiceTarget();
 	const pathname = usePathname();
+	const router = useRouter();
 	const phraseLoop = usePhraseLoop();
-	const pauseReason = voiceAudioRouteReason(pathname) ?? (phraseLoop.playing ? "phrase loop" : null);
+	const routePauseReason = voiceAudioRouteReason(pathname);
+	const pauseReason = routePauseReason ?? (phraseLoop.playing ? "phrase loop" : null);
 	const pageLabel = voicePageLabel(pathname);
 
 	const [boundChat, setBoundChatState] = useState<BoundVoiceChat | null>(null);
@@ -166,6 +186,7 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 	const [bgState, setBgState] = useState<BackgroundTurnState>(IDLE_BACKGROUND);
 	const bgModelRef = useRef<SessionModel | null>(null);
 	const [lastReplyPieces, setLastReplyPieces] = useState<VoicePiece[]>([]);
+	const [targetPieces, setTargetPieces] = useState<VoicePiece[]>([]);
 	const [dockNotice, setDockNotice] = useState<string | null>(null);
 
 	const turnRef = useRef<ReplyTurn | null>(null);
@@ -223,18 +244,23 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 			const response = await fetch("/api/chats", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ title: firstPrompt.slice(0, 60) || "Tutor voice", kind: "chat" }),
+				body: JSON.stringify({
+					title: firstPrompt.slice(0, 60) || "Ask by voice",
+					kind: "chat",
+					ephemeral: true,
+				}),
 			});
 			if (!response.ok) {
 				const detail = (await response.json().catch(() => ({}))) as { message?: string };
-				setDockNotice(detail.message ?? `Could not start voice chat (${response.status}).`);
+				setDockNotice(detail.message ?? `Could not start voice session (${response.status}).`);
 				return null;
 			}
-			const created = (await response.json()) as { id: string; title?: string };
+			const created = (await response.json()) as { id: string; title?: string; ephemeral?: boolean };
 			const chat: BoundVoiceChat = {
 				id: created.id,
-				title: created.title || "Tutor voice",
+				title: created.title || "Ask by voice",
 				kind: "chat",
+				ephemeral: created.ephemeral ?? true,
 			};
 			setBoundChat(chat);
 			return chat;
@@ -263,9 +289,15 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 							messages?: LannaMessage[];
 							title?: string;
 							kind?: SessionKind;
+							ephemeral?: boolean;
 						};
 						if (snapshot.title && snapshot.title !== targetChat.title) {
-							targetChat = { id: targetChat.id, title: snapshot.title, kind: snapshot.kind ?? targetChat.kind };
+							targetChat = {
+								id: targetChat.id,
+								title: snapshot.title,
+								kind: snapshot.kind ?? targetChat.kind,
+								...(snapshot.ephemeral ? { ephemeral: true } : {}),
+							};
 							setBoundChat(targetChat);
 						}
 						initialMessages = Array.isArray(snapshot.messages) ? snapshot.messages : [];
@@ -298,8 +330,8 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 		[attachBackgroundModel, createVoiceChat, setBoundChat],
 	);
 
-	const onBoundChat = Boolean(boundChat && activeChatId === boundChat.id && activeChatRef.current);
-	const dockVisible = on && !onBoundChat;
+	const onActiveChat = Boolean(activeChatId && activeChatRef.current);
+	const dockVisible = on && !onActiveChat && !routePauseReason;
 
 	const dockDictation = useDictation({
 		append: (spoken) => {
@@ -331,7 +363,7 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 		});
 	}, [sendFromDock]);
 
-	const activeChat = onBoundChat ? activeChatRef.current : null;
+	const activeChat = onActiveChat ? activeChatRef.current : null;
 	const sourceChatId = activeChat ? activeChat.chatId : bgState.chatId;
 	const sourceMessages = activeChat ? activeChat.messages : bgState.messages;
 	const sourceBusy = activeChat ? activeChat.busy : isTurnRunning(bgState.status);
@@ -372,7 +404,6 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 					stopVoiceReply();
 					turnRef.current = null;
 				}
-				setBoundChat({ id: bridge.chatId, title: bridge.title, kind: bridge.kind });
 				return;
 			}
 			setActiveChatId(null);
@@ -384,6 +415,7 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 				!turnRef.current.done &&
 				previous.busy
 			) {
+				setBoundChat({ id: previous.chatId, title: previous.title, kind: previous.kind });
 				const seed =
 					lastNativeMessagesRef.current?.chatId === previous.chatId
 						? lastNativeMessagesRef.current.messages
@@ -536,10 +568,15 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 		if (pieces.length > turn.spoken) {
 			queueVoiceReply(pieces.slice(turn.spoken));
 			turn.spoken = pieces.length;
+			const spokenTargets = extractTargetPieces(pieces);
+			if (spokenTargets.length > 0) setTargetPieces(spokenTargets);
 		}
 		if (!final) return;
 		turn.done = true;
-		if (pieces.length > 0) setLastReplyPieces(pieces);
+		if (pieces.length > 0) {
+			setLastReplyPieces(pieces);
+			setTargetPieces(extractTargetPieces(pieces));
+		}
 		if (!sourceError && turn.hadText) {
 			whenVoiceReplyDone(openAnswerMic);
 		}
@@ -683,6 +720,44 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 		queueVoiceReply(lastReplyPieces);
 	}, [lastReplyPieces, latestRef]);
 
+	const replayTargetPiece = useCallback(
+		(piece: VoicePiece) => {
+			if (latestRef.current.pauseReason) return;
+			setSoundOn(true);
+			unlockSpeechAudio();
+			setDockNotice(null);
+			replayVoicePiece(piece);
+		},
+		[latestRef],
+	);
+
+	const resetQuickSession = useCallback(() => {
+		stopFromDock();
+		turnRef.current = null;
+		setBoundChat(null);
+		setLastReplyPieces([]);
+		setTargetPieces([]);
+		setDockNotice(null);
+	}, [setBoundChat, stopFromDock]);
+
+	const openInAsk = useCallback(async () => {
+		const current = latestRef.current.boundChat;
+		if (!current) return;
+		if (current.ephemeral) {
+			try {
+				const response = await fetch(`/api/chats/${encodeURIComponent(current.id)}`, {
+					method: "PUT",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ ephemeral: false }),
+				});
+				if (response.ok) {
+					setBoundChat({ id: current.id, title: current.title, kind: current.kind });
+				}
+			} catch {}
+		}
+		router.push(`/chat/${encodeURIComponent(current.id)}`);
+	}, [latestRef, router, setBoundChat]);
+
 	const cycleMicLanguage = useCallback(() => {
 		const index = MIC_LANG_ORDER.indexOf(micLanguage);
 		setVoiceMicLanguage(MIC_LANG_ORDER[(index + 1) % MIC_LANG_ORDER.length]!);
@@ -714,8 +789,8 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 		[on, queue.speaking, queue.paused, pauseReason, boundChat, registerActiveChat, syncActiveChat],
 	);
 
-	const dockBusy = !onBoundChat && isTurnRunning(bgState.status);
-	const dockError = dockNotice ?? dockDictation.error ?? (!onBoundChat ? bgState.error : null);
+	const dockBusy = !onActiveChat && isTurnRunning(bgState.status);
+	const dockError = dockNotice ?? dockDictation.error ?? (!onActiveChat ? bgState.error : null);
 
 	return (
 		<VoiceSessionContext.Provider value={contextValue}>
@@ -725,6 +800,7 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 					chat={boundChat}
 					speaking={queue.speaking}
 					currentPiece={queue.currentPiece}
+					targetPieces={targetPieces}
 					pausedReason={pauseReason}
 					pageLabel={pageLabel}
 					thinking={dockBusy}
@@ -743,6 +819,9 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 					onStop={stopFromDock}
 					onSendNow={sendNowFromDock}
 					onReplay={replayFromDock}
+					onReplayPiece={replayTargetPiece}
+					onReset={resetQuickSession}
+					onOpenInAsk={() => void openInAsk()}
 					onCycleMicLanguage={cycleMicLanguage}
 					onToggleSlowTarget={toggleSlowTarget}
 					onToggleShareScreen={toggleShareScreen}

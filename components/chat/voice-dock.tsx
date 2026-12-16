@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Link from "next/link";
 import {
 	ArrowUpIcon,
 	AudioLinesIcon,
@@ -11,9 +10,11 @@ import {
 	MessageSquareTextIcon,
 	MicIcon,
 	PauseIcon,
+	PlusIcon,
 	RotateCcwIcon,
 	SnailIcon,
 	SquareIcon,
+	Volume2Icon,
 	XIcon,
 } from "lucide-react";
 import { CapLabel } from "@/components/ui/cap-label";
@@ -29,6 +30,7 @@ interface VoiceDockProps {
 	chat: BoundVoiceChat | null;
 	speaking: boolean;
 	currentPiece: VoicePiece | null;
+	targetPieces: readonly VoicePiece[];
 	pausedReason: string | null;
 	pageLabel: string | null;
 	thinking: boolean;
@@ -47,6 +49,9 @@ interface VoiceDockProps {
 	onStop: () => void;
 	onSendNow: () => void;
 	onReplay: () => void;
+	onReplayPiece: (piece: VoicePiece) => void;
+	onReset: () => void;
+	onOpenInAsk: () => void;
 	onCycleMicLanguage: () => void;
 	onToggleSlowTarget: () => void;
 	onToggleShareScreen: () => void;
@@ -62,6 +67,7 @@ export function VoiceDock({
 	chat,
 	speaking,
 	currentPiece,
+	targetPieces,
 	pausedReason,
 	pageLabel,
 	thinking,
@@ -80,6 +86,9 @@ export function VoiceDock({
 	onStop,
 	onSendNow,
 	onReplay,
+	onReplayPiece,
+	onReset,
+	onOpenInAsk,
 	onCycleMicLanguage,
 	onToggleSlowTarget,
 	onToggleShareScreen,
@@ -99,7 +108,7 @@ export function VoiceDock({
 	const hasHeard = heardPreview.trim().length > 0;
 	const batchMode = sttEngine !== null && sttEngine !== "deepgram";
 	const canSendNow = state === "listening" && (hasHeard || (batchMode && dictationPhase === "recording"));
-	const chatHref = chat ? `/chat/${encodeURIComponent(chat.id)}` : null;
+	const hasSession = Boolean(chat || targetPieces.length > 0 || canReplay);
 	const dockRef = useRef<HTMLDivElement | null>(null);
 
 	useEffect(() => {
@@ -130,7 +139,7 @@ export function VoiceDock({
 			ref={dockRef}
 			className="@container relative z-40 shrink-0 border-t border-line-2 bg-card pb-[env(safe-area-inset-bottom)]"
 			role="region"
-			aria-label="Tutor voice mode"
+			aria-label="Ask by voice"
 			data-testid="voice-dock"
 			data-state={state}
 		>
@@ -179,14 +188,14 @@ export function VoiceDock({
 							data-testid="voice-dock-caption"
 							className="truncate font-ui text-[15px] leading-snug font-semibold text-foreground"
 						>
-							Tutor is answering…
+							Answering…
 						</p>
 					) : (
 						<p
 							data-testid="voice-dock-title"
 							className="truncate font-ui text-[15px] leading-snug font-semibold text-foreground"
 						>
-							Tutor voice
+							Ask by voice
 						</p>
 					)}
 
@@ -245,8 +254,8 @@ export function VoiceDock({
 						<Hint
 							label={
 								shareScreen
-									? `Tutor sees ${pageLabel} when you speak (click to turn off)`
-									: `Share ${pageLabel} with tutor when you speak`
+									? `Sees ${pageLabel} when you speak (click to turn off)`
+									: `Share ${pageLabel} when you speak`
 							}
 							side="top"
 						>
@@ -254,7 +263,7 @@ export function VoiceDock({
 								type="button"
 								data-testid="voice-dock-screen"
 								aria-pressed={shareScreen}
-								aria-label={`Share ${pageLabel} with tutor`}
+								aria-label={`Share ${pageLabel} with Ask`}
 								onClick={(event) => {
 									blurAfterPointerClick(event);
 									onToggleShareScreen();
@@ -321,24 +330,45 @@ export function VoiceDock({
 						</Hint>
 					)}
 
-					{chatHref && (
-						<Hint label="Open chat transcript" side="top">
-							<Link
-								href={chatHref}
-								data-testid="voice-dock-chat"
-								aria-label="Open chat transcript"
+					{state !== "paused" && hasSession && (
+						<Hint label="Start a new voice question" side="top">
+							<button
+								type="button"
+								data-testid="voice-dock-reset"
+								aria-label="Start a new voice question"
+								onClick={(event) => {
+									blurAfterPointerClick(event);
+									onReset();
+								}}
 								className={cn(QUIET_BUTTON, "hidden @md:grid")}
 							>
-								<MessageSquareTextIcon className="size-4" aria-hidden="true" />
-							</Link>
+								<PlusIcon className="size-4" aria-hidden="true" />
+							</button>
 						</Hint>
 					)}
 
-					<Hint label="Turn off voice mode" side="top">
+					{chat && (
+						<Hint label={chat.ephemeral ? "Save and open in Ask" : "Open in Ask"} side="top">
+							<button
+								type="button"
+								data-testid="voice-dock-chat"
+								aria-label={chat.ephemeral ? "Save and open in Ask" : "Open in Ask"}
+								onClick={(event) => {
+									blurAfterPointerClick(event);
+									onOpenInAsk();
+								}}
+								className={cn(QUIET_BUTTON, "hidden @md:grid")}
+							>
+								<MessageSquareTextIcon className="size-4" aria-hidden="true" />
+							</button>
+						</Hint>
+					)}
+
+					<Hint label="Turn off Ask by voice" side="top">
 						<button
 							type="button"
 							data-testid="voice-dock-close"
-							aria-label="Turn off voice mode"
+							aria-label="Turn off Ask by voice"
 							onClick={(event) => {
 								blurAfterPointerClick(event);
 								onClose();
@@ -350,6 +380,29 @@ export function VoiceDock({
 					</Hint>
 				</div>
 			</div>
+			{state !== "paused" && targetPieces.length > 0 && (
+				<div
+					data-testid="voice-dock-phrases"
+					className="mx-auto flex max-w-4xl flex-wrap items-center gap-1.5 px-3 pb-2 @lg:px-5 @2xl:px-6"
+				>
+					{targetPieces.map((piece, index) => (
+						<button
+							key={`${piece.lang}-${piece.text}-${index}`}
+							type="button"
+							data-testid="voice-dock-phrase"
+							onClick={(event) => {
+								blurAfterPointerClick(event);
+								onReplayPiece(piece);
+							}}
+							aria-label={`Play ${piece.text}`}
+							className="q-hit lanna-press inline-flex max-w-full items-center gap-1.5 rounded-full border border-teal/30 bg-teal-wash px-2.5 py-0.5 font-prose text-xs font-medium text-teal-2 transition-colors hover:border-teal/60"
+						>
+							<Volume2Icon className="size-3 shrink-0" aria-hidden="true" />
+							<CapLabel className="overflow-x-clip text-ellipsis whitespace-nowrap">{piece.text}</CapLabel>
+						</button>
+					))}
+				</div>
+			)}
 		</div>
 	);
 }
@@ -450,11 +503,11 @@ function PrimaryControl({
 	}
 
 	return (
-		<Hint label={needsMicSetup ? "Add a speech-to-text key to talk" : "Talk to tutor"} side="top">
+		<Hint label={needsMicSetup ? "Add a speech-to-text key to talk" : "Ask by voice"} side="top">
 			<button
 				type="button"
 				data-testid="voice-dock-talk"
-				aria-label={needsMicSetup ? "Set up microphone" : "Talk to tutor"}
+				aria-label={needsMicSetup ? "Set up microphone" : "Ask by voice"}
 				onClick={(event) => {
 					blurAfterPointerClick(event);
 					onTalk();
@@ -509,21 +562,21 @@ function StatusText({
 	if (state === "speaking") {
 		return (
 			<span data-testid="voice-dock-status" className="truncate text-teal-2">
-				Tutor voice · Speaking
+				Ask by voice · Speaking
 			</span>
 		);
 	}
 	if (state === "listening") {
 		return (
 			<span data-testid="voice-dock-status" className="truncate text-destructive">
-				Tutor voice · Listening
+				Ask by voice · Listening
 			</span>
 		);
 	}
 	if (state === "thinking") {
 		return (
 			<span data-testid="voice-dock-status" className="truncate text-teal-2">
-				Tutor voice · Answering
+				Ask by voice · Answering
 			</span>
 		);
 	}

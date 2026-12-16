@@ -100,6 +100,9 @@ export type VoiceSttEngineChoice = "auto" | VoiceSttEngine;
 export type VoiceTtsEngineChoice = "auto" | "elevenlabs" | "edge";
 export type VoiceMicLanguage = "auto" | "en" | "target";
 
+export const VOICE_TTS_ENGINE_STORAGE_KEY = "lanna-voice-tts-engine";
+export const VOICE_STT_ENGINE_STORAGE_KEY = "lanna-voice-stt-engine";
+
 // Deepgram Nova-3 multilingual code-switching ("language=multi") covers these ISO 639-1 codes (Deepgram docs).
 const DEEPGRAM_MULTI_CODES = new Set(["en", "es", "fr", "de", "hi", "ru", "pt", "ja", "it", "nl"]);
 

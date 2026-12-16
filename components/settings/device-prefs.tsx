@@ -139,14 +139,10 @@ export function LessonSoundsRow() {
 	);
 }
 
-export function TutorVoiceSettingsRows() {
+export function SpeechEngineSettingsRows() {
 	const { catalog } = useModelCatalog();
-	const activeLanguage = useActiveLanguage();
 	const sttEngine = useVoiceSttEngine();
 	const ttsEngine = useVoiceTtsEngine();
-	const micLanguage = useVoiceMicLanguage();
-	const slowTarget = useVoiceSlowTarget();
-	const shareScreen = useVoiceShareScreen();
 
 	const availableStt = catalog?.sttEngines ?? (catalog?.dictationReady ? ["deepgram"] : []);
 	const sttStatus =
@@ -167,17 +163,11 @@ export function TutorVoiceSettingsRows() {
 		{ value: "edge", label: "Edge (free)" },
 	];
 
-	const langOptions: readonly { value: VoiceMicLanguage; label: string }[] = [
-		{ value: "auto", label: "Auto" },
-		{ value: "en", label: "English" },
-		{ value: "target", label: activeLanguage?.english ?? "Target" },
-	];
-
 	return (
 		<>
 			<SettingsRow
 				label="Speech recognition"
-				hint={`Which service listens when you dictate or talk in Voice mode. Deepgram Nova-3 streams words live; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
+				hint={`Which service listens when you dictate, use Speak, or Ask by voice. Deepgram Nova-3 streams words live; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
 				testid="row-voice-stt-engine"
 			>
 				<ProviderChoiceGroup
@@ -189,11 +179,11 @@ export function TutorVoiceSettingsRows() {
 				/>
 			</SettingsRow>
 			<SettingsRow
-				label="Tutor speaking voice"
+				label="Spoken voice"
 				hint={
 					catalog?.elevenLabsReady
-						? "Auto uses ElevenLabs when keyed, or Edge Neural voices for free. Pick Edge to save ElevenLabs characters during long voice chats."
-						: "Uses free Edge Neural voices until you add an ElevenLabs key in API keys."
+						? "Auto uses ElevenLabs when keyed, or Edge Neural voices for free across lessons, reading, and Ask by voice. Pick Edge to save ElevenLabs characters."
+						: "Uses free Edge Neural voices across the app until you add an ElevenLabs key in API keys."
 				}
 				testid="row-voice-tts-engine"
 			>
@@ -201,10 +191,28 @@ export function TutorVoiceSettingsRows() {
 					options={ttsOptions}
 					value={ttsEngine}
 					onChange={setVoiceTtsEngine}
-					ariaLabel="Tutor speaking voice provider"
+					ariaLabel="Spoken voice provider"
 					testid="voice-tts-engine"
 				/>
 			</SettingsRow>
+		</>
+	);
+}
+
+export function AskVoiceSettingsRows() {
+	const activeLanguage = useActiveLanguage();
+	const micLanguage = useVoiceMicLanguage();
+	const slowTarget = useVoiceSlowTarget();
+	const shareScreen = useVoiceShareScreen();
+
+	const langOptions: readonly { value: VoiceMicLanguage; label: string }[] = [
+		{ value: "auto", label: "Auto" },
+		{ value: "en", label: "English" },
+		{ value: "target", label: activeLanguage?.english ?? "Target" },
+	];
+
+	return (
+		<>
 			<SettingsRow
 				label="Microphone language"
 				hint={`Auto detects English or ${activeLanguage?.english ?? "your target language"} on ElevenLabs and Groq. Switch to English when asking grammar questions on Deepgram.`}
@@ -220,7 +228,7 @@ export function TutorVoiceSettingsRows() {
 			</SettingsRow>
 			<SettingsRow
 				label={`Slow ${activeLanguage?.english ?? "target"} phrases`}
-				hint="Play target-language phrases marked by the tutor more slowly while keeping English explanations at normal speed."
+				hint="Play target-language phrases marked in Ask replies more slowly while keeping English explanations at normal speed."
 				testid="row-voice-slow-target"
 			>
 				<Toggle
@@ -231,13 +239,13 @@ export function TutorVoiceSettingsRows() {
 				/>
 			</SettingsRow>
 			<SettingsRow
-				label="Share current page with tutor"
-				hint="When you talk from the Voice bar on Grammar, Words, or Mistakes, tell the tutor what page and heading you are looking at."
+				label="Share current page with Ask"
+				hint="When you speak from the Ask by voice bar on Grammar, Words, or Mistakes, share the page and heading you are looking at."
 				testid="row-voice-share-screen"
 			>
 				<Toggle
 					checked={shareScreen}
-					label="Share current page with tutor"
+					label="Share current page with Ask"
 					testid="toggle-voice-share-screen"
 					onChange={setVoiceShareScreen}
 				/>

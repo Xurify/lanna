@@ -4,11 +4,17 @@ import { useSyncExternalStore } from "react";
 import { setSoundOn } from "@/components/lesson/sound";
 import { unlockSpeechAudio } from "@/components/speech";
 import { resumeVoiceReply, stopVoiceReply } from "@/components/chat/voice-queue";
-import type { VoiceMicLanguage, VoiceSttEngineChoice, VoiceTtsEngineChoice } from "@/src/core";
+import {
+	VOICE_STT_ENGINE_STORAGE_KEY,
+	VOICE_TTS_ENGINE_STORAGE_KEY,
+	type VoiceMicLanguage,
+	type VoiceSttEngineChoice,
+	type VoiceTtsEngineChoice,
+} from "@/src/core";
 
 const MODE_KEY = "lanna-voice-mode";
-const STT_KEY = "lanna-voice-stt-engine";
-const TTS_KEY = "lanna-voice-tts-engine";
+const STT_KEY = VOICE_STT_ENGINE_STORAGE_KEY;
+const TTS_KEY = VOICE_TTS_ENGINE_STORAGE_KEY;
 const LANG_KEY = "lanna-voice-mic-lang";
 const SLOW_KEY = "lanna-voice-slow-target";
 const SCREEN_KEY = "lanna-voice-share-screen";
