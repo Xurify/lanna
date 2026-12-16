@@ -338,7 +338,7 @@ export function WordCheck() {
 									<>
 										<button
 											type="button"
-											className={cn(SECONDARY, "self-start pointer-coarse:min-h-11")}
+											className={cn(SECONDARY, "self-start")}
 											disabled={busy}
 											onClick={() => void answer(null)}
 											data-testid="word-check-dont-know"

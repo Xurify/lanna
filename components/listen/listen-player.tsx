@@ -34,7 +34,7 @@ import {
 } from "@/components/task-frame";
 import { cn } from "@/lib/utils";
 import { useActiveTime } from "@/components/use-active-time";
-import { prefetchSpeechQueue, speak, SpeechNotice, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { prefetchSpeechQueue, speak, SpeechNotice, stopPageSpeech, useActiveLanguage } from "@/components/speech";
 import { sfx, soundOn } from "@/components/lesson/sound";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import {
@@ -97,7 +97,6 @@ function sheetHref(sheet: ListenSheet): string {
 const SHEET_GONE = "It was removed, or it belongs to another language.";
 const SHEET_EMPTY = "This cheatsheet has no phrase to play. A phrase with … in it is skipped.";
 
-const TOUCH_TALL = "pointer-coarse:h-11";
 const ENTER_KEY = "q-kbd hidden pointer-fine:inline-flex";
 
 // Browsers move focus on mousedown, so a tap on Play would blur the answer field and close a phone's keyboard.
@@ -207,7 +206,7 @@ export function ListenPlayer({
 
 	useEffect(() => {
 		return () => {
-			stopSpeaking();
+			stopPageSpeech();
 		};
 	}, []);
 
@@ -229,7 +228,7 @@ export function ListenPlayer({
 			})
 			.catch(() => {});
 		return () => {
-			stopSpeaking();
+			stopPageSpeech();
 		};
 	}, [item, current, outcome]);
 
@@ -628,7 +627,7 @@ export function ListenPlayer({
 												onClick={() => setPeeked(true)}
 												disabled={!canPeek}
 												className={cn(
-													"lanna-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 font-medium shadow-[inset_0_0_0_1px_var(--q-line-2)] pointer-coarse:h-11",
+													"lanna-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 font-medium shadow-[inset_0_0_0_1px_var(--q-line-2)] q-hit",
 													canPeek ? "text-ink-2 hover:bg-well" : "text-ink-4",
 												)}
 												data-testid="listen-peek"
@@ -673,7 +672,7 @@ export function ListenPlayer({
 							<button
 								type="button"
 								onClick={advance}
-								className={cn(PRIMARY, TOUCH_TALL, "shrink-0")}
+								className={cn(PRIMARY, "shrink-0")}
 								data-testid="listen-continue"
 								autoFocus
 							>
@@ -685,14 +684,14 @@ export function ListenPlayer({
 						</>
 					) : (
 						<>
-							<button type="button" onClick={giveUp} className={cn(QUIET, TOUCH_TALL)} data-testid="listen-give-up">
+							<button type="button" onClick={giveUp} className={QUIET} data-testid="listen-give-up">
 								I didn&apos;t catch it
 							</button>
 							<button
 								type="button"
 								onClick={submit}
 								disabled={!draft.trim()}
-								className={cn(PRIMARY, TOUCH_TALL)}
+								className={PRIMARY}
 								data-testid="listen-check"
 							>
 								<CapLabel>Check</CapLabel>
@@ -807,11 +806,11 @@ function SheetEndScreen({
 			}
 			actions={
 				<>
-					<button type="button" onClick={onAgain} className={cn(SECONDARY, TOUCH_TALL)} data-testid="listen-again">
+					<button type="button" onClick={onAgain} className={SECONDARY} data-testid="listen-again">
 						<RepeatIcon className="size-4" />
 						<CapLabel>{reps.length} more</CapLabel>
 					</button>
-					<Link href={sheetHref(sheet)} className={cn(PRIMARY, TOUCH_TALL)} data-testid="listen-sheet">
+					<Link href={sheetHref(sheet)} className={PRIMARY} data-testid="listen-sheet">
 						Back to the cheatsheet
 					</Link>
 				</>
@@ -896,11 +895,11 @@ function DictionaryEndScreen({
 			}
 			actions={
 				<>
-					<button type="button" onClick={onAgain} className={cn(SECONDARY, TOUCH_TALL)} data-testid="listen-again">
+					<button type="button" onClick={onAgain} className={SECONDARY} data-testid="listen-again">
 						<RepeatIcon className="size-4" />
 						<CapLabel>{reps.length} more</CapLabel>
 					</button>
-					<Link href="/" className={cn(PRIMARY, TOUCH_TALL)} data-testid="listen-today">
+					<Link href="/" className={PRIMARY} data-testid="listen-today">
 						Today
 					</Link>
 				</>

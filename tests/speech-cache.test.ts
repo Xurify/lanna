@@ -6,9 +6,10 @@ import {
 	clearSpeechNotice,
 	prefetchSpeech,
 	prefetchSpeechQueue,
+	resetSpeechAudioForTests,
 	speak,
 	speechCacheStats,
-	stopSpeaking,
+	unlockSpeechAudio,
 } from "../components/speech.tsx";
 import { LANGUAGES } from "../src/core/language.ts";
 import { patchGlobals } from "./helpers/globals.ts";
@@ -105,8 +106,7 @@ URL.revokeObjectURL = (url: string) => {
 };
 
 after(() => {
-	stopSpeaking();
-	clearSpeechCache();
+	resetSpeechAudioForTests();
 	clearSpeechNotice();
 	URL.createObjectURL = originalCreateObjectURL;
 	URL.revokeObjectURL = originalRevokeObjectURL;
@@ -121,8 +121,7 @@ async function waitFor(check: () => boolean): Promise<void> {
 }
 
 beforeEach(() => {
-	stopSpeaking();
-	clearSpeechCache();
+	resetSpeechAudioForTests();
 	clearSpeechNotice();
 	storage.clear();
 	createdElements.length = 0;
@@ -172,6 +171,26 @@ test("prefetched clip adopts the preloaded element and replays from cache with z
 	assert.equal(createdElements[1]!.playbackRate, 0.7);
 	createdElements[1]!.onended?.();
 	await replay;
+	assert.equal(activeBlobUrls.size, 0);
+});
+
+test("prefetched clip still adopts the warm preloaded element after unlockSpeechAudio", async () => {
+	unlockSpeechAudio();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.equal(createdElements.length, 1);
+	const unlockedElement = createdElements[0]!;
+
+	prefetchSpeech("Dobré ráno.", "sk");
+	await waitFor(() => speechCacheStats().warmPreloads === 1);
+	assert.equal(createdElements.length, 2);
+	const preloadedElement = createdElements[1]!;
+
+	const playing = speak("Dobré ráno.", LANGUAGES.slovak);
+	assert.equal(createdElements.length, 2, "keeps the warm preloaded element instead of discarding it");
+	assert.equal(preloadedElement.paused, false);
+	assert.equal(unlockedElement.paused, true);
+	preloadedElement.onended?.();
+	await playing;
 	assert.equal(activeBlobUrls.size, 0);
 });
 

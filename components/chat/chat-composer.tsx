@@ -10,6 +10,8 @@ import { CapLabel } from "@/components/ui/cap-label";
 import { joinDraft, questionOpen, type DraftParts, type LannaViewMessage } from "@/src/core";
 import type { SessionKind } from "@/components/session/state";
 import type { ChatDictation } from "@/components/chat/use-chat-dictation";
+import { VoiceModeButton } from "@/components/chat/voice-mode-button";
+import type { VoiceMode } from "@/components/chat/use-voice-mode";
 
 interface ChatComposerProps {
 	kind: SessionKind;
@@ -19,6 +21,7 @@ interface ChatComposerProps {
 	applyText: (text: string) => void;
 	inputRef: RefObject<HTMLTextAreaElement | null>;
 	dictation: ChatDictation;
+	voice: VoiceMode;
 	canSend: boolean;
 	nextReady: boolean;
 	onSend: () => void;
@@ -34,6 +37,7 @@ export function ChatComposer({
 	applyText,
 	inputRef,
 	dictation,
+	voice,
 	canSend,
 	nextReady,
 	onSend,
@@ -97,7 +101,7 @@ export function ChatComposer({
 			placeholder={composerPlaceholder({ kind, busy, nextReady, messages })}
 			toolbar={
 				kind === "chat" ? (
-					<ChatToolbar parts={parts} applyText={applyText} dictation={dictation} inputRef={inputRef} />
+					<ChatToolbar parts={parts} applyText={applyText} dictation={dictation} voice={voice} inputRef={inputRef} />
 				) : undefined
 			}
 		/>
@@ -189,15 +193,18 @@ function ChatToolbar({
 	parts,
 	applyText,
 	dictation,
+	voice,
 	inputRef,
 }: {
 	parts: DraftParts;
 	applyText: (text: string) => void;
 	dictation: ChatDictation;
+	voice: VoiceMode;
 	inputRef: RefObject<HTMLTextAreaElement | null>;
 }) {
 	return (
 		<>
+			<VoiceModeButton voice={voice} answerByVoice={!dictation.needsSetup} compact />
 			<DictationBar dictation={dictation} compact />
 			<ChatAttachMenu
 				compact

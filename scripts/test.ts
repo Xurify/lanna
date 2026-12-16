@@ -12,6 +12,7 @@ const ISOLATION_PATTERNS: readonly RegExp[] = [
 	/(?:from\s+|import\(\s*)["'][^"']*(?:\/config(?:\.ts)?|\/src\/store\/|\/app\/api\/)/,
 	/\bprocess\.env\s*=|\bprocess\.chdir\s*\(|\bmock\.module\s*\(/,
 	/Object\.assign\(\s*(?:globalThis|global)\b/,
+	/\b(?:globalThis|global)\.fetch\s*=(?!=)/,
 	/\b(?:spawn|spawnSync|execFile|execFileSync|execSync|fork)\s*\(/,
 	/\bpdfjs-dist\b|pdf-native-render/,
 ];

@@ -2,7 +2,12 @@
 
 import { createAudioContext, primeAudioElement } from "@/components/audio-unlock";
 import { encodeWav, transcribeClip } from "@/components/speak/recorder";
-import { openTransport, PHONIC_OUTPUT_RATE, type PreparedPlayback, type Transport } from "@/components/speak/live-transports";
+import {
+	openTransport,
+	PHONIC_OUTPUT_RATE,
+	type PreparedPlayback,
+	type Transport,
+} from "@/components/speak/live-transports";
 import { reportVoiceUsage } from "@/components/voice-usage-report";
 import { emptyRealtimeTokens } from "@/src/core";
 import { pcmChunks, type LiveCallInput, type LiveStart, type LiveToolEvent, type LiveTurn } from "@/src/core";
@@ -71,17 +76,18 @@ export class LiveCall {
 		this.cb.onPhase("connecting");
 		this.t0 = Date.now();
 		this.startedAt = new Date().toISOString();
-		// WebKit unlocks audio only for contexts and elements created inside the tap, before any await.
+		// WebKit requires both capture AudioContext and playback audio objects to be
+		// created/primed synchronously inside the Call tap before awaiting getUserMedia.
 		const micContext = createAudioContext(RATE);
 		if (!micContext) throw new Error("Audio capture is not supported in this browser.");
 		this.mic = micContext;
 		this.micRate = micContext.sampleRate || RATE;
 		if (micContext.state === "suspended") void micContext.resume().catch(() => {});
-		const prepared = this.preparePlayback();
+		const preparedPlayback = this.preparePlayback();
 		try {
 			await this.openMic(micContext);
 			if (this.finished) {
-				this.releasePreparedPlayback(prepared);
+				this.releasePreparedPlayback(preparedPlayback);
 				return;
 			}
 			this.transport = openTransport(
@@ -108,14 +114,14 @@ export class LiveCall {
 						this.conversationId = id;
 					},
 				},
-				prepared,
+				preparedPlayback,
 			);
 			await this.transport.start();
 			if (this.finished) return;
 			this.connectedAt = Date.now();
 			this.cb.onPhase("live");
 		} catch (error) {
-			if (!this.transport) this.releasePreparedPlayback(prepared);
+			if (!this.transport) this.releasePreparedPlayback(preparedPlayback);
 			throw error;
 		}
 	}
@@ -161,24 +167,23 @@ export class LiveCall {
 			throw new Error("Could not open the microphone. Check your browser permissions and try again.");
 		}
 		if (this.finished) {
-			stream.getTracks().forEach((t) => t.stop());
+			stream.getTracks().forEach((track) => track.stop());
 			return;
 		}
 		this.stream = stream;
-		const ctx = context;
-		await ctx.audioWorklet.addModule("/worklets/pcm-capture.js");
+		await context.audioWorklet.addModule("/worklets/pcm-capture.js");
 		if (this.finished) return;
-		if (ctx.state === "suspended") await ctx.resume();
-		const source = ctx.createMediaStreamSource(stream);
-		const node = new AudioWorkletNode(ctx, "pcm-capture");
+		if (context.state === "suspended") await context.resume();
+		const source = context.createMediaStreamSource(stream);
+		const node = new AudioWorkletNode(context, "pcm-capture");
 		this.node = node;
-		node.port.onmessage = (e: MessageEvent) => {
-			const m = e.data as { type?: string; rms?: number; buffer?: ArrayBuffer };
-			if (m.type === "audio" && m.buffer) this.onSamples(new Int16Array(m.buffer));
-			else if (m.type === "level") this.onLevel(m.rms ?? 0);
+		node.port.onmessage = (event: MessageEvent) => {
+			const message = event.data as { type?: string; rms?: number; buffer?: ArrayBuffer };
+			if (message.type === "audio" && message.buffer) this.onSamples(new Int16Array(message.buffer));
+			else if (message.type === "level") this.onLevel(message.rms ?? 0);
 		};
 		source.connect(node);
-		node.connect(ctx.destination);
+		node.connect(context.destination);
 	}
 
 	private onSamples(frame: Int16Array): void {

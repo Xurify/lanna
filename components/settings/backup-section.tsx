@@ -227,6 +227,7 @@ export function BackupSection() {
 					auth,
 					folderCheck,
 					bucketCheck,
+					job,
 					stateReady: state !== null,
 					working,
 					busy,

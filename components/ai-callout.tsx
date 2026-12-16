@@ -34,7 +34,7 @@ export function AiCallout({
 				</ul>
 			)}
 			<p className="mt-2 font-prose text-xs text-muted-foreground">{missing} Everything else here works without AI.</p>
-			<SettingsLink keys={status.reason === "no-key"} className={cn(SECONDARY, SMALL, "mt-3 pointer-coarse:min-h-11")}>
+			<SettingsLink keys={status.reason === "no-key"} className={cn(SECONDARY, SMALL, "mt-3")}>
 				{status.reason === "no-model" ? "Set up AI" : `Add the ${provider} key`}
 			</SettingsLink>
 		</div>

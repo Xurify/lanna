@@ -6,6 +6,7 @@ import {
 	AlarmClockIcon,
 	ArrowRightIcon,
 	CheckCircle2Icon,
+	LightbulbIcon,
 	LoaderCircleIcon,
 	ShieldAlertIcon,
 	Volume2Icon,
@@ -75,6 +76,7 @@ interface RecordedBlitzRep {
 	lemma: string;
 	gloss: string;
 	latencyMs: number;
+	assisted: boolean;
 }
 
 interface FeedbackState {
@@ -117,6 +119,7 @@ export function AlarmOverlay({
 	const [correctCount, setCorrectCount] = useState(0);
 	const [attemptsCount, setAttemptsCount] = useState(0);
 	const [answerText, setAnswerText] = useState("");
+	const [baseFormShown, setBaseFormShown] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 	const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
@@ -153,6 +156,7 @@ export function AlarmOverlay({
 		setLoadingDrill(true);
 		setFeedback(null);
 		setAnswerText("");
+		setBaseFormShown(false);
 		setItemIndex(0);
 		stopSpeaking();
 		itemStartedAtRef.current = Date.now();
@@ -308,6 +312,7 @@ export function AlarmOverlay({
 		}
 		setFeedback(null);
 		setAnswerText("");
+		setBaseFormShown(false);
 		setItemIndex((previous) => previous + 1);
 		itemStartedAtRef.current = Date.now();
 		lastActivityRef.current = Date.now();
@@ -348,6 +353,7 @@ export function AlarmOverlay({
 					activeMs: latencyMs,
 					tz: timezoneOffset,
 					languageId: currentItem.languageId,
+					...(baseFormShown ? { hints: 2 } : {}),
 				}),
 			});
 			if (!response.ok) throw new Error("Could not check answer");
@@ -372,6 +378,7 @@ export function AlarmOverlay({
 					lemma: currentItem.lemma,
 					gloss: currentItem.gloss,
 					latencyMs,
+					assisted: baseFormShown,
 				});
 			}
 
@@ -620,6 +627,14 @@ export function AlarmOverlay({
 												{currentItem.gloss}
 											</p>
 										)}
+										{baseFormShown && currentItem.lemma && (
+											<p className="mt-2.5" data-testid="alarm-drill-base-form">
+												<span className="q-pair">
+													<s>base form</s>
+													<span lang={currentLanguage?.code ?? drill?.languageCode}>{currentItem.lemma}</span>
+												</span>
+											</p>
+										)}
 									</div>
 									<PlayButton
 										text={currentItem.sentence}
@@ -630,9 +645,35 @@ export function AlarmOverlay({
 								</div>
 
 								<form onSubmit={(event) => void handleSubmitAnswer(event)} className="flex flex-col gap-3">
-									<label htmlFor="wake-alarm-answer" className="text-xs font-medium text-ink-3">
-										Type the missing {currentItem.gaps.length > 1 ? "words" : "word"}
-									</label>
+									<div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+										<label htmlFor="wake-alarm-answer" className="whitespace-nowrap text-xs font-medium text-ink-3">
+											Type the missing {currentItem.gaps.length > 1 ? "words" : "word"}
+										</label>
+										{currentItem.lemma && (
+											<button
+												type="button"
+												onClick={() => {
+													noteInteraction();
+													setBaseFormShown(true);
+													inputRef.current?.focus();
+												}}
+												disabled={submitting || baseFormShown || !!feedback}
+												data-testid="alarm-drill-hint"
+												className="q-btn ghost -mx-2.5 !h-8 shrink-0 !px-2.5 !text-xs"
+											>
+												<LightbulbIcon className="size-3.5 text-ink-3" strokeWidth={1.6} aria-hidden="true" />
+												<CapLabel>
+													{baseFormShown ? (
+														"Base form shown"
+													) : (
+														<>
+															Show base form <span className="text-ink-3">· counts as help</span>
+														</>
+													)}
+												</CapLabel>
+											</button>
+										)}
+									</div>
 									<div className="flex flex-col gap-2.5 sm:flex-row">
 										<input
 											id="wake-alarm-answer"
@@ -644,7 +685,7 @@ export function AlarmOverlay({
 											autoCorrect="off"
 											autoCapitalize="none"
 											spellCheck={false}
-											placeholder={currentItem.lemma ? `Form of ${currentItem.lemma}` : "Type your answer"}
+											placeholder="Type your answer"
 											data-testid="alarm-drill-input"
 											onChange={(event) => {
 												noteInteraction();

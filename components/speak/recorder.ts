@@ -58,47 +58,48 @@ export class Recorder {
 		this.frames = [];
 		this.spokeAt = null;
 		this.stopped = false;
-		this.done = new Promise<Recording>((res) => {
-			this.resolve = res;
+		this.done = new Promise<Recording>((resolve) => {
+			this.resolve = resolve;
 		});
-		// WebKit only unlocks an AudioContext created and resumed inside the tap, before any await.
-		const ctx = createAudioContext(RATE);
-		if (!ctx) {
+		// WebKit requires AudioContext creation and resume inside the synchronous tap gesture,
+		// before awaiting getUserMedia.
+		const context = createAudioContext(RATE);
+		if (!context) {
 			this.teardown();
 			throw new Error("Audio capture is not supported in this browser.");
 		}
-		this.ctx = ctx;
-		if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+		this.ctx = context;
+		if (context.state === "suspended") void context.resume().catch(() => {});
 		try {
 			const stream = await navigator.mediaDevices.getUserMedia({
 				audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
 			});
 			if (this.stopped) {
-				stream.getTracks().forEach((t) => t.stop());
+				stream.getTracks().forEach((track) => track.stop());
 				this.teardown();
 				return;
 			}
 			this.stream = stream;
-			await ctx.audioWorklet.addModule("/worklets/pcm-capture.js");
+			await context.audioWorklet.addModule("/worklets/pcm-capture.js");
 			if (this.stopped) {
 				this.teardown();
 				return;
 			}
-			if (ctx.state === "suspended") await ctx.resume();
-			const source = ctx.createMediaStreamSource(stream);
+			if (context.state === "suspended") await context.resume();
+			const source = context.createMediaStreamSource(stream);
 			this.source = source;
-			const node = new AudioWorkletNode(ctx, "pcm-capture");
+			const node = new AudioWorkletNode(context, "pcm-capture");
 			this.node = node;
-			node.port.onmessage = (e: MessageEvent) =>
-				this.onMessage(e.data as { type?: string; rms?: number; buffer?: ArrayBuffer });
+			node.port.onmessage = (event: MessageEvent) =>
+				this.onMessage(event.data as { type?: string; rms?: number; buffer?: ArrayBuffer });
 			source.connect(node);
 			// An AudioWorkletNode only runs while it is connected toward the destination.
-			node.connect(ctx.destination);
+			node.connect(context.destination);
 			this.startedAt = Date.now();
 			this.lastLoud = this.startedAt;
-		} catch (err) {
+		} catch (error) {
 			this.teardown();
-			throw err;
+			throw error;
 		}
 	}
 
@@ -238,6 +239,12 @@ export async function transcribeClip(wav: Blob, lang?: string): Promise<string> 
 	const form = new FormData();
 	form.set("audio", wav, "line.wav");
 	if (lang) form.set("lang", lang);
+	try {
+		const engine = localStorage.getItem("lanna-voice-stt-engine");
+		if (engine === "elevenlabs" || engine === "deepgram" || engine === "groq") {
+			form.set("engine", engine);
+		}
+	} catch {}
 	const res = await fetch("/api/stt", { method: "POST", body: form });
 	const data = (await res.json().catch(() => ({}))) as { text?: string; message?: string };
 	if (!res.ok) throw new Error(data.message ?? `HTTP ${res.status}`);

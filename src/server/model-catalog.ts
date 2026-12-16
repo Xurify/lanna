@@ -21,6 +21,7 @@ function connectionProviderIds(): string[] {
 }
 import { effectiveSettings } from "./stores.ts";
 import { keyValue } from "./keys.ts";
+import { availableSttEngines } from "./stt-engine.ts";
 import type { ChatSettings } from "../core/contracts/chat.ts";
 import type {
 	CatalogDefaults,
@@ -153,6 +154,8 @@ export function modelCatalog(): ModelCatalogResponse {
 		slots: catalogSlots(),
 		providers: catalogProviders(),
 		dictationReady: !!keyValue("DEEPGRAM_API_KEY"),
+		sttEngines: availableSttEngines(),
+		elevenLabsReady: !!keyValue("ELEVENLABS_API_KEY"),
 	};
 }
 

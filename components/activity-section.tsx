@@ -148,7 +148,7 @@ function ActivityBlobRow({
 							onAbort();
 						}}
 						disabled={abortState === "pending"}
-						className="h-7 rounded-md bg-miss-soft px-2 font-medium text-miss transition-colors hover:bg-miss hover:text-white disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:px-3"
+						className="h-7 rounded-md bg-miss-soft px-2 font-medium text-miss transition-colors hover:bg-miss hover:text-white disabled:opacity-50 q-hit"
 					>
 						Stop?
 					</button>

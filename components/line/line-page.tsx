@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { QIcon } from "@/components/quiet/icon";
 import { EmptyState } from "@/components/quiet/empty-state";
 import { DiacriticBar } from "@/components/diacritic-bar";
-import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { speak, stopPageSpeech, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { useActiveTime } from "@/components/use-active-time";
 import { COLUMN, Dock, onFocusedControl, PracticeCard, PRIMARY, SECONDARY, TaskTop } from "@/components/task-frame";
 import type { QIconName } from "@/components/quiet/icon-paths";
@@ -67,7 +67,7 @@ export function LinePage({ initial }: { initial: LineState }) {
 			play();
 		}
 		inputRef.current?.focus();
-		return () => stopSpeaking();
+		return () => stopPageSpeech();
 	}, [asking, askPhase, item, play]);
 
 	const submit = useCallback(

@@ -52,7 +52,7 @@ import { BeatPulse, type BeatAudioMode } from "@/components/speak/beat-pulse";
 import { Recorder, micSupported, transcribeClip } from "@/components/speak/recorder";
 import { SpeechDebriefView, type TargetWordChip } from "@/components/speak/speech-debrief";
 import { SourcesNote } from "@/components/sources/sources-note";
-import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { speak, stopPageSpeech, stopSpeaking, useActiveLanguage } from "@/components/speech";
 
 type Phase = "setup" | "running" | "saving" | "debrief";
 
@@ -288,7 +288,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 	useEffect(
 		() => () => {
 			stopTimers();
-			stopSpeaking();
+			stopPageSpeech();
 			recorderRef.current?.cancel();
 			pulseRef.current?.close();
 			revokeAudio();

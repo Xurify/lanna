@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Composer } from "@/components/composer";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
+import { VoiceModeButton } from "@/components/chat/voice-mode-button";
+import { useVoiceModeSetting } from "@/components/chat/voice-setting";
 import { useFieldCycle } from "@/components/field-cycle";
 import { SidebarToggle, timeAgo } from "@/components/sidebar";
 import { useStrongKeyless, useZeroKeys, ZeroKeysPill } from "@/components/setup-cta";
@@ -123,6 +125,7 @@ export function DraftShell({
 	const dictation = useDictation({
 		append: (t) => onChange(joinDictation(text, t)),
 	});
+	const voiceOn = useVoiceModeSetting();
 	const canSend = text.trim().length > 0 || dictation.active;
 	const handleSend = () => {
 		if (dictation.active) {
@@ -205,7 +208,15 @@ export function DraftShell({
 								<div className="mt-1.5">
 									<DiacriticBar />
 								</div>
-								<StatsBar dictationSlot={<DictationBar dictation={dictation} />} turns={[]} />
+								<StatsBar
+									dictationSlot={
+										<div className="flex min-w-0 flex-1 items-center gap-2">
+											<VoiceModeButton voice={{ on: voiceOn, speaking: false }} answerByVoice={!dictation.needsSetup} />
+											<DictationBar dictation={dictation} compactOnMobile />
+										</div>
+									}
+									turns={[]}
+								/>
 							</div>
 						</div>
 					</div>

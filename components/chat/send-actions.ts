@@ -1,4 +1,4 @@
-import type { ChatInput } from "@/src/core";
+import type { ChatInput, VoiceTurnContext } from "@/src/core";
 import type { SessionKind } from "@/components/session/state";
 import type { ChatDictation } from "@/components/chat/use-chat-dictation";
 
@@ -10,9 +10,10 @@ interface SendActionsInput {
 	textRef: { readonly current: string };
 	applyText: (text: string) => void;
 	draftRef: { current: string | null };
-	send: (input: ChatInput) => void;
+	send: (input: ChatInput, voiceContext?: VoiceTurnContext) => void;
 	steer: (text: string) => void;
 	holdAnswer: (text: string) => void;
+	voiceOn?: boolean;
 }
 
 interface SendActions {
@@ -27,7 +28,7 @@ export function sendActionsFor(input: SendActionsInput): SendActions {
 		if (!text) return;
 		input.draftRef.current = text;
 		input.applyText("");
-		input.send({ type: "text", text });
+		input.send({ type: "text", text }, input.voiceOn ? { spoken: true } : undefined);
 	};
 
 	const steerOrSend = () => {
@@ -58,7 +59,7 @@ export function sendActionsFor(input: SendActionsInput): SendActions {
 		},
 		sendQuickReply: (reply: string) => {
 			if (input.busy || input.compacting) return;
-			input.send({ type: "text", text: reply });
+			input.send({ type: "text", text: reply }, input.voiceOn ? { spoken: true } : undefined);
 		},
 	};
 }

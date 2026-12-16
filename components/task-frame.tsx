@@ -20,7 +20,7 @@ export const COLUMN = "mx-auto w-full max-w-3xl px-4 sm:px-6";
 export function TaskFrame({ children, strip = true }: { children: React.ReactNode; strip?: boolean }) {
 	return (
 		<>
-			<div className="fixed inset-y-0 right-0 left-0 z-40 flex flex-col bg-background md:left-[var(--sidebar-cols,3.25rem)]">
+			<div className="fixed top-0 right-0 bottom-[var(--lanna-voice-dock-h,0px)] left-0 z-40 flex flex-col bg-background md:left-[var(--sidebar-cols,3.25rem)]">
 				{strip && <div className="lanna-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />}
 				{children}
 			</div>
@@ -318,7 +318,7 @@ export function TaskEnd({
 }
 
 export const PLAY_ROW =
-	"lanna-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-card text-ink-3 shadow-[0_0_0_1px_var(--q-line-2)] hover:bg-well hover:text-ink-2 pointer-coarse:size-11";
+	"lanna-press flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-card text-ink-3 shadow-[0_0_0_1px_var(--q-line-2)] hover:bg-well hover:text-ink-2 q-hit";
 
 export function SentenceRows({
 	children,

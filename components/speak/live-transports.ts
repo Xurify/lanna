@@ -90,7 +90,7 @@ class PhonicTransport implements Transport {
 	constructor(
 		private call: Extract<LiveStart, { provider: "phonic" }>,
 		private cb: TransportCallbacks,
-		private prepared?: AudioContext,
+		private preparedOutputContext?: AudioContext,
 	) {}
 
 	async start(): Promise<void> {
@@ -194,10 +194,11 @@ class PhonicTransport implements Transport {
 	}
 
 	private async openOutput(): Promise<void> {
-		const context = this.prepared ?? createAudioContext(PHONIC_OUTPUT_RATE);
-		this.prepared = undefined;
+		const context = this.preparedOutputContext ?? createAudioContext(PHONIC_OUTPUT_RATE);
+		this.preparedOutputContext = undefined;
 		if (!context) throw new Error("Audio playback is not supported in this browser.");
 		this.out = context;
+		if (context.state === "suspended") void context.resume().catch(() => {});
 		const gain = context.createGain();
 		const syncGain = () => {
 			gain.gain.value = soundOn() ? volume() : 0;

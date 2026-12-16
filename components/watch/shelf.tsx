@@ -758,7 +758,7 @@ function LibraryPanel({
 										<button
 											type="button"
 											onClick={() => onOpen(v.id)}
-											className="q-btn sec t h-8 min-w-0 flex-1 px-3 pointer-coarse:h-11"
+											className="q-btn sec t h-8 min-w-0 flex-1 px-3"
 											data-testid="watch-shelf-open"
 										>
 											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />

@@ -84,6 +84,83 @@ export function wireSource(source: NotifySource, hub: ReturnType<typeof createNo
 	return () => source.close();
 }
 
+export interface VisibilityTarget {
+	readonly visibilityState: DocumentVisibilityState;
+	addEventListener(type: "visibilitychange", listener: () => void): void;
+	removeEventListener(type: "visibilitychange", listener: () => void): void;
+}
+
+export interface PageLifecycleTarget {
+	addEventListener(type: "pagehide" | "pageshow", listener: () => void): void;
+	removeEventListener(type: "pagehide" | "pageshow", listener: () => void): void;
+}
+
+const HIDDEN_DISCONNECT_MS = 15_000;
+
+export function wireVisibleSource(
+	connect: () => NotifySource,
+	hub: ReturnType<typeof createNotifyHub>,
+	options: {
+		doc?: VisibilityTarget;
+		win?: PageLifecycleTarget;
+		hideDelayMs?: number;
+	} = {},
+): () => void {
+	const doc = options.doc ?? (typeof document !== "undefined" ? document : undefined);
+	const win = options.win ?? (typeof window !== "undefined" ? window : undefined);
+	const hideDelayMs = options.hideDelayMs ?? HIDDEN_DISCONNECT_MS;
+	let disconnect: (() => void) | null = null;
+	let hideTimer: ReturnType<typeof setTimeout> | null = null;
+
+	const clearHideTimer = () => {
+		if (hideTimer !== null) {
+			clearTimeout(hideTimer);
+			hideTimer = null;
+		}
+	};
+	const open = () => {
+		clearHideTimer();
+		if (disconnect) return;
+		disconnect = wireSource(connect(), hub);
+	};
+	const close = () => {
+		clearHideTimer();
+		if (!disconnect) return;
+		const stop = disconnect;
+		disconnect = null;
+		stop();
+	};
+	const onVisibilityChange = () => {
+		if (!doc) return;
+		if (doc.visibilityState === "hidden") {
+			if (hideDelayMs <= 0) {
+				close();
+				return;
+			}
+			clearHideTimer();
+			hideTimer = setTimeout(close, hideDelayMs);
+		} else {
+			open();
+		}
+	};
+	const onPageHide = () => close();
+	const onPageShow = () => {
+		if (!doc || doc.visibilityState !== "hidden") open();
+	};
+
+	if (!doc || doc.visibilityState !== "hidden") open();
+	doc?.addEventListener("visibilitychange", onVisibilityChange);
+	win?.addEventListener("pagehide", onPageHide);
+	win?.addEventListener("pageshow", onPageShow);
+
+	return () => {
+		doc?.removeEventListener("visibilitychange", onVisibilityChange);
+		win?.removeEventListener("pagehide", onPageHide);
+		win?.removeEventListener("pageshow", onPageShow);
+		close();
+	};
+}
+
 export function wireVisibilityFallback(options: {
 	active: boolean;
 	intervalMs?: number;
@@ -145,7 +222,7 @@ export function useNotifyHub() {
 
 export function ServerEventsProvider({ children, connect }: { children: ReactNode; connect?: () => NotifySource }) {
 	const hub = useMemo(() => createNotifyHub(), []);
-	useEffect(() => wireSource((connect ?? openEventsChannel)(), hub), [hub, connect]);
+	useEffect(() => wireVisibleSource(connect ?? openEventsChannel, hub), [hub, connect]);
 	return <EventsContext.Provider value={hub}>{children}</EventsContext.Provider>;
 }
 

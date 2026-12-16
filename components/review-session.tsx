@@ -28,7 +28,7 @@ import {
 	prefetchSpeechQueue,
 	speak,
 	SpeechNotice,
-	stopSpeaking,
+	stopPageSpeech,
 	useActiveLanguage,
 } from "@/components/speech";
 import { sfx, warmSound } from "@/components/lesson/sound";
@@ -239,7 +239,7 @@ function DeckSettings({ mode, onMode, className }: { mode: Mode; onMode: (m: Mod
 							type="button"
 							role="radio"
 							aria-checked={mode === m}
-							className={cn("!h-8 !px-3 !text-[13px] pointer-coarse:!h-10", mode === m && "on")}
+							className={cn("!h-8 !px-3 !text-[13px]", mode === m && "on")}
 							onClick={() => onMode(m)}
 							data-testid={`review-mode-${m}`}
 						>
@@ -613,7 +613,7 @@ export function ReviewSession({
 		}
 	};
 
-	useEffect(() => () => stopSpeaking(), []);
+	useEffect(() => () => stopPageSpeech(), []);
 	useEffect(() => onAskLeaving(() => (verdict ? rate(Math.min(suggested, cap) as Rating) : Promise.resolve())));
 
 	const askSentence = async () => {
@@ -1065,7 +1065,7 @@ export function ReviewSession({
 										<button
 											type="button"
 											onClick={() => void suspend()}
-											className="q-btn ghost -mr-2.5 ml-auto !h-8 !text-[13px] !font-[450] pointer-coarse:!h-11"
+											className="q-btn ghost -mr-2.5 ml-auto !h-8 !text-[13px] !font-[450]"
 											title="Never show this word again"
 											data-testid="review-suspend"
 										>
@@ -1380,11 +1380,7 @@ export function ReviewSession({
 											</li>
 										))}
 									</ul>
-									<Link
-										href="/write"
-										className="q-btn sec t mt-4 !pl-4 !pr-3 pointer-coarse:min-h-11"
-										data-testid="review-practice-hardwords"
-									>
+									<Link href="/write" className="q-btn sec t mt-4 !pl-4 !pr-3" data-testid="review-practice-hardwords">
 										Write with these words
 										<ArrowRightIcon className="q-ico" />
 									</Link>

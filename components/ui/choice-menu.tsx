@@ -63,7 +63,7 @@ export function ChoiceMenu({
 					quiet
 						? "h-8 px-2 text-[13px] font-[550] text-ink-2 hover:bg-well hover:text-foreground pointer-coarse:h-11"
 						: compact
-							? "h-8.5 w-full justify-between rounded-xl border border-border/80 bg-background px-2.5 text-xs text-foreground hover:border-border pointer-coarse:min-h-11"
+							? "h-8.5 w-full justify-between rounded-xl border border-border/80 bg-background px-2.5 text-xs text-foreground hover:border-border q-hit"
 							: "h-10 w-full justify-between bg-card px-3 text-sm font-medium text-foreground ring-1 ring-line-2 hover:bg-well pointer-coarse:min-h-11",
 				)}
 			>
@@ -80,7 +80,7 @@ export function ChoiceMenu({
 					role="listbox"
 					aria-label={ariaLabel}
 					className={cn(
-						"lanna-menu-in absolute top-full z-30 mt-1.5 min-w-full overflow-hidden rounded-lg bg-card p-1 shadow-raise-hi",
+						"lanna-menu-in absolute top-full z-30 mt-1.5 max-h-60 min-w-full overflow-y-auto rounded-lg bg-card p-1 shadow-raise-hi",
 						align === "end" ? "end-0 origin-top-right" : "start-0 origin-top-left",
 					)}
 				>

@@ -544,18 +544,6 @@ export function Screen({
 						data-testid="watch-player"
 					>
 						<div ref={holder} className="absolute inset-0 [&>iframe]:size-full" />
-						{/* YouTube keeps a viewer's remembered caption setting despite cc_load_policy, so in step mode this band covers its subtitles. Clicks pass through. */}
-						{ready && !playerError && step && !isDownloadedMediaId(video.id) && (
-							<div
-								className="pointer-events-none absolute inset-x-0 bottom-0 flex h-[26%] items-end justify-center bg-black pb-2"
-								aria-hidden
-								data-testid="watch-caption-cover"
-							>
-								<span className="font-ui text-[11px] font-[600] text-sun-ink/40">
-									{textShown ? "the line is below" : "subtitles covered · T to reveal"}
-								</span>
-							</div>
-						)}
 						{!ready && !playerError && (
 							<div className="absolute inset-0 flex items-center justify-center text-sun-ink/70">
 								<LoaderCircleIcon className="size-8 animate-spin" />

@@ -33,7 +33,10 @@ export function createAudioContext(sampleRate?: number): AudioContext | null {
 }
 
 export function markAudioInline(audio: HTMLAudioElement): void {
-	const element = audio as HTMLAudioElement & { playsInline?: boolean; setAttribute?: (name: string, value: string) => void };
+	const element = audio as HTMLAudioElement & {
+		playsInline?: boolean;
+		setAttribute?: (name: string, value: string) => void;
+	};
 	element.playsInline = true;
 	element.setAttribute?.("playsinline", "");
 	element.setAttribute?.("webkit-playsinline", "");

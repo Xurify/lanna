@@ -105,7 +105,7 @@ export function SoundGuide({
 								type="button"
 								onClick={() => hearSoundWord(note.word)}
 								aria-label={`Play ${note.word}`}
-								className={cn(SECONDARY, "h-10 gap-2.5 pointer-coarse:h-11")}
+								className={cn(SECONDARY, "h-10 gap-2.5")}
 								data-testid="sound-hear"
 							>
 								<Volume2Icon className="size-4 text-ink-3" strokeWidth={1.6} />
@@ -136,7 +136,7 @@ export function SoundGuide({
 							<button
 								type="button"
 								onClick={() => onTrain(family.id)}
-								className={cn(SECONDARY, SMALL, "pointer-coarse:h-11")}
+								className={cn(SECONDARY, SMALL)}
 								data-testid="sound-train"
 							>
 								Train your ear: {family.label}

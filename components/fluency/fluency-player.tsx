@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useActiveTime } from "@/components/use-active-time";
-import { speak, stopSpeaking, useActiveLanguage } from "@/components/speech";
+import { speak, stopPageSpeech, stopSpeaking, useActiveLanguage } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
 import { readOrigin } from "@/components/origin";
 import {
@@ -818,7 +818,7 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 
 	useEffect(
 		() => () => {
-			stopSpeaking();
+			stopPageSpeech();
 			recorder.current?.cancel();
 		},
 		[],

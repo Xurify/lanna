@@ -97,7 +97,7 @@ export function WordEstimatePanel({
 					<div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
 						<Link
 							href="/words/check"
-							className={cn("q-btn pointer-coarse:min-h-11", report.measured ? "sec" : "primary")}
+							className={cn("q-btn", report.measured ? "sec" : "primary")}
 							data-testid="word-estimate-check"
 						>
 							{report.measured ? `Check ${report.checkLength} more` : "Check my words"}

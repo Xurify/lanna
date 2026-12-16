@@ -31,7 +31,7 @@ import {
 } from "@/components/task-frame";
 import { sfx } from "@/components/lesson/sound";
 import { SourcesNote } from "@/components/sources/sources-note";
-import { speak, stopSpeaking } from "@/components/speech";
+import { speak, stopPageSpeech } from "@/components/speech";
 import { useActiveTime } from "@/components/use-active-time";
 import { keepSession, onSessionSaved, RefusedError, sendSession, type PendingSession } from "@/components/session-save";
 import {
@@ -163,7 +163,7 @@ export function EarGym({
 			.finally(() => {
 				if (playSeq.current === seq) setPlaying(null);
 			});
-		return () => stopSpeaking();
+		return () => stopPageSpeech();
 	}, [view, trial, answered]);
 
 	const startRound = (next: FamilyChoice = family) => {
@@ -566,7 +566,7 @@ function ViewSwitch({ views, view, onChange }: { views: readonly View[]; view: V
 	return (
 		<>
 			<div
-				className={cn("q-segc shrink-0 pointer-coarse:[&>button]:h-10", crowded && "hidden sm:inline-flex")}
+				className={cn("q-segc shrink-0", crowded && "hidden sm:inline-flex")}
 				role="group"
 				aria-label="View"
 				data-testid="phonology-views"
@@ -700,7 +700,7 @@ function HearWord({ side, gender, langCode }: { side: Side; gender: "female" | "
 			type="button"
 			onClick={() => void speak(side.word, undefined, { gender, prefer: "elevenlabs" }).catch(() => {})}
 			aria-label={`Play ${side.word}`}
-			className={cn(SECONDARY, "h-10 gap-2.5 pointer-coarse:h-11")}
+			className={cn(SECONDARY, "h-10 gap-2.5")}
 		>
 			<Volume2Icon className="size-4 text-ink-3" strokeWidth={1.6} />
 			<span className="font-prose text-[16px] font-semibold" lang={langCode}>

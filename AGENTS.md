@@ -60,6 +60,7 @@ Before you design or restyle any screen, component, page or artifact, read `.cla
 - No centered hero with a badge, no rows of identical icon cards, no stat banners or "1, 2, 3" steps for decoration, no emoji navigation.
 - No stock shadcn/ui look: restyle radius, color and shadow to the app's tokens.
 - One layout primitive per screen, one bold choice per screen, body text that passes WCAG AA in both themes.
+- Use the shared form dialog in `components/ui/form-dialog.tsx` and the spacing rules in `CLAUDE.md`. Run `--check-layout` with dialogs open and persistent controls active. At 320, 390 and 1280 px verify the last row stays reachable, actions fit and segmented labels stay on one line.
 
 Run the skill's diff checks before you call a UI change done, and write any new visual rule that later screens must follow into `CLAUDE.md` in the same PR.
 

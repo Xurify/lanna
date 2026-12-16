@@ -44,7 +44,9 @@ import type { ChatListItem } from "@/src/core";
 import { kbdEventForAction } from "@/src/core";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { useNotificationLog } from "@/components/notifications/notification-store";
-import { stopSpeaking } from "@/components/speech-control";
+import { stopPageSpeech } from "@/components/speech-control";
+import { PhraseLoopProvider } from "@/components/words/phrase-loop-context";
+import { VoiceSessionProvider } from "@/components/chat/voice-session";
 import { SelectionWordBankTrigger } from "@/components/words/selection-word-bank-trigger";
 export { timeAgo };
 
@@ -528,12 +530,15 @@ function SessionsSidebar() {
 		return () => document.removeEventListener("keydown", onKeyDown);
 	}, [selectMode, bulkOpen, exitSelect]);
 
-	const openContext = (e: React.MouseEvent<HTMLButtonElement>, chat: ChatListItem) => {
-		e.preventDefault();
-		ctxAnchorRef.current = e.currentTarget;
+	const openContextFor = (anchor: HTMLButtonElement, chat: ChatListItem) => {
+		ctxAnchorRef.current = anchor;
 		setCtxChatId(chat.id);
 	};
 
+	const openContext = (event: React.MouseEvent<HTMLButtonElement>, chat: ChatListItem) => {
+		event.preventDefault();
+		openContextFor(event.currentTarget, chat);
+	};
 	useEffect(() => {
 		if (ctxChatId === null) return;
 		const onPointerDown = (e: PointerEvent) => {
@@ -584,6 +589,7 @@ function SessionsSidebar() {
 		(id: string) => {
 			setDeleting(null);
 			setChats((prev) => (prev ? prev.filter((c) => c.id !== id) : prev));
+			window.dispatchEvent(new CustomEvent("lanna:chat-deleted", { detail: { ids: [id] } }));
 			if (pathname === `/chat/${id}`) router.push("/");
 		},
 		[pathname, router],
@@ -594,6 +600,7 @@ function SessionsSidebar() {
 			const gone = new Set(ids);
 			setChats((prev) => (prev ? prev.filter((c) => !gone.has(c.id)) : prev));
 			setSelected((prev) => new Set([...prev].filter((id) => !gone.has(id))));
+			window.dispatchEvent(new CustomEvent("lanna:chat-deleted", { detail: { ids } }));
 			if (ids.some((id) => pathname === `/chat/${id}`)) router.push("/");
 		},
 		[pathname, router],
@@ -979,7 +986,8 @@ function SessionsSidebar() {
 											selectMode={selectMode}
 											selected={selected.has(c.id)}
 											onOpen={(e) => onRowClick(e, c, i)}
-											onContextMenu={(e) => openContext(e, c)}
+											onContextMenu={(event) => openContext(event, c)}
+											onLongPress={(anchor) => openContextFor(anchor, c)}
 										/>
 									),
 								)
@@ -1179,7 +1187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 	const pathname = usePathname();
 
 	useEffect(() => {
-		stopSpeaking();
+		stopPageSpeech();
 	}, [pathname]);
 
 	if (pathname === "/pair" || pathname === "/login") return <>{children}</>;
@@ -1188,10 +1196,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 		<SettingsDialogProvider>
 			<JumpProvider>
 				<SessionsSidebar />
-				<main className="min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] has-[[data-own-scroll]]:[scrollbar-gutter:auto]">
-					<div className="lanna-drag sticky top-0 -mb-13 h-13" aria-hidden="true" />
-					{children}
-				</main>
+				<div className="flex min-w-0 flex-1 flex-col">
+					<PhraseLoopProvider>
+						<VoiceSessionProvider>
+							<main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] has-[[data-own-scroll]]:[scrollbar-gutter:auto] [&_[data-own-scroll]]:h-full">
+								<div className="lanna-drag sticky top-0 -mb-13 h-13" aria-hidden="true" />
+								{children}
+							</main>
+						</VoiceSessionProvider>
+					</PhraseLoopProvider>
+				</div>
 				<SelectionWordBankTrigger />
 				<KeyboardShortcuts />
 			</JumpProvider>

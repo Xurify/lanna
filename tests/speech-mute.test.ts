@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 import { setSoundOn, setVolume, volume } from "../components/lesson/sound.ts";
-import { prefetchSpeech, setSpeed, slowRate, speak, stopSpeaking } from "../components/speech.tsx";
+import {
+	prefetchSpeech,
+	resetSpeechAudioForTests,
+	setSpeed,
+	slowRate,
+	speak,
+	stopSpeaking,
+	unlockSpeechAudio,
+} from "../components/speech.tsx";
 import { patchGlobals } from "./helpers/globals.ts";
 
 // The sound switch is one switch for every page: when it is off, nothing
@@ -29,27 +37,37 @@ const fetchedUrls: string[] = [];
 let voiceCalls = 0;
 let holdVoice = false;
 let releases: Array<() => void> = [];
+let allowedAudio: FakeAudio | null = null;
 
 class FakeAudioElement implements FakeAudio {
 	src: string;
 	playbackRate = 1;
 	volume = 1;
 	paused = false;
+	playsInline = false;
+	attributes = new Map<string, string>();
 	onended?: () => void;
 	onerror?: () => void;
-	constructor(src: string) {
+	constructor(src = "") {
 		this.src = src;
 		made.push(this);
 	}
 	play(): Promise<void> {
+		if (allowedAudio && this !== allowedAudio) {
+			return Promise.reject(new DOMException("Blocked outside gesture", "NotAllowedError"));
+		}
 		this.paused = false;
 		return Promise.resolve();
 	}
 	pause(): void {
 		this.paused = true;
 	}
+	setAttribute(name: string, value: string): void {
+		this.attributes.set(name, value);
+	}
 	removeAttribute(name: string): void {
 		if (name === "src") this.src = "";
+		this.attributes.delete(name);
 	}
 	load(): void {
 		loads.push(this.src);
@@ -89,6 +107,7 @@ async function waitFor(check: () => boolean): Promise<void> {
 }
 
 beforeEach(() => {
+	resetSpeechAudioForTests();
 	store.clear();
 	made.length = 0;
 	loads.length = 0;
@@ -97,6 +116,7 @@ beforeEach(() => {
 	voiceCalls = 0;
 	holdVoice = false;
 	releases = [];
+	allowedAudio = null;
 });
 
 test("muted: speak plays nothing and fetches no voice", async () => {
@@ -206,4 +226,24 @@ test("prefetchSpeech forwards voice, gender, style, and prefer options", async (
 	assert.equal(params.get("text"), "Ahoj");
 	assert.equal(params.get("gender"), "male");
 	assert.equal(params.get("prefer"), "elevenlabs");
+});
+
+test("unlockSpeechAudio primes one inline Audio element and replays on it after NotAllowedError", async () => {
+	setSoundOn(true);
+	unlockSpeechAudio();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.equal(made.length, 1);
+	assert.equal((made[0] as FakeAudioElement).playsInline, true);
+	assert.equal(made[0]!.paused, true);
+	allowedAudio = made[0]!;
+
+	const first = speak("Ahoj");
+	await waitFor(() => made[0]!.src === "blob:test" && !made[0]!.paused);
+	made[0]!.onended?.();
+	await first;
+
+	const second = speak("Dobrý deň");
+	await waitFor(() => made[0]!.src === "blob:test" && !made[0]!.paused);
+	stopSpeaking();
+	await second;
 });

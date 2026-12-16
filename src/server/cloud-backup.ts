@@ -308,10 +308,12 @@ async function cloudflareAccount(call: (url: string, init?: RequestInit) => Prom
 export async function ensureBucket(name = BACKUP_BUCKET, fetcher: Fetcher = fetch): Promise<void> {
 	const call = cloudflareCall(fetcher);
 	const account = await cloudflareAccount(call);
-	const buckets = (await (await call(`${API}/accounts/${account}/r2/buckets`)).json()) as {
-		result: Array<{ name: string }>;
-	};
-	if (buckets.result.some((bucket) => bucket.name === name)) return;
+	try {
+		await call(`${API}/accounts/${account}/r2/buckets/${encodeURIComponent(name)}`);
+		return;
+	} catch (err) {
+		if (!(err instanceof CloudflareHttpError && err.status === 404)) throw err;
+	}
 	await call(`${API}/accounts/${account}/r2/buckets`, {
 		method: "POST",
 		body: JSON.stringify({ name }),

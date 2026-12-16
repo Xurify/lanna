@@ -16,10 +16,20 @@ export const GET = apiRoute(async function GET() {
 });
 
 export const POST = apiRoute(async function POST(req: Request) {
-	const body = (await readJsonBody(req, {})) as { title?: unknown; kind?: unknown; tutorUnit?: unknown };
+	const body = (await readJsonBody(req, {})) as {
+		title?: unknown;
+		kind?: unknown;
+		tutorUnit?: unknown;
+		ephemeral?: unknown;
+	};
 	const title = typeof body.title === "string" ? body.title : "";
 	const kind = body.kind === "practice" ? "practice" : "chat";
-	const chat = createChat(titleFromPrompt(title || "Untitled session"), kind);
+	const ephemeral = body.ephemeral === true;
+	const chat = createChat(
+		titleFromPrompt(title || "Untitled session"),
+		kind,
+		ephemeral ? { ephemeral: true } : undefined,
+	);
 	const tutorUnit = typeof body.tutorUnit === "string" ? body.tutorUnit.slice(0, 64) : "";
 	if (tutorUnit) stores.chatStore.setTutorUnit(chat.id, tutorUnit);
 	const models = readSettingsRecord()?.models;
@@ -34,5 +44,5 @@ export const POST = apiRoute(async function POST(req: Request) {
 			...(slot.thinkingLevel && { thinkingLevel: slot.thinkingLevel }),
 		});
 	}
-	return Response.json({ id: chat.id, title: chat.title });
+	return Response.json({ id: chat.id, title: chat.title, ...(ephemeral ? { ephemeral: true } : {}) });
 });

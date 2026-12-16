@@ -9,9 +9,10 @@ import { sharedJson } from "@/lib/shared-fetch";
 import { markAudioInline, SILENT_WAV_DATA_URI } from "@/components/audio-unlock";
 import { soundOn, subscribeSound, unlockSound, volume } from "@/components/lesson/sound";
 import { registerSpeechStopper, stopSpeaking } from "@/components/speech-control";
-import { LANGUAGES, isLanguageId, voiceLanguage, type LanguageInfo } from "@/src/core";
+import { LANGUAGES, VOICE_TTS_ENGINE_STORAGE_KEY, isLanguageId, voiceLanguage, type LanguageInfo } from "@/src/core";
 
 export { stopSpeaking };
+export { stopPageSpeech } from "@/components/speech-control";
 
 let profilePromise: Promise<LanguageInfo> | null = null;
 let knownLanguage: LanguageInfo | null = null;
@@ -133,23 +134,25 @@ export function SpeedToggle({ className }: { className?: string }) {
 }
 
 let playing: { audio: HTMLAudioElement; gain: number; url: string } | null = null;
+let unlockedAudio: HTMLAudioElement | null = null;
+let audioUnlocked = false;
 subscribeSound(() => {
 	if (playing) playing.audio.volume = Math.min(1, volume() * playing.gain);
 	if (!soundOn()) clearSpeechNotice();
 });
 
-// WebKit unlocks each HTMLAudioElement separately, and only inside a touch, click or keydown.
-// One element is unlocked from a gesture and reused when iOS refuses to play a clip on another.
-let unlockedAudio: HTMLAudioElement | null = null;
-let audioUnlocked = false;
-
+// WebKit unlocks HTMLAudioElement per instance inside a user gesture (touchstart/click/keydown);
+// reusing that single element lets async TTS fetches and next-card autoplay play on iOS Safari.
 export function unlockSpeechAudio(): void {
 	unlockSound();
 	if (audioUnlocked || typeof Audio === "undefined") return;
-	unlockedAudio ??= new Audio();
+	if (!unlockedAudio) unlockedAudio = new Audio();
 	const element = unlockedAudio;
 	markAudioInline(element);
-	if (playing?.audio === element) return;
+	if (playing?.audio === element) {
+		audioUnlocked = true;
+		return;
+	}
 	element.src = SILENT_WAV_DATA_URI;
 	const attempt = element.play();
 	if (attempt && typeof attempt.then === "function") {
@@ -166,10 +169,10 @@ export function unlockSpeechAudio(): void {
 
 export function resetSpeechAudioForTests(): void {
 	stopSpeaking();
+	clearSpeechCache();
 	unlockedAudio = null;
 	audioUnlocked = false;
 }
-
 let stopCurrent: (() => void) | null = null;
 let generation = 0;
 
@@ -262,6 +265,7 @@ interface SpeakOptions {
 	style?: "narration" | "dialogue";
 	slow?: boolean;
 	prefer?: "elevenlabs";
+	skip?: readonly ("elevenlabs" | "edge" | "piper")[];
 }
 
 // Chromium's pitch-preserving WSOLA time-stretch smears speech below 0.6×.
@@ -445,12 +449,25 @@ function ensureGain(entry: CachedClip): Promise<number> {
 	return entry.gainPromise;
 }
 
+function preferredTtsEngine(): "auto" | "elevenlabs" | "edge" {
+	try {
+		const stored = localStorage.getItem(VOICE_TTS_ENGINE_STORAGE_KEY);
+		return stored === "elevenlabs" || stored === "edge" ? stored : "auto";
+	} catch {
+		return "auto";
+	}
+}
+
 function ttsUrl(code: string, text: string, options: SpeakOptions = {}): string {
 	const query = new URLSearchParams({ lang: code, text });
 	if (options.voice) query.set("voice", options.voice);
 	if (options.gender) query.set("gender", options.gender);
 	if (options.style) query.set("style", options.style);
-	if (options.prefer) query.set("prefer", options.prefer);
+	const engine = preferredTtsEngine();
+	const prefer = options.prefer ?? (engine === "elevenlabs" ? "elevenlabs" : undefined);
+	const skip = options.skip ?? (engine === "edge" ? (["elevenlabs"] as const) : undefined);
+	if (prefer) query.set("prefer", prefer);
+	if (skip && skip.length > 0) query.set("skip", skip.join(","));
 	return `/api/tts?${query.toString()}`;
 }
 
@@ -641,12 +658,15 @@ function playClipEntry(entry: CachedClip, text: string, rate: number): Promise<v
 			const fallback = unlockedAudio;
 			const blocked = error instanceof DOMException && error.name === "NotAllowedError";
 			if (!blocked || !fallback || fallback === audio) return fail(error);
-			// iOS refused an element created outside a gesture: replay on the one unlocked from a tap.
+			// WebKit refuses an element created outside a gesture; replay on the one unlocked from a tap.
 			audio.onended = null;
 			audio.onerror = null;
+			audio.pause();
 			audio.removeAttribute("src");
 			audio.load();
 			audio = fallback;
+			audio.onended = null;
+			audio.onerror = null;
 			prepare(audio);
 			audio.src = objectUrl;
 			attach(audio);
@@ -658,6 +678,9 @@ function playClipEntry(entry: CachedClip, text: string, rate: number): Promise<v
 export function speak(text: string, lang?: LanguageInfo, options: SpeakOptions = {}): Promise<void> {
 	stopSpeaking();
 	if (!soundOn()) return Promise.resolve();
+	if (typeof document !== "undefined" && !audioUnlocked && !unlockedAudio) {
+		unlockSpeechAudio();
+	}
 	const mine = generation;
 	const rate = options.slow ? slowRate(currentSpeed()) : currentSpeed();
 	const immediateLanguage = lang ?? resolveLanguageSync();

@@ -1,4 +1,4 @@
-import type { ChatInput } from "../../src/core";
+import type { ChatInput, VoiceTurnContext } from "../../src/core";
 import { chatPath, jsonPost, type Fetch } from "./http";
 
 const TURN_PATH = "/api/chat";
@@ -16,8 +16,9 @@ export async function postTurnInput(
 	input: ChatInput,
 	timing: TurnRetryTiming,
 	signal?: AbortSignal,
+	voiceContext?: VoiceTurnContext,
 ): Promise<Response> {
-	const init: RequestInit = { ...jsonPost({ chatId, input }), signal };
+	const init: RequestInit = { ...jsonPost(voiceContext ? { chatId, input, voiceContext } : { chatId, input }), signal };
 	let response = await fetchImplementation(TURN_PATH, init);
 	let waitedMs = 0;
 	while (response.status === 409) {
