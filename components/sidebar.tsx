@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
 	ArchiveIcon,
 	ArchiveRestoreIcon,
+	AudioLinesIcon,
 	BellIcon,
 	ChevronLeftIcon,
 	FileDownIcon,
@@ -47,6 +48,7 @@ import { useNotificationLog } from "@/components/notifications/notification-stor
 import { stopPageSpeech } from "@/components/speech-control";
 import { PhraseLoopProvider } from "@/components/words/phrase-loop-context";
 import { VoiceSessionProvider } from "@/components/chat/voice-session";
+import { setVoiceMode, useVoiceModeSetting } from "@/components/chat/voice-setting";
 import { SelectionWordBankTrigger } from "@/components/words/selection-word-bank-trigger";
 export { timeAgo };
 
@@ -382,6 +384,7 @@ function SessionsSidebar() {
 	const { open: openSettings } = useSettingsDialog();
 	const [notificationsOpen, setNotificationsOpen] = useState(false);
 	const { unread: unreadNotifications } = useNotificationLog();
+	const voiceOn = useVoiceModeSetting();
 
 	const newSession = useCallback(() => {
 		router.push("/chat/new");
@@ -1045,6 +1048,20 @@ function SessionsSidebar() {
 					{agentsRunning && <ActivitySection />}
 
 					<div className="border-t border-border/50 px-3 py-2">
+						<button
+							type="button"
+							onClick={() => setVoiceMode(!voiceOn)}
+							aria-pressed={voiceOn}
+							data-testid="sidebar-voice-toggle"
+							className={cn(
+								"flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold transition-colors hover:bg-accent hover:text-foreground",
+								voiceOn ? "text-teal-2" : "text-muted-foreground",
+							)}
+						>
+							<AudioLinesIcon className="size-[18px]" aria-hidden="true" />
+							<CapLabel>Tutor voice</CapLabel>
+							{voiceOn && <CapLabel className="ml-auto text-xs text-teal">On</CapLabel>}
+						</button>
 						<AlarmSidebarRow active={pathname === "/alarm"} onNavigate={closeDrawer} />
 						<button
 							type="button"

@@ -52,7 +52,7 @@ import { useEscapeAbort } from "@/components/chat/use-escape-abort";
 import { usePracticeNext } from "@/components/chat/use-practice-next";
 import { sendActionsFor } from "@/components/chat/send-actions";
 import { useThinkingToggle } from "@/components/chat/use-thinking-toggle";
-import { useVoiceMode } from "@/components/chat/use-voice-mode";
+import { useVoiceMode, useVoiceModeSetting } from "@/components/chat/use-voice-mode";
 import { VoiceModeButton } from "@/components/chat/voice-mode-button";
 
 const INITIAL_DOCK_RESERVE_PX = 208;
@@ -176,6 +176,7 @@ export function Chat({
 		dismissProblem,
 	});
 	const practiceNext = usePracticeNext({ kind, activeProblem, compacting, busy, nativeMessages, send });
+	const voiceOn = useVoiceModeSetting();
 	const sendActions = sendActionsFor({
 		kind,
 		busy,
@@ -187,6 +188,7 @@ export function Chat({
 		send,
 		steer,
 		holdAnswer: held.holdAnswer,
+		voiceOn,
 	});
 	useThinkingToggle();
 	const voice = useVoiceMode({

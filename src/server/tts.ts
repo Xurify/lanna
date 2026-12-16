@@ -51,8 +51,11 @@ interface TtsClip {
 
 export const TTS_MAX_CHARS = 600;
 
-// "Slovak Wiki Dictionary Neutral" narrator voice ID on ElevenLabs.
-const DEFAULT_ELEVENLABS_VOICE: Record<string, string> = { sk: "YJsJ2Mt3VRr0gCiTY6DA" };
+// "Slovak Wiki Dictionary Neutral" narrator voice ID and ElevenLabs premade "Alice" voice ID for English tutor speech.
+const DEFAULT_ELEVENLABS_VOICE: Record<string, string> = {
+	sk: "YJsJ2Mt3VRr0gCiTY6DA",
+	en: "Xb7hH8MSUJpSbSDYk0k2",
+};
 
 // ElevenLabs model language support (elevenlabs.io/docs/overview/models, read 2026-11-07):
 // multilingual v2 = 29 languages (no Estonian), flash v2.5 adds hu/no/nb/vi, v3 = 70+ (adds Estonian), v4 = 90+.

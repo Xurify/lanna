@@ -1,12 +1,27 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { SPEEDS, setSpeed, useSpeed } from "@/components/speech";
+import { SPEEDS, setSpeed, useActiveLanguage, useSpeed } from "@/components/speech";
 import { setSoundOn, setVolume, sfx, soundOn } from "@/components/lesson/sound";
 import { useSound } from "@/components/sound-control";
+import { useModelCatalog } from "@/components/model-catalog-hook";
+import {
+	setVoiceMicLanguage,
+	setVoiceShareScreen,
+	setVoiceSlowTarget,
+	setVoiceSttEngine,
+	setVoiceTtsEngine,
+	useVoiceMicLanguage,
+	useVoiceShareScreen,
+	useVoiceSlowTarget,
+	useVoiceSttEngine,
+	useVoiceTtsEngine,
+} from "@/components/chat/voice-setting";
 import { Slider } from "@/components/ui/slider";
+import { CapLabel } from "@/components/ui/cap-label";
+import { cn } from "@/lib/utils";
 import { useSettingsSaved } from "@/components/settings-signal";
-import type { AuthKeyStatus } from "@/src/core";
+import type { AuthKeyStatus, VoiceMicLanguage, VoiceSttEngineChoice, VoiceTtsEngineChoice } from "@/src/core";
 import { SettingsRow, SettingsSegmented, Toggle } from "./controls.tsx";
 import { ProviderIcon } from "./provider-icons.tsx";
 
@@ -121,5 +136,153 @@ export function LessonSoundsRow() {
 				}}
 			/>
 		</SettingsRow>
+	);
+}
+
+export function TutorVoiceSettingsRows() {
+	const { catalog } = useModelCatalog();
+	const activeLanguage = useActiveLanguage();
+	const sttEngine = useVoiceSttEngine();
+	const ttsEngine = useVoiceTtsEngine();
+	const micLanguage = useVoiceMicLanguage();
+	const slowTarget = useVoiceSlowTarget();
+	const shareScreen = useVoiceShareScreen();
+
+	const availableStt = catalog?.sttEngines ?? (catalog?.dictationReady ? ["deepgram"] : []);
+	const sttStatus =
+		availableStt.length > 0
+			? `Configured: ${availableStt.map((id) => (id === "elevenlabs" ? "ElevenLabs" : id === "deepgram" ? "Deepgram" : "Groq")).join(", ")}.`
+			: "No speech-to-text key added yet. Add ElevenLabs, Deepgram, or Groq in API keys.";
+
+	const sttOptions: readonly { value: VoiceSttEngineChoice; label: string; icon?: ReactNode }[] = [
+		{ value: "auto", label: "Auto" },
+		{ value: "elevenlabs", label: "ElevenLabs", icon: <ProviderIcon provider="elevenlabs" className="size-3.5" /> },
+		{ value: "deepgram", label: "Deepgram", icon: <ProviderIcon provider="deepgram" className="size-3.5" /> },
+		{ value: "groq", label: "Groq", icon: <ProviderIcon provider="groq" className="size-3.5" /> },
+	];
+
+	const ttsOptions: readonly { value: VoiceTtsEngineChoice; label: string; icon?: ReactNode }[] = [
+		{ value: "auto", label: "Auto" },
+		{ value: "elevenlabs", label: "ElevenLabs", icon: <ProviderIcon provider="elevenlabs" className="size-3.5" /> },
+		{ value: "edge", label: "Edge (free)" },
+	];
+
+	const langOptions: readonly { value: VoiceMicLanguage; label: string }[] = [
+		{ value: "auto", label: "Auto" },
+		{ value: "en", label: "English" },
+		{ value: "target", label: activeLanguage?.english ?? "Target" },
+	];
+
+	return (
+		<>
+			<SettingsRow
+				label="Speech recognition"
+				hint={`Which service listens when you dictate or talk in Voice mode. Deepgram Nova-3 streams words live; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
+				testid="row-voice-stt-engine"
+			>
+				<ProviderChoiceGroup
+					options={sttOptions}
+					value={sttEngine}
+					onChange={setVoiceSttEngine}
+					ariaLabel="Speech recognition provider"
+					testid="voice-stt-engine"
+				/>
+			</SettingsRow>
+			<SettingsRow
+				label="Tutor speaking voice"
+				hint={
+					catalog?.elevenLabsReady
+						? "Auto uses ElevenLabs when keyed, or Edge Neural voices for free. Pick Edge to save ElevenLabs characters during long voice chats."
+						: "Uses free Edge Neural voices until you add an ElevenLabs key in API keys."
+				}
+				testid="row-voice-tts-engine"
+			>
+				<ProviderChoiceGroup
+					options={ttsOptions}
+					value={ttsEngine}
+					onChange={setVoiceTtsEngine}
+					ariaLabel="Tutor speaking voice provider"
+					testid="voice-tts-engine"
+				/>
+			</SettingsRow>
+			<SettingsRow
+				label="Microphone language"
+				hint={`Auto detects English or ${activeLanguage?.english ?? "your target language"} on ElevenLabs and Groq. Switch to English when asking grammar questions on Deepgram.`}
+				testid="row-voice-mic-language"
+			>
+				<SettingsSegmented
+					options={langOptions}
+					value={micLanguage}
+					onChange={setVoiceMicLanguage}
+					ariaLabel="Microphone language"
+					testid="voice-mic-language"
+				/>
+			</SettingsRow>
+			<SettingsRow
+				label={`Slow ${activeLanguage?.english ?? "target"} phrases`}
+				hint="Play target-language phrases marked by the tutor more slowly while keeping English explanations at normal speed."
+				testid="row-voice-slow-target"
+			>
+				<Toggle
+					checked={slowTarget}
+					label="Slow target phrases"
+					testid="toggle-voice-slow-target"
+					onChange={setVoiceSlowTarget}
+				/>
+			</SettingsRow>
+			<SettingsRow
+				label="Share current page with tutor"
+				hint="When you talk from the Voice bar on Grammar, Words, or Mistakes, tell the tutor what page and heading you are looking at."
+				testid="row-voice-share-screen"
+			>
+				<Toggle
+					checked={shareScreen}
+					label="Share current page with tutor"
+					testid="toggle-voice-share-screen"
+					onChange={setVoiceShareScreen}
+				/>
+			</SettingsRow>
+		</>
+	);
+}
+
+function ProviderChoiceGroup<T extends string>({
+	options,
+	value,
+	onChange,
+	ariaLabel,
+	testid,
+}: {
+	options: readonly { value: T; label: string; icon?: ReactNode }[];
+	value: T;
+	onChange: (next: T) => void;
+	ariaLabel: string;
+	testid: string;
+}) {
+	return (
+		<div role="radiogroup" aria-label={ariaLabel} data-testid={testid} className="flex flex-wrap gap-1.5">
+			{options.map((option) => {
+				const active = option.value === value;
+				return (
+					<button
+						key={option.value}
+						type="button"
+						role="radio"
+						aria-checked={active}
+						data-testid={`${testid}-${option.value}`}
+						onClick={() => onChange(option.value)}
+						className={cn(
+							"q-hit inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-ui text-xs font-medium whitespace-nowrap transition-colors",
+							active
+								? "border-teal/50 bg-card text-teal-2 shadow-raise"
+								: "border-border/60 bg-card/70 text-ink-2 hover:border-border hover:bg-card hover:text-foreground",
+						)}
+					>
+						{option.icon}
+						<CapLabel>{option.label}</CapLabel>
+					</button>
+				);
+			})}
+		</div>
 	);
 }

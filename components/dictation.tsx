@@ -9,7 +9,16 @@ import { Hint } from "@/components/ui/hint";
 import { setDictationActive } from "@/components/dictation-active";
 import { createAudioContext } from "@/components/audio-unlock";
 import { useActiveLanguage } from "@/components/speech";
+import { encodeWav } from "@/components/speak/recorder";
 import { reportVoiceUsage } from "@/components/voice-usage-report";
+import { useVoiceMicLanguage, useVoiceSttEngine } from "@/components/chat/voice-setting";
+import {
+	resolveDictationEngine,
+	SPEAKING_RMS,
+	sttLanguageFor,
+	type VoiceSttEngine,
+	type VoiceSttEngineChoice,
+} from "@/src/core";
 
 // Deepgram closes a streaming connection that is idle for 10 s.
 // getUserMedia cannot be called ahead of time without keeping the microphone indicator lit.
@@ -37,8 +46,23 @@ const METER_TICK_MS = 60;
 const METER_CELLS = 48;
 
 const DEEPGRAM_KEY_ID = "DEEPGRAM_API_KEY";
+const MAX_BATCH_FRAMES = 16_000;
 
-const DICTATION_KEYLESS = "Dictation needs a Deepgram key";
+const ENGINE_KEY_ID: Record<VoiceSttEngineChoice, string> = {
+	auto: DEEPGRAM_KEY_ID,
+	deepgram: "DEEPGRAM_API_KEY",
+	elevenlabs: "ELEVENLABS_API_KEY",
+	groq: "GROQ_API_KEY",
+};
+
+const DICTATION_KEYLESS = "Dictation needs a speech-to-text key (Deepgram, ElevenLabs, or Groq)";
+
+function missingEngineMessage(preferred: VoiceSttEngineChoice): string {
+	if (preferred === "elevenlabs") return "Add an ElevenLabs key in Settings → API keys";
+	if (preferred === "deepgram") return "Add a Deepgram key in Settings → API keys";
+	if (preferred === "groq") return "Add a Groq key in Settings → API keys";
+	return DICTATION_KEYLESS;
+}
 
 async function mintFreshToken(): Promise<string> {
 	const res = await fetch("/api/stt/token");
@@ -131,6 +155,7 @@ type Dictation = {
 	phase: DictationPhase;
 	error: string | null;
 	preview: string;
+	engine: VoiceSttEngine | null;
 	levelRef: { current: number };
 	heardRef: { current: number };
 	activityRef: { current: number };
@@ -152,9 +177,19 @@ export function useDictation({
 }): Dictation {
 	const { catalog } = useModelCatalog();
 	const { open: openSettings } = useSettingsDialog();
-	const ready = catalog?.dictationReady;
-	const readyRef = useRef(ready);
-	readyRef.current = ready;
+	const preferredEngine = useVoiceSttEngine();
+	const micLang = useVoiceMicLanguage();
+	const availableEngines: readonly VoiceSttEngine[] = catalog
+		? (catalog.sttEngines ?? (catalog.dictationReady ? ["deepgram"] : []))
+		: [];
+	const resolvedEngine = catalog ? resolveDictationEngine(preferredEngine, availableEngines) : null;
+	const deepgramReady = availableEngines.includes("deepgram");
+	const deepgramReadyRef = useRef(deepgramReady);
+	deepgramReadyRef.current = deepgramReady;
+	const resolvedEngineRef = useRef<VoiceSttEngine | null>(resolvedEngine);
+	resolvedEngineRef.current = resolvedEngine;
+	const micLangRef = useRef(micLang);
+	micLangRef.current = micLang;
 	const [phase, setPhase] = useState<DictationPhase>("idle");
 	const phaseRef = useRef<DictationPhase>("idle");
 	phaseRef.current = phase;
@@ -171,6 +206,10 @@ export function useDictation({
 	appendRef.current = append;
 
 	const wsRef = useRef<WebSocket | null>(null);
+	const activeEngineRef = useRef<VoiceSttEngine | null>(null);
+	const activeLangParamRef = useRef<string>("sk");
+	const pcmFramesRef = useRef<Int16Array[]>([]);
+	const batchAbortRef = useRef<AbortController | null>(null);
 	const streamRef = useRef<MediaStream | null>(null);
 	const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
 	const workletRef = useRef<AudioWorkletNode | null>(null);
@@ -211,6 +250,10 @@ export function useDictation({
 			safetyRef.current = null;
 		}
 		pendingRef.current = [];
+		pcmFramesRef.current = [];
+		batchAbortRef.current?.abort();
+		batchAbortRef.current = null;
+		activeEngineRef.current = null;
 		for (const track of streamRef.current?.getTracks() ?? []) track.stop();
 		streamRef.current = null;
 		sourceRef.current?.disconnect();
@@ -230,16 +273,16 @@ export function useDictation({
 			setPreview("");
 		}
 		for (const waiter of waitersRef.current.splice(0)) waiter();
-		warmTokens.refresh(readyRef.current === true);
+		warmTokens.refresh(deepgramReadyRef.current);
 	}, [flush]);
 
 	const openSocket = useCallback(
 		(gen: number, token: string) => {
 			// Deepgram authenticates JWTs through the "bearer" WebSocket subprotocol; "token" is for raw API keys only.
-			const ws = new WebSocket(deepgramUrl(langCodeRef.current, sharedCtx?.sampleRate ?? DG_DEFAULT_SAMPLE_RATE), [
-				"bearer",
-				token,
-			]);
+			const ws = new WebSocket(
+				deepgramUrl(activeLangParamRef.current, sharedCtx?.sampleRate ?? DG_DEFAULT_SAMPLE_RATE),
+				["bearer", token],
+			);
 			wsRef.current = ws;
 
 			ws.addEventListener("open", () => {
@@ -304,6 +347,14 @@ export function useDictation({
 
 	const start = useCallback(async () => {
 		if (phaseRef.current !== "idle") return;
+		const engine = resolvedEngineRef.current;
+		if (!engine) {
+			setError(missingEngineMessage(preferredEngine));
+			return;
+		}
+		const langParam = sttLanguageFor(micLangRef.current, langCodeRef.current, engine);
+		activeEngineRef.current = engine;
+		activeLangParamRef.current = langParam;
 		setDictationActive(true);
 		setError(null);
 		setPreview("");
@@ -312,6 +363,7 @@ export function useDictation({
 		reconnectsRef.current = 0;
 		bufferRef.current = [];
 		pendingRef.current = [];
+		pcmFramesRef.current = [];
 		heardRef.current = 0;
 		activityRef.current = 0;
 		const gen = ++genRef.current;
@@ -327,8 +379,8 @@ export function useDictation({
 			cleanup();
 			return;
 		}
-		const tokenPromise = warmTokens.mint();
-		tokenPromise.catch(() => {});
+		const tokenPromise = engine === "deepgram" ? warmTokens.mint() : null;
+		tokenPromise?.catch(() => {});
 		const micPromise = navigator.mediaDevices.getUserMedia({
 			audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
 		});
@@ -351,15 +403,26 @@ export function useDictation({
 			worklet.port.onmessage = (e) => {
 				const msg = e.data as { type: string; rms?: number; buffer?: ArrayBuffer };
 				if (msg.type === "level") {
-					levelRef.current = msg.rms ?? 0;
-				} else if (msg.type === "audio") {
-					const ws = wsRef.current;
-					if (ws && ws.readyState === WebSocket.OPEN) {
-						ws.send(msg.buffer!);
-						sentBytesRef.current += msg.buffer!.byteLength;
+					const rms = msg.rms ?? 0;
+					levelRef.current = rms;
+					if (engine !== "deepgram" && rms > SPEAKING_RMS) {
+						const now = Date.now();
+						heardRef.current = now;
+						activityRef.current = now;
+					}
+				} else if (msg.type === "audio" && msg.buffer) {
+					if (engine === "deepgram") {
+						const ws = wsRef.current;
+						if (ws && ws.readyState === WebSocket.OPEN) {
+							ws.send(msg.buffer);
+							sentBytesRef.current += msg.buffer.byteLength;
+						} else {
+							pendingRef.current.push(msg.buffer);
+							if (pendingRef.current.length > 256) pendingRef.current.shift();
+						}
 					} else {
-						pendingRef.current.push(msg.buffer!);
-						if (pendingRef.current.length > 256) pendingRef.current.shift();
+						pcmFramesRef.current.push(new Int16Array(msg.buffer));
+						if (pcmFramesRef.current.length > MAX_BATCH_FRAMES) pcmFramesRef.current.shift();
 					}
 				}
 			};
@@ -381,9 +444,14 @@ export function useDictation({
 			return;
 		}
 		if (gen !== genRef.current) return;
+		if (engine !== "deepgram") {
+			phaseRef.current = "recording";
+			if (mountedRef.current) setPhase("recording");
+			return;
+		}
 		let token: string;
 		try {
-			token = await tokenPromise;
+			token = await tokenPromise!;
 		} catch (e) {
 			if (gen !== genRef.current) return;
 			setError(e instanceof Error ? e.message : "token unavailable");
@@ -392,11 +460,15 @@ export function useDictation({
 		}
 		if (gen !== genRef.current) return;
 		openSocket(gen, token);
-	}, [openSocket, cleanup]);
+	}, [openSocket, cleanup, preferredEngine]);
 
 	const stop = useCallback(() => {
 		const gen = genRef.current;
 		if (phaseRef.current !== "recording" && phaseRef.current !== "connecting") return;
+		const engine = activeEngineRef.current;
+		const langParam = activeLangParamRef.current;
+		const frames = pcmFramesRef.current.slice();
+		pcmFramesRef.current = [];
 		phaseRef.current = "stopping";
 		setPhase("stopping");
 
@@ -406,6 +478,40 @@ export function useDictation({
 		sourceRef.current = null;
 		workletRef.current?.disconnect();
 		workletRef.current = null;
+
+		if (engine && engine !== "deepgram") {
+			if (frames.length === 0) {
+				cleanup();
+				return;
+			}
+			const controller = new AbortController();
+			batchAbortRef.current = controller;
+			const wav = encodeWav(frames, sharedCtx?.sampleRate ?? DG_DEFAULT_SAMPLE_RATE);
+			const form = new FormData();
+			form.set("audio", wav, "line.wav");
+			form.set("lang", langParam);
+			form.set("engine", engine);
+			form.set("feature", "dictation");
+			void fetch("/api/stt", { method: "POST", body: form, signal: controller.signal })
+				.then(async (response) => {
+					if (gen !== genRef.current) return;
+					const data = (await response.json().catch(() => ({}))) as { text?: string; message?: string };
+					if (!response.ok) {
+						setError(data.message ?? `Transcription failed (${response.status})`);
+						cleanup();
+						return;
+					}
+					const text = (data.text ?? "").trim();
+					if (text) bufferRef.current.push(text);
+					cleanup();
+				})
+				.catch((failure: unknown) => {
+					if (gen !== genRef.current || controller.signal.aborted) return;
+					setError(failure instanceof Error ? failure.message : "Transcription failed");
+					cleanup();
+				});
+			return;
+		}
 
 		const ws = wsRef.current;
 		if (ws && ws.readyState === WebSocket.OPEN) {
@@ -422,7 +528,7 @@ export function useDictation({
 		} else {
 			cleanup();
 		}
-	}, [phase, cleanup]);
+	}, [cleanup]);
 
 	const cancel = useCallback(() => {
 		if (phase === "idle") return;
@@ -462,19 +568,22 @@ export function useDictation({
 		};
 	}, []);
 
-	const needsSetup = ready === false || error === DICTATION_KEYLESS;
+	const needsSetup = (catalog !== undefined && resolvedEngine === null) || error === DICTATION_KEYLESS;
 	const toggle = useCallback(() => {
 		if (phase === "idle" && needsSetup) {
 			setError(null);
-			openSettings("keys", DEEPGRAM_KEY_ID);
+			openSettings("keys", ENGINE_KEY_ID[preferredEngine]);
 		} else if (phase === "idle") void start();
 		else if (phase === "recording" || phase === "connecting") stop();
-	}, [phase, needsSetup, openSettings, start, stop]);
+	}, [phase, needsSetup, openSettings, preferredEngine, start, stop]);
 
 	useEffect(() => {
-		if (ready) void warmTokens.mint().catch(() => {});
-		else warmTokens.refresh(false);
-	}, [ready]);
+		if (deepgramReady && (preferredEngine === "auto" || preferredEngine === "deepgram")) {
+			void warmTokens.mint().catch(() => {});
+		} else {
+			warmTokens.refresh(false);
+		}
+	}, [deepgramReady, preferredEngine]);
 	useEffect(() => {
 		if (!shortcuts) return;
 		window.addEventListener("lanna:kbd-toggle-dictation", toggle);
@@ -490,6 +599,7 @@ export function useDictation({
 		phase,
 		error,
 		preview,
+		engine: resolvedEngine,
 		levelRef,
 		heardRef,
 		activityRef,

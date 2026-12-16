@@ -265,6 +265,7 @@ interface SpeakOptions {
 	style?: "narration" | "dialogue";
 	slow?: boolean;
 	prefer?: "elevenlabs";
+	skip?: readonly ("elevenlabs" | "edge" | "piper")[];
 }
 
 // Chromium's pitch-preserving WSOLA time-stretch smears speech below 0.6×.
@@ -454,6 +455,7 @@ function ttsUrl(code: string, text: string, options: SpeakOptions = {}): string 
 	if (options.gender) query.set("gender", options.gender);
 	if (options.style) query.set("style", options.style);
 	if (options.prefer) query.set("prefer", options.prefer);
+	if (options.skip && options.skip.length > 0) query.set("skip", options.skip.join(","));
 	return `/api/tts?${query.toString()}`;
 }
 

@@ -18,11 +18,21 @@ import { isTurnRunning, type SessionKind, type SessionStatus } from "@/component
 import { useServerEvent } from "@/components/server-events";
 import { joinDictation, useDictation } from "@/components/dictation";
 import { setSoundOn } from "@/components/lesson/sound";
-import { unlockSpeechAudio } from "@/components/speech";
+import { unlockSpeechAudio, useActiveLanguage } from "@/components/speech";
 import { usePhraseLoop } from "@/components/words/phrase-loop-context";
 import type { ChatDictation } from "@/components/chat/use-chat-dictation";
 import { useLatest } from "@/components/chat/use-latest";
-import { setVoiceMode, useVoiceModeSetting } from "@/components/chat/voice-setting";
+import { captureScreenContext, voicePageLabel } from "@/components/chat/screen-context";
+import {
+	setVoiceMicLanguage,
+	setVoiceMode,
+	setVoiceShareScreen,
+	setVoiceSlowTarget,
+	useVoiceMicLanguage,
+	useVoiceModeSetting,
+	useVoiceShareScreen,
+	useVoiceSlowTarget,
+} from "@/components/chat/voice-setting";
 import {
 	pauseVoiceReply,
 	queueVoiceReply,
@@ -41,13 +51,16 @@ import {
 	voicePieces,
 	type LannaMessage,
 	type LannaViewMessage,
+	type VoiceMicLanguage,
 	type VoicePiece,
+	type VoiceTurnContext,
 } from "@/src/core";
 
 const VoiceDock = dynamic(() => import("./voice-dock").then((module) => module.VoiceDock));
 
 const BOUND_CHAT_KEY = "lanna-voice-chat";
 const ANSWER_TICK_MS = 150;
+const MIC_LANG_ORDER: readonly VoiceMicLanguage[] = ["auto", "en", "target"];
 
 export interface BoundVoiceChat {
 	id: string;
@@ -100,7 +113,7 @@ function readBoundChat(): BoundVoiceChat | null {
 		if (typeof parsed.id !== "string" || !parsed.id) return null;
 		return {
 			id: parsed.id,
-			title: typeof parsed.title === "string" && parsed.title ? parsed.title : "Tutor chat",
+			title: typeof parsed.title === "string" && parsed.title ? parsed.title : "Tutor voice",
 			kind: parsed.kind === "practice" ? "practice" : "chat",
 		};
 	} catch {
@@ -133,11 +146,16 @@ export function useVoiceSession(): VoiceSessionContextValue | null {
 
 export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 	const on = useVoiceModeSetting();
+	const micLanguage = useVoiceMicLanguage();
+	const slowTarget = useVoiceSlowTarget();
+	const shareScreen = useVoiceShareScreen();
+	const activeLanguage = useActiveLanguage();
 	const queue = useVoiceQueueSnapshot();
 	useVoiceTarget();
 	const pathname = usePathname();
 	const phraseLoop = usePhraseLoop();
 	const pauseReason = voiceAudioRouteReason(pathname) ?? (phraseLoop.playing ? "phrase loop" : null);
+	const pageLabel = voicePageLabel(pathname);
 
 	const [boundChat, setBoundChatState] = useState<BoundVoiceChat | null>(null);
 	const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -200,33 +218,63 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 		[stopBackground],
 	);
 
+	const createVoiceChat = useCallback(
+		async (firstPrompt: string): Promise<BoundVoiceChat | null> => {
+			const response = await fetch("/api/chats", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ title: firstPrompt.slice(0, 60) || "Tutor voice", kind: "chat" }),
+			});
+			if (!response.ok) {
+				const detail = (await response.json().catch(() => ({}))) as { message?: string };
+				setDockNotice(detail.message ?? `Could not start voice chat (${response.status}).`);
+				return null;
+			}
+			const created = (await response.json()) as { id: string; title?: string };
+			const chat: BoundVoiceChat = {
+				id: created.id,
+				title: created.title || "Tutor voice",
+				kind: "chat",
+			};
+			setBoundChat(chat);
+			return chat;
+		},
+		[setBoundChat],
+	);
+
 	const sendFromDock = useCallback(
 		async (rawText: string) => {
 			const text = rawText.trim();
-			const targetChat = latestRef.current.boundChat;
-			if (!text || !targetChat) return;
+			if (!text) return;
 			setDockNotice(null);
 			try {
-				const response = await fetch(`/api/chats/${encodeURIComponent(targetChat.id)}`, { cache: "no-store" });
-				if (response.status === 404) {
-					setBoundChat(null);
-					stopVoiceReply();
-					stopBackground();
-					return;
+				let targetChat = latestRef.current.boundChat;
+				let initialMessages: LannaMessage[] = [];
+				if (targetChat) {
+					const response = await fetch(`/api/chats/${encodeURIComponent(targetChat.id)}`, { cache: "no-store" });
+					if (response.status === 404) {
+						targetChat = null;
+						setBoundChat(null);
+					} else if (!response.ok) {
+						setDockNotice(`Could not reach chat (${response.status}).`);
+						return;
+					} else {
+						const snapshot = (await response.json()) as {
+							messages?: LannaMessage[];
+							title?: string;
+							kind?: SessionKind;
+						};
+						if (snapshot.title && snapshot.title !== targetChat.title) {
+							targetChat = { id: targetChat.id, title: snapshot.title, kind: snapshot.kind ?? targetChat.kind };
+							setBoundChat(targetChat);
+						}
+						initialMessages = Array.isArray(snapshot.messages) ? snapshot.messages : [];
+					}
 				}
-				if (!response.ok) {
-					setDockNotice(`Could not reach chat (${response.status}).`);
-					return;
+				if (!targetChat) {
+					targetChat = await createVoiceChat(text);
+					if (!targetChat) return;
 				}
-				const snapshot = (await response.json()) as {
-					messages?: LannaMessage[];
-					title?: string;
-					kind?: SessionKind;
-				};
-				if (snapshot.title && snapshot.title !== targetChat.title) {
-					setBoundChat({ id: targetChat.id, title: snapshot.title, kind: snapshot.kind ?? targetChat.kind });
-				}
-				const initialMessages = Array.isArray(snapshot.messages) ? snapshot.messages : [];
 				const model = attachBackgroundModel(targetChat.id, initialMessages);
 				const beforeReply = latestReply(model.getState().messages);
 				stopVoiceReply();
@@ -240,16 +288,18 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 					hadText: false,
 				};
 				wasBusyRef.current = true;
-				await model.send({ type: "text", text });
+				const screen = latestRef.current.shareScreen ? captureScreenContext(latestRef.current.pathname) : undefined;
+				const voiceContext: VoiceTurnContext = screen ? { spoken: true, screen } : { spoken: true };
+				await model.send({ type: "text", text }, voiceContext);
 			} catch (error) {
 				setDockNotice(error instanceof Error ? error.message : "Could not send message.");
 			}
 		},
-		[attachBackgroundModel, setBoundChat, stopBackground],
+		[attachBackgroundModel, createVoiceChat, setBoundChat],
 	);
 
 	const onBoundChat = Boolean(boundChat && activeChatId === boundChat.id && activeChatRef.current);
-	const dockVisible = on && boundChat !== null && !onBoundChat;
+	const dockVisible = on && !onBoundChat;
 
 	const dockDictation = useDictation({
 		append: (spoken) => {
@@ -290,7 +340,9 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 
 	const latestRef = useLatest({
 		on,
+		pathname,
 		pauseReason,
+		shareScreen,
 		boundChat,
 		activeChat,
 		dockDictation,
@@ -412,7 +464,7 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 			void current.activeChat.dictation.start();
 			return;
 		}
-		if (!current.boundChat || current.dockDictation.active || current.dockDictation.needsSetup) return;
+		if (current.dockDictation.active || current.dockDictation.needsSetup) return;
 		dockTextRef.current = "";
 		answeringRef.current = "dock";
 		void current.dockDictation.start();
@@ -631,6 +683,19 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 		queueVoiceReply(lastReplyPieces);
 	}, [lastReplyPieces, latestRef]);
 
+	const cycleMicLanguage = useCallback(() => {
+		const index = MIC_LANG_ORDER.indexOf(micLanguage);
+		setVoiceMicLanguage(MIC_LANG_ORDER[(index + 1) % MIC_LANG_ORDER.length]!);
+	}, [micLanguage]);
+
+	const toggleSlowTarget = useCallback(() => {
+		setVoiceSlowTarget(!slowTarget);
+	}, [slowTarget]);
+
+	const toggleShareScreen = useCallback(() => {
+		setVoiceShareScreen(!shareScreen);
+	}, [shareScreen]);
+
 	const closeDock = useCallback(() => {
 		stopFromDock();
 		setVoiceMode(false);
@@ -655,22 +720,32 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 	return (
 		<VoiceSessionContext.Provider value={contextValue}>
 			{children}
-			{dockVisible && boundChat && (
+			{dockVisible && (
 				<VoiceDock
 					chat={boundChat}
 					speaking={queue.speaking}
 					currentPiece={queue.currentPiece}
 					pausedReason={pauseReason}
+					pageLabel={pageLabel}
 					thinking={dockBusy}
 					dictationPhase={dockDictation.phase}
+					sttEngine={dockDictation.engine}
 					heardPreview={dockDictation.preview}
 					needsMicSetup={dockDictation.needsSetup}
+					micLanguage={micLanguage}
+					targetLanguageCode={activeLanguage?.code ?? "sk"}
+					targetLanguageName={activeLanguage?.english ?? "Target"}
+					slowTarget={slowTarget}
+					shareScreen={shareScreen}
 					canReplay={lastReplyPieces.length > 0}
 					error={dockError}
 					onTalk={talkFromDock}
 					onStop={stopFromDock}
 					onSendNow={sendNowFromDock}
 					onReplay={replayFromDock}
+					onCycleMicLanguage={cycleMicLanguage}
+					onToggleSlowTarget={toggleSlowTarget}
+					onToggleShareScreen={toggleShareScreen}
 					onClose={closeDock}
 				/>
 			)}

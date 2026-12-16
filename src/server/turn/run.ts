@@ -8,6 +8,7 @@ import { splitAttachedPdfs } from "../../core/attached-pdf.ts";
 import { questionOpen } from "../../core/chat-answers.ts";
 import { userFacingTextOf, type LannaMessage } from "../../core/chat-messages.ts";
 import { ChatInputError, inputAppends, type TurnInput } from "../../core/input-events.ts";
+import type { VoiceTurnContext } from "../../core/voice-reply.ts";
 import { projectView } from "../../core/view.ts";
 import { providerKeyPresent } from "../keys.ts";
 import { reconcileUserSteers, registerLiveAgent, unregisterLiveAgent } from "../steers.ts";
@@ -86,7 +87,12 @@ function failSettlement(chatId: string, error: unknown, reportedErrorText: strin
 	reconcileUserSteers(chatId, stores.chatStore.getChat(chatId)?.messages ?? []);
 }
 
-export async function runTurn(chatId: string, input: TurnInput, buildAgent?: AgentFactory): Promise<Response> {
+export async function runTurn(
+	chatId: string,
+	input: TurnInput,
+	buildAgent?: AgentFactory,
+	voiceContext?: VoiceTurnContext,
+): Promise<Response> {
 	const record = stores.chatStore.getChat(chatId);
 	if (!record) return unknownChatResponse();
 	const gates = await passTurnGates(chatId, record);
@@ -150,6 +156,7 @@ export async function runTurn(chatId: string, input: TurnInput, buildAgent?: Age
 				settings: turn.settings,
 				explainDecision,
 				explainQuestionText: latestUserText,
+				voiceContext,
 			},
 			buildAgent,
 		);

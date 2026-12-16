@@ -95,6 +95,64 @@ export function isChatRoute(pathname: string | null | undefined): boolean {
 	return pathname === "/chat" || pathname.startsWith("/chat/");
 }
 
+export type VoiceSttEngine = "elevenlabs" | "deepgram" | "groq";
+export type VoiceSttEngineChoice = "auto" | VoiceSttEngine;
+export type VoiceTtsEngineChoice = "auto" | "elevenlabs" | "edge";
+export type VoiceMicLanguage = "auto" | "en" | "target";
+
+// Deepgram Nova-3 multilingual code-switching ("language=multi") covers these ISO 639-1 codes (Deepgram docs).
+const DEEPGRAM_MULTI_CODES = new Set(["en", "es", "fr", "de", "hi", "ru", "pt", "ja", "it", "nl"]);
+
+export function resolveDictationEngine(
+	preferred: VoiceSttEngineChoice,
+	available: readonly VoiceSttEngine[],
+): VoiceSttEngine | null {
+	if (preferred !== "auto") return available.includes(preferred) ? preferred : null;
+	if (available.includes("deepgram")) return "deepgram";
+	if (available.includes("elevenlabs")) return "elevenlabs";
+	if (available.includes("groq")) return "groq";
+	return null;
+}
+
+export function sttLanguageFor(mode: VoiceMicLanguage, targetCode: string, engine: VoiceSttEngine): string {
+	if (mode === "en") return "en";
+	if (mode === "target") return targetCode;
+	if (engine === "deepgram") return DEEPGRAM_MULTI_CODES.has(targetCode) ? "multi" : targetCode;
+	return "auto";
+}
+
+export interface VoiceTurnContext {
+	spoken: true;
+	screen?: string;
+}
+
+const MAX_SCREEN_CONTEXT_CHARS = 400;
+
+export function parseVoiceTurnContext(raw: unknown): VoiceTurnContext | undefined {
+	if (typeof raw !== "object" || raw === null) return undefined;
+	const value = raw as Record<string, unknown>;
+	if (value.spoken !== true) return undefined;
+	const screen =
+		typeof value.screen === "string" ? value.screen.replace(/\s+/g, " ").trim().slice(0, MAX_SCREEN_CONTEXT_CHARS) : "";
+	return screen ? { spoken: true, screen } : { spoken: true };
+}
+
+export function voiceTurnPrompt(context: VoiceTurnContext): string {
+	const lines = [
+		"# Voice mode (this turn)",
+		"The learner has Voice mode on and will hear your reply read aloud.",
+		"- Keep your reply concise and conversational: 2 to 4 short sentences unless they ask for a full breakdown.",
+		"- Avoid markdown tables, long bullet lists, and formatting that only works on screen.",
+		"- Wrap every target-language word or phrase you want pronounced in the target voice as `say: ...`.",
+	];
+	if (context.screen) {
+		lines.push(
+			`- Currently on the learner's screen: ${context.screen}. Use this if they ask about what they are looking at; ignore it if their question is unrelated.`,
+		);
+	}
+	return lines.join("\n");
+}
+
 function trimUnclosedInline(text: string): string {
 	const lastBreak = text.lastIndexOf("\n");
 	const head = lastBreak === -1 ? "" : text.slice(0, lastBreak + 1);

@@ -5,57 +5,84 @@ import Link from "next/link";
 import {
 	ArrowUpIcon,
 	AudioLinesIcon,
+	EyeIcon,
+	EyeOffIcon,
 	LoaderCircleIcon,
+	MessageSquareTextIcon,
 	MicIcon,
 	PauseIcon,
 	RotateCcwIcon,
+	SnailIcon,
 	SquareIcon,
 	XIcon,
 } from "lucide-react";
+import { CapLabel } from "@/components/ui/cap-label";
 import { Hint } from "@/components/ui/hint";
 import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { cn } from "@/lib/utils";
-import type { VoicePiece } from "@/src/core";
+import type { VoiceMicLanguage, VoicePiece, VoiceSttEngine } from "@/src/core";
 import type { BoundVoiceChat } from "@/components/chat/voice-session";
 
 type DockState = "paused" | "listening" | "speaking" | "thinking" | "ready";
 
 interface VoiceDockProps {
-	chat: BoundVoiceChat;
+	chat: BoundVoiceChat | null;
 	speaking: boolean;
 	currentPiece: VoicePiece | null;
 	pausedReason: string | null;
+	pageLabel: string | null;
 	thinking: boolean;
 	dictationPhase: "idle" | "connecting" | "recording" | "stopping";
+	sttEngine: VoiceSttEngine | null;
 	heardPreview: string;
 	needsMicSetup: boolean;
+	micLanguage: VoiceMicLanguage;
+	targetLanguageCode: string;
+	targetLanguageName: string;
+	slowTarget: boolean;
+	shareScreen: boolean;
 	canReplay: boolean;
 	error: string | null;
 	onTalk: () => void;
 	onStop: () => void;
 	onSendNow: () => void;
 	onReplay: () => void;
+	onCycleMicLanguage: () => void;
+	onToggleSlowTarget: () => void;
+	onToggleShareScreen: () => void;
 	onClose: () => void;
 }
 
 const QUIET_BUTTON =
 	"q-hit lanna-press grid size-9 shrink-0 place-items-center rounded-full text-ink-2 transition-colors hover:bg-well hover:text-foreground";
+const PILL_BUTTON =
+	"q-hit lanna-press flex h-7 shrink-0 items-center justify-center rounded-md border border-border/60 bg-card px-2 font-ui text-xs font-medium text-ink-2 transition-colors hover:border-border hover:text-foreground";
 
 export function VoiceDock({
 	chat,
 	speaking,
 	currentPiece,
 	pausedReason,
+	pageLabel,
 	thinking,
 	dictationPhase,
+	sttEngine,
 	heardPreview,
 	needsMicSetup,
+	micLanguage,
+	targetLanguageCode,
+	targetLanguageName,
+	slowTarget,
+	shareScreen,
 	canReplay,
 	error,
 	onTalk,
 	onStop,
 	onSendNow,
 	onReplay,
+	onCycleMicLanguage,
+	onToggleSlowTarget,
+	onToggleShareScreen,
 	onClose,
 }: VoiceDockProps) {
 	const listening = dictationPhase !== "idle";
@@ -70,7 +97,9 @@ export function VoiceDock({
 					: "ready";
 
 	const hasHeard = heardPreview.trim().length > 0;
-	const chatHref = `/chat/${encodeURIComponent(chat.id)}`;
+	const batchMode = sttEngine !== null && sttEngine !== "deepgram";
+	const canSendNow = state === "listening" && (hasHeard || (batchMode && dictationPhase === "recording"));
+	const chatHref = chat ? `/chat/${encodeURIComponent(chat.id)}` : null;
 	const dockRef = useRef<HTMLDivElement | null>(null);
 
 	useEffect(() => {
@@ -88,6 +117,14 @@ export function VoiceDock({
 		};
 	}, []);
 
+	const micLangLabel = micLanguage === "auto" ? "Auto" : micLanguage === "en" ? "EN" : targetLanguageCode.toUpperCase();
+	const micLangHint =
+		micLanguage === "auto"
+			? `Mic language: Auto (click for English or ${targetLanguageName})`
+			: micLanguage === "en"
+				? `Mic language: English (click for ${targetLanguageName})`
+				: `Mic language: ${targetLanguageName} (click for Auto)`;
+
 	return (
 		<div
 			ref={dockRef}
@@ -101,7 +138,7 @@ export function VoiceDock({
 				<PrimaryControl
 					state={state}
 					dictationPhase={dictationPhase}
-					hasHeard={hasHeard}
+					canSendNow={canSendNow}
 					needsMicSetup={needsMicSetup}
 					onTalk={onTalk}
 					onStop={onStop}
@@ -131,7 +168,9 @@ export function VoiceDock({
 									: dictationPhase === "connecting"
 										? "Opening microphone…"
 										: dictationPhase === "stopping"
-											? "Sending…"
+											? batchMode
+												? "Transcribing…"
+												: "Sending…"
 											: "Listening…"}
 							</span>
 						</p>
@@ -143,35 +182,94 @@ export function VoiceDock({
 							Tutor is answering…
 						</p>
 					) : (
-						<Link
-							href={chatHref}
-							data-testid="voice-dock-chat"
-							className="block truncate font-ui text-[15px] leading-snug font-semibold text-foreground hover:underline"
+						<p
+							data-testid="voice-dock-title"
+							className="truncate font-ui text-[15px] leading-snug font-semibold text-foreground"
 						>
-							{chat.title}
-						</Link>
+							Tutor voice
+						</p>
 					)}
 
 					<p className="mt-0.5 flex items-center gap-1.5 font-ui text-[12px] text-ink-2">
-						{(state === "speaking" || state === "listening" || state === "thinking") && (
-							<>
-								<Link
-									href={chatHref}
-									data-testid="voice-dock-chat"
-									className="truncate hover:text-foreground hover:underline"
-								>
-									{chat.title}
-								</Link>
-								<span aria-hidden="true" className="shrink-0 text-ink-3">
-									·
-								</span>
-							</>
-						)}
-						<StatusText state={state} pausedReason={pausedReason} needsMicSetup={needsMicSetup} error={error} />
+						<StatusText
+							state={state}
+							pausedReason={pausedReason}
+							pageLabel={pageLabel}
+							shareScreen={shareScreen}
+							needsMicSetup={needsMicSetup}
+							error={error}
+						/>
 					</p>
 				</div>
 
 				<div className="flex shrink-0 items-center gap-1">
+					{state !== "paused" && !needsMicSetup && (
+						<Hint label={micLangHint} side="top">
+							<button
+								type="button"
+								data-testid="voice-dock-lang"
+								aria-label={micLangHint}
+								onClick={(event) => {
+									blurAfterPointerClick(event);
+									onCycleMicLanguage();
+								}}
+								className={cn(PILL_BUTTON, micLanguage !== "auto" && "border-teal/40 text-teal-2")}
+							>
+								<CapLabel>{micLangLabel}</CapLabel>
+							</button>
+						</Hint>
+					)}
+
+					{state !== "paused" && (
+						<Hint
+							label={slowTarget ? `Slow ${targetLanguageName} phrases on` : `Slow ${targetLanguageName} phrases`}
+							side="top"
+						>
+							<button
+								type="button"
+								data-testid="voice-dock-slow"
+								aria-pressed={slowTarget}
+								aria-label={`Slow ${targetLanguageName} phrases`}
+								onClick={(event) => {
+									blurAfterPointerClick(event);
+									onToggleSlowTarget();
+								}}
+								className={cn(QUIET_BUTTON, "hidden @sm:grid", slowTarget && "bg-teal/10 text-teal-2")}
+							>
+								<SnailIcon className="size-4" aria-hidden="true" />
+							</button>
+						</Hint>
+					)}
+
+					{state !== "paused" && pageLabel && (
+						<Hint
+							label={
+								shareScreen
+									? `Tutor sees ${pageLabel} when you speak (click to turn off)`
+									: `Share ${pageLabel} with tutor when you speak`
+							}
+							side="top"
+						>
+							<button
+								type="button"
+								data-testid="voice-dock-screen"
+								aria-pressed={shareScreen}
+								aria-label={`Share ${pageLabel} with tutor`}
+								onClick={(event) => {
+									blurAfterPointerClick(event);
+									onToggleShareScreen();
+								}}
+								className={cn(QUIET_BUTTON, "hidden @sm:grid", shareScreen && "text-teal-2")}
+							>
+								{shareScreen ? (
+									<EyeIcon className="size-4" aria-hidden="true" />
+								) : (
+									<EyeOffIcon className="size-4" aria-hidden="true" />
+								)}
+							</button>
+						</Hint>
+					)}
+
 					{state === "speaking" && !needsMicSetup && (
 						<Hint label="Interrupt and talk" side="top">
 							<button
@@ -189,7 +287,7 @@ export function VoiceDock({
 						</Hint>
 					)}
 
-					{state === "listening" && hasHeard && (
+					{state === "listening" && canSendNow && (
 						<Hint label="Cancel listening (Esc)" side="top">
 							<button
 								type="button"
@@ -216,10 +314,23 @@ export function VoiceDock({
 									blurAfterPointerClick(event);
 									onReplay();
 								}}
-								className={QUIET_BUTTON}
+								className={cn(QUIET_BUTTON, "hidden @md:grid")}
 							>
 								<RotateCcwIcon className="size-4" aria-hidden="true" />
 							</button>
+						</Hint>
+					)}
+
+					{chatHref && (
+						<Hint label="Open chat transcript" side="top">
+							<Link
+								href={chatHref}
+								data-testid="voice-dock-chat"
+								aria-label="Open chat transcript"
+								className={cn(QUIET_BUTTON, "hidden @md:grid")}
+							>
+								<MessageSquareTextIcon className="size-4" aria-hidden="true" />
+							</Link>
 						</Hint>
 					)}
 
@@ -246,7 +357,7 @@ export function VoiceDock({
 function PrimaryControl({
 	state,
 	dictationPhase,
-	hasHeard,
+	canSendNow,
 	needsMicSetup,
 	onTalk,
 	onStop,
@@ -254,7 +365,7 @@ function PrimaryControl({
 }: {
 	state: DockState;
 	dictationPhase: "idle" | "connecting" | "recording" | "stopping";
-	hasHeard: boolean;
+	canSendNow: boolean;
 	needsMicSetup: boolean;
 	onTalk: () => void;
 	onStop: () => void;
@@ -269,7 +380,7 @@ function PrimaryControl({
 	}
 
 	if (state === "listening") {
-		if (hasHeard) {
+		if (canSendNow) {
 			return (
 				<Hint label="Send now" side="top">
 					<button
@@ -339,7 +450,7 @@ function PrimaryControl({
 	}
 
 	return (
-		<Hint label={needsMicSetup ? "Set up Deepgram to talk" : "Talk to tutor"} side="top">
+		<Hint label={needsMicSetup ? "Add a speech-to-text key to talk" : "Talk to tutor"} side="top">
 			<button
 				type="button"
 				data-testid="voice-dock-talk"
@@ -368,11 +479,15 @@ function PrimaryControl({
 function StatusText({
 	state,
 	pausedReason,
+	pageLabel,
+	shareScreen,
 	needsMicSetup,
 	error,
 }: {
 	state: DockState;
 	pausedReason: string | null;
+	pageLabel: string | null;
+	shareScreen: boolean;
 	needsMicSetup: boolean;
 	error: string | null;
 }) {
@@ -393,28 +508,36 @@ function StatusText({
 	}
 	if (state === "speaking") {
 		return (
-			<span data-testid="voice-dock-status" className="shrink-0 font-medium text-teal-2">
-				Speaking
+			<span data-testid="voice-dock-status" className="truncate text-teal-2">
+				Tutor voice · Speaking
 			</span>
 		);
 	}
 	if (state === "listening") {
 		return (
-			<span data-testid="voice-dock-status" className="shrink-0 font-medium text-destructive">
-				Listening
+			<span data-testid="voice-dock-status" className="truncate text-destructive">
+				Tutor voice · Listening
 			</span>
 		);
 	}
 	if (state === "thinking") {
 		return (
-			<span data-testid="voice-dock-status" className="shrink-0 font-medium text-teal-2">
-				Answering
+			<span data-testid="voice-dock-status" className="truncate text-teal-2">
+				Tutor voice · Answering
+			</span>
+		);
+	}
+	if (needsMicSetup) {
+		return (
+			<span data-testid="voice-dock-status" className="truncate text-ink-2">
+				Replies read aloud
+				<span className="hidden @md:inline"> · Add a voice key to talk</span>
 			</span>
 		);
 	}
 	return (
 		<span data-testid="voice-dock-status" className="truncate text-ink-2">
-			{needsMicSetup ? "Replies read aloud" : "Voice ready"}
+			{pageLabel && shareScreen ? `Ready · Sees ${pageLabel}` : "Ready to talk"}
 		</span>
 	);
 }

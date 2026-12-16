@@ -14,7 +14,13 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { useAppearance } from "./appearance.tsx";
 import { SettingsGroup, SettingsSection } from "./controls.tsx";
-import { LessonSoundsRow, PlaybackSpeedRow, VolumeRow, WordLookupModeRow } from "./device-prefs.tsx";
+import {
+	LessonSoundsRow,
+	PlaybackSpeedRow,
+	TutorVoiceSettingsRows,
+	VolumeRow,
+	WordLookupModeRow,
+} from "./device-prefs.tsx";
 import { SystemVoicesRow } from "./system-voices.tsx";
 import { SourcesSection } from "./sources-section.tsx";
 import { UpdateSettings } from "./update-settings.tsx";
@@ -74,7 +80,7 @@ export type SectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 
 const SECTION_KEYWORDS: Record<SectionId, string> = {
 	learner: "languages goals level explain parallels purpose minutes days",
-	sound: "volume speed voice voices playback lesson sounds audio",
+	sound: "volume speed voice voices playback lesson sounds audio elevenlabs deepgram groq nova scribe dictation speech",
 	notifications: "reminders alerts notify alarm wake bedside",
 	appearance: "theme day night dark light font colors text",
 	keyboard: "shortcuts keys rebind hotkeys",
@@ -439,6 +445,9 @@ function SettingsDialogBody({
 											<VolumeRow />
 											<PlaybackSpeedRow />
 											<SystemVoicesRow />
+										</SettingsGroup>
+										<SettingsGroup label="Tutor voice" testid="group-tutor-voice">
+											<TutorVoiceSettingsRows />
 										</SettingsGroup>
 										<SettingsGroup label="Lessons" testid="group-sound">
 											<LessonSoundsRow />

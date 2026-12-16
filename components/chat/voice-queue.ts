@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { soundOn } from "@/components/lesson/sound";
 import { prefetchSpeech, speak, useActiveLanguage } from "@/components/speech";
 import { registerSpeechStopper, stopSpeaking } from "@/components/speech-control";
+import { getVoiceSlowTarget, getVoiceTtsEngine } from "@/components/chat/voice-setting";
 import { TUTOR_VOICE, voiceLanguage, type LanguageInfo, type VoicePiece } from "@/src/core";
 
 export interface VoiceQueueSnapshot {
@@ -56,10 +57,24 @@ function languageOf(piece: VoicePiece): LanguageInfo | undefined {
 	return voiceLanguage(piece.lang);
 }
 
+function speechOptionsFor(piece: VoicePiece): {
+	slow?: boolean;
+	prefer?: "elevenlabs";
+	skip?: readonly ("elevenlabs" | "edge" | "piper")[];
+} {
+	const ttsEngine = getVoiceTtsEngine();
+	const slow = piece.lang !== "tutor" && getVoiceSlowTarget();
+	return {
+		...(slow ? { slow: true } : {}),
+		...(ttsEngine === "elevenlabs" ? { prefer: "elevenlabs" as const } : {}),
+		...(ttsEngine === "edge" ? { skip: ["elevenlabs"] as const } : {}),
+	};
+}
+
 function warm(piece: VoicePiece | undefined): void {
 	if (!piece) return;
 	const language = languageOf(piece);
-	if (language) prefetchSpeech(piece.text, language.code);
+	if (language) prefetchSpeech(piece.text, language.code, speechOptionsFor(piece));
 }
 
 async function pump(): Promise<void> {
@@ -81,7 +96,7 @@ async function pump(): Promise<void> {
 		warm(queue[0]);
 		warm(queue[1]);
 		ownCall = true;
-		const done = speak(piece.text, languageOf(piece));
+		const done = speak(piece.text, languageOf(piece), speechOptionsFor(piece));
 		ownCall = false;
 		await done;
 	}

@@ -6,12 +6,18 @@ import {
 	answerMove,
 	isChatRoute,
 	latestReply,
+	parseVoiceTurnContext,
+	resolveDictationEngine,
+	sttLanguageFor,
 	VOICE_PIECE_MAX_CHARS,
 	voiceAudioRouteReason,
 	voicePieces,
+	voiceTurnPrompt,
 } from "../src/core/voice-reply.ts";
 import { TUTOR_VOICE, voiceLanguage } from "../src/core/language.ts";
 import { registerSpeechStopper, stopPageSpeech, stopSpeaking } from "../components/speech-control.ts";
+import { availableSttEngines, sttEngine } from "../src/server/stt-engine.ts";
+import { patchEnv } from "./helpers/globals.ts";
 
 const tutor = (text: string) => ({ type: "text", text });
 
@@ -223,5 +229,67 @@ describe("the tutor's English voice", () => {
 	it("is reachable for speech but not offered as a language to learn", () => {
 		assert.equal(voiceLanguage("en"), TUTOR_VOICE);
 		assert.equal(TUTOR_VOICE.tag, "en-US");
+	});
+});
+
+describe("speech-to-text engine and language selection", () => {
+	it("resolves preferred engine honestly and falls back cleanly on auto", () => {
+		assert.equal(resolveDictationEngine("auto", ["elevenlabs", "deepgram"]), "deepgram");
+		assert.equal(resolveDictationEngine("auto", ["elevenlabs", "groq"]), "elevenlabs");
+		assert.equal(resolveDictationEngine("auto", ["groq"]), "groq");
+		assert.equal(resolveDictationEngine("auto", []), null);
+		assert.equal(resolveDictationEngine("elevenlabs", ["elevenlabs", "deepgram"]), "elevenlabs");
+		assert.equal(resolveDictationEngine("elevenlabs", ["deepgram"]), null);
+		assert.equal(resolveDictationEngine("groq", ["groq", "deepgram"]), "groq");
+	});
+
+	it("maps microphone language mode for ElevenLabs, Groq and Deepgram", () => {
+		assert.equal(sttLanguageFor("auto", "sk", "elevenlabs"), "auto");
+		assert.equal(sttLanguageFor("auto", "sk", "groq"), "auto");
+		assert.equal(sttLanguageFor("auto", "ru", "deepgram"), "multi");
+		assert.equal(sttLanguageFor("auto", "sk", "deepgram"), "sk");
+		assert.equal(sttLanguageFor("en", "sk", "deepgram"), "en");
+		assert.equal(sttLanguageFor("en", "sk", "elevenlabs"), "en");
+		assert.equal(sttLanguageFor("target", "et", "elevenlabs"), "et");
+	});
+
+	it("detects configured server STT keys and honors preferred engine", () => {
+		const restore = patchEnv({
+			ELEVENLABS_API_KEY: "test-eleven",
+			DEEPGRAM_API_KEY: "test-dg",
+			GROQ_API_KEY: undefined,
+			LANNA_STT_SCRIPT: undefined,
+		});
+		try {
+			assert.deepEqual(availableSttEngines(), ["elevenlabs", "deepgram"]);
+			assert.equal(sttEngine("elevenlabs"), "elevenlabs");
+			assert.equal(sttEngine("deepgram"), "deepgram");
+			assert.equal(sttEngine("groq"), null);
+			assert.equal(sttEngine("auto"), "elevenlabs");
+		} finally {
+			restore();
+		}
+	});
+});
+
+describe("voice turn prompt and screen context", () => {
+	it("parses valid voice turn context and trims overly long screen snippets", () => {
+		assert.equal(parseVoiceTurnContext(null), undefined);
+		assert.equal(parseVoiceTurnContext({ spoken: false }), undefined);
+		assert.deepEqual(parseVoiceTurnContext({ spoken: true }), { spoken: true });
+		const longScreen = `Page: Grammar   ${"x".repeat(500)}`;
+		const parsed = parseVoiceTurnContext({ spoken: true, screen: longScreen });
+		assert.ok(parsed?.screen && parsed.screen.length <= 400);
+		assert.ok(!parsed?.screen?.includes("   "));
+	});
+
+	it("builds concise spoken instructions and appends screen context when provided", () => {
+		const plain = voiceTurnPrompt({ spoken: true });
+		assert.match(plain, /Voice mode/i);
+		assert.match(plain, /`say: \.\.\.`/);
+		assert.ok(!plain.includes("Currently on the learner's screen"));
+
+		const withScreen = voiceTurnPrompt({ spoken: true, screen: "Page: Grammar (/grammar) — Genitive" });
+		assert.match(withScreen, /Currently on the learner's screen: Page: Grammar \(\/grammar\) — Genitive/);
 	});
 });
