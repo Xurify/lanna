@@ -60,11 +60,13 @@ export function GrammarAtlas({
 				<SidebarToggle />
 			</header>
 			<main
-				className={cn("mx-auto w-full px-5 pb-16", activeTab === "pronouns" ? "max-w-4xl" : "max-w-3xl")}
+				className={cn("mx-auto w-full px-4 pb-16 sm:px-5", activeTab === "pronouns" ? "max-w-4xl" : "max-w-3xl")}
 				data-testid="grammar"
 			>
 				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Grammar</h1>
+				<h1 className="mt-2 text-[28px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground sm:mt-3 sm:text-[34px]">
+					Grammar
+				</h1>
 				{!first ? (
 					<p className="q-line dim mt-2 max-w-2xl" data-testid="grammar-none">
 						The case and gender table is built for Slovak only. For the language you are learning now, each grammar
@@ -76,26 +78,26 @@ export function GrammarAtlas({
 
 						{activeTab === "cases" && (
 							<>
-								<p className="q-line dim mt-5 max-w-2xl">
-									Each cell shows how often your first answer was exact, including accents, without help. Point at a
-									cell to read its rule, prepositions, and what went wrong, then click it to practice.{" "}
-									<span className="font-semibold text-foreground">Not tried</span> means the drill is there and you have
-									not done it. A grey cell with a reason in it, like{" "}
-									<span className="font-semibold text-foreground">dictionary form</span>, has no drill because the word
-									does not change.
+								<p className="q-line dim mt-4 max-w-2xl text-sm sm:mt-5 sm:text-base">
+									First-try accuracy without help, including accents. Select a cell to read its rule and prepositions,
+									or open its drill.
 								</p>
 
 								<table
-									className="mt-7 w-full border-separate border-spacing-1.5 text-center"
+									className="mt-5 w-full table-fixed border-separate border-spacing-1 text-center sm:mt-7 sm:border-spacing-1.5"
 									data-testid="grammar-atlas"
 								>
 									<thead>
 										<tr>
-											<th scope="col" className="w-28 p-0">
+											<th scope="col" className="w-[5.5rem] p-0 sm:w-28">
 												<span className="sr-only">Case</span>
 											</th>
 											{ATLAS_GENDERS.map((gender) => (
-												<th key={gender.id} scope="col" className="p-1 pb-2 text-xs font-semibold text-ink-2">
+												<th
+													key={gender.id}
+													scope="col"
+													className="p-0.5 pb-1.5 text-xs font-semibold text-ink-2 sm:p-1 sm:pb-2"
+												>
 													<span className="block capitalize">{gender.english}</span>
 													<span className="block font-normal text-ink-3" lang={lang?.code}>
 														{gender.slovak}
@@ -107,9 +109,11 @@ export function GrammarAtlas({
 									<tbody>
 										{ATLAS_CASES.map((row) => (
 											<tr key={row.case}>
-												<th scope="row" className="p-1 text-left align-middle">
-													<span className="block text-sm font-semibold text-foreground capitalize">{row.english}</span>
-													<span className="block text-xs text-ink-3" lang={lang?.code}>
+												<th scope="row" className="p-0.5 pr-1 text-left align-middle sm:p-1">
+													<span className="block text-[13px] font-semibold text-foreground capitalize sm:text-sm">
+														{row.english}
+													</span>
+													<span className="block text-[11px] text-ink-3 sm:text-xs" lang={lang?.code}>
 														{row.slovak}
 													</span>
 												</th>
@@ -201,7 +205,8 @@ function Cell({
 	selected: boolean;
 	onSelect: (cell: AtlasCell) => void;
 }) {
-	const base = "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-2 transition-colors";
+	const base =
+		"flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1.5 transition-colors sm:min-h-14 sm:px-2 sm:py-2";
 	if (!cell.unit) {
 		const reason = cell.noDrill!;
 		return (
@@ -219,8 +224,8 @@ function Cell({
 					onTouchStart={() => onSelect(cell)}
 					onClick={() => onSelect(cell)}
 				>
-					<span className="text-sm text-ink-3">{reason.short}</span>
-					{reason.sub && <span className="text-xs text-ink-4">{reason.sub}</span>}
+					<span className="text-xs leading-tight text-ink-3 sm:text-sm">{reason.short}</span>
+					{reason.sub && <span className="hidden text-xs text-ink-4 sm:block">{reason.sub}</span>}
 				</div>
 			</td>
 		);
@@ -231,7 +236,7 @@ function Cell({
 	);
 	const inner =
 		cell.accuracy === null ? (
-			<span className="text-sm text-ink-3">not tried</span>
+			<span className="text-xs text-ink-3 sm:text-sm">not tried</span>
 		) : (
 			<span className={cn("text-sm font-bold tabular-nums", cell.accuracy >= 0.8 ? "text-teal-2" : "text-foreground")}>
 				{Math.round(cell.accuracy * 100)}%
@@ -257,7 +262,7 @@ function Cell({
 			>
 				{inner}
 				{cell.accuracy === null ? null : (
-					<span className="text-xs text-ink-3 tabular-nums">
+					<span className="text-[11px] text-ink-3 tabular-nums sm:text-xs">
 						{cell.reps} first {cell.reps === 1 ? "try" : "tries"}
 					</span>
 				)}

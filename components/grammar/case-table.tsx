@@ -59,21 +59,21 @@ export function CaseTable({
 				<SidebarToggle />
 			</header>
 			<main
-				className={cn("mx-auto w-full px-5 pb-16", activeTab === "pronouns" ? "max-w-4xl" : "max-w-3xl")}
+				className={cn("mx-auto w-full px-4 pb-16 sm:px-5", activeTab === "pronouns" ? "max-w-4xl" : "max-w-3xl")}
 				data-testid="grammar"
 			>
 				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Grammar</h1>
+				<h1 className="mt-2 text-[28px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground sm:mt-3 sm:text-[34px]">
+					Grammar
+				</h1>
 
 				<GrammarTabs activeTab={activeTab} hasPronouns={!!pronouns} onSelect={setActiveTab} />
 
 				{activeTab === "cases" && (
 					<>
-						<p className="q-line dim mt-5 max-w-2xl">
-							Every case of {lang?.english ?? "the language"}, in the singular and the plural. A cell with a percentage
-							or <span className="font-semibold text-foreground">not tried</span> opens its lesson. The percentage shows
-							how often your first answer was exact, including accents, without help. A grey cell says why it has no
-							lesson. Point at a cell to read its rule.
+						<p className="q-line dim mt-4 max-w-2xl text-sm sm:mt-5 sm:text-base">
+							Every case of {lang?.english ?? "the language"}, singular and plural. Select a cell for its rule, or open
+							its drill.
 						</p>
 
 						{rows.length === 0 ? (
@@ -83,7 +83,7 @@ export function CaseTable({
 						) : (
 							<>
 								<table
-									className="mt-7 w-full border-separate border-spacing-1.5 text-center"
+									className="mt-5 w-full border-separate border-spacing-1 text-center sm:mt-7 sm:border-spacing-1.5"
 									data-testid="grammar-cases"
 								>
 									<thead>
@@ -92,7 +92,11 @@ export function CaseTable({
 												<span className="sr-only">Case</span>
 											</th>
 											{(["singular", "plural"] as const).map((number) => (
-												<th key={number} scope="col" className="w-[34%] p-1 pb-2 text-xs font-semibold text-ink-2">
+												<th
+													key={number}
+													scope="col"
+													className="w-[33%] p-0.5 pb-1.5 text-xs font-semibold text-ink-2 sm:w-[34%] sm:p-1 sm:pb-2"
+												>
 													{NUMBER_LABEL[number]}
 												</th>
 											))}
@@ -101,10 +105,12 @@ export function CaseTable({
 									<tbody>
 										{rows.map((row) => (
 											<tr key={row.tag}>
-												<th scope="row" className="p-1 text-left align-middle">
-													<span className="block text-sm font-semibold text-foreground capitalize">{row.tag}</span>
+												<th scope="row" className="p-0.5 pr-1 text-left align-middle sm:p-1">
+													<span className="block text-[13px] font-semibold text-foreground capitalize sm:text-sm">
+														{row.tag}
+													</span>
 													{row.native && (
-														<span className="block text-xs text-ink-3" lang={lang?.code}>
+														<span className="block text-[11px] text-ink-3 sm:text-xs" lang={lang?.code}>
 															{row.native}
 														</span>
 													)}
@@ -219,7 +225,8 @@ function Cell({
 	selected: boolean;
 	onSelect: (cell: CaseTableCell) => void;
 }) {
-	const base = "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-2 transition-colors";
+	const base =
+		"flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1.5 transition-colors sm:min-h-14 sm:px-2 sm:py-2";
 	const testId = `cell-${cell.case}-${cell.number}`;
 	if (!cell.unit) {
 		return (
@@ -237,7 +244,7 @@ function Cell({
 					onTouchStart={() => onSelect(cell)}
 					onClick={() => onSelect(cell)}
 				>
-					<span className="text-sm text-ink-3">{cell.noDrill?.short}</span>
+					<span className="text-xs leading-tight text-ink-3 sm:text-sm">{cell.noDrill?.short}</span>
 				</div>
 			</td>
 		);
@@ -264,7 +271,7 @@ function Cell({
 				}}
 			>
 				{cell.accuracy === null ? (
-					<span className="text-sm text-ink-3">not tried</span>
+					<span className="text-xs text-ink-3 sm:text-sm">not tried</span>
 				) : (
 					<>
 						<span
@@ -272,7 +279,7 @@ function Cell({
 						>
 							{Math.round(cell.accuracy * 100)}%
 						</span>
-						<span className="text-xs text-ink-3 tabular-nums">
+						<span className="text-[11px] text-ink-3 tabular-nums sm:text-xs">
 							{cell.reps} first {cell.reps === 1 ? "try" : "tries"}
 						</span>
 					</>

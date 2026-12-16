@@ -19,12 +19,15 @@ function spokenText(cell: PronounCell, view: PronounView): string | null {
 
 export function PronounsTab({ reference }: { reference: PronounReference }) {
 	const [view, setView] = useState<PronounView>("all");
+	const [selectedColumnId, setSelectedColumnId] = useState<string>(reference.columns[0]?.id ?? "");
 	const effectiveView: PronounView = reference.hasAfterPrepToggle ? view : "all";
+	const activeColumn =
+		reference.columns.find((column) => column.id === selectedColumnId) ?? reference.columns[0] ?? null;
 
 	return (
-		<div className="mt-6 space-y-6" data-testid="grammar-pronouns">
+		<div className="mt-5 space-y-5 sm:mt-6 sm:space-y-6" data-testid="grammar-pronouns">
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-				<p className="q-line dim max-w-xl">{reference.intro}</p>
+				<p className="q-line dim max-w-xl text-sm sm:text-base">{reference.intro}</p>
 				{reference.hasAfterPrepToggle && (
 					<div
 						role="group"
@@ -57,7 +60,112 @@ export function PronounsTab({ reference }: { reference: PronounReference }) {
 				)}
 			</div>
 
-			<div className="overflow-x-auto rounded-2xl border border-border bg-card">
+			{activeColumn && (
+				<div className="space-y-3 sm:hidden" data-testid="pronouns-mobile">
+					<div className="flex flex-wrap gap-1.5" role="listbox" aria-label="Choose a pronoun">
+						{reference.columns.map((column) => {
+							const active = column.id === activeColumn.id;
+							return (
+								<button
+									key={column.id}
+									type="button"
+									role="option"
+									aria-selected={active}
+									onClick={() => setSelectedColumnId(column.id)}
+									className={cn(
+										"rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors q-hit",
+										active
+											? "bg-teal-wash font-semibold text-foreground shadow-[inset_0_0_0_1.5px_var(--q-teal)]"
+											: "bg-card text-foreground shadow-[inset_0_0_0_1px_var(--q-line)] hover:bg-well",
+									)}
+								>
+									<span className="font-prose text-sm" lang={reference.languageCode}>
+										{column.label}
+									</span>
+									{column.english && <span className="ml-1 text-[11px] text-ink-3">{column.english}</span>}
+								</button>
+							);
+						})}
+					</div>
+
+					<div className="overflow-hidden rounded-2xl border border-border bg-card">
+						<table className="w-full border-collapse text-left text-sm">
+							<thead>
+								<tr className="border-b border-border bg-well text-xs font-semibold text-ink-2">
+									<th scope="col" className="px-3 py-2">
+										Case
+									</th>
+									<th scope="col" className="px-3 py-2">
+										<span className="font-prose text-foreground" lang={reference.languageCode}>
+											{activeColumn.label}
+										</span>
+										{activeColumn.english && (
+											<span className="ml-1.5 font-normal text-ink-3">{activeColumn.english}</span>
+										)}
+									</th>
+								</tr>
+							</thead>
+							<tbody className="divide-y divide-border/70">
+								{reference.rows.map((row) => {
+									const cell = row.cells[activeColumn.id] ?? { all: "—", afterPrep: null };
+									const label = effectiveView === "after-prep" ? (cell.afterPrep ?? "—") : cell.all;
+									const phrase = spokenText(cell, effectiveView);
+									const highlight = effectiveView === "after-prep" && cell.highlightAfterPrep;
+									return (
+										<tr key={row.caseTag}>
+											<th scope="row" className="w-[44%] px-3 py-2 align-top font-normal">
+												<span className="block text-[13px] font-semibold text-foreground capitalize">
+													{row.english}
+												</span>
+												{(row.question || row.native) && (
+													<span className="block text-[11px] text-ink-3" lang={reference.languageCode}>
+														{row.question || row.native}
+													</span>
+												)}
+											</th>
+											<td className="px-2 py-1.5 align-top">
+												{phrase ? (
+													<button
+														type="button"
+														onClick={() => void speak(phrase).catch(() => {})}
+														title={`Listen to ${phrase}`}
+														className="flex w-full items-start justify-between gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-well"
+													>
+														<span>
+															<span
+																lang={reference.languageCode}
+																className={cn(
+																	"block font-prose text-[15px] leading-snug",
+																	highlight ? "font-semibold text-teal-2" : "font-medium text-foreground",
+																)}
+															>
+																{label}
+															</span>
+															{effectiveView === "after-prep" && cell.prepExample && (
+																<span
+																	className="mt-0.5 block font-prose text-xs text-ink-3"
+																	lang={reference.languageCode}
+																>
+																	{cell.prepExample}
+																</span>
+															)}
+														</span>
+														<Volume2Icon aria-hidden className="mt-1 size-3.5 shrink-0 text-ink-3" />
+													</button>
+												) : (
+													<span className="block px-2 py-1 text-ink-3">{label}</span>
+												)}
+											</td>
+										</tr>
+									);
+								})}
+							</tbody>
+						</table>
+					</div>
+				</div>
+			)}
+
+			<div className="hidden overflow-x-auto rounded-2xl border border-border bg-card sm:block">
 				<table
 					className={cn(
 						"w-full border-collapse text-left text-sm",
@@ -142,7 +250,7 @@ export function PronounsTab({ reference }: { reference: PronounReference }) {
 			</div>
 
 			{reference.notes.length > 0 && (
-				<div className="q-card space-y-3 p-5" data-testid="pronouns-notes">
+				<div className="q-card space-y-3 p-4 sm:p-5" data-testid="pronouns-notes">
 					<h2 className="text-base font-semibold text-foreground">How to choose the form</h2>
 					<dl className="grid gap-3 sm:grid-cols-2">
 						{reference.notes.map((note) => (
