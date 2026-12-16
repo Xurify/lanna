@@ -826,6 +826,11 @@ export function unstatedPerson(sentence: string, form: string | undefined): Pers
 	return who as Person;
 }
 
+export function formSlot(form: string | undefined): string | undefined {
+	const at = form?.lastIndexOf(" of ") ?? -1;
+	return at > 0 ? form!.slice(0, at) : undefined;
+}
+
 export function describeForm(
 	entry: Pick<LexiconEntry, "lemma" | "sk" | "pos" | "cat" | "forms" | "gender" | "formTags" | "declension">,
 	answer: string,
@@ -859,7 +864,7 @@ export function describeForm(
 	const number = entry.declension
 		? numberIn(cellsOf(entry.declension, answer), kase)
 		: entry.cat === "Nouns"
-			? numberByEnding(answer, kase)
+			? numberByEnding(answer, kase, "sk-SK", entry.gender)
 			: undefined;
 	return `${kase}${number ? ` ${number}` : ""} of ${entry.sk}${entry.gender ? ` (${entry.gender})` : ""}`;
 }

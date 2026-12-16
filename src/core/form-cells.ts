@@ -80,8 +80,43 @@ const NUMBER_ENDINGS: Readonly<Record<string, Partial<Record<CaseName, Record<Gr
 	},
 };
 
-export function numberByEnding(word: string, grammarCase: CaseName, tag = "sk-SK"): GrammarNumber | undefined {
-	const endings = NUMBER_ENDINGS[tag.split("-")[0]!.toLowerCase()]?.[grammarCase];
+// The genitive and accusative share endings across numbers unless the gender is
+// known (žena: genitive singular ženy, accusative plural ženy), so these are
+// split by gender. A neuter accusative in -a (čísla, dievča) stays unresolved.
+const CONSONANT_OR_LONG_I = /([^aáäeéiíoóôuúyý]|í)$/;
+const GENDER_NUMBER_ENDINGS: Readonly<
+	Record<string, Readonly<Record<string, Partial<Record<CaseName, Record<GrammarNumber, RegExp>>>>>>
+> = {
+	sk: {
+		"masculine-animate": {
+			genitive: { singular: /(a|u)$/, plural: /ov$/ },
+			accusative: { singular: /(a|u)$/, plural: /ov$/ },
+		},
+		"masculine-inanimate": {
+			genitive: { singular: /(a|u)$/, plural: /ov$/ },
+			accusative: { singular: /[^aáäeéiíoóôuúyý]$/, plural: /(y|e|i)$/ },
+		},
+		feminine: {
+			genitive: { singular: /(y|e|i)$/, plural: CONSONANT_OR_LONG_I },
+			accusative: { singular: /(u|[^aáäeéiíoóôuúyý])$/, plural: /(y|e|i)$/ },
+		},
+		neuter: {
+			genitive: { singular: /a$/, plural: CONSONANT_OR_LONG_I },
+			accusative: { singular: /(o|e)$/, plural: /(á|ia)$/ },
+		},
+	},
+};
+
+export function numberByEnding(
+	word: string,
+	grammarCase: CaseName,
+	tag = "sk-SK",
+	gender?: string,
+): GrammarNumber | undefined {
+	const language = tag.split("-")[0]!.toLowerCase();
+	const endings =
+		(gender ? GENDER_NUMBER_ENDINGS[language]?.[gender]?.[grammarCase] : undefined) ??
+		NUMBER_ENDINGS[language]?.[grammarCase];
 	const w = normalizeAnswer(word, tag);
 	if (!endings || !w) return undefined;
 	const numbers = NUMBERS.filter((n) => endings[n].test(w));

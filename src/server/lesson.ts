@@ -235,6 +235,7 @@ export interface RepResult {
 		options?: string[];
 		mixed?: boolean;
 		again?: boolean;
+		form?: string;
 		latencyMs?: number;
 	};
 }
@@ -420,6 +421,7 @@ function logRep(
 		...(d.mixed ? { mixed: true } : {}),
 		...(d.again ? { again: true } : {}),
 		...(entry?.gender ? { gender: entry.gender } : {}),
+		...(d.form ? { form: d.form } : {}),
 		...(r.first ? { first: r.first } : {}),
 		...(count?.slip ? { slip: count.slip } : {}),
 	};
