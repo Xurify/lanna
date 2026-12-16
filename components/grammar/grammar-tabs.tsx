@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenTextIcon, SearchIcon, TableIcon, UsersIcon } from "lucide-react";
+import { BookOpenTextIcon, SearchIcon, TableIcon, UsersIcon, Volume2Icon } from "lucide-react";
 import { speak } from "@/components/speech";
 import { cn } from "@/lib/utils";
 import type { CaseReferenceInfo } from "@/src/core";
@@ -140,18 +140,22 @@ export function CaseReferenceStrip({
 				<p className="text-xs text-ink-3">{reference.markerNote}</p>
 			) : null}
 			{reference.examples.length > 0 && (
-				<div className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5 text-xs text-ink-3">
+				<div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-0.5 text-xs text-ink-3">
 					{reference.examples.map((example) => (
 						<button
 							key={example.text}
 							type="button"
 							onClick={() => void speak(example.text).catch(() => {})}
-							className="text-left transition-colors hover:text-foreground"
+							title={`Listen to ${example.text}`}
+							className="inline-flex items-center gap-1.5 rounded-md py-0.5 text-left transition-colors hover:text-foreground"
 						>
-							<span className="font-prose font-medium text-foreground" lang={langCode}>
-								{example.text}
-							</span>{" "}
-							<span>— {example.en}</span>
+							<Volume2Icon aria-hidden className="size-3 shrink-0 text-ink-3" />
+							<span>
+								<span className="font-prose font-medium text-foreground" lang={langCode}>
+									{example.text}
+								</span>{" "}
+								<span>— {example.en}</span>
+							</span>
 						</button>
 					))}
 				</div>

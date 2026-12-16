@@ -22,6 +22,7 @@ const SAME_IN_EVERY_LANGUAGE = new Set([
 	"/phonology",
 	"/watch",
 	"/words",
+	"/grammar",
 	"/speed",
 	"/progress",
 	"/milestones",

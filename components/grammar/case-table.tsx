@@ -83,7 +83,7 @@ export function CaseTable({
 						) : (
 							<>
 								<table
-									className="mt-5 w-full border-separate border-spacing-1 text-center sm:mt-7 sm:border-spacing-1.5"
+									className="mt-5 w-full table-fixed border-separate border-spacing-1 text-center sm:mt-7 sm:border-spacing-1.5"
 									data-testid="grammar-cases"
 								>
 									<thead>
@@ -174,7 +174,7 @@ export function CaseTable({
 											)}
 										</>
 									) : (
-										<p className="text-base text-ink-3">Point at a cell to read its rule.</p>
+										<p className="text-base text-ink-3">Select a cell to read its rule.</p>
 									)}
 								</div>
 							</>

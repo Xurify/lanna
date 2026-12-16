@@ -407,8 +407,144 @@ test("buildDeclensionTable never invents forms outside the dictionary entry", ()
 					}
 				}
 			}
+		} else if (table.kind === "verb") {
+			for (const tense of table.tenses) {
+				for (const row of tense.rows) {
+					if (row.singular) assert.ok(allowed.has(row.singular), `${entry.sk}: unexpected verb sg ${row.singular}`);
+					if (row.plural) assert.ok(allowed.has(row.plural), `${entry.sk}: unexpected verb pl ${row.plural}`);
+				}
+			}
+			if (table.pastGendered) {
+				for (const cell of Object.values(table.pastGendered)) {
+					if (cell) assert.ok(allowed.has(cell), `${entry.sk}: unexpected past form ${cell}`);
+				}
+			}
+			if (table.imperative) {
+				if (table.imperative.singular) assert.ok(allowed.has(table.imperative.singular));
+				if (table.imperative.plural) assert.ok(allowed.has(table.imperative.plural));
+			}
 		}
 	}
+});
+
+test("buildDeclensionTable builds verb conjugation tables for Slovak verbs and skips incomplete 6-form entries", () => {
+	const hovor = buildDeclensionTable(findWord("hovoriť"), { languageId: "slovak" });
+	assert.equal(hovor.kind, "verb");
+	assert.equal(hovor.tenses.length, 1);
+	assert.equal(hovor.tenses[0]?.label, "Present / future");
+	assert.equal(hovor.tenses[0]?.rows[0]?.singular, "hovorím");
+	assert.equal(hovor.tenses[0]?.rows[2]?.plural, "hovoria");
+	assert.deepEqual(hovor.pastGendered, {
+		masculine: "hovoril",
+		feminine: "hovorila",
+		neuter: "hovorilo",
+		plural: "hovorili",
+	});
+
+	const zit = buildDeclensionTable(findWord("žiť"), { languageId: "slovak" });
+	assert.equal(zit.kind, "verb");
+	assert.deepEqual(zit.imperative, { singular: "ži", plural: "žite" });
+	assert.equal(zit.pastGendered?.masculine, "žil");
+
+	const byt = buildDeclensionTable(findWord("byť"), { languageId: "slovak" });
+	assert.equal(byt.kind, "verb");
+	assert.equal(byt.tenses.length, 2);
+	assert.equal(byt.tenses[0]?.label, "Present");
+	assert.equal(byt.tenses[1]?.label, "Future");
+	assert.equal(byt.tenses[1]?.rows[0]?.singular, "budem");
+	assert.equal(byt.pastGendered?.plural, "boli");
+
+	const rozhodnut = buildDeclensionTable(findWord("rozhodnúť"), { languageId: "slovak" });
+	assert.equal(rozhodnut.kind, "verb");
+	assert.equal(rozhodnut.pastGendered?.masculine, "rozhodol");
+	assert.deepEqual(rozhodnut.otherForms, ["rozhodnul", "rozhodnula"]);
+
+	const malformed = buildDeclensionTable(findWord("dosiahnuť"), { languageId: "slovak" });
+	assert.equal(malformed.kind, "forms");
+});
+
+test("buildDeclensionTable builds verb tables from Wiktionary formTags without leaking imperatives or participles", () => {
+	const russianVerb = buildDeclensionTable(
+		{
+			lemma: "читать",
+			pos: "verb",
+			cat: "Verbs",
+			forms: [
+				"читаю",
+				"читаешь",
+				"читает",
+				"читаем",
+				"читаете",
+				"читают",
+				"читал",
+				"читала",
+				"читало",
+				"читали",
+				"читай",
+				"читайте",
+				"читающий",
+			],
+			formTags: {
+				читаю: ["first-person indicative present singular"],
+				читаешь: ["indicative present second-person singular"],
+				читает: ["indicative present singular third-person"],
+				читаем: ["first-person indicative plural present"],
+				читаете: ["indicative plural present second-person"],
+				читают: ["indicative plural present third-person"],
+				читал: ["indicative masculine past singular"],
+				читала: ["feminine indicative past singular"],
+				читало: ["indicative neuter past singular"],
+				читали: ["indicative past plural"],
+				читай: ["imperative present second-person singular"],
+				читайте: ["imperative plural present second-person"],
+				читающий: ["active participle present"],
+			},
+		},
+		{ languageId: "russian" },
+	);
+	assert.equal(russianVerb.kind, "verb");
+	assert.equal(russianVerb.tenses.length, 1);
+	assert.equal(russianVerb.tenses[0]?.rows[1]?.singular, "читаешь");
+	assert.deepEqual(russianVerb.pastGendered, {
+		masculine: "читал",
+		feminine: "читала",
+		neuter: "читало",
+		plural: "читали",
+	});
+	assert.deepEqual(russianVerb.imperative, { singular: "читай", plural: "читайте" });
+	assert.deepEqual(russianVerb.otherForms, ["читающий"]);
+
+	const estonianVerb = buildDeclensionTable(
+		{
+			lemma: "olema",
+			pos: "verb",
+			cat: "Verbs",
+			forms: ["olen", "oled", "on", "oleme", "olete", "olin", "olid", "oli", "olime", "olite", "ole", "olge"],
+			formTags: {
+				olen: ["first-person indicative present singular"],
+				oled: ["indicative present second-person singular"],
+				on: ["indicative present singular third-person", "indicative plural present third-person"],
+				oleme: ["first-person indicative plural present"],
+				olete: ["indicative plural present second-person"],
+				olin: ["first-person indicative past singular"],
+				olid: ["indicative past second-person singular", "indicative past plural third-person"],
+				oli: ["indicative past singular third-person"],
+				olime: ["first-person indicative past plural"],
+				olite: ["indicative past plural second-person"],
+				ole: ["imperative present second-person singular"],
+				olge: ["imperative plural present second-person"],
+			},
+		},
+		{ languageId: "estonian" },
+	);
+	assert.equal(estonianVerb.kind, "verb");
+	assert.equal(estonianVerb.tenses.length, 2);
+	assert.equal(estonianVerb.tenses[0]?.label, "Present");
+	assert.equal(estonianVerb.tenses[1]?.label, "Past");
+	assert.equal(estonianVerb.tenses[1]?.rows[0]?.singular, "olin");
+	assert.equal(estonianVerb.tenses[1]?.rows[2]?.plural, "olid");
+	assert.equal(estonianVerb.pastGendered, null);
+	assert.deepEqual(estonianVerb.imperative, { singular: "ole", plural: "olge" });
 });
 
 test("lookupGrammarWords finds words by inflected form without accents and builds their tables", () => {

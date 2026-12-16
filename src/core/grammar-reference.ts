@@ -75,6 +75,32 @@ export interface AdjectiveDeclensionRow {
 	plural: string | null;
 }
 
+export interface VerbPersonRow {
+	person: "1st" | "2nd" | "3rd";
+	singularHint: string;
+	pluralHint: string;
+	singular: string | null;
+	plural: string | null;
+}
+
+export interface VerbTenseSection {
+	id: string;
+	label: string;
+	rows: VerbPersonRow[];
+}
+
+export interface VerbPastGendered {
+	masculine: string | null;
+	feminine: string | null;
+	neuter: string | null;
+	plural: string | null;
+}
+
+export interface VerbImperative {
+	singular: string | null;
+	plural: string | null;
+}
+
 export type DeclensionTable =
 	| {
 			kind: "noun";
@@ -85,6 +111,13 @@ export type DeclensionTable =
 	| {
 			kind: "adjective";
 			rows: AdjectiveDeclensionRow[];
+			otherForms: string[];
+	  }
+	| {
+			kind: "verb";
+			tenses: VerbTenseSection[];
+			pastGendered: VerbPastGendered | null;
+			imperative: VerbImperative | null;
 			otherForms: string[];
 	  }
 	| {
@@ -1575,6 +1608,287 @@ function buildTaggedCaseTable(
 	return { kind: "noun", source: "tags", rows, otherForms };
 }
 
+const VERB_PERSON_HINTS: Readonly<
+	Record<string, readonly [readonly [string, string], readonly [string, string], readonly [string, string]]>
+> = {
+	slovak: [
+		["ja", "my"],
+		["ty", "vy"],
+		["on / ona", "oni / ony"],
+	],
+	russian: [
+		["я", "мы"],
+		["ты", "вы"],
+		["он / она", "они"],
+	],
+	estonian: [
+		["mina", "meie"],
+		["sina", "teie"],
+		["tema", "nemad"],
+	],
+};
+
+const NON_FINITE_VERB_TAGS = new Set([
+	"participle",
+	"gerund",
+	"adverbial",
+	"supine",
+	"infinitive",
+	"connegative",
+	"impersonal",
+	"passive",
+	"conditional",
+	"subjunctive",
+	"quotative",
+	"jussive",
+	"short-form",
+]);
+
+function verbPersonHints(
+	languageId?: string,
+): readonly [readonly [string, string], readonly [string, string], readonly [string, string]] {
+	return (
+		VERB_PERSON_HINTS[languageId ?? ""] ?? [
+			["I", "we"],
+			["you", "you (pl.)"],
+			["he / she / it", "they"],
+		]
+	);
+}
+
+function isSlovakPastQuartet(forms: readonly string[], start: number): boolean {
+	const masculine = forms[start];
+	const feminine = forms[start + 1];
+	const neuter = forms[start + 2];
+	const plural = forms[start + 3];
+	return (
+		!!masculine &&
+		!!feminine &&
+		!!neuter &&
+		!!plural &&
+		masculine.endsWith("l") &&
+		feminine.endsWith("la") &&
+		neuter.endsWith("lo") &&
+		plural.endsWith("li")
+	);
+}
+
+function slovakPersonRows(slice: readonly string[]): VerbPersonRow[] {
+	const hints = verbPersonHints("slovak");
+	return [
+		{
+			person: "1st",
+			singularHint: hints[0][0],
+			pluralHint: hints[0][1],
+			singular: slice[0] ?? null,
+			plural: slice[3] ?? null,
+		},
+		{
+			person: "2nd",
+			singularHint: hints[1][0],
+			pluralHint: hints[1][1],
+			singular: slice[1] ?? null,
+			plural: slice[4] ?? null,
+		},
+		{
+			person: "3rd",
+			singularHint: hints[2][0],
+			pluralHint: hints[2][1],
+			singular: slice[2] ?? null,
+			plural: slice[5] ?? null,
+		},
+	];
+}
+
+function buildSlovakVerbTable(forms: readonly string[]): DeclensionTable {
+	if (forms.length === 10 && isSlovakPastQuartet(forms, 6)) {
+		return {
+			kind: "verb",
+			tenses: [{ id: "non-past", label: "Present / future", rows: slovakPersonRows(forms.slice(0, 6)) }],
+			pastGendered: { masculine: forms[6]!, feminine: forms[7]!, neuter: forms[8]!, plural: forms[9]! },
+			imperative: null,
+			otherForms: [],
+		};
+	}
+
+	if (forms.length === 12 && isSlovakPastQuartet(forms, 8)) {
+		return {
+			kind: "verb",
+			tenses: [{ id: "non-past", label: "Present / future", rows: slovakPersonRows(forms.slice(0, 6)) }],
+			pastGendered: { masculine: forms[8]!, feminine: forms[9]!, neuter: forms[10]!, plural: forms[11]! },
+			imperative: { singular: forms[6]!, plural: forms[7]! },
+			otherForms: [],
+		};
+	}
+
+	if (forms.length === 12 && isSlovakPastQuartet(forms, 6)) {
+		return {
+			kind: "verb",
+			tenses: [{ id: "non-past", label: "Present / future", rows: slovakPersonRows(forms.slice(0, 6)) }],
+			pastGendered: { masculine: forms[6]!, feminine: forms[7]!, neuter: forms[8]!, plural: forms[9]! },
+			imperative: null,
+			otherForms: forms.slice(10),
+		};
+	}
+
+	if (forms.length === 16 && isSlovakPastQuartet(forms, 6)) {
+		return {
+			kind: "verb",
+			tenses: [
+				{ id: "present", label: "Present", rows: slovakPersonRows(forms.slice(0, 6)) },
+				{ id: "future", label: "Future", rows: slovakPersonRows(forms.slice(10, 16)) },
+			],
+			pastGendered: { masculine: forms[6]!, feminine: forms[7]!, neuter: forms[8]!, plural: forms[9]! },
+			imperative: null,
+			otherForms: [],
+		};
+	}
+
+	return { kind: "forms", forms: [...forms] };
+}
+
+function buildTaggedVerbTable(
+	lemma: string,
+	forms: readonly string[],
+	formTags: Readonly<Record<string, string[]>>,
+	languageId?: string,
+): DeclensionTable | null {
+	type PersonBucket = Record<"1st" | "2nd" | "3rd", { singular: string[]; plural: string[] }>;
+	const emptyBucket = (): PersonBucket => ({
+		"1st": { singular: [], plural: [] },
+		"2nd": { singular: [], plural: [] },
+		"3rd": { singular: [], plural: [] },
+	});
+	const present = emptyBucket();
+	const future = emptyBucket();
+	const pastPerson = emptyBucket();
+	const pastGendered = {
+		masculine: [] as string[],
+		feminine: [] as string[],
+		neuter: [] as string[],
+		plural: [] as string[],
+	};
+	const imperative = { singular: [] as string[], plural: [] as string[] };
+	const slotted = new Set<string>();
+	let filledSlots = 0;
+
+	const pushUnique = (list: string[], value: string) => {
+		if (!list.includes(value)) {
+			if (list.length === 0) filledSlots++;
+			list.push(value);
+		}
+	};
+
+	for (const [form, tags] of Object.entries(formTags)) {
+		for (const tag of tags) {
+			const parts = tag.split(" ");
+			if (parts.some((part) => NON_FINITE_VERB_TAGS.has(part))) continue;
+			const person: "1st" | "2nd" | "3rd" | null = parts.includes("first-person")
+				? "1st"
+				: parts.includes("second-person")
+					? "2nd"
+					: parts.includes("third-person")
+						? "3rd"
+						: null;
+			const number: "singular" | "plural" | null = parts.includes("singular")
+				? "singular"
+				: parts.includes("plural")
+					? "plural"
+					: null;
+
+			if (parts.includes("imperative")) {
+				if (person === "2nd" && number) {
+					pushUnique(imperative[number], form);
+					slotted.add(form);
+				}
+				continue;
+			}
+
+			if (parts.includes("past")) {
+				if (person && number) {
+					pushUnique(pastPerson[person][number], form);
+					slotted.add(form);
+				} else {
+					const gender = parts.find((part) => part === "masculine" || part === "feminine" || part === "neuter");
+					if (number === "plural") {
+						pushUnique(pastGendered.plural, form);
+						slotted.add(form);
+					} else if (gender) {
+						pushUnique(pastGendered[gender], form);
+						slotted.add(form);
+					}
+				}
+				continue;
+			}
+
+			if (parts.includes("future") && person && number) {
+				pushUnique(future[person][number], form);
+				slotted.add(form);
+				continue;
+			}
+
+			if (parts.includes("present") && person && number) {
+				pushUnique(present[person][number], form);
+				slotted.add(form);
+			}
+		}
+	}
+
+	if (filledSlots < 2) return null;
+
+	const hints = verbPersonHints(languageId);
+	const toSection = (id: string, label: string, bucket: PersonBucket): VerbTenseSection | null => {
+		const hasAny = (["1st", "2nd", "3rd"] as const).some(
+			(person) => bucket[person].singular.length > 0 || bucket[person].plural.length > 0,
+		);
+		if (!hasAny) return null;
+		return {
+			id,
+			label,
+			rows: (["1st", "2nd", "3rd"] as const).map((person, index) => ({
+				person,
+				singularHint: hints[index]![0],
+				pluralHint: hints[index]![1],
+				singular: bucket[person].singular.join(" / ") || null,
+				plural: bucket[person].plural.join(" / ") || null,
+			})),
+		};
+	};
+
+	const tenses = [
+		toSection("present", "Present", present),
+		toSection("future", "Future", future),
+		toSection("past", "Past", pastPerson),
+	].filter((section): section is VerbTenseSection => section !== null);
+
+	const hasPastGendered =
+		pastGendered.masculine.length > 0 ||
+		pastGendered.feminine.length > 0 ||
+		pastGendered.neuter.length > 0 ||
+		pastGendered.plural.length > 0;
+	const hasImperative = imperative.singular.length > 0 || imperative.plural.length > 0;
+
+	return {
+		kind: "verb",
+		tenses,
+		pastGendered: hasPastGendered
+			? {
+					masculine: pastGendered.masculine.join(" / ") || null,
+					feminine: pastGendered.feminine.join(" / ") || null,
+					neuter: pastGendered.neuter.join(" / ") || null,
+					plural: pastGendered.plural.join(" / ") || null,
+				}
+			: null,
+		imperative: hasImperative
+			? {
+					singular: imperative.singular.join(" / ") || null,
+					plural: imperative.plural.join(" / ") || null,
+				}
+			: null,
+		otherForms: forms.filter((form) => form !== lemma && !slotted.has(form)),
+	};
+}
+
 export function buildDeclensionTable(
 	entry: Pick<LexiconEntry, "lemma" | "sk" | "cat" | "pos" | "gender" | "forms" | "formTags" | "declension">,
 	options: { languageId?: string; course?: Pick<Course, "cases"> | null } = {},
@@ -1599,6 +1913,11 @@ export function buildDeclensionTable(
 	}
 
 	if (entry.formTags && Object.keys(entry.formTags).length > 0) {
+		const isVerb = entry.pos?.toLowerCase() === "verb" || entry.cat === "Verbs";
+		if (isVerb) {
+			const taggedVerb = buildTaggedVerbTable(lemma, forms, entry.formTags, options.languageId);
+			if (taggedVerb) return taggedVerb;
+		}
 		const isAdjective = entry.pos?.toLowerCase() === "adjective" || entry.cat === "Adjectives";
 		if (isAdjective) {
 			const taggedAdjective = buildTaggedAdjectiveTable(lemma, forms, entry.formTags, options.course);
@@ -1610,6 +1929,7 @@ export function buildDeclensionTable(
 
 	if (!options.languageId || options.languageId === "slovak") {
 		const pos = entry.pos?.toLowerCase();
+		if (pos === "verb") return buildSlovakVerbTable(forms);
 		if (pos === "adjective") return buildSlovakAdjectiveTable(lemma, forms);
 		if (pos === "noun" || (!pos && entry.gender) || (!pos && forms.length > 0)) {
 			return buildSlovakNounTable(lemma, forms, entry.gender);

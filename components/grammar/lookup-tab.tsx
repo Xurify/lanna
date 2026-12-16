@@ -6,7 +6,24 @@ import { ExternalLinkIcon, SearchIcon, Volume2Icon, XIcon } from "lucide-react";
 import { speak, useActiveLanguage } from "@/components/speech";
 import { CapLabel } from "@/components/ui/cap-label";
 import { cn } from "@/lib/utils";
-import type { GrammarLookupItem } from "@/src/core";
+import type {
+	AdjectiveDeclensionRow,
+	GrammarLookupItem,
+	VerbImperative,
+	VerbPastGendered,
+	VerbTenseSection,
+} from "@/src/core";
+
+const INVARIABLE_POS = new Set(["adverb", "preposition", "conjunction", "particle", "interjection", "phrase"]);
+
+const ADJECTIVE_COLUMNS = [
+	{ id: "masculine", label: "Masculine" },
+	{ id: "feminine", label: "Feminine" },
+	{ id: "neuter", label: "Neuter" },
+	{ id: "plural", label: "Plural" },
+] as const;
+
+type AdjectiveColumnId = (typeof ADJECTIVE_COLUMNS)[number]["id"];
 
 function genderText(gender: string | undefined): string | null {
 	if (!gender) return null;
@@ -79,12 +96,12 @@ export function LookupTab({
 
 	const hasMissingNounCell =
 		selected?.table.kind === "noun" && selected.table.rows.some((row) => !row.singular || !row.plural);
+	const isInvariablePos = !!selected?.pos && INVARIABLE_POS.has(selected.pos.toLowerCase());
 
 	return (
-		<div className="mt-6 space-y-5" data-testid="grammar-lookup">
-			<p className="q-line dim max-w-2xl">
-				Type any {langEnglish} word, inflected form, or English meaning to see its verified forms from the dictionary.
-				Accents are optional.
+		<div className="mt-5 space-y-5 sm:mt-6" data-testid="grammar-lookup">
+			<p className="q-line dim max-w-2xl text-sm sm:text-base">
+				Search a {langEnglish} word, inflected form, or meaning. Accents are optional.
 			</p>
 
 			<div className="relative">
@@ -272,53 +289,21 @@ export function LookupTab({
 					)}
 
 					{selected.table.kind === "adjective" && (
-						<div className="space-y-3">
-							<div className="overflow-x-auto rounded-xl border border-border">
-								<table
-									className="w-full min-w-[32rem] border-collapse text-left text-sm"
-									data-testid="lookup-declension-table"
-								>
-									<thead>
-										<tr className="border-b border-border bg-well/60 text-xs font-semibold text-ink-2">
-											<th scope="col" className="px-3 py-2">
-												Case
-											</th>
-											<th scope="col" className="px-3 py-2">
-												Masculine
-											</th>
-											<th scope="col" className="px-3 py-2">
-												Feminine
-											</th>
-											<th scope="col" className="px-3 py-2">
-												Neuter
-											</th>
-											<th scope="col" className="px-3 py-2">
-												Plural
-											</th>
-										</tr>
-									</thead>
-									<tbody className="divide-y divide-border/70">
-										{selected.table.rows.map((row) => (
-											<tr key={row.caseTag} className="hover:bg-well/40">
-												<th scope="row" className="px-3 py-2 font-semibold text-foreground capitalize">
-													{row.english}
-												</th>
-												<FormCell value={row.masculine} langCode={langCode} />
-												<FormCell value={row.feminine} langCode={langCode} />
-												<FormCell value={row.neuter} langCode={langCode} />
-												<FormCell value={row.plural} langCode={langCode} />
-											</tr>
-										))}
-									</tbody>
-								</table>
-							</div>
-							{selected.table.otherForms.length > 0 && (
-								<div className="space-y-1.5">
-									<p className="text-xs font-semibold text-ink-2">Other dictionary forms</p>
-									<FormPillList forms={selected.table.otherForms} langCode={langCode} />
-								</div>
-							)}
-						</div>
+						<AdjectiveDeclensionView
+							rows={selected.table.rows}
+							otherForms={selected.table.otherForms}
+							langCode={langCode}
+						/>
+					)}
+
+					{selected.table.kind === "verb" && (
+						<VerbConjugationView
+							tenses={selected.table.tenses}
+							pastGendered={selected.table.pastGendered}
+							imperative={selected.table.imperative}
+							otherForms={selected.table.otherForms}
+							langCode={langCode}
+						/>
 					)}
 
 					{selected.table.kind === "forms" && (
@@ -327,7 +312,11 @@ export function LookupTab({
 							{selected.table.forms.length > 0 ? (
 								<FormPillList forms={selected.table.forms} langCode={langCode} />
 							) : (
-								<p className="text-sm text-ink-3">This word does not change form, or no forms are listed yet.</p>
+								<p className="text-sm text-ink-3">
+									{isInvariablePos
+										? "This word does not change form."
+										: "No inflected forms are stored in the local dictionary yet."}
+								</p>
 							)}
 						</div>
 					)}
@@ -360,6 +349,281 @@ export function LookupTab({
 				</div>
 			)}
 		</div>
+	);
+}
+
+function AdjectiveDeclensionView({
+	rows,
+	otherForms,
+	langCode,
+}: {
+	rows: readonly AdjectiveDeclensionRow[];
+	otherForms: readonly string[];
+	langCode?: string;
+}) {
+	const [selectedColumn, setSelectedColumn] = useState<AdjectiveColumnId>("masculine");
+	const activeColumn = ADJECTIVE_COLUMNS.find((column) => column.id === selectedColumn) ?? ADJECTIVE_COLUMNS[0];
+
+	return (
+		<div className="space-y-3">
+			<div className="space-y-2.5 sm:hidden" data-testid="lookup-adjective-mobile">
+				<div className="flex flex-wrap gap-1.5" role="listbox" aria-label="Choose adjective form">
+					{ADJECTIVE_COLUMNS.map((column) => {
+						const active = column.id === activeColumn.id;
+						return (
+							<button
+								key={column.id}
+								type="button"
+								role="option"
+								aria-selected={active}
+								onClick={() => setSelectedColumn(column.id)}
+								className={cn(
+									"rounded-xl px-2.5 py-1.5 text-xs transition-colors q-hit",
+									active
+										? "bg-teal-wash font-semibold text-foreground shadow-[inset_0_0_0_1.5px_var(--q-teal)]"
+										: "bg-card text-foreground shadow-[inset_0_0_0_1px_var(--q-line)] hover:bg-well",
+								)}
+							>
+								{column.label}
+							</button>
+						);
+					})}
+				</div>
+				<div className="overflow-hidden rounded-xl border border-border">
+					<table className="w-full border-collapse text-left text-sm">
+						<thead>
+							<tr className="border-b border-border bg-well text-xs font-semibold text-ink-2">
+								<th scope="col" className="px-3 py-2">
+									Case
+								</th>
+								<th scope="col" className="px-3 py-2">
+									{activeColumn.label}
+								</th>
+							</tr>
+						</thead>
+						<tbody className="divide-y divide-border/70">
+							{rows.map((row) => {
+								const value = row[activeColumn.id];
+								return (
+									<tr key={row.caseTag}>
+										<th scope="row" className="w-[44%] px-3 py-2 font-normal">
+											<span className="block font-semibold text-foreground capitalize">{row.english}</span>
+											{row.native && (
+												<span className="block text-xs text-ink-3" lang={langCode}>
+													{row.native}
+												</span>
+											)}
+										</th>
+										<FormCell value={value} langCode={langCode} />
+									</tr>
+								);
+							})}
+						</tbody>
+					</table>
+				</div>
+			</div>
+
+			<div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
+				<table className="w-full min-w-[32rem] border-collapse text-left text-sm" data-testid="lookup-declension-table">
+					<thead>
+						<tr className="border-b border-border bg-well text-xs font-semibold text-ink-2">
+							<th scope="col" className="px-3 py-2">
+								Case
+							</th>
+							<th scope="col" className="px-3 py-2">
+								Masculine
+							</th>
+							<th scope="col" className="px-3 py-2">
+								Feminine
+							</th>
+							<th scope="col" className="px-3 py-2">
+								Neuter
+							</th>
+							<th scope="col" className="px-3 py-2">
+								Plural
+							</th>
+						</tr>
+					</thead>
+					<tbody className="divide-y divide-border/70">
+						{rows.map((row) => (
+							<tr key={row.caseTag} className="hover:bg-well/40">
+								<th scope="row" className="px-3 py-2 font-normal">
+									<span className="block font-semibold text-foreground capitalize">{row.english}</span>
+									{row.native && (
+										<span className="block text-xs text-ink-3" lang={langCode}>
+											{row.native}
+										</span>
+									)}
+								</th>
+								<FormCell value={row.masculine} langCode={langCode} />
+								<FormCell value={row.feminine} langCode={langCode} />
+								<FormCell value={row.neuter} langCode={langCode} />
+								<FormCell value={row.plural} langCode={langCode} />
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			{otherForms.length > 0 && (
+				<div className="space-y-1.5">
+					<p className="text-xs font-semibold text-ink-2">Other dictionary forms</p>
+					<FormPillList forms={otherForms} langCode={langCode} />
+				</div>
+			)}
+		</div>
+	);
+}
+
+function VerbConjugationView({
+	tenses,
+	pastGendered,
+	imperative,
+	otherForms,
+	langCode,
+}: {
+	tenses: readonly VerbTenseSection[];
+	pastGendered: VerbPastGendered | null;
+	imperative: VerbImperative | null;
+	otherForms: readonly string[];
+	langCode?: string;
+}) {
+	return (
+		<div className="space-y-4" data-testid="lookup-verb-table">
+			{tenses.map((tense) => (
+				<div key={tense.id} className="space-y-1.5">
+					<p className="text-xs font-semibold text-ink-2">{tense.label}</p>
+					<div className="overflow-x-auto rounded-xl border border-border">
+						<table className="w-full border-collapse text-left text-sm">
+							<thead>
+								<tr className="border-b border-border bg-well text-xs font-semibold text-ink-2">
+									<th scope="col" className="w-[22%] px-2.5 py-2 sm:px-3.5">
+										Person
+									</th>
+									<th scope="col" className="w-[39%] px-2.5 py-2 sm:px-3.5">
+										Singular
+									</th>
+									<th scope="col" className="w-[39%] px-2.5 py-2 sm:px-3.5">
+										Plural
+									</th>
+								</tr>
+							</thead>
+							<tbody className="divide-y divide-border/70">
+								{tense.rows.map((row) => (
+									<tr key={row.person} className="hover:bg-well/40">
+										<th scope="row" className="px-2.5 py-2 font-semibold text-foreground sm:px-3.5">
+											{row.person}
+										</th>
+										<VerbFormCell value={row.singular} hint={row.singularHint} langCode={langCode} />
+										<VerbFormCell value={row.plural} hint={row.pluralHint} langCode={langCode} />
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</div>
+			))}
+
+			{pastGendered && (
+				<div className="space-y-1.5">
+					<p className="text-xs font-semibold text-ink-2">Past</p>
+					<div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border sm:grid-cols-4">
+						{(
+							[
+								{ label: "Masculine", value: pastGendered.masculine },
+								{ label: "Feminine", value: pastGendered.feminine },
+								{ label: "Neuter", value: pastGendered.neuter },
+								{ label: "Plural", value: pastGendered.plural },
+							] as const
+						).map((slot, index) => (
+							<div
+								key={slot.label}
+								className={cn(
+									"border-border/70 px-3 py-2",
+									index % 2 === 1 && "border-l",
+									index >= 2 && "border-t sm:border-t-0 sm:border-l",
+								)}
+							>
+								<span className="block text-[11px] font-semibold text-ink-3">{slot.label}</span>
+								{slot.value ? (
+									<button
+										type="button"
+										onClick={() => speakForm(slot.value!)}
+										title={`Listen to ${slot.value}`}
+										className="-ml-1.5 mt-0.5 rounded-lg px-1.5 py-0.5 text-left font-prose text-[15px] font-medium text-foreground transition-colors hover:bg-well"
+										lang={langCode}
+									>
+										{slot.value}
+									</button>
+								) : (
+									<span className="mt-0.5 block text-ink-3">—</span>
+								)}
+							</div>
+						))}
+					</div>
+				</div>
+			)}
+
+			{imperative && (
+				<div className="space-y-1.5">
+					<p className="text-xs font-semibold text-ink-2">Imperative</p>
+					<div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border">
+						{(
+							[
+								{ label: "Singular", value: imperative.singular },
+								{ label: "Plural", value: imperative.plural },
+							] as const
+						).map((slot, index) => (
+							<div key={slot.label} className={cn("border-border/70 px-3 py-2", index === 1 && "border-l")}>
+								<span className="block text-[11px] font-semibold text-ink-3">{slot.label}</span>
+								{slot.value ? (
+									<button
+										type="button"
+										onClick={() => speakForm(slot.value!)}
+										title={`Listen to ${slot.value}`}
+										className="-ml-1.5 mt-0.5 rounded-lg px-1.5 py-0.5 text-left font-prose text-[15px] font-medium text-foreground transition-colors hover:bg-well"
+										lang={langCode}
+									>
+										{slot.value}
+									</button>
+								) : (
+									<span className="mt-0.5 block text-ink-3">—</span>
+								)}
+							</div>
+						))}
+					</div>
+				</div>
+			)}
+
+			{otherForms.length > 0 && (
+				<div className="space-y-1.5">
+					<p className="text-xs font-semibold text-ink-2">Other dictionary forms</p>
+					<FormPillList forms={otherForms} langCode={langCode} />
+				</div>
+			)}
+		</div>
+	);
+}
+
+function VerbFormCell({ value, hint, langCode }: { value: string | null; hint: string; langCode?: string }) {
+	if (!value) {
+		return <td className="px-2.5 py-2 text-ink-3 sm:px-3.5">—</td>;
+	}
+	return (
+		<td className="px-1.5 py-1.5 sm:px-2">
+			<button
+				type="button"
+				onClick={() => speakForm(value)}
+				title={`Listen to ${value}`}
+				className="rounded-lg px-1.5 py-0.5 text-left transition-colors hover:bg-well"
+			>
+				<span className="block text-[11px] text-ink-3" lang={langCode}>
+					{hint}
+				</span>
+				<span className="block font-prose text-[15px] font-medium text-foreground" lang={langCode}>
+					{value}
+				</span>
+			</button>
+		</td>
 	);
 }
 

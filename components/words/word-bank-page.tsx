@@ -723,6 +723,8 @@ function WordsTabButton({
 	);
 }
 
+const INFLECTED_POS = new Set(["noun", "adjective", "verb", "pronoun"]);
+
 function WordRow({
 	item,
 	knownPending,
@@ -759,6 +761,7 @@ function WordRow({
 	const facts = [item.pos, item.gender?.replace("-", " "), item.rank && item.rank <= 1000 ? `#${item.rank}` : null]
 		.filter(Boolean)
 		.join(" · ");
+	const hasFormsLink = !item.pos || INFLECTED_POS.has(item.pos.toLowerCase());
 	const partialMatch =
 		item.match?.span && (item.match.span[0] > 0 || item.match.span[1] < item.lemma.length) ? item.match.span : null;
 	const starRef = useRef<HTMLButtonElement>(null);
@@ -801,6 +804,15 @@ function WordRow({
 						>
 							{facts}
 						</span>
+					)}
+					{hasFormsLink && (
+						<Link
+							href={`/grammar?tab=lookup&word=${encodeURIComponent(item.slug)}`}
+							className="cap-center font-ui text-xs font-semibold text-teal-2 underline-offset-4 hover:text-teal hover:underline"
+							data-testid="word-forms-link"
+						>
+							Forms
+						</Link>
 					)}
 				</div>
 				<p className="font-prose text-[15px] text-ink-2">{item.gloss}</p>

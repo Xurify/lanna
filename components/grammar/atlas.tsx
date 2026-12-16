@@ -67,101 +67,96 @@ export function GrammarAtlas({
 				<h1 className="mt-2 text-[28px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground sm:mt-3 sm:text-[34px]">
 					Grammar
 				</h1>
-				{!first ? (
-					<p className="q-line dim mt-2 max-w-2xl" data-testid="grammar-none">
-						The case and gender table is built for Slovak only. For the language you are learning now, each grammar
-						lesson in Curriculum carries its rule.
-					</p>
-				) : (
-					<>
-						<GrammarTabs activeTab={activeTab} hasPronouns={!!pronouns} onSelect={setActiveTab} />
+				<GrammarTabs activeTab={activeTab} hasPronouns={!!pronouns} onSelect={setActiveTab} />
 
-						{activeTab === "cases" && (
-							<>
-								<p className="q-line dim mt-4 max-w-2xl text-sm sm:mt-5 sm:text-base">
-									First-try accuracy without help, including accents. Select a cell to read its rule and prepositions,
-									or open its drill.
-								</p>
+				{activeTab === "cases" &&
+					(!first ? (
+						<p className="q-line dim mt-4 max-w-2xl text-sm sm:mt-5 sm:text-base" data-testid="grammar-none">
+							The case and gender table is built for Slovak only. For the language you are learning now, each grammar
+							lesson in Curriculum carries its rule.
+						</p>
+					) : (
+						<>
+							<p className="q-line dim mt-4 max-w-2xl text-sm sm:mt-5 sm:text-base">
+								First-try accuracy without help, including accents. Select a cell to read its rule and prepositions, or
+								open its drill.
+							</p>
 
-								<table
-									className="mt-5 w-full table-fixed border-separate border-spacing-1 text-center sm:mt-7 sm:border-spacing-1.5"
-									data-testid="grammar-atlas"
-								>
-									<thead>
-										<tr>
-											<th scope="col" className="w-[5.5rem] p-0 sm:w-28">
-												<span className="sr-only">Case</span>
-											</th>
-											{ATLAS_GENDERS.map((gender) => (
-												<th
-													key={gender.id}
-													scope="col"
-													className="p-0.5 pb-1.5 text-xs font-semibold text-ink-2 sm:p-1 sm:pb-2"
-												>
-													<span className="block capitalize">{gender.english}</span>
-													<span className="block font-normal text-ink-3" lang={lang?.code}>
-														{gender.slovak}
-													</span>
-												</th>
-											))}
-										</tr>
-									</thead>
-									<tbody>
-										{ATLAS_CASES.map((row) => (
-											<tr key={row.case}>
-												<th scope="row" className="p-0.5 pr-1 text-left align-middle sm:p-1">
-													<span className="block text-[13px] font-semibold text-foreground capitalize sm:text-sm">
-														{row.english}
-													</span>
-													<span className="block text-[11px] text-ink-3 sm:text-xs" lang={lang?.code}>
-														{row.slovak}
-													</span>
-												</th>
-												{ATLAS_GENDERS.map((gender) => {
-													const cell = byKey.get(cellKey(row.case, gender.id))!;
-													return (
-														<Cell key={gender.id} cell={cell} selected={selected === cell} onSelect={setSelected} />
-													);
-												})}
-											</tr>
-										))}
-									</tbody>
-								</table>
-
-								<div className="q-card mt-6 min-h-24 p-5" data-testid="grammar-rule" aria-live="polite">
-									{selected && caseReference ? (
-										<>
-											<div className="flex flex-wrap items-baseline justify-between gap-2">
-												<p className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-													{selectedUnit ? (
-														selectedUnit.title
-													) : (
-														<>
-															<span className="capitalize">{caseReference.english}</span> · {selected.noDrill?.short}
-														</>
-													)}
-												</p>
-												<span className="font-prose text-sm text-ink-3" lang={lang?.code ?? "sk"}>
-													{caseReference.question}
+							<table
+								className="mt-5 w-full table-fixed border-separate border-spacing-1 text-center sm:mt-7 sm:border-spacing-1.5"
+								data-testid="grammar-atlas"
+							>
+								<thead>
+									<tr>
+										<th scope="col" className="w-[5.5rem] p-0 sm:w-28">
+											<span className="sr-only">Case</span>
+										</th>
+										{ATLAS_GENDERS.map((gender) => (
+											<th
+												key={gender.id}
+												scope="col"
+												className="p-0.5 pb-1.5 text-xs font-semibold text-ink-2 sm:p-1 sm:pb-2"
+											>
+												<span className="block capitalize">{gender.english}</span>
+												<span className="block font-normal text-ink-3" lang={lang?.code}>
+													{gender.slovak}
 												</span>
-											</div>
-											<p className="mt-1.5 text-base text-ink-2">
-												{selectedUnit ? selectedUnit.rule : selected.noDrill?.why}
-											</p>
-											<CaseReferenceStrip reference={caseReference} langCode={lang?.code ?? "sk"} />
-											{selectedUnit && <CellRecord cell={selected} />}
-										</>
-									) : (
-										<p className="text-base text-ink-3">Point at a cell to read its rule.</p>
-									)}
-								</div>
-							</>
-						)}
+											</th>
+										))}
+									</tr>
+								</thead>
+								<tbody>
+									{ATLAS_CASES.map((row) => (
+										<tr key={row.case}>
+											<th scope="row" className="p-0.5 pr-1 text-left align-middle sm:p-1">
+												<span className="block text-[13px] font-semibold text-foreground capitalize sm:text-sm">
+													{row.english}
+												</span>
+												<span className="block text-[11px] text-ink-3 sm:text-xs" lang={lang?.code}>
+													{row.slovak}
+												</span>
+											</th>
+											{ATLAS_GENDERS.map((gender) => {
+												const cell = byKey.get(cellKey(row.case, gender.id))!;
+												return <Cell key={gender.id} cell={cell} selected={selected === cell} onSelect={setSelected} />;
+											})}
+										</tr>
+									))}
+								</tbody>
+							</table>
 
-						{activeTab === "pronouns" && pronouns && <PronounsTab reference={pronouns} />}
-						{activeTab === "lookup" && <LookupTab initialItems={initialLookup} initialWord={initialWord} />}
-					</>
-				)}
+							<div className="q-card mt-6 min-h-24 p-5" data-testid="grammar-rule" aria-live="polite">
+								{selected && caseReference ? (
+									<>
+										<div className="flex flex-wrap items-baseline justify-between gap-2">
+											<p className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
+												{selectedUnit ? (
+													selectedUnit.title
+												) : (
+													<>
+														<span className="capitalize">{caseReference.english}</span> · {selected.noDrill?.short}
+													</>
+												)}
+											</p>
+											<span className="font-prose text-sm text-ink-3" lang={lang?.code ?? "sk"}>
+												{caseReference.question}
+											</span>
+										</div>
+										<p className="mt-1.5 text-base text-ink-2">
+											{selectedUnit ? selectedUnit.rule : selected.noDrill?.why}
+										</p>
+										<CaseReferenceStrip reference={caseReference} langCode={lang?.code ?? "sk"} />
+										{selectedUnit && <CellRecord cell={selected} />}
+									</>
+								) : (
+									<p className="text-base text-ink-3">Select a cell to read its rule.</p>
+								)}
+							</div>
+						</>
+					))}
+
+				{activeTab === "pronouns" && pronouns && <PronounsTab reference={pronouns} />}
+				{activeTab === "lookup" && <LookupTab initialItems={initialLookup} initialWord={initialWord} />}
 			</main>
 		</div>
 	);

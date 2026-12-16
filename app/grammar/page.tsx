@@ -43,6 +43,7 @@ export default async function GrammarRoute({
 	if (course) {
 		return (
 			<CaseTable
+				key={language.id}
 				rows={caseTable(course, units)}
 				languageId={language.id}
 				initialTab={initialTab}
@@ -61,6 +62,7 @@ export default async function GrammarRoute({
 	}
 	return (
 		<GrammarAtlas
+			key={language.id}
 			initial={cells}
 			initialTab={initialTab}
 			initialWord={word}
