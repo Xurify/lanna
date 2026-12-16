@@ -18,6 +18,8 @@ const TTS_KEY = VOICE_TTS_ENGINE_STORAGE_KEY;
 const LANG_KEY = "lanna-voice-mic-lang";
 const SLOW_KEY = "lanna-voice-slow-target";
 const SCREEN_KEY = "lanna-voice-share-screen";
+const EDGE_SPEAKER_KEY = "lanna-voice-edge-speaker";
+const ELEVENLABS_SPEAKER_KEY = "lanna-voice-elevenlabs-speaker";
 
 const STT_CHOICES = new Set<VoiceSttEngineChoice>(["auto", "elevenlabs", "deepgram", "groq"]);
 const TTS_CHOICES = new Set<VoiceTtsEngineChoice>(["auto", "elevenlabs", "edge"]);
@@ -114,6 +116,18 @@ const shareScreenStore = createPrefStore<boolean>(
 	true,
 );
 
+const edgeSpeakerStore = createPrefStore<string>(
+	() => (readStorage(EDGE_SPEAKER_KEY) ?? "").trim(),
+	(value) => writeStorage(EDGE_SPEAKER_KEY, value.trim()),
+	"",
+);
+
+const elevenLabsSpeakerStore = createPrefStore<string>(
+	() => (readStorage(ELEVENLABS_SPEAKER_KEY) ?? "").trim(),
+	(value) => writeStorage(ELEVENLABS_SPEAKER_KEY, value.trim()),
+	"",
+);
+
 export const getVoiceMode = modeStore.get;
 export const setVoiceMode = modeStore.set;
 export const useVoiceModeSetting = modeStore.use;
@@ -137,3 +151,11 @@ export const useVoiceSlowTarget = slowTargetStore.use;
 export const getVoiceShareScreen = shareScreenStore.get;
 export const setVoiceShareScreen = shareScreenStore.set;
 export const useVoiceShareScreen = shareScreenStore.use;
+
+export const getVoiceEdgeSpeaker = edgeSpeakerStore.get;
+export const setVoiceEdgeSpeaker = edgeSpeakerStore.set;
+export const useVoiceEdgeSpeaker = edgeSpeakerStore.use;
+
+export const getVoiceElevenLabsSpeaker = elevenLabsSpeakerStore.get;
+export const setVoiceElevenLabsSpeaker = elevenLabsSpeakerStore.set;
+export const useVoiceElevenLabsSpeaker = elevenLabsSpeakerStore.use;

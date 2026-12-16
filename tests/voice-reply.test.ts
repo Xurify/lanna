@@ -17,6 +17,7 @@ import {
 import { TUTOR_VOICE, voiceLanguage } from "../src/core/language.ts";
 import { registerSpeechStopper, stopPageSpeech, stopSpeaking } from "../components/speech-control.ts";
 import { availableSttEngines, sttEngine } from "../src/server/stt-engine.ts";
+import { elevenLabsVoiceFor, isEdgeVoiceName, ttsVoice } from "../src/server/tts.ts";
 import { chatStore } from "../src/store/chats.ts";
 import { patchEnv } from "./helpers/globals.ts";
 
@@ -312,6 +313,24 @@ describe("ephemeral quick-ask voice sessions", () => {
 		} finally {
 			chatStore.deleteChat(saved.id);
 			chatStore.deleteChat(quick.id);
+		}
+	});
+});
+
+describe("Lanna Voice speaker selection", () => {
+	it("accepts named Edge Neural voices and ElevenLabs voice IDs without cross-leaking", () => {
+		assert.equal(isEdgeVoiceName("en-GB-SoniaNeural"), true);
+		assert.equal(isEdgeVoiceName("Xb7hH8MSUJpSbSDYk0k2"), false);
+		assert.equal(ttsVoice("en-GB-SoniaNeural"), "en-GB-SoniaNeural");
+		assert.equal(ttsVoice("JBFqnCBsd6RMkjVDRZzb"), "JBFqnCBsd6RMkjVDRZzb");
+		assert.equal(ttsVoice("bad voice!"), "female");
+
+		const restore = patchEnv({ ELEVENLABS_VOICE_ID: undefined, ELEVENLABS_VOICE_ID_EN: undefined });
+		try {
+			assert.equal(elevenLabsVoiceFor("JBFqnCBsd6RMkjVDRZzb", "en"), "JBFqnCBsd6RMkjVDRZzb");
+			assert.equal(elevenLabsVoiceFor("en-GB-SoniaNeural", "en"), "Xb7hH8MSUJpSbSDYk0k2");
+		} finally {
+			restore();
 		}
 	});
 });

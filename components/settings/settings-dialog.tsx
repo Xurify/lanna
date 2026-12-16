@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useAppearance } from "./appearance.tsx";
 import { SettingsGroup, SettingsSection } from "./controls.tsx";
 import {
-	AskVoiceSettingsRows,
+	LannaVoiceSettingsRows,
 	LessonSoundsRow,
 	PlaybackSpeedRow,
 	SpeechEngineSettingsRows,
@@ -443,14 +443,14 @@ function SettingsDialogBody({
 										hint="Volume, speech speed, providers, Lanna Voice and lesson sounds. Saved on this device."
 										testid="section-sound"
 									>
-										<SettingsGroup label="Voice" testid="group-voice">
+										<SettingsGroup label="Audio & speech" testid="group-voice">
 											<VolumeRow />
 											<PlaybackSpeedRow />
 											<SpeechEngineSettingsRows />
 											<SystemVoicesRow />
 										</SettingsGroup>
 										<SettingsGroup label="Lanna Voice" testid="group-lanna-voice">
-											<AskVoiceSettingsRows />
+											<LannaVoiceSettingsRows />
 										</SettingsGroup>
 										<SettingsGroup label="Lessons" testid="group-sound">
 											<LessonSoundsRow />

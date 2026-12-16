@@ -4,7 +4,12 @@ import { useEffect, useSyncExternalStore } from "react";
 import { soundOn } from "@/components/lesson/sound";
 import { prefetchSpeech, speak, useActiveLanguage } from "@/components/speech";
 import { registerSpeechStopper, stopSpeaking } from "@/components/speech-control";
-import { getVoiceSlowTarget } from "@/components/chat/voice-setting";
+import {
+	getVoiceEdgeSpeaker,
+	getVoiceElevenLabsSpeaker,
+	getVoiceSlowTarget,
+	getVoiceTtsEngine,
+} from "@/components/chat/voice-setting";
 import { TUTOR_VOICE, voiceLanguage, type LanguageInfo, type VoicePiece } from "@/src/core";
 
 export interface VoiceQueueSnapshot {
@@ -57,9 +62,23 @@ function languageOf(piece: VoicePiece): LanguageInfo | undefined {
 	return voiceLanguage(piece.lang);
 }
 
-function speechOptionsFor(piece: VoicePiece): { slow?: boolean } {
+function speechOptionsFor(piece: VoicePiece): { slow?: boolean; voice?: string } {
 	const slow = piece.lang !== "tutor" && getVoiceSlowTarget();
-	return slow ? { slow: true } : {};
+	let voice: string | undefined;
+	if (piece.lang === "tutor") {
+		const engine = getVoiceTtsEngine();
+		const selected =
+			engine === "edge"
+				? getVoiceEdgeSpeaker()
+				: engine === "elevenlabs"
+					? getVoiceElevenLabsSpeaker()
+					: getVoiceElevenLabsSpeaker() || getVoiceEdgeSpeaker();
+		if (selected) voice = selected;
+	}
+	return {
+		...(slow ? { slow: true } : {}),
+		...(voice ? { voice } : {}),
+	};
 }
 
 function warm(piece: VoicePiece | undefined): void {

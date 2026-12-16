@@ -80,7 +80,7 @@ export function ChoiceMenu({
 					role="listbox"
 					aria-label={ariaLabel}
 					className={cn(
-						"lanna-menu-in absolute top-full z-30 mt-1.5 min-w-full overflow-hidden rounded-lg bg-card p-1 shadow-raise-hi",
+						"lanna-menu-in absolute top-full z-30 mt-1.5 max-h-60 min-w-full overflow-y-auto rounded-lg bg-card p-1 shadow-raise-hi",
 						align === "end" ? "end-0 origin-top-right" : "start-0 origin-top-left",
 					)}
 				>
