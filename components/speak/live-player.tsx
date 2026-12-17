@@ -137,6 +137,7 @@ export function LivePlayer({
 								lang={lang}
 							>
 								{turn.text}
+								{turn.interrupted && "…"}
 							</p>
 						</li>
 					))}

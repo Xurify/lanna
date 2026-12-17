@@ -27,12 +27,12 @@ export function SessionReport({
 	report,
 	next,
 	onAgain,
-	againHref,
+	backHref,
 }: {
 	report: SpeakingReport;
 	next: { step: string; needs: string[] } | null;
 	onAgain: () => void;
-	againHref: string;
+	backHref: string;
 }) {
 	const m = report.metrics;
 	const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -243,7 +243,7 @@ export function SessionReport({
 				<button type="button" onClick={onAgain} className={PRIMARY} data-testid="live-again">
 					Talk again
 				</button>
-				<Link href={againHref} className={SECONDARY}>
+				<Link href={backHref} className={SECONDARY}>
 					<CapLabel>{report.kind === "island" ? "Back to the island" : "Back to Speak"}</CapLabel>
 					<ArrowRightIcon className="size-4" aria-hidden="true" />
 				</Link>
