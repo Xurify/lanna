@@ -9,7 +9,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { findFillers, pickFillers, type FillerKit } from "../src/core/fillers.ts";
-import { liveAvailability, liveXp, parseLiveReview, pcmChunks, type LiveTurn } from "../src/core/live.ts";
+import {
+	liveAvailability,
+	liveTurnTaking,
+	liveXp,
+	mergeTurns,
+	parseLiveReview,
+	pcmChunks,
+	type LiveTurn,
+} from "../src/core/live.ts";
 import { cellKey, speakingTrends, type SpeakingReport } from "../src/core/speaking-trends.ts";
 import { speechMetrics } from "../src/core/speech-metrics.ts";
 
@@ -270,5 +278,33 @@ describe("speakingTrends", () => {
 
 	it("names no cell for a slip with no cell", () => {
 		assert.equal(cellKey(undefined), "");
+	});
+});
+
+describe("mergeTurns", () => {
+	it("joins a learner's paused fragments and marks a tutor line the learner cut off", () => {
+		const merged = mergeTurns([
+			{ role: "tutor", text: "Dobre,", start: 0, end: 500, interrupted: true },
+			{ role: "learner", text: "", start: 600, end: 700 },
+			{ role: "tutor", text: "čo si dáte?", start: 800, end: 1500 },
+			{ role: "learner", text: "Ja chcem", start: 2000, end: 2500, approximate: true },
+			{ role: "learner", text: " kávu ", start: 4000, end: 4600 },
+			{ role: "tutor", text: "Ale kávu vám", start: 5000, end: 5400, interrupted: true },
+			{ role: "learner", text: "s mliekom", start: 5500, end: 6000 },
+		]);
+		assert.deepEqual(merged, [
+			{ role: "tutor", text: "Dobre,… čo si dáte?", start: 0, end: 1500 },
+			{ role: "learner", text: "Ja chcem kávu", start: 2000, end: 4600, approximate: true },
+			{ role: "tutor", text: "Ale kávu vám", start: 5000, end: 5400, interrupted: true },
+			{ role: "learner", text: "s mliekom", start: 5500, end: 6000 },
+		]);
+	});
+});
+
+describe("liveTurnTaking", () => {
+	it("waits longest for beginners", () => {
+		assert.equal(liveTurnTaking("A1"), "very_patient");
+		assert.equal(liveTurnTaking("A2"), "very_patient");
+		assert.equal(liveTurnTaking("B1"), "patient");
 	});
 });

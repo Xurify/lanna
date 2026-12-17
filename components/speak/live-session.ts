@@ -10,7 +10,14 @@ import {
 } from "@/components/speak/live-transports";
 import { reportVoiceUsage } from "@/components/voice-usage-report";
 import { emptyRealtimeTokens } from "@/src/core";
-import { pcmChunks, type LiveCallInput, type LiveStart, type LiveToolEvent, type LiveTurn } from "@/src/core";
+import {
+	mergeTurns,
+	pcmChunks,
+	type LiveCallInput,
+	type LiveStart,
+	type LiveToolEvent,
+	type LiveTurn,
+} from "@/src/core";
 
 const RATE = 16_000;
 const SEND_SAMPLES = 320;
@@ -65,7 +72,7 @@ export class LiveCall {
 	}
 
 	private visible(): LiveTurn[] {
-		return this.turns.filter((t) => t.text.trim()).map(({ clip: _clip, ...turn }) => turn);
+		return mergeTurns(this.turns.map(({ clip: _clip, ...turn }) => turn));
 	}
 
 	private emit(): void {
@@ -95,6 +102,7 @@ export class LiveCall {
 				this.stream!,
 				{
 					onLearnerStart: () => {
+						if (this.openTutor?.text.trim()) this.openTutor.interrupted = true;
 						this.stopPlayback();
 						this.closeTutor();
 						this.openLearnerTurn();

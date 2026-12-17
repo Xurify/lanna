@@ -173,7 +173,7 @@ export function LivePage({ initial, target }: { initial: LivePageData; target: T
 			<SessionReport
 				report={result.report}
 				next={result.next}
-				againHref={result.report.kind === "island" ? `/speak/islands?id=${result.report.ref}` : "/speak/live"}
+				backHref={result.report.kind === "island" ? `/speak/islands?id=${result.report.ref}` : "/speak"}
 				onAgain={() => {
 					const againTarget = start
 						? { kind: start.kind, ref: start.ref, title: start.title }

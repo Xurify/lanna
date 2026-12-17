@@ -105,6 +105,36 @@ export interface LiveTurn {
 	start: number;
 	end: number;
 	approximate?: boolean;
+	interrupted?: boolean;
+}
+
+export function mergeTurns(turns: readonly LiveTurn[]): LiveTurn[] {
+	const merged: LiveTurn[] = [];
+	for (const turn of turns) {
+		const text = turn.text.replace(/\s+/g, " ").trim();
+		if (!text) continue;
+		const last = merged.at(-1);
+		if (last && last.role === turn.role) {
+			last.text = `${last.text}${last.interrupted ? "…" : ""} ${text}`;
+			last.end = Math.max(last.end, turn.end);
+			last.approximate = last.approximate || turn.approximate || undefined;
+			last.interrupted = turn.interrupted;
+			continue;
+		}
+		merged.push({ ...turn, text });
+	}
+	return merged.map((turn) => {
+		const out: LiveTurn = { role: turn.role, text: turn.text, start: turn.start, end: turn.end };
+		if (turn.approximate) out.approximate = true;
+		if (turn.interrupted) out.interrupted = true;
+		return out;
+	});
+}
+
+export type LiveTurnTaking = "standard" | "patient" | "very_patient";
+
+export function liveTurnTaking(level: Cefr): LiveTurnTaking {
+	return level === "A1" || level === "A2" ? "very_patient" : "patient";
 }
 
 export interface LiveToolEvent {
@@ -291,6 +321,7 @@ export interface LiveConfig {
 	input_format: "pcm_16000";
 	output_format: "pcm_24000";
 	min_words_to_interrupt: number;
+	turn_taking: LiveTurnTaking;
 	generate_welcome_message: boolean;
 	tools: typeof LIVE_TOOLS;
 }

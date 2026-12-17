@@ -8,6 +8,7 @@ import {
 	LIVE_TOOLS,
 	LIVE_TOOL_SCHEMAS,
 	liveAvailability,
+	liveTurnTaking,
 	phonicCode,
 	type LiveAvailability,
 	type LiveCallInput,
@@ -158,7 +159,8 @@ async function mintOpenAI({
 				audio: {
 					input: {
 						transcription: { model: OPENAI_TRANSCRIBE, language },
-						turn_detection: { type: "semantic_vad" },
+						// Low eagerness waits up to 8 s for a learner who pauses mid-sentence; the default (medium) cuts in after 4 s.
+						turn_detection: { type: "semantic_vad", eagerness: "low" },
 					},
 					output: { voice: OPENAI_VOICE },
 				},
@@ -218,6 +220,8 @@ export async function liveStart(kind: "scene" | "island", ref: string, provider?
 		input_format: "pcm_16000",
 		output_format: "pcm_24000",
 		min_words_to_interrupt: 2,
+		// Phonic's turn_taking sets how long the agent waits after the learner stops; without it, it uses "standard".
+		turn_taking: liveTurnTaking(common.level),
 		generate_welcome_message: true,
 		tools: LIVE_TOOLS,
 	};
