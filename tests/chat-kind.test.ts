@@ -105,6 +105,27 @@ describe("the chat agent's tools", () => {
 		assert.equal(agent.state.systemPrompt, composeInstructions("chat"));
 	});
 
+	it("a voice conversation drops the tutor prompt and the question, grade and drawing tools", () => {
+		const agent = createChatAgent(
+			{ review: { enqueue: () => [], digest: () => "" }, sources, drawing: { draw: async () => null } },
+			{ engine: claudeEngine(), conversation: true, appContent: "# Voice" },
+		);
+		const names = agent.state.tools.map((tool) => tool.name);
+		for (const name of ["pose", "grade", "draw"]) assert.ok(!names.includes(name), name);
+		assert.ok(names.includes("lookup_word"));
+		const conversation = composeInstructions("chat", undefined, { conversation: true });
+		assert.ok(!conversation.includes("# The chat"));
+		assert.ok(conversation.includes("## Voice"));
+		assert.ok(agent.state.systemPrompt.startsWith(conversation));
+		assert.ok(agent.state.systemPrompt.includes("# Voice"));
+	});
+
+	it("a voice turn thinks at Low at most, so the reply starts at once", async () => {
+		const { capThinkingLevel } = await import("../src/agent/models.ts");
+		assert.equal(capThinkingLevel({ ...claudeEngine(), level: "high" }, "low").level, "low");
+		assert.equal(capThinkingLevel({ ...claudeEngine(), level: "minimal" }, "low").level, "minimal");
+	});
+
 	it("grade records what the learner answered through the seam", async () => {
 		const recorded: unknown[] = [];
 		const tools = chatTools({ answers: { record: (a) => recorded.push(a) } });

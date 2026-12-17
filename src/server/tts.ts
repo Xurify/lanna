@@ -32,6 +32,7 @@ interface TtsRequest {
 	style?: "narration" | "dialogue";
 	skip?: TtsTier[];
 	prefer?: "elevenlabs";
+	quick?: boolean;
 }
 
 const VOICE_ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -278,6 +279,7 @@ const ELEVENLABS_V4 = new Set([...ELEVENLABS_V3, "am", "ff", "kam", "lg", "ckb",
 
 const DEFAULT_MODEL = "eleven_v4";
 const FALLBACK_MODELS = ["eleven_v4", "eleven_v3", "eleven_multilingual_v2"];
+const QUICK_MODEL = "eleven_flash_v2_5";
 const LEGACY_MODEL = process.env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2";
 
 function configuredModel(): string {
@@ -319,8 +321,9 @@ export function isNetworkFailure(error: unknown): boolean {
 	);
 }
 
-export function elevenLabsModelsFor(code: string, now = Date.now()): string[] {
-	return [...new Set([configuredModel(), ...FALLBACK_MODELS])].filter(
+export function elevenLabsModelsFor(code: string, now = Date.now(), quick = false): string[] {
+	const first = quick ? [QUICK_MODEL, configuredModel()] : [configuredModel()];
+	return [...new Set([...first, ...FALLBACK_MODELS])].filter(
 		(model) => elevenLabsReads(code, model) && !((refused.get(model) ?? 0) > now),
 	);
 }
@@ -337,7 +340,8 @@ function clipEtag(key: string, bytes: number, tag: string): string {
 }
 
 export function ttsCacheKey(request: TtsRequest): string {
-	return audioKey(request.lang, request.voice ?? "female", request.text);
+	const voice = request.voice ?? "female";
+	return audioKey(request.lang, request.quick ? `${voice}:quick` : voice, request.text);
 }
 
 const SAY_SPAN = /`say:\s*([^`]+)`/g;
@@ -422,7 +426,7 @@ export function latestElevenLabsModel(): string {
 export async function elevenLabs(request: TtsRequest, lang: LanguageInfo): Promise<Spoken | null> {
 	if (providerCooldowns.elevenlabsUntil > Date.now()) return null;
 	const key = keyValue("ELEVENLABS_API_KEY");
-	const models = key ? elevenLabsModelsFor(lang.code) : [];
+	const models = key ? elevenLabsModelsFor(lang.code, Date.now(), request.quick) : [];
 	if (!key || models.length === 0) return null;
 	const voice = elevenLabsVoiceFor(request.voice, lang.code);
 	if (!voice) return null;

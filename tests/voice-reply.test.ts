@@ -6,6 +6,7 @@ import {
 	answerMove,
 	isChatRoute,
 	latestReply,
+	looksEnglish,
 	parseVoiceTurnContext,
 	resolveDictationEngine,
 	sttLanguageFor,
@@ -62,6 +63,31 @@ describe("what voice mode reads aloud from a tutor reply", () => {
 		assert.deepEqual(later.slice(0, early.length), early);
 		assert.deepEqual(later[1], { text: "The ending is -ou.", lang: "tutor" });
 		assert.equal(voicePieces("Good question. The ending is -ou. More soon.", true).length, 3);
+	});
+
+	it('never reads a gloss after a say: span aloud, so no "equals" in the audio', () => {
+		const pieces = voicePieces('`say: Ahoj` = "hi". `say: Ako sa máš?` = “How are you?” Tell me.', true);
+		assert.deepEqual(pieces, [
+			{ text: "Ahoj", lang: "target" },
+			{ text: "Ako sa máš?", lang: "target" },
+			{ text: "Tell me.", lang: "tutor" },
+		]);
+	});
+
+	it("reads a voice conversation's plain prose in the target voice and only English sentences in the tutor's", () => {
+		const pieces = voicePieces(
+			'say: Dobre, futbal je super. Kino is "cinema", the place where you watch films. Ktorý tím máš rád?',
+			true,
+			"conversation",
+		);
+		assert.deepEqual(pieces, [
+			{ text: "Dobre, futbal je super.", lang: "target" },
+			{ text: 'Kino is "cinema", the place where you watch films.', lang: "tutor" },
+			{ text: "Ktorý tím máš rád?", lang: "target" },
+		]);
+		assert.equal(looksEnglish("Ahoj, ako sa máš?"), false);
+		assert.equal(looksEnglish("Dobre, to je pravda."), false);
+		assert.equal(looksEnglish("What does that mean?"), true);
 	});
 
 	it("never reads raw say: markup or partial links while streaming", () => {
@@ -287,8 +313,10 @@ describe("voice turn prompt and screen context", () => {
 
 	it("builds concise spoken instructions and appends screen context when provided", () => {
 		const plain = voiceTurnPrompt({ spoken: true });
-		assert.match(plain, /Voice mode/i);
-		assert.match(plain, /`say: \.\.\.`/);
+		assert.match(plain, /a conversation, not a lesson/);
+		assert.match(plain, /no `say:` spans/);
+		assert.match(plain, /never write `=`/);
+		assert.match(plain, /do not correct them/);
 		assert.ok(!plain.includes("Currently on the learner's screen"));
 
 		const withScreen = voiceTurnPrompt({ spoken: true, screen: "Page: Grammar (/grammar) — Genitive" });

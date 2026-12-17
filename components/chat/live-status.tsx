@@ -21,6 +21,7 @@ interface LiveStatusProps {
 	messages: LannaViewMessage[];
 	drill: DrillState;
 	onPickReply: (reply: string) => void;
+	conversation?: boolean;
 }
 
 function friendlySessionError(message: string): string {
@@ -54,6 +55,7 @@ export function LiveStatus({
 	messages,
 	drill,
 	onPickReply,
+	conversation,
 }: LiveStatusProps) {
 	const [dismissed, setDismissed] = useState(false);
 	const [previousError, setPreviousError] = useState<SessionError | null>(error);
@@ -71,7 +73,7 @@ export function LiveStatus({
 	return (
 		<>
 			{kind === "chat" && heldAnswer !== null && <HeldLine text={heldAnswer} />}
-			{kind === "chat" && !busy && !compacting && !visibleError && (
+			{kind === "chat" && !conversation && !busy && !compacting && !visibleError && (
 				<ChatReplies
 					reply={lastReplyText(messages)}
 					open={questionOpen(messages) || undefined}

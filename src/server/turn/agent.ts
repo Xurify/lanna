@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createChatAgent, type AgentBuildOptions, type TeachingAgent } from "../../agent/teacher-agent.ts";
-import { piEngineForSpec, type PiEngine } from "../../agent/models.ts";
+import { capThinkingLevel, piEngineForSpec, type PiEngine } from "../../agent/models.ts";
 import type { SourceToolContext } from "../../agent/tools/sources.ts";
 import { engineForExplainDecision, type ExplainTurnDecision } from "../../agent/explain-turn.ts";
 import { explanationContextFor } from "../../agent/explanation-bank.ts";
@@ -114,8 +114,14 @@ function sourcesFor(chatId: string, usage: TurnUsageLedger): SourceToolContext {
 	};
 }
 
+const VOICE_THINKING = "low";
+
 function agentOptionsOf(plan: TurnAgentPlan): AgentBuildOptions {
-	const engine = plan.explainDecision ? engineForExplainDecision(plan.engine, plan.explainDecision) : plan.engine;
+	const engine = plan.voiceContext
+		? capThinkingLevel(plan.engine, VOICE_THINKING)
+		: plan.explainDecision
+			? engineForExplainDecision(plan.engine, plan.explainDecision)
+			: plan.engine;
 	return {
 		engine,
 		messages: asAgentMessages(plan.messages),
@@ -127,6 +133,7 @@ function agentOptionsOf(plan: TurnAgentPlan): AgentBuildOptions {
 }
 
 function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingAgent {
+	const conversation = Boolean(plan.voiceContext);
 	const agent: TeachingAgent = createChatAgent(
 		{
 			review: reviewSeam,
@@ -148,15 +155,12 @@ function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingA
 		},
 		{
 			...options,
+			conversation,
 			noteLearnerText: (text) => chatCheckerNote(text, plan),
 			checkReply: plan.explainDecision?.kind === "verbatim" ? undefined : replyCheckerNote,
-			appContent: [
-				chatAppContent(plan.chatId),
-				tutorUnitFragment(plan.chatId),
-				plan.voiceContext ? voiceTurnPrompt(plan.voiceContext) : undefined,
-			]
-				.filter(Boolean)
-				.join("\n\n---\n\n"),
+			appContent: plan.voiceContext
+				? voiceTurnPrompt(plan.voiceContext)
+				: [chatAppContent(plan.chatId), tutorUnitFragment(plan.chatId)].filter(Boolean).join("\n\n---\n\n"),
 		},
 	);
 	return agent;
