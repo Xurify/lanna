@@ -564,7 +564,7 @@ export function VoiceSessionProvider({ children }: { children: ReactNode }) {
 		if (reply.asked !== turn.asked) return;
 		const final = !sourceBusy;
 		if (reply.text.trim().length > 0) turn.hadText = true;
-		const pieces = voicePieces(reply.text, final);
+		const pieces = voicePieces(reply.text, final, "conversation");
 		if (pieces.length > turn.spoken) {
 			queueVoiceReply(pieces.slice(turn.spoken));
 			turn.spoken = pieces.length;

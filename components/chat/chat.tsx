@@ -299,6 +299,7 @@ export function Chat({
 										drill={drill}
 										onPageTitle={setPageTitle}
 										onPickReply={sendActions.sendQuickReply}
+										conversation={voiceOn}
 										about={about}
 									/>
 									<div aria-hidden data-testid="dock-spacer" style={{ height: dockReserve }} />

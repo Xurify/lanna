@@ -127,6 +127,7 @@ function agentOptionsOf(plan: TurnAgentPlan): AgentBuildOptions {
 }
 
 function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingAgent {
+	const conversation = Boolean(plan.voiceContext);
 	const agent: TeachingAgent = createChatAgent(
 		{
 			review: reviewSeam,
@@ -148,15 +149,12 @@ function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingA
 		},
 		{
 			...options,
+			conversation,
 			noteLearnerText: (text) => chatCheckerNote(text, plan),
 			checkReply: plan.explainDecision?.kind === "verbatim" ? undefined : replyCheckerNote,
-			appContent: [
-				chatAppContent(plan.chatId),
-				tutorUnitFragment(plan.chatId),
-				plan.voiceContext ? voiceTurnPrompt(plan.voiceContext) : undefined,
-			]
-				.filter(Boolean)
-				.join("\n\n---\n\n"),
+			appContent: plan.voiceContext
+				? voiceTurnPrompt(plan.voiceContext)
+				: [chatAppContent(plan.chatId), tutorUnitFragment(plan.chatId)].filter(Boolean).join("\n\n---\n\n"),
 		},
 	);
 	return agent;
