@@ -7,7 +7,14 @@ import { nextDue, previewIntervals, review, type Rating } from "../core/fsrs.ts"
 import { caseOfUnit, classifyExample, describeForm, shortGloss, triggerOf } from "../core/lesson.ts";
 import { knownForms } from "../core/form-slip.ts";
 import { grammarWord } from "../core/reading.ts";
-import { missReason, missWordOf, startsQuestion, type MissReason, type MissWord } from "../core/review-miss.ts";
+import {
+	caseContrast,
+	missReason,
+	missWordOf,
+	startsQuestion,
+	type MissReason,
+	type MissWord,
+} from "../core/review-miss.ts";
 import { languageReference } from "../agent/language-reference.ts";
 import { knownWords } from "./reading.ts";
 import {
@@ -728,6 +735,7 @@ function missOfTarget(
 			e,
 			{
 				typed: word,
+				answer: card.answer,
 				isLemma,
 				language: activeLanguage().id,
 				reference,
@@ -769,6 +777,11 @@ function missOfTarget(
 	if (!reason) return null;
 	reason.answer = card.answer;
 	reason.given = given;
+	const cases =
+		reason.slip === "same-word" && !reason.mismatch && entry
+			? caseContrast(entry, given, card.answer, activeLanguage().id, tag())
+			: undefined;
+	if (cases?.needed) reason.cases = cases;
 	const otherEntry = reason.other ? ranked[rankedEntriesOfGiven.indexOf(reason.other)]?.e : undefined;
 	return { reason, ...(entry ? { entry } : {}), ...(otherEntry ? { otherEntry } : {}) };
 }

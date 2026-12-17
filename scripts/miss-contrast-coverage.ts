@@ -68,6 +68,7 @@ const SOURCES: ContrastSource[] = [
 	"rule",
 	"aspect pair",
 	"reference",
+	"case",
 	"ai note",
 	"part of speech",
 	"meaning note",

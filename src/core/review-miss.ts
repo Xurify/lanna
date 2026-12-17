@@ -1,4 +1,5 @@
 import { foldDiacritics, normalizeAnswer } from "./language.ts";
+import { caseReferenceFor } from "./grammar-reference.ts";
 import { formContrast, type CaseName, type Declension, type FormMismatch } from "./form-cells.ts";
 import { formSlip, type FormSlip } from "./form-slip.ts";
 import { shortGloss } from "./lesson.ts";
@@ -34,9 +35,24 @@ export interface MissWord {
 		roles?: { imperfective: string; perfective: string };
 	};
 	reference?: ReferenceContrast;
+	cases?: CaseContrast;
 	note?: string;
 	notePending?: boolean;
 	example?: MissExample;
+}
+
+export interface TaggedCase {
+	form: string;
+	grammarCase: string;
+	number?: string;
+	question?: string;
+	role?: string;
+}
+
+export interface CaseContrast {
+	lemma: string;
+	given: TaggedCase;
+	needed?: TaggedCase;
 }
 
 export interface MissReason {
@@ -49,6 +65,7 @@ export interface MissReason {
 	form?: string;
 	givenForm?: string;
 	mismatch?: FormMismatch;
+	cases?: CaseContrast;
 	trigger?: string;
 	answer?: string;
 	given?: string;
@@ -133,11 +150,62 @@ export function contrastExample(
 	return example && startsQuestion(example.text, word, tag) ? { ...example, asks: true } : example;
 }
 
+const GRAMMAR_NUMBERS = new Set(["singular", "plural"]);
+
+export function caseOfForm(
+	entry: Pick<LexiconEntry, "formTags">,
+	form: string,
+	language: string,
+	tag = "sk-SK",
+): TaggedCase | undefined {
+	const key = (w: string) => normalizeAnswer(w, tag);
+	const typed = key(form);
+	if (!typed) return undefined;
+	const cells = Object.entries(entry.formTags ?? {})
+		.filter(([tagged]) => key(tagged) === typed)
+		.flatMap(([, tags]) => tags)
+		.map((cell) => {
+			const words = cell.split(/\s+/);
+			return {
+				grammarCase: words.find((w) => caseReferenceFor(language, w)),
+				number: words.find((w) => GRAMMAR_NUMBERS.has(w)),
+			};
+		});
+	const grammarCases = new Set(cells.map((c) => c.grammarCase));
+	const [grammarCase] = grammarCases;
+	if (grammarCases.size !== 1 || !grammarCase) return undefined;
+	const numbers = new Set(cells.map((c) => c.number));
+	const [number] = numbers;
+	const reference = caseReferenceFor(language, grammarCase);
+	return {
+		form,
+		grammarCase,
+		...(numbers.size === 1 && number ? { number } : {}),
+		...(reference ? { question: reference.question, role: reference.role } : {}),
+	};
+}
+
+export function caseContrast(
+	entry: Pick<LexiconEntry, "lemma" | "sk" | "formTags">,
+	given: string,
+	answer: string | undefined,
+	language: string,
+	tag = "sk-SK",
+): CaseContrast | undefined {
+	const givenCase = caseOfForm(entry, given, language, tag);
+	if (!givenCase) return undefined;
+	const neededCase = answer ? caseOfForm(entry, answer, language, tag) : undefined;
+	const differs =
+		neededCase && (neededCase.grammarCase !== givenCase.grammarCase || neededCase.number !== givenCase.number);
+	return { lemma: entryLemma(entry), given: givenCase, ...(differs ? { needed: neededCase } : {}) };
+}
+
 export function missWordOf(
 	card: { slug: string; lemma: string; entry?: Pick<LexiconEntry, "en" | "cat"> },
 	other: LexiconEntry,
 	opts: {
 		typed: string;
+		answer?: string;
 		isLemma: boolean;
 		language: string;
 		note?: string;
@@ -171,6 +239,10 @@ export function missWordOf(
 		!rule && !aspect && opts.reference
 			? referenceContrast(opts.reference.units, card.lemma, otherLemma, tag)
 			: undefined;
+	const cases =
+		!rule && !aspect && !reference && !opts.isLemma
+			? caseContrast(other, opts.typed, opts.answer, opts.language, tag)
+			: undefined;
 	const example = contrastExample(other.examples, opts.typed, tag, other.en);
 	const word: MissWord = {
 		lemma: otherLemma,
@@ -182,6 +254,7 @@ export function missWordOf(
 		...(rule ? { rule } : {}),
 		...(aspect ? { aspect } : {}),
 		...(reference ? { reference } : {}),
+		...(cases ? { cases } : {}),
 		...(example ? { example } : {}),
 	};
 	if (!wantsAiNote(word)) return word;
@@ -198,6 +271,7 @@ export type ContrastSource =
 	| "rule"
 	| "aspect pair"
 	| "reference"
+	| "case"
 	| "ai note"
 	| "part of speech"
 	| "meaning note"
@@ -209,6 +283,7 @@ export function contrastSource(word: MissWord, cardAsks: boolean): ContrastSourc
 	if (word.rule) return "rule";
 	if (word.aspect) return "aspect pair";
 	if (word.reference) return "reference";
+	if (word.cases?.needed) return "case";
 	if (word.note) return "ai note";
 	if (word.partOfSpeech) return "part of speech";
 	if (
