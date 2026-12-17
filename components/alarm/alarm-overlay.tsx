@@ -19,6 +19,7 @@ import {
 	DEFAULT_IDLE_RERING_SECONDS,
 	type AnswerVerdict,
 	type LanguageInfo,
+	type MissReason,
 	type Span,
 } from "@/src/core";
 import { deviceLanguageQuery, readHiddenLanguages, useHiddenLanguages } from "@/components/hidden-languages";
@@ -26,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { CapLabel } from "@/components/ui/cap-label";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { DiacriticBar } from "@/components/diacritic-bar";
+import { MissWhy } from "@/components/miss-why";
 import { PlayButton, stopSpeaking } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
 import { startAlarmSound, stopAlarmSound, unlockAlarmAudio } from "./alarm-audio.ts";
@@ -83,6 +85,8 @@ interface FeedbackState {
 	verdict: AnswerVerdict;
 	expected: string;
 	accepted: boolean;
+	given: string;
+	reason?: MissReason;
 }
 
 type OverlayPhase = "ringing" | "drilling" | "done";
@@ -339,11 +343,12 @@ export function AlarmOverlay({
 
 		try {
 			const timezoneOffset = new Date().getTimezoneOffset();
+			const gradedAs = testMode && currentItem.source === "review" ? "blitz" : currentItem.source;
 			const response = await fetch("/api/alarm/answer", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
-					source: testMode && currentItem.source === "review" ? "blitz" : currentItem.source,
+					source: gradedAs,
 					cardId: currentItem.cardId,
 					expected: currentItem.answer,
 					alternatives: currentItem.alternatives,
@@ -354,6 +359,17 @@ export function AlarmOverlay({
 					tz: timezoneOffset,
 					languageId: currentItem.languageId,
 					...(baseFormShown ? { hints: 2 } : {}),
+					...(gradedAs === "blitz"
+						? {
+								target: {
+									slug: currentItem.slug,
+									lemma: currentItem.lemma,
+									gloss: currentItem.gloss,
+									sentence: currentItem.sentence,
+									at: currentItem.spans?.[0]?.[0] ?? currentItem.pieces[0]?.length ?? 0,
+								},
+							}
+						: {}),
 				}),
 			});
 			if (!response.ok) throw new Error("Could not check answer");
@@ -361,6 +377,7 @@ export function AlarmOverlay({
 				verdict: AnswerVerdict;
 				expected: string;
 				accepted: boolean;
+				reason?: MissReason;
 			};
 
 			if (hidden !== readHiddenLanguages() || completedRef.current) return;
@@ -387,6 +404,8 @@ export function AlarmOverlay({
 				verdict: outcome.verdict,
 				expected: outcome.expected || currentItem.answer,
 				accepted: outcome.accepted,
+				given: trimmed,
+				...(outcome.reason ? { reason: outcome.reason } : {}),
 			});
 
 			if (outcome.accepted) {
@@ -716,7 +735,7 @@ export function AlarmOverlay({
 										role="status"
 										data-testid="alarm-drill-feedback"
 										className={cn(
-											"rounded-xl px-4 py-3 text-sm",
+											"@container rounded-xl px-4 py-3 text-sm",
 											feedback.accepted ? "bg-teal-wash text-teal-2" : "bg-miss-soft text-foreground",
 										)}
 									>
@@ -730,13 +749,27 @@ export function AlarmOverlay({
 												Counts — watch the accents: <span className="font-prose">{feedback.expected}</span>
 											</p>
 										)}
-										{feedback.verdict === "wrong" && (
-											<p>
-												<span className="font-medium text-miss">Not quite.</span> Expected{" "}
-												<strong className="font-prose font-semibold">{feedback.expected}</strong>. This rep does not
-												count yet.
-											</p>
-										)}
+										{feedback.verdict === "wrong" &&
+											(feedback.reason ? (
+												<>
+													<p>
+														<span className="font-medium text-miss">Not quite.</span> This rep does not count yet.
+													</p>
+													<MissWhy
+														reason={feedback.reason}
+														given={feedback.reason.given ?? feedback.given}
+														answer={feedback.reason.answer ?? feedback.expected}
+														code={currentLanguage?.code ?? drill?.languageCode}
+														className="mt-3"
+													/>
+												</>
+											) : (
+												<p>
+													<span className="font-medium text-miss">Not quite.</span> Expected{" "}
+													<strong className="font-prose font-semibold">{feedback.expected}</strong>. This rep does not
+													count yet.
+												</p>
+											))}
 									</div>
 								)}
 

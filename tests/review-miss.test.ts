@@ -10,8 +10,15 @@ process.env.LANNA_PROFILE = "slovak";
 
 // ESM evaluates static imports before this module's body, so the app modules are imported after the env is set.
 
-const { contrastExample, contrastSource, missReason, partsOfSpeechIfDifferent, sharedMeaning, startsQuestion } =
-	await import("../src/core/review-miss.ts");
+const {
+	caseContrast,
+	contrastExample,
+	contrastSource,
+	missReason,
+	partsOfSpeechIfDifferent,
+	sharedMeaning,
+	startsQuestion,
+} = await import("../src/core/review-miss.ts");
 const { pairContrastRule } = await import("../src/core/mixups.ts");
 const { reviewMiss } = await import("../src/server/review.ts");
 const { reviewStore } = await import("../src/store/review.ts");
@@ -223,4 +230,37 @@ test("contrastExample prefers a sentence whose translation shows the word's firs
 	];
 	assert.equal(contrastExample(examples, "veľký", "sk-SK", "big; large; great")?.text, "Zajtra je veľký deň.");
 	assert.equal(contrastExample(examples, "veľký", "sk-SK", "huge")?.text, "Veľký rešpekt!");
+});
+
+test("caseContrast names both Estonian cases from the dictionary's form tags", () => {
+	const maa = {
+		lemma: "maa",
+		formTags: {
+			maa: ["nominative singular", "genitive singular"],
+			maas: ["inessive singular"],
+			maha: ["illative singular"],
+		},
+	};
+	const cases = caseContrast(maa, "maas", "maha", "estonian", "et-EE");
+	assert.equal(cases?.lemma, "maa");
+	assert.deepEqual(
+		[cases?.given.grammarCase, cases?.given.number, cases?.given.question],
+		["inessive", "singular", "kelles? kus?"],
+	);
+	assert.deepEqual([cases?.needed?.grammarCase, cases?.needed?.question], ["illative", "kellesse? kuhu?"]);
+	assert.equal(
+		caseContrast(maa, "maas", "pood", "estonian", "et-EE")?.needed,
+		undefined,
+		"the answer is not a form of maa",
+	);
+	assert.equal(
+		caseContrast(maa, "maa", "maha", "estonian", "et-EE"),
+		undefined,
+		"maa is two cases, so no single one is named",
+	);
+	assert.equal(
+		caseContrast(maa, "maas", "maas", "estonian", "et-EE")?.needed,
+		undefined,
+		"the same case is no contrast",
+	);
 });

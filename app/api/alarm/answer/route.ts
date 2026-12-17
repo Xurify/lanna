@@ -7,6 +7,14 @@ function finiteNumber(value: unknown, min = 0, max = 3_600_000): number | undefi
 	return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max ? value : undefined;
 }
 
+function targetOf(value: unknown) {
+	if (!value || typeof value !== "object") return undefined;
+	const { slug, lemma, gloss, sentence, at } = value as Record<string, unknown>;
+	if (typeof slug !== "string" || typeof lemma !== "string" || typeof sentence !== "string") return undefined;
+	if (typeof at !== "number" || !Number.isInteger(at) || at < 0 || at > sentence.length) return undefined;
+	return { slug, lemma, gloss: typeof gloss === "string" ? gloss : "", sentence, at };
+}
+
 export const POST = apiRoute(async function POST(request: Request) {
 	const body = (await readJsonBody(request)) as Record<string, unknown> | null;
 	if (!body || (body.source !== "review" && body.source !== "blitz") || typeof body.given !== "string") {
@@ -37,6 +45,7 @@ export const POST = apiRoute(async function POST(request: Request) {
 			tz: timezoneOffset,
 			languageId: typeof body.languageId === "string" ? body.languageId : undefined,
 			hints: finiteNumber(body.hints, 0, 2),
+			target: targetOf(body.target),
 		});
 		return Response.json(outcome);
 	} catch (error) {

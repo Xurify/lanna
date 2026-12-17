@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { noteSpans, type MissReason, type MissWord } from "@/src/core";
+import { noteSpans, type CaseContrast, type MissReason, type MissWord, type TaggedCase } from "@/src/core";
 
 type Tone = "yours" | "needed";
 
@@ -8,6 +8,8 @@ const DASH: Record<Tone, string> = { yours: "bg-miss", needed: "bg-teal" };
 
 const senseHead = (sense: string) => sense.replace(/\s*\([^)]*\)/g, "").trim();
 const sameWord = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const caseLabel = (c: TaggedCase) => (c.number ? `${c.grammarCase} ${c.number}` : c.grammarCase);
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 function Row({
 	label,
@@ -87,7 +89,13 @@ function yoursDetail(
 ): React.ReactNode {
 	if (other) {
 		const spelledAsLemma = other.isLemma && sameWord(given, other.lemma);
-		const which = !other.isLemma ? <>a form of {w(other.lemma)}, </> : spelledAsLemma ? null : <>{w(other.lemma)}, </>;
+		const which = !other.isLemma ? (
+			<>
+				{other.cases ? `the ${caseLabel(other.cases.given)}` : "a form"} of {w(other.lemma)},{" "}
+			</>
+		) : spelledAsLemma ? null : (
+			<>{w(other.lemma)}, </>
+		);
 		return (
 			<>
 				{other.partOfSpeech ? `${other.partOfSpeech} · ` : null}
@@ -98,7 +106,11 @@ function yoursDetail(
 	}
 	if (reason.slip === "base") return "the dictionary form, with no ending";
 	if (reason.slip === "same-word")
-		return reason.givenForm ? (
+		return reason.cases ? (
+			<>
+				the {caseLabel(reason.cases.given)} of {w(reason.lemma)}
+			</>
+		) : reason.givenForm ? (
 			<>
 				{w(reason.lemma)}, {reason.givenForm}
 			</>
@@ -147,7 +159,11 @@ export function MissWhy({
 			{text}
 		</b>
 	);
-	const example = other && !other.rule && !other.aspect && !other.reference && !other.note ? other.example : undefined;
+	const cases: CaseContrast | undefined = other?.cases?.needed ? other.cases : reason.cases;
+	const example =
+		other && !other.rule && !other.aspect && !other.reference && !cases?.needed && !other.note
+			? other.example
+			: undefined;
 	const onlyOneAsks = Boolean(example?.asks) !== Boolean(reason.asks);
 	const verbOf = (cell: string) => cell.split(/\s+/)[0] ?? cell;
 
@@ -195,6 +211,26 @@ export function MissWhy({
 				</Marked>
 			))}
 			<Source>From the reference: {other.reference.chapter}.</Source>
+		</div>
+	) : cases?.needed ? (
+		<div data-testid="review-why-case" className="flex flex-col gap-1">
+			<span className="block">Both are forms of {w(cases.lemma)}.</span>
+			{[
+				{ tone: "needed" as const, c: cases.needed },
+				{ tone: "yours" as const, c: cases.given },
+			].map(({ tone, c }) => (
+				<Marked key={tone} tone={tone}>
+					{bold(c.form)} · {caseLabel(c)}
+					{c.question ? (
+						<>
+							{" "}
+							(<i lang={code}>{c.question}</i>)
+						</>
+					) : null}
+					{c.role ? `: ${lowerFirst(c.role)}` : null}
+				</Marked>
+			))}
+			<Source>Cases from the dictionary, meanings from the reference.</Source>
 		</div>
 	) : other?.note ? (
 		<div data-testid="review-why-note">
