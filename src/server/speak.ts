@@ -3,6 +3,7 @@ export { sttEngine } from "./stt-engine.ts";
 import { aiStatus } from "./ai-status.ts";
 import type { VoiceFeature } from "../core/voice-usage.ts";
 import { recordVoiceUsage, wavSeconds } from "./voice-usage.ts";
+import { describeSttFailure } from "./stt-error.ts";
 import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import fs from "node:fs";
 import { learnerProfileSegment } from "../agent/learner-profile.ts";
@@ -44,7 +45,7 @@ import {
 import { appendLessonLog, ensureReadmes } from "../store/corpus.ts";
 import { defaultGoal, progressStore } from "../store/progress.ts";
 import { speakStore } from "../store/speak.ts";
-import { keyValue, redactSecrets } from "./keys.ts";
+import { keyValue } from "./keys.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { pronounceEngine, pronunciationReport, type PronReport } from "./pronounce.ts";
 import { resolveWord } from "./reading.ts";
@@ -237,10 +238,7 @@ export async function transcribe(
 			headers: { Authorization: `Bearer ${keyValue("GROQ_API_KEY")!}` },
 			body: form,
 		});
-		if (!res.ok)
-			throw new Error(
-				`Groq Whisper speech-to-text failed (${res.status}): ${redactSecrets(await res.text()).slice(0, 200)}`,
-			);
+		if (!res.ok) throw new Error(describeSttFailure("Groq", res.status, await res.text()));
 		const data = (await res.json()) as { text?: string };
 		const text = (data.text ?? "").trim();
 		recordVoiceUsage({
@@ -264,10 +262,7 @@ export async function transcribe(
 			headers: { "xi-api-key": keyValue("ELEVENLABS_API_KEY")! },
 			body: form,
 		});
-		if (!res.ok)
-			throw new Error(
-				`ElevenLabs speech-to-text failed (${res.status}): ${redactSecrets(await res.text()).slice(0, 200)}`,
-			);
+		if (!res.ok) throw new Error(describeSttFailure("ElevenLabs", res.status, await res.text()));
 		const data = (await res.json()) as { text?: string };
 		const text = (data.text ?? "").trim();
 		recordVoiceUsage({
@@ -286,7 +281,7 @@ export async function transcribe(
 		headers: { Authorization: `Token ${keyValue("DEEPGRAM_API_KEY")!}`, "Content-Type": "audio/wav" },
 		body: audio as BodyInit,
 	});
-	if (!res.ok) throw new Error(`Deepgram failed (${res.status}): ${redactSecrets(await res.text()).slice(0, 200)}`);
+	if (!res.ok) throw new Error(describeSttFailure("Deepgram", res.status, await res.text()));
 	const data = (await res.json()) as {
 		metadata?: { duration?: number };
 		results?: { channels?: Array<{ alternatives?: Array<{ transcript?: string }> }> };
