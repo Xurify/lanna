@@ -644,12 +644,18 @@ export async function reviewMissWithNote(
 	return { ...after, other };
 }
 
-type MissTarget = Pick<ReviewCard, "slug" | "lemma" | "gloss" | "sentence" | "answer" | "at">;
+export type MissTarget = Pick<ReviewCard, "slug" | "lemma" | "gloss" | "sentence" | "answer" | "at">;
+
+export function sentenceMiss(target: MissTarget, givenAnswer: string): MissReason | null {
+	const own: Span = [target.at, target.at + target.answer.length];
+	if (target.sentence.slice(own[0], own[1]) !== target.answer) return null;
+	return missOfTarget(target, blankFromSpans(target.sentence, [own], 0), givenAnswer)?.reason ?? null;
+}
 
 const slovakGrammarWord = (form: string) => (tag().startsWith("sk") ? grammarWord(form) : undefined);
 
 function missedGap(
-	card: ReviewCard,
+	card: MissTarget,
 	blank: Blank,
 	givenAnswer: string,
 	lexicon: ReturnType<typeof loadLexicon>,
@@ -685,8 +691,16 @@ function missOf(
 ): { reason: MissReason; entry?: LexiconEntry; otherEntry?: LexiconEntry } | null {
 	const reviewCard = reviewStore.readCards()[cardId];
 	if (!reviewCard) return null;
+	return missOfTarget(reviewCard, blankOf(reviewCard, spans), givenAnswer);
+}
+
+function missOfTarget(
+	target: MissTarget,
+	blank: Blank,
+	givenAnswer: string,
+): { reason: MissReason; entry?: LexiconEntry; otherEntry?: LexiconEntry } | null {
 	const lexicon = loadLexicon();
-	const missed = missedGap(reviewCard, blankOf(reviewCard, spans), givenAnswer, lexicon);
+	const missed = missedGap(target, blank, givenAnswer, lexicon);
 	if (!missed) return null;
 	const { card, given } = missed;
 	const entry = lexicon?.bySlug.get(card.slug);

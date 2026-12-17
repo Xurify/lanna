@@ -9,6 +9,7 @@ import {
 	type AlarmCandidateMeta,
 	type AnswerVerdict,
 	type LanguageInfo,
+	type MissReason,
 	type Span,
 	type UnitId,
 } from "../core/index.ts";
@@ -17,7 +18,7 @@ import { reviewStore } from "../store/review.ts";
 import { activeLanguage } from "./active-language.ts";
 import { activeHardWords } from "./hard-words.ts";
 import { blitzFor, recordLesson, recordReviewXp, type RepResult } from "./lesson.ts";
-import { answerReview, blankOf, reviewStatus, spansOf } from "./review.ts";
+import { answerReview, blankOf, reviewMiss, reviewStatus, sentenceMiss, spansOf } from "./review.ts";
 
 interface AlarmDrillItem {
 	id: string;
@@ -63,6 +64,7 @@ interface AlarmAnswerInput {
 	tz?: number;
 	languageId?: string;
 	hints?: number;
+	target?: { slug: string; lemma: string; gloss: string; sentence: string; at: number };
 	now?: Date;
 }
 
@@ -72,6 +74,14 @@ interface AlarmAnswerOutcome {
 	accepted: boolean;
 	recordedToReview: boolean;
 	rating?: number;
+	reason?: MissReason;
+}
+
+function withoutPendingNote(reason: MissReason | null): MissReason | undefined {
+	if (!reason) return undefined;
+	if (!reason.other?.notePending) return reason;
+	const { notePending: _unwritten, ...other } = reason.other;
+	return { ...reason, other };
 }
 
 interface AlarmCompleteInput {
@@ -307,23 +317,31 @@ export function answerAlarmDrillItem(input: AlarmAnswerInput): AlarmAnswerOutcom
 			);
 			recordReviewXp(outcome.verdict, input.tz, now, input.ms, input.activeMs);
 			const expected = blankOf(outcome.card, spans).answer;
+			const reason =
+				outcome.verdict === "wrong" ? withoutPendingNote(reviewMiss(input.cardId, input.given, spans)) : undefined;
 			return {
 				verdict: outcome.verdict,
 				expected,
 				accepted: outcome.verdict !== "wrong",
 				recordedToReview: true,
 				rating: outcome.rating,
+				...(reason ? { reason } : {}),
 			};
 		}
 
 		const expected = (input.expected ?? "").trim();
 		const language = activeLanguage();
 		const verdict = compareAnswer(expected, input.given, language.tag, input.alternatives ?? []);
+		const reason =
+			verdict === "wrong" && input.target
+				? withoutPendingNote(sentenceMiss({ ...input.target, answer: expected }, input.given))
+				: undefined;
 		return {
 			verdict,
 			expected,
 			accepted: verdict !== "wrong",
 			recordedToReview: false,
+			...(reason ? { reason } : {}),
 		};
 	});
 }

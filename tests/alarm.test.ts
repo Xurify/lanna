@@ -282,32 +282,68 @@ describe("wake-up alarm server drill and grading", () => {
 			assert.equal(helpedOutcome.verdict, "exact");
 			assert.equal(helpedOutcome.rating, 2, "a base-form hint caps the review rating at Hard");
 
+			const missedReview = answerAlarmDrillItem({
+				source: "review",
+				cardId: reviewItem.cardId,
+				given: "zzzzzz",
+				spans: reviewItem.spans,
+				tz: 0,
+			});
+			assert.equal(missedReview.verdict, "wrong");
+			assert.equal(missedReview.reason?.answer, reviewItem.answer, "a missed review item explains what was needed");
+
 			const blitzItem = payload.items.find((item) => item.source === "blitz");
-			if (blitzItem) {
-				const completion = completeAlarmDrill({
-					languageId: payload.languageId,
-					blitzReps: [
-						{
-							itemId: blitzItem.id,
-							slug: blitzItem.slug,
-							unit: blitzItem.unit,
-							verdict: "exact",
-							given: blitzItem.answer,
-							answer: blitzItem.answer,
-							sentence: blitzItem.sentence,
-							translation: blitzItem.translation,
-							lemma: blitzItem.lemma,
-							gloss: blitzItem.gloss,
-							latencyMs: 2100,
-						},
-					],
-					ms: 5000,
-					activeMs: 4000,
+			assert.ok(blitzItem, "expected a blitz item in the drill");
+			const blitzTarget = {
+				slug: blitzItem.slug,
+				lemma: blitzItem.lemma,
+				gloss: blitzItem.gloss,
+				sentence: blitzItem.sentence,
+				at: blitzItem.pieces[0]!.length,
+			};
+			const missedBlitz = answerAlarmDrillItem({
+				source: "blitz",
+				expected: blitzItem.answer,
+				given: "zzzzzz",
+				target: blitzTarget,
+				tz: 0,
+			});
+			assert.equal(missedBlitz.reason?.answer, blitzItem.answer, "a missed blitz item explains what was needed");
+			assert.equal(missedBlitz.reason?.given, "zzzzzz");
+			assert.equal(
+				answerAlarmDrillItem({
+					source: "blitz",
+					expected: blitzItem.answer,
+					given: "zzzzzz",
+					target: { ...blitzTarget, at: blitzTarget.at + 1 },
 					tz: 0,
-					clientId: "alarm-test-1",
-				});
-				assert.equal(completion.recordedBlitzReps, 1);
-			}
+				}).reason,
+				undefined,
+				"a target that does not point at the answer gives no explanation",
+			);
+			const completion = completeAlarmDrill({
+				languageId: payload.languageId,
+				blitzReps: [
+					{
+						itemId: blitzItem.id,
+						slug: blitzItem.slug,
+						unit: blitzItem.unit,
+						verdict: "exact",
+						given: blitzItem.answer,
+						answer: blitzItem.answer,
+						sentence: blitzItem.sentence,
+						translation: blitzItem.translation,
+						lemma: blitzItem.lemma,
+						gloss: blitzItem.gloss,
+						latencyMs: 2100,
+					},
+				],
+				ms: 5000,
+				activeMs: 4000,
+				tz: 0,
+				clientId: "alarm-test-1",
+			});
+			assert.equal(completion.recordedBlitzReps, 1);
 		} finally {
 			if (previousDir === undefined) delete process.env.LANNA_DATA_DIR;
 			else process.env.LANNA_DATA_DIR = previousDir;
