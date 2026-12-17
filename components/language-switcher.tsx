@@ -6,7 +6,6 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-	AudioLinesIcon,
 	BookAIcon,
 	BookOpenIcon,
 	ChartNoAxesColumnIcon,
@@ -29,9 +28,6 @@ import {
 	ZapIcon,
 } from "lucide-react";
 import { CapLabel, withCapLabels } from "@/components/ui/cap-label";
-import { Hint } from "@/components/ui/hint";
-import { blurAfterPointerClick } from "@/components/focus-hygiene";
-import { setVoiceMode, useVoiceModeSetting } from "@/components/chat/voice-setting";
 import { isNavGroupOpen, NAV, navItemFor, saveNavGroups, type NavGroupOpenState, type NavId } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
@@ -324,8 +320,7 @@ export function LanguageSwitcher({
 		languages.choose(id);
 	};
 
-	const { defaultNavGroups, closeDrawer } = useSidebar();
-	const voiceOn = useVoiceModeSetting();
+	const { defaultNavGroups } = useSidebar();
 	const [groupOpen, setGroupOpen] = useState<NavGroupOpenState>(defaultNavGroups);
 	const activeNav = navItemFor(pathname);
 	const [pressed, setPressed] = useState<{ id: NavId; from: string } | null>(null);
@@ -511,39 +506,7 @@ export function LanguageSwitcher({
 										)}
 									</NavItem>
 								);
-								if (item.id !== "ask") return navItem;
-								return (
-									<div key={item.id} className="flex items-center gap-1">
-										<div className="min-w-0 flex-1">{navItem}</div>
-										<Hint label={voiceOn ? "Turn off Lanna Voice" : "Lanna Voice"} side="right">
-											<button
-												type="button"
-												data-testid="sidebar-voice-toggle"
-												aria-pressed={voiceOn}
-												aria-label={voiceOn ? "Turn off Lanna Voice" : "Lanna Voice"}
-												onClick={(event) => {
-													blurAfterPointerClick(event);
-													const next = !voiceOn;
-													setVoiceMode(next);
-													if (next && phone) closeDrawer();
-												}}
-												className={cn(
-													"grid size-8 shrink-0 place-items-center rounded-lg transition-colors hover:bg-accent hover:text-foreground",
-													voiceOn ? "text-teal-2" : "text-muted-foreground",
-												)}
-											>
-												<span
-													className={cn(
-														"grid size-8 place-items-center rounded-lg transition-colors",
-														voiceOn && "bg-teal/10",
-													)}
-												>
-													<AudioLinesIcon className="size-4" aria-hidden="true" />
-												</span>
-											</button>
-										</Hint>
-									</div>
-								);
+								return navItem;
 							})}
 						</div>
 					);

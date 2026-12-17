@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createChatAgent, type AgentBuildOptions, type TeachingAgent } from "../../agent/teacher-agent.ts";
-import { capThinkingLevel, piEngineForSpec, type PiEngine } from "../../agent/models.ts";
+import { piEngineForSpec, type PiEngine } from "../../agent/models.ts";
 import type { SourceToolContext } from "../../agent/tools/sources.ts";
 import { engineForExplainDecision, type ExplainTurnDecision } from "../../agent/explain-turn.ts";
 import { explanationContextFor } from "../../agent/explanation-bank.ts";
@@ -11,7 +11,6 @@ import { asAgentMessages, type LannaMessage } from "../../core/chat-messages.ts"
 import type { ChatRecord } from "../../core/contracts/chat.ts";
 import { checkNote, checkText, ownReplyNoteFor } from "../../core/language-check.ts";
 import { resolveRoleSpec, type EffectiveSettings } from "../../core/settings-resolution.ts";
-import { voiceTurnPrompt, type VoiceTurnContext } from "../../core/voice-reply.ts";
 import { appContentNow } from "../app-content.ts";
 import { recordChatAnswer } from "../chat-evidence.ts";
 import { drawForReply, latestReplyText } from "../drawing.ts";
@@ -32,7 +31,6 @@ interface TurnAgentPlan {
 	settings: EffectiveSettings;
 	explainDecision?: ExplainTurnDecision;
 	explainQuestionText?: string;
-	voiceContext?: VoiceTurnContext;
 }
 
 const reviewSeam = {
@@ -114,14 +112,8 @@ function sourcesFor(chatId: string, usage: TurnUsageLedger): SourceToolContext {
 	};
 }
 
-const VOICE_THINKING = "low";
-
 function agentOptionsOf(plan: TurnAgentPlan): AgentBuildOptions {
-	const engine = plan.voiceContext
-		? capThinkingLevel(plan.engine, VOICE_THINKING)
-		: plan.explainDecision
-			? engineForExplainDecision(plan.engine, plan.explainDecision)
-			: plan.engine;
+	const engine = plan.explainDecision ? engineForExplainDecision(plan.engine, plan.explainDecision) : plan.engine;
 	return {
 		engine,
 		messages: asAgentMessages(plan.messages),
@@ -133,7 +125,6 @@ function agentOptionsOf(plan: TurnAgentPlan): AgentBuildOptions {
 }
 
 function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingAgent {
-	const conversation = Boolean(plan.voiceContext);
 	const agent: TeachingAgent = createChatAgent(
 		{
 			review: reviewSeam,
@@ -155,12 +146,9 @@ function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingA
 		},
 		{
 			...options,
-			conversation,
 			noteLearnerText: (text) => chatCheckerNote(text, plan),
 			checkReply: plan.explainDecision?.kind === "verbatim" ? undefined : replyCheckerNote,
-			appContent: plan.voiceContext
-				? voiceTurnPrompt(plan.voiceContext)
-				: [chatAppContent(plan.chatId), tutorUnitFragment(plan.chatId)].filter(Boolean).join("\n\n---\n\n"),
+			appContent: [chatAppContent(plan.chatId), tutorUnitFragment(plan.chatId)].filter(Boolean).join("\n\n---\n\n"),
 		},
 	);
 	return agent;

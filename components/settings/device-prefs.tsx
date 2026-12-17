@@ -1,34 +1,23 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { LoaderCircleIcon, Volume2Icon } from "lucide-react";
-import { SPEEDS, setSpeed, speak, unlockSpeechAudio, useActiveLanguage, useSpeed } from "@/components/speech";
+import { SPEEDS, setSpeed, useActiveLanguage, useSpeed } from "@/components/speech";
 import { setSoundOn, setVolume, sfx, soundOn } from "@/components/lesson/sound";
 import { useSound } from "@/components/sound-control";
 import { useModelCatalog } from "@/components/model-catalog-hook";
 import {
-	setVoiceEdgeSpeaker,
-	setVoiceElevenLabsSpeaker,
 	setVoiceMicLanguage,
-	setVoiceShareScreen,
-	setVoiceSlowTarget,
 	setVoiceSttEngine,
 	setVoiceTtsEngine,
-	useVoiceEdgeSpeaker,
-	useVoiceElevenLabsSpeaker,
 	useVoiceMicLanguage,
-	useVoiceShareScreen,
-	useVoiceSlowTarget,
 	useVoiceSttEngine,
 	useVoiceTtsEngine,
 } from "@/components/chat/voice-setting";
-import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { Slider } from "@/components/ui/slider";
 import { CapLabel } from "@/components/ui/cap-label";
 import { cn } from "@/lib/utils";
 import { useSettingsSaved } from "@/components/settings-signal";
 import {
-	TUTOR_VOICE,
 	type AuthKeyStatus,
 	type VoiceMicLanguage,
 	type VoiceSttEngineChoice,
@@ -153,8 +142,10 @@ export function LessonSoundsRow() {
 
 export function SpeechEngineSettingsRows() {
 	const { catalog } = useModelCatalog();
+	const activeLanguage = useActiveLanguage();
 	const sttEngine = useVoiceSttEngine();
 	const ttsEngine = useVoiceTtsEngine();
+	const micLanguage = useVoiceMicLanguage();
 
 	const availableStt = catalog?.sttEngines ?? (catalog?.dictationReady ? ["deepgram"] : []);
 	const sttStatus =
@@ -175,118 +166,6 @@ export function SpeechEngineSettingsRows() {
 		{ value: "edge", label: "Edge (free)" },
 	];
 
-	return (
-		<>
-			<SettingsRow
-				label="Speech recognition"
-				hint={`Which service listens when you dictate, use Speak, or use Lanna Voice. Deepgram Nova-3 streams words live; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
-				testid="row-voice-stt-engine"
-			>
-				<ProviderChoiceGroup
-					options={sttOptions}
-					value={sttEngine}
-					onChange={setVoiceSttEngine}
-					ariaLabel="Speech recognition provider"
-					testid="voice-stt-engine"
-				/>
-			</SettingsRow>
-			<SettingsRow
-				label="Spoken voice"
-				hint={
-					catalog?.elevenLabsReady
-						? "Auto uses ElevenLabs when keyed, or Edge Neural voices for free across lessons, reading, and Lanna Voice. Pick Edge to save ElevenLabs characters."
-						: "Uses free Edge Neural voices across the app until you add an ElevenLabs key in API keys."
-				}
-				testid="row-voice-tts-engine"
-			>
-				<ProviderChoiceGroup
-					options={ttsOptions}
-					value={ttsEngine}
-					onChange={setVoiceTtsEngine}
-					ariaLabel="Spoken voice provider"
-					testid="voice-tts-engine"
-				/>
-			</SettingsRow>
-		</>
-	);
-}
-
-interface TtsVoiceChoice {
-	id: string;
-	name: string;
-	detail?: string;
-}
-
-interface TtsVoiceListResponse {
-	elevenLabsReady: boolean;
-	edge: TtsVoiceChoice[];
-	elevenlabs: TtsVoiceChoice[];
-}
-
-function useTtsVoiceList(): TtsVoiceListResponse | null {
-	const [voices, setVoices] = useState<TtsVoiceListResponse | null>(null);
-	const load = () =>
-		fetch("/api/tts/voices", { cache: "no-store" })
-			.then((response) => (response.ok ? (response.json() as Promise<TtsVoiceListResponse>) : null))
-			.then((data) => {
-				if (data) setVoices(data);
-			})
-			.catch(() => {});
-	useEffect(() => {
-		void load();
-	}, []);
-	useSettingsSaved((section) => {
-		if (section === "keys") void load();
-	});
-	return voices;
-}
-
-export function LannaVoiceSettingsRows() {
-	const { catalog } = useModelCatalog();
-	const activeLanguage = useActiveLanguage();
-	const ttsEngine = useVoiceTtsEngine();
-	const edgeSpeaker = useVoiceEdgeSpeaker();
-	const elevenLabsSpeaker = useVoiceElevenLabsSpeaker();
-	const micLanguage = useVoiceMicLanguage();
-	const slowTarget = useVoiceSlowTarget();
-	const shareScreen = useVoiceShareScreen();
-	const voiceList = useTtsVoiceList();
-	const [previewing, setPreviewing] = useState(false);
-
-	const elevenLabsReady = voiceList?.elevenLabsReady ?? catalog?.elevenLabsReady ?? false;
-	const useElevenLabs = ttsEngine === "elevenlabs" || (ttsEngine === "auto" && elevenLabsReady);
-	const activeChoices = useElevenLabs ? (voiceList?.elevenlabs ?? []) : (voiceList?.edge ?? []);
-	const selectedSpeaker = useElevenLabs ? elevenLabsSpeaker : edgeSpeaker;
-	const setSpeaker = useElevenLabs ? setVoiceElevenLabsSpeaker : setVoiceEdgeSpeaker;
-	const defaultLabel = useElevenLabs ? "Default (Alice)" : "Default (Ava · US)";
-
-	const speakerOptions: { value: string; label: string }[] = [
-		{ value: "", label: defaultLabel },
-		...activeChoices.map((voice) => ({
-			value: voice.id,
-			label: voice.detail ? `${voice.name} · ${voice.detail}` : voice.name,
-		})),
-	];
-	if (selectedSpeaker && !speakerOptions.some((option) => option.value === selectedSpeaker)) {
-		speakerOptions.push({ value: selectedSpeaker, label: selectedSpeaker });
-	}
-
-	const previewSpeaker = async () => {
-		if (previewing) return;
-		setPreviewing(true);
-		setSoundOn(true);
-		unlockSpeechAudio();
-		try {
-			await speak(
-				"Hi, I'm Lanna. Ask me anything while you study.",
-				TUTOR_VOICE,
-				selectedSpeaker ? { voice: selectedSpeaker } : {},
-			);
-		} finally {
-			setPreviewing(false);
-		}
-	};
-
 	const langOptions: readonly { value: VoiceMicLanguage; label: string }[] = [
 		{ value: "auto", label: "Auto" },
 		{ value: "en", label: "English" },
@@ -296,38 +175,17 @@ export function LannaVoiceSettingsRows() {
 	return (
 		<>
 			<SettingsRow
-				label="Voice"
-				hint={
-					useElevenLabs
-						? "Choose which ElevenLabs voice speaks for Lanna Voice. Lists voices from your ElevenLabs account when keyed."
-						: "Choose which free Edge Neural English voice speaks for Lanna Voice."
-				}
-				testid="row-voice-speaker"
+				label="Speech recognition"
+				hint={`Which service listens when you dictate or use Speak. Deepgram Nova-3 streams words live; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
+				testid="row-voice-stt-engine"
 			>
-				<div className="flex w-full items-center gap-2 sm:w-auto">
-					<ChoiceMenu
-						value={selectedSpeaker}
-						options={speakerOptions}
-						onChange={setSpeaker}
-						ariaLabel="Lanna Voice speaker"
-						compact
-						className="min-w-0 flex-1 sm:w-56 sm:flex-none"
-					/>
-					<button
-						type="button"
-						data-testid="voice-speaker-preview"
-						disabled={previewing}
-						onClick={() => void previewSpeaker()}
-						className="q-hit lanna-press inline-flex h-8.5 shrink-0 items-center gap-1.5 rounded-xl border border-border/80 bg-background px-3 font-ui text-xs font-medium text-foreground transition-colors hover:border-border disabled:opacity-60"
-					>
-						{previewing ? (
-							<LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
-						) : (
-							<Volume2Icon className="size-3.5" aria-hidden="true" />
-						)}
-						<CapLabel>Preview</CapLabel>
-					</button>
-				</div>
+				<ProviderChoiceGroup
+					options={sttOptions}
+					value={sttEngine}
+					onChange={setVoiceSttEngine}
+					ariaLabel="Speech recognition provider"
+					testid="voice-stt-engine"
+				/>
 			</SettingsRow>
 			<SettingsRow
 				label="Microphone language"
@@ -343,27 +201,20 @@ export function LannaVoiceSettingsRows() {
 				/>
 			</SettingsRow>
 			<SettingsRow
-				label={`Slow ${activeLanguage?.english ?? "target"} phrases`}
-				hint="Play target-language phrases marked in Lanna Voice replies more slowly while keeping English explanations at normal speed."
-				testid="row-voice-slow-target"
+				label="Spoken voice"
+				hint={
+					catalog?.elevenLabsReady
+						? "Auto uses ElevenLabs when keyed, or Edge Neural voices for free across lessons and reading. Pick Edge to save ElevenLabs characters."
+						: "Uses free Edge Neural voices across the app until you add an ElevenLabs key in API keys."
+				}
+				testid="row-voice-tts-engine"
 			>
-				<Toggle
-					checked={slowTarget}
-					label="Slow target phrases"
-					testid="toggle-voice-slow-target"
-					onChange={setVoiceSlowTarget}
-				/>
-			</SettingsRow>
-			<SettingsRow
-				label="Share current page"
-				hint="When you speak from the Lanna Voice bar on Grammar, Words, or Mistakes, share the page and heading you are looking at."
-				testid="row-voice-share-screen"
-			>
-				<Toggle
-					checked={shareScreen}
-					label="Share current page"
-					testid="toggle-voice-share-screen"
-					onChange={setVoiceShareScreen}
+				<ProviderChoiceGroup
+					options={ttsOptions}
+					value={ttsEngine}
+					onChange={setVoiceTtsEngine}
+					ariaLabel="Spoken voice provider"
+					testid="voice-tts-engine"
 				/>
 			</SettingsRow>
 		</>

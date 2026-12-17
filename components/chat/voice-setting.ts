@@ -1,9 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { setSoundOn } from "@/components/lesson/sound";
-import { unlockSpeechAudio } from "@/components/speech";
-import { resumeVoiceReply, stopVoiceReply } from "@/components/chat/voice-queue";
 import {
 	VOICE_STT_ENGINE_STORAGE_KEY,
 	VOICE_TTS_ENGINE_STORAGE_KEY,
@@ -12,14 +9,9 @@ import {
 	type VoiceTtsEngineChoice,
 } from "@/src/core";
 
-const MODE_KEY = "lanna-voice-mode";
 const STT_KEY = VOICE_STT_ENGINE_STORAGE_KEY;
 const TTS_KEY = VOICE_TTS_ENGINE_STORAGE_KEY;
 const LANG_KEY = "lanna-voice-mic-lang";
-const SLOW_KEY = "lanna-voice-slow-target";
-const SCREEN_KEY = "lanna-voice-share-screen";
-const EDGE_SPEAKER_KEY = "lanna-voice-edge-speaker";
-const ELEVENLABS_SPEAKER_KEY = "lanna-voice-elevenlabs-speaker";
 
 const STT_CHOICES = new Set<VoiceSttEngineChoice>(["auto", "elevenlabs", "deepgram", "groq"]);
 const TTS_CHOICES = new Set<VoiceTtsEngineChoice>(["auto", "elevenlabs", "edge"]);
@@ -62,21 +54,6 @@ function writeStorage(key: string, value: string): void {
 	} catch {}
 }
 
-const modeStore = createPrefStore<boolean>(
-	() => readStorage(MODE_KEY) === "1",
-	(on) => {
-		writeStorage(MODE_KEY, on ? "1" : "0");
-		if (on) {
-			setSoundOn(true);
-			unlockSpeechAudio();
-		} else {
-			stopVoiceReply();
-			resumeVoiceReply();
-		}
-	},
-	false,
-);
-
 const sttStore = createPrefStore<VoiceSttEngineChoice>(
 	() => {
 		const raw = readStorage(STT_KEY);
@@ -104,34 +81,6 @@ const micLangStore = createPrefStore<VoiceMicLanguage>(
 	"auto",
 );
 
-const slowTargetStore = createPrefStore<boolean>(
-	() => readStorage(SLOW_KEY) === "1",
-	(value) => writeStorage(SLOW_KEY, value ? "1" : "0"),
-	false,
-);
-
-const shareScreenStore = createPrefStore<boolean>(
-	() => readStorage(SCREEN_KEY) !== "0",
-	(value) => writeStorage(SCREEN_KEY, value ? "1" : "0"),
-	true,
-);
-
-const edgeSpeakerStore = createPrefStore<string>(
-	() => (readStorage(EDGE_SPEAKER_KEY) ?? "").trim(),
-	(value) => writeStorage(EDGE_SPEAKER_KEY, value.trim()),
-	"",
-);
-
-const elevenLabsSpeakerStore = createPrefStore<string>(
-	() => (readStorage(ELEVENLABS_SPEAKER_KEY) ?? "").trim(),
-	(value) => writeStorage(ELEVENLABS_SPEAKER_KEY, value.trim()),
-	"",
-);
-
-export const getVoiceMode = modeStore.get;
-export const setVoiceMode = modeStore.set;
-export const useVoiceModeSetting = modeStore.use;
-
 export const getVoiceSttEngine = sttStore.get;
 export const setVoiceSttEngine = sttStore.set;
 export const useVoiceSttEngine = sttStore.use;
@@ -143,19 +92,3 @@ export const useVoiceTtsEngine = ttsStore.use;
 export const getVoiceMicLanguage = micLangStore.get;
 export const setVoiceMicLanguage = micLangStore.set;
 export const useVoiceMicLanguage = micLangStore.use;
-
-export const getVoiceSlowTarget = slowTargetStore.get;
-export const setVoiceSlowTarget = slowTargetStore.set;
-export const useVoiceSlowTarget = slowTargetStore.use;
-
-export const getVoiceShareScreen = shareScreenStore.get;
-export const setVoiceShareScreen = shareScreenStore.set;
-export const useVoiceShareScreen = shareScreenStore.use;
-
-export const getVoiceEdgeSpeaker = edgeSpeakerStore.get;
-export const setVoiceEdgeSpeaker = edgeSpeakerStore.set;
-export const useVoiceEdgeSpeaker = edgeSpeakerStore.use;
-
-export const getVoiceElevenLabsSpeaker = elevenLabsSpeakerStore.get;
-export const setVoiceElevenLabsSpeaker = elevenLabsSpeakerStore.set;
-export const useVoiceElevenLabsSpeaker = elevenLabsSpeakerStore.use;

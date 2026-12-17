@@ -52,8 +52,6 @@ import { useEscapeAbort } from "@/components/chat/use-escape-abort";
 import { usePracticeNext } from "@/components/chat/use-practice-next";
 import { sendActionsFor } from "@/components/chat/send-actions";
 import { useThinkingToggle } from "@/components/chat/use-thinking-toggle";
-import { useVoiceMode, useVoiceModeSetting } from "@/components/chat/use-voice-mode";
-import { VoiceModeButton } from "@/components/chat/voice-mode-button";
 
 const INITIAL_DOCK_RESERVE_PX = 208;
 
@@ -176,7 +174,6 @@ export function Chat({
 		dismissProblem,
 	});
 	const practiceNext = usePracticeNext({ kind, activeProblem, compacting, busy, nativeMessages, send });
-	const voiceOn = useVoiceModeSetting();
 	const sendActions = sendActionsFor({
 		kind,
 		busy,
@@ -188,21 +185,8 @@ export function Chat({
 		send,
 		steer,
 		holdAnswer: held.holdAnswer,
-		voiceOn,
 	});
 	useThinkingToggle();
-	const voice = useVoiceMode({
-		chatId,
-		title: sessionTitle.titleText,
-		kind,
-		messages,
-		nativeMessages,
-		busy,
-		error: error?.message ?? null,
-		dictation,
-		canAnswer: !activeProblem && !compacting,
-		sendAnswer: sendActions.onSend,
-	});
 
 	const showWorking = useShowWorking();
 	const drill = useDrill(messages, sessionTitle.titleText);
@@ -223,7 +207,6 @@ export function Chat({
 			applyText={draft.applyText}
 			inputRef={composerInputRef}
 			dictation={dictation}
-			voice={voice}
 			canSend={canSend}
 			nextReady={practiceNext.nextReady}
 			onSend={sendActions.onSend}
@@ -299,7 +282,6 @@ export function Chat({
 										drill={drill}
 										onPageTitle={setPageTitle}
 										onPickReply={sendActions.sendQuickReply}
-										conversation={voiceOn}
 										about={about}
 									/>
 									<div aria-hidden data-testid="dock-spacer" style={{ height: dockReserve }} />
@@ -316,7 +298,6 @@ export function Chat({
 									onReserve={setDockReserve}
 									dictationSlot={
 										<div className="flex min-w-0 flex-1 items-center gap-2">
-											<VoiceModeButton voice={voice} answerByVoice={!dictation.needsSetup} />
 											<DictationBar dictation={dictation} compactOnMobile />
 										</div>
 									}
