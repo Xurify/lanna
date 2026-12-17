@@ -57,7 +57,7 @@ export function SpeakHome({
 					<summary className="cursor-pointer py-4 text-base font-semibold hover:text-teal-2">
 						More ways to practice
 					</summary>
-					<ul className="divide-y divide-line">
+					<ul className="grid grid-cols-1 gap-6 pt-2 pb-4 @xl:grid-cols-2">
 						{rest.map((way) => {
 							const note = blockedNote(way, live);
 							return (
@@ -65,13 +65,16 @@ export function SpeakHome({
 									<Link
 										href={way.href}
 										data-testid={`speak-way-${way.id}`}
-										className={cn("block rounded-lg py-4 hover:bg-well", FOCUS)}
+										className={cn("group -m-2 block rounded-xl p-2 transition-colors hover:bg-well/50", FOCUS)}
 									>
-										<span className="block font-ui text-base font-semibold text-foreground">
+										<span className="mx-auto block max-w-xs text-ink-2 transition-colors group-hover:text-foreground">
+											<way.Sketch />
+										</span>
+										<span className="mt-2 block font-ui text-[16px] font-[600] tracking-[-0.01em] text-foreground">
 											{chapterScene && way.id === "tutor" ? "All tutor scenes" : way.title}
 										</span>
-										<span className="mt-1 block font-prose text-sm text-ink-2">{way.line}</span>
-										{note && <span className="mt-1 block text-sm text-ink-3">{note}</span>}
+										<span className="mt-1 block font-prose text-[13px] leading-snug text-ink-3">{way.line}</span>
+										{note && <span className="mt-2 block font-ui text-xs font-[550] text-ink-3">{note}</span>}
 									</Link>
 								</li>
 							);
