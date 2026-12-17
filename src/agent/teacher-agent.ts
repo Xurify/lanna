@@ -13,21 +13,8 @@ import { activeProfile } from "../../config.ts";
 import { OWN_REPLY_NOTE } from "../core/slovak-check.ts";
 import { newMessageId, type LannaMarkerMessage } from "../core/chat-messages.ts";
 
-export interface ComposeOptions {
-	conversation?: boolean;
-}
-
-const TUTOR_ONLY_SEGMENT = /^chat\//;
-
-export function composeInstructions(
-	kind: "chat" = "chat",
-	switches?: Record<string, boolean>,
-	options: ComposeOptions = {},
-): string {
-	const segments = effectivePromptSegments(kind, switches ?? {}).filter(
-		(s) => !options.conversation || !TUTOR_ONLY_SEGMENT.test(s.path),
-	);
-	return segments
+export function composeInstructions(kind: "chat" = "chat", switches?: Record<string, boolean>): string {
+	return effectivePromptSegments(kind, switches ?? {})
 		.map((s) => (s.enabled ? s.overrideText! : s.sourceText))
 		.map((t) => t.trim())
 		.filter(Boolean)
@@ -36,11 +23,11 @@ export function composeInstructions(
 
 const composedInstructionsCache = new Map<string, string>();
 
-function getComposedInstructions(kind: "chat", options: ComposeOptions): string {
-	const key = `${kind}:${activeProfile()}:${options.conversation ? "conversation" : "tutor"}`;
+function getComposedInstructions(kind: "chat"): string {
+	const key = `${kind}:${activeProfile()}`;
 	let cached = composedInstructionsCache.get(key);
 	if (!cached) {
-		cached = composeInstructions(kind, undefined, options);
+		cached = composeInstructions(kind);
 		composedInstructionsCache.set(key, cached);
 	}
 	return cached;
@@ -59,7 +46,6 @@ export interface AgentBuildOptions {
 	noteLearnerText?: (text: string) => string | null;
 	checkReply?: (reply: string, learnerText: string) => string | null;
 	appContent?: string;
-	conversation?: boolean;
 }
 
 function makeTurnStopper(sentBack: ReadonlySet<string>) {
@@ -86,10 +72,9 @@ function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[])
 	const sentBack = new Set<string>();
 	const stopper = makeTurnStopper(sentBack);
 	const profile = learnerProfileSegment();
-	const composeOptions = { conversation: opts.conversation };
 	const composed = opts.promptSwitches
-		? composeInstructions("chat", opts.promptSwitches, composeOptions)
-		: getComposedInstructions("chat", composeOptions);
+		? composeInstructions("chat", opts.promptSwitches)
+		: getComposedInstructions("chat");
 	const systemPrompt = [composed, opts.appContent, profile].filter(Boolean).join("\n\n---\n\n");
 	const providerEvents = opts.chatId ? providerEventObserver(opts.chatId, "chat") : undefined;
 	const agent = new Agent({
@@ -215,13 +200,8 @@ export function withLearnerNotes(messages: Message[], note: (text: string) => st
 	});
 }
 
-const TUTOR_ONLY_TOOLS = ["pose", "grade", "draw"];
-
 export function createChatAgent(ctx: ChatToolContext, opts: AgentBuildOptions = {}) {
-	const all = opts.tools ?? filterToggleableTools(chatTools(ctx), opts.toolToggles);
-	const tools = opts.conversation
-		? Object.fromEntries(Object.entries(all).filter(([name]) => !TUTOR_ONLY_TOOLS.includes(name)))
-		: all;
+	const tools = opts.tools ?? filterToggleableTools(chatTools(ctx), opts.toolToggles);
 	return baseAgentOptions(opts, Object.values(tools));
 }
 

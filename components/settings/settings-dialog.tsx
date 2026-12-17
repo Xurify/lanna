@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { useAppearance } from "./appearance.tsx";
 import { SettingsGroup, SettingsSection } from "./controls.tsx";
 import {
-	LannaVoiceSettingsRows,
 	LessonSoundsRow,
 	PlaybackSpeedRow,
 	SpeechEngineSettingsRows,
@@ -81,8 +80,7 @@ export type SectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 
 const SECTION_KEYWORDS: Record<SectionId, string> = {
 	learner: "languages goals level explain parallels purpose minutes days",
-	sound:
-		"volume speed voice voices playback lesson sounds audio elevenlabs deepgram groq nova scribe dictation speech lanna voice",
+	sound: "volume speed voice voices playback lesson sounds audio elevenlabs deepgram groq nova scribe dictation speech",
 	notifications: "reminders alerts notify alarm wake bedside",
 	appearance: "theme day night dark light font colors text",
 	keyboard: "shortcuts keys rebind hotkeys",
@@ -440,7 +438,7 @@ function SettingsDialogBody({
 								{active === "sound" && (
 									<SettingsSection
 										title="Sound"
-										hint="Volume, speech speed, providers, Lanna Voice and lesson sounds. Saved on this device."
+										hint="Volume, speech speed, providers and lesson sounds. Saved on this device."
 										testid="section-sound"
 									>
 										<SettingsGroup label="Audio & speech" testid="group-voice">
@@ -448,9 +446,6 @@ function SettingsDialogBody({
 											<PlaybackSpeedRow />
 											<SpeechEngineSettingsRows />
 											<SystemVoicesRow />
-										</SettingsGroup>
-										<SettingsGroup label="Lanna Voice" testid="group-lanna-voice">
-											<LannaVoiceSettingsRows />
 										</SettingsGroup>
 										<SettingsGroup label="Lessons" testid="group-sound">
 											<LessonSoundsRow />

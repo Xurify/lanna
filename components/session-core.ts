@@ -1,4 +1,4 @@
-import { newProblemDismissedMarker, type ChatInput, type LannaMessage, type VoiceTurnContext } from "../src/core";
+import { newProblemDismissedMarker, type ChatInput, type LannaMessage } from "../src/core";
 import { fetchAttach, readBodyText } from "./session/attach";
 import { bodyTextOr, chatPath, errorMessageOf, jsonPost } from "./session/http";
 import { continuationOwed } from "./session/continuation";
@@ -94,8 +94,8 @@ export class SessionModel {
 		this.onReattachSettled = listener;
 	}
 
-	postInputEvent(input: ChatInput, signal?: AbortSignal, voiceContext?: VoiceTurnContext): Promise<Response> {
-		return postTurnInput(this.fetch, this.chatId, input, this.timing, signal, voiceContext);
+	postInputEvent(input: ChatInput, signal?: AbortSignal): Promise<Response> {
+		return postTurnInput(this.fetch, this.chatId, input, this.timing, signal);
 	}
 
 	applyWireEvent(event: Record<string, unknown>): boolean {
@@ -148,14 +148,14 @@ export class SessionModel {
 		}
 	}
 
-	async send(input: ChatInput, voiceContext?: VoiceTurnContext): Promise<void> {
+	async send(input: ChatInput): Promise<void> {
 		if (!admitsTurn(this.data.status)) return;
 		this.consumeAbort?.abort();
 		const controller = new AbortController();
 		this.consumeAbort = controller;
 		this.commit(beginSubmit(this.data, input));
 		try {
-			const response = await this.postInputEvent(input, undefined, voiceContext);
+			const response = await this.postInputEvent(input);
 			if (response.status === 409) throw new Error(TURN_ALREADY_RUNNING);
 			if (!response.ok) throw new Error(await bodyTextOr(response, `The send failed (${response.status}).`));
 			await response.text().catch(() => {});

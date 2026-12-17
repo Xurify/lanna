@@ -107,13 +107,6 @@ export function upgradeThinkingLevel(engine: PiEngine, minimumLevel: ThinkingLev
 	return withThinkingLevel(engine, minimumLevel);
 }
 
-export function capThinkingLevel(engine: PiEngine, maximumLevel: ThinkingLevel): PiEngine {
-	const currentRank = THINKING_RANK.indexOf(engine.level ?? "off");
-	const maximumRank = THINKING_RANK.indexOf(maximumLevel);
-	if (currentRank <= maximumRank) return engine;
-	return withThinkingLevel(engine, maximumLevel);
-}
-
 const ZERO_USAGE: AssistantMessage["usage"] = {
 	input: 0,
 	output: 0,

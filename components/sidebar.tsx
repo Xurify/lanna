@@ -46,7 +46,6 @@ import { notifySettingsSaved } from "@/components/settings-signal";
 import { useNotificationLog } from "@/components/notifications/notification-store";
 import { stopPageSpeech } from "@/components/speech-control";
 import { PhraseLoopProvider } from "@/components/words/phrase-loop-context";
-import { VoiceSessionProvider } from "@/components/chat/voice-session";
 import { SelectionWordBankTrigger } from "@/components/words/selection-word-bank-trigger";
 export { timeAgo };
 
@@ -1198,12 +1197,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 				<SessionsSidebar />
 				<div className="flex min-w-0 flex-1 flex-col">
 					<PhraseLoopProvider>
-						<VoiceSessionProvider>
-							<main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] has-[[data-own-scroll]]:[scrollbar-gutter:auto] [&_[data-own-scroll]]:h-full">
-								<div className="lanna-drag sticky top-0 -mb-13 h-13" aria-hidden="true" />
-								{children}
-							</main>
-						</VoiceSessionProvider>
+						<main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] has-[[data-own-scroll]]:[scrollbar-gutter:auto] [&_[data-own-scroll]]:h-full">
+							<div className="lanna-drag sticky top-0 -mb-13 h-13" aria-hidden="true" />
+							{children}
+						</main>
 					</PhraseLoopProvider>
 				</div>
 				<SelectionWordBankTrigger />

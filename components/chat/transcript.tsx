@@ -23,7 +23,6 @@ interface TranscriptProps {
 	drill: DrillState;
 	onPageTitle: (element: HTMLHeadingElement | null) => void;
 	onPickReply: (reply: string) => void;
-	conversation?: boolean;
 	about?: AskedAboutData | null;
 }
 
@@ -39,7 +38,6 @@ export function Transcript({
 	showWorking,
 	drill,
 	onPageTitle,
-	conversation,
 	onPickReply,
 	about = null,
 }: TranscriptProps) {
@@ -87,7 +85,6 @@ export function Transcript({
 				messages={messages}
 				drill={drill}
 				onPickReply={onPickReply}
-				conversation={conversation}
 			/>
 		</div>
 	);
