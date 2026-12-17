@@ -120,6 +120,12 @@ describe("the chat agent's tools", () => {
 		assert.ok(agent.state.systemPrompt.includes("# Voice"));
 	});
 
+	it("a voice turn thinks at Low at most, so the reply starts at once", async () => {
+		const { capThinkingLevel } = await import("../src/agent/models.ts");
+		assert.equal(capThinkingLevel({ ...claudeEngine(), level: "high" }, "low").level, "low");
+		assert.equal(capThinkingLevel({ ...claudeEngine(), level: "minimal" }, "low").level, "minimal");
+	});
+
 	it("grade records what the learner answered through the seam", async () => {
 		const recorded: unknown[] = [];
 		const tools = chatTools({ answers: { record: (a) => recorded.push(a) } });

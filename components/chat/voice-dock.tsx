@@ -170,7 +170,7 @@ export function VoiceDock({
 							data-testid="voice-dock-caption"
 							className="flex items-center gap-2 truncate font-ui text-[15px] leading-snug font-semibold text-foreground"
 						>
-							<span className="size-1.5 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden="true" />
+							<span className="size-1.5 shrink-0 animate-pulse rounded-full bg-teal" aria-hidden="true" />
 							<span className="truncate">
 								{hasHeard
 									? heardPreview
@@ -467,7 +467,7 @@ function PrimaryControl({
 						blurAfterPointerClick(event);
 						onStop();
 					}}
-					className="q-hit lanna-press grid size-9 shrink-0 place-items-center rounded-full bg-destructive/10 text-destructive transition-colors hover:bg-destructive/20"
+					className="q-hit lanna-press grid size-9 shrink-0 place-items-center rounded-full bg-teal/10 text-teal-2 transition-colors hover:bg-teal/20"
 				>
 					{dictationPhase === "stopping" ? (
 						<LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
@@ -568,7 +568,7 @@ function StatusText({
 	}
 	if (state === "listening") {
 		return (
-			<span data-testid="voice-dock-status" className="truncate text-destructive">
+			<span data-testid="voice-dock-status" className="truncate text-teal-2">
 				Lanna Voice · Listening
 			</span>
 		);

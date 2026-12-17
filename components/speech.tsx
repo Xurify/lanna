@@ -266,6 +266,7 @@ interface SpeakOptions {
 	slow?: boolean;
 	prefer?: "elevenlabs";
 	skip?: readonly ("elevenlabs" | "edge" | "piper")[];
+	quick?: boolean;
 }
 
 // Chromium's pitch-preserving WSOLA time-stretch smears speech below 0.6×.
@@ -468,6 +469,7 @@ function ttsUrl(code: string, text: string, options: SpeakOptions = {}): string 
 	const skip = options.skip ?? (engine === "edge" ? (["elevenlabs"] as const) : undefined);
 	if (prefer) query.set("prefer", prefer);
 	if (skip && skip.length > 0) query.set("skip", skip.join(","));
+	if (options.quick) query.set("quick", "1");
 	return `/api/tts?${query.toString()}`;
 }
 

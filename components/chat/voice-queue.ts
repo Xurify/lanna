@@ -62,7 +62,7 @@ function languageOf(piece: VoicePiece): LanguageInfo | undefined {
 	return voiceLanguage(piece.lang);
 }
 
-function speechOptionsFor(piece: VoicePiece): { slow?: boolean; voice?: string } {
+function speechOptionsFor(piece: VoicePiece): { slow?: boolean; voice?: string; quick: true } {
 	const slow = piece.lang !== "tutor" && getVoiceSlowTarget();
 	let voice: string | undefined;
 	if (piece.lang === "tutor") {
@@ -78,6 +78,7 @@ function speechOptionsFor(piece: VoicePiece): { slow?: boolean; voice?: string }
 	return {
 		...(slow ? { slow: true } : {}),
 		...(voice ? { voice } : {}),
+		quick: true,
 	};
 }
 

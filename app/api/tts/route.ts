@@ -29,12 +29,22 @@ export const GET = apiRoute(async function GET(request: Request) {
 		.split(",")
 		.filter((tier): tier is TtsTier => TIERS.has(tier as TtsTier));
 	const prefer = url.searchParams.get("prefer") === "elevenlabs" ? ("elevenlabs" as const) : undefined;
+	const quick = url.searchParams.get("quick") === "1";
 	if (!text) return Response.json({ message: "text is required" }, { status: 400 });
 	if (text.length > TTS_MAX_CHARS) {
 		return Response.json({ message: `text is longer than ${TTS_MAX_CHARS} characters` }, { status: 413 });
 	}
 	try {
-		const clip = await synthesize({ text, lang, voice, gender, style, skip, ...(prefer ? { prefer } : {}) });
+		const clip = await synthesize({
+			text,
+			lang,
+			voice,
+			gender,
+			style,
+			skip,
+			...(prefer ? { prefer } : {}),
+			...(quick ? { quick } : {}),
+		});
 		if (!clip) {
 			return new Response(null, {
 				status: 204,

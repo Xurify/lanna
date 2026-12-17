@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createChatAgent, type AgentBuildOptions, type TeachingAgent } from "../../agent/teacher-agent.ts";
-import { piEngineForSpec, type PiEngine } from "../../agent/models.ts";
+import { capThinkingLevel, piEngineForSpec, type PiEngine } from "../../agent/models.ts";
 import type { SourceToolContext } from "../../agent/tools/sources.ts";
 import { engineForExplainDecision, type ExplainTurnDecision } from "../../agent/explain-turn.ts";
 import { explanationContextFor } from "../../agent/explanation-bank.ts";
@@ -114,8 +114,14 @@ function sourcesFor(chatId: string, usage: TurnUsageLedger): SourceToolContext {
 	};
 }
 
+const VOICE_THINKING = "low";
+
 function agentOptionsOf(plan: TurnAgentPlan): AgentBuildOptions {
-	const engine = plan.explainDecision ? engineForExplainDecision(plan.engine, plan.explainDecision) : plan.engine;
+	const engine = plan.voiceContext
+		? capThinkingLevel(plan.engine, VOICE_THINKING)
+		: plan.explainDecision
+			? engineForExplainDecision(plan.engine, plan.explainDecision)
+			: plan.engine;
 	return {
 		engine,
 		messages: asAgentMessages(plan.messages),

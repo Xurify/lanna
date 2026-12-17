@@ -349,6 +349,23 @@ describe("ElevenLabs reads Estonian with a model that knows it", () => {
 		assert.deepEqual(elevenLabsModelsFor("et"), ["eleven_v4", "eleven_v3"], "multilingual v2 cannot read Estonian");
 	});
 
+	it("reads a voice conversation reply with the flash model first, kept apart from lesson clips", async () => {
+		const { elevenLabsModelsFor, ttsCacheKey } = await import("../src/server/tts.ts");
+		assert.deepEqual(elevenLabsModelsFor("sk", Date.now(), true), [
+			"eleven_flash_v2_5",
+			"eleven_v4",
+			"eleven_v3",
+			"eleven_multilingual_v2",
+		]);
+		assert.deepEqual(
+			elevenLabsModelsFor("et", Date.now(), true),
+			["eleven_v4", "eleven_v3"],
+			"flash cannot read Estonian",
+		);
+		const line = { text: "Teší ma!", lang: "sk" };
+		assert.notEqual(ttsCacheKey({ ...line, quick: true }), ttsCacheKey(line));
+	});
+
 	it("speaks an Estonian story line with v4 and its language code, and remakes an old multilingual v2 clip", async () => {
 		const { LANGUAGE_CATALOG, registerLanguage } = await import("../src/core/language.ts");
 		registerLanguage({ ...LANGUAGE_CATALOG.find((l) => l.id === "estonian")!, specialLetters: ["õ", "ä", "ö", "ü"] });

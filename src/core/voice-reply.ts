@@ -37,7 +37,7 @@ export function latestReply(messages: readonly ReplyMessage[]): LatestReply {
 	return { asked, text };
 }
 
-export const ANSWER_PAUSE_MS = 2000;
+export const ANSWER_PAUSE_MS = 1500;
 export const ANSWER_WAIT_MS = 30_000;
 export const SPEAKING_RMS = 0.02;
 
