@@ -149,6 +149,16 @@
 	],
 	"excluded": [
 		{
+			"slug": "davat",
+			"sk": "To dáva zmysel.",
+			"why": "Idiom: \"makes sense\", nothing is given."
+		},
+		{
+			"slug": "predat",
+			"sk": "Predal som mu správu.",
+			"why": "Translated as \"carried the message\", not \"sold\"."
+		},
+		{
 			"slug": "pisat",
 			"sk": "Zvykol som si písať denník.",
 			"why": "Means \"I got used to\", not \"I used to\" (verifier)."

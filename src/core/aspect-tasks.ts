@@ -1,5 +1,6 @@
 import {
 	ASPECT_FAMILY_ID,
+	familyExplainFor,
 	MIXUP_FAMILIES,
 	mixupKey,
 	parallelForm,
@@ -10,13 +11,15 @@ import {
 	buildPairsLesson,
 	rng,
 	shuffle,
-	type LessonExplain,
+	type AspectSide,
+	type AspectSketch,
 	type LessonItem,
 	type LessonPlan,
 	type LessonTask,
+	type PairExtras,
 	type UnitId,
 } from "./lesson.ts";
-import { chapterPairs, pairMembers, type PairDef } from "./pairs.ts";
+import { chapterPairs, pairMembers, twinSentences, type PairDef, type PairSentence } from "./pairs.ts";
 import { entryLemma, exampleText, type LexiconEntry } from "./review.ts";
 
 const CELL_ROWS = ["imperfective", "perfective"];
@@ -130,15 +133,79 @@ export function gridCells(
 
 const cellLabel = (row: number, col: number) => `${CELL_ROWS[row]} · ${CELL_COLS[col]}`;
 
-function explainFor(family: MixupFamily): { cue?: string; explain?: LessonExplain } {
-	return { ...(family.cue ? { cue: family.cue } : {}), ...(family.explain ? { explain: family.explain } : {}) };
+type ExampleLine = NonNullable<AspectSide["example"]>;
+
+const lineOf = (s: PairSentence): ExampleLine => {
+	const example = s.entry.examples[s.index]!;
+	return { sk: exampleText(example), en: example.en, form: s.form };
+};
+
+const lineWords = (line: ExampleLine) =>
+	new Set(
+		line.sk
+			.toLowerCase()
+			.split(/[^\p{L}]+/u)
+			.filter((w) => w.length > 2 && w !== line.form.toLowerCase()),
+	);
+
+function exampleLines(imp: LexiconEntry, perf: LexiconEntry): [ExampleLine, ExampleLine] | null {
+	const sentences = twinSentences(imp, perf);
+	const finiteFirst = (member: "a" | "b", entry: LexiconEntry) => {
+		const side = sentences.filter((s) => s.member === member).map(lineOf);
+		const finite = side.filter((l) => l.form.toLowerCase() !== entryLemma(entry).toLowerCase());
+		return finite.length > 0 ? finite : side;
+	};
+	const imps = finiteFirst("a", imp);
+	const perfs = finiteFirst("b", perf);
+	let best: { score: number; pair: [ExampleLine, ExampleLine] } | null = null;
+	for (const i of imps) {
+		const shared = lineWords(i);
+		for (const p of perfs) {
+			const overlap = [...lineWords(p)].filter((w) => shared.has(w)).length;
+			const score = overlap * 100 - i.sk.length - p.sk.length;
+			if (!best || score > best.score) best = { score, pair: [i, p] };
+		}
+	}
+	return best?.pair ?? null;
 }
 
-const pairOf = (family: MixupFamily, imp: string, perf: string, ids: ReadonlyMap<string, string>) => ({
+function aspectSketch(imp: LexiconEntry, perf: LexiconEntry, accepted: ReadonlySet<string>): AspectSketch {
+	const cells = gridCells(imp, perf, accepted);
+	const form = (row: number, col: number) => cells?.find((c) => c.row === row && c.col === col)?.form ?? undefined;
+	const examples = exampleLines(imp, perf);
+	const side = (entry: LexiconEntry, past?: string, future?: string, example?: ExampleLine): AspectSide => ({
+		lemma: entryLemma(entry),
+		...(past ? { past } : {}),
+		...(future ? { future } : {}),
+		...(example ? { example } : {}),
+	});
+	return {
+		imperfective: side(imp, form(0, 0), form(0, 2), examples?.[0]),
+		perfective: side(perf, form(1, 0), form(1, 1), examples?.[1]),
+	};
+}
+
+function explainFor(entries: readonly LexiconEntry[], family: MixupFamily, imp: string, perf: string): PairExtras {
+	const explain = familyExplainFor(family, imp, perf);
+	const twins = aspectTwins(entries, [imp, perf]);
+	return {
+		...(family.cue ? { cue: family.cue } : {}),
+		...(explain ? { explain } : {}),
+		...(twins ? { aspect: aspectSketch(twins[0], twins[1], new Set(family.formsAccepted ?? [])) } : {}),
+	};
+}
+
+const pairOf = (
+	entries: readonly LexiconEntry[],
+	family: MixupFamily,
+	imp: string,
+	perf: string,
+	ids: ReadonlyMap<string, string>,
+) => ({
 	id: ids.get(mixupKey(imp, perf)) ?? mixupKey(imp, perf),
 	rule: family.rule,
 	bridge: family.bridge,
-	...explainFor(family),
+	...explainFor(entries, family, imp, perf),
 });
 
 function gridTasks(
@@ -186,7 +253,7 @@ function gridTasks(
 			hint: "Which cell of the grid does this form belong in?",
 			options: shuffle([answer, ...others.map((c) => cellLabel(c.row, c.col))], rand),
 			task,
-			pair: pairOf(family, imp.slug, perf.slug, ids),
+			pair: pairOf(entries, family, imp.slug, perf.slug, ids),
 		};
 	});
 }
@@ -463,7 +530,7 @@ function cueTasks(
 			hint: question,
 			options: shuffle([row.span, ...shuffle(windows, rand).slice(0, 3)], rand),
 			task: { kind: "cue", span: row.span, phrase: row.phrase ?? row.type, question },
-			pair: pairOf(family, pair[0], pair[1], ids),
+			pair: pairOf(entries, family, pair[0], pair[1], ids),
 		});
 	});
 	return out;
@@ -497,15 +564,14 @@ export function aspectTasks(
 	return [...pool.filter((t) => !recent?.has(t.id)), ...pool.filter((t) => recent?.has(t.id))];
 }
 
-export function aspectPairInfo(
-	entries: readonly LexiconEntry[],
-): (pair: PairDef) => { cue?: string; explain?: LessonExplain } | undefined {
+export function aspectPairInfo(entries: readonly LexiconEntry[]): (pair: PairDef) => PairExtras | undefined {
 	const family = aspectFamily();
 	return (pair) => {
 		const members = pairMembers(entries, pair);
 		if (!family || !members) return undefined;
 		const key = mixupKey(members[0].slug, members[1].slug);
-		return family.pairs.some(([x, y]) => mixupKey(x, y) === key) ? explainFor(family) : undefined;
+		const twins = family.pairs.find(([x, y]) => mixupKey(x, y) === key);
+		return twins ? explainFor(entries, family, twins[0], twins[1]) : undefined;
 	};
 }
 

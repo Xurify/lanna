@@ -1,10 +1,8 @@
 "use client";
 
-import { isAllowedReferenceUrl, type LessonExplain } from "@/src/core";
+import { isAllowedReferenceUrl, type AspectSide, type AspectSketch, type LessonExplain } from "@/src/core";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/components/speech";
-
-const LABEL = "font-ui text-[12.5px] font-semibold text-ink-3";
 
 function Highlight({ sk, form }: { sk: string; form: string }) {
 	const at = sk.indexOf(form);
@@ -32,121 +30,26 @@ function Contrast({ c }: { c: LessonExplain["contrast"] }) {
 					</p>
 				</div>
 			))}
-			<p className="text-foreground">{c.note}</p>
 		</div>
 	);
 }
 
-function Timeline({ t }: { t: NonNullable<LessonExplain["timeline"]> }) {
+function WikiLink({ explain }: { explain: LessonExplain }) {
+	const link = isAllowedReferenceUrl(explain.wiki) ? explain.wiki : null;
+	if (!link) return null;
 	return (
-		<figure className="flex flex-col gap-2" data-testid="explain-timeline">
-			<svg viewBox="0 0 320 92" className="h-[92px] w-full" aria-hidden="true" focusable="false">
-				<text x="0" y="14" fontSize="13" fill="currentColor" className="text-ink-3">
-					čítať
-				</text>
-				<line
-					x1="0"
-					y1="32"
-					x2="306"
-					y2="32"
-					stroke="currentColor"
-					strokeWidth="3"
-					strokeLinecap="round"
-					className="text-ink-3"
-				/>
-				<path
-					d="M 298 25 L 308 32 L 298 39"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2.5"
-					strokeLinejoin="round"
-					strokeLinecap="round"
-					className="text-ink-3"
-				/>
-				<text x="0" y="60" fontSize="13" fill="currentColor" className="text-teal-2">
-					prečítať
-				</text>
-				<line
-					x1="0"
-					y1="78"
-					x2="200"
-					y2="78"
-					stroke="currentColor"
-					strokeWidth="3"
-					strokeLinecap="round"
-					className="text-teal-2"
-				/>
-				<circle cx="200" cy="78" r="5" fill="currentColor" className="text-teal-2" />
-				<text x="212" y="82" fontSize="13" fill="currentColor" className="text-teal-2">
-					finished
-				</text>
-			</svg>
-			<figcaption className="flex flex-col gap-1 text-foreground">
-				<span className="font-ui text-[12px] text-ink-3">Example: a sketch of the two lines, not to scale.</span>
-				<span>{t.imperfective}</span>
-				<span>{t.perfective}</span>
-			</figcaption>
-		</figure>
-	);
-}
-
-type Grid = NonNullable<LessonExplain["tables"]>[number];
-
-function CaseGrid({ grid }: { grid: Grid }) {
-	const lang = useActiveLanguage();
-	return (
-		<div className="flex flex-col gap-1.5" data-testid="explain-table">
-			<p className="font-ui text-[13px] font-semibold text-ink-2">{grid.title}</p>
-			<div className="overflow-x-auto">
-				<table className="w-full border-collapse text-[14px]">
-					<thead>
-						<tr>
-							<th scope="col" className="px-2 py-1 text-left font-ui text-[12.5px] font-semibold text-ink-3">
-								<span className="sr-only">Case</span>
-							</th>
-							{grid.cols.map((col) => (
-								<th
-									key={col}
-									scope="col"
-									className="px-2 py-1 text-left font-ui text-[12.5px] font-semibold text-ink-3"
-								>
-									{col}
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{grid.rows.map((row) => (
-							<tr key={row.case} className="border-t border-[var(--q-line)]">
-								<th scope="row" className="px-2 py-1 text-left font-ui text-[13px] font-semibold text-ink-3">
-									{row.case}
-								</th>
-								{row.cells.map((cell, i) => {
-									const missing = cell === "not yet";
-									return (
-										<td
-											key={i}
-											className={cn(
-												"px-2 py-1 align-top",
-												missing ? "font-ui text-[13px] italic text-ink-3" : "text-foreground",
-											)}
-											lang={missing ? undefined : lang?.code}
-										>
-											{cell}
-										</td>
-									);
-								})}
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
-		</div>
+		<a
+			href={link}
+			target="_blank"
+			rel="noopener noreferrer"
+			className="self-start font-ui text-sm font-[550] text-ink-3 underline decoration-[var(--q-line-2)] underline-offset-3 hover:text-ink-2"
+		>
+			The grammar page on slovak.wiki
+		</a>
 	);
 }
 
 export function GrammarExplain({ explain }: { explain: LessonExplain }) {
-	const link = isAllowedReferenceUrl(explain.wiki) ? explain.wiki : null;
 	return (
 		<div
 			className="flex flex-col gap-4 font-prose text-[15px] leading-relaxed"
@@ -154,39 +57,119 @@ export function GrammarExplain({ explain }: { explain: LessonExplain }) {
 			data-checked={explain.checked ?? "unchecked"}
 		>
 			<Contrast c={explain.contrast} />
-			{explain.timeline && <Timeline t={explain.timeline} />}
-			{explain.points && explain.points.length > 0 && (
-				<ol
-					className="flex list-decimal flex-col gap-1 pl-5 text-foreground marker:text-ink-3"
-					data-testid="explain-points"
-				>
-					{explain.points.map((p) => (
-						<li key={p}>{p}</li>
-					))}
-				</ol>
-			)}
-			{explain.tables?.map((grid) => (
-				<CaseGrid key={grid.title} grid={grid} />
-			))}
-			{explain.tables && explain.tables.length > 0 && (
-				<p className="font-ui text-[12.5px] text-ink-3">
-					N nominative, G genitive, D dative, A accusative, L locative, I instrumental.
-				</p>
-			)}
-			<p className="text-foreground">
-				<span className={cn(LABEL, "mr-2")}>Trap</span>
-				{explain.trap}
-			</p>
-			{link && (
-				<a
-					href={link}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="font-ui text-[13px] font-[550] text-ink-3 underline decoration-[var(--q-line-2)] underline-offset-[3px] hover:text-ink-2"
-				>
-					The grammar page on slovak.wiki
-				</a>
-			)}
+			<WikiLink explain={explain} />
 		</div>
+	);
+}
+
+type ContrastLine = LessonExplain["contrast"]["first"];
+
+const stem = (lemma: string) => lemma.toLowerCase().replace(/ť$/u, "");
+const lineFor = (side: AspectSide, explain?: LessonExplain): ContrastLine | undefined =>
+	[explain?.contrast.first, explain?.contrast.second].find((l) => l?.form.toLowerCase().startsWith(stem(side.lemma))) ??
+	side.example;
+
+function Stroke({ finished }: { finished: boolean }) {
+	return (
+		<svg
+			viewBox="0 0 96 12"
+			className={cn("h-3 w-full max-w-24", finished ? "text-teal-2" : "text-ink-3")}
+			preserveAspectRatio="xMinYMid meet"
+			aria-hidden="true"
+			focusable="false"
+		>
+			{finished ? (
+				<>
+					<line x1="2" y1="6" x2="58" y2="6" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+					<circle cx="60" cy="6" r="5" fill="currentColor" />
+				</>
+			) : (
+				<>
+					<line x1="2" y1="6" x2="90" y2="6" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+					<path
+						d="M 85 1.5 L 92 6 L 85 10.5"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="2.5"
+						strokeLinejoin="round"
+						strokeLinecap="round"
+					/>
+				</>
+			)}
+		</svg>
+	);
+}
+
+const ROW_LABEL = "font-ui text-xs text-ink-3";
+
+function Head({ side, finished }: { side: AspectSide; finished: boolean }) {
+	const lang = useActiveLanguage();
+	return (
+		<div
+			className="mb-1 flex min-w-0 flex-col gap-1"
+			data-testid={finished ? "aspect-perfective" : "aspect-imperfective"}
+		>
+			<span className={cn("font-semibold", finished ? "text-teal-2" : "text-foreground")} lang={lang?.code}>
+				{side.lemma}
+			</span>
+			<Stroke finished={finished} />
+			<span className="font-ui text-sm leading-snug text-ink-3">
+				{finished ? "done once, as a whole" : "goes on, or repeats"}
+			</span>
+		</div>
+	);
+}
+
+function Example({ line }: { line?: ContrastLine }) {
+	const lang = useActiveLanguage();
+	if (!line) return <span />;
+	return (
+		<p className="mt-1 leading-snug">
+			<span className="text-foreground" lang={lang?.code}>
+				<Highlight sk={line.sk} form={line.form} />
+			</span>{" "}
+			<span className="text-muted-foreground" data-no-word-lookup="true">
+				{line.en}
+			</span>
+		</p>
+	);
+}
+
+function FormRow({ label, imperfective, perfective }: { label: string; imperfective?: string; perfective?: string }) {
+	const lang = useActiveLanguage();
+	if (!imperfective && !perfective) return null;
+	return (
+		<>
+			<span className={ROW_LABEL}>{label}</span>
+			<span lang={lang?.code}>{imperfective ?? "–"}</span>
+			<span lang={lang?.code}>{perfective ?? "–"}</span>
+		</>
+	);
+}
+
+export function AspectExplain({ sketch, explain }: { sketch: AspectSketch; explain?: LessonExplain }) {
+	const { imperfective, perfective } = sketch;
+	const lines = [lineFor(imperfective, explain), lineFor(perfective, explain)];
+	return (
+		<figure className="flex flex-col gap-3 font-prose text-[15px] leading-relaxed" data-testid="aspect-sketch">
+			<div className="grid grid-cols-[3.25rem_1fr_1fr] items-baseline gap-x-4 gap-y-1 sm:grid-cols-[4rem_14rem_14rem]">
+				<span aria-hidden="true" />
+				<Head side={imperfective} finished={false} />
+				<Head side={perfective} finished />
+				<FormRow label="past" imperfective={imperfective.past} perfective={perfective.past} />
+				<FormRow label="future" imperfective={imperfective.future} perfective={perfective.future} />
+				{lines.some(Boolean) && (
+					<>
+						<span className={cn(ROW_LABEL, "mt-1")}>e.g.</span>
+						<Example line={lines[0]} />
+						<Example line={lines[1]} />
+					</>
+				)}
+			</div>
+			<figcaption className="font-ui text-sm text-ink-3">
+				English often uses one verb for both. Ask: is it done once, as a whole?
+			</figcaption>
+			{explain && <WikiLink explain={explain} />}
+		</figure>
 	);
 }

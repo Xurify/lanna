@@ -9,6 +9,10 @@ export const GrammarExplain = dynamic(
 	() => import("@/components/lesson/grammar-explain").then((module) => module.GrammarExplain),
 	{ ssr: false },
 );
+export const AspectExplain = dynamic(
+	() => import("@/components/lesson/grammar-explain").then((module) => module.AspectExplain),
+	{ ssr: false },
+);
 export const TaskGrid = dynamic(() => import("@/components/lesson/task-grid").then((module) => module.TaskGrid), {
 	ssr: false,
 });

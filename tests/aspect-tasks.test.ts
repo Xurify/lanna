@@ -387,13 +387,13 @@ test("the rows with fewer than three windows give no cue rep, and are named (N3)
 	);
 });
 
-test("cue reps and grid reps are tasks: they carry the family's cue and explanation, and never a first try", () => {
+test("cue reps and grid reps are tasks: they carry the family's cue, and never a first try", () => {
 	const plan = pairsLessonFor(entries, "pairs-shopping", { seed: 11 });
 	const tasks = plan.items.filter((i) => i.task);
 	assert.ok(tasks.length > 0, "the shopping chapter has tasks");
 	for (const i of tasks) {
 		assert.equal(i.pair?.cue, aspect.cue);
-		assert.ok(i.pair?.explain, "the explanation is attached");
+		assert.equal(i.pair?.explain, undefined, "the čítať contrast is not about the shopping pairs");
 		assert.equal(
 			lessonMixupEvent(
 				{
@@ -453,16 +453,62 @@ test("aspect chapters put their tasks at the task slots; other chapters have non
 	}
 });
 
-test("the aspect pairs' Dvojičky reps carry the family's cue and explanation; other pairs do not", () => {
+test("every aspect pair carries the family's cue; only the pair its contrast is about carries the explanation", () => {
 	const info = aspectPairInfo(entries);
-	const aspectPair = PAIRS.find((p) => p.id === "pisat-vs-napisat")!;
+	const read = PAIRS.find((p) => p.id === "citat-vs-precitat")!;
+	const write = PAIRS.find((p) => p.id === "pisat-vs-napisat")!;
 	const other = PAIRS.find((p) => p.id === "tento-vs-ten")!;
-	assert.equal(info(aspectPair)?.cue, aspect.cue);
-	assert.equal(info(aspectPair)?.explain, aspect.explain);
+	assert.equal(info(read)?.cue, aspect.cue);
+	assert.equal(info(read)?.explain, aspect.explain);
+	assert.equal(info(write)?.cue, aspect.cue);
+	assert.equal(info(write)?.explain, undefined);
 	assert.equal(info(other), undefined);
 	const plan = pairsLessonFor(entries, "pairs-plans", { seed: 4 });
 	const pairReps = plan.items.filter((i: LessonItem) => !i.task);
-	assert.ok(pairReps.length > 0 && pairReps.every((i) => i.pair?.explain), "every plans pair rep explains");
+	assert.ok(
+		pairReps.length > 0 && pairReps.every((i) => i.pair?.cue === aspect.cue),
+		"every plans pair rep has the cue",
+	);
+});
+
+test("every aspect pair carries a sketch of its own two verbs, imperfective first", () => {
+	const info = aspectPairInfo(entries);
+	const read = info(PAIRS.find((p) => p.id === "citat-vs-precitat")!)?.aspect;
+	assert.equal(read?.imperfective.lemma, "čítať");
+	assert.equal(read?.perfective.lemma, "prečítať");
+	const write = info(PAIRS.find((p) => p.id === "pisat-vs-napisat")!)?.aspect;
+	assert.equal(write?.imperfective.lemma, "písať");
+	assert.equal(write?.perfective.lemma, "napísať");
+	for (const sketch of [read!, write!]) {
+		if (sketch.imperfective.future)
+			assert.match(sketch.imperfective.future, /^budem /, "the imperfective future is budem + infinitive");
+		if (sketch.perfective.future)
+			assert.doesNotMatch(sketch.perfective.future, /^budem /, "the perfective present is its future");
+	}
+	const plan = pairsLessonFor(entries, "pairs-plans", { seed: 4 });
+	assert.ok(
+		plan.items.filter((i: LessonItem) => !i.task).every((i) => i.pair?.aspect),
+		"every plans pair rep has a sketch",
+	);
+});
+
+test("every aspect pair carries one example of each verb, written with that verb", () => {
+	const info = aspectPairInfo(entries);
+	const sketches = PAIRS.map((p) => info(p)?.aspect).filter((a) => a !== undefined);
+	assert.equal(sketches.length, 12);
+	for (const { imperfective, perfective } of sketches)
+		for (const side of [imperfective, perfective]) {
+			assert.ok(side.example, `${side.lemma} has an example`);
+			assert.ok(side.example.sk.includes(side.example.form), `${side.example.sk} holds ${side.example.form}`);
+			assert.ok(side.example.en.length > 0);
+		}
+	const buy = info(PAIRS.find((p) => p.id === "kupovat-vs-kupit")!)?.aspect;
+	assert.equal(
+		buy?.imperfective.example?.sk,
+		"Kupujem knihu.",
+		"the two examples differ only in the verb when they can",
+	);
+	assert.equal(buy?.perfective.example?.sk, "Kúpim knihu.");
 });
 
 test("the Dvojičky pair ids are the pairs file's ids for the task reps too", () => {
