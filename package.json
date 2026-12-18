@@ -40,6 +40,7 @@
 		"verify:desktop": "node scripts/verify-desktop.mjs",
 		"verify:desktop:boot": "node scripts/verify-desktop.mjs --boot",
 		"seed:watch": "bun scripts/seed-watch.ts",
+		"seed:activity": "bun scripts/seed-activity.ts",
 		"verify:routes": "bun run sandbox:run -- --seed --copy-languages -- node scripts/verify-ui.mjs {URL} {DATA_DIR}/shots today=/ curriculum=/curriculum review=/review read=/read watch=/watch watch-yt=/watch?id=skVlog00001 watch-tt=/watch?id=tt_7412345678901234567 watch-err=/watch?id=skErr000002 words=/words progress=/progress --check-icons --check-layout --no-shots",
 		"lexicon:export": "node scripts/export-slovakwiki-lexicon.mjs ../slovak.wiki",
 		"sources:check": "bun scripts/check-sources.ts",
