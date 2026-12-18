@@ -38,9 +38,9 @@ jobs:
           path: |
             .next/cache/eslintcache
             tsconfig.tsbuildinfo
-          key: ${{ runner.os }}-quality-${{ hashFiles('bun.lock', 'tsconfig.json', 'eslint.config.mjs', '.oxlintrc.json') }}-${{ github.sha }}
+          key: ${{ runner.os }}-quality-${{ hashFiles('bun.lock', 'tsconfig.json', 'eslint.config.mjs', 'oxlint.config.ts', 'lint/outtrue-baseline.json') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-quality-${{ hashFiles('bun.lock', 'tsconfig.json', 'eslint.config.mjs', '.oxlintrc.json') }}-
+            ${{ runner.os }}-quality-${{ hashFiles('bun.lock', 'tsconfig.json', 'eslint.config.mjs', 'oxlint.config.ts', 'lint/outtrue-baseline.json') }}-
             ${{ runner.os }}-quality-
       - run: bun install --frozen-lockfile
         env:
