@@ -1,10 +1,7 @@
 "use client";
 
 import { isAllowedReferenceUrl, type LessonExplain } from "@/src/core";
-import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/components/speech";
-
-const LABEL = "font-ui text-[12.5px] font-semibold text-ink-3";
 
 function Highlight({ sk, form }: { sk: string; form: string }) {
 	const at = sk.indexOf(form);
@@ -32,115 +29,6 @@ function Contrast({ c }: { c: LessonExplain["contrast"] }) {
 					</p>
 				</div>
 			))}
-			<p className="text-foreground">{c.note}</p>
-		</div>
-	);
-}
-
-function Timeline({ t }: { t: NonNullable<LessonExplain["timeline"]> }) {
-	return (
-		<figure className="flex flex-col gap-2" data-testid="explain-timeline">
-			<svg viewBox="0 0 320 92" className="h-[92px] w-full" aria-hidden="true" focusable="false">
-				<text x="0" y="14" fontSize="13" fill="currentColor" className="text-ink-3">
-					čítať
-				</text>
-				<line
-					x1="0"
-					y1="32"
-					x2="306"
-					y2="32"
-					stroke="currentColor"
-					strokeWidth="3"
-					strokeLinecap="round"
-					className="text-ink-3"
-				/>
-				<path
-					d="M 298 25 L 308 32 L 298 39"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2.5"
-					strokeLinejoin="round"
-					strokeLinecap="round"
-					className="text-ink-3"
-				/>
-				<text x="0" y="60" fontSize="13" fill="currentColor" className="text-teal-2">
-					prečítať
-				</text>
-				<line
-					x1="0"
-					y1="78"
-					x2="200"
-					y2="78"
-					stroke="currentColor"
-					strokeWidth="3"
-					strokeLinecap="round"
-					className="text-teal-2"
-				/>
-				<circle cx="200" cy="78" r="5" fill="currentColor" className="text-teal-2" />
-				<text x="212" y="82" fontSize="13" fill="currentColor" className="text-teal-2">
-					finished
-				</text>
-			</svg>
-			<figcaption className="flex flex-col gap-1 text-foreground">
-				<span className="font-ui text-[12px] text-ink-3">Example: a sketch of the two lines, not to scale.</span>
-				<span>{t.imperfective}</span>
-				<span>{t.perfective}</span>
-			</figcaption>
-		</figure>
-	);
-}
-
-type Grid = NonNullable<LessonExplain["tables"]>[number];
-
-function CaseGrid({ grid }: { grid: Grid }) {
-	const lang = useActiveLanguage();
-	return (
-		<div className="flex flex-col gap-1.5" data-testid="explain-table">
-			<p className="font-ui text-[13px] font-semibold text-ink-2">{grid.title}</p>
-			<div className="overflow-x-auto">
-				<table className="w-full border-collapse text-[14px]">
-					<thead>
-						<tr>
-							<th scope="col" className="px-2 py-1 text-left font-ui text-[12.5px] font-semibold text-ink-3">
-								<span className="sr-only">Case</span>
-							</th>
-							{grid.cols.map((col) => (
-								<th
-									key={col}
-									scope="col"
-									className="px-2 py-1 text-left font-ui text-[12.5px] font-semibold text-ink-3"
-								>
-									{col}
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{grid.rows.map((row) => (
-							<tr key={row.case} className="border-t border-[var(--q-line)]">
-								<th scope="row" className="px-2 py-1 text-left font-ui text-[13px] font-semibold text-ink-3">
-									{row.case}
-								</th>
-								{row.cells.map((cell, i) => {
-									const missing = cell === "not yet";
-									return (
-										<td
-											key={i}
-											className={cn(
-												"px-2 py-1 align-top",
-												missing ? "font-ui text-[13px] italic text-ink-3" : "text-foreground",
-											)}
-											lang={missing ? undefined : lang?.code}
-										>
-											{cell}
-										</td>
-									);
-								})}
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
 		</div>
 	);
 }
@@ -154,29 +42,6 @@ export function GrammarExplain({ explain }: { explain: LessonExplain }) {
 			data-checked={explain.checked ?? "unchecked"}
 		>
 			<Contrast c={explain.contrast} />
-			{explain.timeline && <Timeline t={explain.timeline} />}
-			{explain.points && explain.points.length > 0 && (
-				<ol
-					className="flex list-decimal flex-col gap-1 pl-5 text-foreground marker:text-ink-3"
-					data-testid="explain-points"
-				>
-					{explain.points.map((p) => (
-						<li key={p}>{p}</li>
-					))}
-				</ol>
-			)}
-			{explain.tables?.map((grid) => (
-				<CaseGrid key={grid.title} grid={grid} />
-			))}
-			{explain.tables && explain.tables.length > 0 && (
-				<p className="font-ui text-[12.5px] text-ink-3">
-					N nominative, G genitive, D dative, A accusative, L locative, I instrumental.
-				</p>
-			)}
-			<p className="text-foreground">
-				<span className={cn(LABEL, "mr-2")}>Trap</span>
-				{explain.trap}
-			</p>
 			{link && (
 				<a
 					href={link}

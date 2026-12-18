@@ -112,6 +112,17 @@ export function mixupKey(a: string, b: string): string {
 	return [a, b].sort().join("~");
 }
 
+const slugStem = (slug: string) => slug.replace(/t$/, "");
+const formOf = (form: string, slug: string) => foldDiacritics(form).toLowerCase().startsWith(slugStem(slug));
+
+export function familyExplainFor(family: MixupFamily, a: string, b: string): LessonExplain | undefined {
+	const contrast = family.explain?.contrast;
+	if (!contrast) return undefined;
+	const [first, second] = [contrast.first.form, contrast.second.form];
+	const about = (formOf(first, a) && formOf(second, b)) || (formOf(first, b) && formOf(second, a));
+	return about ? family.explain : undefined;
+}
+
 export type MixupStatus = "active" | "mended" | "probe" | "cleared";
 
 export function mixupStatus(m: Pick<Mixup, "misses" | "hits" | "won" | "family" | "days">): MixupStatus {
@@ -525,13 +536,15 @@ export function mixupRule(
 	lex: MixupLexicon,
 ): { rule: string; bridge: string; cue?: string; explain?: LessonExplain } {
 	const family = m.family ? lex.families.find((f) => f.id === m.family) : undefined;
-	if (family)
+	if (family) {
+		const explain = familyExplainFor(family, m.a, m.b);
 		return {
 			rule: family.rule,
 			bridge: family.bridge,
 			...(family.cue ? { cue: family.cue } : {}),
-			...(family.explain ? { explain: family.explain } : {}),
+			...(explain ? { explain } : {}),
 		};
+	}
 	const ea = lex.bySlug.get(m.a);
 	const eb = lex.bySlug.get(m.b);
 	const la = ea ? entryLemma(ea) : m.a;

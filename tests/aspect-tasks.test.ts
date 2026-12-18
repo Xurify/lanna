@@ -387,13 +387,13 @@ test("the rows with fewer than three windows give no cue rep, and are named (N3)
 	);
 });
 
-test("cue reps and grid reps are tasks: they carry the family's cue and explanation, and never a first try", () => {
+test("cue reps and grid reps are tasks: they carry the family's cue, and never a first try", () => {
 	const plan = pairsLessonFor(entries, "pairs-shopping", { seed: 11 });
 	const tasks = plan.items.filter((i) => i.task);
 	assert.ok(tasks.length > 0, "the shopping chapter has tasks");
 	for (const i of tasks) {
 		assert.equal(i.pair?.cue, aspect.cue);
-		assert.ok(i.pair?.explain, "the explanation is attached");
+		assert.equal(i.pair?.explain, undefined, "the čítať contrast is not about the shopping pairs");
 		assert.equal(
 			lessonMixupEvent(
 				{
@@ -453,16 +453,22 @@ test("aspect chapters put their tasks at the task slots; other chapters have non
 	}
 });
 
-test("the aspect pairs' Dvojičky reps carry the family's cue and explanation; other pairs do not", () => {
+test("every aspect pair carries the family's cue; only the pair its contrast is about carries the explanation", () => {
 	const info = aspectPairInfo(entries);
-	const aspectPair = PAIRS.find((p) => p.id === "pisat-vs-napisat")!;
+	const read = PAIRS.find((p) => p.id === "citat-vs-precitat")!;
+	const write = PAIRS.find((p) => p.id === "pisat-vs-napisat")!;
 	const other = PAIRS.find((p) => p.id === "tento-vs-ten")!;
-	assert.equal(info(aspectPair)?.cue, aspect.cue);
-	assert.equal(info(aspectPair)?.explain, aspect.explain);
+	assert.equal(info(read)?.cue, aspect.cue);
+	assert.equal(info(read)?.explain, aspect.explain);
+	assert.equal(info(write)?.cue, aspect.cue);
+	assert.equal(info(write)?.explain, undefined);
 	assert.equal(info(other), undefined);
 	const plan = pairsLessonFor(entries, "pairs-plans", { seed: 4 });
 	const pairReps = plan.items.filter((i: LessonItem) => !i.task);
-	assert.ok(pairReps.length > 0 && pairReps.every((i) => i.pair?.explain), "every plans pair rep explains");
+	assert.ok(
+		pairReps.length > 0 && pairReps.every((i) => i.pair?.cue === aspect.cue),
+		"every plans pair rep has the cue",
+	);
 });
 
 test("the Dvojičky pair ids are the pairs file's ids for the task reps too", () => {

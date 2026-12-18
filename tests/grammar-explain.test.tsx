@@ -19,33 +19,23 @@ const families = (
 const aspect = families.find((f) => f.id === "aspect")!.explain!;
 const thisThat = families.find((f) => f.id === "this-vs-that")!.explain!;
 
-describe("the grammar explanation (static, worked examples; never a drill)", () => {
-	it("shows the contrast with its form in bold, and the note", () => {
+describe("the grammar explanation under a missed twin (one contrast, never a lesson)", () => {
+	it("shows the two sentences with the form in bold", () => {
 		const html = renderToStaticMarkup(<GrammarExplain explain={aspect} />);
 		assert.ok(html.includes('data-testid="explain-contrast"'));
 		assert.ok(html.includes(`>${aspect.contrast.first.form}</b>`), "the imperfective form is bold in its sentence");
-		assert.ok(html.includes(aspect.contrast.note));
+		assert.ok(html.includes(`>${aspect.contrast.second.form}</b>`), "the perfective form is bold in its sentence");
 	});
 
-	it("draws the aspect timeline with its text equivalent beside it, and hides the drawing from screen readers", () => {
-		const html = renderToStaticMarkup(<GrammarExplain explain={aspect} />);
-		assert.ok(html.includes('data-testid="explain-timeline"'));
-		assert.ok(html.includes('aria-hidden="true"'), "the SVG is decorative");
-		assert.ok(html.includes(aspect.timeline!.imperfective));
-		assert.ok(html.includes(aspect.timeline!.perfective));
-	});
-
-	it("renders a case grid's 'not yet' cells as text, never filled in; the shipped tento grid has none", () => {
-		const gap = {
-			...thisThat,
-			tables: [{ title: "gap", cols: ["m. sg."], rows: [{ case: "N", cells: ["not yet"] }] }],
-		};
-		const html = renderToStaticMarkup(<GrammarExplain explain={gap} />);
-		assert.ok(html.includes('data-testid="explain-table"'));
-		assert.ok(html.includes("not yet"));
-		assert.ok(html.includes('<th scope="col"'), "the columns are headers");
-		assert.ok(html.includes('<th scope="row"'), "the cases are row headers");
-		assert.equal(renderToStaticMarkup(<GrammarExplain explain={thisThat} />).includes("not yet"), false);
+	it("leaves the note, drawing, points, tables and trap to the grammar page", () => {
+		for (const explain of [aspect, thisThat]) {
+			const html = renderToStaticMarkup(<GrammarExplain explain={explain} />);
+			assert.equal(html.includes(explain.contrast.note), false);
+			assert.equal(html.includes(explain.trap), false);
+			assert.equal(html.includes("<svg"), false);
+			assert.equal(html.includes("<table"), false);
+			assert.equal(html.includes("<ol"), false);
+		}
 	});
 
 	it("links only to an allowlisted slovak.wiki page or section", () => {

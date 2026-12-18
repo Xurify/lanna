@@ -1,5 +1,6 @@
 import {
 	ASPECT_FAMILY_ID,
+	familyExplainFor,
 	MIXUP_FAMILIES,
 	mixupKey,
 	parallelForm,
@@ -130,15 +131,16 @@ export function gridCells(
 
 const cellLabel = (row: number, col: number) => `${CELL_ROWS[row]} · ${CELL_COLS[col]}`;
 
-function explainFor(family: MixupFamily): { cue?: string; explain?: LessonExplain } {
-	return { ...(family.cue ? { cue: family.cue } : {}), ...(family.explain ? { explain: family.explain } : {}) };
+function explainFor(family: MixupFamily, a: string, b: string): { cue?: string; explain?: LessonExplain } {
+	const explain = familyExplainFor(family, a, b);
+	return { ...(family.cue ? { cue: family.cue } : {}), ...(explain ? { explain } : {}) };
 }
 
 const pairOf = (family: MixupFamily, imp: string, perf: string, ids: ReadonlyMap<string, string>) => ({
 	id: ids.get(mixupKey(imp, perf)) ?? mixupKey(imp, perf),
 	rule: family.rule,
 	bridge: family.bridge,
-	...explainFor(family),
+	...explainFor(family, imp, perf),
 });
 
 function gridTasks(
@@ -505,7 +507,9 @@ export function aspectPairInfo(
 		const members = pairMembers(entries, pair);
 		if (!family || !members) return undefined;
 		const key = mixupKey(members[0].slug, members[1].slug);
-		return family.pairs.some(([x, y]) => mixupKey(x, y) === key) ? explainFor(family) : undefined;
+		return family.pairs.some(([x, y]) => mixupKey(x, y) === key)
+			? explainFor(family, members[0].slug, members[1].slug)
+			: undefined;
 	};
 }
 
