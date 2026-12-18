@@ -968,6 +968,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 
 							<div
 								className="mt-1.5 flex h-4 items-center gap-0.5 rounded-md bg-well p-0.5 shadow-[inset_0_0_0_1px_var(--q-line)]"
+								role="img"
 								aria-label="Live voice flow"
 							>
 								{(liveFlow?.segments ?? []).map((segment, index) => {

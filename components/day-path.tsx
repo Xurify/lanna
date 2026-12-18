@@ -75,7 +75,7 @@ function TaskRow({
 function TaskList({ id, open, children }: { id: string; open: boolean; children: React.ReactNode }) {
 	return (
 		<div id={id} className="day-fold" inert={!open}>
-			<ol className="divide-y divide-line">{children}</ol>
+			<ol className="divide-y divide-border">{children}</ol>
 		</div>
 	);
 }
@@ -104,7 +104,7 @@ export function DayPath({
 	const ordered = active ? [active, ...stops.filter((stop) => stop !== active)] : stops;
 
 	return (
-		<div className="day-tasks q-card divide-y divide-line" data-testid="plan-tasks">
+		<div className="day-tasks q-card divide-y divide-border" data-testid="plan-tasks">
 			{ordered.map((stop) => {
 				if (!stop.steps.length) return null;
 				const id = stop.lang?.id ?? "plan";

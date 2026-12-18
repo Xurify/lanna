@@ -21,7 +21,7 @@ export function LearningNav() {
 	return (
 		<header
 			className={cn(
-				"lanna-drag @container sticky top-0 z-10 border-b border-line bg-background",
+				"lanna-drag @container sticky top-0 z-10 border-b border-border bg-background",
 				open && "md:hidden touch-narrow:block",
 			)}
 			data-testid={pathname === "/" ? "today-topbar" : undefined}

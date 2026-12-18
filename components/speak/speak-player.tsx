@@ -730,7 +730,7 @@ function Meter({ level }: { level: number }) {
 	const cells = 24;
 	const lit = Math.round(level * cells);
 	return (
-		<div className="flex h-6 items-center gap-0.5" aria-label="Microphone level" data-testid="speak-meter">
+		<div className="flex h-6 items-center gap-0.5" role="img" aria-label="Microphone level" data-testid="speak-meter">
 			{Array.from({ length: cells }, (_, index) => {
 				const ratio = index < lit ? 0.3 + 0.7 * Math.min(1, (index + 1) / cells + 0.3) : 0.3;
 				return (

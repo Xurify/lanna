@@ -388,7 +388,7 @@ export function Today({
 										aria-controls="today-split"
 										aria-expanded={split.open}
 										data-testid="day-split-open"
-										className="lanna-press inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-line px-3 text-[13px] font-medium text-ink-2 hover:bg-well aria-expanded:bg-well aria-expanded:text-teal-2 q-hit @max-sm:size-9 @max-sm:px-0"
+										className="lanna-press inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-border px-3 text-[13px] font-medium text-ink-2 hover:bg-well aria-expanded:bg-well aria-expanded:text-teal-2 q-hit @max-sm:size-9 @max-sm:px-0"
 									>
 										<SlidersHorizontalIcon className="size-4" />
 										<CapLabel className="@max-sm:sr-only">{multi ? "Split the day" : "Session length"}</CapLabel>
@@ -522,7 +522,7 @@ export function Today({
 						)}
 						<div className="mt-6 @min-[60rem]:hidden">{overview}</div>
 						{soonest && <WhereYouAre stage={null} scene={soonest} />}
-						<details className="day-details mt-4 border-t border-line pt-3">
+						<details className="day-details mt-4 border-t border-border pt-3">
 							<summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[16px] font-semibold hover:text-teal-2">
 								More practice and today’s log
 								<QIcon name="chev" className="day-caret" />
@@ -684,7 +684,7 @@ function SetupNext({ lang, busy, onOpen }: { lang: DayLanguage; busy: boolean; o
 
 function PlanSkeleton() {
 	return (
-		<div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading today's plan">
+		<div className="flex flex-col gap-2" role="status" aria-busy="true" aria-label="Loading today's plan">
 			<div className="q-card h-[150px] animate-pulse" />
 			{[0, 1, 2].map((i) => (
 				<div key={i} className="h-11 animate-pulse rounded-[10px] bg-well" />

@@ -31,7 +31,7 @@ export function RescuePanel({
 			<h2 id="live-rescue" className="font-ui text-[11px] font-[550] text-ink-3">
 				Stuck? Try saying one of these
 			</h2>
-			<ul className="mt-2 flex flex-col divide-y divide-line">
+			<ul className="mt-2 flex flex-col divide-y divide-border">
 				{moves.map((move) => {
 					const started = opened.started.includes(move.move);
 					const shown = opened.shown.includes(move.move);

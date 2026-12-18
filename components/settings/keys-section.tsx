@@ -552,7 +552,7 @@ export function KeysSection({ initialRow }: { initialRow?: string }) {
 
 	if (loading || statuses === null) {
 		return (
-			<div className="flex flex-col gap-3 px-6 py-5" aria-busy="true" aria-label="Loading keys">
+			<div className="flex flex-col gap-3 px-6 py-5" role="status" aria-busy="true" aria-label="Loading keys">
 				{[0, 1, 2].map((i) => (
 					<div key={i} className="h-12 animate-pulse rounded-lg bg-accent/60" />
 				))}

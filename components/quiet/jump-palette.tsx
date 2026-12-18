@@ -253,7 +253,7 @@ export function JumpPalette({ letters: lettersOpen, onClose }: { letters: boolea
 			aria-modal="true"
 			aria-label="Find a word, a unit, or a task"
 		>
-			<div className="absolute inset-0 bg-ink/25" onClick={onClose} aria-hidden="true" />
+			<div className="absolute inset-0 bg-foreground/25" onClick={onClose} aria-hidden="true" />
 			<div className="q-card relative w-full max-w-[640px] overflow-hidden" style={{ boxShadow: "var(--q-raise-hi)" }}>
 				<div className="flex items-center gap-2.5 border-b border-border px-3.5" style={{ height: 52 }}>
 					<QIcon name="search" className="size-[17px] text-ink-3" />

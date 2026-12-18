@@ -34,7 +34,7 @@ function Row({
 				className={cn(
 					"min-w-0 break-words font-title text-[22px] leading-tight underline decoration-2 underline-offset-[5px]",
 					UNDERLINE[tone],
-					tone === "yours" ? "text-ink-2" : "font-semibold text-ink",
+					tone === "yours" ? "text-ink-2" : "font-semibold text-foreground",
 				)}
 			>
 				{word}
@@ -252,7 +252,7 @@ export function MissWhy({
 					<>{w(other!.lemma, "yours")} in use:</>
 				)}
 			</span>
-			<span lang={code} className="mt-1 block font-[500] text-ink">
+			<span lang={code} className="mt-1 block font-[500] text-foreground">
 				<InUse text={example.text} words={[typed, other!.lemma]} code={code} />
 			</span>
 			<span className="block text-ink-3">{example.en}</span>

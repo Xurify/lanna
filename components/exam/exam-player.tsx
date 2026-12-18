@@ -331,7 +331,7 @@ export function ExamPlayer({
 							data-word-lookup-enabled={picked !== null ? "true" : "false"}
 						>
 							{item!.before}
-							<span className="q-blank mx-0.5 w-[5ch]" aria-label="blank" />
+							<span className="q-blank mx-0.5 w-[5ch]" role="img" aria-label="blank" />
 							{item!.after}
 						</p>
 						<p className="mt-3 font-prose text-base text-ink-2">{item!.hint}</p>
