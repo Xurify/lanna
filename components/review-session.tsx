@@ -915,6 +915,7 @@ export function ReviewSession({
 							{!loadError && (!status || (prompt && !lang)) && (
 								<div
 									className={cn("min-h-[300px] pt-8 @xl:pt-12", !slow && "invisible")}
+									role="status"
 									aria-busy="true"
 									aria-label="Loading your review deck"
 									data-testid="review-loading"
@@ -1099,7 +1100,7 @@ export function ReviewSession({
 															<span
 																className={cn(
 																	"q-slot !mx-0 !h-[44px] !px-0.5 @xl:!h-[58px] @xl:!px-1 max-w-full",
-																	!verdict && "q-write !text-foreground",
+																	!verdict && "q-write !text-foreground focus-within:border-b-teal",
 																	v === "wrong" && "!text-miss",
 																	v === "accents" && "!text-foreground",
 																)}
@@ -1136,7 +1137,7 @@ export function ReviewSession({
 																		</span>
 																	</span>
 																) : picks ? (
-																	<span className="col-start-1 row-start-1" aria-label="blank" />
+																	<span className="col-start-1 row-start-1" role="img" aria-label="blank" />
 																) : (
 																	<input
 																		ref={(el) => {
@@ -1312,7 +1313,7 @@ export function ReviewSession({
 															<Link
 																href={`/words?search=${encodeURIComponent(prompt.card.lemma)}`}
 																lang={lang?.code}
-																className="underline decoration-line-2 underline-offset-2 hover:text-ink"
+																className="underline decoration-line-2 underline-offset-2 hover:text-foreground"
 															>
 																{prompt.card.lemma}
 															</Link>

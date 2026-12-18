@@ -9,7 +9,7 @@ import { belongsToLayoutAccent, praiseFor, QUESTION_KIND_INFO, type StoryQuestio
 
 const COLUMN = "mx-auto w-full max-w-3xl px-6";
 const BUTTON =
-	"inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 font-ui text-base font-[600] transition-[filter,transform,background-color] active:scale-[0.98]";
+	"inline-flex h-12 items-center justify-center gap-2 rounded-xl px-7 font-ui text-base font-[600] transition-[filter,scale,background-color] active:scale-[0.98]";
 
 export function Check({
 	questions,
@@ -138,7 +138,7 @@ export function Check({
 							onClick={() => onAnswer(picked)}
 							className={cn(
 								BUTTON,
-								right ? "bg-teal text-teal-2-ink" : "bg-miss text-background",
+								right ? "bg-teal text-primary-foreground" : "bg-miss text-background",
 								"hover:brightness-110",
 							)}
 							data-testid="read-continue"

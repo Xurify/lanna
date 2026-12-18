@@ -314,7 +314,7 @@ export function Skills({ weeks, language }: { weeks: SkillWeek[]; language: stri
 					</button>
 				))}
 			</div>
-			<div id="skill-evidence" className="mt-4 border-t border-line pt-3">
+			<div id="skill-evidence" className="mt-4 border-t border-border pt-3">
 				<div className="flex flex-wrap items-center justify-between gap-x-2">
 					<h2 className="text-xl font-semibold leading-tight @max-[336px]:text-[17px]">{info.label}</h2>
 					<Link

@@ -331,7 +331,7 @@ export function YouTubeSection({
 				<div
 					className={cn(
 						"flex flex-col items-start gap-x-3 gap-y-2 sm:flex-row sm:items-center",
-						desktop ? "mt-4 border-t border-line pt-4" : "mt-3",
+						desktop ? "mt-4 border-t border-border pt-4" : "mt-3",
 					)}
 				>
 					<input
@@ -390,7 +390,7 @@ export function YouTubeSection({
 
 				{read.length > 0 && (
 					<div
-						className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3 font-prose text-[13px] text-ink-3"
+						className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-3 font-prose text-[13px] text-ink-3"
 						data-testid="watch-youtube-read-lists"
 					>
 						<span className="min-w-0 flex-1">

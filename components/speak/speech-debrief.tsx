@@ -142,6 +142,7 @@ function FlowTimeline({ flow, audioUrl }: { flow: FlowSummary; audioUrl?: string
 			</div>
 			<div
 				className="debrief-flow-reveal flex h-[22px] items-center gap-0.5 rounded-md bg-well p-[3px]"
+				role="img"
 				aria-label="Voice activity timeline"
 				data-testid="debrief-flow-bar"
 			>

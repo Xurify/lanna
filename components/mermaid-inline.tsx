@@ -119,7 +119,7 @@ export function MermaidInline({ chart }: { chart: string }) {
 							type="button"
 							aria-label="Expand diagram"
 							data-testid="md-mermaid-expand"
-							className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/md:opacity-100"
+							className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/md:opacity-100 focus-visible:opacity-100"
 							onClick={(event) => {
 								blurAfterPointerClick(event);
 								overlay.openMermaid(chart);

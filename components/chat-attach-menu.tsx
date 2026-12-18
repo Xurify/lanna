@@ -118,7 +118,7 @@ export function ChatAttachMenu({
 							type="button"
 							role="menuitem"
 							data-testid="chat-image-button"
-							aria-label="Add an image"
+							aria-label="Add image"
 							onClick={(e) => {
 								blurAfterPointerClick(e);
 								setOpen(false);
@@ -133,7 +133,7 @@ export function ChatAttachMenu({
 							type="button"
 							role="menuitem"
 							data-testid="chat-pdf-button"
-							aria-label="Add a PDF"
+							aria-label="Add PDF"
 							onClick={(e) => {
 								blurAfterPointerClick(e);
 								setOpen(false);

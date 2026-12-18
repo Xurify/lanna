@@ -949,7 +949,7 @@ function SessionsSidebar() {
 
 						<div ref={listRef} className="-mx-1 mt-1 min-h-0 flex-1 overflow-y-auto px-1 pb-2">
 							{shown === null ? (
-								<div aria-busy="true" aria-label="Loading chats" className="flex flex-col">
+								<div role="status" aria-busy="true" aria-label="Loading chats" className="flex flex-col">
 									{[0, 1, 2].map((i) => (
 										<div key={i} className="flex flex-col gap-1.5 px-2.5 py-2">
 											<div className="h-3.5 w-3/4 animate-pulse rounded bg-accent" />

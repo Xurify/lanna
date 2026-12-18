@@ -190,6 +190,7 @@ export function HoursSheet({
 				<div className="mt-4 flex items-center justify-between gap-3">
 					<div
 						className="flex flex-wrap items-center gap-x-4 gap-y-1 font-ui text-xs text-muted-foreground"
+						role="group"
 						aria-label="Legend"
 					>
 						<span className="flex items-center gap-1.5">

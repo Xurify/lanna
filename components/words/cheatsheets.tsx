@@ -1033,6 +1033,7 @@ function CheatsheetView({
 			{!sheet && (
 				<div
 					className="mt-4 space-y-3"
+					role="status"
 					aria-busy="true"
 					aria-label="Loading the cheatsheet"
 					data-testid="cheatsheet-loading"

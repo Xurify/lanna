@@ -248,7 +248,7 @@ export function ProviderMenuList({
 							data-testid={`provider-option-${p.id.replace(/[^a-z0-9-]/gi, "_")}`}
 							data-idx={i}
 							onClick={() => onPick(p)}
-							className={`flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1.5 text-left outline-none transition-colors hover:bg-accent hover:text-foreground ${
+							className={`flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1.5 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground/25 hover:bg-accent hover:text-foreground ${
 								i === menuIdx ? "bg-accent text-foreground ring-1 ring-inset ring-foreground/25" : ""
 							}`}
 						>

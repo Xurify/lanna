@@ -189,7 +189,7 @@ export function PracticeCard({
 		<div className={className}>
 			<div className="flex min-h-8 items-center gap-2 text-[13px] font-[550] text-ink-2" data-testid="practice-head">
 				{icon && <QIcon name={icon} className="text-ink-3" />}
-				<span className="shrink-0 text-ink first-letter:uppercase">{title}</span>
+				<span className="shrink-0 text-foreground first-letter:uppercase">{title}</span>
 				{sub && <span className="min-w-0 truncate font-[450] text-ink-3">{sub}</span>}
 				{right !== undefined && <span className="ml-auto shrink-0 font-[450] text-ink-3">{right}</span>}
 			</div>

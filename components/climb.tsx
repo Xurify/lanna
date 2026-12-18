@@ -495,6 +495,7 @@ function ClimbSkeleton({ compact, view }: { compact: boolean; view: "chapters" |
 	if (!compact && view === "mountain") {
 		return (
 			<div
+				role="status"
 				aria-busy="true"
 				aria-label="Loading your climb"
 				data-testid="climb-loading"
@@ -506,7 +507,7 @@ function ClimbSkeleton({ compact, view }: { compact: boolean; view: "chapters" |
 		);
 	}
 	return (
-		<div aria-busy="true" aria-label="Loading your climb" data-testid="climb-loading">
+		<div role="status" aria-busy="true" aria-label="Loading your climb" data-testid="climb-loading">
 			<div className={cn("w-full animate-pulse rounded-xl bg-well", compact ? "h-72" : "h-96")} />
 		</div>
 	);

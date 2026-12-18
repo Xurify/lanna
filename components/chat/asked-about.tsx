@@ -77,7 +77,7 @@ export function AskedAbout({ about }: { about: AskedAboutData }) {
 					<Link
 						href={`/words?search=${encodeURIComponent(entry.lemma)}`}
 						lang={lang?.code}
-						className="font-semibold text-foreground underline decoration-line-2 underline-offset-2 hover:text-ink"
+						className="font-semibold text-foreground underline decoration-line-2 underline-offset-2 hover:text-foreground"
 					>
 						{entry.lemma}
 					</Link>

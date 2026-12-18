@@ -209,7 +209,7 @@ export function BookList({
 	const [confirmingId, setConfirmingId] = useState<string | null>(null);
 	const lastGroup = groups.length - 1;
 	return (
-		<div className="q-books" aria-label={label} data-testid={testId}>
+		<div className="q-books" role="group" aria-label={label} data-testid={testId}>
 			{groups.map((group, index) => {
 				const read = group.books.filter((b) => b.state === "read").length;
 				return (

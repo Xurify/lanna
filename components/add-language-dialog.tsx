@@ -164,7 +164,6 @@ export function AddLanguageDialog({
 										type="button"
 										role="option"
 										aria-selected={selected}
-										aria-disabled={unavailable}
 										disabled={unavailable}
 										data-testid={`add-language-${r.id}`}
 										onClick={() => setPicked(r.id)}

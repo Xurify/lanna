@@ -113,7 +113,7 @@ export function SettingsDisclosure({
 					</span>
 					<span className="text-xs leading-relaxed text-muted-foreground">{hint}</span>
 				</span>
-				<span className="shrink-0 rounded-md bg-card px-3 py-1.5 text-xs font-medium text-ink-2 ring-1 ring-line-2 transition-colors group-hover:bg-card-2">
+				<span className="shrink-0 rounded-md bg-card px-3 py-1.5 text-xs font-medium text-ink-2 ring-1 ring-line-2 transition-colors group-hover:bg-well">
 					{open ? "Hide" : "Show"}
 				</span>
 			</button>

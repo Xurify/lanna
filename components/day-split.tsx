@@ -60,7 +60,7 @@ export function DaySplit({
 		<div className="mb-4 rounded-[12px] bg-well p-4" data-testid="day-split">
 			{pending.length > 0 && (
 				<div
-					className="q-num mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line pb-3 text-sm"
+					className="q-num mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border pb-3 text-sm"
 					data-testid="plan-summary"
 				>
 					<span className="font-medium">Current plan</span>

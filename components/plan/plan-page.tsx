@@ -136,7 +136,7 @@ export function PlanPage({
 						</Link>
 					))}
 				</nav>
-				<details className="mt-4 border-t border-line pt-3">
+				<details className="mt-4 border-t border-border pt-3">
 					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
 						Practice history, XP and streaks
 					</summary>
@@ -155,7 +155,7 @@ export function PlanPage({
 						</section>
 					)}
 				</details>
-				<details className="mt-4 border-t border-line pt-3">
+				<details className="mt-4 border-t border-border pt-3">
 					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
 						Goal, pace and study time
 					</summary>
@@ -260,7 +260,7 @@ export function PlanPage({
 					</section>
 				)}
 
-				<details className="mt-4 border-t border-line pt-3">
+				<details className="mt-4 border-t border-border pt-3">
 					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
 						Level estimates and milestones
 					</summary>

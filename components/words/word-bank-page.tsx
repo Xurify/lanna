@@ -652,7 +652,7 @@ export function WordBankPage({
 												onClick={() => setConfirmingPhraseId(phrase.id)}
 												title="Remove the phrase"
 												aria-label={`Remove ${phrase.text}`}
-												className="grid size-8 shrink-0 place-items-center rounded-xl text-muted-foreground opacity-60 transition-[color,background-color,opacity] hover:bg-miss/10 hover:text-miss pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-coarse:size-11"
+												className="grid size-8 shrink-0 place-items-center rounded-xl text-muted-foreground opacity-60 transition-[color,background-color,opacity] hover:bg-miss/10 hover:text-miss pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100 pointer-coarse:size-11"
 											>
 												<Trash2Icon className="size-4" />
 											</button>

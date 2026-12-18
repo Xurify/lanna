@@ -529,7 +529,7 @@ function ClozeRep({
 								/>
 							</span>
 						) : (
-							<span className="q-blank mx-1 w-[5ch]" aria-label="blank" />
+							<span className="q-blank mx-1 w-[5ch]" role="img" aria-label="blank" />
 						)}
 						<span>{item.after}</span>
 					</p>
@@ -540,7 +540,11 @@ function ClozeRep({
 						) : hideMeaning && !locked ? null : picture && !locked ? (
 							<span data-testid="lesson-translation">
 								{translationAroundPicture(item.translation, picture).map((part, i) =>
-									i % 2 ? <span key={i} className="q-blank mx-0.5 w-[4ch]" aria-label="the pictured word" /> : part,
+									i % 2 ? (
+										<span key={i} className="q-blank mx-0.5 w-[4ch]" role="img" aria-label="the pictured word" />
+									) : (
+										part
+									),
 								)}
 							</span>
 						) : (

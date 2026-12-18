@@ -56,11 +56,12 @@ export function Composer({
 	return (
 		<form
 			data-testid="composer"
-			className={
+			className={cn(
+				"rounded-xl focus-within:ring-1 focus-within:ring-inset focus-within:ring-ink-3",
 				toolbar
 					? "grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 px-2 pt-2 pb-2"
-					: "flex items-end gap-1.5 p-1.5"
-			}
+					: "flex items-end gap-1.5 p-1.5",
+			)}
 			onSubmit={(event) => {
 				event.preventDefault();
 				act();

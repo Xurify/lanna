@@ -1,43 +1,4 @@
 {
-	"outtrue/aria-label-needs-role": {
-		"components/climb.tsx": 2,
-		"components/exam/exam-player.tsx": 1,
-		"components/hours-sheet.tsx": 1,
-		"components/lesson/lesson-reps.tsx": 2,
-		"components/reading/book-list.tsx": 1,
-		"components/review-session.tsx": 2,
-		"components/settings/keys-section.tsx": 1,
-		"components/sidebar.tsx": 1,
-		"components/speak/freestyle-player.tsx": 1,
-		"components/speak/self-talk-player.tsx": 1,
-		"components/speak/speak-player.tsx": 1,
-		"components/speak/speech-debrief.tsx": 1,
-		"components/today.tsx": 1,
-		"components/words/cheatsheets.tsx": 1
-	},
-	"outtrue/image-needs-name": {
-		"components/settings/provider-icons.tsx": 13
-	},
-	"outtrue/known-tokens": {
-		"components/chat/asked-about.tsx": 1,
-		"components/day-path.tsx": 2,
-		"components/day-split.tsx": 1,
-		"components/learning-nav.tsx": 1,
-		"components/miss-why.tsx": 2,
-		"components/plan/plan-page.tsx": 3,
-		"components/plan/skills.tsx": 1,
-		"components/quiet/jump-palette.tsx": 1,
-		"components/reading/check.tsx": 1,
-		"components/review-session.tsx": 1,
-		"components/settings/controls.tsx": 1,
-		"components/speak/rescue-panel.tsx": 1,
-		"components/task-frame.tsx": 1,
-		"components/today.tsx": 2,
-		"components/watch/discover.tsx": 2
-	},
-	"outtrue/label-in-name": {
-		"components/chat-attach-menu.tsx": 2
-	},
 	"outtrue/logical-properties": {
 		"components/accent-keyboard.tsx": 2,
 		"components/activity-section.tsx": 2,
@@ -177,9 +138,6 @@
 		"components/words/phrase-loop-player.tsx": 2,
 		"components/words/word-bank-page.tsx": 12,
 		"components/words/word-check.tsx": 3
-	},
-	"outtrue/no-double-disabled": {
-		"components/add-language-dialog.tsx": 1
 	},
 	"outtrue/no-important": {
 		"app/not-found.tsx": 1,
@@ -430,10 +388,6 @@
 		"components/speak/speak-player.tsx": 1,
 		"components/ui/country-flag.tsx": 1
 	},
-	"outtrue/reveal-on-focus": {
-		"components/mermaid-inline.tsx": 1,
-		"components/words/word-bank-page.tsx": 1
-	},
 	"outtrue/smart-punctuation": {
 		"components/abort-turn-dialog.tsx": 1,
 		"components/activity-section.tsx": 1,
@@ -616,14 +570,5 @@
 		"components/words/word-check.tsx": 7,
 		"components/words/word-estimate-panel.tsx": 3,
 		"components/writing/hard-words-writing.tsx": 6
-	},
-	"outtrue/transition-covers-change": {
-		"components/reading/check.tsx": 1
-	},
-	"outtrue/visible-focus": {
-		"components/composer.tsx": 1,
-		"components/review-session.tsx": 1,
-		"components/settings/ai-section.tsx": 1,
-		"components/settings/model-menu.tsx": 1
 	}
 }
