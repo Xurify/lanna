@@ -789,6 +789,7 @@ export interface AspectSide {
 	lemma: string;
 	past?: string;
 	future?: string;
+	example?: { sk: string; en: string; form: string };
 }
 
 export interface AspectSketch {

@@ -66,9 +66,8 @@ type ContrastLine = LessonExplain["contrast"]["first"];
 
 const stem = (lemma: string) => lemma.toLowerCase().replace(/ť$/u, "");
 const lineFor = (side: AspectSide, explain?: LessonExplain): ContrastLine | undefined =>
-	explain
-		? [explain.contrast.first, explain.contrast.second].find((l) => l.form.toLowerCase().startsWith(stem(side.lemma)))
-		: undefined;
+	[explain?.contrast.first, explain?.contrast.second].find((l) => l?.form.toLowerCase().startsWith(stem(side.lemma))) ??
+	side.example;
 
 function Stroke({ finished }: { finished: boolean }) {
 	return (
@@ -150,6 +149,7 @@ function FormRow({ label, imperfective, perfective }: { label: string; imperfect
 
 export function AspectExplain({ sketch, explain }: { sketch: AspectSketch; explain?: LessonExplain }) {
 	const { imperfective, perfective } = sketch;
+	const lines = [lineFor(imperfective, explain), lineFor(perfective, explain)];
 	return (
 		<figure className="flex flex-col gap-3 font-prose text-[15px] leading-relaxed" data-testid="aspect-sketch">
 			<div className="grid grid-cols-[3.25rem_1fr_1fr] items-baseline gap-x-4 gap-y-1 sm:grid-cols-[4rem_14rem_14rem]">
@@ -158,11 +158,11 @@ export function AspectExplain({ sketch, explain }: { sketch: AspectSketch; expla
 				<Head side={perfective} finished />
 				<FormRow label="past" imperfective={imperfective.past} perfective={perfective.past} />
 				<FormRow label="future" imperfective={imperfective.future} perfective={perfective.future} />
-				{explain && (
+				{lines.some(Boolean) && (
 					<>
 						<span className={cn(ROW_LABEL, "mt-1")}>e.g.</span>
-						<Example line={lineFor(imperfective, explain)} />
-						<Example line={lineFor(perfective, explain)} />
+						<Example line={lines[0]} />
+						<Example line={lines[1]} />
 					</>
 				)}
 			</div>

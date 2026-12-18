@@ -59,7 +59,27 @@ describe("the aspect sketch under a missed twin (the drawing, the forms, one exa
 		assert.equal((html.match(/<svg/g) ?? []).length, 2);
 		assert.ok(html.includes("<circle"), "the perfective line ends at a result");
 		assert.ok(html.includes("budem čítať") && html.includes("prečítam"), "both futures sit side by side");
-		assert.ok(!html.includes("e.g."), "no example row without the family's contrast");
+		assert.ok(!html.includes("e.g."), "no example row without an example");
+	});
+
+	it("shows the pair's own example under each verb, with no grammar link", () => {
+		const html = renderToStaticMarkup(
+			<AspectExplain
+				sketch={{
+					imperfective: {
+						...sketch.imperfective,
+						example: { sk: "Čítam knihu.", en: "I'm reading a book.", form: "Čítam" },
+					},
+					perfective: {
+						...sketch.perfective,
+						example: { sk: "Prečítam knihu.", en: "I'll read the book through.", form: "Prečítam" },
+					},
+				}}
+			/>,
+		);
+		assert.ok(html.includes("e.g."));
+		assert.ok(html.indexOf(">Čítam</b>") < html.indexOf(">Prečítam</b>"));
+		assert.ok(!html.includes("href="), "the link belongs to the family's own explanation");
 	});
 
 	it("puts each contrast sentence under its own verb when the pair is the one the contrast is about", () => {

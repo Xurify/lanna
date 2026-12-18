@@ -492,6 +492,25 @@ test("every aspect pair carries a sketch of its own two verbs, imperfective firs
 	);
 });
 
+test("every aspect pair carries one example of each verb, written with that verb", () => {
+	const info = aspectPairInfo(entries);
+	const sketches = PAIRS.map((p) => info(p)?.aspect).filter((a) => a !== undefined);
+	assert.equal(sketches.length, 12);
+	for (const { imperfective, perfective } of sketches)
+		for (const side of [imperfective, perfective]) {
+			assert.ok(side.example, `${side.lemma} has an example`);
+			assert.ok(side.example.sk.includes(side.example.form), `${side.example.sk} holds ${side.example.form}`);
+			assert.ok(side.example.en.length > 0);
+		}
+	const buy = info(PAIRS.find((p) => p.id === "kupovat-vs-kupit")!)?.aspect;
+	assert.equal(
+		buy?.imperfective.example?.sk,
+		"Kupujem knihu.",
+		"the two examples differ only in the verb when they can",
+	);
+	assert.equal(buy?.perfective.example?.sk, "Kúpim knihu.");
+});
+
 test("the Dvojičky pair ids are the pairs file's ids for the task reps too", () => {
 	const ids = new Set(PAIRS.map((p) => p.id));
 	const plan = pairsLessonFor(entries, "pairs-stories", { seed: 9 });

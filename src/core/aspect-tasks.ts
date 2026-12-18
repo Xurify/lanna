@@ -19,7 +19,7 @@ import {
 	type PairExtras,
 	type UnitId,
 } from "./lesson.ts";
-import { chapterPairs, pairMembers, type PairDef } from "./pairs.ts";
+import { chapterPairs, pairMembers, twinSentences, type PairDef, type PairSentence } from "./pairs.ts";
 import { entryLemma, exampleText, type LexiconEntry } from "./review.ts";
 
 const CELL_ROWS = ["imperfective", "perfective"];
@@ -133,15 +133,56 @@ export function gridCells(
 
 const cellLabel = (row: number, col: number) => `${CELL_ROWS[row]} · ${CELL_COLS[col]}`;
 
+type ExampleLine = NonNullable<AspectSide["example"]>;
+
+const lineOf = (s: PairSentence): ExampleLine => {
+	const example = s.entry.examples[s.index]!;
+	return { sk: exampleText(example), en: example.en, form: s.form };
+};
+
+const lineWords = (line: ExampleLine) =>
+	new Set(
+		line.sk
+			.toLowerCase()
+			.split(/[^\p{L}]+/u)
+			.filter((w) => w.length > 2 && w !== line.form.toLowerCase()),
+	);
+
+function exampleLines(imp: LexiconEntry, perf: LexiconEntry): [ExampleLine, ExampleLine] | null {
+	const sentences = twinSentences(imp, perf);
+	const finiteFirst = (member: "a" | "b", entry: LexiconEntry) => {
+		const side = sentences.filter((s) => s.member === member).map(lineOf);
+		const finite = side.filter((l) => l.form.toLowerCase() !== entryLemma(entry).toLowerCase());
+		return finite.length > 0 ? finite : side;
+	};
+	const imps = finiteFirst("a", imp);
+	const perfs = finiteFirst("b", perf);
+	let best: { score: number; pair: [ExampleLine, ExampleLine] } | null = null;
+	for (const i of imps) {
+		const shared = lineWords(i);
+		for (const p of perfs) {
+			const overlap = [...lineWords(p)].filter((w) => shared.has(w)).length;
+			const score = overlap * 100 - i.sk.length - p.sk.length;
+			if (!best || score > best.score) best = { score, pair: [i, p] };
+		}
+	}
+	return best?.pair ?? null;
+}
+
 function aspectSketch(imp: LexiconEntry, perf: LexiconEntry, accepted: ReadonlySet<string>): AspectSketch {
 	const cells = gridCells(imp, perf, accepted);
 	const form = (row: number, col: number) => cells?.find((c) => c.row === row && c.col === col)?.form ?? undefined;
-	const side = (entry: LexiconEntry, past?: string, future?: string): AspectSide => ({
+	const examples = exampleLines(imp, perf);
+	const side = (entry: LexiconEntry, past?: string, future?: string, example?: ExampleLine): AspectSide => ({
 		lemma: entryLemma(entry),
 		...(past ? { past } : {}),
 		...(future ? { future } : {}),
+		...(example ? { example } : {}),
 	});
-	return { imperfective: side(imp, form(0, 0), form(0, 2)), perfective: side(perf, form(1, 0), form(1, 1)) };
+	return {
+		imperfective: side(imp, form(0, 0), form(0, 2), examples?.[0]),
+		perfective: side(perf, form(1, 0), form(1, 1), examples?.[1]),
+	};
 }
 
 function explainFor(entries: readonly LexiconEntry[], family: MixupFamily, imp: string, perf: string): PairExtras {
