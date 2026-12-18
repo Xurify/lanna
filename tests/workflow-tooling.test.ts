@@ -140,7 +140,11 @@ describe("sandbox-run helpers", () => {
 			"{DATA_DIR}/shots",
 		]);
 		assert.equal(parsed.seed, true);
+		assert.equal(parsed.seedActivity, false);
 		assert.equal(parsed.timeoutSeconds, 45);
+		const activity = parseSandboxRunArgs(["--seed-activity", "--", "node", "x.mjs"]);
+		assert.equal(activity.seed, true);
+		assert.equal(activity.seedActivity, true);
 		assert.ok(parsed.copyLanguagesFrom?.endsWith(path.join("data", "languages")));
 		assert.deepEqual(substituteCommandArgs(parsed.command, "http://127.0.0.1:4321", "/tmp/sbx"), [
 			"node",

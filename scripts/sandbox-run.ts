@@ -11,6 +11,7 @@ const SNAPSHOT_DIR_NAME = ".seed-snapshot";
 
 export interface SandboxRunOptions {
 	seed: boolean;
+	seedActivity: boolean;
 	copyLanguagesFrom?: string;
 	timeoutSeconds: number;
 	keepDir: boolean;
@@ -26,6 +27,7 @@ export function parseSandboxRunArgs(args: readonly string[], root: string = ROOT
 	const command = divider >= 0 ? [...args.slice(divider + 1)] : [];
 
 	let seed = false;
+	let seedActivity = false;
 	let copyLanguagesFrom: string | undefined;
 	let timeoutSeconds = 90;
 	let keepDir = false;
@@ -37,6 +39,9 @@ export function parseSandboxRunArgs(args: readonly string[], root: string = ROOT
 		const arg = flagArgs[index]!;
 		if (arg === "--seed") {
 			seed = true;
+		} else if (arg === "--seed-activity") {
+			seed = true;
+			seedActivity = true;
 		} else if (arg === "--keep-dir") {
 			keepDir = true;
 		} else if (arg === "--prod") {
@@ -67,7 +72,7 @@ export function parseSandboxRunArgs(args: readonly string[], root: string = ROOT
 		}
 	}
 
-	return { seed, copyLanguagesFrom, timeoutSeconds, keepDir, prod, buildFirst, resetDir, command };
+	return { seed, seedActivity, copyLanguagesFrom, timeoutSeconds, keepDir, prod, buildFirst, resetDir, command };
 }
 
 export function snapshotSandboxProfiles(sandboxDir: string, root: string = ROOT): void {
@@ -211,7 +216,7 @@ async function main(): Promise<void> {
 	const rawArgs = process.argv.slice(2);
 	if (rawArgs.includes("-h") || rawArgs.includes("--help") || rawArgs.length === 0) {
 		console.log(
-			"Usage: bun scripts/sandbox-run.ts [--seed] [--copy-languages [dir]] [--timeout 90] [--keep-dir] -- <command...>\n" +
+			"Usage: bun scripts/sandbox-run.ts [--seed] [--seed-activity] [--copy-languages [dir]] [--timeout 90] [--keep-dir] -- <command...>\n" +
 				"  Replaces {URL} and {DATA_DIR} in <command>, and sets LANNA_SANDBOX_URL / LANNA_SANDBOX_DATA_DIR.",
 		);
 		process.exit(rawArgs.length === 0 ? 1 : 0);
@@ -250,6 +255,10 @@ async function main(): Promise<void> {
 			]);
 			const failedStatus = parallelStatuses.find((status) => status !== 0);
 			if (failedStatus !== undefined) process.exit(failedStatus);
+			if (options.seedActivity) {
+				const activityStatus = await runSeedScript("seed-activity.ts", loaderArgs, seedEnv);
+				if (activityStatus !== 0) process.exit(activityStatus);
+			}
 			if (copiedLanguages.length > 0) {
 				seedAddedLanguageProfiles(plan.dir, copiedLanguages);
 			}
