@@ -250,7 +250,7 @@
 		"components/language-switcher.tsx": 14,
 		"components/lanna-mark.tsx": 3,
 		"components/lesson/case-sketch.tsx": 1,
-		"components/lesson/grammar-explain.tsx": 3,
+		"components/lesson/grammar-explain.tsx": 2,
 		"components/lesson/ink.tsx": 1,
 		"components/lesson/lesson-chrome.tsx": 2,
 		"components/lesson/lesson-end-screen.tsx": 25,

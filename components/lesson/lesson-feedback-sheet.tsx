@@ -26,7 +26,7 @@ import {
 	lessonLanguage,
 	praiseFor,
 } from "@/src/core";
-import { GrammarExplain, type Rep, LESSON_COLUMN, WHY_LABEL, Fact, knownLine } from "./lesson-shared";
+import { AspectExplain, GrammarExplain, type Rep, LESSON_COLUMN, WHY_LABEL, Fact, knownLine } from "./lesson-shared";
 
 export function FeedbackSheet({
 	rep,
@@ -87,6 +87,7 @@ export function FeedbackSheet({
 	const hasMore =
 		!!item.pair?.bridge ||
 		!!item.pair?.explain ||
+		!!item.pair?.aspect ||
 		unitBridges(item.unit, bridgeLangs).length > 0 ||
 		examples.length > 0;
 	const [marked, setMarked] = useState(false);
@@ -267,7 +268,11 @@ export function FeedbackSheet({
 						)}
 						{(more || !hasMore) && (
 							<div className="lanna-rise mt-2 flex flex-col gap-4">
-								{item.pair?.explain && <GrammarExplain explain={item.pair.explain} />}
+								{item.pair?.aspect ? (
+									<AspectExplain sketch={item.pair.aspect} explain={item.pair.explain} />
+								) : (
+									item.pair?.explain && <GrammarExplain explain={item.pair.explain} />
+								)}
 								<dl className="grid gap-x-6 gap-y-2 font-prose text-[15px] leading-relaxed sm:grid-cols-[6rem_1fr]">
 									{item.pair?.bridge ? (
 										<>

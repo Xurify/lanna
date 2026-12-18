@@ -471,6 +471,27 @@ test("every aspect pair carries the family's cue; only the pair its contrast is 
 	);
 });
 
+test("every aspect pair carries a sketch of its own two verbs, imperfective first", () => {
+	const info = aspectPairInfo(entries);
+	const read = info(PAIRS.find((p) => p.id === "citat-vs-precitat")!)?.aspect;
+	assert.equal(read?.imperfective.lemma, "čítať");
+	assert.equal(read?.perfective.lemma, "prečítať");
+	const write = info(PAIRS.find((p) => p.id === "pisat-vs-napisat")!)?.aspect;
+	assert.equal(write?.imperfective.lemma, "písať");
+	assert.equal(write?.perfective.lemma, "napísať");
+	for (const sketch of [read!, write!]) {
+		if (sketch.imperfective.future)
+			assert.match(sketch.imperfective.future, /^budem /, "the imperfective future is budem + infinitive");
+		if (sketch.perfective.future)
+			assert.doesNotMatch(sketch.perfective.future, /^budem /, "the perfective present is its future");
+	}
+	const plan = pairsLessonFor(entries, "pairs-plans", { seed: 4 });
+	assert.ok(
+		plan.items.filter((i: LessonItem) => !i.task).every((i) => i.pair?.aspect),
+		"every plans pair rep has a sketch",
+	);
+});
+
 test("the Dvojičky pair ids are the pairs file's ids for the task reps too", () => {
 	const ids = new Set(PAIRS.map((p) => p.id));
 	const plan = pairsLessonFor(entries, "pairs-stories", { seed: 9 });

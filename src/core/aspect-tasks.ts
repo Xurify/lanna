@@ -11,10 +11,12 @@ import {
 	buildPairsLesson,
 	rng,
 	shuffle,
-	type LessonExplain,
+	type AspectSide,
+	type AspectSketch,
 	type LessonItem,
 	type LessonPlan,
 	type LessonTask,
+	type PairExtras,
 	type UnitId,
 } from "./lesson.ts";
 import { chapterPairs, pairMembers, type PairDef } from "./pairs.ts";
@@ -131,16 +133,38 @@ export function gridCells(
 
 const cellLabel = (row: number, col: number) => `${CELL_ROWS[row]} · ${CELL_COLS[col]}`;
 
-function explainFor(family: MixupFamily, a: string, b: string): { cue?: string; explain?: LessonExplain } {
-	const explain = familyExplainFor(family, a, b);
-	return { ...(family.cue ? { cue: family.cue } : {}), ...(explain ? { explain } : {}) };
+function aspectSketch(imp: LexiconEntry, perf: LexiconEntry, accepted: ReadonlySet<string>): AspectSketch {
+	const cells = gridCells(imp, perf, accepted);
+	const form = (row: number, col: number) => cells?.find((c) => c.row === row && c.col === col)?.form ?? undefined;
+	const side = (entry: LexiconEntry, past?: string, future?: string): AspectSide => ({
+		lemma: entryLemma(entry),
+		...(past ? { past } : {}),
+		...(future ? { future } : {}),
+	});
+	return { imperfective: side(imp, form(0, 0), form(0, 2)), perfective: side(perf, form(1, 0), form(1, 1)) };
 }
 
-const pairOf = (family: MixupFamily, imp: string, perf: string, ids: ReadonlyMap<string, string>) => ({
+function explainFor(entries: readonly LexiconEntry[], family: MixupFamily, imp: string, perf: string): PairExtras {
+	const explain = familyExplainFor(family, imp, perf);
+	const twins = aspectTwins(entries, [imp, perf]);
+	return {
+		...(family.cue ? { cue: family.cue } : {}),
+		...(explain ? { explain } : {}),
+		...(twins ? { aspect: aspectSketch(twins[0], twins[1], new Set(family.formsAccepted ?? [])) } : {}),
+	};
+}
+
+const pairOf = (
+	entries: readonly LexiconEntry[],
+	family: MixupFamily,
+	imp: string,
+	perf: string,
+	ids: ReadonlyMap<string, string>,
+) => ({
 	id: ids.get(mixupKey(imp, perf)) ?? mixupKey(imp, perf),
 	rule: family.rule,
 	bridge: family.bridge,
-	...explainFor(family, imp, perf),
+	...explainFor(entries, family, imp, perf),
 });
 
 function gridTasks(
@@ -188,7 +212,7 @@ function gridTasks(
 			hint: "Which cell of the grid does this form belong in?",
 			options: shuffle([answer, ...others.map((c) => cellLabel(c.row, c.col))], rand),
 			task,
-			pair: pairOf(family, imp.slug, perf.slug, ids),
+			pair: pairOf(entries, family, imp.slug, perf.slug, ids),
 		};
 	});
 }
@@ -465,7 +489,7 @@ function cueTasks(
 			hint: question,
 			options: shuffle([row.span, ...shuffle(windows, rand).slice(0, 3)], rand),
 			task: { kind: "cue", span: row.span, phrase: row.phrase ?? row.type, question },
-			pair: pairOf(family, pair[0], pair[1], ids),
+			pair: pairOf(entries, family, pair[0], pair[1], ids),
 		});
 	});
 	return out;
@@ -499,17 +523,14 @@ export function aspectTasks(
 	return [...pool.filter((t) => !recent?.has(t.id)), ...pool.filter((t) => recent?.has(t.id))];
 }
 
-export function aspectPairInfo(
-	entries: readonly LexiconEntry[],
-): (pair: PairDef) => { cue?: string; explain?: LessonExplain } | undefined {
+export function aspectPairInfo(entries: readonly LexiconEntry[]): (pair: PairDef) => PairExtras | undefined {
 	const family = aspectFamily();
 	return (pair) => {
 		const members = pairMembers(entries, pair);
 		if (!family || !members) return undefined;
 		const key = mixupKey(members[0].slug, members[1].slug);
-		return family.pairs.some(([x, y]) => mixupKey(x, y) === key)
-			? explainFor(family, members[0].slug, members[1].slug)
-			: undefined;
+		const twins = family.pairs.find(([x, y]) => mixupKey(x, y) === key);
+		return twins ? explainFor(entries, family, twins[0], twins[1]) : undefined;
 	};
 }
 

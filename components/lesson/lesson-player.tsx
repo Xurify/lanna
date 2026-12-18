@@ -144,6 +144,16 @@ export function LessonPlayer({
 		if (shake === 0) return;
 		shakeEl(repBox.current);
 	}, [shake]);
+	const showingFeedback = mode === "lesson" && !!current;
+	useEffect(() => {
+		const scroller = repBox.current?.parentElement;
+		if (!showingFeedback || !scroller) return;
+		const keepOptionsInView = () =>
+			repBox.current?.querySelector('[data-testid="lesson-options"]')?.scrollIntoView({ block: "nearest" });
+		const watch = new ResizeObserver(keepOptionsInView);
+		watch.observe(scroller);
+		return () => watch.disconnect();
+	}, [showingFeedback]);
 	const startedAt = useRef(Date.now());
 	const shownAt = useRef(Date.now());
 	const firstLatency = useRef<number | null>(null);

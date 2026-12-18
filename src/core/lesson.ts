@@ -780,9 +780,26 @@ export interface LessonItem {
 	forms?: readonly string[];
 	person?: Person;
 	task?: LessonTask;
-	pair?: { id: string; rule: string; bridge: string; cue?: string; explain?: LessonExplain };
+	pair?: { id: string; rule: string; bridge: string } & PairExtras;
 	known?: WordKnown | null;
 	card?: WordCard;
+}
+
+export interface AspectSide {
+	lemma: string;
+	past?: string;
+	future?: string;
+}
+
+export interface AspectSketch {
+	imperfective: AspectSide;
+	perfective: AspectSide;
+}
+
+export interface PairExtras {
+	cue?: string;
+	explain?: LessonExplain;
+	aspect?: AspectSketch;
 }
 
 export interface WordKnown {
@@ -1831,7 +1848,7 @@ export function buildPairsLesson(
 		length?: number;
 		recent?: ReadonlySet<string>;
 		tasks?: readonly LessonItem[];
-		pairInfo?: (pair: PairDef) => { cue?: string; explain?: LessonExplain } | undefined;
+		pairInfo?: (pair: PairDef) => PairExtras | undefined;
 	},
 ): LessonPlan {
 	const rand = rng(opts.seed);
@@ -1862,7 +1879,7 @@ function pairItem(
 	unit: UnitId,
 	entries: readonly LexiconEntry[],
 	rand: () => number,
-	info?: { cue?: string; explain?: LessonExplain },
+	info?: PairExtras,
 ): LessonItem {
 	const ex = s.entry.examples[s.index]!;
 	const gloss = (lemma: string) => {
@@ -1891,6 +1908,7 @@ function pairItem(
 			bridge: pair.bridge,
 			...(info?.cue ? { cue: info.cue } : {}),
 			...(info?.explain ? { explain: info.explain } : {}),
+			...(info?.aspect ? { aspect: info.aspect } : {}),
 		},
 	};
 }

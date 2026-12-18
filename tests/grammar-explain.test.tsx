@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { GrammarExplain } from "../components/lesson/grammar-explain.tsx";
+import { AspectExplain, GrammarExplain } from "../components/lesson/grammar-explain.tsx";
 import type { LessonExplain } from "../src/core/lesson.ts";
 import { patchGlobals } from "./helpers/globals.ts";
 
@@ -44,5 +44,29 @@ describe("the grammar explanation under a missed twin (one contrast, never a les
 		assert.ok(html.includes('rel="noopener noreferrer"'));
 		const other = renderToStaticMarkup(<GrammarExplain explain={{ ...aspect, wiki: "https://example.com/aspect" }} />);
 		assert.equal(other.includes("href="), false, "a link off the allowlist is not rendered");
+	});
+});
+
+describe("the aspect sketch under a missed twin (the drawing, the forms, one example each)", () => {
+	const sketch = {
+		imperfective: { lemma: "čítať", past: "čítal", future: "budem čítať" },
+		perfective: { lemma: "prečítať", past: "prečítal", future: "prečítam" },
+	};
+
+	it("draws an open line for the imperfective and a line ending in a dot for the perfective", () => {
+		const html = renderToStaticMarkup(<AspectExplain sketch={sketch} />);
+		assert.ok(html.includes("goes on, or repeats") && html.includes("done once, as a whole"));
+		assert.equal((html.match(/<svg/g) ?? []).length, 2);
+		assert.ok(html.includes("<circle"), "the perfective line ends at a result");
+		assert.ok(html.includes("budem čítať") && html.includes("prečítam"), "both futures sit side by side");
+		assert.ok(!html.includes("e.g."), "no example row without the family's contrast");
+	});
+
+	it("puts each contrast sentence under its own verb when the pair is the one the contrast is about", () => {
+		const html = renderToStaticMarkup(<AspectExplain sketch={sketch} explain={aspect} />);
+		const first = html.indexOf(`>${aspect.contrast.first.form}</b>`);
+		const second = html.indexOf(`>${aspect.contrast.second.form}</b>`);
+		assert.ok(first > 0 && second > first, "imperfective example first, perfective second");
+		assert.ok(html.includes(aspect.wiki!), "the grammar page link stays");
 	});
 });
