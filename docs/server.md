@@ -58,7 +58,7 @@ Run these before you set anything up. They decide where the server goes.
    TZ=Europe/Bratislava
    ```
 
-   For a public address (7b) add `LANNA_PUBLIC_HOST` and `LANNA_PROXY_SECRET` as shown there. Other settings, all optional: `LANNA_PORT` (default 3010), `LANNA_MEM_LIMIT` (default 2g), `LANNA_UPDATE_YTDLP=1` (update yt-dlp each time the container starts, instead of using the version pinned in the image), `LANNA_DOCKER_BUILD_ARGS` (extra `docker build` arguments, such as `--build-arg NODE_IMAGE=mirror.gcr.io/library/node:26-bookworm-slim --build-arg RUNTIME_IMAGE=mirror.gcr.io/library/debian:bookworm-slim --build-arg BUN_IMAGE=mirror.gcr.io/oven/bun:1.4.3-slim` when Docker Hub refuses with "429 Too Many Requests").
+   For a public address (7b) add `LANNA_PUBLIC_HOST` and `LANNA_PROXY_SECRET` as shown there. Other settings, all optional: `LANNA_PORT` (default 3010), `LANNA_MEM_LIMIT` (default 2g), `LANNA_UPDATE_YTDLP=1` (update yt-dlp each time the container starts, instead of using the version pinned in the image), `LANNA_DOCKER_BUILD_ARGS` (extra `docker build` arguments, such as `--build-arg NODE_IMAGE=mirror.gcr.io/library/node:26-bookworm-slim --build-arg RUNTIME_IMAGE=mirror.gcr.io/library/debian:bookworm-slim --build-arg BUN_IMAGE=mirror.gcr.io/oven/bun:1.5.0-slim` when Docker Hub refuses with "429 Too Many Requests").
 
 5. **First start.** The update script builds the image, runs the boot check, and starts the container:
 
