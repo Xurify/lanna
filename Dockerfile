@@ -3,9 +3,9 @@
 # The base images come from Docker Hub, which rate-limits shared addresses:
 # --build-arg NODE_IMAGE=mirror.gcr.io/library/node:26-bookworm-slim
 # --build-arg RUNTIME_IMAGE=mirror.gcr.io/library/debian:bookworm-slim
-# --build-arg BUN_IMAGE=mirror.gcr.io/oven/bun:1.4.3-slim use Google's mirror of them.
+# --build-arg BUN_IMAGE=mirror.gcr.io/oven/bun:1.5.0-slim use Google's mirror of them.
 ARG NODE_IMAGE=node:26-bookworm-slim
-ARG BUN_IMAGE=oven/bun:1.4.3-slim
+ARG BUN_IMAGE=oven/bun:1.5.0-slim
 ARG RUNTIME_IMAGE=debian:bookworm-slim
 
 FROM ${BUN_IMAGE} AS bun
