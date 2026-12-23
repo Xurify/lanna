@@ -30,8 +30,8 @@ The rule is **W5**; the shape is `.github/pull_request_template.md`. This repo's
      bun run pr:attach -- create --title "..." --body-file pr-body.md
      bun run pr:attach -- edit <number> --body-file pr-body.md
      ```
-     Plain `gh pr create/edit --attach` appends uploaded URLs at the bottom of the body instead of rewriting `./` links inside tables; always use `pr:attach` so table screenshots render cleanly.
-   - **Always include images and screenshots of the changed thing**: A PR is not ready for review until the screenshots are attached and rendered in the PR body. Never hand back a PR to the user without embedded screenshots.
+     Use `pr:attach` rather than plain `gh pr create/edit --attach`: it also checks that every image exists and that no `./` link survives in the live body.
+   - A learner-facing PR is ready for review once its screenshots render in the PR body.
 4. **Try it**: one checkbox per thing to check: the route in the sandbox, what to do, what to see.
 5. **Where**: one link per part of the diff, `https://github.com/Xurify/lanna/blob/<head SHA>/<path>#L<from>-L<to>`, the part the learner sees first, then the logic, the tests, the docs and skills. Re-pin the SHA and the lines after the last push (`git rev-parse HEAD`).
 6. **Removed**: anything a learner has now that the PR takes away. The owner signs that off.

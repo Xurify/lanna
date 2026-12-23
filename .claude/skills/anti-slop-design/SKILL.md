@@ -5,7 +5,7 @@ description: "Checklist of the visual tells that make a UI look AI-generated (In
 
 # Anti-slop design
 
-A page an agent builds from defaults looks like every other page an agent built from defaults. The learner notices, even without a name for it, and reads it as "nobody decided this". Lanna already has a direction of its own (the trail design, rule E30). This skill keeps new work on it.
+A page an agent builds from defaults looks like every other page an agent built from defaults. The learner notices, even without a name for it, and reads it as "nobody decided this". Lanna already has a direction of its own: the quiet tokens in `app/globals.css` and `app/quiet.css`. This skill keeps new work on it.
 
 Use it twice: once **before** you write markup (pick from the "Do instead" column), and once **after** (run the checks at the bottom on your diff).
 
@@ -13,10 +13,10 @@ Use it twice: once **before** you write markup (pick from the "Do instead" colum
 
 | Area | Slop tell | Do instead in Lanna |
 | --- | --- | --- |
-| Type | Inter (or Geist, Space Grotesk) for everything, especially a big centered headline | Chrome in Bricolage Grotesque, prose in Source Sans 3 (E30). Never add a third family. |
+| Type | A default font dropped in without a decision (Inter, Space Grotesk), especially a big centered headline | Geist for the chrome and prose, Fira Sans for `--font-read`, JetBrains Mono for code. Never add another family. |
 | Type | One hero word in italic serif on a sans page | No accent words. Emphasis comes from weight and size inside the existing scale. |
 | Type | All-caps headings and section labels, letter-spaced | Sentence case everywhere (E4a). Labels are short words, not shouted ones. |
-| Color | The lavender/violet accent ("vibe-code purple") | The sun (`--lanna-sun`) is the one action color; the four trail colors (`--lanna-trail-*`) belong to the strands only. Nothing else is saturated. |
+| Color | The lavender/violet accent ("vibe-code purple") | Teal (`--q-teal`) is the one action color. Nothing else is saturated, apart from the exceptions in `CLAUDE.md` (story covers, color words, word pictures). |
 | Color | Permanent dark mode with mid-gray body text | Both themes from the tokens. Body text passes WCAG AA (4.5:1) in each; check the dark theme, where it usually fails. |
 | Color | Gradients on backgrounds, buttons, text or borders | Flat tonal surfaces: ground, card, raised, edge (E30). |
 | Effects | Colored glows, big colored box-shadows | No drop shadows except on menus (E30). Depth comes from the surface tone and a hairline. |
@@ -27,12 +27,12 @@ Use it twice: once **before** you write markup (pick from the "Do instead" colum
 | Layout | "1, 2, 3" numbered steps; a row of big stats | Only when the numbers are real and the order matters to the learner. The top of Today has exactly four indicators (E31); do not add a stat row elsewhere. |
 | Layout | Several layout primitives on one screen (cards + stats + steps + sidebar cards) | Pick one primitive per screen and repeat it. This is the highest-leverage fix. |
 | Icons | Emoji as navigation or feature icons | The app's icon set at one size and stroke. Emoji only inside learner-facing content where they mean something. |
-| Components | shadcn/ui exactly as installed: default radius, default ring, default `shadow-sm`, default slate palette | Use the app's own primitives (`components/ui/learn-buttons.ts` for buttons) and tokens. When you take a shadcn component, restyle radius (12–24 px), color and shadow to the trail tokens before it ships. No native widgets (E4). |
+| Components | shadcn/ui exactly as installed: default radius, default ring, default `shadow-sm`, default slate palette | Use the app's own primitives (`components/ui/learn-buttons.ts` for buttons) and tokens. When you take a shadcn component, restyle radius (12–24 px), color and shadow to the app's tokens before it ships. No native widgets (E4). |
 | Copy | "Supercharge", "Unlock", "Seamless", "Elevate your…", three-word taglines | Plain and short (E30): say what the button does. See the `ux-microcopy` and `humanizer` skills for prose. |
 
 ## The bar
 
-- **One bold choice per screen, and only one.** In Lanna that is usually the climb or the sun-colored main button. Everything around it stays quiet.
+- **One bold choice per screen, and only one.** In Lanna that is usually the teal main button. Everything around it stays quiet.
 - **A decision you can name beats a default you cannot.** If you cannot say why a color, font, radius or shadow is there, take it out or replace it with a token.
 - **Write the decision down.** A new visual rule that every later screen must follow goes into `CLAUDE.md` in the same PR, so the next agent does not fall back to defaults.
 

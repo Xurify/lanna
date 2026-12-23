@@ -12,7 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - **Branch names**: every branch must match `<type>/<kebab-case-slug>` (`feat|fix|refactor|docs|chore|test|perf|style|ci|build`), never generated prefixes (`t3/`, `freebuff/`, `claude/`, `codex/`). If a worktree starts on a generated name, rename it (`git branch -m <type>/<slug>`) before pushing or opening a PR. Enforced by `bun run branch:check`, `.githooks/pre-push`, `scripts/worktree.ts`, and `scripts/pr-attach.mjs` (W2 in `CLAUDE.md`).
 - **Comments**: Code explains itself; name things until it does. A comment is allowed only for something outside this repo (browser, framework, library, platform, third-party API, spec, or where an external number comes from). Full rule under **Code style → Comments** below.
-- **Pull requests**: every PR description MUST show the changed thing with images/screenshots before asking for a review (Day and Night screenshots attached via `gh pr create/edit --attach`). Include: what changes for the learner, Day and Night screenshots, how to try it, commit-pinned links to the code, what was and was not checked. Template `.github/pull_request_template.md`, rule W5, steps in the `pr-description` skill. Never open or hand back a PR without embedded screenshots of the change.
+- **Pull requests**: a PR that changes something a learner sees shows it in Day and Night screenshots, attached with `bun run pr:attach`, before it asks for a review. Include: what changes for the learner, the screenshots, how to try it, commit-pinned links to the code, what was and was not checked. Template `.github/pull_request_template.md`, rule W5, steps in the `pr-description` skill. A PR with no visible change leaves the screenshots section out.
 
 # Code style
 
@@ -56,8 +56,8 @@ Code you add or change follows this rule. An older comment goes when the code ar
 Before you design or restyle any screen, component, page or artifact, read `.claude/skills/anti-slop-design/SKILL.md` (Claude Code loads it as the `anti-slop-design` skill). It lists the tells that make a UI look machine-made and what Lanna does instead. In short:
 
 - No gradients, glows, colored shadows, glassmorphism, or thick colored top/left card borders.
-- No Inter-everywhere, no italic-serif accent word, no all-caps labels. Bricolage Grotesque for the chrome, Source Sans 3 for prose.
-- No lavender/purple accent. One action color (`--lanna-sun`); the trail colors belong to the strands only.
+- No italic-serif accent word, no all-caps labels, no new font family. Geist for the chrome and prose, Fira Sans for `--font-read`, JetBrains Mono for code.
+- No lavender/purple accent. One action color, teal (`--q-teal`, also reachable as `--lanna-sun`).
 - No centered hero with a badge, no rows of identical icon cards, no stat banners or "1, 2, 3" steps for decoration, no emoji navigation.
 - No stock shadcn/ui look: restyle radius, color and shadow to the app's tokens.
 - One layout primitive per screen, one bold choice per screen, body text that passes WCAG AA in both themes.
