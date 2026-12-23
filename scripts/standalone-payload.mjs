@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as zlib from "node:zlib";
@@ -324,10 +325,18 @@ function compactWikiAudioForStandalone(parsed) {
 	return { base: parsed.base, e: examples, l: lemmas };
 }
 
-function compressBrotliMax(buffer) {
-	return zlib.brotliCompressSync(buffer, {
+function compressBrotliMax(buffer, cacheDir) {
+	const cached = cacheDir && path.join(cacheDir, `${createHash("sha256").update(buffer).digest("hex")}.br`);
+	if (cached && fs.existsSync(cached)) return fs.readFileSync(cached);
+	const compressed = zlib.brotliCompressSync(buffer, {
 		params: { [zlib.constants.BROTLI_PARAM_QUALITY]: zlib.constants.BROTLI_MAX_QUALITY },
 	});
+	if (cached) {
+		fs.mkdirSync(cacheDir, { recursive: true });
+		fs.writeFileSync(`${cached}.tmp`, compressed);
+		fs.renameSync(`${cached}.tmp`, cached);
+	}
+	return compressed;
 }
 
 function minifyJsonTree(directory) {
@@ -348,7 +357,7 @@ function minifyJsonTree(directory) {
 	return freedBytes;
 }
 
-export function compressStandaloneCurriculum(standalone) {
+export function compressStandaloneCurriculum(standalone, { cacheDir } = {}) {
 	const curriculumDir = path.join(standalone, "curriculum");
 	if (!fs.existsSync(curriculumDir)) return { freedBytes: 0, lexiconUnpackedBytes: new Map() };
 
@@ -368,7 +377,7 @@ export function compressStandaloneCurriculum(standalone) {
 			const beforeBytes = fs.statSync(lexiconPath).size;
 			const parsed = JSON.parse(fs.readFileSync(lexiconPath, "utf8"));
 			const compactedBuffer = Buffer.from(JSON.stringify(compactLexiconForStandalone(parsed)), "utf8");
-			const compressed = compressBrotliMax(compactedBuffer);
+			const compressed = compressBrotliMax(compactedBuffer, cacheDir);
 			fs.writeFileSync(`${lexiconPath}.br`, compressed);
 			fs.rmSync(lexiconPath, { force: true });
 			lexiconUnpackedBytes.set(profileEntry.name, compactedBuffer.byteLength);
@@ -380,7 +389,7 @@ export function compressStandaloneCurriculum(standalone) {
 			const beforeBytes = fs.statSync(wikiAudioPath).size;
 			const parsed = JSON.parse(fs.readFileSync(wikiAudioPath, "utf8"));
 			const compactedBuffer = Buffer.from(JSON.stringify(compactWikiAudioForStandalone(parsed)), "utf8");
-			const compressed = compressBrotliMax(compactedBuffer);
+			const compressed = compressBrotliMax(compactedBuffer, cacheDir);
 			fs.writeFileSync(`${wikiAudioPath}.br`, compressed);
 			fs.rmSync(wikiAudioPath, { force: true });
 			freedBytes += Math.max(0, beforeBytes - compressed.byteLength);

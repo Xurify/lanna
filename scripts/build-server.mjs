@@ -200,7 +200,7 @@ function buildLexiconFrequencyIndexes(standaloneRoot) {
 				(left, right) =>
 					(counts.get(right.slug) ?? 0) - (counts.get(left.slug) ?? 0) ||
 					rankShare(left) - rankShare(right) ||
-					left.slug.localeCompare(right.slug),
+					left.slug.localeCompare(right.slug, "en"),
 			)
 			.map((entry) => entry.slug);
 
@@ -216,7 +216,9 @@ function buildLexiconFrequencyIndexes(standaloneRoot) {
 	}
 }
 
-const compressedCurriculum = compressStandaloneCurriculum(STANDALONE);
+const compressedCurriculum = compressStandaloneCurriculum(STANDALONE, {
+	cacheDir: path.join(ROOT, ".next", "cache", "lanna-brotli"),
+});
 if (compressedCurriculum.freedBytes > 0) {
 	console.log(
 		`[build-server] compressed standalone curriculum (-${(compressedCurriculum.freedBytes / (1024 * 1024)).toFixed(2)} MB)`,

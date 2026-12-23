@@ -104,6 +104,7 @@ const nextConfig: NextConfig = {
 		];
 	},
 	experimental: {
+		...(process.env.LANNA_BUILD_WORKERS ? { cpus: Number(process.env.LANNA_BUILD_WORKERS) } : {}),
 		// Next buffers a request body for the proxy up to this size and silently cuts off the rest.
 		proxyClientMaxBodySize: "10mb",
 		// A page rendered before the click (components/instant-navigation.tsx) is reused by
@@ -111,6 +112,8 @@ const nextConfig: NextConfig = {
 		// lib/render-ahead.ts counts on this number.
 		staleTimes: { static: 30 },
 	},
+	// scripts/install-local.mjs runs the type check beside the build and stops on an error.
+	typescript: { ignoreBuildErrors: process.env.LANNA_TYPES_CHECKED_SEPARATELY === "1" },
 	// Public build metadata only; no new runtime Electron version API.
 	env: { LANNA_VERSION: pkg.version, LANNA_HOMEPAGE: pkg.homepage },
 	// Desktop target (Electron wrapper, 2026-09-17): standalone output = a

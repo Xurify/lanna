@@ -26,7 +26,7 @@
  * way, same day).
  */
 import { spawn } from "node:child_process";
-import { probeEnv, verifyProviderRuntime } from "./smoke-provider-runtime.mjs";
+import { probeEnv } from "./smoke-provider-runtime.mjs";
 import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -40,7 +40,7 @@ const SERVER = path.join(STANDALONE, "server.js");
 const ELECTRON_MODE = process.argv.includes("--electron");
 const RUNTIME = ELECTRON_MODE ? createRequire(import.meta.url)("electron") : process.execPath;
 
-const POLL_MS = 500;
+const POLL_MS = 50;
 const BOOT_TIMEOUT_MS = 30_000;
 /** GET-only probes — the routes that exercised today's failure class. /start
  *  is where a fresh profile lands, so the setup page must render too. */
@@ -83,9 +83,25 @@ function isFirstRunRedirect(res) {
 	return res.status === 307 && new URL(res.location, "http://127.0.0.1").pathname === "/start";
 }
 
+function checkProviderRuntime() {
+	return new Promise((resolve, reject) => {
+		const script = path.join(ROOT, "scripts", "smoke-provider-runtime.mjs");
+		const child = spawn(process.execPath, [script, "--standalone", STANDALONE, "--runtime", RUNTIME], {
+			stdio: ["ignore", "ignore", "pipe"],
+		});
+		let errors = "";
+		child.stderr.on("data", (chunk) => (errors += chunk));
+		child.on("error", reject);
+		child.on("exit", (code) =>
+			code === 0 ? resolve() : reject(new Error(`provider runtime check failed\n${errors}`)),
+		);
+	});
+}
+
 async function main() {
 	// /api/models only reads catalogs; initialize the real lazy SDK offline too.
-	verifyProviderRuntime(STANDALONE, RUNTIME);
+	const provider = checkProviderRuntime();
+	provider.catch(() => {});
 	const port = await freePort();
 	const url = `http://127.0.0.1:${port}`;
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-smoke-"));
@@ -134,10 +150,13 @@ async function main() {
 	const kill = () =>
 		new Promise((resolve) => {
 			if (exited) return resolve();
-			const done = () => resolve();
+			const done = () => {
+				clearTimeout(forceKill);
+				resolve();
+			};
 			child.once("exit", done);
 			child.kill("SIGTERM");
-			setTimeout(() => {
+			const forceKill = setTimeout(() => {
 				if (!exited) {
 					try {
 						child.kill("SIGKILL");
@@ -167,6 +186,8 @@ async function main() {
 		console.log(
 			`[smoke-server] boot ok: GET / → ${boot.status}${boot.status === 200 ? "" : ` → ${boot.location} (first run)`} (${url})`,
 		);
+
+		await provider;
 
 		// 2) API surface: every probe must be 200.
 		for (const route of PROBES) {

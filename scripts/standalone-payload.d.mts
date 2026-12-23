@@ -2,7 +2,10 @@ export const KEEP_AT_ROOT: Set<string>;
 
 export function curateStandalone(standalone: string): string[];
 
-export function compressStandaloneCurriculum(standalone: string): {
+export function compressStandaloneCurriculum(
+	standalone: string,
+	options?: { cacheDir?: string },
+): {
 	freedBytes: number;
 	lexiconUnpackedBytes: Map<string, number>;
 };
