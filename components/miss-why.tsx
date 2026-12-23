@@ -91,7 +91,8 @@ function yoursDetail(
 		const spelledAsLemma = other.isLemma && sameWord(given, other.lemma);
 		const which = !other.isLemma ? (
 			<>
-				{other.cases ? `the ${caseLabel(other.cases.given)}` : "a form"} of {w(other.lemma)},{" "}
+				{other.cases ? `the ${caseLabel(other.cases.given)}` : other.form ? `the ${other.form}` : "a form"} of{" "}
+				{w(other.lemma)},{" "}
 			</>
 		) : spelledAsLemma ? null : (
 			<>{w(other.lemma)}, </>

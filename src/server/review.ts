@@ -2,6 +2,8 @@ import { activeProfile } from "../../config.ts";
 import { processWide } from "../core/process-wide.ts";
 import { fastLower, loadLexicon } from "../agent/lexicon.ts";
 import { compareAnswer, foldDiacritics } from "../core/language.ts";
+import { inCyrillic } from "../core/romanized.ts";
+import { formNameIn } from "../core/form-name.ts";
 import { activeLanguage } from "./active-language.ts";
 import { nextDue, previewIntervals, review, type Rating } from "../core/fsrs.ts";
 import { caseOfUnit, classifyExample, describeForm, shortGloss, triggerOf } from "../core/lesson.ts";
@@ -583,7 +585,7 @@ export function answerReview(input: ReviewAnswer, now = new Date()): ReviewOutco
 	const meta = reviewStore.readMetaSnapshot().meta;
 	const blank = blankOf(card, input.spans, cardsSnapshot.cards, cardsSnapshot.generation);
 	const verdict = compareAnswer(blank.answer, input.given, tag());
-	const word = targetWordOf(blank, input.given);
+	const word = inCyrillic(targetWordOf(blank, input.given), tag(), [card.answer, card.lemma]);
 	const wordVerdict = blank.words > 1 ? compareAnswer(card.answer, word, tag()) : verdict;
 	const help: ReviewHelp = {
 		...(input.hints ? { hints: input.hints } : {}),
@@ -701,6 +703,12 @@ function missOf(
 	return missOfTarget(reviewCard, blankOf(reviewCard, spans), givenAnswer);
 }
 
+function onlyFormName(entry: LexiconEntry | undefined, answer: string): string | undefined {
+	if (!entry || compareAnswer(entryLemma(entry), answer, tag()) === "exact") return undefined;
+	const name = formNameIn(entry, answer, activeLanguage().id, tag());
+	return name?.includes(" or ") ? undefined : name;
+}
+
 function missOfTarget(
 	target: MissTarget,
 	blank: Blank,
@@ -709,8 +717,9 @@ function missOfTarget(
 	const lexicon = loadLexicon();
 	const missed = missedGap(target, blank, givenAnswer, lexicon);
 	if (!missed) return null;
-	const { card, given } = missed;
+	const { card } = missed;
 	const entry = lexicon?.bySlug.get(card.slug);
+	const given = inCyrillic(missed.given, tag(), [card.lemma, ...(entry?.forms ?? [])]);
 	const unit = entry
 		? classifyExample(entry, { sk: card.sentence, cloze: { answer: card.answer, at: card.at } })
 		: null;
@@ -752,7 +761,7 @@ function missOfTarget(
 			gloss: givenGrammar.gloss,
 			isLemma: givenGrammar.lemma === word,
 		});
-	const form = entry && unit ? describeForm(entry, card.answer, unit) : undefined;
+	const form = (entry && unit ? describeForm(entry, card.answer, unit) : undefined) ?? onlyFormName(entry, card.answer);
 	const trigger = unit && unit !== "words" ? triggerOf(card.sentence, card.at, unit) : undefined;
 	const forms = entry ? knownForms(entry) : [];
 	const neededCase = unit ? caseOfUnit(unit) : undefined;
@@ -782,6 +791,10 @@ function missOfTarget(
 			? caseContrast(entry, given, card.answer, activeLanguage().id, tag())
 			: undefined;
 	if (cases?.needed) reason.cases = cases;
+	else if (reason.slip === "same-word" && !reason.givenForm && entry) {
+		const givenForm = formNameIn(entry, given, activeLanguage().id, tag());
+		if (givenForm) reason.givenForm = givenForm;
+	}
 	const otherEntry = reason.other ? ranked[rankedEntriesOfGiven.indexOf(reason.other)]?.e : undefined;
 	return { reason, ...(entry ? { entry } : {}), ...(otherEntry ? { otherEntry } : {}) };
 }

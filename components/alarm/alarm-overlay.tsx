@@ -28,7 +28,7 @@ import { CapLabel } from "@/components/ui/cap-label";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { DiacriticBar } from "@/components/diacritic-bar";
 import { MissWhy } from "@/components/miss-why";
-import { PlayButton, stopSpeaking } from "@/components/speech";
+import { PlayButton, prefetchSpeech, speak, stopSpeaking } from "@/components/speech";
 import { sfx } from "@/components/lesson/sound";
 import { startAlarmSound, stopAlarmSound, unlockAlarmAudio } from "./alarm-audio.ts";
 import type { ActiveAlarmSession } from "./alarm-bus.ts";
@@ -89,6 +89,25 @@ interface FeedbackState {
 	reason?: MissReason;
 }
 
+const VOICE_KEY = "lanna:alarm-voice";
+const MIN_FEEDBACK_MS = 900;
+const MAX_SPEECH_WAIT_MS = 8000;
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function readVoiceOn(): boolean {
+	try {
+		return localStorage.getItem(VOICE_KEY) !== "off";
+	} catch {
+		return true;
+	}
+}
+
+function writeVoiceOn(on: boolean): void {
+	try {
+		localStorage.setItem(VOICE_KEY, on ? "on" : "off");
+	} catch {}
+}
+
 type OverlayPhase = "ringing" | "drilling" | "done";
 
 export function AlarmOverlay({
@@ -138,8 +157,8 @@ export function AlarmOverlay({
 	const blitzRepsRef = useRef<RecordedBlitzRep[]>([]);
 	const completionClientIdRef = useRef<string>(`alarm-${session.triggeredAt}-${alarm.id}`);
 	const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-	const autoAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const finishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const pendingContinueRef = useRef(0);
+	const [voiceOn, setVoiceOn] = useState(readVoiceOn);
 	const completedRef = useRef<boolean>(false);
 
 	const currentItem = useMemo(() => {
@@ -156,7 +175,7 @@ export function AlarmOverlay({
 		drillRequest.current?.abort();
 		const controller = new AbortController();
 		drillRequest.current = controller;
-		if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
+		pendingContinueRef.current += 1;
 		setLoadingDrill(true);
 		setFeedback(null);
 		setAnswerText("");
@@ -216,8 +235,7 @@ export function AlarmOverlay({
 			cancelled = true;
 			stopAlarmSound();
 			stopSpeaking();
-			if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
-			if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
+			pendingContinueRef.current += 1;
 			if (holdIntervalRef.current) clearInterval(holdIntervalRef.current);
 		};
 	}, [alarm.tone, alarm.gradualRamp]);
@@ -278,6 +296,7 @@ export function AlarmOverlay({
 		async (emergency: boolean) => {
 			if (completedRef.current) return;
 			completedRef.current = true;
+			pendingContinueRef.current += 1;
 			stopAlarmSound();
 			stopSpeaking();
 			setAlarmRinging(false);
@@ -310,10 +329,8 @@ export function AlarmOverlay({
 	);
 
 	const advanceToNextItem = useCallback(() => {
-		if (autoAdvanceTimerRef.current) {
-			clearTimeout(autoAdvanceTimerRef.current);
-			autoAdvanceTimerRef.current = null;
-		}
+		pendingContinueRef.current += 1;
+		stopSpeaking();
 		setFeedback(null);
 		setAnswerText("");
 		setBaseFormShown(false);
@@ -323,13 +340,29 @@ export function AlarmOverlay({
 		setIdleRemaining(idleReRingSeconds);
 	}, [idleReRingSeconds]);
 
+	const toggleVoice = () => {
+		noteInteraction();
+		if (voiceOn) stopSpeaking();
+		writeVoiceOn(!voiceOn);
+		setVoiceOn(!voiceOn);
+	};
+
+	const continueFromFeedback = () => {
+		if (correctCount >= targetCorrect) void finishAlarm(false);
+		else advanceToNextItem();
+	};
+
+	useEffect(() => {
+		if (voiceOn && phase === "drilling" && currentItem && currentLanguage)
+			prefetchSpeech(currentItem.sentence, currentLanguage.code);
+	}, [voiceOn, phase, currentItem, currentLanguage]);
+
 	const handleSubmitAnswer = async (event?: React.FormEvent) => {
 		event?.preventDefault();
 		if (phase !== "drilling" || !currentItem || submitting || hidden !== readHiddenLanguages()) return;
 
 		if (feedback) {
-			if (finishTimerRef.current) return;
-			advanceToNextItem();
+			continueFromFeedback();
 			return;
 		}
 
@@ -408,21 +441,21 @@ export function AlarmOverlay({
 				...(outcome.reason ? { reason: outcome.reason } : {}),
 			});
 
+			const spoken = voiceOn
+				? speak(currentItem.sentence, currentLanguage ?? undefined).catch(() => {})
+				: Promise.resolve();
 			if (outcome.accepted) {
 				const nextCorrect = correctCount + 1;
 				setCorrectCount(nextCorrect);
 				if (outcome.verdict === "exact") sfx.right(nextCorrect);
 				else sfx.almost();
 
-				if (nextCorrect >= targetCorrect) {
-					finishTimerRef.current = setTimeout(() => {
-						void finishAlarm(false);
-					}, 650);
-				} else {
-					autoAdvanceTimerRef.current = setTimeout(() => {
-						advanceToNextItem();
-					}, 900);
-				}
+				const pending = ++pendingContinueRef.current;
+				void Promise.all([wait(MIN_FEEDBACK_MS), Promise.race([spoken, wait(MAX_SPEECH_WAIT_MS)])]).then(() => {
+					if (pendingContinueRef.current !== pending) return;
+					if (nextCorrect >= targetCorrect) void finishAlarm(false);
+					else advanceToNextItem();
+				});
 			} else {
 				sfx.wrong();
 			}
@@ -699,7 +732,7 @@ export function AlarmOverlay({
 											ref={inputRef}
 											type="text"
 											value={answerText}
-											disabled={submitting}
+											readOnly={submitting}
 											autoComplete="off"
 											autoCorrect="off"
 											autoCapitalize="none"
@@ -714,7 +747,7 @@ export function AlarmOverlay({
 												if (belongsToLayoutAccent(event.nativeEvent)) return;
 												if (event.key === "Enter" && feedback) {
 													event.preventDefault();
-													advanceToNextItem();
+													if (!event.repeat) continueFromFeedback();
 												}
 											}}
 											className="q-field min-h-11 flex-1 font-prose text-base text-foreground placeholder:text-ink-4"
@@ -776,6 +809,24 @@ export function AlarmOverlay({
 								{drillError && <p className="text-xs text-miss">{drillError}</p>}
 
 								<DiacriticBar variant="keys" language={currentLanguage} />
+
+								<button
+									type="button"
+									onMouseDown={(event) => event.preventDefault()}
+									onClick={toggleVoice}
+									title="Read each sentence aloud after you answer"
+									data-testid="alarm-voice-toggle"
+									className="q-hit inline-flex h-8 items-center gap-1.5 self-start text-xs font-medium text-ink-2 transition-colors hover:text-foreground"
+								>
+									{voiceOn ? (
+										<Volume2Icon className="size-3.5 text-ink-3" strokeWidth={1.6} aria-hidden="true" />
+									) : (
+										<VolumeXIcon className="size-3.5 text-ink-3" strokeWidth={1.6} aria-hidden="true" />
+									)}
+									<CapLabel>
+										Read answers aloud: <span className="text-ink-3">{voiceOn ? "on" : "off"}</span>
+									</CapLabel>
+								</button>
 							</div>
 						) : null}
 					</div>

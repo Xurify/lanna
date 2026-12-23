@@ -1,5 +1,6 @@
 import { foldDiacritics, normalizeAnswer } from "./language.ts";
 import { caseReferenceFor } from "./grammar-reference.ts";
+import { formNameIn } from "./form-name.ts";
 import { formContrast, type CaseName, type Declension, type FormMismatch } from "./form-cells.ts";
 import { formSlip, type FormSlip } from "./form-slip.ts";
 import { shortGloss } from "./lesson.ts";
@@ -23,6 +24,7 @@ export interface MissWord {
 	lemma: string;
 	gloss: string;
 	isLemma: boolean;
+	form?: string;
 	alsoMeans?: string;
 	hereMeans?: string;
 	partOfSpeech?: string;
@@ -244,10 +246,12 @@ export function missWordOf(
 			? caseContrast(other, opts.typed, opts.answer, opts.language, tag)
 			: undefined;
 	const example = contrastExample(other.examples, opts.typed, tag, other.en);
+	const form = opts.isLemma || cases ? undefined : formNameIn(other, opts.typed, opts.language, tag);
 	const word: MissWord = {
 		lemma: otherLemma,
 		gloss: shortGloss(other.en),
 		isLemma: opts.isLemma,
+		...(form ? { form } : {}),
 		...(alsoMeans ? { alsoMeans } : {}),
 		...(hereMeans ? { hereMeans } : {}),
 		...(pos ? { partOfSpeech: pos[0], herePartOfSpeech: pos[1] } : {}),

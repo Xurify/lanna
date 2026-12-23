@@ -109,6 +109,7 @@ The seed source is hand-written. Edit nodes, chains, clusters or goals there, th
 
 - Only 4 words (from slovak.wiki's hand-checked set) have full declension tables checked against JÚĽŠ. 2,958 more have rule-generated form sets that slovak.wiki verified. For the rest, `lookup_word` says plainly that the form is not in the dictionary.
 - Slovak is the only built-in language. Russian, Estonian and the others are added from **Add a language…**.
+- A Russian answer can be typed in Latin letters (`khorosho`, `horosho`); the app grades it and shows it in Cyrillic. Where the soft sign tells two verb forms apart, type it as an apostrophe: `govorit'` is говорить, `govorit` is говорит.
 - Estonian and Russian come with a course written by hand (`curriculum/estonian/`, `curriculum/russian/`): every case and verb form is drilled where Tatoeba has the sentences, and the rest is covered by tutor sessions. Another added language gets a course generated when it is added. The Dvojičky pairs and the aspect tasks are Slovak content and do not appear for the others.
 - Edge speech could not be tested in the build sandbox (no network there). The fallback to the next tier was tested.
 - Example sentences come from slovak.wiki's curated set or from Tatoeba (CC BY 2.0 FR). The review page credits them, and each card names which one it is.

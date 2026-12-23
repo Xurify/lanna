@@ -40,6 +40,7 @@ import {
 	applyGapInput,
 	belongsToLayoutAccent,
 	compareAnswer,
+	inCyrillic,
 	diacriticSlips,
 	ratingCeiling,
 	ratingFor,
@@ -547,8 +548,9 @@ export function ReviewSession({
 	const cycleBlanks = useCallback(() => inputRefs.current.filter((el): el is HTMLInputElement => el !== null), []);
 	useFieldCycle(cycleBlanks);
 
-	const check = (parts: string[]) => {
+	const check = (typedParts: string[]) => {
 		if (!rawPrompt || verdict) return;
+		const parts = typedParts.map((part, i) => inCyrillic(part, tag, [gaps[i] ?? "", rawPrompt.card.lemma]));
 		const answer = parts.join(" ");
 		const v = compareAnswer(rawPrompt.answer, answer, tag);
 		setGivenParts(parts);
