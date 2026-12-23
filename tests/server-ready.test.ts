@@ -70,7 +70,19 @@ describe("electron/server-ready", () => {
 		const startedAt = Date.now();
 		const pending = waitUntilUp("http://127.0.0.1:1", { child, timeoutMs: 5_000 });
 		setTimeout(() => child.emit("exit", 1, null), 20);
-		await assert.rejects(pending, /server exited before answering/);
+		await assert.rejects(pending, { code: "SERVER_EXITED", message: /server exited before answering/ });
 		assert.ok(Date.now() - startedAt < 1_000);
+	});
+
+	test("marks a server that outlasts the deadline as slow, not exited", async () => {
+		const child = Object.assign(new EventEmitter(), {
+			stdout: new EventEmitter(),
+			exitCode: null,
+			signalCode: null,
+		});
+		await assert.rejects(waitUntilUp("http://127.0.0.1:1", { child, timeoutMs: 100 }), {
+			code: "SERVER_SLOW",
+			message: /server never answered/,
+		});
 	});
 });

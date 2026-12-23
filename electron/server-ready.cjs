@@ -19,7 +19,7 @@ function waitUntilUp(url, options = {}) {
 		let activeRequest = null;
 
 		const deadlineTimer = setTimeout(() => {
-			finishError(new Error(`server never answered on ${url}`));
+			finishError(Object.assign(new Error(`server never answered on ${url}`), { code: "SERVER_SLOW" }));
 		}, timeoutMs);
 
 		function cleanup() {
@@ -112,7 +112,11 @@ function waitUntilUp(url, options = {}) {
 		}
 
 		function handleExit(code, signal) {
-			finishError(new Error(`server exited before answering on ${url} (code=${code} signal=${signal})`));
+			finishError(
+				Object.assign(new Error(`server exited before answering on ${url} (code=${code} signal=${signal})`), {
+					code: "SERVER_EXITED",
+				}),
+			);
 		}
 
 		if (child) {
