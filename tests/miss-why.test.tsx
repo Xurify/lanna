@@ -113,7 +113,7 @@ const CASES: { why: string; slug: string; sentence: string; given: string; says:
 		sentence: "Idem do školy.",
 		given: "chodím",
 		says: [
-			"You wrote chodím a form of chodiť, to go (habitually)",
+			"You wrote chodím the I form of chodiť, to go (habitually)",
 			"Needed here idem ísť, to go I form",
 			"ísť is one trip, now or planned; chodiť is repeated, a habit.",
 		],
@@ -125,7 +125,7 @@ const CASES: { why: string; slug: string; sentence: string; given: string; says:
 		sentence: "Dostanem knihu.",
 		given: "dostávam",
 		says: [
-			"You wrote dostávam a form of dostávať, to get Needed here",
+			"You wrote dostávam the I form of dostávať, to get Needed here",
 			"Needed here dostanem dostať, to get I form",
 			"dostávať · imperfective: the process, a habit or the act itself",
 			"dostať · perfective: one act seen as finished, with a result",
@@ -188,7 +188,11 @@ const CASES: { why: string; slug: string; sentence: string; given: string; says:
 		slug: "vecera",
 		sentence: "Večera je o šiestej.",
 		given: "večerom",
-		says: ["You wrote večerom a form of večer, evening", "Needed here večera dinner", "Dobrý večer!"],
+		says: [
+			"You wrote večerom the instrumental singular or dative plural of večer, evening",
+			"Needed here večera dinner",
+			"Dobrý večer!",
+		],
 	},
 	{
 		why: "a missing accent on another word's dictionary form is not 'a form of' it",
@@ -226,8 +230,16 @@ const CASES: { why: string; slug: string; sentence: string; given: string; says:
 		slug: "vecera",
 		sentence: "Večera je o šiestej.",
 		given: "večeru",
-		says: ["You wrote večeru večera with another ending", "Needed here večera dinner"],
+		says: ["You wrote večeru večera, accusative singular", "Needed here večera dinner"],
 		never: ["another word"],
+	},
+	{
+		why: "another person of the card's own verb is named",
+		slug: "tvrdit",
+		sentence: "Sused tvrdí, že auto tam stálo celé ráno.",
+		given: "tvrdia",
+		says: ["You wrote tvrdia tvrdiť, they form", "Needed here tvrdí tvrdiť, to claim he / she / it form"],
+		never: ["another ending"],
 	},
 	{
 		why: "no answer shows only the word the sentence needs",

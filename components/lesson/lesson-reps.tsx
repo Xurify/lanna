@@ -12,6 +12,7 @@ import {
 	belongsToLayoutAccent,
 	caseOfUnit,
 	compareAnswer,
+	inCyrillic,
 	formContrast,
 	formSlip,
 	gradeListen,
@@ -381,7 +382,11 @@ function ClozeRep({
 
 	const submit = () => {
 		if (locked || !given.trim()) return;
-		onGrade(given, listen ? gradeListen(item, given, tag) : compareAnswer(item.answer, given, tag, item.alternatives));
+		const answer = inCyrillic(given, tag, [item.answer, ...(item.alternatives ?? []), item.sentence]);
+		onGrade(
+			answer,
+			listen ? gradeListen(item, answer, tag) : compareAnswer(item.answer, answer, tag, item.alternatives),
+		);
 	};
 
 	const judge = (o: string): RepVerdict =>

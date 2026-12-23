@@ -1,6 +1,7 @@
 export type LanguageId = string;
 
 import { isOtherMarkForm } from "./mark-forms.ts";
+import { isRomanized, matchesRomanized } from "./romanized.ts";
 import { isVariantMatch, knownVariants } from "./variants.ts";
 export { isVariantMatch, knownVariants };
 
@@ -307,6 +308,12 @@ export function compareAnswer(
 ): AnswerVerdict {
 	const g = normalizeAnswer(given, tag);
 	if (!g) return "wrong";
+	if (isRomanized(given, tag))
+		return [expected, ...alternatives, ...knownVariants(expected, tag)].some(
+			(answer) => normalizeAnswer(answer, tag) === g || matchesRomanized(answer, given),
+		)
+			? "exact"
+			: "wrong";
 	const accepted = [expected, ...alternatives, ...knownVariants(expected, tag)]
 		.map((a) => normalizeAnswer(a, tag))
 		.filter(Boolean);

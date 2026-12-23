@@ -9,6 +9,7 @@ import { DiacriticBar } from "@/components/diacritic-bar";
 import { useActiveLanguage } from "@/components/speech";
 import {
 	compareAnswer,
+	inCyrillic,
 	missVerdict,
 	PROBE_TURNS,
 	unitInfo,
@@ -123,18 +124,19 @@ export function LadderStage({
 
 	const submit = async () => {
 		if (checking || result || !given.trim()) return;
-		const verdict = compareAnswer(item.answer, given, tag);
+		const answer = inCyrillic(given, tag, [item.answer]);
+		const verdict = compareAnswer(item.answer, answer, tag);
 		setChecking(true);
 		try {
 			const output = await post<AnswerOut>("/api/placement/answer", {
 				id: start.id,
 				itemId: item.id,
-				given,
+				given: answer,
 				verdict,
 				ms: Date.now() - itemAt.current,
 			});
 			setProgress(output.progress);
-			const nextResult = { given, verdict: output.verdict, judged: output.judged, next: output.item };
+			const nextResult = { given: answer, verdict: output.verdict, judged: output.judged, next: output.item };
 			setResult(nextResult);
 			const hasTutorNote = Boolean(output.judged?.accepted && output.judged.note?.trim());
 			if (output.verdict !== "wrong" && !hasTutorNote) {

@@ -42,6 +42,7 @@ import {
 	belongsToLayoutAccent,
 	isWatchItem,
 	judgeTyped,
+	inCyrillic,
 	LISTEN_XP,
 	listenXp,
 	PEEK_AFTER_REPLAYS,
@@ -317,8 +318,8 @@ export function ListenPlayer({
 	};
 
 	const submit = () => {
-		const given = draft.trim();
-		if (!item || current || !given) return;
+		if (!item || current || !draft.trim()) return;
+		const given = inCyrillic(draft.trim(), lang?.tag ?? "", [item.sentence]);
 		answerWith(given, sheet ? judgeTyped(given, item.sentence, lang?.tag) : judgeTyped(given, item.sentence));
 	};
 
