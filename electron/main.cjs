@@ -6,6 +6,7 @@ const {
 	app,
 	BrowserWindow,
 	clipboard,
+	dialog,
 	Menu,
 	ipcMain,
 	nativeImage,
@@ -91,13 +92,18 @@ if (!app.requestSingleInstanceLock()) {
 	app.quit();
 } else {
 	app.on("second-instance", () => {
-		const win = BrowserWindow.getAllWindows()[0];
-		if (win) {
-			if (win.isMinimized()) win.restore();
-			win.focus();
-		}
+		revealOrReopen({ BrowserWindow, reopen: reopenWindow });
 	});
-	main();
+	main().catch(failStartup);
+}
+
+function failStartup(error) {
+	log(`startup failed: ${error?.stack ?? error}`);
+	dialog.showErrorBox(
+		`${PRODUCT_NAME} could not start`,
+		`${error?.message ?? error}\n\nDetails are in ${path.join(app.getPath("userData"), "logs", "main.log")}.`,
+	);
+	app.quit();
 }
 
 let serverProcess = null;
@@ -108,6 +114,8 @@ let shuttingDown = false;
 const cleanupHooks = [];
 let desktopAPISecret = null;
 let reopenWindow = null;
+let slowServerStart = null;
+const SLOW_START_LIMIT_MS = 5 * 60_000;
 const trustedAppWindows = new Set();
 
 process.on("uncaughtException", (err) => {
@@ -118,6 +126,7 @@ process.on("uncaughtException", (err) => {
 
 const { choosePort, readPreferredPort } = require("./server-port.cjs");
 const { waitUntilUp } = require("./server-ready.cjs");
+const { revealOrReopen } = require("./window-reveal.cjs");
 
 function freePort() {
 	return new Promise((resolve, reject) => {
@@ -625,8 +634,14 @@ async function main() {
 			`data dir: ${DATA_DIR()}${fs.existsSync(AUTH_FILE()) ? " · auth.json: present" : " · auth.json: ABSENT (no BYOK keys yet)"}`,
 		);
 		await startServer(new URL(url).port);
-		await waitUntilUp(url, { child: serverProcess });
-		log(`server up: ${url}`);
+		try {
+			await waitUntilUp(url, { child: serverProcess });
+			log(`server up: ${url}`);
+		} catch (error) {
+			if (error?.code !== "SERVER_SLOW") throw error;
+			log(`${error.message}; opening the window while the server finishes starting`);
+			slowServerStart = waitUntilUp(url, { child: serverProcess, timeoutMs: SLOW_START_LIMIT_MS });
+		}
 	} else {
 		log(`dev mode: ${devUrl}`);
 	}
@@ -724,6 +739,13 @@ async function main() {
 	});
 	createWindow(url);
 	log(`window open: ${url}`);
+	slowServerStart?.then(
+		() => {
+			log(`server up: ${url}`);
+			for (const win of BrowserWindow.getAllWindows()) win.webContents.reload();
+		},
+		(error) => failStartup(error),
+	);
 	if (autoUpdater) {
 		checkForUpdates();
 		updateCheckTimer = setInterval(() => checkForUpdates(), UPDATE_CHECK_INTERVAL_MS);
