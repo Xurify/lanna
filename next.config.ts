@@ -125,7 +125,7 @@ const nextConfig: NextConfig = {
 	// on 127.0.0.1. Harmless for plain web deploys (extra build output).
 	// The manual copies the docs require — public/ and .next/static — are
 	// done by scripts/build-server.mjs.
-	output: "standalone",
+	output: process.env.LANNA_SKIP_STANDALONE === "1" ? undefined : "standalone",
 	// The dev "N" bubble sat on top of the sidebar's Settings button in
 	// desktop:dev; build errors still show as an overlay.
 	devIndicators: false,

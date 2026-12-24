@@ -5,9 +5,12 @@ import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import {
 	applySync,
+	assetsStamp,
+	depsStamp,
 	fullInstallReason,
 	packagingStamp,
 	planSync,
+	readStamp,
 	stageSync,
 	treeHashes,
 	writeStamp,
@@ -76,6 +79,13 @@ test("the quick path is used only over a finished copy with the same packaging",
 	assert.match(reason()!, /packaging setup changed/);
 	writeStamp(resources, packagingStamp(ROOT));
 	assert.equal(reason(), null);
+	assert.deepEqual(readStamp(resources), { packaging: packagingStamp(ROOT), deps: null, assets: null });
+	writeStamp(resources, { packaging: packagingStamp(ROOT), deps: depsStamp(ROOT), assets: assetsStamp(ROOT) });
+	assert.deepEqual(readStamp(resources), {
+		packaging: packagingStamp(ROOT),
+		deps: depsStamp(ROOT),
+		assets: assetsStamp(ROOT),
+	});
 	fs.mkdirSync(path.join(resources, ".lanna-sync"));
 	assert.match(reason()!, /did not finish/);
 });

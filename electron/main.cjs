@@ -40,6 +40,14 @@ const CHROME = {
 	night: { color: "#101214", symbolColor: "#ecedee" },
 };
 const { desktopAPIHeaders, trustedSender } = require("./desktop-api.cjs");
+const {
+	ACTIVE_SLOT_FILE,
+	readActiveSlot,
+	resolveServerSelection,
+	rollbackActiveSlot,
+	serverRoot,
+	writeSlotStatus,
+} = require("./server-slot.cjs");
 const { registerStorageIPC } = require("./storage-ipc.cjs");
 const { registerFontsIPC } = require("./fonts-ipc.cjs");
 const { createYouTube, registerYouTubeIPC } = require("./youtube.cjs");
@@ -80,7 +88,7 @@ const AUTH_FILE = () => path.join(app.getPath("userData"), "auth.json");
 const DATA_DIR = () => path.join(app.getPath("userData"), "data");
 
 function serverEntry() {
-	return path.join(process.resourcesPath, "server", "standalone", "server.js");
+	return resolveServerSelection(process.resourcesPath).entry;
 }
 
 if (process.env.LANNA_DEV_URL) {
@@ -115,6 +123,10 @@ const cleanupHooks = [];
 let desktopAPISecret = null;
 let reopenWindow = null;
 let slowServerStart = null;
+let activeSlotGeneration = 0;
+let activeSlotReloading = false;
+let activeSlotReloadQueued = false;
+let activeSlotWatcher = null;
 const SLOW_START_LIMIT_MS = 5 * 60_000;
 const trustedAppWindows = new Set();
 
@@ -189,16 +201,16 @@ function log(line) {
 	} catch {}
 }
 
-function startServer(port) {
+function startServer(port, entry = serverEntry()) {
 	return new Promise((resolve, _reject) => {
 		const child = spawn(
 			process.execPath,
 			// On macOS, Next's native title setter otherwise registers this Node-mode process as a foreground app.
 			process.platform === "darwin"
-				? ["--require", path.join(process.resourcesPath, "server-title-guard.cjs"), serverEntry()]
-				: [serverEntry()],
+				? ["--require", path.join(process.resourcesPath, "server-title-guard.cjs"), entry]
+				: [entry],
 			{
-				cwd: path.dirname(serverEntry()),
+				cwd: path.dirname(entry),
 				env: {
 					...process.env,
 					ELECTRON_RUN_AS_NODE: "1",
@@ -312,6 +324,143 @@ function killServer({ forceSync = false } = {}) {
 		serverKillTimer.unref?.();
 	});
 	return serverKillPromise;
+}
+
+async function killServerFast() {
+	if (!serverProcess) return;
+	const child = serverProcess;
+	const pid = child.pid;
+	if (child.exitCode !== null || child.signalCode !== null) {
+		clearServerKillTimer();
+		serverProcess = null;
+		return;
+	}
+	clearServerKillTimer();
+	serverProcess = null;
+	serverKillPromise = null;
+	await new Promise((resolve) => {
+		let settled = false;
+		const done = () => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			resolve();
+		};
+		child.once("exit", done);
+		try {
+			child.kill("SIGKILL");
+		} catch {
+			done();
+			return;
+		}
+		const timer = setTimeout(() => {
+			if (child.exitCode === null && child.signalCode === null) forceKillProcessTreeSync(pid);
+			done();
+		}, 200);
+		timer.unref?.();
+	});
+}
+
+async function applyActiveSlotReload(url) {
+	if (shuttingDown) return;
+	const meta = readActiveSlot(process.resourcesPath);
+	if (!meta || meta.generation <= activeSlotGeneration) return;
+	if (activeSlotReloading) {
+		activeSlotReloadQueued = true;
+		return;
+	}
+	activeSlotReloading = true;
+	const startedAt = performance.now();
+	const port = Number(new URL(url).port);
+	const requestedGeneration = meta.generation;
+	try {
+		const target = resolveServerSelection(process.resourcesPath);
+		log(`reloading server slot ${target.slot} (gen=${requestedGeneration}): ${target.entry}`);
+		const killStartedAt = performance.now();
+		await killServerFast();
+		const killMs = Math.round(performance.now() - killStartedAt);
+		const spawnStartedAt = performance.now();
+		await startServer(port, target.entry);
+		await waitUntilUp(url, { child: serverProcess, timeoutMs: 20_000 });
+		const bootMs = Math.round(performance.now() - spawnStartedAt);
+		activeSlotGeneration = requestedGeneration;
+		writeSlotStatus(process.resourcesPath, {
+			generation: requestedGeneration,
+			slot: target.slot,
+			buildId: target.buildId,
+			port,
+			ok: true,
+			appPid: process.pid,
+			pid: serverProcess?.pid ?? null,
+			killMs,
+			bootMs,
+			totalMs: Math.round(performance.now() - startedAt),
+			at: new Date().toISOString(),
+		});
+		log(`server slot ${target.slot} up (gen=${requestedGeneration}, kill=${killMs}ms, boot=${bootMs}ms): ${url}`);
+		for (const win of BrowserWindow.getAllWindows()) {
+			if (!win.isDestroyed()) void win.loadURL(url);
+		}
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		log(`server slot ${meta.slot} failed (gen=${requestedGeneration}): ${message}; rolling back`);
+		const rolledBack = rollbackActiveSlot(process.resourcesPath, meta);
+		activeSlotGeneration = rolledBack.generation;
+		await killServerFast();
+		const fallbackSelection = resolveServerSelection(process.resourcesPath);
+		try {
+			await startServer(port, fallbackSelection.entry);
+			await waitUntilUp(url, { child: serverProcess, timeoutMs: 20_000 });
+			log(`rolled back to slot ${fallbackSelection.slot}: ${url}`);
+			for (const win of BrowserWindow.getAllWindows()) {
+				if (!win.isDestroyed()) void win.loadURL(url);
+			}
+		} catch (rollbackError) {
+			log(`rollback to ${fallbackSelection.slot} failed: ${rollbackError?.message ?? rollbackError}`);
+		}
+		writeSlotStatus(process.resourcesPath, {
+			generation: requestedGeneration,
+			slot: meta.slot,
+			port,
+			ok: false,
+			appPid: process.pid,
+			rolledBackTo: fallbackSelection.slot,
+			error: message,
+			at: new Date().toISOString(),
+		});
+	} finally {
+		activeSlotReloading = false;
+		if (activeSlotReloadQueued) {
+			activeSlotReloadQueued = false;
+			void applyActiveSlotReload(url);
+		}
+	}
+}
+
+function watchActiveSlot(url) {
+	if (!app.isPackaged || process.env.LANNA_DEV_URL) return;
+	const root = serverRoot(process.resourcesPath);
+	if (!fs.existsSync(root)) return;
+	let debounceTimer = null;
+	try {
+		activeSlotWatcher = fs.watch(root, (_eventType, filename) => {
+			if (filename && String(filename) !== ACTIVE_SLOT_FILE) return;
+			if (debounceTimer) clearTimeout(debounceTimer);
+			debounceTimer = setTimeout(() => {
+				debounceTimer = null;
+				void applyActiveSlotReload(url);
+			}, 5);
+			debounceTimer.unref?.();
+		});
+		activeSlotWatcher.unref?.();
+		cleanupHooks.push(() => {
+			if (debounceTimer) clearTimeout(debounceTimer);
+			activeSlotWatcher?.close();
+			activeSlotWatcher = null;
+		});
+	} catch (error) {
+		log(`slot watcher disabled: ${error?.message ?? error}`);
+	}
 }
 
 // Electron approves permission requests automatically by default.
@@ -626,22 +775,36 @@ async function main() {
 	if (!devUrl) {
 		desktopAPISecret = randomBytes(32).toString("hex");
 		const ownedOrigin = new URL(url).origin;
+		const port = Number(new URL(url).port);
 		session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ["<all_urls>"] }, (details, callback) => {
 			callback({ requestHeaders: desktopAPIHeaders(details, ownedOrigin, desktopAPISecret, [...trustedAppWindows]) });
 		});
-		log(`starting server: ${serverEntry()}`);
+		const selection = resolveServerSelection(process.resourcesPath);
+		activeSlotGeneration = selection.generation;
+		log(`starting server (slot=${selection.slot} gen=${selection.generation}): ${selection.entry}`);
 		log(
 			`data dir: ${DATA_DIR()}${fs.existsSync(AUTH_FILE()) ? " · auth.json: present" : " · auth.json: ABSENT (no BYOK keys yet)"}`,
 		);
-		await startServer(new URL(url).port);
+		await startServer(port, selection.entry);
 		try {
 			await waitUntilUp(url, { child: serverProcess });
+			writeSlotStatus(process.resourcesPath, {
+				generation: selection.generation,
+				slot: selection.slot,
+				buildId: selection.buildId,
+				port,
+				ok: true,
+				appPid: process.pid,
+				pid: serverProcess?.pid ?? null,
+				at: new Date().toISOString(),
+			});
 			log(`server up: ${url}`);
 		} catch (error) {
 			if (error?.code !== "SERVER_SLOW") throw error;
 			log(`${error.message}; opening the window while the server finishes starting`);
 			slowServerStart = waitUntilUp(url, { child: serverProcess, timeoutMs: SLOW_START_LIMIT_MS });
 		}
+		watchActiveSlot(url);
 	} else {
 		log(`dev mode: ${devUrl}`);
 	}

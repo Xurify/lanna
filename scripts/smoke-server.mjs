@@ -8,9 +8,15 @@ import * as path from "node:path";
 import { probeEnv, verifyProviderRuntimeAsync } from "./smoke-provider-runtime.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const STANDALONE = path.join(ROOT, ".next", "standalone");
+const argv = process.argv.slice(2);
+const standaloneFlagIndex = argv.indexOf("--standalone");
+const STANDALONE =
+	standaloneFlagIndex >= 0 && argv[standaloneFlagIndex + 1]
+		? path.resolve(argv[standaloneFlagIndex + 1])
+		: path.join(ROOT, ".next", "standalone");
 const SERVER = path.join(STANDALONE, "server.js");
-const ELECTRON_MODE = process.argv.includes("--electron");
+const ELECTRON_MODE = argv.includes("--electron");
+const SKIP_PROVIDER = argv.includes("--skip-provider");
 const RUNTIME = ELECTRON_MODE ? createRequire(import.meta.url)("electron") : process.execPath;
 
 const POLL_MS = 25;
@@ -52,7 +58,7 @@ function isFirstRunRedirect(response) {
 }
 
 async function main() {
-	const providerPromise = verifyProviderRuntimeAsync(STANDALONE, RUNTIME);
+	const providerPromise = SKIP_PROVIDER ? Promise.resolve() : verifyProviderRuntimeAsync(STANDALONE, RUNTIME);
 	providerPromise.catch(() => {});
 
 	const port = await freePort();
