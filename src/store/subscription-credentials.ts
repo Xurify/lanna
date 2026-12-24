@@ -24,7 +24,7 @@ function isCredential(value: unknown): value is Credential {
 
 function read(file: string): SubscriptionFile {
 	try {
-		const raw = JSON.parse(fs.readFileSync(file, "utf-8")) as Partial<SubscriptionFile>;
+		const raw = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ file, "utf-8")) as Partial<SubscriptionFile>;
 		const credentials = Object.fromEntries(
 			Object.entries(raw.credentials ?? {}).filter(([, credential]) => isCredential(credential)),
 		);
@@ -62,7 +62,7 @@ export function fileSubscriptionCredentials(file = SUBSCRIPTIONS_FILE): Subscrip
 	return {
 		deviceId() {
 			const data = read(file);
-			if (!fs.existsSync(file)) write(file, data);
+			if (!fs.existsSync(/*turbopackIgnore: true*/ file)) write(file, data);
 			return data.deviceId;
 		},
 		async read(providerId) {

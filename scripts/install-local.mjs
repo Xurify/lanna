@@ -68,17 +68,24 @@ function discardInBackground(directory) {
 async function buildServer() {
 	fs.rmSync(path.join(ROOT, "dist"), { recursive: true, force: true });
 	discardInBackground(STANDALONE);
-	await step("App", "node", ["node_modules/next/dist/bin/next", "build"], {
+	const hasGeneratedTypes = fs.existsSync(path.join(ROOT, ".next", "types"));
+	const buildNext = step("App", process.execPath, ["--bun", "node_modules/next/dist/bin/next", "build"], {
 		LANNA_TYPES_CHECKED_SEPARATELY: "1",
-		LANNA_BUILD_WORKERS: "4",
+		NEXT_TELEMETRY_DISABLED: "1",
 	});
-	await Promise.all([
-		step("Types", "node", ["scripts/typecheck.mjs"]),
-		step("Server files", process.execPath, ["scripts/build-server.mjs"]),
-	]);
+	if (hasGeneratedTypes) {
+		await Promise.all([buildNext, step("Types", process.execPath, ["scripts/typecheck.mjs"])]);
+		await step("Server files", process.execPath, ["scripts/build-server.mjs"]);
+	} else {
+		await buildNext;
+		await Promise.all([
+			step("Types", process.execPath, ["scripts/typecheck.mjs"]),
+			step("Server files", process.execPath, ["scripts/build-server.mjs"]),
+		]);
+	}
 }
 
-const smoke = () => step("Server starts and answers", "node", ["scripts/smoke-server.mjs", "--electron"]);
+const smoke = () => step("Server starts and answers", process.execPath, ["scripts/smoke-server.mjs", "--electron"]);
 
 function lannaIsRunning() {
 	const result = spawnSync("tasklist", ["/FI", "IMAGENAME eq Lanna.exe", "/NH"], { encoding: "utf8" });

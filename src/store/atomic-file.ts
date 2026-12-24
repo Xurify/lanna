@@ -139,7 +139,7 @@ const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
 export function readTextIfPresent(file: string): string | null {
 	let bytes: Buffer;
 	try {
-		bytes = retryWhileBusy(() => fs.readFileSync(file));
+		bytes = retryWhileBusy(() => fs.readFileSync(/*turbopackIgnore: true*/ file));
 	} catch (error) {
 		if (isMissingFileError(error)) return null;
 		throw error;
@@ -156,11 +156,11 @@ export function preserveCorrupt(file: string): string | null {
 	let stat: fs.BigIntStats;
 	let bytes: Buffer;
 	try {
-		stat = fs.statSync(file, { bigint: true });
+		stat = fs.statSync(/*turbopackIgnore: true*/ file, { bigint: true });
 		if (stat.size === 0n) return null;
 		const key = `${file}\0${stat.ino}\0${stat.size}\0${stat.mtimeNs}`;
 		if (state.preserved.has(key)) return null;
-		bytes = fs.readFileSync(file);
+		bytes = fs.readFileSync(/*turbopackIgnore: true*/ file);
 		state.preserved.add(key);
 	} catch {
 		return null;
@@ -168,10 +168,10 @@ export function preserveCorrupt(file: string): string | null {
 	const directory = path.dirname(file);
 	const prefix = `${path.basename(file)}.corrupt.`;
 	try {
-		for (const name of fs.readdirSync(directory)) {
+		for (const name of fs.readdirSync(/*turbopackIgnore: true*/ directory)) {
 			if (!name.startsWith(prefix)) continue;
-			const existing = path.join(directory, name);
-			if (fs.readFileSync(existing).equals(bytes)) return existing;
+			const existing = path.join(/*turbopackIgnore: true*/ directory, name);
+			if (fs.readFileSync(/*turbopackIgnore: true*/ existing).equals(bytes)) return existing;
 		}
 	} catch {}
 	const stamp = new Date().toISOString().replace(/[:.]/g, "-");

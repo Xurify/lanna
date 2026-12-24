@@ -60,14 +60,14 @@ export const notesStore = {
 	putImage(file: string, bytes: Buffer): void {
 		if (!IMAGE_FILE.test(file)) throw new Error(`not a note image name: ${file}`);
 		fs.mkdirSync(IMAGES(), { recursive: true });
-		const target = path.join(IMAGES(), file);
-		if (!fs.existsSync(target)) writeFileAtomic(target, bytes);
+		const target = path.join(/*turbopackIgnore: true*/ IMAGES(), file);
+		if (!fs.existsSync(/*turbopackIgnore: true*/ target)) writeFileAtomic(target, bytes);
 	},
 	image(file: string): { bytes: Buffer; type: string } | null {
 		const m = IMAGE_FILE.exec(file);
 		if (!m) return null;
 		try {
-			return { bytes: fs.readFileSync(path.join(IMAGES(), file)), type: TYPE_OF_EXT[m[1]!]! };
+			return { bytes: fs.readFileSync(path.join(/*turbopackIgnore: true*/ IMAGES(), file)), type: TYPE_OF_EXT[m[1]!]! };
 		} catch {
 			return null;
 		}

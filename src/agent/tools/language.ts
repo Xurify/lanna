@@ -130,9 +130,12 @@ function allBlocks() {
 	blocks ??= referenceBlocks(
 		Object.fromEntries(
 			fs
-				.readdirSync(REFERENCE_DIR)
+				.readdirSync(/*turbopackIgnore: true*/ REFERENCE_DIR)
 				.filter((file) => file.endsWith(".md") && !EXCLUDED_FROM_SEARCH.has(file.replace(/\.md$/u, "")))
-				.map((file) => [file.replace(/\.md$/u, ""), fs.readFileSync(path.join(REFERENCE_DIR, file), "utf-8")]),
+				.map((file) => [
+					file.replace(/\.md$/u, ""),
+					fs.readFileSync(path.join(/*turbopackIgnore: true*/ REFERENCE_DIR, file), "utf-8"),
+				]),
 		),
 	);
 	return blocks;
@@ -165,7 +168,7 @@ const slovakReferenceTool: AgentTool<typeof referenceInput> = {
 	execute: serverExecute("slovak_reference", referenceInput, async ({ query, topic }) => {
 		try {
 			if (query) return referencePassages(query);
-			if (topic) return fs.readFileSync(path.join(REFERENCE_DIR, `${topic}.md`), "utf-8");
+			if (topic) return fs.readFileSync(path.join(/*turbopackIgnore: true*/ REFERENCE_DIR, `${topic}.md`), "utf-8");
 			return "Pass `query` with the point you are explaining.";
 		} catch {
 			return "The Slovak reference is not available here. Say you are not certain rather than guessing.";

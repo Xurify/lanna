@@ -170,18 +170,33 @@ function keepOnlySubtree(rootDir, allowedRelativePaths) {
 	return freedBytes;
 }
 
+const DEAD_PER_ROUTE_APP_MANIFESTS = new Set([
+	"app-paths-manifest.json",
+	"build-manifest.json",
+	"server-reference-manifest.json",
+	"next-font-manifest.json",
+	"route_client-reference-manifest.js",
+]);
+
 function pruneNextBuildArtifacts(standalone) {
 	let freedBytes = 0;
 	const serverDir = path.join(standalone, ".next", "server");
 	if (!fs.existsSync(serverDir)) return 0;
+	const appDir = path.join(serverDir, "app");
 
 	function walk(currentDir) {
 		for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
 			const fullPath = path.join(currentDir, entry.name);
 			if (entry.isDirectory()) {
 				walk(fullPath);
-			} else if (entry.isFile() && (entry.name.endsWith(".nft.json") || entry.name.endsWith(".map"))) {
-				freedBytes += removeIfExists(fullPath);
+			} else if (entry.isFile()) {
+				const isNestedAppRouteManifest =
+					currentDir !== appDir &&
+					currentDir.startsWith(`${appDir}${path.sep}`) &&
+					DEAD_PER_ROUTE_APP_MANIFESTS.has(entry.name);
+				if (entry.name.endsWith(".nft.json") || entry.name.endsWith(".map") || isNestedAppRouteManifest) {
+					freedBytes += removeIfExists(fullPath);
+				}
 			}
 		}
 	}
@@ -359,10 +374,13 @@ function minifyJsonTree(directory) {
 
 export function compressStandaloneCurriculum(standalone, { cacheDir } = {}) {
 	const curriculumDir = path.join(standalone, "curriculum");
-	if (!fs.existsSync(curriculumDir)) return { freedBytes: 0, lexiconUnpackedBytes: new Map() };
+	if (!fs.existsSync(curriculumDir)) {
+		return { freedBytes: 0, lexiconUnpackedBytes: new Map(), lexiconPayloads: new Map() };
+	}
 
 	let freedBytes = 0;
 	const lexiconUnpackedBytes = new Map();
+	const lexiconPayloads = new Map();
 
 	for (const relativeFile of BUILD_ONLY_CURRICULUM_FILES) {
 		freedBytes += removeIfExists(path.join(curriculumDir, relativeFile));
@@ -381,6 +399,7 @@ export function compressStandaloneCurriculum(standalone, { cacheDir } = {}) {
 			fs.writeFileSync(`${lexiconPath}.br`, compressed);
 			fs.rmSync(lexiconPath, { force: true });
 			lexiconUnpackedBytes.set(profileEntry.name, compactedBuffer.byteLength);
+			lexiconPayloads.set(profileEntry.name, compactedBuffer);
 			freedBytes += Math.max(0, beforeBytes - compressed.byteLength);
 		}
 
@@ -398,7 +417,7 @@ export function compressStandaloneCurriculum(standalone, { cacheDir } = {}) {
 
 	freedBytes += minifyJsonTree(curriculumDir);
 
-	return { freedBytes, lexiconUnpackedBytes };
+	return { freedBytes, lexiconUnpackedBytes, lexiconPayloads };
 }
 
 // Turbopack links each external package into .next/node_modules as

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
@@ -104,7 +105,10 @@ const nextConfig: NextConfig = {
 		];
 	},
 	experimental: {
-		...(process.env.LANNA_BUILD_WORKERS ? { cpus: Number(process.env.LANNA_BUILD_WORKERS) } : {}),
+		workerThreads: true,
+		cpus: process.env.LANNA_BUILD_WORKERS
+			? Number(process.env.LANNA_BUILD_WORKERS)
+			: Math.min(8, Math.max(2, os.cpus().length - 1)),
 		// Next buffers a request body for the proxy up to this size and silently cuts off the rest.
 		proxyClientMaxBodySize: "10mb",
 		// A page rendered before the click (components/instant-navigation.tsx) is reused by

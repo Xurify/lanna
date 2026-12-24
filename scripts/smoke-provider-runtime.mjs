@@ -7,12 +7,12 @@
  * node scripts/smoke-provider-runtime.mjs [--standalone <dir>] [--runtime <Node/Electron>]
  */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
-import { createRequire, registerHooks, syncBuiltinESMExports } from "node:module";
+import { createRequire, syncBuiltinESMExports } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
-import { randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** @param {Record<string, string | undefined>} env @param {string} home @returns {Record<string, string | undefined>} */
@@ -81,6 +81,66 @@ export function verifyProviderRuntime(standalone, runtime = process.execPath) {
 	}
 }
 
+export function verifyProviderRuntimeAsync(standalone, runtime = process.execPath) {
+	const home = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-provider-runtime-"));
+	fs.writeFileSync(path.join(home, "auth.json"), "{}\n", { mode: 0o600 });
+	return new Promise((resolve, reject) => {
+		const child = spawn(runtime, [fileURLToPath(import.meta.url), "--probe", path.resolve(standalone)], {
+			cwd: home,
+			env: { ...probeEnv(process.env, home), ELECTRON_RUN_AS_NODE: "1" },
+			stdio: ["ignore", "pipe", "pipe"],
+		});
+		let stdout = "";
+		let stderr = "";
+		let settled = false;
+		const cleanup = () => {
+			try {
+				fs.rmSync(home, { recursive: true, force: true });
+			} catch {}
+		};
+		const timer = setTimeout(() => {
+			if (settled) return;
+			settled = true;
+			try {
+				child.kill("SIGKILL");
+			} catch {}
+			cleanup();
+			reject(new Error(`provider runtime probe timed out after 30000ms:\n${stdout}${stderr}`));
+		}, 30_000);
+		child.stdout.on("data", (chunk) => {
+			if (stdout.length < 128 * 1024) stdout += chunk.toString("utf8");
+		});
+		child.stderr.on("data", (chunk) => {
+			if (stderr.length < 128 * 1024) stderr += chunk.toString("utf8");
+		});
+		child.on("error", (error) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			cleanup();
+			reject(new Error(`provider runtime probe failed (${error.message}):\n${stdout}${stderr}`));
+		});
+		child.on("close", (code) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			cleanup();
+			if (code !== 0) {
+				reject(new Error(`provider runtime probe failed (${code}):\n${stdout}${stderr}`));
+				return;
+			}
+			try {
+				assert.match(stdout, /native Pi Google initialization passed/, "probe exited without success marker");
+			} catch (error) {
+				reject(error);
+				return;
+			}
+			process.stdout.write(stdout);
+			resolve();
+		});
+	});
+}
+
 // Dedicated child only: nothing delegates to a live transport, even if the SDK
 // changes its fetch path. Count attempts as well: a swallowed guard error fails.
 function closeNetwork() {
@@ -124,12 +184,17 @@ async function probe(standalone) {
 		);
 	};
 	const loaded = new Set();
+	// Bun omits node:module registerHooks; only the Node/Electron --probe child runs this path.
+	const { registerHooks } = await import("node:module");
 	const hooks = registerHooks({
 		resolve(specifier, context, nextResolve) {
 			const result = nextResolve(specifier, context);
 			if (result.url.startsWith("file:")) {
-				inside(fileURLToPath(result.url));
-				loaded.add(fileURLToPath(result.url));
+				const file = fileURLToPath(result.url);
+				if (!loaded.has(file)) {
+					inside(file);
+					loaded.add(file);
+				}
 			} else assert.ok(result.url.startsWith("node:"), `unexpected dependency URL: ${result.url}`);
 			return result;
 		},
@@ -139,88 +204,96 @@ async function probe(standalone) {
 		// factories, never the checkout's module or a direct/fake Google adapter.
 		const entry = pathToFileURL(path.join(root, "node_modules/@earendil-works/pi-ai/dist/index.js"));
 		const { createModels } = await import(entry.href);
-		const models = createModels();
-		for (const [name, factory] of [
-			["google", "googleProvider"],
-			["opencode", "opencodeProvider"],
-			["opencode-go", "opencodeGoProvider"],
-		]) {
-			const provider = (await import(new URL(`providers/${name}.js`, entry).href))[factory]();
-			models.setProvider(provider);
-			const model = provider.getModels().find((candidate) => candidate.api === "google-generative-ai");
-			assert.ok(model, `${name}: missing Google-backed catalog model`);
-			const sentinel = `LANNA_OFFLINE_ON_PAYLOAD_${randomUUID()}`;
-			let reached = 0;
-			const result = await models
-				.streamSimple(
-					model,
-					{ messages: [{ role: "user", content: "Offline initialization only", timestamp: 0 }] },
-					{
-						apiKey: "dummy-offline-provider-gate-not-a-key",
-						onPayload(payload, selected) {
-							assert.equal(selected.api, "google-generative-ai");
-							assert.ok(payload && typeof payload === "object");
-							reached++;
-							throw new Error(sentinel);
-						},
-					},
-				)
-				.result();
-			assert.equal(reached, 1, `${name}: did not reach onPayload: ${result.errorMessage}`);
-			assert.equal(result.stopReason, "error");
-			assert.equal(result.errorMessage, sentinel, `${name}: unexpected initialization error`);
-			noNetwork();
-			console.log(`[smoke-provider-runtime] ${name}: native lazy Google adapter reached onPayload; generation stopped`);
-		}
-		// Exercise the public lazy OAuth surface offline. toAuth evaluates the
-		// real flow module and its imports but neither logs in nor refreshes.
-		for (const [name, factory] of [
-			["github-copilot", "githubCopilotProvider"],
-			["xai", "xaiProvider"],
-			["openai", "openaiProvider"],
-		]) {
-			const provider = (await import(new URL(`providers/${name}.js`, entry).href))[factory]();
-			const credential = {
-				type: "oauth",
-				access:
-					name === "github-copilot"
-						? "tid=offline;proxy-ep=proxy.individual.githubcopilot.com;"
-						: `offline-${name}-oauth-not-a-token`,
-				refresh: "offline-refresh-not-a-token",
-				expires: Date.now() + 3600000,
-				availableModelIds: provider.getModels().map((model) => model.id),
-			};
-			const auth = await provider.auth.oauth.toAuth(credential);
-			assert.equal(auth.apiKey, credential.access);
-			if (name === "github-copilot") assert.equal(auth.baseUrl, "https://api.individual.githubcopilot.com");
-			const seenApis = new Set();
-			for (const model of provider.getModels()) {
-				if (seenApis.has(model.api)) continue;
-				seenApis.add(model.api);
-				const sentinel = `LANNA_OFFLINE_SUBSCRIPTION_${randomUUID()}`;
+		await Promise.all([
+			...[
+				["google", "googleProvider"],
+				["opencode", "opencodeProvider"],
+				["opencode-go", "opencodeGoProvider"],
+			].map(async ([name, factory]) => {
+				const models = createModels();
+				const provider = (await import(new URL(`providers/${name}.js`, entry).href))[factory]();
+				models.setProvider(provider);
+				const model = provider.getModels().find((candidate) => candidate.api === "google-generative-ai");
+				assert.ok(model, `${name}: missing Google-backed catalog model`);
+				const sentinel = `LANNA_OFFLINE_ON_PAYLOAD_${randomUUID()}`;
 				let reached = 0;
-				const result = await provider
+				const result = await models
 					.streamSimple(
-						{ ...model, ...(auth.baseUrl ? { baseUrl: auth.baseUrl } : {}) },
+						model,
 						{ messages: [{ role: "user", content: "Offline initialization only", timestamp: 0 }] },
 						{
-							...auth,
-							maxRetries: 0,
-							onPayload() {
+							apiKey: "dummy-offline-provider-gate-not-a-key",
+							onPayload(payload, selected) {
+								assert.equal(selected.api, "google-generative-ai");
+								assert.ok(payload && typeof payload === "object");
 								reached++;
 								throw new Error(sentinel);
 							},
 						},
 					)
 					.result();
-				assert.equal(reached, 1, `${name}/${model.api}: ${result.errorMessage}`);
-				assert.equal(result.errorMessage, sentinel);
-			}
-			noNetwork();
-			console.log(
-				`[smoke-provider-runtime] ${name}: public native OAuth and ${seenApis.size} transport APIs initialized offline`,
-			);
-		}
+				assert.equal(reached, 1, `${name}: did not reach onPayload: ${result.errorMessage}`);
+				assert.equal(result.stopReason, "error");
+				assert.equal(result.errorMessage, sentinel, `${name}: unexpected initialization error`);
+				noNetwork();
+				console.log(
+					`[smoke-provider-runtime] ${name}: native lazy Google adapter reached onPayload; generation stopped`,
+				);
+			}),
+			...[
+				["github-copilot", "githubCopilotProvider"],
+				["xai", "xaiProvider"],
+				["openai", "openaiProvider"],
+			].map(async ([name, factory]) => {
+				const provider = (await import(new URL(`providers/${name}.js`, entry).href))[factory]();
+				const credential = {
+					type: "oauth",
+					access:
+						name === "github-copilot"
+							? "tid=offline;proxy-ep=proxy.individual.githubcopilot.com;"
+							: `offline-${name}-oauth-not-a-token`,
+					refresh: "offline-refresh-not-a-token",
+					expires: Date.now() + 3600000,
+					availableModelIds: provider.getModels().map((model) => model.id),
+				};
+				const auth = await provider.auth.oauth.toAuth(credential);
+				assert.equal(auth.apiKey, credential.access);
+				if (name === "github-copilot") assert.equal(auth.baseUrl, "https://api.individual.githubcopilot.com");
+				const seenApis = new Set();
+				const uniqueModels = [];
+				for (const model of provider.getModels()) {
+					if (seenApis.has(model.api)) continue;
+					seenApis.add(model.api);
+					uniqueModels.push(model);
+				}
+				await Promise.all(
+					uniqueModels.map(async (model) => {
+						const sentinel = `LANNA_OFFLINE_SUBSCRIPTION_${randomUUID()}`;
+						let reached = 0;
+						const result = await provider
+							.streamSimple(
+								{ ...model, ...(auth.baseUrl ? { baseUrl: auth.baseUrl } : {}) },
+								{ messages: [{ role: "user", content: "Offline initialization only", timestamp: 0 }] },
+								{
+									...auth,
+									maxRetries: 0,
+									onPayload() {
+										reached++;
+										throw new Error(sentinel);
+									},
+								},
+							)
+							.result();
+						assert.equal(reached, 1, `${name}/${model.api}: ${result.errorMessage}`);
+						assert.equal(result.errorMessage, sentinel);
+					}),
+				);
+				noNetwork();
+				console.log(
+					`[smoke-provider-runtime] ${name}: public native OAuth and ${seenApis.size} transport APIs initialized offline`,
+				);
+			}),
+		]);
 		// Resolution/evaluation, not folder-exists checks. This also covers the
 		// previously missing transitive edge and permits legitimate nested deps.
 		for (const name of ["@google/genai", "google-auth-library", "gcp-metadata", "json-bigint", "bignumber.js"]) {

@@ -8,6 +8,7 @@ export function compressStandaloneCurriculum(
 ): {
 	freedBytes: number;
 	lexiconUnpackedBytes: Map<string, number>;
+	lexiconPayloads: Map<string, Buffer>;
 };
 
 export function removeDanglingLinks(directory: string): string[];

@@ -75,7 +75,7 @@ export const readTool: AgentTool<typeof readInput> = {
 			const ext = path.extname(absolute).toLowerCase();
 			const mime = IMAGE_MIME[ext];
 			if (ext === ".pdf") return readPdf(absolute);
-			const buffer = await fs.readFile(absolute);
+			const buffer = await fs.readFile(/*turbopackIgnore: true*/ absolute);
 			if (mime) {
 				return {
 					text: `Read image file [${mime}] — ${path.basename(absolute)} (${formatSize(buffer.byteLength)}), attached as an image.`,
@@ -89,7 +89,7 @@ export const readTool: AgentTool<typeof readInput> = {
 };
 
 async function readPdf(absolute: string): Promise<string> {
-	await fs.access(absolute);
+	await fs.access(/*turbopackIgnore: true*/ absolute);
 	const info = await pdfInfo(absolute);
 	const name = path.basename(absolute);
 	const thinPages = info.pages.filter((p) => p.text_length < INLINE_PDF_MIN_PAGE_TEXT).map((p) => p.page);

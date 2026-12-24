@@ -51,7 +51,7 @@ export function bumpGeneration(): number {
 
 export function statFile(filePath: string): FileStatSignature | null {
 	try {
-		const stats = fs.statSync(filePath, { bigint: true });
+		const stats = fs.statSync(/*turbopackIgnore: true*/ filePath, { bigint: true });
 		return signatureOf(stats);
 	} catch {
 		return null;
@@ -175,7 +175,7 @@ export function readJsonlCached<T>(
 		cached.tail[cached.tail.length - 1] === NEWLINE
 	) {
 		const previousSize = Number(cached.stat.size);
-		const fileDescriptor = fs.openSync(filePath, "r");
+		const fileDescriptor = fs.openSync(/*turbopackIgnore: true*/ filePath, "r");
 		try {
 			const previousPrefix = Buffer.allocUnsafe(cached.prefix.length);
 			if (cached.prefix.length > 0) fs.readSync(fileDescriptor, previousPrefix, 0, cached.prefix.length, 0);
@@ -204,7 +204,7 @@ export function readJsonlCached<T>(
 
 	let rawBuffer: Buffer;
 	try {
-		rawBuffer = retryWhileBusy(() => fs.readFileSync(filePath));
+		rawBuffer = retryWhileBusy(() => fs.readFileSync(/*turbopackIgnore: true*/ filePath));
 	} catch (error) {
 		state.jsonl.delete(filePath);
 		if (isMissingFileError(error)) return { entries: [], generation: 0, exists: false };

@@ -19,19 +19,37 @@ const PACKAGING_INPUTS = [
 const hash = (data) => createHash("sha1").update(data).digest("hex");
 
 export async function treeHashes(root) {
-	const files = new Map();
+	const entries = [];
 	const walk = async (directory) => {
-		const names = await fs.promises.readdir(path.join(root, directory));
-		await Promise.all(
-			names.map(async (name) => {
-				const relative = directory ? `${directory}/${name}` : name;
-				const full = path.join(root, relative);
-				if ((await fs.promises.stat(full)).isDirectory()) await walk(relative);
-				else files.set(relative, hash(await fs.promises.readFile(full)));
-			}),
-		);
+		const dirents = await fs.promises.readdir(path.join(root, directory), { withFileTypes: true });
+		const subdirs = [];
+		for (const entry of dirents) {
+			const relative = directory ? `${directory}/${entry.name}` : entry.name;
+			const full = path.join(root, relative);
+			if (entry.isDirectory()) {
+				subdirs.push(walk(relative));
+			} else if (entry.isFile()) {
+				entries.push({ relative, full });
+			} else if (entry.isSymbolicLink()) {
+				const stat = await fs.promises.stat(full);
+				if (stat.isDirectory()) subdirs.push(walk(relative));
+				else entries.push({ relative, full });
+			}
+		}
+		if (subdirs.length > 0) await Promise.all(subdirs);
 	};
 	await walk("");
+
+	const files = new Map();
+	let cursor = 0;
+	const workerCount = Math.min(32, entries.length);
+	const worker = async () => {
+		while (cursor < entries.length) {
+			const item = entries[cursor++];
+			files.set(item.relative, hash(await fs.promises.readFile(item.full)));
+		}
+	};
+	await Promise.all(Array.from({ length: workerCount }, worker));
 	return files;
 }
 
