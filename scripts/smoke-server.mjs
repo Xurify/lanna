@@ -1,38 +1,11 @@
-/**
- * smoke-server.mjs — boot the packaged standalone server and prove it serves.
- *
- * The payload gate that pays for itself (2026-10-08): `next build` success
- * and a completed electron-builder run say NOTHING about whether the
- * packaged server actually starts. On its first day this smoke caught two
- * real defects nothing else saw: (1) a trace-exclude regression that
- * stripped the pi engine packages to bare package.jsons — the server
- * answered 500 on every route with ERR_MODULE_NOT_FOUND; (2) before that,
- * the dev auth.json (BYOK keys) shipping inside the bundle. It runs
- * between build-server.mjs and electron-builder so a broken payload fails
- * in seconds, not after a full packaging pass.
- *
- * What it does: spawns .next/standalone/server.js exactly the way the
- * Electron shell does (electron/main.cjs) — with --electron it uses
- * Electron's bundled Node via ELECTRON_RUN_AS_NODE, otherwise host Node —
- * 127.0.0.1 on a kernel-assigned
- * free port, NODE_ENV=production, a THROWAWAY LANNA_DATA_DIR and an EMPTY
- * LANNA_AUTH_FILE under os.tmpdir() (no real keys or data ever touch it) —
- * polls GET / until it answers (200, or the first-run redirect to /start
- * that an empty profile gets), then probes the GET-only API surface (setup,
- * graph / models / settings — no side effects). Any other status, an early server
- * exit, or a 30s boot timeout fails the gate and prints the server's own
- * log tail for diagnosis. The child is ALWAYS killed before exit — a
- * leaked server holds its port against the next run (learned the hard
- * way, same day).
- */
 import { spawn } from "node:child_process";
-import { probeEnv, verifyProviderRuntime } from "./smoke-provider-runtime.mjs";
-import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as http from "node:http";
+import { createRequire } from "node:module";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
+import { probeEnv, verifyProviderRuntimeAsync } from "./smoke-provider-runtime.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -40,10 +13,8 @@ const SERVER = path.join(STANDALONE, "server.js");
 const ELECTRON_MODE = process.argv.includes("--electron");
 const RUNTIME = ELECTRON_MODE ? createRequire(import.meta.url)("electron") : process.execPath;
 
-const POLL_MS = 500;
+const POLL_MS = 25;
 const BOOT_TIMEOUT_MS = 30_000;
-/** GET-only probes — the routes that exercised today's failure class. /start
- *  is where a fresh profile lands, so the setup page must render too. */
 const PROBES = ["/start", "/api/models", "/api/settings"];
 
 if (!fs.existsSync(SERVER)) {
@@ -51,41 +22,39 @@ if (!fs.existsSync(SERVER)) {
 	process.exit(1);
 }
 
-/** A free TCP port (listen(0) → the kernel assigns one) — mirrors main.cjs. */
 function freePort() {
 	return new Promise((resolve, reject) => {
-		const srv = net.createServer();
-		srv.listen(0, "127.0.0.1", () => {
-			const { port } = srv.address();
-			srv.close(() => resolve(port));
+		const server = net.createServer();
+		server.listen(0, "127.0.0.1", () => {
+			const address = server.address();
+			server.close(() => resolve(typeof address === "object" && address ? address.port : 0));
 		});
-		srv.on("error", reject);
+		server.on("error", reject);
 	});
 }
 
-/** One GET; resolves the status and Location (status 0 = connection refused/failed). */
 function get(url) {
 	return new Promise((resolve) => {
-		const req = http.get(url, (res) => {
-			res.resume();
-			resolve({ status: res.statusCode ?? 0, location: res.headers.location ?? "" });
+		const request = http.get(url, (response) => {
+			response.resume();
+			resolve({ status: response.statusCode ?? 0, location: response.headers.location ?? "" });
 		});
-		req.on("error", () => resolve({ status: 0, location: "" }));
-		req.setTimeout(5000, () => {
-			req.destroy();
+		request.on("error", () => resolve({ status: 0, location: "" }));
+		request.setTimeout(5000, () => {
+			request.destroy();
 			resolve({ status: 0, location: "" });
 		});
 	});
 }
 
-/** A fresh profile's GET / is the one-time setup redirect to /start (app/page.tsx). */
-function isFirstRunRedirect(res) {
-	return res.status === 307 && new URL(res.location, "http://127.0.0.1").pathname === "/start";
+function isFirstRunRedirect(response) {
+	return response.status === 307 && new URL(response.location, "http://127.0.0.1").pathname === "/start";
 }
 
 async function main() {
-	// /api/models only reads catalogs; initialize the real lazy SDK offline too.
-	verifyProviderRuntime(STANDALONE, RUNTIME);
+	const providerPromise = verifyProviderRuntimeAsync(STANDALONE, RUNTIME);
+	providerPromise.catch(() => {});
+
 	const port = await freePort();
 	const url = `http://127.0.0.1:${port}`;
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-smoke-"));
@@ -93,10 +62,19 @@ async function main() {
 	const authFile = path.join(home, "auth.json");
 	fs.writeFileSync(authFile, "{}\n", "utf-8");
 
-	const tail = []; // rolling log tail for failure diagnosis
+	const tail = [];
 	let tailBytes = 0;
-	const keep = (buf) => {
-		for (const line of buf.toString().split("\n")) {
+	let signalReady = null;
+	const readySignal = new Promise((resolve) => {
+		signalReady = resolve;
+	});
+	const keep = (buffer) => {
+		const text = buffer.toString();
+		if (/Ready in|Listening on/i.test(text) && signalReady) {
+			signalReady();
+			signalReady = null;
+		}
+		for (const line of text.split("\n")) {
 			tail.push(line);
 			tailBytes += line.length + 1;
 		}
@@ -106,7 +84,7 @@ async function main() {
 		}
 	};
 	const dumpTail = () => {
-		console.error("--- server log tail " + "-".repeat(20));
+		console.error(`--- server log tail ${"-".repeat(20)}`);
 		for (const line of tail.slice(-40)) if (line.trim()) console.error(`    ${line}`);
 	};
 
@@ -129,37 +107,42 @@ async function main() {
 	child.stderr.on("data", keep);
 	child.on("exit", () => {
 		exited = true;
+		if (signalReady) {
+			signalReady();
+			signalReady = null;
+		}
 	});
 
 	const kill = () =>
 		new Promise((resolve) => {
 			if (exited) return resolve();
-			const done = () => resolve();
+			const done = () => {
+				clearTimeout(forceKill);
+				resolve();
+			};
 			child.once("exit", done);
 			child.kill("SIGTERM");
-			setTimeout(() => {
+			const forceKill = setTimeout(() => {
 				if (!exited) {
 					try {
 						child.kill("SIGKILL");
-					} catch {
-						/* already gone */
-					}
+					} catch {}
 				}
 				done();
 			}, 3000);
+			forceKill.unref();
 		});
 
 	let failed = null;
 	try {
-		// 1) Boot: poll GET / until the server answers (or timeout / early exit).
-		// An empty profile is sent once through setup: that answer is a live server.
 		let boot = { status: 0, location: "" };
 		const deadline = Date.now() + BOOT_TIMEOUT_MS;
 		while (Date.now() < deadline) {
 			if (exited) throw new Error(`server exited before answering on ${url}`);
 			boot = await get(url);
 			if (boot.status === 200 || isFirstRunRedirect(boot)) break;
-			await new Promise((r) => setTimeout(r, POLL_MS));
+			if (boot.status >= 400) break;
+			await Promise.race([readySignal, new Promise((resolve) => setTimeout(resolve, POLL_MS))]);
 		}
 		if (boot.status !== 200 && !isFirstRunRedirect(boot)) {
 			throw new Error(`server never answered on ${url} (last status: ${boot.status} ${boot.location})`);
@@ -168,21 +151,26 @@ async function main() {
 			`[smoke-server] boot ok: GET / → ${boot.status}${boot.status === 200 ? "" : ` → ${boot.location} (first run)`} (${url})`,
 		);
 
-		// 2) API surface: every probe must be 200.
-		for (const route of PROBES) {
-			const { status } = await get(url + route);
+		const probeResults = await Promise.all(
+			PROBES.map(async (route) => {
+				const { status } = await get(url + route);
+				return { route, status };
+			}),
+		);
+		for (const { route, status } of probeResults) {
 			if (status !== 200) throw new Error(`GET ${route} → ${status} (expected 200)`);
 			console.log(`[smoke-server] GET ${route} → 200`);
 		}
-	} catch (err) {
-		failed = err;
+
+		await providerPromise;
+	} catch (error) {
+		failed = error;
+		await providerPromise.catch(() => {});
 	} finally {
 		await kill();
 		try {
 			fs.rmSync(home, { recursive: true, force: true });
-		} catch {
-			/* best effort — it's under os.tmpdir() */
-		}
+		} catch {}
 	}
 
 	if (failed) {
@@ -193,7 +181,7 @@ async function main() {
 	console.log("[smoke-server] smoke passed — the packaged server boots and serves.");
 }
 
-main().catch((err) => {
-	console.error(`[smoke-server] FAIL: ${err.message}`);
+main().catch((error) => {
+	console.error(`[smoke-server] FAIL: ${error.message}`);
 	process.exit(1);
 });

@@ -1,16 +1,41 @@
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
+import fsp from "node:fs/promises";
 import * as path from "node:path";
 import * as zlib from "node:zlib";
 import { compressStandaloneCurriculum, curateStandalone, pruneStandalonePayload } from "./standalone-payload.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
+const CACHE_DIR = path.join(ROOT, ".next", "cache", "lanna-brotli");
 
-const copyTree = (from, to) => {
-	fs.cpSync(from, to, { recursive: true });
-};
+const exists = (targetPath) => fs.existsSync(targetPath);
 
-const exists = (p) => fs.existsSync(p);
+async function linkOrCopyTree(from, to) {
+	if (!exists(from)) return;
+	const entries = await fsp.readdir(from, { withFileTypes: true });
+	await fsp.mkdir(to, { recursive: true });
+	await Promise.all(
+		entries.map(async (entry) => {
+			const sourcePath = path.join(from, entry.name);
+			const targetPath = path.join(to, entry.name);
+			if (entry.isDirectory()) {
+				await linkOrCopyTree(sourcePath, targetPath);
+			} else if (entry.isFile()) {
+				await fsp.rm(targetPath, { force: true });
+				try {
+					await fsp.link(sourcePath, targetPath);
+				} catch {
+					await fsp.copyFile(sourcePath, targetPath);
+				}
+			} else if (entry.isSymbolicLink()) {
+				const linkTarget = await fsp.readlink(sourcePath);
+				await fsp.rm(targetPath, { force: true });
+				await fsp.symlink(linkTarget, targetPath);
+			}
+		}),
+	);
+}
 
 if (!exists(path.join(STANDALONE, "server.js"))) {
 	console.error("[build-server] .next/standalone/server.js missing — run `next build` first (output: 'standalone').");
@@ -23,10 +48,10 @@ if (!exists(staticFrom)) {
 	console.error("[build-server] .next/static missing — the build looks incomplete.");
 	process.exit(1);
 }
-copyTree(staticFrom, staticTo);
-if (exists(path.join(ROOT, "public"))) {
-	copyTree(path.join(ROOT, "public"), path.join(STANDALONE, "public"));
-}
+await Promise.all([
+	linkOrCopyTree(staticFrom, staticTo),
+	exists(path.join(ROOT, "public")) ? linkOrCopyTree(path.join(ROOT, "public"), path.join(STANDALONE, "public")) : null,
+]);
 
 // The trace can sweep the whole checkout, including data/, auth.json and the
 // repo's own docs and logs, so the payload is cut down to what the server reads
@@ -126,7 +151,7 @@ function readLexiconBuffer(profileDir) {
 	return null;
 }
 
-function buildLexiconFrequencyIndexes(standaloneRoot) {
+function buildLexiconFrequencyIndexes(standaloneRoot, { cacheDir, lexiconPayloads } = {}) {
 	const curriculumDir = path.join(standaloneRoot, "curriculum");
 	if (!exists(curriculumDir)) return;
 	const wordTokenPattern = /[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu;
@@ -135,8 +160,16 @@ function buildLexiconFrequencyIndexes(standaloneRoot) {
 	for (const profileEntry of fs.readdirSync(curriculumDir, { withFileTypes: true })) {
 		if (!profileEntry.isDirectory()) continue;
 		const profileDir = path.join(curriculumDir, profileEntry.name);
-		const rawBuffer = readLexiconBuffer(profileDir);
+		const rawBuffer = lexiconPayloads?.get(profileEntry.name) ?? readLexiconBuffer(profileDir);
 		if (!rawBuffer) continue;
+		const indexPath = path.join(curriculumDir, profileEntry.name, "lexicon-freq.json");
+		const cachePath =
+			cacheDir && path.join(cacheDir, `freq-v1-${createHash("sha256").update(rawBuffer).digest("hex")}.json`);
+		if (cachePath && exists(cachePath)) {
+			fs.copyFileSync(cachePath, indexPath);
+			console.log(`[build-server] reused cached ${profileEntry.name} lexicon frequency index`);
+			continue;
+		}
 		const parsed = JSON.parse(rawBuffer.toString("utf-8"));
 		const words = Array.isArray(parsed.words) ? parsed.words : [];
 		const byForm = new Map();
@@ -200,29 +233,33 @@ function buildLexiconFrequencyIndexes(standaloneRoot) {
 				(left, right) =>
 					(counts.get(right.slug) ?? 0) - (counts.get(left.slug) ?? 0) ||
 					rankShare(left) - rankShare(right) ||
-					left.slug.localeCompare(right.slug),
+					left.slug.localeCompare(right.slug, "en"),
 			)
 			.map((entry) => entry.slug);
 
 		const uses = {};
 		for (const [slug, count] of counts) uses[slug] = count;
-		const indexPath = path.join(curriculumDir, profileEntry.name, "lexicon-freq.json");
-		fs.writeFileSync(
-			indexPath,
-			JSON.stringify({ bytes: rawBuffer.byteLength, count: words.length, order, uses }),
-			"utf-8",
-		);
+		const serialized = JSON.stringify({ bytes: rawBuffer.byteLength, count: words.length, order, uses });
+		fs.writeFileSync(indexPath, serialized, "utf-8");
+		if (cachePath) {
+			fs.mkdirSync(cacheDir, { recursive: true });
+			fs.writeFileSync(`${cachePath}.tmp`, serialized, "utf-8");
+			fs.renameSync(`${cachePath}.tmp`, cachePath);
+		}
 		console.log(`[build-server] pre-indexed ${profileEntry.name} lexicon frequency (${order.length} words)`);
 	}
 }
 
-const compressedCurriculum = compressStandaloneCurriculum(STANDALONE);
+const compressedCurriculum = compressStandaloneCurriculum(STANDALONE, { cacheDir: CACHE_DIR });
 if (compressedCurriculum.freedBytes > 0) {
 	console.log(
 		`[build-server] compressed standalone curriculum (-${(compressedCurriculum.freedBytes / (1024 * 1024)).toFixed(2)} MB)`,
 	);
 }
 
-buildLexiconFrequencyIndexes(STANDALONE);
+buildLexiconFrequencyIndexes(STANDALONE, {
+	cacheDir: CACHE_DIR,
+	lexiconPayloads: compressedCurriculum.lexiconPayloads,
+});
 
 console.log("[build-server] server payload ready:", STANDALONE);

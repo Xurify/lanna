@@ -54,7 +54,7 @@
 		"audio:stories": "bun scripts/story-audio.ts",
 		"desktop:dev": "node scripts/desktop-dev.mjs",
 		"desktop:prod": "node scripts/desktop-dev.mjs --prod",
-		"desktop:install": "node scripts/install-local.mjs",
+		"desktop:install": "bun scripts/install-local.mjs",
 		"release:check": "node scripts/release-version.mjs --release",
 		"release:publish": "bun scripts/release-publish.ts",
 		"dev:fresh": "bash scripts/dev-fresh.sh",
@@ -109,6 +109,7 @@
 		"use-stick-to-bottom": "^1.1.6"
 	},
 	"devDependencies": {
+		"@electron/asar": "3.4.1",
 		"@next/eslint-plugin-next": "^16.5.0",
 		"@resvg/resvg-js": "^2.6.2",
 		"@tailwindcss/postcss": "^4.3.5",

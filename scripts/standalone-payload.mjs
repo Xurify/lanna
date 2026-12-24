@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as zlib from "node:zlib";
@@ -169,18 +170,33 @@ function keepOnlySubtree(rootDir, allowedRelativePaths) {
 	return freedBytes;
 }
 
+const DEAD_PER_ROUTE_APP_MANIFESTS = new Set([
+	"app-paths-manifest.json",
+	"build-manifest.json",
+	"server-reference-manifest.json",
+	"next-font-manifest.json",
+	"route_client-reference-manifest.js",
+]);
+
 function pruneNextBuildArtifacts(standalone) {
 	let freedBytes = 0;
 	const serverDir = path.join(standalone, ".next", "server");
 	if (!fs.existsSync(serverDir)) return 0;
+	const appDir = path.join(serverDir, "app");
 
 	function walk(currentDir) {
 		for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
 			const fullPath = path.join(currentDir, entry.name);
 			if (entry.isDirectory()) {
 				walk(fullPath);
-			} else if (entry.isFile() && (entry.name.endsWith(".nft.json") || entry.name.endsWith(".map"))) {
-				freedBytes += removeIfExists(fullPath);
+			} else if (entry.isFile()) {
+				const isNestedAppRouteManifest =
+					currentDir !== appDir &&
+					currentDir.startsWith(`${appDir}${path.sep}`) &&
+					DEAD_PER_ROUTE_APP_MANIFESTS.has(entry.name);
+				if (entry.name.endsWith(".nft.json") || entry.name.endsWith(".map") || isNestedAppRouteManifest) {
+					freedBytes += removeIfExists(fullPath);
+				}
 			}
 		}
 	}
@@ -324,10 +340,18 @@ function compactWikiAudioForStandalone(parsed) {
 	return { base: parsed.base, e: examples, l: lemmas };
 }
 
-function compressBrotliMax(buffer) {
-	return zlib.brotliCompressSync(buffer, {
+function compressBrotliMax(buffer, cacheDir) {
+	const cached = cacheDir && path.join(cacheDir, `${createHash("sha256").update(buffer).digest("hex")}.br`);
+	if (cached && fs.existsSync(cached)) return fs.readFileSync(cached);
+	const compressed = zlib.brotliCompressSync(buffer, {
 		params: { [zlib.constants.BROTLI_PARAM_QUALITY]: zlib.constants.BROTLI_MAX_QUALITY },
 	});
+	if (cached) {
+		fs.mkdirSync(cacheDir, { recursive: true });
+		fs.writeFileSync(`${cached}.tmp`, compressed);
+		fs.renameSync(`${cached}.tmp`, cached);
+	}
+	return compressed;
 }
 
 function minifyJsonTree(directory) {
@@ -348,12 +372,15 @@ function minifyJsonTree(directory) {
 	return freedBytes;
 }
 
-export function compressStandaloneCurriculum(standalone) {
+export function compressStandaloneCurriculum(standalone, { cacheDir } = {}) {
 	const curriculumDir = path.join(standalone, "curriculum");
-	if (!fs.existsSync(curriculumDir)) return { freedBytes: 0, lexiconUnpackedBytes: new Map() };
+	if (!fs.existsSync(curriculumDir)) {
+		return { freedBytes: 0, lexiconUnpackedBytes: new Map(), lexiconPayloads: new Map() };
+	}
 
 	let freedBytes = 0;
 	const lexiconUnpackedBytes = new Map();
+	const lexiconPayloads = new Map();
 
 	for (const relativeFile of BUILD_ONLY_CURRICULUM_FILES) {
 		freedBytes += removeIfExists(path.join(curriculumDir, relativeFile));
@@ -368,10 +395,11 @@ export function compressStandaloneCurriculum(standalone) {
 			const beforeBytes = fs.statSync(lexiconPath).size;
 			const parsed = JSON.parse(fs.readFileSync(lexiconPath, "utf8"));
 			const compactedBuffer = Buffer.from(JSON.stringify(compactLexiconForStandalone(parsed)), "utf8");
-			const compressed = compressBrotliMax(compactedBuffer);
+			const compressed = compressBrotliMax(compactedBuffer, cacheDir);
 			fs.writeFileSync(`${lexiconPath}.br`, compressed);
 			fs.rmSync(lexiconPath, { force: true });
 			lexiconUnpackedBytes.set(profileEntry.name, compactedBuffer.byteLength);
+			lexiconPayloads.set(profileEntry.name, compactedBuffer);
 			freedBytes += Math.max(0, beforeBytes - compressed.byteLength);
 		}
 
@@ -380,7 +408,7 @@ export function compressStandaloneCurriculum(standalone) {
 			const beforeBytes = fs.statSync(wikiAudioPath).size;
 			const parsed = JSON.parse(fs.readFileSync(wikiAudioPath, "utf8"));
 			const compactedBuffer = Buffer.from(JSON.stringify(compactWikiAudioForStandalone(parsed)), "utf8");
-			const compressed = compressBrotliMax(compactedBuffer);
+			const compressed = compressBrotliMax(compactedBuffer, cacheDir);
 			fs.writeFileSync(`${wikiAudioPath}.br`, compressed);
 			fs.rmSync(wikiAudioPath, { force: true });
 			freedBytes += Math.max(0, beforeBytes - compressed.byteLength);
@@ -389,7 +417,7 @@ export function compressStandaloneCurriculum(standalone) {
 
 	freedBytes += minifyJsonTree(curriculumDir);
 
-	return { freedBytes, lexiconUnpackedBytes };
+	return { freedBytes, lexiconUnpackedBytes, lexiconPayloads };
 }
 
 // Turbopack links each external package into .next/node_modules as

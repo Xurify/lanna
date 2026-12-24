@@ -269,9 +269,10 @@ async function verifyDesktopColdBoot(root = ROOT, { buildFirst = false, useElect
 	});
 	if (curateResult.status !== 0) throw new Error(`build-server.mjs failed with status ${curateResult.status}`);
 
-	const { probeEnv, verifyProviderRuntime } = await import("./smoke-provider-runtime.mjs");
+	const { probeEnv, verifyProviderRuntimeAsync } = await import("./smoke-provider-runtime.mjs");
 	const runtime = useElectronRuntime ? require("electron") : process.execPath;
-	verifyProviderRuntime(standalone, runtime);
+	const providerPromise = verifyProviderRuntimeAsync(standalone, runtime);
+	providerPromise.catch(() => {});
 
 	const port = await freePort();
 	const baseUrl = `http://127.0.0.1:${port}`;
@@ -281,6 +282,10 @@ async function verifyDesktopColdBoot(root = ROOT, { buildFirst = false, useElect
 	fs.writeFileSync(authFile, "{}\n", "utf8");
 
 	const logTail = [];
+	let signalReady = null;
+	const readySignal = new Promise((resolve) => {
+		signalReady = resolve;
+	});
 	const child = spawn(runtime, [serverPath], {
 		cwd: standalone,
 		env: {
@@ -296,7 +301,12 @@ async function verifyDesktopColdBoot(root = ROOT, { buildFirst = false, useElect
 	});
 	let exited = false;
 	const keepLog = (chunk) => {
-		for (const line of chunk.toString().split(/\r?\n/)) {
+		const text = chunk.toString();
+		if (/Ready in|Listening on/i.test(text) && signalReady) {
+			signalReady();
+			signalReady = null;
+		}
+		for (const line of text.split(/\r?\n/)) {
 			if (line.trim()) logTail.push(line);
 		}
 		while (logTail.length > 60) logTail.shift();
@@ -305,6 +315,10 @@ async function verifyDesktopColdBoot(root = ROOT, { buildFirst = false, useElect
 	child.stderr.on("data", keepLog);
 	child.on("exit", () => {
 		exited = true;
+		if (signalReady) {
+			signalReady();
+			signalReady = null;
+		}
 	});
 
 	const bootStart = performance.now();
@@ -317,22 +331,29 @@ async function verifyDesktopColdBoot(root = ROOT, { buildFirst = false, useElect
 			if (rootResponse.status === 200 || (rootResponse.status === 307 && rootResponse.location.includes("/start"))) {
 				break;
 			}
-			await new Promise((resolve) => setTimeout(resolve, 300));
+			await Promise.race([readySignal, new Promise((resolve) => setTimeout(resolve, 25))]);
 		}
 		const bootMs = Math.round(performance.now() - bootStart);
 		if (rootResponse.status !== 200 && rootResponse.status !== 307) {
 			throw new Error(`packaged server failed to boot (status=${rootResponse.status}, exited=${exited})`);
 		}
 
-		for (const route of CORE_BOOT_ROUTES) {
-			const response = await httpGet(baseUrl, route);
-			routeResults.push({ route, status: response.status });
-			if (response.status !== 200 && response.status !== 307) {
-				throw new Error(`GET ${route} returned ${response.status} (expected 200 or 307)`);
+		const [checkedRoutes, foreignHost] = await Promise.all([
+			Promise.all(
+				CORE_BOOT_ROUTES.map(async (route) => {
+					const response = await httpGet(baseUrl, route);
+					return { route, status: response.status };
+				}),
+			),
+			httpGet(baseUrl, "/api/settings", { host: "evil.example.com" }),
+		]);
+		for (const result of checkedRoutes) {
+			routeResults.push(result);
+			if (result.status !== 200 && result.status !== 307) {
+				throw new Error(`GET ${result.route} returned ${result.status} (expected 200 or 307)`);
 			}
 		}
 
-		const foreignHost = await httpGet(baseUrl, "/api/settings", { host: "evil.example.com" });
 		if (foreignHost.status !== 401 && foreignHost.status !== 403) {
 			throw new Error(`foreign Host header was not refused (status=${foreignHost.status})`);
 		}
@@ -341,8 +362,11 @@ async function verifyDesktopColdBoot(root = ROOT, { buildFirst = false, useElect
 			throw new Error("packaged server wrote a data/ folder next to server.js instead of LANNA_DATA_DIR");
 		}
 
+		await providerPromise;
+
 		return { bootMs, runtime: useElectronRuntime ? "electron" : "node", routeResults };
 	} catch (error) {
+		await providerPromise.catch(() => {});
 		if (logTail.length > 0) {
 			console.error("--- packaged server log tail ---");
 			for (const line of logTail.slice(-30)) console.error(`  ${line}`);

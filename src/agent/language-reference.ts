@@ -49,12 +49,12 @@ export function languageReference(language: string, tag: string): LanguageRefere
 	const source = REFERENCES[language];
 	const dir = referenceDir(language);
 	let reference: LanguageReference | null = null;
-	if (source && dir && fs.existsSync(dir)) {
+	if (source && dir && fs.existsSync(/*turbopackIgnore: true*/ dir)) {
 		reference = { units: [], aspectPairs: [] };
-		for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".md"))) {
+		for (const file of fs.readdirSync(/*turbopackIgnore: true*/ dir).filter((f) => f.endsWith(".md"))) {
 			const id = file.replace(/\.md$/, "");
 			if (source.notAboutMeaning.includes(id)) continue;
-			const markdown = fs.readFileSync(path.join(dir, file), "utf-8");
+			const markdown = fs.readFileSync(/*turbopackIgnore: true*/ path.join(dir, file), "utf-8");
 			const chapter = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? id;
 			reference.units.push(...referenceUnits(markdown, chapter, tag));
 			reference.aspectPairs.push(...referenceAspectPairs(markdown).map((p) => ({ ...p, chapter })));

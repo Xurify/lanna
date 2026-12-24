@@ -59,6 +59,9 @@ describe("the standalone server payload", () => {
 			".next/server/app/page.js",
 			".next/server/app/page.js.nft.json",
 			".next/server/app/api/route.js.map",
+			".next/server/app/api/review/build-manifest.json",
+			".next/server/app/api/review/app-paths-manifest.json",
+			".next/server/app-paths-manifest.json",
 			"node_modules/@shikijs/langs/dist/cpp.mjs",
 			"node_modules/sharp/dist/output.cjs",
 			"node_modules/next/dist/server/capsize-font-metrics.json",
@@ -99,6 +102,9 @@ describe("the standalone server payload", () => {
 			assert.equal(fs.existsSync(path.join(dir, ".next/server/app/page.js")), true);
 			assert.equal(fs.existsSync(path.join(dir, ".next/server/app/page.js.nft.json")), false);
 			assert.equal(fs.existsSync(path.join(dir, ".next/server/app/api/route.js.map")), false);
+			assert.equal(fs.existsSync(path.join(dir, ".next/server/app/api/review/build-manifest.json")), false);
+			assert.equal(fs.existsSync(path.join(dir, ".next/server/app/api/review/app-paths-manifest.json")), false);
+			assert.equal(fs.existsSync(path.join(dir, ".next/server/app-paths-manifest.json")), true);
 			assert.equal(fs.existsSync(path.join(dir, "node_modules/@shikijs")), false);
 			assert.equal(fs.existsSync(path.join(dir, "node_modules/sharp")), false);
 			assert.equal(fs.existsSync(path.join(dir, "node_modules/next/dist/server/capsize-font-metrics.json")), false);
@@ -215,6 +221,7 @@ describe("the standalone server payload", () => {
 		try {
 			const result = compressStandaloneCurriculum(dir);
 			assert.ok(result.freedBytes > 0);
+			assert.equal(result.lexiconPayloads.get("slovak")?.byteLength, result.lexiconUnpackedBytes.get("slovak"));
 			assert.equal(fs.existsSync(path.join(slovakDir, "ud-verb-forms.json")), false);
 			assert.equal(fs.existsSync(path.join(slovakDir, "seed-source.json")), false);
 			assert.equal(fs.existsSync(path.join(slovakDir, "lexicon.json")), false);

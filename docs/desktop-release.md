@@ -79,7 +79,7 @@ Installed copies update only to a published GitHub Release with a **higher** ver
 
 ## Install your build on this PC (Windows)
 
-`bun run desktop:install` runs the build steps above, closes Lanna, installs `dist/Lanna-<version>-x64-setup.exe` silently over the installed copy, checks the installed version and starts Lanna again. `-- --skip-build` reuses the installer already in `dist/`; `-- --no-launch` leaves Lanna closed. Your data in `%APPDATA%\Lanna` is untouched.
+`bun run desktop:install` builds the app, checks the types, boots the packaged server in Electron, then closes Lanna, swaps only the files that changed into the installed copy and starts Lanna again. If a swap fails, the old files go back. It goes through the Windows installer instead when the installed copy did not come from this command (the first run, or after an automatic update), when Electron, the version, the icon or the packaging setup changed, or when the last run stopped halfway. `-- --full` forces the installer; `-- --skip-build` reuses the installer already in `dist/`; `-- --no-launch` leaves Lanna closed. Your data in `%APPDATA%\Lanna` is untouched.
 
 This does not publish anything. Building the same version as the published release is fine: the installed copy treats it as current and updates normally once a higher version is published. `LANNA_UPDATE_FEED` is only for testing the updater itself.
 

@@ -85,7 +85,7 @@ const PROFILE_ID_RE = /^[a-z][a-z-]{1,31}$/;
 export function addedLanguageIds(): string[] {
 	let names: string[];
 	try {
-		names = fs.readdirSync(LANGUAGES_DIR);
+		names = fs.readdirSync(/*turbopackIgnore: true*/ LANGUAGES_DIR);
 	} catch {
 		return [];
 	}
@@ -94,7 +94,9 @@ export function addedLanguageIds(): string[] {
 			(id) =>
 				PROFILE_ID_RE.test(id) &&
 				!(LANGUAGE_PROFILES as readonly string[]).includes(id) &&
-				["language.json", "course.json"].every((f) => fs.existsSync(path.join(LANGUAGES_DIR, id, f))),
+				["language.json", "course.json"].every((f) =>
+					fs.existsSync(path.join(/*turbopackIgnore: true*/ LANGUAGES_DIR, id, f)),
+				),
 		)
 		.sort();
 }
@@ -103,7 +105,9 @@ export function addedLanguageIds(): string[] {
 export function readAddedLanguage(id: string): unknown {
 	if (!PROFILE_ID_RE.test(id)) return null;
 	try {
-		return JSON.parse(fs.readFileSync(path.join(LANGUAGES_DIR, id, "language.json"), "utf-8"));
+		return JSON.parse(
+			fs.readFileSync(path.join(/*turbopackIgnore: true*/ LANGUAGES_DIR, id, "language.json"), "utf-8"),
+		);
 	} catch {
 		return null;
 	}
@@ -128,7 +132,7 @@ interface ProfileChoice {
 
 export function readProfileChoice(): ProfileChoice {
 	try {
-		const parsed: unknown = JSON.parse(fs.readFileSync(PROFILE_FILE, "utf-8"));
+		const parsed: unknown = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ PROFILE_FILE, "utf-8"));
 		const r = parsed && typeof parsed === "object" ? (parsed as { active?: unknown; hidden?: unknown }) : {};
 		const hidden = Array.isArray(r.hidden)
 			? r.hidden.filter(
@@ -163,14 +167,14 @@ export function shownProfiles(): string[] {
 /** A language's data file: the copy the app ships (curriculum/<id>/) when
  *  there is one, else the one built when the learner added it. */
 export function curriculumFile(profile: string, name: string): string {
-	const shipped = path.join(ROOT, "curriculum", profile, name);
-	if (fs.existsSync(shipped)) return shipped;
+	const shipped = path.join(/*turbopackIgnore: true*/ ROOT, "curriculum", profile, name);
+	if (fs.existsSync(/*turbopackIgnore: true*/ shipped)) return shipped;
 	const shippedBrotli = `${shipped}.br`;
-	if (fs.existsSync(shippedBrotli)) return shippedBrotli;
+	if (fs.existsSync(/*turbopackIgnore: true*/ shippedBrotli)) return shippedBrotli;
 	const shippedGzip = `${shipped}.gz`;
-	if (fs.existsSync(shippedGzip)) return shippedGzip;
-	const added = path.join(LANGUAGES_DIR, profile, name);
-	return fs.existsSync(added) ? added : shipped;
+	if (fs.existsSync(/*turbopackIgnore: true*/ shippedGzip)) return shippedGzip;
+	const added = path.join(/*turbopackIgnore: true*/ LANGUAGES_DIR, profile, name);
+	return fs.existsSync(/*turbopackIgnore: true*/ added) ? added : shipped;
 }
 
 /** Cheatsheets kept in the repo (E50): curriculum/<language>/cheatsheets/*.txt,
@@ -199,9 +203,13 @@ const COURSES = ((
 ).__lhCourses ??= new Map());
 
 function courseFile(profile: LanguageProfile): string {
-	const checkedFile = path.join(LANGUAGES_DIR, profile, "course.json");
-	const shippedFile = path.join(ROOT, "curriculum", profile, "course.json");
-	return fs.existsSync(checkedFile) ? checkedFile : fs.existsSync(shippedFile) ? shippedFile : checkedFile;
+	const checkedFile = path.join(/*turbopackIgnore: true*/ LANGUAGES_DIR, profile, "course.json");
+	const shippedFile = path.join(/*turbopackIgnore: true*/ ROOT, "curriculum", profile, "course.json");
+	return fs.existsSync(/*turbopackIgnore: true*/ checkedFile)
+		? checkedFile
+		: fs.existsSync(/*turbopackIgnore: true*/ shippedFile)
+			? shippedFile
+			: checkedFile;
 }
 
 function readCourse(profile: LanguageProfile): unknown {
@@ -213,7 +221,7 @@ function readCourse(profile: LanguageProfile): unknown {
 	const file = courseFile(profile);
 	let mtimeMs: number;
 	try {
-		mtimeMs = fs.statSync(file).mtimeMs;
+		mtimeMs = fs.statSync(/*turbopackIgnore: true*/ file).mtimeMs;
 	} catch {
 		COURSES.set(key, { file, mtimeMs: -1, checkedAt: now, course: undefined });
 		return undefined;
@@ -223,7 +231,7 @@ function readCourse(profile: LanguageProfile): unknown {
 		return kept.course;
 	}
 	try {
-		const course: unknown = JSON.parse(fs.readFileSync(file, "utf-8"));
+		const course: unknown = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ file, "utf-8"));
 		COURSES.set(key, { file, mtimeMs, checkedAt: now, course });
 		return course;
 	} catch {
