@@ -1,64 +1,37 @@
-import type { ChatInput } from "@/src/core";
-import type { SessionKind } from "@/components/session/state";
 import type { ChatDictation } from "@/components/chat/use-chat-dictation";
+import type { ChatInput } from "@/src/core";
 
-interface SendActionsInput {
-	kind: SessionKind;
+interface SenderInput {
 	busy: boolean;
 	compacting: boolean;
 	dictation: ChatDictation;
 	textRef: { readonly current: string };
 	applyText: (text: string) => void;
-	draftRef: { current: string | null };
+	unsentRef: { current: string | null };
 	send: (input: ChatInput) => void;
-	steer: (text: string) => void;
-	holdAnswer: (text: string) => void;
+	hold: (text: string) => void;
 }
 
-interface SendActions {
-	onSend: () => void;
-	sendQuickReply: (reply: string) => void;
-}
-
-export function sendActionsFor(input: SendActionsInput): SendActions {
+export function senderFor(input: SenderInput) {
 	const sendDraft = () => {
-		if (input.busy || input.compacting) return;
 		const text = input.textRef.current.trim();
-		if (!text) return;
-		input.draftRef.current = text;
+		if (text === "") return;
 		input.applyText("");
+		if (input.busy) {
+			input.hold(text);
+			return;
+		}
+		input.unsentRef.current = text;
 		input.send({ type: "text", text });
 	};
-
-	const steerOrSend = () => {
-		if (input.compacting) return;
-		const text = input.textRef.current.trim();
-		if (!text) return;
-		if (input.busy && input.kind === "chat") {
-			input.applyText("");
-			input.holdAnswer(text);
-			return;
-		}
-		if (input.busy) {
-			input.applyText("");
-			input.steer(text);
-			return;
-		}
-		sendDraft();
-	};
-
 	return {
-		onSend: () => {
+		send: () => {
 			if (input.compacting) return;
-			if (!input.dictation.active) {
-				steerOrSend();
-				return;
-			}
-			void input.dictation.finish().then(steerOrSend);
+			if (input.dictation.active) void input.dictation.finish().then(sendDraft);
+			else sendDraft();
 		},
-		sendQuickReply: (reply: string) => {
-			if (input.busy || input.compacting) return;
-			input.send({ type: "text", text: reply });
+		pickReply: (text: string) => {
+			if (!input.busy && !input.compacting) input.send({ type: "text", text });
 		},
 	};
 }

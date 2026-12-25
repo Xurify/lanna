@@ -44,17 +44,6 @@ export interface TurnUsage {
 	steps: CallUsage[];
 }
 
-export const THINKING_LABEL = "Your thinking";
-
-export const CONCLUDE_ACK_TEXT =
-	"Problem concluded. Say your closing words about the learner's work if useful, then END YOUR TURN — no further tool calls. The next problem is NEVER posed here: it waits for the learner's explicit go-ahead (a *Next problem* message, or their own words asking for the next one). Between problems, answer their questions about the concluded one.";
-
-export const NEXT_PROBLEM_TEXT =
-	"[NEXT PROBLEM] — the learner's explicit go-ahead: pose the next problem now per the selection rules, or wrap the session in text if the arc is complete.";
-
-export const COMPACTED_HISTORY_HEADER =
-	"[SESSION HISTORY COMPACTED] The transcript before this point was summarized to fit the context window; the summary below replaces it. Everything after this message is the verbatim recent transcript.";
-
 export interface ChatSummary {
 	id: string;
 	title: string;
@@ -62,7 +51,6 @@ export interface ChatSummary {
 	updatedAt: string;
 	kind: ChatKind;
 	messageCount: number;
-	pendingProblem: boolean;
 	archived: boolean;
 	ephemeral?: boolean;
 	settings?: ChatSettings;
@@ -71,16 +59,4 @@ export interface ChatSummary {
 export interface ChatListItem extends ChatSummary {
 	busy: boolean;
 	compacting: boolean;
-}
-
-export interface ArtifactPartProps {
-	part: {
-		type: string;
-		state: string;
-		toolCallId: string;
-		input?: unknown;
-		output?: unknown;
-		problemInput?: unknown;
-		reveal?: unknown;
-	};
 }

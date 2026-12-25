@@ -10,7 +10,6 @@ const PACKAGING_INPUTS = [
 	"scripts/after-pack.cjs",
 	"build/icon.ico",
 	"build/icon.png",
-	"docs/compaction-accounting.md",
 	"node_modules/electron/package.json",
 	"node_modules/electron-updater/package.json",
 	"node_modules/builder-util-runtime/package.json",

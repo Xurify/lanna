@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { ChatInput, LannaMessage } from "@/src/core";
 import { SessionModel, type SessionState } from "@/components/session-core";
-import { isTurnRunning, type SessionKind, type SessionStatus } from "@/components/session/state";
+import { isTurnRunning, type SessionStatus } from "@/components/session/state";
 
 interface UseChatSessionOptions {
 	chatId: string;
@@ -37,10 +37,8 @@ export function useChatSession({ chatId, initialMessages, initialError, initiall
 	return {
 		messages: state.messages,
 		nativeMessages: state.nativeMessages,
-		contextTokens: state.contextTokens,
 		status: state.status,
 		error: state.error,
-		steerQueue: state.steerQueue,
 		...actions,
 	};
 }
@@ -63,9 +61,7 @@ function runningChange(from: SessionStatus, to: SessionStatus): boolean | null {
 function sessionActions(model: SessionModel) {
 	return {
 		send: (input: ChatInput) => void model.send(input),
-		continueIfOwed: (record: readonly LannaMessage[], kind: SessionKind) => void model.continueIfOwed(record, kind),
-		steer: (text: string) => void model.steer(text),
-		dismissProblem: (problemCallId: string) => void model.dismissProblem(problemCallId),
+		continueIfOwed: (record: readonly LannaMessage[]) => void model.continueIfOwed(record),
 		setMessages: (record: LannaMessage[], turnError?: string) => model.setMessages(record, turnError),
 		adoptRecord: (record: LannaMessage[]) => model.adoptRecord(record),
 		stop: () => model.stop(),

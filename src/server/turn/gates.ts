@@ -3,7 +3,7 @@ import { composeInstructions } from "../../agent/teacher-agent.ts";
 import type { ChatRecord } from "../../core/contracts/chat.ts";
 import { resolveConversationSpec, type EffectiveSettings } from "../../core/settings-resolution.ts";
 import { modelsNotConfigured, providerKeyMissing } from "../../core/settings.ts";
-import { ensureCompacted, effectiveThresholdTokens, kickCompaction, type CompactionDeps } from "../compaction.ts";
+import { compactIfLong, thresholdTokensFor, type CompactionPlan } from "../compaction.ts";
 import { providerKeyPresent } from "../keys.ts";
 import { catalogContextLimits } from "../model-catalog.ts";
 import { effectiveSettings, stores } from "../stores.ts";
@@ -37,18 +37,16 @@ function engineOf(spec: ConversationSpec): PiEngine | undefined {
 	}
 }
 
-function systemPromptTokensOf(): number {
+function instructionTokens(): number {
 	return Math.ceil(composeInstructions("chat").length / CHARS_PER_TOKEN_ESTIMATE);
 }
 
-function compactionDepsFor(engine: PiEngine, thresholdSetting: number | undefined): CompactionDeps {
-	const modelId = modelIdOf(engine);
+function compactionPlan(engine: PiEngine, thresholdSetting: number | undefined): CompactionPlan {
 	return {
 		chatStore: stores.chatStore,
 		engine,
-		modelId,
-		thresholdTokens: effectiveThresholdTokens(thresholdSetting, catalogContextLimits().get(modelId)),
-		systemPromptTokens: systemPromptTokensOf(),
+		thresholdTokens: thresholdTokensFor(thresholdSetting, catalogContextLimits().get(modelIdOf(engine))),
+		instructionTokens: instructionTokens(),
 	};
 }
 
@@ -69,20 +67,15 @@ export async function passTurnGates(chatId: string, record: ChatRecord): Promise
 			response: Response.json({ error: "The selected model is unavailable." }, { status: 503 }),
 		};
 	}
-	await ensureCompacted(compactionDepsFor(engine, settings.compaction?.thresholdTokens), chatId);
+	await compactIfLong(chatId, compactionPlan(engine, settings.compaction?.thresholdTokens));
 	const compacted = stores.chatStore.getChat(chatId);
 	if (!compacted) return { outcome: "refused", response: unknownChatResponse() };
 	return { outcome: "open", turn: { record: compacted, engine, settings } };
 }
 
-export function kickCompactionAfterSettle(chatId: string): void {
-	kickCompaction(() => {
-		const settings = effectiveSettings();
-		const record = stores.chatStore.getChat(chatId);
-		if (!record) return null;
-		const spec = resolveConversationSpec(record.settings, settings.models.strong);
-		const engine = spec ? engineOf(spec) : undefined;
-		if (!engine) return null;
-		return compactionDepsFor(engine, settings.compaction?.thresholdTokens);
-	}, chatId);
+export function compactAfterReply(chatId: string): void {
+	const settings = effectiveSettings();
+	const spec = resolveConversationSpec(stores.chatStore.getChat(chatId)?.settings, settings.models.strong);
+	const engine = spec ? engineOf(spec) : undefined;
+	if (engine) void compactIfLong(chatId, compactionPlan(engine, settings.compaction?.thresholdTokens));
 }

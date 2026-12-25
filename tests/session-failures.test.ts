@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { newCompactionMarker } from "../src/core/index.ts";
-import { newThinkingMessage, newUserMessage, type LannaMessage } from "../src/core/chat-messages.ts";
+import { newUserMessage, type LannaMessage } from "../src/core/chat-messages.ts";
 import {
 	assistantMessage,
 	assistantWithCall,
@@ -50,7 +50,6 @@ describe("a failed reply", () => {
 			newUserMessage("retry"),
 			assistantMessage("success", "Hello"),
 			{ ...assistantMessage("aborted", ""), stopReason: "aborted", errorMessage: "Aborted" } as LannaMessage,
-			newThinkingMessage("problem", "my attempt"),
 			resultMessage("call"),
 			newCompactionMarker("summary", {
 				firstKeptMessageId: failure.id,

@@ -191,9 +191,6 @@ function SettingsDialogBody({
 	const searchRef = useRef<HTMLInputElement | null>(null);
 	useEffect(() => {
 		if (window.matchMedia("(min-width: 768px)").matches) searchRef.current?.focus();
-		const focusSearch = () => searchRef.current?.focus();
-		window.addEventListener("lanna:kbd-cycle-fields", focusSearch);
-		return () => window.removeEventListener("lanna:kbd-cycle-fields", focusSearch);
 	}, []);
 	const visibleSections = SETTINGS_SECTIONS.filter((s) => sectionMatches(s, query));
 	useEffect(() => {

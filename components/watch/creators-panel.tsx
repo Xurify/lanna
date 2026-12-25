@@ -3,7 +3,6 @@
 import { useCallback, useRef, useState } from "react";
 import { ExternalLinkIcon, LoaderCircleIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { timeAgo } from "@/components/sidebar";
 import { useActiveLanguage } from "@/components/speech";
 import { Avatar } from "@/components/watch/avatar";
 import { creatorListings } from "@/components/watch/caches";
@@ -22,6 +21,7 @@ import {
 	type DiscoverStateView,
 	type FragmentRange,
 	type PickedVideo,
+	timeAgo,
 } from "@/src/core";
 
 type CreatorRow = DiscoverStateView["creators"][number];

@@ -13,7 +13,7 @@ import { placementStore } from "../store/placement.ts";
 import { wordCheckStore } from "../store/word-check.ts";
 import { readWriting } from "../store/writing.ts";
 import { videoStore } from "../store/videos.ts";
-import { jobCost, turnCost } from "./pricing.ts";
+import { pastJobCost, turnCost } from "./pricing.ts";
 import { voiceCost } from "./voice-prices.ts";
 import { readVoiceUsage, readVoiceUsageAsync, voiceSpend } from "./voice-usage.ts";
 
@@ -188,7 +188,7 @@ function buildUsageReport(
 				s.cacheReadTokens += step.cacheReadTokens ?? 0;
 				s.cacheWriteTokens += step.cacheWriteTokens ?? 0;
 			}
-			const usd = safeTurnCost(turn);
+			const usd = turnCost(turn);
 			if (usd === null) s.unpricedTurns++;
 			else {
 				priced += usd;
@@ -197,7 +197,7 @@ function buildUsageReport(
 		}
 		s.costUsd = s.turns > 0 && s.unpricedTurns === s.turns ? null : priced;
 		for (const job of listPastJobs(chat.id)) {
-			const usd = safeJobCost(job);
+			const usd = pastJobCost(job.usage);
 			if (usd !== null) {
 				s.jobsUsd += usd;
 				addMonth(job.updatedAt, usd);
@@ -227,7 +227,7 @@ function buildUsageReport(
 	const storyIndex = storyStore.list();
 	for (const s of storyIndex) {
 		const story = storyStore.get(s.id);
-		const usd = story ? safeTurnCost(story.usage) : null;
+		const usd = story ? turnCost(story.usage) : null;
 		if (usd === null) storiesUnpriced++;
 		else {
 			storiesUsd += usd;
@@ -239,7 +239,7 @@ function buildUsageReport(
 	const speakIndex = speakStore.list();
 	for (const e of speakIndex) {
 		const s = speakStore.get(e.id);
-		const usd = s ? safeTurnCost(s.usage) : null;
+		const usd = s ? turnCost(s.usage) : null;
 		if (usd === null) speakUnpriced++;
 		else {
 			speakUsd += usd;
@@ -251,7 +251,7 @@ function buildUsageReport(
 	const videoIndex = videoStore.list();
 	for (const e of videoIndex) {
 		const v = videoStore.get(e.id);
-		const usd = v ? safeTurnCost(v.usage) : null;
+		const usd = v ? turnCost(v.usage) : null;
 		if (usd === null) videosUnpriced++;
 		else {
 			videosUsd += usd;
@@ -259,7 +259,7 @@ function buildUsageReport(
 		}
 	}
 	for (const r of [...videoStore.allSections(), ...videoStore.allPreps()]) {
-		const usd = safeTurnCost(r.usage);
+		const usd = turnCost(r.usage);
 		if (usd === null) videosUnpriced++;
 		else {
 			videosUsd += usd;
@@ -272,7 +272,7 @@ function buildUsageReport(
 	for (const e of placementIndex) {
 		const s = placementStore.get(e.id);
 		if (!s || s.usage.steps.length === 0) continue;
-		const usd = safeTurnCost(s.usage);
+		const usd = turnCost(s.usage);
 		if (usd === null) placementUnpriced++;
 		else {
 			placementUsd += usd;
@@ -283,7 +283,7 @@ function buildUsageReport(
 	let wordChecksUnpriced = 0;
 	const markedWordChecks = wordCheckStore.sessions().filter((s) => s.usage && s.usage.steps.length > 0);
 	for (const s of markedWordChecks) {
-		const usd = safeTurnCost(s.usage!);
+		const usd = turnCost(s.usage!);
 		if (usd === null) wordChecksUnpriced++;
 		else {
 			wordChecksUsd += usd;
@@ -298,7 +298,7 @@ function buildUsageReport(
 		for (const draft of drafts) {
 			if (!draft.usage) continue;
 			counted = true;
-			const usd = safeTurnCost(draft.usage);
+			const usd = turnCost(draft.usage);
 			if (usd === null) languagesUnpriced++;
 			else {
 				languagesUsd += usd;
@@ -320,7 +320,7 @@ function buildUsageReport(
 	let writingUsd = 0;
 	let writingUnpriced = 0;
 	for (const entry of writing) {
-		const usd = safeTurnCost(entry.usage);
+		const usd = turnCost(entry.usage);
 		if (usd === null) writingUnpriced++;
 		else {
 			writingUsd += usd;
@@ -390,21 +390,5 @@ function safeReaddir(dir: string): string[] {
 		return fs.readdirSync(dir);
 	} catch {
 		return [];
-	}
-}
-
-function safeTurnCost(turn: Pick<TurnUsage, "model" | "steps">): number | null {
-	try {
-		return turnCost(turn as TurnUsage);
-	} catch {
-		return null;
-	}
-}
-
-function safeJobCost(job: Parameters<typeof jobCost>[0]): number | null {
-	try {
-		return jobCost(job);
-	} catch {
-		return null;
 	}
 }

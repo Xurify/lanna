@@ -29,7 +29,7 @@ after(() => {
 const { createChatAgent, composeInstructions } = await import("../src/agent/teacher-agent.ts");
 const {
 	closesChatReply,
-	needsContinuation,
+	replyOwed,
 	appContentText,
 	unitHref,
 	tutorUnitAt,
@@ -77,7 +77,7 @@ describe("a chat reply that ends on its record", () => {
 		assert.equal(recorded.length, 1, "the grade is still recorded");
 		const last = agent.state.messages.at(-1) as { role: string; toolName?: string };
 		assert.equal(last.role, "toolResult");
-		assert.equal(needsContinuation(agent.state.messages as never), false, "a reload owes no second call");
+		assert.equal(replyOwed(agent.state.messages as never), false, "a reload owes no second call");
 	});
 
 	it("ends even when a record call fails, so the reply is never written twice", async () => {
@@ -94,7 +94,7 @@ describe("a chat reply that ends on its record", () => {
 		assert.equal(model.calls(), 1);
 		const last = agent.state.messages.at(-1) as { role: string; isError?: boolean };
 		assert.equal(last.isError, true, "the failed call stays in the record for the next turn to see");
-		assert.equal(needsContinuation(agent.state.messages as never), false);
+		assert.equal(replyOwed(agent.state.messages as never), false);
 	});
 
 	it("disables pose after a silent attempt and restores it on the next learner turn", async () => {

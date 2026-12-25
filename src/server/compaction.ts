@@ -1,195 +1,101 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
-import {
-	activeCompactionOf,
-	buildCompactionPrompt,
-	compactionCutIndex,
-	COMPACTION_RESERVE_TOKENS,
-	estimateContextTokens,
-	estimateTokens,
-	newCompactionMarker,
-	serializeForSummary,
-	toLlmMessages,
-	type CompactionDetails,
-	type LannaMessage,
-} from "../core/index.ts";
-import { emit } from "../core/events.ts";
-import type { ChatStore } from "../core/ports.ts";
-import type { PiEngine } from "../agent/models.ts";
 import { askModel } from "../agent/ask-model.ts";
+import type { PiEngine } from "../agent/models.ts";
+import {
+	firstKeptIndex,
+	measuredTokens,
+	newCompactionMarker,
+	REPLY_ROOM_TOKENS,
+	roughTokens,
+	summaryPrompt,
+	whereToCut,
+} from "../core/compaction.ts";
+import type { LannaMessage } from "../core/chat-messages.ts";
+import type { CallUsage } from "../core/contracts/chat.ts";
+import { emit } from "../core/events.ts";
+import { toLlmMessages } from "../core/model-context.ts";
+import type { ChatStore } from "../core/ports.ts";
+import { processWide } from "../core/process-wide.ts";
+import { callUsageOf } from "./turn/usage.ts";
 
-const SUMMARIZER_SYSTEM_PROMPT =
-	"You are the session-compaction summarizer for a tutoring agent. You receive the transcript span to summarize and write exactly the summary the instructions demand — nothing else, no preamble, no meta-commentary.";
+const DEFAULT_THRESHOLD_TOKENS = 150_000;
 
-export type Summarizer = (prompt: string, engine: PiEngine) => Promise<{ summary: string; usage: Usage }>;
+const NOTE_TAKER = "You take notes for a language tutor. Reply with the notes the request describes and nothing else.";
 
-async function subagentSummarizer(prompt: string, engine: PiEngine): Promise<{ summary: string; usage: Usage }> {
-	let usage: Usage = {
-		input: 0,
-		output: 0,
-		cacheRead: 0,
-		cacheWrite: 0,
-		totalTokens: 0,
-		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-	};
-	const { text } = await askModel({
-		role: "researcher" as never,
-		prompt,
-		engine,
-		systemPrompt: SUMMARIZER_SYSTEM_PROMPT,
-		maxTurns: 1,
-		onUsage: (u) => {
-			usage = u;
-		},
-	});
-	return { summary: text, usage };
-}
+type Summarize = (prompt: string, engine: PiEngine) => Promise<{ summary: string; steps: CallUsage[] }>;
 
-export interface CompactionDeps {
-	canStart?: () => boolean;
+export interface CompactionPlan {
 	chatStore: ChatStore;
 	engine: PiEngine;
-	modelId: string;
 	thresholdTokens: number;
-	systemPromptTokens: number;
-	summarize?: Summarizer;
+	instructionTokens: number;
+	summarize?: Summarize;
 }
 
-interface CompactionState {
-	inFlight: Map<string, Promise<void>>;
-}
-const g = globalThis as typeof globalThis & { __lhCompaction?: CompactionState };
-function state(): CompactionState {
-	return (g.__lhCompaction ??= { inFlight: new Map() });
-}
+const running = processWide("chat.compactions", () => new Map<string, Promise<void>>());
 
 export function compactionInFlight(chatId: string): boolean {
-	return state().inFlight.has(chatId);
+	return running.has(chatId);
 }
 
-export async function awaitCompaction(chatId: string): Promise<void> {
-	const running = state().inFlight.get(chatId);
-	if (running) await running;
+export function thresholdTokensFor(setting: number | undefined, contextWindow: number | undefined): number {
+	const wanted = setting ?? DEFAULT_THRESHOLD_TOKENS;
+	return contextWindow === undefined ? wanted : Math.min(wanted, Math.max(1, contextWindow - REPLY_ROOM_TOKENS));
 }
 
-export function effectiveThresholdTokens(
-	settingTokens: number | undefined,
-	contextWindowTokens: number | undefined,
-): number {
-	const setting = settingTokens ?? 150_000;
-	if (contextWindowTokens === undefined) return setting;
-	return Math.min(setting, Math.max(contextWindowTokens - COMPACTION_RESERVE_TOKENS, 1));
+export function nextRequestTokens(messages: readonly LannaMessage[], instructionTokens: number): number {
+	const measured = measuredTokens(messages);
+	if (measured !== null) return measured;
+	const sent = toLlmMessages(messages as readonly AgentMessage[]);
+	return sent.reduce((sum, message) => sum + roughTokens(message), instructionTokens);
 }
 
-// A provider's reported usage for an assistant message already counts the system prompt, tool declarations and its tokenizer.
-export function projectedContextTokens(messages: readonly LannaMessage[], systemPromptTokens: number): number {
-	const est = estimateContextTokens(messages);
-	if (est.lastUsageIndex !== null) return est.tokens;
-	return (
-		estimateTokens(toLlmMessages(messages as readonly AgentMessage[]) as unknown as readonly LannaMessage[]) +
-		systemPromptTokens
-	);
-}
-
-async function compact(deps: CompactionDeps, chatId: string): Promise<void> {
-	const record = deps.chatStore.getChat(chatId);
-	if (!record) return;
-	const messages = record.messages;
-	const tokensBefore = projectedContextTokens(messages, deps.systemPromptTokens);
-	if (tokensBefore <= deps.thresholdTokens) return;
-
-	const cut = compactionCutIndex(messages);
-	if (cut <= 0 || cut >= messages.length) return;
-
-	const previous = activeCompactionOf(messages);
-	const prevKept = previous ? messages.findIndex((m) => m.id === previous.details.firstKeptMessageId) : -1;
-	if (previous && prevKept !== -1 && cut <= prevKept) {
-		console.info(
-			`[chat ${chatId}] compaction skipped — the kept tail alone exceeds the threshold (raise it or shrink the tail)`,
-		);
-		return;
-	}
-
-	let spanStart = 0;
-	let priorSummary: string | null = null;
-	if (previous && prevKept > 0) {
-		spanStart = prevKept;
-		priorSummary = previous.content;
-	}
-	const spanText = serializeForSummary(messages.slice(spanStart, cut));
-	const fullSpan = priorSummary
-		? `[SYSTEM NOTE — prior compaction summary, still authoritative where not superseded]\n${priorSummary}\n\n${spanText}`
-		: spanText;
-
-	const prompt = buildCompactionPrompt({
-		spanText: fullSpan,
-	});
-
-	emit("compaction-changed", { chatId, running: true });
-	try {
-		const summarize = deps.summarize ?? subagentSummarizer;
-		const { summary, usage } = await summarize(prompt, deps.engine);
-		const trimmed = summary.trim();
-		if (!trimmed) return;
-
-		const firstKept = messages[cut]!;
-		const details: CompactionDetails = {
-			firstKeptMessageId: firstKept.id,
-			tokensBefore,
-			model: deps.modelId,
-			at: new Date().toISOString(),
-		};
-		const marker = newCompactionMarker(trimmed, details);
-		deps.chatStore.saveMessages(chatId, [...messages, marker]);
-		deps.chatStore.appendTurnUsage(chatId, {
-			id: crypto.randomUUID(),
-			messageId: marker.id,
-			at: details.at,
-			model: deps.modelId,
-			steps: [
-				{
-					inputTokens: usage.input,
-					outputTokens: usage.output,
-					cacheReadTokens: usage.cacheRead,
-					cacheWriteTokens: usage.cacheWrite,
-					cacheWrite1hTokens: usage.cacheWrite1h ?? 0,
-					reasoningTokens: usage.reasoning ?? 0,
-				},
-			],
+export async function compactIfLong(chatId: string, plan: CompactionPlan): Promise<void> {
+	while (running.has(chatId)) await running.get(chatId);
+	const messages = plan.chatStore.getChat(chatId)?.messages ?? [];
+	const tokensBefore = nextRequestTokens(messages, plan.instructionTokens);
+	if (tokensBefore <= plan.thresholdTokens) return;
+	const cut = whereToCut(messages);
+	if (cut <= firstKeptIndex(messages)) return;
+	const work = summarizeStart(chatId, plan, messages, cut, tokensBefore)
+		.catch((error: unknown) => console.error(`[chat ${chatId}] could not summarize the start of the chat:`, error))
+		.finally(() => {
+			running.delete(chatId);
+			emit("compaction-changed", { chatId, running: false });
 		});
-		emit("record-changed", { chatId });
-	} catch (err) {
-		console.error(`[chat ${chatId}] compaction failed:`, err);
-	} finally {
-		emit("compaction-changed", { chatId, running: false });
-	}
+	running.set(chatId, work);
+	emit("compaction-changed", { chatId, running: true });
+	await work;
 }
 
-export async function ensureCompacted(deps: CompactionDeps, chatId: string): Promise<void> {
-	if (process.env.NODE_ENV === "test" && !deps.summarize) return;
-	await awaitCompaction(chatId);
-	if (deps.canStart?.() === false) return;
-	const record = deps.chatStore.getChat(chatId);
-	if (!record) return;
-	if (projectedContextTokens(record.messages, deps.systemPromptTokens) <= deps.thresholdTokens) return;
-	if (state().inFlight.has(chatId)) return;
-	const run = compact(deps, chatId);
-	state().inFlight.set(chatId, run);
-	try {
-		await run;
-	} finally {
-		state().inFlight.delete(chatId);
-	}
+async function summarizeStart(
+	chatId: string,
+	plan: CompactionPlan,
+	messages: readonly LannaMessage[],
+	cut: number,
+	tokensBefore: number,
+): Promise<void> {
+	const { summary, steps } = await (plan.summarize ?? askForSummary)(summaryPrompt(messages, cut), plan.engine);
+	const current = plan.chatStore.getChat(chatId);
+	if (!current || summary.trim() === "") return;
+	const model = `${plan.engine.model.provider}:${plan.engine.model.id}`;
+	const at = new Date().toISOString();
+	const marker = newCompactionMarker(summary, { firstKeptMessageId: messages[cut]!.id, tokensBefore, model, at });
+	plan.chatStore.saveMessages(chatId, [...current.messages, marker]);
+	plan.chatStore.appendTurnUsage(chatId, { id: crypto.randomUUID(), messageId: marker.id, at, model, steps });
+	emit("record-changed", { chatId });
 }
 
-export function kickCompaction(buildDeps: () => CompactionDeps | null, chatId: string): void {
-	if (state().inFlight.has(chatId)) return;
-	const deps = buildDeps();
-	if (!deps || deps.canStart?.() === false) return;
-	const record = deps.chatStore.getChat(chatId);
-	if (!record) return;
-	if (projectedContextTokens(record.messages, deps.systemPromptTokens) <= deps.thresholdTokens) return;
-	const run = compact(deps, chatId);
-	state().inFlight.set(chatId, run);
-	void run.finally(() => state().inFlight.delete(chatId));
-}
+const askForSummary: Summarize = async (prompt, engine) => {
+	const steps: CallUsage[] = [];
+	const { text } = await askModel({
+		role: "teacher",
+		engine,
+		systemPrompt: NOTE_TAKER,
+		prompt,
+		maxTurns: 1,
+		onUsage: (usage: Usage) => steps.push(callUsageOf(usage)),
+	});
+	return { summary: text, steps };
+};

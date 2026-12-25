@@ -3,7 +3,6 @@ import { deletePastJobsForChat } from "../store/jobs.ts";
 import { stores } from "./stores.ts";
 import { isTurnRunning } from "./turn/liveness.ts";
 import { clearTurnFailure } from "./turn/registry.ts";
-import { discardChatSteers } from "./steers.ts";
 
 export const { createChat, getChat, listChats } = stores.chatStore;
 export { restoreChat, trashedChat } from "../store/chats.ts";
@@ -27,9 +26,6 @@ export function deleteChatSession(chatId: string): ChatDeleteOutcome {
 		};
 	}
 	deletePastJobsForChat(chatId);
-	if (stores.chatStore.deleteChat(chatId)) {
-		discardChatSteers(chatId);
-		clearTurnFailure(chatId);
-	}
+	if (stores.chatStore.deleteChat(chatId)) clearTurnFailure(chatId);
 	return { ok: true };
 }

@@ -1,48 +1,50 @@
 "use client";
 
+import { useRef } from "react";
+import { XIcon } from "lucide-react";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
-import { bindingForAction, formatBinding, KEYBOARD_ACTIONS } from "@/src/core";
+import { Button } from "@/components/ui/button";
+import { Keys } from "@/components/ui/keys";
+import { useDialogKeys } from "@/components/ui/use-dialog-keys";
+import { keysFor, SHORTCUTS } from "@/src/core";
 
 export function KeyboardCheatSheet({ onClose }: { onClose: () => void }) {
-	const backdropDismiss = useBackdropDismiss(onClose);
-	const scopes = ["global", "chat"] as const;
-	const scopeLabels: Record<(typeof scopes)[number], string> = {
-		global: "Global",
-		chat: "Chat",
-	};
+	const panelRef = useRef<HTMLDivElement>(null);
+	useDialogKeys(panelRef, onClose);
 	return (
 		<div
 			data-testid="cheat-sheet"
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-			{...backdropDismiss}
+			className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+			{...useBackdropDismiss(onClose)}
 		>
 			<div
-				className="max-h-[80vh] w-full max-w-[36rem] overflow-y-auto rounded-xl border bg-card p-5 shadow-2xl"
-				onClick={(event) => event.stopPropagation()}
+				ref={panelRef}
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="shortcuts-title"
+				className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-card p-6 shadow-2xl"
 			>
-				<div className="mb-4 flex items-baseline justify-between">
-					<span className="text-sm font-medium text-card-foreground">Keyboard shortcuts</span>
-					<span className="text-xs text-muted-foreground">Esc to close</span>
+				<div className="flex items-center justify-between">
+					<h2 id="shortcuts-title" className="font-ui text-lg font-semibold text-foreground">
+						Keyboard shortcuts
+					</h2>
+					<Button variant="ghost" size="icon" aria-label="Close" onClick={onClose} className="-me-2 text-ink-3">
+						<XIcon className="size-4" />
+					</Button>
 				</div>
-				{scopes.map((scope) => {
-					const actions = KEYBOARD_ACTIONS.filter((action) => action.scope === scope);
-					if (actions.length === 0) return null;
-					return (
-						<div key={scope} className="mb-4">
-							<div className="mb-1.5 text-xs text-muted-foreground">{scopeLabels[scope]}</div>
-							<div className="flex flex-col gap-1">
-								{actions.map((action) => (
-									<div key={action.id} className="flex items-center justify-between gap-4 text-sm">
-										<span className="text-muted-foreground">{action.label}</span>
-										<kbd className="rounded-md border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-card-foreground">
-											{formatBinding(bindingForAction(action.id))}
-										</kbd>
-									</div>
-								))}
-							</div>
+				<dl className="mt-3 flex flex-col">
+					{SHORTCUTS.map((shortcut) => (
+						<div
+							key={shortcut.id}
+							className="flex min-h-10 items-center justify-between gap-4 border-t border-border text-sm first:border-t-0"
+						>
+							<dt className="text-ink-2">{shortcut.label}</dt>
+							<dd>
+								<Keys keys={keysFor(shortcut.id)} />
+							</dd>
 						</div>
-					);
-				})}
+					))}
+				</dl>
 			</div>
 		</div>
 	);

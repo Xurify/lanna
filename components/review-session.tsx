@@ -58,7 +58,6 @@ import { fillStyle } from "@/components/ui/fill";
 import { settle, shake } from "@/components/motion";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { usePopoverDismiss } from "@/components/popover-dismiss";
-import { useFieldCycle } from "@/components/field-cycle";
 
 interface Prompt {
 	card: ReviewCard;
@@ -545,8 +544,6 @@ export function ReviewSession({
 	useEffect(() => {
 		if (cardId && !verdict && !picks) inputRefs.current[0]?.focus();
 	}, [cardId, verdict, picks]);
-	const cycleBlanks = useCallback(() => inputRefs.current.filter((el): el is HTMLInputElement => el !== null), []);
-	useFieldCycle(cycleBlanks);
 
 	const check = (typedParts: string[]) => {
 		if (!rawPrompt || verdict) return;

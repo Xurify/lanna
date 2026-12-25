@@ -175,13 +175,7 @@ const nextConfig: NextConfig = {
 			"auth.json",
 			"subscriptions.json*",
 			".env*",
-			// Next's tracer follows HighlightedCodeBlock's browser-only dynamic import of
-			// @streamdown/code and Next's optional sharp image optimizer into standalone
-			// node_modules even though neither runs on the server.
-			"node_modules/@shikijs/**/*",
-			"node_modules/shiki/**/*",
-			"node_modules/oniguruma-to-es/**/*",
-			"node_modules/oniguruma-parser/**/*",
+			// Next's tracer follows its own optional sharp image optimizer, which the server never runs.
 			"node_modules/sharp/**/*",
 			"node_modules/@img/**/*",
 			"node_modules/pdfjs-dist/**/*.map",

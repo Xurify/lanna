@@ -16,17 +16,7 @@ export const KEEP_AT_ROOT = new Set([
 	".claude",
 ]);
 
-const UNUSED_SERVER_PACKAGES = [
-	"@shikijs",
-	"shiki",
-	"oniguruma-to-es",
-	"oniguruma-parser",
-	"hast-util-to-html",
-	"property-information",
-	"sharp",
-	"@img",
-	"electron",
-];
+const UNUSED_SERVER_PACKAGES = ["hast-util-to-html", "property-information", "sharp", "@img", "electron"];
 
 const NEXT_DEV_ONLY_FILES = [
 	"hot-reloader-turbopack.js",
@@ -422,7 +412,7 @@ export function compressStandaloneCurriculum(standalone, { cacheDir } = {}) {
 
 // Turbopack links each external package into .next/node_modules as
 // `<name>-<hash>` -> ../../node_modules/<name>, even for packages the trace
-// excludes (shiki). A link to nothing makes electron-builder's 7za exit 1.
+// excludes (sharp). A link to nothing makes electron-builder's 7za exit 1.
 export function removeDanglingLinks(directory) {
 	const removed = [];
 	if (!fs.existsSync(directory)) return removed;

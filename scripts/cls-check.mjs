@@ -7,7 +7,7 @@
  *
  * Measure a production build (`npm run build`, then `next start` on a sandbox data folder): the dev
  * server's compiles and hot reload shift the page on their own. `--pptr` is a node_modules folder
- * that holds puppeteer-core (the sandbox recipe in docs/development.md); `--browser` is the browser
+ * that holds puppeteer-core (docs/development.md); `--browser` is the browser
  * executable (defaults to Edge on Windows, Chrome elsewhere). `--limit 0.01` is the failing score;
  * `--routes /,/review` narrows the run; `--quick` skips Night and the phone size; `--interact`
  * also runs the interactions below (a shift a click causes is not part of the web-vitals score, but

@@ -11,7 +11,6 @@ import {
 	slugifyTitle,
 	triggerFileDownload,
 	type LannaMessage,
-	type LannaViewMessage,
 } from "@/src/core";
 import { MenuShell } from "@/components/menu-shell";
 import { Hint } from "@/components/ui/hint";
@@ -30,9 +29,7 @@ function ClozemasterIcon({ className }: { className?: string }) {
 interface ChatExportMenuProps {
 	chatId: string;
 	title: string;
-	messages: readonly LannaViewMessage[];
-	nativeMessages?: readonly LannaMessage[];
-	plain?: boolean;
+	messages: readonly LannaMessage[];
 }
 
 type CopyState = "idle" | "copied" | "failed";
@@ -76,43 +73,17 @@ function ExportItem({
 	);
 }
 
-export function ChatExportMenu({ chatId, title, messages, nativeMessages, plain }: ChatExportMenuProps) {
+export function ChatExportMenu({ chatId, title, messages }: ChatExportMenuProps) {
 	const [open, setOpen] = useState(false);
 	const [copy, setCopy] = useState<CopyState>("idle");
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-	const sourceMessages = useMemo(
-		() => (nativeMessages && nativeMessages.length > 0 ? nativeMessages : messages),
-		[nativeMessages, messages],
-	);
 	const slug = useMemo(() => slugifyTitle(title), [title]);
 	const language = useActiveLanguage()?.id ?? "slovak";
-	const sentenceCount = useMemo(() => chatClozeSentences(sourceMessages, language).length, [sourceMessages, language]);
+	const sentenceCount = useMemo(() => chatClozeSentences(messages, language).length, [messages, language]);
 
 	useEffect(() => () => clearTimeout(copyTimeoutRef.current), []);
-
-	useEffect(() => {
-		if (!open) return;
-		const onPointerDown = (e: PointerEvent) => {
-			const target = e.target;
-			if (!(target instanceof Element)) return;
-			if (target.closest("[data-lanna-menu]") || triggerRef.current?.contains(target)) return;
-			setOpen(false);
-		};
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			e.stopPropagation();
-			setOpen(false);
-			triggerRef.current?.focus();
-		};
-		document.addEventListener("pointerdown", onPointerDown);
-		document.addEventListener("keydown", onKeyDown);
-		return () => {
-			document.removeEventListener("pointerdown", onPointerDown);
-			document.removeEventListener("keydown", onKeyDown);
-		};
-	}, [open]);
 
 	const showCopy = (state: CopyState) => {
 		setCopy(state);
@@ -122,7 +93,7 @@ export function ChatExportMenu({ chatId, title, messages, nativeMessages, plain 
 
 	const copyMarkdown = async (e: React.MouseEvent) => {
 		blurAfterPointerClick(e);
-		const ok = await copyTextToClipboard(exportChatMarkdown(sourceMessages, { title, chatId }));
+		const ok = await copyTextToClipboard(exportChatMarkdown(messages, { title, chatId }));
 		showCopy(ok ? "copied" : "failed");
 	};
 
@@ -153,18 +124,8 @@ export function ChatExportMenu({ chatId, title, messages, nativeMessages, plain 
 						setOpen((v) => !v);
 					}}
 					className={cn(
-						"lanna-no-drag flex shrink-0 items-center gap-1.5 text-xs font-semibold transition-colors",
-						plain
-							? cn(
-									"h-8 rounded-lg px-2.5",
-									open ? "bg-well text-foreground" : "text-ink-3 hover:bg-well hover:text-foreground",
-								)
-							: cn(
-									"rounded-full border px-2 py-0.5",
-									open
-										? "border-border bg-accent text-foreground"
-										: "border-border/80 text-muted-foreground hover:border-border hover:text-foreground",
-								),
+						"lanna-no-drag q-hit flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors",
+						open ? "bg-well text-foreground" : "text-ink-3 hover:bg-well hover:text-foreground",
 					)}
 				>
 					<DownloadIcon className="size-3.5" aria-hidden />
@@ -175,6 +136,7 @@ export function ChatExportMenu({ chatId, title, messages, nativeMessages, plain 
 			{open && (
 				<MenuShell
 					anchorRef={triggerRef}
+					onDismiss={() => setOpen(false)}
 					testid="export-chat-menu"
 					preferredSide="down"
 					align="right"
@@ -202,7 +164,7 @@ export function ChatExportMenu({ chatId, title, messages, nativeMessages, plain 
 								download(
 									e,
 									`${slug}.md`,
-									exportChatMarkdown(sourceMessages, { title, chatId }),
+									exportChatMarkdown(messages, { title, chatId }),
 									"text/markdown;charset=utf-8",
 								)
 							}
@@ -219,7 +181,7 @@ export function ChatExportMenu({ chatId, title, messages, nativeMessages, plain 
 								download(
 									e,
 									`${slug}-clozemaster.tsv`,
-									exportChatClozemasterTsv(sourceMessages, language),
+									exportChatClozemasterTsv(messages, language),
 									"text/tab-separated-values;charset=utf-8",
 								)
 							}
@@ -241,7 +203,7 @@ export function ChatExportMenu({ chatId, title, messages, nativeMessages, plain 
 								download(
 									e,
 									`${slug}-session.json`,
-									exportChatJson(chatId, title, sourceMessages),
+									exportChatJson(chatId, title, messages),
 									"application/json;charset=utf-8",
 								)
 							}

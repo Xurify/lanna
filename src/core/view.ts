@@ -1,34 +1,31 @@
 import type { AssistantMessage, ToolResultMessage, UserMessage } from "@earendil-works/pi-ai";
 import {
-	modelSolutionForConclude,
-	PRACTICE_CONCLUDE_TOOL,
-	PRACTICE_PROBLEM_TOOL,
-	problemInputForConclude,
+	cutShort,
 	SEND_TO_USER_TOOL,
 	sendToUserText,
 	type LannaMarkerMessage,
 	type LannaMessage,
 } from "./chat-messages.ts";
-import { activeCompactionOf, type CompactionDetails } from "./compaction.ts";
+import { activeCompactionOf } from "./compaction.ts";
+import { isRetiredExercise, pastExercise } from "./past-exercises.ts";
 
 export interface LannaViewPart extends Record<string, unknown> {
 	type: string;
 	id?: string;
 	text?: string;
-	state?: string;
+	state?: ToolState | "done";
 	toolCallId?: string;
 	input?: unknown;
 	output?: unknown;
-	rawInput?: unknown;
 	errorText?: string;
-	data?: unknown;
 }
+
+type ToolState = "input-streaming" | "input-available" | "output-available" | "output-error";
 
 export interface LannaViewMessage {
 	id: string;
 	role: "user" | "assistant";
 	parts: LannaViewPart[];
-	metadata?: unknown;
 }
 
 export interface LiveExecution {
@@ -37,252 +34,130 @@ export interface LiveExecution {
 	errorText?: string;
 }
 
-interface LiveTurnState {
+interface LiveTurn {
 	executions: ReadonlyMap<string, LiveExecution>;
 	inFlight: boolean;
 	streamingIds: ReadonlySet<string>;
 }
 
-type AssistantBlock = AssistantMessage["content"][number];
-type ToolCallBlock = Extract<AssistantBlock, { type: "toolCall" }>;
-type CompactionMarker = LannaMarkerMessage & { details: CompactionDetails };
+type AssistantRecord = LannaMessage & AssistantMessage;
+type ToolCall = Extract<AssistantMessage["content"][number], { type: "toolCall" }>;
 
-interface AssistantContext {
-	messages: readonly LannaMessage[];
-	live: LiveTurnState | undefined;
-	failedOutputs: ReadonlyMap<string, ToolResultMessage>;
-}
+const TOOL_FAILED = "The tool call failed.";
 
-function textPart(text: string): LannaViewPart {
-	return { type: "text", text, state: "done" };
-}
-
-function messageTextPart(id: string, text: string): LannaViewPart {
-	return { type: "text", id, text, state: "done" };
-}
-
-function applyResult(part: LannaViewPart, result: ToolResultMessage): void {
-	if (!result.isError) {
-		part.state = "output-available";
-		part.output = result.details;
-		return;
-	}
-	part.state = "output-error";
-	part.rawInput = part.input;
-	const text = result.content.find((content) => content.type === "text");
-	part.errorText = text?.type === "text" ? text.text : "The tool call failed.";
-}
-
-function toolPartOf(block: ToolCallBlock, live: LiveTurnState | undefined, streaming: boolean): LannaViewPart {
-	const part: LannaViewPart = { type: `tool-${block.name}`, toolCallId: block.id, input: block.arguments };
-	const execution = live?.executions.get(block.id);
-	if (!execution) {
-		part.state = streaming ? "input-streaming" : "input-available";
-		return part;
-	}
-	if (execution.isError) {
-		part.state = "output-error";
-		part.rawInput = block.arguments;
-		part.errorText = execution.errorText ?? "The tool call failed.";
-		return part;
-	}
-	if (block.name === PRACTICE_PROBLEM_TOOL) {
-		part.state = "input-available";
-		return part;
-	}
-	part.state = "output-available";
-	part.output = execution.output;
-	return part;
-}
-
-function outputCallPart(
-	block: ToolCallBlock,
-	message: AssistantMessage & { id: string },
-	context: AssistantContext,
-	streaming: boolean,
-	nextTextId: () => string,
-): LannaViewPart | undefined {
-	if (message.stopReason === "error" || message.stopReason === "aborted") return undefined;
-	const part = toolPartOf(block, context.live, streaming);
-	const failure = context.failedOutputs.get(block.id);
-	if (failure) applyResult(part, failure);
-	if (part.state === "output-error") return part;
-	const text = sendToUserText(block);
-	return text === undefined ? undefined : messageTextPart(nextTextId(), text);
-}
-
-function contentParts(
-	message: AssistantMessage & { id: string },
-	context: AssistantContext,
-	streaming: boolean,
-): LannaViewPart[] {
-	const reasoning: LannaViewPart[] = [];
-	const rest: LannaViewPart[] = [];
-	let textCount = 0;
-	let reasoningCount = 0;
-	const nextTextId = () => `${message.id}-t${textCount++}`;
-	for (const block of message.content) {
-		if (block.type === "text") {
-			rest.push(messageTextPart(nextTextId(), block.text));
-		} else if (block.type === "thinking") {
-			reasoning.push({
-				type: "reasoning",
-				id: `${message.id}-r${reasoningCount++}`,
-				text: block.thinking,
-				state: "done",
-			});
-		} else if (block.type === "toolCall") {
-			if (block.name === SEND_TO_USER_TOOL) {
-				const part = outputCallPart(block, message, context, streaming, nextTextId);
-				if (part) rest.push(part);
-				continue;
-			}
-			const part = toolPartOf(block, context.live, streaming);
-			if (block.name === PRACTICE_CONCLUDE_TOOL) {
-				part.reveal = modelSolutionForConclude(context.messages, block.id);
-				part.problemInput = problemInputForConclude(context.messages, block.id);
-			}
-			rest.push(part);
-		}
-	}
-	return [...reasoning, ...rest];
-}
-
-function assistantParts(message: AssistantMessage & { id: string }, context: AssistantContext): LannaViewPart[] {
-	const streaming = context.live?.streamingIds.has(message.id) === true;
-	const parts = contentParts(message, context, streaming);
-	if (parts.length > 0) return parts;
-	return streaming ? [{ type: "reasoning", id: `${message.id}-r0`, text: "", state: "done" }] : [];
-}
-
-function lastAssistantView(views: readonly LannaViewMessage[]): LannaViewMessage | undefined {
-	const last = views.at(-1);
-	return last?.role === "assistant" ? last : undefined;
-}
-
-function projectAssistant(
-	message: AssistantMessage & { id: string },
-	views: LannaViewMessage[],
-	context: AssistantContext,
-): void {
-	const parts = assistantParts(message, context);
-	if (parts.length === 0) return;
-	const group = lastAssistantView(views);
-	if (group) {
-		group.parts.push({ type: "step-start" }, ...parts);
-		return;
-	}
-	views.push({ id: message.id, role: "assistant", parts: [{ type: "step-start" }, ...parts] });
-}
-
-function userView(message: UserMessage & { id: string }): LannaViewMessage {
-	const texts =
-		typeof message.content === "string"
-			? [message.content]
-			: message.content.flatMap((content) => (content.type === "text" ? [content.text] : []));
-	return { id: message.id, role: "user", parts: texts.map(textPart) };
-}
-
-function findToolPart(views: readonly LannaViewMessage[], toolCallId: string): LannaViewPart | undefined {
-	for (let viewIndex = views.length - 1; viewIndex >= 0; viewIndex--) {
-		const parts = views[viewIndex]!.parts;
-		for (let partIndex = parts.length - 1; partIndex >= 0; partIndex--) {
-			const part = parts[partIndex]!;
-			if (part.type.startsWith("tool-") && part.toolCallId === toolCallId) return part;
-		}
-	}
-	return undefined;
-}
-
-function applyToolResult(part: LannaViewPart | undefined, result: ToolResultMessage): void {
-	if (!part) return;
-	const isPoseAcknowledgement =
-		part.type === `tool-${PRACTICE_PROBLEM_TOOL}` && !result.isError && result.details == null;
-	if (isPoseAcknowledgement) {
-		part.state = "input-available";
-		return;
-	}
-	applyResult(part, result);
-}
-
-function failedOutputResults(messages: readonly LannaMessage[]): Map<string, ToolResultMessage> {
-	const failed = new Map<string, ToolResultMessage>();
-	for (const message of messages) {
-		if (message.role === "toolResult" && message.toolName === SEND_TO_USER_TOOL && message.isError) {
-			failed.set(message.toolCallId, message);
-		}
-	}
-	return failed;
-}
-
-function cutDivider(compaction: CompactionMarker): LannaViewMessage {
-	return {
-		id: `cut_${compaction.id}`,
-		role: "user",
-		parts: [
-			{
-				type: "data-compaction-cut",
-				id: `cc_${compaction.id}`,
-				data: { content: compaction.content, details: compaction.details },
-			},
-		],
-	};
-}
-
-function projectMarker(marker: LannaMarkerMessage, views: LannaViewMessage[]): void {
-	switch (marker.customType) {
-		case "practice-thinking":
-			views.push({
-				id: marker.id,
-				role: "user",
-				parts: [{ type: "data-practice-thinking", id: `pt_${marker.id}`, data: marker.details }],
-			});
-			return;
-		case "practice-next":
-			views.push({
-				id: marker.id,
-				role: "user",
-				parts: [{ type: "data-practice-next", id: `pn_${marker.id}`, data: null }],
-			});
-			return;
-		case "compaction":
-			views.push({
-				id: marker.id,
-				role: "user",
-				parts: [
-					{
-						type: "data-compaction",
-						id: `cm_${marker.id}`,
-						data: { content: marker.content, details: marker.details as CompactionDetails },
-					},
-				],
-			});
-			return;
-		default:
-			return;
-	}
-}
-
-export function projectView(messages: readonly LannaMessage[], live?: LiveTurnState): LannaViewMessage[] {
+export function projectView(messages: readonly LannaMessage[], live?: LiveTurn): LannaViewMessage[] {
+	const summary = activeCompactionOf(messages);
 	const views: LannaViewMessage[] = [];
-	const context: AssistantContext = { messages, live, failedOutputs: failedOutputResults(messages) };
-	const compaction = activeCompactionOf(messages);
-	for (const message of messages) {
-		if (compaction && message.id === compaction.details.firstKeptMessageId) views.push(cutDivider(compaction));
-		switch (message.role) {
-			case "user":
-				views.push(userView(message));
-				break;
-			case "custom":
-				projectMarker(message, views);
-				break;
-			case "toolResult":
-				applyToolResult(findToolPart(views, message.toolCallId), message);
-				break;
-			case "assistant":
-				projectAssistant(message, views, context);
-				break;
+	for (const [index, message] of messages.entries()) {
+		if (summary?.details.firstKeptMessageId === message.id) views.push(summaryLine(summary));
+		if (message.role === "user") views.push(learnerView(message));
+		else if (message.role === "custom") views.push(...markerViews(message));
+		else if (message.role === "assistant") {
+			const parts = new TutorParts(messages, index, live).of(message);
+			const open = views.at(-1);
+			if (parts.length === 0) continue;
+			if (open?.role === "assistant") open.parts.push(...parts);
+			else views.push({ id: message.id, role: "assistant", parts });
 		}
 	}
 	return views;
+}
+
+function learnerView(message: LannaMessage & UserMessage): LannaViewMessage {
+	const blocks =
+		typeof message.content === "string" ? [{ type: "text" as const, text: message.content }] : message.content;
+	return {
+		id: message.id,
+		role: "user",
+		parts: blocks.flatMap((block) => (block.type === "text" ? [writtenPart(block.text)] : [])),
+	};
+}
+
+function markerViews(marker: LannaMarkerMessage): LannaViewMessage[] {
+	if (marker.customType !== "practice-thinking") return [];
+	const { text } = (marker.details ?? {}) as { text?: string };
+	return text ? [{ id: marker.id, role: "user", parts: [writtenPart(text)] }] : [];
+}
+
+function summaryLine(summary: LannaMarkerMessage): LannaViewMessage {
+	return { id: `summary_${summary.id}`, role: "user", parts: [{ type: "data-summary" }] };
+}
+
+function writtenPart(text: string, id?: string): LannaViewPart {
+	return { type: "text", state: "done", text, ...(id !== undefined && { id }) };
+}
+
+class TutorParts {
+	private readonly results: ReadonlyMap<string, ToolResultMessage>;
+
+	constructor(
+		private readonly messages: readonly LannaMessage[],
+		private readonly index: number,
+		private readonly live: LiveTurn | undefined,
+	) {
+		this.results = resultsAfter(messages, index);
+	}
+
+	of(message: AssistantRecord): LannaViewPart[] {
+		const streaming = this.live?.streamingIds.has(message.id) === true;
+		const thoughts: LannaViewPart[] = [];
+		const said: LannaViewPart[] = [];
+		for (const block of message.content) {
+			if (block.type === "thinking") thoughts.push(thoughtPart(message.id, thoughts.length, block.thinking));
+			else if (block.type === "text") said.push(writtenPart(block.text, textId(message.id, said)));
+			else said.push(...this.callParts(message, block, streaming, textId(message.id, said)));
+		}
+		if (streaming && thoughts.length + said.length === 0) return [thoughtPart(message.id, 0, "")];
+		return [...thoughts, ...said];
+	}
+
+	private callParts(message: AssistantRecord, call: ToolCall, streaming: boolean, id: string): LannaViewPart[] {
+		const part = {
+			type: `tool-${call.name}`,
+			toolCallId: call.id,
+			input: call.arguments,
+			...this.stateOf(call, streaming),
+		};
+		if (call.name === SEND_TO_USER_TOOL) {
+			if (cutShort(message)) return [];
+			if (part.state === "output-error") return [part];
+			const text = sendToUserText(call);
+			return text === undefined ? [] : [writtenPart(text, id)];
+		}
+		if (!isRetiredExercise(call.name)) return [part];
+		const exercise = pastExercise(call, this.results.get(call.id), this.messages.slice(0, this.index + 1));
+		return exercise ? [{ type: "past-exercise", heading: exercise.heading, text: exercise.text }] : [];
+	}
+
+	private stateOf(call: ToolCall, streaming: boolean): Pick<LannaViewPart, "state" | "output" | "errorText"> {
+		const outcome = settledOutcome(this.results.get(call.id)) ?? this.live?.executions.get(call.id);
+		if (!outcome) return { state: streaming ? "input-streaming" : "input-available" };
+		if (outcome.isError) return { state: "output-error", errorText: outcome.errorText ?? TOOL_FAILED };
+		return { state: "output-available", output: outcome.output };
+	}
+}
+
+function thoughtPart(messageId: string, position: number, text: string): LannaViewPart {
+	return { type: "reasoning", id: `${messageId}-r${position}`, state: "done", text };
+}
+
+function textId(messageId: string, before: readonly LannaViewPart[]): string {
+	return `${messageId}-t${before.filter((part) => part.type === "text").length}`;
+}
+
+function settledOutcome(result: ToolResultMessage | undefined): LiveExecution | undefined {
+	if (!result) return undefined;
+	const written = result.content.find((block) => block.type === "text");
+	return { isError: result.isError, output: result.details, errorText: written?.text };
+}
+
+// Some providers number tool calls from zero in every response, so an id belongs only to the message just before its result.
+function resultsAfter(messages: readonly LannaMessage[], index: number): Map<string, ToolResultMessage> {
+	const results = new Map<string, ToolResultMessage>();
+	for (let next = index + 1; next < messages.length; next++) {
+		const message = messages[next]!;
+		if (message.role === "assistant") break;
+		if (message.role === "toolResult") results.set(message.toolCallId, message);
+	}
+	return results;
 }

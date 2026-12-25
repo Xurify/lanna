@@ -82,13 +82,6 @@ function tutorUnitFragment(chatId: string): string | undefined {
 	}
 }
 
-export function withSlovakEvidence(message: LannaMessage): LannaMessage {
-	if (message.role !== "custom" || message.customType !== "practice-thinking") return message;
-	const text = (message.details as { text?: string } | undefined)?.text;
-	const note = text ? checkerNoteFor(activeProfile(), text) : null;
-	return note ? { ...message, content: `${message.content}\n\n${note}` } : message;
-}
-
 function resolveEngine(role: ModelRole): PiEngine | undefined {
 	const spec = resolveRoleSpec(role, stores.settingsStore.readSettings());
 	return spec ? piEngineForSpec(spec) : undefined;

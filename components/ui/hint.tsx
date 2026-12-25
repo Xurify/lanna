@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
-import { bindingForAction, formatBinding, type KeyAction } from "@/src/core";
+import { keysFor, showKeys, type KeyAction } from "@/src/core";
 
 interface HintProps {
 	label: string;
@@ -13,7 +13,7 @@ interface HintProps {
 }
 
 function hintText(label: string, action?: KeyAction, binding?: string): string {
-	const live = action ? formatBinding(bindingForAction(action)) : binding ? formatBinding(binding) : "";
+	const live = action ? showKeys(keysFor(action)) : binding ? showKeys(binding) : "";
 	return live ? `${label} (${live})` : label;
 }
 

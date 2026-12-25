@@ -38,7 +38,6 @@ function projectSummary(record: ChatRecord): ChatSummary | null {
 			kind: summary.kind ?? "chat",
 			archived: !!summary.archivedAt,
 			messageCount: messages.length,
-			pendingProblem: false,
 		};
 	} catch (error) {
 		console.error(`[chat ${summary.id}] summary projection failed:`, error);

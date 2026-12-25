@@ -1,38 +1,38 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PATHS } from "../../config.ts";
-import type { JobRecord } from "../core/contracts.ts";
+import type { PastJob } from "../core/contracts.ts";
 
-const jobsDir = () => path.join(PATHS.data, "jobs");
+interface SavedJob {
+	file: string;
+	job: PastJob;
+}
 
-function readJob(file: string): JobRecord | null {
+function savedJobsOf(chatId: string): SavedJob[] {
+	const folder = path.join(PATHS.data, "jobs");
+	if (!fs.existsSync(folder)) return [];
+	return fs
+		.readdirSync(folder)
+		.filter((name) => name.endsWith(".json"))
+		.flatMap((name) => {
+			const file = path.join(folder, name);
+			const job = readJob(file);
+			return job?.chatId === chatId ? [{ file, job }] : [];
+		});
+}
+
+function readJob(file: string): PastJob | null {
 	try {
-		return JSON.parse(fs.readFileSync(path.join(jobsDir(), file), "utf-8")) as JobRecord;
+		return JSON.parse(fs.readFileSync(file, "utf-8")) as PastJob;
 	} catch {
 		return null;
 	}
 }
 
-function jobFiles(): string[] {
-	try {
-		return fs.readdirSync(jobsDir()).filter((f) => /^[A-Za-z0-9_-]+\.json$/.test(f));
-	} catch {
-		return [];
-	}
-}
-
-export function listPastJobs(chatId: string): JobRecord[] {
-	return jobFiles()
-		.map(readJob)
-		.filter((job): job is JobRecord => job !== null && job.chatId === chatId)
-		.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+export function listPastJobs(chatId: string): PastJob[] {
+	return savedJobsOf(chatId).map(({ job }) => job);
 }
 
 export function deletePastJobsForChat(chatId: string): void {
-	for (const file of jobFiles()) {
-		if (readJob(file)?.chatId !== chatId) continue;
-		try {
-			fs.unlinkSync(path.join(jobsDir(), file));
-		} catch {}
-	}
+	for (const { file } of savedJobsOf(chatId)) fs.rmSync(file, { force: true });
 }

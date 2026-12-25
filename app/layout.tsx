@@ -4,9 +4,10 @@ import { THEME_COOKIE, themeFromCookie } from "@/lib/theme";
 import { Fira_Sans, Geist, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "./press.css";
-import { AppShell, SidebarProvider } from "@/components/sidebar";
+import { AppShell } from "@/components/app/app-shell";
+import { SidebarProvider } from "@/components/sidebar";
 import { NAV_GROUPS_COOKIE, parseNavGroups } from "@/lib/nav";
-import { CHATS_HEIGHT_COOKIE, SIDEBAR_MAX, SIDEBAR_WIDTH_COOKIE } from "@/lib/sidebar-size";
+import { CHATS_HEIGHT_COOKIE, SIDEBAR_FOLDED_COOKIE, SIDEBAR_MAX, SIDEBAR_WIDTH_COOKIE } from "@/lib/sidebar-size";
 import { appearanceVars, resolveAppearance } from "@/lib/appearance-vars";
 import { activeLanguage, activeProfile, profileStatus, readSettingsRecord } from "@/src/server";
 import { activeCourse, type AppearanceSettings } from "@/src/core";
@@ -76,7 +77,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
 	const jar = await cookies();
 	const theme = themeFromCookie(jar.get(THEME_COOKIE)?.value);
-	const sidebarCollapsed = jar.get("lanna-sidebar")?.value === "collapsed";
+	const sidebarCollapsed = jar.get(SIDEBAR_FOLDED_COOKIE)?.value === "collapsed";
 	const sidebarWidth = Number(jar.get(SIDEBAR_WIDTH_COOKIE)?.value) || SIDEBAR_MAX;
 	const chatsHeight = Number(jar.get(CHATS_HEIGHT_COOKIE)?.value) || 0;
 	const navGroups = parseNavGroups(jar.get(NAV_GROUPS_COOKIE)?.value);

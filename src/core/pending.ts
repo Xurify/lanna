@@ -12,13 +12,3 @@ export function filterToggleableTools<T>(tools: Record<string, T>, enabled?: Ena
 	for (const name of TOGGLEABLE_TOOLS) if (enabled[name] === false) delete out[name];
 	return out;
 }
-
-const ACTIVITY_LABELS: Record<string, string> = {
-	read: "Reading a file…",
-	research: "Researching…",
-	pdf: "Reading a PDF…",
-};
-
-export function toolActivityLabel(tool: string): string {
-	return ACTIVITY_LABELS[tool] ?? "Working…";
-}

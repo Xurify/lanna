@@ -1,21 +1,19 @@
-import { NewSession } from "@/components/new-session";
-import { activeLanguage, listChats, readSettingsRecord, weakestTopics } from "@/src/server";
+import { NewChat } from "@/components/new-chat";
 import { slotsConfigured } from "@/src/core";
+import { activeLanguage, listChats, readSettingsRecord, weakestTopics } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewSessionPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
-	const { mode } = await searchParams;
+export default function NewChatPage() {
+	const recent = listChats()
+		.filter((chat) => !chat.archived)
+		.slice(0, 3);
 	return (
-		<NewSession
+		<NewChat
 			initialConfigured={slotsConfigured(readSettingsRecord()?.models)}
-			mode={mode === "practice" ? mode : "chat"}
 			language={activeLanguage().english}
 			weakTopics={weakestTopics(3)}
-			recent={listChats()
-				.filter((c) => c.kind === "chat" && !c.archived)
-				.slice(0, 3)
-				.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }))}
+			recent={recent.map(({ id, title, updatedAt }) => ({ id, title, updatedAt }))}
 		/>
 	);
 }

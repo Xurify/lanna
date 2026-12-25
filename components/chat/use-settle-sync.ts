@@ -3,24 +3,22 @@ import type { SessionStatus } from "@/components/session/state";
 
 interface SettleSyncInput {
 	status: SessionStatus;
-	syncTurns: () => Promise<void>;
 	syncFromServer: () => Promise<void>;
 	settleAnnouncedRef: { current: boolean };
 }
 
-export function useSettleSync({ status, syncTurns, syncFromServer, settleAnnouncedRef }: SettleSyncInput): void {
+export function useSettleSync({ status, syncFromServer, settleAnnouncedRef }: SettleSyncInput): void {
 	const previousStatus = useRef(status);
 
 	useEffect(() => {
 		const transitioned = previousStatus.current !== "ready" && status === "ready";
 		previousStatus.current = status;
 		if (!transitioned) return;
-		void syncTurns();
 		if (settleAnnouncedRef.current) {
 			settleAnnouncedRef.current = false;
 			void syncFromServer();
 		}
-	}, [status, syncTurns, syncFromServer, settleAnnouncedRef]);
+	}, [status, syncFromServer, settleAnnouncedRef]);
 }
 
 interface StreamFailureInput {

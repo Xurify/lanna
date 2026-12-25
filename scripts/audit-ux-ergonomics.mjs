@@ -439,7 +439,7 @@ function hasDeadKeyAndImeGuard(handlerText) {
 }
 
 function skipsTypingSurfaceBeforePreventDefault(handlerText) {
-	return /isTypingSurface\s*\(|isTextField\s*\(|closest\s*\(\s*["'][^"']*input|tagName\s*===?\s*["'](?:INPUT|TEXTAREA)|instanceof\s+HTML(?:Input|TextArea)Element|isContentEditable/.test(
+	return /typingInField\s*\(|isTextField\s*\(|closest\s*\(\s*["'][^"']*input|tagName\s*===?\s*["'](?:INPUT|TEXTAREA)|instanceof\s+HTML(?:Input|TextArea)Element|isContentEditable/.test(
 		handlerText,
 	);
 }
@@ -506,7 +506,7 @@ export function auditDeadKeyHandlers() {
 					} else {
 						const preventDefaultBeforeSkip = (() => {
 							const skipMatch =
-								/isTypingSurface\s*\(|isTextField\s*\(|instanceof\s+HTML(?:Input|TextArea)Element|tagName\s*===?\s*["'](?:INPUT|TEXTAREA)|isContentEditable/.exec(
+								/typingInField\s*\(|isTextField\s*\(|instanceof\s+HTML(?:Input|TextArea)Element|tagName\s*===?\s*["'](?:INPUT|TEXTAREA)|isContentEditable/.exec(
 									handlerText,
 								);
 							const preventIndex = handlerText.indexOf("preventDefault");

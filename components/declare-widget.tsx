@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ChatActionsContext } from "@/components/chat/chat-actions";
+import { SendReply } from "@/components/chat/send-reply";
 import { SECONDARY, SMALL } from "@/components/ui/learn-buttons";
 import { cn } from "@/lib/utils";
 import { practiceReport, type PracticeWidget } from "@/src/core";
@@ -74,7 +74,7 @@ export function DeclareWidget({
 	mode: PracticeWidget | "declare";
 	incomplete: boolean;
 }) {
-	const chat = useContext(ChatActionsContext);
+	const sendReply = useContext(SendReply);
 	const [url, setUrl] = useState<string | null>(null);
 	const [stored, setStored] = useState(source);
 	const [error, setError] = useState<string | null>(null);
@@ -124,17 +124,17 @@ export function DeclareWidget({
 			if (data?.type === "declare-size" && typeof data.h === "number" && data.h > 0) {
 				setContentH(Math.min(Math.max(Math.ceil(data.h) + BOTTOM_ROOM, MIN_HEIGHT), MAX_HEIGHT));
 			}
-			if (data?.type === "declare-post" && data.topic === "ask" && practice && chat && !asked) {
+			if (data?.type === "declare-post" && data.topic === "ask" && practice && sendReply && !asked) {
 				const text = practiceReport(practice, stored, data.payload);
 				if (!text) return;
-				chat.sendReply(text);
+				sendReply(text);
 				setAsked(true);
 				provide("asked", true);
 			}
 		};
 		window.addEventListener("message", onMessage);
 		return () => window.removeEventListener("message", onMessage);
-	}, [practice, stored, chat, asked]);
+	}, [practice, stored, sendReply, asked]);
 
 	useEffect(() => {
 		if (incomplete) return;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import type { ChatInput } from "../src/core/input-events.ts";
-import { model, partialUpdate, sseResponse, turnFetch, userRecord, type Fetch } from "./helpers/session-wire.ts";
+import { model, partialUpdate, sseResponse, turnFetch, type Fetch } from "./helpers/session-wire.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -71,7 +71,7 @@ describe("session sending contracts", () => {
 		assert.ok(timedOutCalls.filter((call) => isTurnProbe(call.url)).length <= 15);
 	});
 
-	it("grows a streamed reply in one slot, ignores concurrent sends, and upserts live steers by id", async () => {
+	it("grows a streamed reply in one slot and ignores concurrent sends", async () => {
 		let push: (event: unknown) => void = () => {};
 		const encoder = new TextEncoder();
 		const body = new ReadableStream<Uint8Array>({
@@ -126,15 +126,5 @@ describe("session sending contracts", () => {
 		const assistantsFinal = session.getState().nativeMessages.filter((entry) => entry.role === "assistant");
 		assert.equal(assistantsFinal.length, 1);
 		assert.equal((assistantsFinal[0] as { id?: string }).id, slotId);
-
-		const steerSession = model({ fetch: () => new Promise<Response>(() => {}) });
-		steerSession.adoptRecord([userRecord("u1", "hello")]);
-		void steerSession.send({ type: "text", text: "hello" });
-		const steer = { id: "steer_live_1", role: "user", content: "also cover Venus", timestamp: 2 };
-		steerSession.applyWireEvent({ type: "message_start", message: steer });
-		steerSession.applyWireEvent({ type: "message_end", message: steer });
-		const countAfterFirst = steerSession.getState().messages.length;
-		steerSession.applyWireEvent({ type: "message_end", message: steer });
-		assert.equal(steerSession.getState().messages.length, countAfterFirst);
 	});
 });

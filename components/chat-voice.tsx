@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type Ref } from "react";
+import { useCallback, useState, type ReactNode, type Ref } from "react";
 import { FileTextIcon, ImageIcon } from "lucide-react";
 import {
 	answerMark,
@@ -194,7 +194,7 @@ export function HeldLine({ text }: { text: string }) {
 	);
 }
 
-export function TutorWriting() {
+export function TutorWriting({ children = "Writing…" }: { children?: ReactNode }) {
 	return (
 		<span
 			role="status"
@@ -216,7 +216,7 @@ export function TutorWriting() {
 					strokeLinecap="round"
 				/>
 			</svg>
-			Writing…
+			{children}
 		</span>
 	);
 }

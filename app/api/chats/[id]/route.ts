@@ -1,7 +1,6 @@
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { deleteChatSession, getChat } from "@/src/server/chats";
 import { compactionInFlight } from "@/src/server/compaction";
-import { sessionCost } from "@/src/server/pricing";
 import { stores } from "@/src/server/stores";
 import { isTurnRunning } from "@/src/server/turn/liveness";
 import { turnFailure } from "@/src/server/turn/registry";
@@ -12,8 +11,6 @@ export const GET = apiRoute(async function GET(_req: Request, { params }: { para
 	if (!chat) return Response.json({ error: "Not found" }, { status: 404 });
 	return Response.json({
 		...chat,
-		messages: chat.messages,
-		pricing: sessionCost(chat),
 		turnInFlight: isTurnRunning(id),
 		turnError: turnFailure(id),
 		compacting: compactionInFlight(id),

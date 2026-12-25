@@ -1,7 +1,6 @@
 export * from "./turn/request.ts";
 export * from "./events-stream.ts";
 export * from "./chats.ts";
-export * from "./steers.ts";
 export * from "./stores.ts";
 export { readSettings as readSettingsRecord } from "../store/settings.ts";
 export { progressStore } from "../store/progress.ts";
@@ -11,7 +10,6 @@ export * from "./search.ts";
 export * from "./settings-body.ts";
 export * from "./turn/liveness.ts";
 export * from "./turn/registry.ts";
-export * from "./turn/dismissals.ts";
 export * from "./compaction.ts";
 export * from "./observability.ts";
 export * from "./tasks.ts";

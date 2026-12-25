@@ -1,11 +1,10 @@
-import { newProblemDismissedMarker, type ChatInput, type LannaMessage } from "../src/core";
+import type { ChatInput, LannaMessage } from "../src/core";
 import { fetchAttach, readBodyText } from "./session/attach";
-import { bodyTextOr, chatPath, errorMessageOf, jsonPost } from "./session/http";
+import { bodyTextOr, chatPath, errorMessageOf } from "./session/http";
 import { continuationOwed } from "./session/continuation";
 import {
 	admitsTurn,
 	adoptAppend,
-	appendTail,
 	beginSubmit,
 	cleanSlate,
 	replaceRecord,
@@ -14,15 +13,12 @@ import {
 	withError,
 	withStatus,
 } from "./session/transitions";
-import { localId } from "./session/local-id";
 import { projectSessionState } from "./session/project";
 import { ConnectionDrop, turnFrames, type TurnFrame } from "./session/sse";
-import { dropSteer, newSteerId, queueSteer } from "./session/steer-queue";
 import {
 	initialSessionData,
 	type ConsumeEnd,
 	type SessionData,
-	type SessionKind,
 	type SessionState,
 	type SessionStatus,
 } from "./session/state";
@@ -31,7 +27,6 @@ import { reduceWireEvent, type WireEvent } from "./session/wire";
 
 export type { SessionState } from "./session/state";
 export { absorbed } from "./session/absorb";
-export { visibleQueuedSteers } from "./session/steer-queue";
 
 const TURN_ALREADY_RUNNING = "A turn is already running — try again in a moment.";
 
@@ -167,43 +162,6 @@ export class SessionModel {
 		}
 	}
 
-	async steer(text: string): Promise<void> {
-		const trimmed = text.trim();
-		if (!trimmed) return;
-		const id = newSteerId();
-		this.commit(queueSteer(this.data, { id, text: trimmed }));
-		try {
-			const response = await this.fetch(
-				chatPath(this.chatId, "/steer"),
-				jsonPost({ input: { type: "steer", id, text: trimmed } }),
-			);
-			if (response.ok) return;
-			this.commit(dropSteer(this.data, id));
-			if (response.status === 409) {
-				await this.send({ type: "text", text: trimmed });
-				return;
-			}
-			this.commit(withError(this.data, await bodyTextOr(response, `The steer failed (${response.status}).`)));
-		} catch (error) {
-			this.commit(dropSteer(this.data, id));
-			this.commit(withError(this.data, errorMessageOf(error)));
-		}
-	}
-
-	async dismissProblem(problemCallId: string): Promise<void> {
-		if (this.data.status !== "ready") return;
-		this.commit(appendTail(this.data, [{ ...newProblemDismissedMarker(problemCallId), id: localId() }]));
-		try {
-			const response = await this.fetch(
-				chatPath(this.chatId, "/dismiss"),
-				jsonPost({ input: { type: "dismiss-problem", problemCallId } }),
-			);
-			if (!response.ok) throw new Error(`The dismissal failed (${response.status}).`);
-		} catch (error) {
-			this.commit(withError(this.data, errorMessageOf(error)));
-		}
-	}
-
 	stop(): void {
 		this.consumeAbort?.abort();
 		this.consumeAbort = null;
@@ -218,8 +176,8 @@ export class SessionModel {
 		this.commit(adoptAppend(this.data, record));
 	}
 
-	async continueIfOwed(record: readonly LannaMessage[], kind: SessionKind = "chat"): Promise<void> {
-		if (continuationOwed(this.data, record, kind)) await this.send({ type: "continue" });
+	async continueIfOwed(record: readonly LannaMessage[]): Promise<void> {
+		if (continuationOwed(this.data, record)) await this.send({ type: "continue" });
 	}
 
 	clearError(): void {

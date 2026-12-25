@@ -17,7 +17,7 @@ export function withError(data: SessionData, message: string | null): SessionDat
 	return { ...data, error: { message }, automaticContinuationBlocked: true };
 }
 
-export function appendTail(data: SessionData, entries: readonly LannaMessage[]): SessionData {
+function appendTail(data: SessionData, entries: readonly LannaMessage[]): SessionData {
 	return { ...data, tail: [...data.tail, ...entries] };
 }
 
@@ -32,7 +32,7 @@ export function retireRunningTurn(data: SessionData): SessionData {
 }
 
 export function cleanSlate(data: SessionData): SessionData {
-	const turn = { ...data.turn, incompleteUsageIds: new Set<string>(), streamingMessageId: null };
+	const turn = { ...data.turn, unfinishedIds: new Set<string>(), streamingMessageId: null };
 	return { ...data, tail: [], turn };
 }
 

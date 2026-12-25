@@ -1,3 +1,5 @@
+import { rememberInCookie } from "./remember";
+
 export const THEME_COOKIE = "lanna-theme";
 export type ThemeChoice = "system" | "day" | "night";
 
@@ -40,10 +42,7 @@ export function applyTheme(choice: ThemeChoice, persist = true): void {
 	const root = document.documentElement;
 	if (persist) {
 		try {
-			document.cookie =
-				choice === "system"
-					? `${THEME_COOKIE}=; path=/; max-age=0; samesite=lax`
-					: `${THEME_COOKIE}=${choice}; path=/; max-age=31536000; samesite=lax`;
+			rememberInCookie(THEME_COOKIE, choice === "system" ? null : choice);
 			localStorage.removeItem("lanna:theme");
 		} catch {}
 	}
