@@ -8,7 +8,21 @@ import { cn } from "@/lib/utils";
 
 const LONG_HINT = 64;
 
-function Named({ label, hint }: { label: string; hint?: ReactNode }) {
+interface Titled {
+	label: string;
+	hint?: ReactNode;
+	testid?: string;
+	children: ReactNode;
+}
+
+interface Field<Value> {
+	value: Value;
+	onChange: (next: Value) => void;
+	ariaLabel: string;
+	testid?: string;
+}
+
+function Named({ label, hint }: Pick<Titled, "label" | "hint">) {
 	return (
 		<>
 			<span className="block font-ui text-sm font-medium text-foreground">{label}</span>
@@ -39,17 +53,7 @@ export function SettingsSection({
 	);
 }
 
-export function SettingsGroup({
-	label,
-	hint,
-	children,
-	testid,
-}: {
-	label: string;
-	hint?: ReactNode;
-	children: ReactNode;
-	testid?: string;
-}) {
+export function SettingsGroup({ label, hint, testid, children }: Titled) {
 	const labelId = useId();
 	return (
 		<div role="group" aria-labelledby={labelId} data-testid={testid} className="flex flex-col gap-2">
@@ -64,21 +68,9 @@ export function SettingsGroup({
 	);
 }
 
-export function SettingsRow({
-	label,
-	hint,
-	children,
-	testid,
-	dimmed,
-	stack = typeof hint === "string" && hint.length > LONG_HINT,
-}: {
-	label: string;
-	hint?: ReactNode;
-	children: ReactNode;
-	testid?: string;
-	dimmed?: boolean;
-	stack?: boolean;
-}) {
+export function SettingsRow(row: Titled & { dimmed?: boolean; stack?: boolean }) {
+	const { label, hint, testid, dimmed, children } = row;
+	const stack = row.stack ?? (typeof hint === "string" && hint.length > LONG_HINT);
 	return (
 		<div
 			data-testid={testid}
@@ -96,20 +88,8 @@ export function SettingsRow({
 	);
 }
 
-export function SettingsDisclosure({
-	label,
-	hint,
-	children,
-	testid,
-	defaultOpen = false,
-}: {
-	label: string;
-	hint: string;
-	children: ReactNode;
-	testid?: string;
-	defaultOpen?: boolean;
-}) {
-	const [open, setOpen] = useState(defaultOpen);
+export function SettingsDisclosure({ label, hint, testid, children }: Titled) {
+	const [open, setOpen] = useState(false);
 	const panelId = useId();
 	return (
 		<div data-testid={testid} className="rounded-lg bg-well">
@@ -136,19 +116,16 @@ export function SettingsDisclosure({
 	);
 }
 
-export function SettingsSegmented<Value extends string | number>({
-	options,
-	value,
-	onChange,
-	ariaLabel,
-	testid,
-}: {
-	options: readonly { value: Value; label: string; icon?: ReactNode }[];
+interface Choice<Value> {
 	value: Value;
-	onChange: (next: Value) => void;
-	ariaLabel: string;
-	testid: string;
-}) {
+	label: string;
+	icon?: ReactNode;
+}
+
+export function SettingsSegmented<Value extends string | number>(
+	field: Field<Value> & { options: readonly Choice<Value>[] },
+) {
+	const { options, value, onChange, ariaLabel, testid } = field;
 	const chosen = options.findIndex((option) => option.value === value);
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -229,22 +206,14 @@ export function Toggle({
 	);
 }
 
-export function CommitInput({
-	value,
-	placeholder,
-	onCommit,
-	ariaLabel,
-	testid,
-	type = "text",
-}: {
-	value: string;
-	placeholder?: string;
-	onCommit: (next: string) => void;
-	ariaLabel: string;
-	testid?: string;
-	type?: "text" | "number";
-}) {
+export function CommitInput(field: Field<string> & { placeholder?: string; type?: "text" | "number" }) {
+	const { value, onChange, ariaLabel, testid, placeholder, type = "text" } = field;
 	const [draft, setDraft] = useState<string | null>(null);
+	const commit = () => {
+		const next = draft?.trim() ?? value;
+		setDraft(null);
+		if (next !== value) onChange(next);
+	};
 	return (
 		<Input
 			type={type}
@@ -254,10 +223,7 @@ export function CommitInput({
 			data-testid={testid}
 			className="w-44"
 			onChange={(event) => setDraft(event.target.value)}
-			onBlur={() => {
-				setDraft(null);
-				if (draft !== null && draft.trim() !== value) onCommit(draft.trim());
-			}}
+			onBlur={commit}
 			onKeyDown={(event) => {
 				if (event.key === "Enter") event.currentTarget.blur();
 				if (event.key !== "Escape" || draft === null) return;

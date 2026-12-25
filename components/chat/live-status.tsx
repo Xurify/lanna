@@ -19,15 +19,11 @@ export interface LiveStatusProps {
 
 const PLAIN_ERRORS: readonly (readonly [RegExp, string])[] = [
 	[
-		/stream body is empty|response ended unexpectedly/i,
-		"The tutor’s answer was cut off before it started. Send it again.",
-	],
-	[
 		/Failed to fetch|NetworkError|Load failed|fetch failed|ECONNREFUSED|ENOTFOUND|ETIMEDOUT/i,
 		"Lanna could not be reached. Check your connection and send it again.",
 	],
 	[
-		/is not valid JSON|SyntaxError|Unexpected token|^\s*<(!DOCTYPE|html)|^The send failed|^Failed to attach|^HTTP \d{3}/i,
+		/is not valid JSON|SyntaxError|Unexpected token|^\s*<(!DOCTYPE|html)|^HTTP \d{3}/i,
 		"Something went wrong inside Lanna. Send it again.",
 	],
 ];

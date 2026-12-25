@@ -26,15 +26,10 @@ export interface ChatSettings {
 	thinkingLevel?: ThinkingLevel;
 }
 
-export interface CallUsage {
-	inputTokens: number | undefined;
-	outputTokens: number | undefined;
-	cacheReadTokens: number | undefined;
-	// OpenRouter bills cache writes for some providers only.
-	cacheWriteTokens: number | undefined;
-	cacheWrite1hTokens?: number;
-	reasoningTokens: number | undefined;
-}
+type TokenCount = "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens" | "reasoningTokens";
+
+// OpenRouter bills cache writes for some providers only.
+export type CallUsage = Record<TokenCount, number | undefined> & { cacheWrite1hTokens?: number };
 
 export interface TurnUsage {
 	id: string;
@@ -44,16 +39,12 @@ export interface TurnUsage {
 	steps: CallUsage[];
 }
 
-export interface ChatSummary {
-	id: string;
-	title: string;
-	createdAt: string;
-	updatedAt: string;
+type ListedFields = "id" | "title" | "createdAt" | "updatedAt" | "ephemeral" | "settings";
+
+export interface ChatSummary extends Pick<ChatRecord, ListedFields> {
 	kind: ChatKind;
 	messageCount: number;
 	archived: boolean;
-	ephemeral?: boolean;
-	settings?: ChatSettings;
 }
 
 export interface ChatListItem extends ChatSummary {

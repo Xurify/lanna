@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { absorbed, SessionModel } from "../components/session-core.ts";
+import { absorbed } from "../components/session/absorb.ts";
+import { SessionModel } from "../components/session/model.ts";
 import type { LannaMessage } from "../src/core/chat-messages.ts";
 import { projectView } from "../src/core/index.ts";
 import { asked, call, replied } from "./helpers/chat-record.ts";

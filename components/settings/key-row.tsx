@@ -138,7 +138,7 @@ export function PlainSettingRow({ name, icon, status, problem, actions }: Omit<K
 						placeholder="westeurope"
 						ariaLabel={name}
 						testid={`${testid}-input`}
-						onCommit={(typed) => {
+						onChange={(typed) => {
 							const region = typed.toLowerCase().replace(/\s+/g, "");
 							void (region ? actions.save(id, region) : actions.remove(id));
 						}}

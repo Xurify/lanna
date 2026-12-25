@@ -27,7 +27,7 @@ import { useTurnAbort } from "@/components/chat/use-turn-abort";
 import { useTurnFlight } from "@/components/chat/use-turn-flight";
 import { useTurnStartAdoption } from "@/components/chat/use-turn-start-adoption";
 import { SendReply } from "@/components/chat/send-reply";
-import { useChatSession } from "@/components/session";
+import { useChatSession } from "@/components/session/use-chat-session";
 import { isTurnRunning } from "@/components/session/state";
 import { AddKeyButton } from "@/components/setup-cta";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";

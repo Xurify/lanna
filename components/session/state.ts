@@ -30,8 +30,6 @@ export interface SessionData {
 	automaticContinuationBlocked: boolean;
 }
 
-export type ConsumeEnd = { kind: "done" } | { kind: "settled" } | { kind: "dropped" } | { kind: "aborted" };
-
 export function isTurnRunning(status: SessionStatus): boolean {
 	return status === "submitted" || status === "streaming";
 }

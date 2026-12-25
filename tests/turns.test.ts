@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { fauxAssistantMessage, fauxText, fauxToolCall, type FauxResponseStep } from "@earendil-works/pi-ai";
 import { GET as readChat } from "../app/api/chats/[id]/route.ts";
 import { GET as watchTurn } from "../app/api/chats/[id]/stream/route.ts";
-import { SessionModel } from "../components/session-core.ts";
+import { SessionModel } from "../components/session/model.ts";
 import { createChatAgent } from "../src/agent/teacher-agent.ts";
 import type { TurnRefusal } from "../src/core/refusals.ts";
 import { projectView } from "../src/core/view.ts";

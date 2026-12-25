@@ -460,7 +460,7 @@ export function DevicesSection() {
 								type="number"
 								ariaLabel="Preferred port"
 								testid="devices-port-input"
-								onCommit={(next) => void savePort(next)}
+								onChange={(next) => void savePort(next)}
 							/>
 						)}
 					</SettingsRow>
