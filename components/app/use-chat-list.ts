@@ -4,6 +4,7 @@ import { useServerEvent, useServerOpen } from "@/components/server-events";
 import type { ChatListItem } from "@/src/core";
 
 const SETTLE_MS = 250;
+const UNDO_OFFERED_MS = 20_000;
 
 async function saveChat(id: string, change: { title: string } | { archived: boolean }): Promise<boolean> {
 	try {
@@ -18,8 +19,16 @@ async function saveChat(id: string, change: { title: string } | { archived: bool
 	}
 }
 
+function restoreChat(id: string): Promise<boolean> {
+	return fetch(`/api/chats/${id}/restore`, { method: "POST" }).then(
+		(response) => response.ok,
+		() => false,
+	);
+}
+
 export function useChatList(visible: boolean) {
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
+	const [deleted, setDeleted] = useState<readonly string[]>([]);
 	const pathname = usePathname();
 	const router = useRouter();
 	const newestRequest = useRef(0);
@@ -42,6 +51,11 @@ export function useChatList(visible: boolean) {
 	}, []);
 
 	useEffect(() => () => clearTimeout(pending.current), []);
+	useEffect(() => {
+		if (deleted.length === 0) return;
+		const timer = setTimeout(() => setDeleted([]), UNDO_OFFERED_MS);
+		return () => clearTimeout(timer);
+	}, [deleted]);
 	useEffect(() => {
 		if (visible) void load();
 	}, [visible, load]);
@@ -81,9 +95,15 @@ export function useChatList(visible: boolean) {
 		if (saved.includes(false)) void load();
 	};
 	const forget = (ids: readonly string[]) => {
+		setDeleted(ids);
 		setChats((shown) => shown?.filter((chat) => !ids.includes(chat.id)) ?? null);
 		if (ids.some((id) => pathname === `/chat/${id}`)) router.push("/");
 	};
+	const undoDelete = async () => {
+		const back = await Promise.all(deleted.map(restoreChat));
+		setDeleted(deleted.filter((_, index) => !back[index]));
+		await load();
+	};
 
-	return { chats, rename, archive, forget };
+	return { chats, rename, archive, forget, deleted, undoDelete };
 }

@@ -27,6 +27,12 @@ describe("describeModelError", () => {
 		);
 	});
 
+	test("a status followed by a colon and an unwrapped body still reads as a sentence", () => {
+		const shown = describeModelError('503: {"message":"The model is overloaded","code":503}', HAIKU, nameOf);
+		assert.ok(shown.startsWith("Anthropic had a problem on its side running Claude Haiku 5.5."));
+		assert.ok(shown.endsWith("(503: The model is overloaded)"));
+	});
+
 	test("a key out of credit says to add credit or pick another model", () => {
 		const err = new Error(
 			'400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}',

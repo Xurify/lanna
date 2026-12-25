@@ -14,6 +14,7 @@ import { chatStore } from "../../store/chats.ts";
 import { buildTurnAgent, type AgentFactory } from "./agent.ts";
 import { collectToolCallIds } from "./call-ids.ts";
 import { compactAfterReply, modelIdOf, passTurnGates, unknownChatResponse } from "./gates.ts";
+import { describeModelError } from "../model-error.ts";
 import { beginTurn, endTurn, registerTurn, rememberTurnFailure } from "./registry.ts";
 import { persistTurn, TurnPersistenceError } from "./persist.ts";
 import { runPiTurn } from "./stream.ts";
@@ -147,6 +148,8 @@ export async function runTurn(chatId: string, input: ChatInput, buildAgent?: Age
 				console.error(`[chat ${chatId}] turn error:`, error);
 				return "An error occurred.";
 			},
+			describeFailure: ({ errorMessage, provider, model }) =>
+				describeModelError(errorMessage ?? "", `${provider}:${model}`),
 			onSettleError: settlementErrorText,
 			onSettleFailure: (error, reportedErrorText) => failSettlement(chatId, error, reportedErrorText),
 			onFinish: (finalMessages, isAborted) => settleTurn(settling, finalMessages, isAborted),

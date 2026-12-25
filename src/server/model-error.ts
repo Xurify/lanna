@@ -2,8 +2,8 @@ import { PROVIDER_KEYS } from "../core/key-catalog.ts";
 import { lookupModelName } from "../agent/subscription-credentials-registry.ts";
 import { briefError } from "./tasks.ts";
 
-// Provider SDKs (Anthropic, OpenAI) put the HTTP status and the raw body in Error.message: `401 {"error":{...}}`.
-const STATUS_LINE = /^(\d{3})\s+(.*)$/s;
+// Provider SDKs (Anthropic, OpenAI) and pi-ai put the HTTP status and the raw body in Error.message: `401 {"error":{...}}` or `503: {...}`.
+const STATUS_LINE = /^(\d{3}):?\s+(.*)$/s;
 const OUT_OF_CREDIT = /usage limits?|credit balance|quota|billing|insufficient.?funds/i;
 const UNREACHABLE = /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET|fetch failed|Connection error|network/i;
 const DETAIL_CHARS = 90;

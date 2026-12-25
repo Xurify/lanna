@@ -58,10 +58,7 @@ export function DeleteChatsDialog({ chats, onClose, onDeleted }: DeleteChatsDial
 				))}
 			</ul>
 			<p className="mt-3 text-pretty">
-				{several
-					? "They move to the trash. Open one again by its link"
-					: "It moves to the trash. Open it again by its link"}{" "}
-				to put it back.
+				{several ? "They move" : "It moves"} to the trash. You can undo this from the chat list.
 			</p>
 		</ConfirmDialog>
 	);

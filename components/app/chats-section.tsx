@@ -34,7 +34,7 @@ const DeleteChatsDialog = dynamic(
 const LEAST_NAV_HEIGHT = 48;
 
 export function ChatsSection({ visible, navRef }: { visible: boolean; navRef: RefObject<HTMLElement | null> }) {
-	const { chats, rename, archive, forget } = useChatList(visible);
+	const { chats, rename, archive, forget, deleted, undoDelete } = useChatList(visible);
 	const { toggle, chatsHeight, setChatsHeight } = useSidebar();
 	const router = useRouter();
 	const pathname = usePathname();
@@ -218,6 +218,18 @@ export function ChatsSection({ visible, navRef }: { visible: boolean; navRef: Re
 					</button>
 				)}
 			</div>
+			{deleted.length > 0 && !selection.selecting && (
+				<div
+					role="status"
+					data-testid="chats-deleted"
+					className="flex items-center gap-2 ps-2.5 pt-2 pb-3 text-xs text-ink-2"
+				>
+					{deleted.length === 1 ? "Chat deleted" : `${deleted.length} chats deleted`}
+					<Button variant="ghost" size="xs" onClick={() => void undoDelete()} className="ms-auto text-teal-2">
+						Undo
+					</Button>
+				</div>
+			)}
 			{selection.selecting && (
 				<div className="flex gap-1.5 pt-3 pb-4">
 					<Button
