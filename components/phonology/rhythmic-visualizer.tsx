@@ -107,7 +107,7 @@ export function RhythmicVisualizer() {
 						type="button"
 						onClick={() => play(analysis.word)}
 						disabled={analysis.syllables.length === 0}
-						className={cn(SECONDARY, "h-12 shrink-0")}
+						className={cn(SECONDARY, "shrink-0")}
 					>
 						<Volume2Icon className="size-4 text-ink-3" strokeWidth={1.6} />
 						Hear it

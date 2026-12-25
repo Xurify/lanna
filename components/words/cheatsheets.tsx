@@ -1032,7 +1032,7 @@ function CheatsheetView({
 							</p>
 							{moveError && <p className="mt-1 font-ui text-xs text-miss">{moveError}</p>}
 						</div>
-						<span className="-mx-2.5 flex flex-wrap items-center gap-1 sm:mx-0 pointer-coarse:[&>.q-btn]:min-h-11">
+						<span className="-mx-2.5 flex flex-wrap items-center gap-1 sm:mx-0">
 							{confirmRemove ? (
 								<>
 									<span className="pl-2.5 font-ui text-xs text-ink-2 sm:pl-0">Remove this sheet?</span>
@@ -1098,7 +1098,7 @@ function CheatsheetView({
 
 					{(canListen || canLoop || canReview || reviewNote) && (
 						<section className="mt-6" aria-label="Practice this cheatsheet" data-testid="cheatsheet-listen">
-							<div className="flex flex-wrap items-center gap-2 pointer-coarse:[&>.q-btn]:min-h-11">
+							<div className="flex flex-wrap items-center gap-2">
 								{canListen && (
 									<Link href={listenHref(sheet.id)} className="q-btn primary" data-testid="cheatsheet-listen-start">
 										<HeadphonesIcon className="size-4" />

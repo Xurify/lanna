@@ -73,7 +73,7 @@ export function ReviewKnownRemoval({
 				{!restored && (
 					<button
 						type="button"
-						className="q-btn sec min-h-11"
+						className="q-btn sec"
 						onClick={() => void undo()}
 						onKeyDown={(event) => event.stopPropagation()}
 						disabled={saving}
@@ -84,7 +84,7 @@ export function ReviewKnownRemoval({
 				<button
 					ref={dismissRef}
 					type="button"
-					className="q-btn ghost min-h-11"
+					className="q-btn ghost"
 					onClick={dismiss}
 					onKeyDown={(event) => event.stopPropagation()}
 					disabled={saving}

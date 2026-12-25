@@ -181,12 +181,7 @@ function AddCreators({ d, onSaved }: { d: Discover; onSaved: (firstId?: string) 
 					className="q-field h-11 min-w-0 flex-1 rounded-lg px-4 font-ui text-[15px]"
 					data-testid="watch-creator-input"
 				/>
-				<button
-					type="submit"
-					disabled={!valid || busy}
-					className="q-btn sec h-11 px-5"
-					data-testid="watch-creator-save"
-				>
+				<button type="submit" disabled={!valid || busy} className="q-btn sec" data-testid="watch-creator-save">
 					{busy ? <LoaderCircleIcon className="size-4 animate-spin" /> : <PlusIcon className="size-4" />}
 					{tokens.length > 1 ? `Save ${tokens.length} creators` : "Save creator"}
 				</button>
@@ -262,7 +257,7 @@ function Suggestions({ d, name }: { d: Discover; name: string }) {
 							type="button"
 							disabled={saving === s.id}
 							onClick={() => void save(s.id)}
-							className="q-btn sec h-8 shrink-0 px-3"
+							className="q-btn sec h-8 shrink-0"
 							data-testid="watch-suggestion-save"
 						>
 							{saving === s.id ? (

@@ -208,7 +208,7 @@ export function GetReady({ video, canFind, prep }: { video: VideoRecord; canFind
 							<button
 								type="button"
 								onClick={() => setDrilling(true)}
-								className={cn(PRIMARY, "mt-3.5 h-10 px-4")}
+								className={cn(PRIMARY, "mt-3.5")}
 								data-testid="watch-prep-type"
 							>
 								{record.done ? "Type them again" : "Type them"}

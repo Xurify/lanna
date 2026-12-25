@@ -259,7 +259,7 @@ export function MilestonesPage({
 								Soonest first. Open one to see what is missing, or hide one you do not need.
 							</p>
 						</div>
-						<a href="#milestone-add" className="q-btn sec min-h-11 shrink-0" data-testid="milestone-add-link">
+						<a href="#milestone-add" className="q-btn sec shrink-0" data-testid="milestone-add-link">
 							<PlusIcon className="q-ico" />
 							Add a milestone
 						</a>
@@ -317,7 +317,7 @@ export function MilestonesPage({
 											disabled={changingVisibility}
 											onClick={() => void changeVisibility(milestone.id, false)}
 											aria-label={`Restore ${milestone.title}`}
-											className="q-btn sec min-h-11 shrink-0"
+											className="q-btn sec shrink-0"
 											data-testid={`milestone-${milestone.id}-restore`}
 										>
 											Restore
@@ -924,7 +924,7 @@ function SceneDates({ scene, onSave }: { scene: DatedSceneView; onSave: (line: s
 					<button
 						type="submit"
 						disabled={busy || line.trim().length === 0}
-						className="q-btn sec h-11 w-full sm:w-auto"
+						className="q-btn sec w-full sm:w-auto"
 						data-testid={`scene-${scene.id}-save`}
 					>
 						{busy ? "Saving…" : "Save"}

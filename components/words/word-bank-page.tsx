@@ -633,7 +633,7 @@ export function WordBankPage({
 												<button
 													type="button"
 													onClick={() => void handleDeletePhrase(phrase)}
-													className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px] text-miss"
+													className="q-btn ghost px-2.5 text-[13px] text-miss"
 													data-testid="phrase-delete-confirm"
 												>
 													Remove
@@ -641,7 +641,7 @@ export function WordBankPage({
 												<button
 													type="button"
 													onClick={() => setConfirmingPhraseId(null)}
-													className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px]"
+													className="q-btn ghost px-2.5 text-[13px]"
 												>
 													Keep
 												</button>

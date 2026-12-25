@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { HistoryIcon, SlidersHorizontalIcon } from "lucide-react";
+import { Fold } from "@/components/ui/fold";
 import { cn } from "@/lib/utils";
 import { QIcon } from "@/components/quiet/icon";
 import { CapLabel } from "@/components/ui/cap-label";
@@ -530,11 +531,7 @@ export function Today({
 						)}
 						<div className="mt-6 @min-[60rem]:hidden">{overview}</div>
 						{soonest && <WhereYouAre stage={null} scene={soonest} />}
-						<details className="day-details mt-4 border-t border-border pt-3">
-							<summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[16px] font-semibold hover:text-teal-2">
-								More practice and today’s log
-								<QIcon name="chev" className="day-caret" />
-							</summary>
+						<Fold title="More practice and today’s log">
 							{s && (
 								<section
 									className="mt-6 q-rise @max-6xl:mt-5"
@@ -615,7 +612,7 @@ export function Today({
 											)}
 										</p>
 									)}
-									<div className="q-acts @max-xl:[&_.q-btn]:min-h-11" style={{ marginTop: 16 }}>
+									<div className="q-acts" style={{ marginTop: 16 }}>
 										<Link
 											href={`/lesson?unit=${weakGroups[0]!.unit}`}
 											className="q-btn sec t"
@@ -641,7 +638,7 @@ export function Today({
 									</div>
 								</section>
 							)}
-						</details>
+						</Fold>
 					</div>
 				</main>
 				<DayRail s={s} overview={overview} />
@@ -679,7 +676,7 @@ function SetupNext({ lang, busy, onOpen }: { lang: DayLanguage; busy: boolean; o
 						Why you are learning it, what you already know, your pace and a short level check. Opens in {lang.english}.
 					</p>
 				</div>
-				<button type="button" className="q-btn primary min-h-11 min-w-36" onClick={onOpen} disabled={busy}>
+				<button type="button" className="q-btn primary min-w-36" onClick={onOpen} disabled={busy}>
 					Start · {SETUP_MINUTES} min
 					<kbd className="q-kbd pointer-coarse:hidden">
 						<QIcon name="enter" />
@@ -759,7 +756,7 @@ function UpNext({
 						</p>
 					)}
 				</div>
-				<button type="button" className="q-btn primary min-h-11 min-w-36" onClick={onOpen} disabled={busy}>
+				<button type="button" className="q-btn primary min-w-36" onClick={onOpen} disabled={busy}>
 					Start · {task.minutes} min
 					{enterable && (
 						<kbd className="q-kbd pointer-coarse:hidden">
@@ -819,11 +816,7 @@ function AllDone({
 					)}
 				</div>
 				{step ? (
-					<Link
-						href={step.href}
-						className="q-btn primary @max-xl:mt-3.5 @max-xl:h-11 @max-xl:w-full @max-xl:text-[15px]"
-						data-testid="after-plan-start"
-					>
+					<Link href={step.href} className="q-btn primary @max-xl:mt-3.5 @max-xl:w-full" data-testid="after-plan-start">
 						Start · {step.minutes} min
 						<kbd className="q-kbd pointer-coarse:hidden">
 							<QIcon name="enter" />

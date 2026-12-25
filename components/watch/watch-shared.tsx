@@ -184,12 +184,7 @@ function SentenceRow({ videoId, target }: { videoId: string; target: SentenceTar
 					data-testid="watch-sentence-input"
 				/>
 				{!accepted && (
-					<button
-						type="submit"
-						disabled={busy || !text.trim()}
-						className={cn(PRIMARY, "h-11 px-5")}
-						data-testid="watch-sentence-check"
-					>
+					<button type="submit" disabled={busy || !text.trim()} className={PRIMARY} data-testid="watch-sentence-check">
 						{busy ? "Checking…" : "Check"}
 					</button>
 				)}

@@ -191,12 +191,7 @@ export function NotesPage({
 					>
 						<div className={cn(ROW, "mb-3 justify-between gap-3 px-3")}>
 							<h1 className="q-title">Notes</h1>
-							<button
-								type="button"
-								onClick={startNew}
-								className="q-btn sec t h-9 rounded-xl px-3"
-								data-testid="notes-new"
-							>
+							<button type="button" onClick={startNew} className="q-btn sec t" data-testid="notes-new">
 								<PlusIcon className="size-4" strokeWidth={1.8} />
 								New note
 							</button>
@@ -231,14 +226,14 @@ export function NotesPage({
 									<button
 										type="button"
 										onClick={() => setSwitchBlocked(null)}
-										className="q-btn ghost h-8 rounded-lg px-2.5 text-[13px]"
+										className="q-btn ghost h-8 px-2.5 text-[13px]"
 									>
 										Stay
 									</button>
 									<button
 										type="button"
 										onClick={() => applySwitch(switchBlocked)}
-										className="q-btn ghost h-8 rounded-lg px-2.5 text-[13px] text-miss"
+										className="q-btn ghost h-8 px-2.5 text-[13px] text-miss"
 										data-testid="notes-discard-switch"
 									>
 										Discard and switch
@@ -467,7 +462,7 @@ const NoteSheet = forwardRef<
 					<button
 						type="button"
 						onClick={insertStamp}
-						className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px]"
+						className="q-btn ghost px-2.5 text-[13px]"
 						title="Put the video's time where the cursor is"
 						data-testid="notes-stamp"
 					>
@@ -479,7 +474,7 @@ const NoteSheet = forwardRef<
 				<button
 					type="button"
 					onClick={() => setAdding(true)}
-					className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px]"
+					className="q-btn ghost px-2.5 text-[13px]"
 					data-testid="notes-link-open"
 				>
 					<LinkIcon className="size-4" strokeWidth={1.7} />
@@ -490,16 +485,12 @@ const NoteSheet = forwardRef<
 						<button
 							type="button"
 							onClick={() => void remove()}
-							className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px] text-miss"
+							className="q-btn ghost px-2.5 text-[13px] text-miss"
 							data-testid="notes-delete-confirm"
 						>
 							Delete
 						</button>
-						<button
-							type="button"
-							onClick={() => setConfirming(false)}
-							className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px]"
-						>
+						<button type="button" onClick={() => setConfirming(false)} className="q-btn ghost px-2.5 text-[13px]">
 							Keep
 						</button>
 					</span>
@@ -507,7 +498,7 @@ const NoteSheet = forwardRef<
 					<button
 						type="button"
 						onClick={() => setConfirming(true)}
-						className="q-btn ghost h-9 w-9 rounded-lg p-0 text-ink-3"
+						className="q-btn ghost w-9 p-0 text-ink-3"
 						aria-label="Delete note"
 						title="Delete note"
 						data-testid="notes-delete"
@@ -772,7 +763,7 @@ function AddLink({ onAdd, onDone }: { onAdd: (raw: string) => string | null; onD
 					className="q-field h-11 min-w-0 flex-1 rounded-xl px-4 font-ui text-[15px]"
 					data-testid="notes-link-url"
 				/>
-				<button type="submit" className="q-btn sec h-11 rounded-xl px-4" data-testid="notes-link-save">
+				<button type="submit" className="q-btn sec" data-testid="notes-link-save">
 					<PlusIcon className="size-4" strokeWidth={1.8} />
 					Add
 				</button>

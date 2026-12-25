@@ -559,11 +559,7 @@ export function Screen({
 							<p className="font-prose text-sm text-foreground">{playerError}</p>
 							<div className="flex flex-wrap items-center gap-2">
 								{step && !sample && (
-									<button
-										type="button"
-										onClick={() => switchMode("flow")}
-										className={cn(SECONDARY, "h-9 px-3 text-sm")}
-									>
+									<button type="button" onClick={() => switchMode("flow")} className={cn(SECONDARY, "text-sm")}>
 										Switch to Straight through
 									</button>
 								)}
@@ -571,7 +567,7 @@ export function Screen({
 									href={videoUrl(video.id, video.channel)}
 									target="_blank"
 									rel="noreferrer"
-									className={cn(SECONDARY, "h-9 px-3 text-sm")}
+									className={cn(SECONDARY, "text-sm")}
 								>
 									{openOnLabel(video.id)}
 								</a>

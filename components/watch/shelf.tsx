@@ -281,7 +281,7 @@ function UpNextAdd({ id, canPrepare, onPrepare }: { id: string; canPrepare: bool
 			disabled={!canPrepare || preparing}
 			onClick={onPrepare}
 			aria-busy={preparing}
-			className={cn(PRIMARY, "h-11 rounded-xl px-6")}
+			className={PRIMARY}
 			data-testid="watch-up-next-prepare"
 		>
 			{preparing ? (
@@ -332,7 +332,7 @@ function LinkField({
 					e.preventDefault();
 					if (id) onPrepare(url.trim());
 				}}
-				className="flex flex-col gap-2 @2xl:flex-row"
+				className="flex flex-col gap-2 @2xl:flex-row @2xl:items-center"
 				data-testid="watch-form"
 			>
 				<label className="sr-only" htmlFor="watch-url">
@@ -351,7 +351,7 @@ function LinkField({
 						placeholder={`Paste a YouTube, TikTok or Spotify link in ${name}`}
 						autoComplete="off"
 						spellCheck={false}
-						className="q-field h-12 w-full rounded-xl pl-11 pr-12 font-ui text-[15px]"
+						className="q-field h-11 w-full rounded-md ps-11 pe-12 font-ui text-[15px]"
 						data-testid="watch-url"
 					/>
 					{!url && (
@@ -364,7 +364,7 @@ function LinkField({
 					<button
 						type="submit"
 						disabled={!id || !canPrepare}
-						className={cn(PRIMARY, "h-12 flex-1 rounded-xl px-5 @2xl:flex-none")}
+						className={cn(PRIMARY, "flex-1 @2xl:flex-none")}
 						data-testid="watch-prepare"
 					>
 						<ListPlusIcon className="size-4" strokeWidth={1.8} />
@@ -374,7 +374,7 @@ function LinkField({
 						type="button"
 						disabled={!id || downloaded}
 						onClick={() => id && !downloaded && onCut(id)}
-						className="q-btn sec h-12 flex-1 rounded-xl px-4 @2xl:flex-none"
+						className="q-btn sec flex-1 @2xl:flex-none"
 						title="Watch only a stretch of it"
 						data-testid="watch-fragments-open"
 					>
@@ -495,11 +495,11 @@ function UpNext(props: UpNextProps) {
 				<div className="mt-1 flex flex-wrap items-center gap-2">
 					{offerAlternative &&
 						(props.onEasier ? (
-							<button type="button" onClick={props.onEasier} className={cn(PRIMARY, "h-11 rounded-xl px-5")}>
+							<button type="button" onClick={props.onEasier} className={PRIMARY}>
 								Try an easier clip
 							</button>
 						) : (
-							<Link href="/listen" className={cn(PRIMARY, "h-11 rounded-xl px-5")}>
+							<Link href="/listen" className={PRIMARY}>
 								Try easier listening
 							</Link>
 						))}
@@ -507,7 +507,7 @@ function UpNext(props: UpNextProps) {
 						<button
 							type="button"
 							onClick={props.onOpen}
-							className={cn(offerAlternative ? "q-btn sec" : PRIMARY, "h-11 rounded-xl px-6")}
+							className={offerAlternative ? "q-btn sec" : PRIMARY}
 							data-testid="watch-up-next-start"
 						>
 							{prepareFirst ? (
@@ -527,12 +527,7 @@ function UpNext(props: UpNextProps) {
 					) : (
 						<>
 							<UpNextAdd id={props.pick.id} canPrepare={props.canPrepare} onPrepare={props.onPrepare} />
-							<button
-								type="button"
-								onClick={props.onCut}
-								className="q-btn sec h-11 rounded-xl px-4"
-								data-testid="watch-up-next-stretch"
-							>
+							<button type="button" onClick={props.onCut} className="q-btn sec" data-testid="watch-up-next-stretch">
 								<ScissorsIcon className="size-4" strokeWidth={1.6} />
 								Pick a stretch
 							</button>
@@ -758,7 +753,7 @@ function LibraryPanel({
 										<button
 											type="button"
 											onClick={() => onOpen(v.id)}
-											className="q-btn sec t h-8 min-w-0 flex-1 px-3"
+											className="q-btn sec t h-8 min-w-0 flex-1"
 											data-testid="watch-shelf-open"
 										>
 											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />

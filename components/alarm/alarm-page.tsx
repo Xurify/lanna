@@ -219,12 +219,7 @@ export function AlarmPage() {
 						</p>
 					</div>
 					<div className="flex flex-wrap items-center gap-2">
-						<button
-							type="button"
-							onClick={handleEnterBedside}
-							data-testid="alarm-bedside-open"
-							className="q-btn sec !h-10 !px-3.5"
-						>
+						<button type="button" onClick={handleEnterBedside} data-testid="alarm-bedside-open" className="q-btn sec">
 							<MoonIcon className="size-4" aria-hidden="true" />
 							<CapLabel>Bedside mode</CapLabel>
 						</button>
@@ -236,7 +231,7 @@ export function AlarmPage() {
 									setEditing(emptyDraft());
 								}}
 								data-testid="alarm-add-button"
-								className="q-btn primary !h-10 !px-4"
+								className="q-btn primary"
 							>
 								<PlusIcon className="size-4" aria-hidden="true" />
 								<CapLabel>Add alarm</CapLabel>
@@ -339,7 +334,7 @@ export function AlarmPage() {
 												requiredCorrect: Math.max(MIN_ALARM_REQUIRED_CORRECT, editing.requiredCorrect - 1),
 											})
 										}
-										className="q-btn sec !h-10 !w-10 !p-0"
+										className="q-btn sec w-9 p-0"
 									>
 										<MinusIcon className="size-4" aria-hidden="true" />
 									</button>
@@ -359,7 +354,7 @@ export function AlarmPage() {
 												requiredCorrect: Math.min(MAX_ALARM_REQUIRED_CORRECT, editing.requiredCorrect + 1),
 											})
 										}
-										className="q-btn sec !h-10 !w-10 !p-0"
+										className="q-btn sec w-9 p-0"
 									>
 										<PlusIcon className="size-4" aria-hidden="true" />
 									</button>
@@ -382,7 +377,7 @@ export function AlarmPage() {
 										onClick={() => void previewAlarmTone(editing.tone)}
 										aria-label="Preview tone"
 										title="Preview tone"
-										className="q-btn sec !h-9 !w-9 shrink-0 !p-0"
+										className="q-btn sec w-9 shrink-0 p-0"
 									>
 										<Volume2Icon className="size-4" aria-hidden="true" />
 									</button>
@@ -405,15 +400,10 @@ export function AlarmPage() {
 						{draftError && <p className="text-xs text-miss">{draftError}</p>}
 
 						<div className="flex items-center justify-end gap-2 border-t border-border pt-4">
-							<button type="button" onClick={() => setEditing(null)} className="q-btn sec !h-10 !px-4">
+							<button type="button" onClick={() => setEditing(null)} className="q-btn sec">
 								<CapLabel>Cancel</CapLabel>
 							</button>
-							<button
-								type="submit"
-								disabled={saving}
-								data-testid="alarm-save-button"
-								className="q-btn primary !h-10 !px-4"
-							>
+							<button type="submit" disabled={saving} data-testid="alarm-save-button" className="q-btn primary">
 								<CapLabel>{editing.id ? "Save alarm" : "Create alarm"}</CapLabel>
 							</button>
 						</div>
@@ -444,7 +434,7 @@ export function AlarmPage() {
 										setEditing(emptyDraft());
 									}}
 									data-testid="alarm-empty-add"
-									className="q-btn primary !h-10 !px-4"
+									className="q-btn primary"
 								>
 									<PlusIcon className="size-4" aria-hidden="true" />
 									<CapLabel>Set your first alarm</CapLabel>
@@ -486,7 +476,7 @@ export function AlarmPage() {
 												type="button"
 												onClick={() => handleTestAlarm(alarm)}
 												data-testid={`alarm-test-${alarm.id}`}
-												className="q-btn sec !h-9 !px-3 !text-xs"
+												className="q-btn sec !text-xs"
 											>
 												<PlayIcon className="size-3.5" aria-hidden="true" />
 												<CapLabel>Test now</CapLabel>
@@ -498,7 +488,7 @@ export function AlarmPage() {
 													setEditing(draftFromAlarm(alarm));
 												}}
 												aria-label={`Edit alarm ${alarm.time}`}
-												className="q-btn ghost !h-9 !w-9 !p-0"
+												className="q-btn ghost w-9 p-0"
 											>
 												<PencilIcon className="size-4" aria-hidden="true" />
 											</button>
@@ -506,7 +496,7 @@ export function AlarmPage() {
 												type="button"
 												onClick={() => handleDeleteAlarm(alarm.id)}
 												aria-label={`Delete alarm ${alarm.time}`}
-												className="q-btn ghost !h-9 !w-9 !p-0 hover:!text-miss"
+												className="q-btn ghost w-9 p-0 hover:!text-miss"
 											>
 												<Trash2Icon className="size-4" aria-hidden="true" />
 											</button>
@@ -545,7 +535,7 @@ export function AlarmPage() {
 											idleReRingSeconds: Math.max(MIN_IDLE_RERING_SECONDS, settings.idleReRingSeconds - 5),
 										})
 									}
-									className="q-btn sec !h-9 !w-9 !p-0"
+									className="q-btn sec w-9 p-0"
 								>
 									<MinusIcon className="size-3.5" aria-hidden="true" />
 								</button>
@@ -562,7 +552,7 @@ export function AlarmPage() {
 											idleReRingSeconds: Math.min(MAX_IDLE_RERING_SECONDS, settings.idleReRingSeconds + 5),
 										})
 									}
-									className="q-btn sec !h-9 !w-9 !p-0"
+									className="q-btn sec w-9 p-0"
 								>
 									<PlusIcon className="size-3.5" aria-hidden="true" />
 								</button>
@@ -587,7 +577,7 @@ export function AlarmPage() {
 											emergencyHoldSeconds: Math.max(MIN_EMERGENCY_HOLD_SECONDS, settings.emergencyHoldSeconds - 1),
 										})
 									}
-									className="q-btn sec !h-9 !w-9 !p-0"
+									className="q-btn sec w-9 p-0"
 								>
 									<MinusIcon className="size-3.5" aria-hidden="true" />
 								</button>
@@ -604,7 +594,7 @@ export function AlarmPage() {
 											emergencyHoldSeconds: Math.min(MAX_EMERGENCY_HOLD_SECONDS, settings.emergencyHoldSeconds + 1),
 										})
 									}
-									className="q-btn sec !h-9 !w-9 !p-0"
+									className="q-btn sec w-9 p-0"
 								>
 									<PlusIcon className="size-3.5" aria-hidden="true" />
 								</button>
