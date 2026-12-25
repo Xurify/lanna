@@ -1,13 +1,3 @@
-/**
- * THE TEST FENCE (2026-10-29): in any test run, however it was
- * launched, data goes to a throwaway folder and never to the learner's
- * real data/. It used to key on NODE_ENV=test alone, which `npm test` cannot
- * set on Windows, so bare `tsx --test` runs wrote fixtures, a goal, unit
- * records and log entries into the real profile. Node's test runner marks
- * every test process with NODE_TEST_CONTEXT; each case below is a fresh
- * child process, because the seam is evaluated at module load.
- */
-
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -23,7 +13,6 @@ after(() => {
 	for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** Where config.ts puts the data in a fresh process with exactly this environment. */
 function baseIn(extra: Record<string, string>): { base: string; pid: number } {
 	const env: Record<string, string | undefined> = { ...process.env, LANNA_PROFILE: "" };
 	for (const k of ["NODE_ENV", "NODE_TEST_CONTEXT", "LANNA_DATA_DIR"]) delete env[k];

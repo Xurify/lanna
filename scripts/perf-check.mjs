@@ -23,7 +23,8 @@
  */
 
 import fs from "node:fs";
-import { BROWSER_ARGS, findBrowser, loadPuppeteer, sleep, startServer, table } from "./perf-harness.mjs";
+import puppeteer from "puppeteer-core";
+import { BROWSER_ARGS, findBrowser, sleep, startServer, table } from "./perf-harness.mjs";
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -412,7 +413,6 @@ async function interactions(browser, base) {
 }
 
 async function main() {
-	const puppeteer = loadPuppeteer();
 	const srv = await startServer({ heavy: !flag("--light") });
 	console.log(
 		`CPU x${CPU}; production build on ${srv.base}, scratch data ${srv.dir} (seeded demo week${flag("--light") ? "" : " + a year of reviews"})`,

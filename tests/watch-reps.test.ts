@@ -1,12 +1,3 @@
-/**
- * WATCH LINES IN LISTEN (2026-11-05; proposal 7 in
- * docs/research/creator-hooks.md): the scheduling table, the store round trip,
- * the lines a Watch save queues, the Listen session that serves the due ones,
- * and what a Listen answer does to them. No network and no model.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

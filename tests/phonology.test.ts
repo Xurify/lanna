@@ -1,14 +1,3 @@
-/**
- * PHONOLOGICAL ACQUISITION TESTS (2026-11).
- *
- * Verifies the empirical phonology engine:
- * 1. Articulatory motor cues & diagnostic guidance: tests/sound-notes.test.tsx
- * 2. Functional Load weighting in pronunciation scoring
- * 3. Cross-linguistic contrast prioritization (PAM-L2)
- * 4. Slovak voicing assimilation & orthographic de-biasing
- * 5. Minimal-pair dataset validity & Ear Gym 2AFC exercise generator
- */
-
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {

@@ -1,9 +1,3 @@
-/**
- * Regenerating kept audio with the newest ElevenLabs model: the plan picks
- * only clips ElevenLabs can now make better, counts their characters before
- * anything is spent, and a replaced file is moved, never deleted.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

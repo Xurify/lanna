@@ -44,7 +44,6 @@ const { appContentNow } = await import("../src/server/app-content.ts");
 const POSE = { answer: "táto kniha", focus: "feminine this" };
 const GRADE = { verdict: "right", given: "tento muž", expected: "tento muž", focus: "masculine this" };
 
-/** A scripted model: each step is one model call; the count says how many calls the turn made. */
 function scripted(steps: Array<() => ReturnType<typeof fauxAssistantMessage>>): {
 	engine: PiEngine;
 	calls: () => number;

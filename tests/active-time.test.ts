@@ -1,13 +1,3 @@
-/**
- * MEASURED MINUTES PINS (2026-10-29): the active-time clock
- * (interactive gaps capped, passive visible-and-focused), the per-activity
- * ledger, the strand balance reading measured minutes before estimates,
- * the server handlers that record them and the endpoint that takes the
- * time of a session left unfinished.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

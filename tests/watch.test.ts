@@ -1,14 +1,3 @@
-/**
- * WATCH PINS (2026-10-28): a YouTube link becomes a guided
- * video — the link parsed, the caption formats read, the cues cut into
- * lines the ear can hold, the coverage and pre-teach pass, the record on
- * disk from a scripted engine (translation + questions), the watching
- * recorded (first-listen stats, XP, the deck), the daily plan and the
- * strand balance counting it.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

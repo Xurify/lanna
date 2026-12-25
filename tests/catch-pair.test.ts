@@ -1,10 +1,3 @@
-/**
- * WHICH PAIR TO CATCH (2026-11-05; creator-hooks proposal 6): the
- * chooser and the checker for the deliberate wrong word in Catch the mistake
- * (src/core/catch-pair.ts). The item itself is covered in catch-mistake.test.ts.
- * Runs under an isolated LANNA_DATA_DIR (the scratch folder when one is set).
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -35,7 +28,6 @@ after(() => {
 const lexicon = loadLexicon()!;
 const pairLexicon: CatchLexicon = { entries: lexicon.entries, bySlug: lexicon.bySlug };
 
-/** A mix-up on record, with the last miss as evidence: what the sentence asked for and what was given. */
 function mixup(
 	a: string,
 	b: string,
@@ -63,12 +55,10 @@ const choice = (record: MixupRecord, recentPairs: string[] = [], speaker = "Mart
 	speaker,
 });
 
-/** A sentence as the reader holds it: its word tokens, and who says it. */
 function line(sk: string, who?: string): StorySentence {
 	return { sk, en: "", tokens: tokenize(sk).map((t) => ({ text: t.text, word: t.word })), ...(who ? { who } : {}) };
 }
 
-/** A short Martin episode: the slip in sentence 1, the repair in sentence 2. */
 function episode(mistakeSentence = "Kde ideme dnes?", repair = "Kam, nie kde! Ideme do centra."): StorySentence[] {
 	return [
 		line("Martin je v Bratislave.", "Martin"),
@@ -78,7 +68,6 @@ function episode(mistakeSentence = "Kde ideme dnes?", repair = "Kam, nie kde! Id
 	];
 }
 
-/** The kam/kde target, chosen from the record the chooser reads. */
 function kamTarget(): CatchTarget {
 	const target = chooseCatch(choice({ "kam~kde": mixup("kam", "kde", 2) }));
 	assert.ok(target, "kam and kde qualify");

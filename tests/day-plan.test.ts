@@ -1,9 +1,3 @@
-/**
- * THE DAY ACROSS LANGUAGES (2026-11-05): every language in the list with its
- * own plan for today, read by borrowing the language without switching, and
- * the split of the day written as each language's minutes a day.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

@@ -1,11 +1,3 @@
-/**
- * Reminder alerts → the OS. The shell raises the notification in the main
- * process for the app's own window only and reports a click back
- * (electron/notifications-ipc.cjs); the preload forwards to exactly those two
- * channels; and the renderer reads the desktop shell as already permitted,
- * because Chromium refuses its own Notification API there (it reports
- * Notification.permission as "denied" — measured with Electron 45 on Windows).
- */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";

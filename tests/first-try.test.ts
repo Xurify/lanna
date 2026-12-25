@@ -1,9 +1,3 @@
-/**
- * FIRST-TRY PINS (2026-10-31): what counts as a first try
- * (a form rep's first answer, unaided, the first ask of the sentence), how
- * a tally steps, and how a Speak correction becomes a slip on a case
- * drill. Pure core: no data dir, no network.
- */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -19,7 +13,6 @@ import {
 } from "../src/core/first-try.ts";
 import type { LexiconEntry } from "../src/core/review.ts";
 
-/** The dictionary's stanica entry, as the lexicon carries it. */
 const stanica: LexiconEntry = {
 	slug: "stanica",
 	sk: "stanica",
@@ -31,7 +24,6 @@ const stanica: LexiconEntry = {
 	related: [],
 };
 
-/** "Ako ďaleko je to od stanice?" as a typed genitive rep. */
 const genRep = { kind: "type", unit: "gen", answer: "stanice", entry: stanica };
 
 test("a tally steps by verdict; a wrong one without a slip counts as other", () => {

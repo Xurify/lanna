@@ -1,10 +1,3 @@
-/**
- * GETTING UNSTUCK, END OF A TALK (2026-12-07): the server finds the moves in
- * the learner's own turns, keeps the help the screen reports, takes its price
- * off the talk's XP, and the next talk offers less of a move said unaided.
- * No model: the review is skipped with judge: false.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

@@ -1,8 +1,3 @@
-/**
- * The tutor's own Slovak is checked once before a pose or grade commits the
- * reply (ownSlipOf in src/agent/own-reply.ts).
- */
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";

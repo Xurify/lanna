@@ -1,8 +1,3 @@
-/**
- * The skill sync (scripts/sync-slovak-skill.ts): slovak.wiki is the source
- * of truth, and an edit made only in this copy is never silently undone.
- */
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { compactTables, planSkillSync, recordCommit } from "../scripts/sync-slovak-skill.ts";

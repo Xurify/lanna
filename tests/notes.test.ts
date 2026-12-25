@@ -1,9 +1,3 @@
-/**
- * NOTES (2026-11-17): time stamps in a note's text, the heading, links and
- * their preview cards, and the server round trip under an isolated
- * LANNA_DATA_DIR.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

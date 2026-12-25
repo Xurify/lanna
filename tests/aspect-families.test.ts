@@ -1,15 +1,3 @@
-/**
- * ASPECT AND DEMONSTRATIVE DRILLS (2026-11-04). Pins what ships:
- * the aspect family's twelve pairs and the verifier's eighteen approved rows
- * (two perfective, sixteen imperfective); the balance gate (a pair is drilled
- * and recorded only with rows of both aspects, so the shipped data drills
- * none); the mend rule across both aspects; the excluded sentences; the
- * whole-word ten/tento counts; the parallel-form rule; the frame file's read
- * rule; the explanation links (page-level, on the allowlist); the explanation
- * never entering a drill, the record or the first try; and a simulator of the
- * eighteen rows' supply, with the real builder run over fifty seeds for the
- * shipped state. No network: every source is a file in the repository.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
@@ -53,14 +41,12 @@ const pairsFile = JSON.parse(fs.readFileSync("curriculum/slovak/pairs.json", "ut
 };
 
 const rows = aspect.probes ?? [];
-/** The slugs the verifier accepted without a formsVerified flag (family data). */
 const accepted = new Set(aspect.formsAccepted ?? []);
 const verifiedOrAccepted = (e: LexiconEntry) =>
 	(e as { formsVerified?: boolean }).formsVerified === true || accepted.has(e.slug);
 const perfectiveOf = (pair: [string, string]) => pair[1];
 const at = (n: number) => new Date(Date.UTC(2026, 10, 4, 9, n)).toISOString();
 
-/** A record entry for an aspect pair, as tallyMixups would write it after a miss. */
 function openAspect(a: string, b: string, misses = 1, hits = 0, won?: string[]): MixupRecord {
 	return {
 		[mixupKey(a, b)]: {
@@ -245,7 +231,6 @@ test("the unmatched imperatives are dropped: ber and berte have no counterpart o
 
 test("alignment over all twelve aspect pairs: each form pairs with the twin's form of the same tag and ordinal, an imperative with no counterpart is dropped, and a short list gives null", () => {
 	const isPast = (f: string) => /l(?:a|o|i)?$/iu.test(f);
-	/** The tag a slot has in the lexicon's order: past by form, then the first six non-past are present, the rest imperative. */
 	const tagsOf = (forms: string[]) => {
 		let nonPast = 0;
 		return forms.map((f) => (isPast(f) ? "past" : nonPast++ < 6 ? "present" : "imperative"));

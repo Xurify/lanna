@@ -1,7 +1,3 @@
-/**
- * Trimming a custom reminder sound before it is saved: the edges stay inside the file and the length
- * limits, and the saved clip is a valid mono WAV of exactly the chosen part.
- */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {

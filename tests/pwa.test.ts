@@ -11,7 +11,6 @@ import manifest from "../app/manifest";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** The pixel size of a PNG, from its IHDR chunk (width at byte 16, height at 20). */
 function pngSize(relativePath: string): { width: number; height: number } {
 	const bytes = readFileSync(join(ROOT, relativePath));
 	assert.equal(bytes.subarray(1, 4).toString("ascii"), "PNG", `${relativePath} is a PNG`);

@@ -1,10 +1,3 @@
-/**
- * ZVUK PINS (phase 7): the sounds file's shape, the drop rule
- * (the twins differ in exactly one sound, every shadow line is a verified
- * example of one twin and holds only that twin), the listening check's
- * order, the shadowing verdict, and the clarity thresholds the verdict reads
- * (unchanged from Speak).
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";

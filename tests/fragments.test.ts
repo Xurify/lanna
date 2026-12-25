@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as f from "../src/core/fragments.ts";
 
-/** A 10-minute video of 120 lines, 5 seconds each, 16 words a line. */
 function video(fresh: (i: number) => { fresh: number; u?: string[]; words?: number }): {
 	lines: import("../src/core/fragments.ts").FragmentLine[];
 	lex: import("../src/core/fragments.ts").FragmentLex;

@@ -1,13 +1,3 @@
-/**
- * EXAM PINS (phase 6a, E14): every chapter draws eight choose
- * items from its own word and drill units (three words, three forms, two
- * more; a pairs unit takes one form slot with a Dvojičky rep), the answer
- * is always among the options, the draw is deterministic per seed, the
- * scorer counts and misses, 80% passes, and a finished attempt is kept on
- * the record. Runs under an isolated LANNA_DATA_DIR, so every app-module
- * import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

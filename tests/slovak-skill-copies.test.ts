@@ -1,10 +1,3 @@
-/**
- * The slovak-language skill lives in .claude/skills, where Claude Code loads
- * it, and is mirrored to .agents/skills for agents that read that folder. The
- * two copies must hold the same files, and the skill must not be left in the
- * top-level skills/ folder.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

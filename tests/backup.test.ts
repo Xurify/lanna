@@ -1,9 +1,3 @@
-/**
- * Settings → Backup: what one look reports about each place the data folder is
- * copied to — a folder on this computer, the bucket, or both — and the one
- * upload or restore that may run at a time.
- */
-
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -58,7 +52,6 @@ function write(file: string, text: string): void {
 	fs.writeFileSync(path.join(DATA, file), text);
 }
 
-/** The places a test starts from, so none of them depends on the one before it. */
 function places(folder: string | null, bucket = true): void {
 	writeBackupPlace({ folder, bucket });
 }
@@ -82,7 +75,6 @@ function memoryBucket(): Bucket & { objects: Map<string, Buffer> } {
 	};
 }
 
-/** Nothing signed in and nothing saved, whatever the test before this one left behind. */
 async function signedOutState(shell: { run: ShellRun }): Promise<void> {
 	places(null);
 	await disconnectBackup(fakeShell({ logout: "logged out" }).run);

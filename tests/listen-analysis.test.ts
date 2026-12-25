@@ -135,7 +135,6 @@ const session = (at: string, reps: Rep[]): LoggedListen => ({ at, mode: "listen"
 const NOW = new Date("2026-11-20T12:00:00Z");
 const SAID = "Žila som v Ríme.";
 const DROPPED = "Žila som Ríme.";
-/** Sessions of `size` sentences on the given days, `missed` of them in all with the short word dropped. */
 const sessions = (days: string[], size: number, missed: number) => {
 	let left = missed;
 	return days.map((d) =>

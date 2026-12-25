@@ -3,19 +3,18 @@
  * and sums the page's `layout-shift` entries, cold and warm, at desktop and phone size, in Day and
  * Night, under a slow network and a slow CPU. Exits 1 when any load scores above the limit.
  *
- *   node scripts/cls-check.mjs --base http://127.0.0.1:3011 --pptr C:\path\to\node_modules
+ *   node scripts/cls-check.mjs --base http://127.0.0.1:3011
  *
  * Measure a production build (`npm run build`, then `next start` on a sandbox data folder): the dev
- * server's compiles and hot reload shift the page on their own. `--pptr` is a node_modules folder
- * that holds puppeteer-core (docs/development.md); `--browser` is the browser
+ * server's compiles and hot reload shift the page on their own. `--browser` is the browser
  * executable (defaults to Edge on Windows, Chrome elsewhere). `--limit 0.01` is the failing score;
  * `--routes /,/review` narrows the run; `--quick` skips Night and the phone size; `--interact`
  * also runs the interactions below (a shift a click causes is not part of the web-vitals score, but
  * a panel that pushes the page down after a click is still a shift, so these count it).
  */
 
-import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
+import puppeteer from "puppeteer-core";
 
 const arg = (name, fallback) => {
 	const i = process.argv.indexOf(`--${name}`);
@@ -25,7 +24,6 @@ const flag = (name) => process.argv.includes(`--${name}`);
 
 const base = arg("base", "http://127.0.0.1:3010");
 const limit = Number(arg("limit", "0.01"));
-const pptrDir = arg("pptr", process.env.PUPPETEER_NODE_MODULES ?? "node_modules");
 const executablePath = arg(
 	"browser",
 	process.platform === "win32"
@@ -35,11 +33,10 @@ const executablePath = arg(
 			: "/usr/bin/google-chrome",
 );
 if (!existsSync(executablePath)) throw new Error(`no browser at ${executablePath}; pass --browser`);
-const puppeteer = createRequire(`${pptrDir.replace(/[\\/]$/, "")}/`)("puppeteer-core");
 
 const ROUTES = (
 	arg("routes", "") ||
-	"/,/review,/listen,/read,/speak,/watch,/speed?mode=fast,/mistakes,/grammar,/curriculum,/milestones,/progress,/words,/map,/chat/new,/log,/lesson,/start,/nowhere"
+	"/,/review,/listen,/read,/speak,/watch,/speed?mode=fast,/mistakes,/grammar,/curriculum,/milestones,/progress,/words,/chat/new,/log,/lesson,/start,/nowhere"
 ).split(",");
 const SIZES = flag("quick")
 	? [[1440, 900]]
@@ -97,15 +94,6 @@ const INTERACTIONS = [
 			await p.waitForSelector('[role="tab"]');
 			const tabs = await p.$$('[role="tab"]');
 			if (tabs[1]) await tabs[1].click();
-		},
-	],
-	[
-		"jump bar: open and type",
-		"/",
-		[1440, 900],
-		async (p) => {
-			await click(p, '[data-testid="jump-bar"]');
-			await p.keyboard.type("rev");
 		},
 	],
 	["settings: open from the rail", "/", [1440, 900], async (p) => click(p, 'button[aria-label="Settings"]')],

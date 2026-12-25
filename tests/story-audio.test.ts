@@ -1,9 +1,3 @@
-/**
- * Story audio made ahead of time: the plan asks for exactly the clips the
- * reader would ask /api/tts for (narrator and cast voices), skips the ones
- * ElevenLabs already made, and a batch fills the cache the reader reads.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

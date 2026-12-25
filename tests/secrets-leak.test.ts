@@ -74,7 +74,6 @@ after(() => {
 });
 
 const everySecret = [...Object.values(SECRETS), ...CREDENTIAL_TOKENS];
-/** The key minus its last four characters, which is all a masked row may show. */
 const leaks = (text: string): string[] =>
 	everySecret.filter(
 		(secret) => text.includes(secret) || text.includes(secret.slice(0, -4)) || text.includes(secret.slice(8, 40)),

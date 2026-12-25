@@ -1,11 +1,3 @@
-/**
- * The auth file under the test fence (2026-11-06): a test run that does not
- * set LANNA_AUTH_FILE must never resolve the repo-root auth.json, where the
- * learner's keys live in dev. And an unknown var held in the file (a stray
- * fixture such as "B": "2") can be deleted through DELETE /api/keys/:id,
- * while an unknown id that is not in the file stays a 404.
- */
-
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";

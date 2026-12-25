@@ -1,10 +1,3 @@
-/**
- * MY MISTAKES ON DISK (2026-11-01): the first visit takes a
- * snapshot, "Analyze now" takes a new one with a later time and keeps the
- * guide, and a guide is reused while its facts stand. The model call itself
- * is not run here: a saved guide stands in for one. Runs under an isolated
- * LANNA_DATA_DIR, so every app-module import is dynamic.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

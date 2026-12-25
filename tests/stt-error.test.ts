@@ -1,8 +1,3 @@
-/**
- * SPEECH-TO-TEXT ERRORS: a failed transcription says which service refused,
- * why, and where in Settings to fix it, never a raw JSON body.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

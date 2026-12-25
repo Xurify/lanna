@@ -1,10 +1,3 @@
-/**
- * SANDBOX PINS (2026-10-29): a demo or an agent-driven run must
- * never reach the learner's real data, keys or port. The planning functions
- * of scripts/dev-sandbox.ts, and the demo seed's refusal to touch a folder
- * that already has data (run as the real script, in a subprocess).
- */
-
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";

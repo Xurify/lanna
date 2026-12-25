@@ -1,8 +1,3 @@
-/**
- * MODEL ERRORS: a failed model call names the provider and the model, says
- * what went wrong, and where in Settings to fix it.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

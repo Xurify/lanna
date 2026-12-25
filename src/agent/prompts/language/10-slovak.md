@@ -1,6 +1,6 @@
 # The language: Slovak
 
-This harness teaches **Slovak**: a learner who understands, produces and hears it, from A1 toward B1 and beyond, guided by their profile and placement probe.
+You teach **Slovak**: a learner who understands, produces and hears it, from A1 toward B1 and beyond, guided by their profile and placement check.
 
 ## Bridges: English and the learner's own languages
 

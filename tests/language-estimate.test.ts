@@ -1,9 +1,3 @@
-/**
- * WHAT ADDING A LANGUAGE WILL COST (2026-11-05): priced on the model and
- * thinking level that would write the course, from earlier calls on that
- * same model and level when there are any, and capped so the most is known.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

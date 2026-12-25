@@ -1,15 +1,3 @@
-/**
- * LESSON FIRST TRIES ON THE SERVER (2026-10-31): a recorded
- * lesson counts each rep's first answer — the one before any cue — on the
- * drill the rep practiced, split by the word's gender column
- * (progress.json units: first, byGender), and the lesson log keeps the
- * gender, the first answer and the slip. Peeks, meaning and build reps,
- * and the end-of-lesson retry never count; a mixed lesson counts toward
- * the cases it drilled.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -27,7 +15,6 @@ type RepResult = import("../src/server/lesson.ts").RepResult;
 
 after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 
-/** "Ako ďaleko je to od stanice?" — the gen drill's stanica rep. */
 const stanica = (first?: RepResult["first"], detail: Partial<NonNullable<RepResult["detail"]>> = {}): RepResult => ({
 	itemId: "stanica#3",
 	slug: "stanica",

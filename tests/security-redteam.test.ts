@@ -249,7 +249,6 @@ describe("SSRF: oversized bodies", () => {
 	});
 });
 
-/** Every `<` in the markup opens a tag on the list, and no tag carries script, a handler or a link out. */
 function assertInertSvg(markup: string, label: string): void {
 	const allowed = new Set([
 		"svg",

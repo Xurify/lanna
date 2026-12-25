@@ -1,12 +1,3 @@
-/**
- * LISTEN + FOUR STRANDS PINS (2026-10-28): the input task's
- * sentence picker (95–98% known words, one stretch word, three meanings),
- * the strand balance under the daily plan, and the server round trip
- * (the day's listening, XP, the stretch words into the deck, the log).
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -45,7 +36,6 @@ after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 const lexicon = loadLexicon()!;
 assert.ok(lexicon, "the Slovak lexicon loads");
 
-/** A learner who knows the 800 commonest words of each kind. */
 function lookup(bound = 800) {
 	const known = new Set<string>();
 	for (const e of lexicon.entries)

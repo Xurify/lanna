@@ -1,8 +1,3 @@
-/**
- * RESET PINS: starting over moves the profile's data into data/backups/
- * (nothing deleted), leaves a fresh empty profile, and keeps what lives
- * outside the profile (settings, audio cache).
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

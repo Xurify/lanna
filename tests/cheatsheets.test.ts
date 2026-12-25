@@ -1,8 +1,3 @@
-/**
- * Cheatsheets: the one-line-per-phrase text, the store on a throwaway data
- * folder, adding phrases to a sheet, and the bridge to the Review deck.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

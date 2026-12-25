@@ -1,8 +1,3 @@
-/**
- * REMOTE ACCESS STORE (E21): the file, the pairing code's tries and expiry,
- * device sessions, their revocation, and the fail-closed read. Runs under a
- * throwaway LANNA_DATA_DIR, set before any config-loading import (E6).
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

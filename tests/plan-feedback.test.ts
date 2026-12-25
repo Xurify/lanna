@@ -1,11 +1,3 @@
-/**
- * PLAN AND FEEDBACK PINS: what the day's ledger counts and what Today shows.
- * A Talk or tutor day keeps the streak; a lesson with no reps is not a
- * lesson; a tutor session counts when the learner types, once; yesterday's
- * unfinished tasks come back on top; the pace line carries the logged
- * minutes. Runs under an isolated LANNA_DATA_DIR, so every app import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

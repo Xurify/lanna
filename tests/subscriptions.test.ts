@@ -20,7 +20,6 @@ function scratchFile(): string {
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-/** A pi Models stand-in whose login is scripted by the test. */
 function fakeModels(login: (id: string, interaction: AuthInteraction) => Promise<Credential>) {
 	const store = fileSubscriptionCredentials(scratchFile());
 	const loggedOut: string[] = [];

@@ -1,13 +1,3 @@
-/**
- * THE CORPUS (2026-10-27): everything generated is kept,
- * indexed, and found again before it is regenerated. Pins: the audio
- * library (named files + index, legacy migration with text recovery), the
- * lesson log (every answer on disk), the Why? index (a repeat question
- * reopens its chat), chat deletion as a move to trash, READMEs next to the
- * data, and the export's shape. Runs under an isolated LANNA_DATA_DIR, so
- * every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

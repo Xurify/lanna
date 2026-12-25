@@ -56,7 +56,6 @@ const load = async (route: string): Promise<Record<string, Handler>> =>
 interface Call {
 	route: string;
 	method: string;
-	/** The dynamic segment, for routes such as chats/[id]. */
 	param?: [name: string, from: string];
 	query?: string;
 	extraQuery?: string;

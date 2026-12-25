@@ -1,13 +1,3 @@
-/**
- * DISTRACTORS (2026-10-30): the wrong meanings in a meaning
- * question are close to the right one. The neighbor index and the option
- * chooser (pure), then the server: a sentence with no close neighbor gets
- * two near-misses from a scripted cheap model, kept on disk and reused
- * without a second call; a plan never waits longer than the cap.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

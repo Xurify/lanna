@@ -16,7 +16,6 @@ const CASE_OF_UNIT: Record<string, CaseKey> = {
 	"acc-fem": "acc",
 };
 
-/** Forms from the paradigm tables of English Wikipedia "Slovak declension" and the slovak.wiki case pages. */
 const FORMS: Record<string, Partial<Record<CaseKey, string>>> = {
 	pes: { gen: "psa", dat: "psovi", acc: "psa", loc: "psovi", ins: "psom" },
 	brat: { dat: "bratovi", acc: "brata", loc: "bratovi", ins: "bratom" },

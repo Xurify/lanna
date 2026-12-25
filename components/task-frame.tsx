@@ -295,7 +295,6 @@ export function TaskEnd({
 				tabIndex={-1}
 				role="region"
 				aria-label={label}
-				data-task-end=""
 				className="flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
 				data-testid={testId}
 			>

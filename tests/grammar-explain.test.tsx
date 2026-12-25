@@ -10,7 +10,6 @@ import { patchGlobals } from "./helpers/globals.ts";
 const restoreGlobals = patchGlobals({ React });
 after(() => restoreGlobals());
 
-/** The explanations as curriculum/slovak/mixups.json holds them (the shipped data). */
 const families = (
 	JSON.parse(fs.readFileSync("curriculum/slovak/mixups.json", "utf-8")) as {
 		families: Array<{ id: string; explain?: LessonExplain }>;

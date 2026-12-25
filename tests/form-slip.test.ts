@@ -1,16 +1,7 @@
-/**
- * FORM SLIP PINS (2026-10-31): a wrong answer on a form drill
- * is named from the word's dictionary form — "base" (the dictionary form
- * where an inflected one was needed: "stanica" for "stanice"), "same-word"
- * (another ending of the same word: "stanicu"), "other" (a different
- * word), "blank" (nothing typed). A right answer, or one short only of an
- * accent, is no slip. Pure core: no data dir, no network.
- */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FORM_SLIP_LABEL, FORM_SLIPS, formSlip, isFormOf, knownForms } from "../src/core/form-slip.ts";
 
-/** The dictionary's stanica entry, as the lexicon carries it. */
 const STANICA_FORMS = ["stanice", "stanici", "stanicu", "stanicou", "staniciam", "staniciach", "stanicami"];
 
 test("knownForms: the verified forms and the declension, without the lemma or phrases", () => {

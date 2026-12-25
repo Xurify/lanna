@@ -1,10 +1,3 @@
-/**
- * A GENERATED COURSE RUNS THE CORE (2026-11-05): with a language's course
- * set before the core loads, the lessons, the map, the chapters and the
- * placement tiers are that course's, and a grammar unit drills the
- * dictionary's sentences whose blank carries its tags.
- */
-
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
 import type { Course } from "../src/core/course.ts";

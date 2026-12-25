@@ -1,13 +1,3 @@
-/**
- * REVIEW FIRST TRIES (2026-10-31): a review answer on a form
- * card counts as a first try on the drill its sentence practices — unless
- * a hint came before the answer — and the log line carries the drill, the
- * word's gender and the slip. A card whose cloze is the dictionary form
- * drills nothing and counts toward nothing.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -27,7 +17,6 @@ after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 
 const NOW = new Date("2026-10-31T10:00:00Z");
 
-/** A card on the genitive example of stanica: "Ako ďaleko je to od stanice?" */
 const genCard = (id: string): ReviewCard => ({
 	id,
 	slug: "stanica",

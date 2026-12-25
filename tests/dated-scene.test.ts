@@ -1,14 +1,3 @@
-/**
- * A SCENE WITH A DATE PINS (2026-11-05; creator-hooks proposal 3):
- * the calendar (the quick choices, the stepper across month ends, leap years
- * and year changes), the standing against the measured pace (no speed, on
- * track, behind, passed), the store round trip of a date and its line, records
- * written before dates existed, and the server flow. No real model is called:
- * a scripted engine answers the mapping.
- *
- * Runs under an isolated LANNA_DATA_DIR (E6); the real profile is refused.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -16,11 +5,8 @@ import * as path from "node:path";
 import { after, describe, test } from "node:test";
 import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 
-const REAL_PROFILE_DATA = path.resolve("C:/Users/Stream/Projects/langharness/data").toLowerCase();
 const OWN_DIR = process.env.LANNA_DATA_DIR ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), "lanna-dated-"));
 if (OWN_DIR) process.env.LANNA_DATA_DIR = OWN_DIR;
-if (path.resolve(process.env.LANNA_DATA_DIR!).toLowerCase().startsWith(REAL_PROFILE_DATA))
-	throw new Error("Tests never run on the real data folder (E6).");
 process.env.LANNA_PROFILE = "slovak";
 
 const dated = await import("../src/core/dated-scene.ts");
@@ -38,7 +24,6 @@ type Facts = import("../src/core/milestones.ts").LearnerFacts;
 const MAPPING_JSON =
 	'{"title":"Lunch with friends","line":"Most of a lunch conversation.","genre":"conversation","coverage":0.95,"wpm":150,"support":"interactive","icon":"users"}';
 const mapOf = (text: string) => core.parseCustomMapping(MAPPING_JSON, text);
-/** A scripted engine whose every answer is the mapping above. */
 function scriptedEngine() {
 	const faux = createFauxCore({ tokenSize: { min: 64, max: 64 } });
 	faux.setResponses(Array.from({ length: 4 }, () => fauxAssistantMessage(MAPPING_JSON)));

@@ -1,9 +1,3 @@
-/**
- * Lanna additions: answer comparison, the FSRS scheduler, the cloze
- * card model, the lexicon lookup, the seed file's integrity, the language
- * prompt composition, and the review service over a throwaway data dir.
- * Deterministic: no LLM, no network.
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";

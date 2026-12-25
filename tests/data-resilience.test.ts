@@ -1,9 +1,3 @@
-/**
- * The data folder under crashes, sync tools and two writers at once, always in a temp folder:
- * every store survives every way a file breaks, writers on the same file lose nothing, and a backup
- * restored into an empty folder gives back every file and every record of every language.
- */
-
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
