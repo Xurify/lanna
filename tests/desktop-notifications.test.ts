@@ -104,7 +104,7 @@ describe("registerNotificationsIPC", () => {
 		assert.equal("icon" in FakeNotification.shown[0]!.options, false);
 	});
 
-	it("ships the PNG the shell loads for the toast (electron/main.cjs TOAST_ICON_FILE)", () => {
+	it("ships the PNG the shell loads for the toast (electron/files.cjs)", () => {
 		const icon = readFileSync(new URL("../build/icon.png", import.meta.url));
 		assert.deepEqual([...icon.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 	});

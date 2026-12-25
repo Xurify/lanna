@@ -1,55 +1,46 @@
-/** Real installed Pi/Google SDK only; no provider stubs, keys, or generation. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
-import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, describe, it } from "node:test";
 
-const script = fileURLToPath(new URL("../scripts/smoke-provider-runtime.mjs", import.meta.url));
-const checkout = fileURLToPath(new URL("..", import.meta.url));
-const nodeBin = process.versions.bun
-	? spawnSync("node", ["-p", "process.execPath"], { encoding: "utf8" }).stdout?.trim() || "node"
+const REPO = path.join(import.meta.dirname, "..");
+const NODE = process.versions.bun
+	? spawnSync("node", ["-p", "process.execPath"], { encoding: "utf8" }).stdout.trim()
 	: process.execPath;
-const run = (payload: string) =>
-	spawnSync(nodeBin, [script, "--standalone", payload, "--runtime", nodeBin], { encoding: "utf8", timeout: 40_000 });
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-packaged-"));
+after(() => fs.rmSync(scratch, { recursive: true, force: true }));
 
-describe("offline native Pi Google initialization gate", () => {
-	it("reaches the sentinel for direct Google and Google-backed OpenCode adapters using the real SDK", () => {
-		// This is an unbundled positive control, NOT proof of standalone completeness.
-		const result = run(checkout);
-		assert.equal(result.status, 0, String(result.stderr));
-		for (const provider of ["google", "opencode", "opencode-go"])
-			assert.ok(String(result.stdout).includes(`${provider}: native lazy Google adapter reached onPayload`));
-		assert.match(String(result.stdout), /zero network attempts/);
+function check(server: string) {
+	const script = path.join(REPO, "scripts", "smoke-provider-runtime.mjs");
+	const { status, stdout, stderr } = spawnSync(NODE, [script, "--standalone", server], { encoding: "utf8" });
+	return { status, stdout, stderr };
+}
+
+describe("the provider check on a packaged server", () => {
+	it("passes with the installed packages, for a key and for a sign-in", () => {
+		const { status, stdout, stderr } = check(REPO);
+		assert.equal(status, 0, stderr);
+		for (const provider of ["google", "opencode", "opencode-go", "github-copilot", "xai", "openai"])
+			assert.match(stdout, new RegExp(`^${provider}: ready`, "m"));
 	});
-	it("rejects a missing Pi entry instead of treating any error as success", () => {
-		const root = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-provider-missing-"));
-		try {
-			const result = run(root);
-			assert.equal(result.status, 1);
-			assert.doesNotMatch(String(result.stdout), /initialization passed/);
-			assert.match(String(result.stderr), /MODULE_NOT_FOUND|ENOENT/);
-			assert.deepEqual(fs.readdirSync(root), [], "gate modified the payload");
-		} finally {
-			fs.rmSync(root, { recursive: true, force: true });
-		}
+
+	it("fails when the packages are missing, and leaves the folder as it was", () => {
+		const empty = path.join(scratch, "empty");
+		fs.mkdirSync(empty);
+		const { status, stderr } = check(empty);
+		assert.equal(status, 1);
+		assert.match(stderr, /ERR_MODULE_NOT_FOUND|ENOENT/);
+		assert.deepEqual(fs.readdirSync(empty), []);
 	});
-	it("rejects an otherwise complete SDK outside the payload (no host fallback)", () => {
-		const root = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-provider-escape-"));
-		try {
-			fs.symlinkSync(
-				path.join(checkout, "node_modules"),
-				path.join(root, "node_modules"),
-				process.platform === "win32" ? "junction" : "dir",
-			);
-			const result = run(root);
-			assert.equal(result.status, 1);
-			assert.match(String(result.stderr), /dependency escaped standalone payload/);
-			assert.doesNotMatch(String(result.stdout), /initialization passed/);
-		} finally {
-			fs.rmSync(root, { recursive: true, force: true });
-		}
+
+	it("fails when a module comes from outside the packaged server", () => {
+		const borrowing = path.join(scratch, "borrowing");
+		fs.mkdirSync(borrowing);
+		fs.symlinkSync(path.join(REPO, "node_modules"), path.join(borrowing, "node_modules"), "junction");
+		const { status, stderr } = check(borrowing);
+		assert.equal(status, 1);
+		assert.match(stderr, /not in the packaged server/);
 	});
 });

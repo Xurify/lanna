@@ -14,15 +14,7 @@ import {
 	parseVersion,
 	updateFeedRepo,
 } from "./release-version.mjs";
-import {
-	expectedAssets,
-	normalizeReleasePages,
-	parseReleases,
-	selectDraft,
-	verifyAssets,
-	verifyMetadataFiles,
-	type Platform,
-} from "./verify-release.ts";
+import { feedNames, feedProblems, fileProblems, findDraft, readReleases, type Platform } from "./verify-release.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const POLL_MS = 30_000;
@@ -293,31 +285,16 @@ async function waitForPackaging(owner: string, repo: string, runId: number): Pro
 
 function verifyDraft(owner: string, repo: string, version: string, platforms: Platform[]) {
 	step(`Checking the draft's files and update feeds (${platforms.join(", ")})`);
-	const tag = `v${version}`;
-	const pages = normalizeReleasePages(
-		JSON.parse(gh("api", "--paginate", "--slurp", `repos/${owner}/${repo}/releases?per_page=100`)),
-	);
-	if (!pages.ok) fail(pages.errors.join("\n"));
-	const releases = parseReleases(pages.releases);
-	if (!releases.ok) fail(releases.errors.join("\n"));
-	const draft = selectDraft(releases.releases, tag, version);
-	if (!draft.ok) fail(draft.errors.join("\n"));
-	const expected = expectedAssets(version, platforms);
-	const assets = verifyAssets(draft.release, expected);
-	if (!assets.ok) fail(`The draft is not fit to publish:\n${assets.errors.join("\n")}`);
+	const releases = readReleases(gh("api", "--paginate", "--slurp", `repos/${owner}/${repo}/releases?per_page=100`));
+	const draft = findDraft(releases, version);
 	const feeds: Record<string, string> = {};
-	for (const name of [expected.mac.feed, expected.win.feed, expected.linux.feed]) {
-		const asset = draft.release.assets.find((entry) => entry.name === name);
-		if (asset)
-			feeds[name] = gh(
-				"api",
-				`repos/${owner}/${repo}/releases/assets/${asset.id}`,
-				"-H",
-				"Accept: application/octet-stream",
-			);
+	for (const name of feedNames(version, platforms)) {
+		const feed = draft.files.find((file) => file.name === name);
+		const address = `repos/${owner}/${repo}/releases/assets/${feed?.id}`;
+		if (feed) feeds[name] = gh("api", address, "-H", "Accept: application/octet-stream");
 	}
-	const metadata = verifyMetadataFiles(feeds, draft.release, expected);
-	if (!metadata.ok) fail(`The update feeds are not fit to publish:\n${metadata.errors.join("\n")}`);
+	const problems = [...fileProblems(draft, version, platforms), ...feedProblems(draft, version, feeds, platforms)];
+	if (problems.length > 0) fail(`The draft is not fit to publish:\n${problems.join("\n")}`);
 }
 
 async function main() {

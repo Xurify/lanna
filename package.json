@@ -38,7 +38,7 @@
 		"check:paths": "bun scripts/check-paths.ts",
 		"check:bundle": "node scripts/check-bundle.mjs",
 		"verify:desktop": "node scripts/verify-desktop.mjs",
-		"verify:desktop:boot": "node scripts/verify-desktop.mjs --boot",
+		"verify:desktop:boot": "node scripts/build-server.mjs && node scripts/smoke-server.mjs --electron",
 		"seed:watch": "bun scripts/seed-watch.ts",
 		"seed:activity": "bun scripts/seed-activity.ts",
 		"verify:routes": "bun run sandbox:run -- --seed --copy-languages -- node scripts/verify-ui.mjs {URL} {DATA_DIR}/shots today=/ curriculum=/curriculum review=/review read=/read watch=/watch watch-yt=/watch?id=skVlog00001 watch-tt=/watch?id=tt_7412345678901234567 watch-err=/watch?id=skErr000002 words=/words progress=/progress --check-icons --check-layout --no-shots",
