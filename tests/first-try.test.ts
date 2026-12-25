@@ -1,9 +1,3 @@
-/**
- * FIRST-TRY PINS (2026-10-31): what counts as a first try
- * (a form rep's first answer, unaided, the first ask of the sentence), how
- * a tally steps, and how a Speak correction becomes a slip on a case
- * drill. Pure core: no data dir, no network.
- */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -11,7 +5,6 @@ import {
 	addSpokenSlip,
 	countsAsFirstTry,
 	emptyTally,
-	firstTryAccuracy,
 	firstTryOf,
 	recordFirstTry,
 	recordSpokenSlip,
@@ -20,7 +13,6 @@ import {
 } from "../src/core/first-try.ts";
 import type { LexiconEntry } from "../src/core/review.ts";
 
-/** The dictionary's stanica entry, as the lexicon carries it. */
 const stanica: LexiconEntry = {
 	slug: "stanica",
 	sk: "stanica",
@@ -32,7 +24,6 @@ const stanica: LexiconEntry = {
 	related: [],
 };
 
-/** "Ako ďaleko je to od stanice?" as a typed genitive rep. */
 const genRep = { kind: "type", unit: "gen", answer: "stanice", entry: stanica };
 
 test("a tally steps by verdict; a wrong one without a slip counts as other", () => {
@@ -42,16 +33,12 @@ test("a tally steps by verdict; a wrong one without a slip counts as other", () 
 	t = addFirstTry(t, "wrong", "base");
 	t = addFirstTry(t, "wrong");
 	assert.deepEqual(t, { reps: 4, right: 2, accents: 1, slips: { base: 1, other: 1 } });
-	assert.equal(firstTryAccuracy(t), 0.25);
-	assert.equal(firstTryAccuracy(addFirstTry(emptyTally(), "accents")), 0);
 });
 
-test("a spoken slip counts apart: no reps beside it, so no accuracy", () => {
+test("a spoken slip counts apart: no reps beside it", () => {
 	const t = addSpokenSlip(addSpokenSlip(emptyTally(), "base"), "same-word");
 	assert.deepEqual(t.spoken, { base: 1, "same-word": 1 });
 	assert.equal(t.reps, 0);
-	assert.equal(firstTryAccuracy(t), null, "no first tries, never a percentage");
-	assert.equal(firstTryAccuracy(undefined), null);
 });
 
 test("what counts: a form rep's first answer, unaided, the first ask of the sentence", () => {

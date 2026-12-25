@@ -1,117 +1,59 @@
-import { defineConfig, globalIgnores } from "eslint/config";
+// Only two jobs: Next's own rules, and which layer may import which. Everything else is oxlint's.
+//
+//   components/   the pure core, through its barrel
+//   app/          the core and the server, through their barrels
+//   app/api/      the core barrel and any one server module, so a route loads only what it uses
+//   src/core/     nothing that reads or writes: no agent, server or store
+//   src/agent/    no server and no store; the turn runner hands it what it needs
+
 import nextPlugin from "@next/eslint-plugin-next";
-import tsParser from "@typescript-eslint/parser";
+import typescriptParser from "@typescript-eslint/parser";
+import { defineConfig, globalIgnores } from "eslint/config";
 import importPlugin from "eslint-plugin-import";
 
-/**
- * ESLint with one job here: ENFORCE THE IMPORT LAW (the shell/core
- * architecture). Everything else stays out of the
- * way — this is not a style linter.
- *
- *   components/**  →  "@/src/core"  (the pure core barrel) — ONLY
- *   app/**         →  "@/src/core" + "@/src/server" (the server barrel) — ONLY
- *   app/api/**     →  "@/src/core" + any module under "@/src/server/" (direct,
- *                    so each route bundles only what it uses)
- *   src/core/**    →  never imports src/agent, src/server, src/store (pure
- *                    core: adapters implement core/ports.ts, never the reverse)
- *   src/agent/**   →  never imports src/server, src/store (dependencies —
- *                    the storage ports, the composition — arrive via
- *                    factories/closures from the turn runner)
- *
- * tests/ and scripts/ are internal — unrestricted.
- */
+const CODE = "**/*.{js,mjs,ts,tsx}";
+const CORE = ["./core/index.ts", "./core/tutor.ts"];
+const languageOptions = {
+	parser: typescriptParser,
+	parserOptions: { ecmaVersion: "latest", sourceType: "module" },
+};
 
-const importLaw = (appServerExcept, appMessage) => [
-	"error",
-	{
-		zones: [
-			{
-				target: "./components",
-				from: "./src",
-				// NOTE: the plugin resolves `except` relative to the zone's `from` path.
-				except: ["./core/index.ts", "./core/tutor.ts"],
-				message: 'Browser shell imports ONLY the pure core barrel: `from "@/src/core"`.',
-			},
-			{
-				target: "./app",
-				from: "./src",
-				except: ["./core/index.ts", "./core/tutor.ts", appServerExcept],
-				message: appMessage,
-			},
-			{
-				target: "./src/core",
-				from: ["./src/agent", "./src/server", "./src/store"],
-				message:
-					"Pure core never imports IO layers (agent/server/store): adapters implement core/ports.ts, and the composition root (src/server/stores.ts) passes them in.",
-			},
-			{
-				target: "./src/agent",
-				from: ["./src/server", "./src/store"],
-				message:
-					"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters.",
-			},
-		],
-	},
-];
+function layers(serverForApp, appMessage) {
+	// "except" is relative to "from".
+	const zones = [
+		{ target: "./components", from: "./src", except: CORE, message: 'Import from "@/src/core".' },
+		{ target: "./app", from: "./src", except: [...CORE, serverForApp], message: appMessage },
+		{
+			target: "./src/core",
+			from: ["./src/agent", "./src/server", "./src/store"],
+			message: "The core reads and writes nothing; pass it what it needs.",
+		},
+		{
+			target: "./src/agent",
+			from: ["./src/server", "./src/store"],
+			message: "The agent gets its records and services from the turn runner.",
+		},
+	];
+	return { "import/no-restricted-paths": ["error", { zones }] };
+}
 
 export default defineConfig([
-	globalIgnores([
-		".next/**",
-		"node_modules/**",
-		"data/**",
-		"next-env.d.ts",
-		"scripts/**",
-		"electron/**",
-		"tests/**",
-		"dist/**",
-		"_backup-*/**",
-	]),
+	globalIgnores(["**/node_modules", ".next", "data", "dist", "electron", "scripts", "tests", "next-env.d.ts"]),
 	{
-		files: [
-			"app/**/*.{js,mjs,ts,tsx}",
-			"components/**/*.{js,mjs,ts,tsx}",
-			"lib/**/*.{js,mjs,ts,tsx}",
-			"proxy.ts",
-			"instrumentation.ts",
-		],
-		languageOptions: {
-			parser: tsParser,
-			parserOptions: { ecmaVersion: "latest", sourceType: "module" },
-		},
+		files: [`{app,components,lib}/${CODE}`, "proxy.ts", "instrumentation.ts"],
+		languageOptions,
 		plugins: { "@next/next": nextPlugin },
-		rules: {
-			...nextPlugin.configs.recommended.rules,
-		},
+		rules: nextPlugin.configs.recommended.rules,
 	},
 	{
-		files: [
-			"components/**/*.{js,mjs,ts,tsx}",
-			"app/**/*.{js,mjs,ts,tsx}",
-			"src/core/**/*.{js,mjs,ts,tsx}",
-			"src/agent/**/*.{js,mjs,ts,tsx}",
-		],
-		languageOptions: {
-			parser: tsParser,
-			parserOptions: { ecmaVersion: "latest", sourceType: "module" },
-		},
+		files: [`{app,components,src/core,src/agent}/${CODE}`],
+		languageOptions,
 		plugins: { import: importPlugin },
-		settings: {
-			"import/resolver": { typescript: { alwaysTryTypes: true } },
-		},
-		rules: {
-			"import/no-restricted-paths": importLaw(
-				"./server/index.ts",
-				"app/ (transport + server components) imports ONLY the barrels: `@/src/core` and `@/src/server`.",
-			),
-		},
+		settings: { "import/resolver": { typescript: { alwaysTryTypes: true } } },
+		rules: layers("./server/index.ts", 'Import from "@/src/core" or "@/src/server".'),
 	},
 	{
 		files: ["app/api/**/*.ts"],
-		rules: {
-			"import/no-restricted-paths": importLaw(
-				"./server",
-				"app/api route handlers import `@/src/core` and modules under `@/src/server/*`, never src/store or src/agent.",
-			),
-		},
+		rules: layers("./server", 'Import from "@/src/core" or a module in "@/src/server/".'),
 	},
 ]);

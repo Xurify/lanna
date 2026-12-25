@@ -1,5 +1,6 @@
 export const SIDEBAR_MAX = 288;
 export const SIDEBAR_MIN = 208;
+export const SIDEBAR_FOLDED_COOKIE = "lanna-sidebar";
 export const SIDEBAR_WIDTH_COOKIE = "lanna-sidebar-w";
 export const CHATS_HEIGHT_COOKIE = "lanna-chats-h";
 export const CHATS_MIN_HEIGHT = 208;

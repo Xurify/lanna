@@ -1,6 +1,5 @@
 import { CEFR_ORDER, GUIDED_HOURS, type Cefr } from "./curriculum.ts";
 import { weeklyHours } from "./onboarding.ts";
-import type { LearnerFacts } from "./milestones.ts";
 
 interface LevelDate {
 	level: Cefr;
@@ -27,22 +26,4 @@ export function levelDates(opts: {
 		const days = left === 0 ? 0 : weekly > 0 ? (left / weekly) * 7 : null;
 		return { level, hours, days, date: days === null ? null : addDaysIso(opts.now, days) };
 	});
-}
-
-export function withPlan(facts: LearnerFacts, minutesPerDay: number, daysPerWeek: number): LearnerFacts {
-	return { ...facts, minutesPerDay, daysPerWeek };
-}
-
-export function shiftLine(fromDays: number | null, toDays: number | null): string | null {
-	if (fromDays === null || toDays === null) return null;
-	const diff = toDays - fromDays;
-	if (Math.abs(diff) < 7) return null;
-	const a = Math.abs(diff);
-	const span =
-		a < 60
-			? `${Math.round(a / 7)} week${Math.round(a / 7) === 1 ? "" : "s"}`
-			: a < 700
-				? `${Math.round(a / 30.4)} months`
-				: `${Math.round((a / 365.25) * 2) / 2} years`;
-	return `${span} ${diff < 0 ? "sooner" : "later"} than your saved plan`;
 }

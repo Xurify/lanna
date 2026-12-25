@@ -1,34 +1,30 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-
-const SETTINGS_SAVED_EVENT = "lanna:settings-saved";
+import { useEffect, useEffectEvent } from "react";
 
 type SettingsSection =
 	| "general"
 	| "keys"
-	| "agent"
+	| "transcription"
 	| "models"
+	| "tools"
 	| "appearance"
-	| "compaction"
 	| "notifications"
 	| "alarm";
+type SavedListener = (section: SettingsSection) => void;
+
+const listeners = new Set<SavedListener>();
 
 export function notifySettingsSaved(section: SettingsSection): void {
-	window.dispatchEvent(new CustomEvent(SETTINGS_SAVED_EVENT, { detail: { section } }));
+	for (const listener of listeners) listener(section);
 }
 
-export function onSettingsSaved(handler: (section: SettingsSection) => void): () => void {
-	const listener = (e: Event) => {
-		const section = (e as CustomEvent<{ section?: SettingsSection }>).detail?.section;
-		if (section !== undefined) handler(section);
-	};
-	window.addEventListener(SETTINGS_SAVED_EVENT, listener);
-	return () => window.removeEventListener(SETTINGS_SAVED_EVENT, listener);
+export function onSettingsSaved(listener: SavedListener): () => void {
+	listeners.add(listener);
+	return () => void listeners.delete(listener);
 }
 
-export function useSettingsSaved(handler: (section: SettingsSection) => void): void {
-	const saved = useRef(handler);
-	saved.current = handler;
-	useEffect(() => onSettingsSaved((section) => saved.current(section)), []);
+export function useSettingsSaved(onSaved: SavedListener): void {
+	const saved = useEffectEvent(onSaved);
+	useEffect(() => onSettingsSaved((section) => saved(section)), []);
 }

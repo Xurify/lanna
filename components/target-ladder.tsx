@@ -137,7 +137,7 @@ export function InlineWarmupCheck({
 						<button
 							type="submit"
 							disabled={!draft.trim() || busy}
-							className="q-btn primary !h-11"
+							className="q-btn primary"
 							data-testid="target-ladder-warmup-check"
 						>
 							Check
@@ -150,13 +150,13 @@ export function InlineWarmupCheck({
 								setMissed((list) => [...list, current.lemma]);
 								void speak(current.lemma).catch(() => {});
 							}}
-							className="q-btn ghost !h-11"
+							className="q-btn ghost"
 						>
 							I don&apos;t know
 						</button>
 					</>
 				) : (
-					<button type="submit" disabled={busy} className="q-btn primary !h-11" data-testid="target-ladder-warmup-next">
+					<button type="submit" disabled={busy} className="q-btn primary" data-testid="target-ladder-warmup-next">
 						{index + 1 >= words.length ? "Finish check" : "Next word"}
 					</button>
 				)}

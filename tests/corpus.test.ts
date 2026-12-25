@@ -1,13 +1,3 @@
-/**
- * THE CORPUS (2026-10-27): everything generated is kept,
- * indexed, and found again before it is regenerated. Pins: the audio
- * library (named files + index, legacy migration with text recovery), the
- * lesson log (every answer on disk), the Why? index (a repeat question
- * reopens its chat), chat deletion as a move to trash, READMEs next to the
- * data, and the export's shape. Runs under an isolated LANNA_DATA_DIR, so
- * every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -166,7 +156,7 @@ describe("Why? reuse", () => {
 			given: "dom",
 		});
 		assert.equal(first.reused, false);
-		const chat = chatStore.getChat(first.id);
+		const chat = chatStore.get(first.id);
 		assert.ok(chat);
 		assert.equal(chat.kind, "chat");
 		assert.equal(chat.settings, undefined, "no model slot in the fixture, so nothing to stamp");
@@ -203,10 +193,10 @@ describe("Why? reuse", () => {
 			lemma: "rieka",
 			given: "rieka",
 		});
-		assert.equal(chatStore.deleteChat(first.id), true);
-		assert.equal(chatStore.getChat(first.id), null);
+		assert.equal(chatStore.trash(first.id), true);
+		assert.equal(chatStore.get(first.id), null);
 		assert.ok(fs.existsSync(path.join(PATHS.chats, "trash", `${first.id}.json`)), "deleted = moved to trash");
-		assert.ok(!chatStore.listChats().some((c) => c.id === first.id), "trash is not in the list");
+		assert.ok(!chatStore.list().some((c) => c.id === first.id), "trash is not in the list");
 		const next = openWhy({
 			title: "Why rieke?",
 			sentence: "Plávam v rieke.",

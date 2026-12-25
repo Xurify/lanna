@@ -25,7 +25,7 @@ import {
 import { fillStyle } from "@/components/ui/fill";
 
 const INPUT =
-	"w-full min-w-0 rounded-xl border-2 border-border bg-card px-4 py-3 font-prose text-xl text-foreground caret-go outline-none focus:border-go";
+	"w-full min-w-0 rounded-xl border-2 border-border bg-card px-4 py-3 font-prose text-xl text-foreground caret-teal outline-none focus:border-teal";
 
 export interface Progress {
 	asked: number;
@@ -186,8 +186,8 @@ export function LadderStage({
 		? result.verdict === "wrong"
 			? "text-miss bg-miss-soft"
 			: result.verdict === "accents"
-				? "text-warn bg-warn-soft"
-				: "text-go bg-go-soft"
+				? "text-ink-2 bg-well-2"
+				: "text-teal-2 bg-teal-wash"
 		: "";
 	const words = unitInfo(item.unit).kind === "words";
 	const share = Math.min(1, progress.asked / Math.max(10, Math.min(progress.max, 14)));
@@ -213,7 +213,7 @@ export function LadderStage({
 				their own after.
 			</p>
 			<div className="mt-3 h-2 overflow-hidden rounded-full bg-accent" aria-hidden="true">
-				<div className="lanna-fill rounded-full bg-go" style={fillStyle(share)} />
+				<div className="lanna-fill rounded-full bg-teal" style={fillStyle(share)} />
 			</div>
 
 			<form
@@ -256,7 +256,7 @@ export function LadderStage({
 								autoCapitalize="off"
 								spellCheck={false}
 								disabled={checking}
-								className="col-start-1 row-start-1 w-full min-w-0 rounded-xl border-2 border-border bg-card px-3 py-0 font-semibold text-foreground caret-go outline-none focus:border-go"
+								className="col-start-1 row-start-1 w-full min-w-0 rounded-xl border-2 border-border bg-card px-3 py-0 font-semibold text-foreground caret-teal outline-none focus:border-teal"
 							/>
 						</span>
 					)}
@@ -359,8 +359,8 @@ interface ProbeOut {
 }
 
 const RESULT_INK: Record<ProbeVerdict["result"], string> = {
-	held: "bg-go-soft text-go",
-	slip: "bg-warn-soft text-warn",
+	held: "bg-teal-wash text-teal-2",
+	slip: "bg-well-2 text-ink-2",
 	gap: "bg-miss-soft text-miss",
 };
 const RESULT_WORD: Record<ProbeVerdict["result"], string> = { held: "held", slip: "slip", gap: "gap" };
@@ -645,14 +645,14 @@ export function WordsStage({
 									className={cn(
 										"flex w-full items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-left font-prose text-lg transition-colors",
 										on
-											? "border-go bg-go-soft text-foreground"
+											? "border-teal bg-teal-wash text-foreground"
 											: "border-border bg-card text-foreground hover:border-foreground/40",
 									)}
 								>
 									<span
 										className={cn(
 											"flex size-5 shrink-0 items-center justify-center rounded-md border",
-											on ? "border-go bg-go text-go-ink" : "border-border",
+											on ? "border-teal bg-teal text-on-teal" : "border-border",
 										)}
 									>
 										{on && <CheckIcon className="size-3.5" strokeWidth={3} />}

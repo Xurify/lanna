@@ -1,5 +1,5 @@
 import { apiRoute } from "@/src/server/api-route";
-import { isTurnRunning } from "@/src/server/turn/liveness";
+import { isTurnRunning } from "@/src/server/turn/registry";
 
 export const dynamic = "force-dynamic";
 

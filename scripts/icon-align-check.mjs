@@ -191,16 +191,16 @@ async function main() {
 		await page.waitForSelector('[data-testid="notifications-dialog"]', { timeout: 8000 });
 		await pause(600);
 	});
-	if (await page.$('[data-testid="session-row"]')) {
+	if (await page.$('[data-testid="chat-row"]')) {
 		await page.goto(new URL("/", baseUrl).href, { waitUntil: "load", timeout: 90000 });
 		await pause(1200);
 		await tryState("chat menu", 1280, async () => {
-			await page.click('[data-testid="session-row"]', { button: "right" });
-			await page.waitForSelector('[data-testid="ctx-delete"]', { timeout: 8000 });
+			await page.click('[data-testid="chat-row"]', { button: "right" });
+			await page.waitForSelector('[data-testid="chat-menu-delete"]', { timeout: 8000 });
 		});
 		await tryState("delete-chat dialog", 1280, async () => {
-			await page.click('[data-testid="ctx-delete"]');
-			await page.waitForSelector('[data-testid="delete-session-dialog"]', { timeout: 8000 });
+			await page.click('[data-testid="chat-menu-delete"]');
+			await page.waitForSelector('[data-testid="delete-chats"]', { timeout: 8000 });
 			await pause(400);
 		});
 	}

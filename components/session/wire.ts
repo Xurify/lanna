@@ -68,7 +68,7 @@ function reduceAssistantEvent(data: SessionData, type: MessageEventType, message
 function startAssistant(data: SessionData, id: string, stamped: LannaMessage): SessionData {
 	const turn: RunningTurn = {
 		...data.turn,
-		incompleteUsageIds: withMember(data.turn.incompleteUsageIds, id),
+		unfinishedIds: withMember(data.turn.unfinishedIds, id),
 		streamingIds: withMember(data.turn.streamingIds, id),
 		streamingMessageId: id,
 	};
@@ -76,7 +76,7 @@ function startAssistant(data: SessionData, id: string, stamped: LannaMessage): S
 }
 
 function updateAssistant(data: SessionData, id: string, stamped: LannaMessage): SessionData {
-	const turn: RunningTurn = { ...data.turn, incompleteUsageIds: withMember(data.turn.incompleteUsageIds, id) };
+	const turn: RunningTurn = { ...data.turn, unfinishedIds: withMember(data.turn.unfinishedIds, id) };
 	return { ...data, tail: upsertById(data.tail, stamped), turn };
 }
 
@@ -84,7 +84,7 @@ function endAssistant(data: SessionData, id: string, stamped: LannaMessage): Ses
 	const failed = stamped.role === "assistant" && stamped.stopReason === "error";
 	const turn: RunningTurn = {
 		...data.turn,
-		incompleteUsageIds: withoutMember(data.turn.incompleteUsageIds, id),
+		unfinishedIds: withoutMember(data.turn.unfinishedIds, id),
 		streamingMessageId: null,
 		liveFailureId: failed ? id : data.turn.liveFailureId,
 	};

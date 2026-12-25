@@ -1,39 +1,48 @@
 "use strict";
 
+// The local server answers its API only to requests carrying a secret made fresh at each start.
+// This attaches it to what the app's own page sends, and strips it from everything else.
+
 const HEADER = "x-lanna-desktop";
 
+function originOf(address) {
+	return URL.canParse(address) ? new URL(address).origin : null;
+}
+
+function isApiAddress(address, origin) {
+	if (!URL.canParse(address)) return false;
+	const { origin: target, username, password, pathname } = new URL(address);
+	return target === origin && !username && !password && (pathname === "/api" || pathname.startsWith("/api/"));
+}
+
+function sentByAppPage({ webContentsId, webContents, frame, initiatorOrigin }, origin, windows) {
+	const page = windows.find((win) => !win.isDestroyed() && win.webContents.id === webContentsId)?.webContents;
+	return (
+		page !== undefined &&
+		!page.isDestroyed() &&
+		(webContents ?? page) === page &&
+		Boolean(frame) &&
+		frame === page.mainFrame &&
+		originOf(frame.url) === origin &&
+		(initiatorOrigin ?? origin) === origin
+	);
+}
+
 function desktopAPIHeaders(details, origin, secret, windows) {
-	const headers = { ...details.requestHeaders };
-	for (const name of Object.keys(headers)) if (name.toLowerCase() === HEADER) delete headers[name];
-	if (!secret) return headers;
-	try {
-		const target = new URL(details.url);
-		if (
-			target.origin !== origin ||
-			target.username ||
-			target.password ||
-			!(target.pathname === "/api" || target.pathname.startsWith("/api/"))
-		)
-			return headers;
-		const win = windows.find(
-			(candidate) => !candidate.isDestroyed() && candidate.webContents.id === details.webContentsId,
-		);
-		if (!win || win.webContents.isDestroyed()) return headers;
-		const contents = win.webContents;
-		if (details.webContents && details.webContents !== contents) return headers;
-		if (!details.frame || details.frame !== contents.mainFrame) return headers;
-		if (new URL(contents.mainFrame.url).origin !== origin) return headers;
-		if (details.initiatorOrigin !== undefined && details.initiatorOrigin !== origin) return headers;
-		headers[HEADER] = secret;
-	} catch {}
+	const headers = Object.fromEntries(
+		Object.entries(details.requestHeaders).filter(([name]) => name.toLowerCase() !== HEADER),
+	);
+	if (secret && isApiAddress(details.url, origin) && sentByAppPage(details, origin, windows)) headers[HEADER] = secret;
 	return headers;
 }
-function trustedSender(event, origin, BrowserWindow) {
-	const win = BrowserWindow.fromWebContents(event.sender);
-	try {
-		return !!win && event.senderFrame === event.sender.mainFrame && new URL(event.senderFrame.url).origin === origin;
-	} catch {
-		return false;
-	}
+
+function trustedSender({ sender, senderFrame }, origin, BrowserWindow) {
+	return (
+		Boolean(BrowserWindow.fromWebContents(sender)) &&
+		Boolean(senderFrame) &&
+		senderFrame === sender.mainFrame &&
+		originOf(senderFrame.url) === origin
+	);
 }
+
 module.exports = { desktopAPIHeaders, trustedSender, HEADER };

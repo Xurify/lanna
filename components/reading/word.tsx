@@ -254,8 +254,8 @@ export function Word({
 				onClick={() => (open ? onClose() : onOpen())}
 				aria-expanded={open}
 				className={cn(
-					"transition-colors hover:text-teal-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-go pointer-coarse:py-2",
-					token.fresh && "underline decoration-dotted decoration-xp decoration-2 underline-offset-[5px]",
+					"transition-colors hover:text-teal-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal pointer-coarse:py-2",
+					token.fresh && "underline decoration-dotted decoration-teal decoration-2 underline-offset-[5px]",
 					looked &&
 						!token.fresh &&
 						"underline decoration-dotted decoration-foreground/30 decoration-2 underline-offset-[5px]",
@@ -302,7 +302,7 @@ export function Word({
 										: "text-muted-foreground hover:bg-accent hover:text-foreground",
 								)}
 							>
-								<StarIcon className={cn("size-4", isFav && "fill-gold")} />
+								<StarIcon className={cn("size-4", isFav && "fill-teal")} />
 							</button>
 							<button
 								type="button"

@@ -24,8 +24,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 process.env.LANNA_DATA_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), "lanna-audit-"));
 
 const { withProfile } = await import("../config.ts");
-const { listSourceSegments } = await import("../src/agent/prompt-segments.ts");
-const { composeInstructions } = await import("../src/agent/teacher-agent.ts");
+const { instructionFiles, tutorInstructions } = await import("../src/agent/instructions.ts");
 const { matchExplanations, parseExplanationBank } = await import("../src/core/explanation-bank.ts");
 const { isExplanationQuestion } = await import("../src/core/explain-question.ts");
 
@@ -43,10 +42,10 @@ interface PromptRow {
 function promptRows(): PromptRow[] {
 	return PROFILES.map((profile) =>
 		withProfile(profile, () => {
-			const composed = composeInstructions("chat");
-			const fragments = listSourceSegments("chat").map((segment) => ({
-				file: segment.path,
-				bytes: bytes(fs.readFileSync(segment.file, "utf8").trim()),
+			const composed = tutorInstructions();
+			const fragments = instructionFiles().map(({ name, file }) => ({
+				file: name,
+				bytes: bytes(fs.readFileSync(file, "utf8").trim()),
 			}));
 			return { profile, bytes: bytes(composed), estimatedTokens: estimatedTokens(composed), fragments };
 		}),

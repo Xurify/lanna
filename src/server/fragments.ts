@@ -68,7 +68,7 @@ async function captionLines(
 
 const ANALYSIS_TTL_MS = 2 * 60_000;
 const analyses = (): TtlMemo<FragmentAnalysis> =>
-	((globalThis as { __lhFragments?: TtlMemo<FragmentAnalysis> }).__lhFragments ??= new TtlMemo({
+	((globalThis as { __lannaFragments?: TtlMemo<FragmentAnalysis> }).__lannaFragments ??= new TtlMemo({
 		ttlMs: ANALYSIS_TTL_MS,
 		max: 8,
 	}));

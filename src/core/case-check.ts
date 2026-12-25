@@ -334,10 +334,6 @@ function formsInCases(reading: Reading, cases: readonly GrammaticalCase[]): Name
 	});
 }
 
-export function hasCaseCheck(language: string): boolean {
-	return language in GOVERNMENT;
-}
-
 export function checkCases(text: string, language: string, lookup: FormLookup): CaseIssue[] {
 	const government = GOVERNMENT[language];
 	if (!government) return [];

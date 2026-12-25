@@ -1,8 +1,3 @@
-/**
- * REMOTE ACCESS RULES (E21, 2026-11-01): the pure decision for every page and
- * API request, the cookie and host helpers, and the pairing-code input. No
- * file is touched; the store has its own test (remote-access-store.test.ts).
- */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {

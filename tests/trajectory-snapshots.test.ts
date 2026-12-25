@@ -1,12 +1,3 @@
-/**
- * TRAJECTORY SNAPSHOT PINS (2026-10-29): the progress summary
- * writes the day's hours, units and words snapshots, rewrites them as a
- * lesson moves them, and hands the days to the trajectory with the
- * placement day flagged.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

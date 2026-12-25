@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { SpeakingReport, SpeakingTrends, Trend } from "@/src/core";
 import { cn } from "@/lib/utils";
+import { dateWords } from "@/src/core";
 
 const TREND: Record<Trend, { label: string; ink: string }> = {
 	better: { label: "Getting better", ink: "text-teal-2" },
@@ -131,8 +132,7 @@ export function SpeakingSection() {
 						<span className="min-w-0">
 							<span className="block font-ui text-[14px] text-foreground">{report.title}</span>
 							<span className="mt-0.5 block font-prose text-[12px] text-ink-3">
-								{new Date(report.at).toLocaleDateString(undefined, { dateStyle: "medium" })} ·{" "}
-								{Math.round(report.metrics.talkSec / 60)} min · you spoke{" "}
+								{dateWords(report.at, "dayAndYear")} · {Math.round(report.metrics.talkSec / 60)} min · you spoke{" "}
 								{Math.round(report.metrics.learnerShare * 100)}%
 							</span>
 						</span>

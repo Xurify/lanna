@@ -85,7 +85,7 @@ export function StampDisc({
 					cy={px / 2}
 					r={r}
 					fill={earned ? "var(--q-teal-wash)" : "var(--q-card)"}
-					stroke={earned ? "var(--q-teal)" : "var(--border)"}
+					stroke={earned ? "var(--q-teal)" : "var(--q-line)"}
 					strokeWidth={stroke}
 					strokeDasharray={earned ? undefined : "3 5"}
 					strokeLinecap="round"

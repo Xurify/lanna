@@ -1,10 +1,3 @@
-/**
- * GRAMMAR ATLAS PINS (phase 4; first tries 2026-10-31): the 6 × 3
- * table, the mapping (A-fem → acc-fem, A-masc → acc-people, one drill per
- * case for G, D, L, I), every mapped id a real unit, each cell's first-try
- * accuracy = right / tries from its gender column, and "not yet" with no
- * first tries or no drill.
- */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -18,7 +11,6 @@ import {
 	grammarAtlas,
 	isAtlasGender,
 	slipLine,
-	weakestAtlasCell,
 	weakestGender,
 } from "../src/core/grammar.ts";
 import { allUnits, unitInfo } from "../src/core/lesson.ts";
@@ -172,32 +164,11 @@ test("weakestGender finds the lowest accuracy gender meeting minimum reps", () =
 	assert.equal(weakestGender(strong), null);
 });
 
-test("weakestAtlasCell identifies cell in need of review", () => {
-	const records = {
-		gen: {
-			lessons: 4,
-			reps: 40,
-			correct: 32,
-			byGender: {
-				fem: { reps: 10, right: 4, accents: 0, slips: {} }, // 40%
-				masc: { reps: 10, right: 9, accents: 0, slips: {} },
-			},
-		},
-	};
-	const atlas = grammarAtlas(records as any);
-	const weakCell = weakestAtlasCell(atlas);
-	assert.ok(weakCell);
-	assert.equal(weakCell?.row, "G");
-	assert.equal(weakCell?.col, "fem");
-	assert.equal(weakCell?.accuracy, 0.4);
-});
-
 test("the core barrel exposes the atlas", async () => {
 	const core = await import("../src/core/index.ts");
 	assert.equal(core.grammarAtlas, grammarAtlas);
 	assert.equal(core.atlasUnit, atlasUnit);
 	assert.equal(core.weakestGender, weakestGender);
-	assert.equal(core.weakestAtlasCell, weakestAtlasCell);
 });
 
 test("a cell with nothing to drill says why, and a cell with a drill says nothing", () => {

@@ -6,6 +6,7 @@ import { ProgressPanel } from "@/components/quiet/charts";
 import { chartData } from "@/components/quiet/chart-data";
 import { useSettingsDialog } from "@/components/settings/settings-context";
 import type { Goal } from "@/components/daily-plan";
+import { dateWords } from "@/src/core";
 import type {
 	AfterPlan,
 	CurriculumState,
@@ -134,7 +135,7 @@ export function useDaySummary(initial: Summary | null = null) {
 	return { s, failed, load };
 }
 export function todayDate(format: "short" | "long" = "long"): string {
-	return new Date().toLocaleDateString("en-US", { weekday: format, month: format, day: "numeric" });
+	return dateWords(new Date(), format === "long" ? "fullDay" : "shortFullDay");
 }
 
 export function DayRail({ s, overview }: { s: Summary | null; overview?: React.ReactNode }) {
@@ -189,7 +190,7 @@ export function DayRail({ s, overview }: { s: Summary | null; overview?: React.R
 function goalLine(s: Summary): React.ReactNode {
 	const level = s.goal.level;
 	const iso = s.projection.etaPace ?? s.projection.etaPlanned;
-	const when = iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : null;
+	const when = iso ? dateWords(iso, "month") : null;
 	const avg = s.pace?.dailyAverage;
 	return (
 		<>

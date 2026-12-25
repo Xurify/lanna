@@ -1,24 +1,9 @@
 import type { Usage } from "@earendil-works/pi-ai";
 import { findExplanationById, matchExplanations, type Explanation } from "../core/explanation-bank.ts";
 import { parseRouterOutput, routerSystemPrompt, type ExplanationRoute } from "../core/explanation-router.ts";
-import type { EffectiveSettings } from "../core/settings-resolution.ts";
 import { explanationBank } from "./explanation-bank.ts";
-import { piEngineForSpec, withThinkingLevel, type PiEngine } from "./models.ts";
-import { runSubagent } from "./subagents/pi-run.ts";
-
-export function routerEngineFor(
-	settings: EffectiveSettings,
-	fallbackEngine: PiEngine,
-	hasProviderKey: (provider: string) => boolean,
-): PiEngine {
-	const cheapSlot = settings.models.cheap;
-	if (cheapSlot && hasProviderKey(cheapSlot.provider)) {
-		try {
-			return piEngineForSpec({ ...cheapSlot, thinkingLevel: "off" });
-		} catch {}
-	}
-	return withThinkingLevel(fallbackEngine, "off");
-}
+import { withThinkingLevel, type PiEngine } from "./models.ts";
+import { askModel } from "./ask-model.ts";
 
 function isAbortError(error: unknown): boolean {
 	return (error instanceof Error && error.name === "AbortError") || (error as { name?: string })?.name === "AbortError";
@@ -38,8 +23,7 @@ export async function routeExplanationQuestion(options: {
 		? `Recent chat context:\n${options.recentContext.trim()}\n\nLatest learner message:\n${options.question}`
 		: options.question;
 	try {
-		const subagentResult = await runSubagent([], {
-			role: "researcher",
+		const modelReply = await askModel({
 			engine: withThinkingLevel(options.engine, "off"),
 			systemPrompt: routerSystemPrompt(bank, options.profile),
 			prompt,
@@ -48,7 +32,7 @@ export async function routeExplanationQuestion(options: {
 			onUsage: options.onUsage,
 		});
 		const validIds = new Set(bank.map((entry) => entry.id));
-		const route = parseRouterOutput(subagentResult.text, validIds);
+		const route = parseRouterOutput(modelReply.text, validIds);
 		const entry = route.entryId ? (findExplanationById(bank, route.entryId) ?? null) : null;
 		return { route, entry };
 	} catch (error) {

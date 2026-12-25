@@ -1,45 +1,59 @@
+"use strict";
+
 const { contextBridge, ipcRenderer } = require("electron");
 
-let openSettingsListener = null;
-let pendingOpenSettings = null;
+function follow(subscribe, unsubscribe) {
+	return (listener) => {
+		const heard = (_event, news) => listener(news);
+		subscribe(heard);
+		return () => unsubscribe(heard);
+	};
+}
+
+let settingsListener = null;
+let settingsAskedFor = null;
 ipcRenderer.on("lanna:open-settings", (_event, section) => {
-	if (openSettingsListener) openSettingsListener(section);
-	else pendingOpenSettings = section;
+	if (settingsListener) settingsListener(section);
+	else settingsAskedFor = { section };
 });
+
+const askYouTube = (op, list) => ipcRenderer.invoke("lanna:youtube", { op, list });
 
 contextBridge.exposeInMainWorld("lanna", {
 	platform: process.platform,
 	expandWindow: () => ipcRenderer.send("lanna:expand-window"),
 	setTheme: (night) => ipcRenderer.send("lanna:theme", night === true),
-	onZoom: (cb) => {
-		const listener = (_event, factor) => cb(factor);
-		ipcRenderer.on("lanna:zoom", listener);
-		return () => ipcRenderer.removeListener("lanna:zoom", listener);
-	},
 	getZoom: () => ipcRenderer.invoke("lanna:zoom:get"),
-	onUpdateStatus: (cb) => {
-		const listener = (_event, status) => cb(status);
-		ipcRenderer.on("lanna:update-status", listener);
-		return () => ipcRenderer.removeListener("lanna:update-status", listener);
-	},
-	installUpdate: () => ipcRenderer.send("lanna:update-install"),
+	onZoom: follow(
+		(heard) => ipcRenderer.on("lanna:zoom", heard),
+		(heard) => ipcRenderer.off("lanna:zoom", heard),
+	),
 	getUpdateState: () => ipcRenderer.invoke("lanna:update:get"),
 	checkForUpdates: () => ipcRenderer.invoke("lanna:update:check"),
+	installUpdate: () => ipcRenderer.send("lanna:update-install"),
+	onUpdateStatus: follow(
+		(heard) => ipcRenderer.on("lanna:update-status", heard),
+		(heard) => ipcRenderer.off("lanna:update-status", heard),
+	),
+	onOpenSettings: (listener) => {
+		settingsListener = listener;
+		if (settingsAskedFor) listener(settingsAskedFor.section);
+		settingsAskedFor = null;
+		return () => {
+			if (settingsListener === listener) settingsListener = null;
+		};
+	},
 	storage: {
 		cacheSize: () => ipcRenderer.invoke("lanna:storage:cache-size"),
 		clearCache: () => ipcRenderer.invoke("lanna:storage:clear-cache"),
 	},
-	fonts: {
-		list: () => ipcRenderer.invoke("lanna:fonts:list"),
-	},
 	notifications: {
 		notify: (payload) => ipcRenderer.invoke("lanna:notify", payload),
 		dismissHidden: (hidden) => ipcRenderer.invoke("lanna:notifications:dismiss-hidden", hidden),
-		onOpen: (cb) => {
-			const listener = (_event, id) => cb(id);
-			ipcRenderer.on("lanna:notification-open", listener);
-			return () => ipcRenderer.removeListener("lanna:notification-open", listener);
-		},
+		onOpen: follow(
+			(heard) => ipcRenderer.on("lanna:notification-open", heard),
+			(heard) => ipcRenderer.off("lanna:notification-open", heard),
+		),
 	},
 	alarm: {
 		ring: (payload) => ipcRenderer.invoke("lanna:alarm:ring", payload),
@@ -47,21 +61,10 @@ contextBridge.exposeInMainWorld("lanna", {
 		keepAwake: (mode) => ipcRenderer.invoke("lanna:alarm:keep-awake", mode),
 	},
 	youtube: {
-		status: () => ipcRenderer.invoke("lanna:youtube", { op: "status" }),
-		connect: () => ipcRenderer.invoke("lanna:youtube", { op: "connect" }),
-		read: (list) => ipcRenderer.invoke("lanna:youtube", { op: "read", list }),
-		account: () => ipcRenderer.invoke("lanna:youtube", { op: "account" }),
-		disconnect: () => ipcRenderer.invoke("lanna:youtube", { op: "disconnect" }),
-	},
-	onOpenSettings: (cb) => {
-		openSettingsListener = cb;
-		if (pendingOpenSettings !== null) {
-			const section = pendingOpenSettings;
-			pendingOpenSettings = null;
-			cb(section);
-		}
-		return () => {
-			if (openSettingsListener === cb) openSettingsListener = null;
-		};
+		status: () => askYouTube("status"),
+		connect: () => askYouTube("connect"),
+		read: (list) => askYouTube("read", list),
+		account: () => askYouTube("account"),
+		disconnect: () => askYouTube("disconnect"),
 	},
 });

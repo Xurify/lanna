@@ -1,9 +1,3 @@
-/**
- * Watch → picks, desktop side (electron/youtube.cjs): the sign-in window may
- * reach Google's and YouTube's own hosts only, the renderer can ask for
- * three lists and nothing else, only from the app's own window, and only the
- * page text leaves the session.
- */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { describe, it } from "node:test";

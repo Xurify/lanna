@@ -1,11 +1,3 @@
-/**
- * THE LEXICON MERGE (2026-10-30): a fresh slovak.wiki export
- * is merged into the shipped lexicon without moving any example, because
- * card and lesson ids are word#position. Pins: every shipped example keeps
- * its position; new examples are appended; examples the wiki dropped stay;
- * new words are added at the end.
- */
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { mergeLexicon } from "../scripts/merge-lexicon.mjs";

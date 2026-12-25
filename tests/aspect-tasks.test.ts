@@ -1,16 +1,3 @@
-/**
- * ASPECT TASKS AND THE FIXTURE PATH (2026-11-04). Pins the form-
- * reading tasks in the aspect chapters (src/core/aspect-tasks.ts): the grid
- * never offers budem + a perfective, the perfective present carries its note,
- * the cue reps are spans of their own verified sentence with same-length
- * distractor windows, and the tasks are never a first try or a mix-up.
- *
- * It also runs the drill path on a fixture deck, since the shipped aspect
- * pairs have no two-sided deck yet: approved rows on both sides of kupovať /
- * kupiť (real verified sentences of those two entries), through the builder,
- * the parallel choice, the balance gate, the license, the mend rule and the
- * shadow ids. No network: every source is a file in the repository.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
@@ -520,8 +507,6 @@ test("the Dvojičky pair ids are the pairs file's ids for the task reps too", ()
 
 // ─── The fixture deck: approved rows on both sides ─────────────────────────
 
-/** Verified rows for kupovať (imperfective) and kupiť (perfective): the first two
- *  raw sentences of each twin, the real examples of those entries. */
 function fixtureRows(overrides: Partial<MixupProbe> = {}, extra: MixupProbe[] = []): MixupProbe[] {
 	const raw = twinSentences(E("kupovat"), E("kupit"));
 	const pick = (member: "a" | "b") => raw.filter((x) => x.member === member).slice(0, 2);
@@ -546,7 +531,6 @@ const fixtureFamily = (probes: MixupProbe[], extra: Partial<MixupFamily> = {}): 
 	...extra,
 });
 
-/** A record entry for the kupovať / kupiť pair, as a miss (or a probe) would write it. */
 function kupRecord(misses: number, hits = 0, won?: string[]): MixupRecord {
 	return {
 		[mixupKey("kupovat", "kupit")]: {

@@ -11,7 +11,7 @@ SCOPE.md
 real-data-extraction/
 dist/
 
-# dev auth/keys store (auth-keys wave): repo-root auth.json — secrets never committed
+# Keys saved in Settings while developing
 auth.json
 auth-saved.json
 subscriptions.json*
@@ -38,3 +38,4 @@ transcripts/
 
 # Next.js dev server leftovers (not part of the app)
 next-env.d.ts
+lint/theme.generated.css

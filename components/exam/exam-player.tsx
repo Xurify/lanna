@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { EXAM_FORM, ExamQuestion } from "@/components/exam/exam-question";
 import { ExamResult, type ExamOutcome, type ExamSaving } from "@/components/exam/exam-result";
 import { sfx } from "@/components/lesson/sound";
+import { LeaveDialog } from "@/components/leave-dialog";
 import { readOrigin } from "@/components/origin";
 import { speak, stopPageSpeech, useActiveLanguage } from "@/components/speech";
 import { COLUMN, Dock, endEnterBlocked, PracticeCard, TaskFrame, TaskTop, VerdictDisc } from "@/components/task-frame";
@@ -157,7 +158,7 @@ export function ExamPlayer({
 			<TaskFrame>
 				<div className={cn(COLUMN, "my-auto py-10")} data-testid={locked ? "exam-locked" : "exam-empty"}>
 					<p className="q-date">Chapter exam · {title}</p>
-					<h1 className="q-hello text-balance">
+					<h1 className="q-title mt-1.5 text-balance">
 						{locked ? "This exam is not open yet" : draw ? "No exam for this chapter yet" : "The exam did not load"}
 					</h1>
 					<p className="q-sub max-w-md text-pretty">
@@ -244,7 +245,13 @@ export function ExamPlayer({
 				onNext={next}
 			/>
 			{leaving && (
-				<LeaveDialog answered={answers.length} total={items.length} onStay={() => setLeaving(false)} onLeave={leave} />
+				<LeaveDialog
+					task="exam"
+					answered={answers.length}
+					total={items.length}
+					onStay={() => setLeaving(false)}
+					onLeave={leave}
+				/>
 			)}
 		</TaskFrame>
 	);
@@ -328,50 +335,5 @@ function ExamDock({
 				)}
 			</div>
 		</Dock>
-	);
-}
-
-function LeaveDialog({
-	answered,
-	total,
-	onStay,
-	onLeave,
-}: {
-	answered: number;
-	total: number;
-	onStay: () => void;
-	onLeave: () => void;
-}) {
-	return (
-		<div
-			className="lanna-fade fixed inset-0 z-50 grid place-items-center bg-[rgb(var(--q-shadow-rgb)/0.45)] p-6"
-			onClick={onStay}
-		>
-			<div
-				role="alertdialog"
-				aria-modal="true"
-				aria-labelledby="exam-leave-title"
-				aria-describedby="exam-leave-body"
-				onClick={(event) => event.stopPropagation()}
-				className="lanna-menu-in q-card w-full max-w-sm p-6 text-center shadow-raise-hi"
-				data-testid="exam-leave-confirm"
-			>
-				<h2 id="exam-leave-title" className="font-ui text-xl font-semibold tracking-[-0.018em] text-foreground">
-					Leave this exam?
-				</h2>
-				<p id="exam-leave-body" className="mt-2 font-prose text-[15px] leading-relaxed text-ink-3">
-					You have answered {answered} of {total}. If you leave now,{" "}
-					{answered === 1 ? "that answer is" : "those answers are"} dropped and the exam does not count.
-				</p>
-				<div className="mt-6 flex flex-col gap-2">
-					<button type="button" autoFocus onClick={onStay} className={PRIMARY} data-testid="exam-leave-stay">
-						Keep going
-					</button>
-					<button type="button" onClick={onLeave} className={QUIET} data-testid="exam-leave-confirm-leave">
-						Leave
-					</button>
-				</div>
-			</div>
-		</div>
 	);
 }

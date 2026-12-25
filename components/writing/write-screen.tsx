@@ -406,11 +406,7 @@ export function WriteScreen({ mode, targets, prompts, chapterTitle, feedbackRead
 
 function Heading({ children, testId }: { children: React.ReactNode; testId?: string }) {
 	return (
-		<h1
-			tabIndex={-1}
-			className="text-balance text-3xl font-semibold leading-tight tracking-[-0.025em] text-foreground"
-			data-testid={testId}
-		>
+		<h1 tabIndex={-1} className="q-title text-balance" data-testid={testId}>
 			{children}
 		</h1>
 	);

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { boardPhrases, chatScore, latestDrawing, type LannaViewMessage } from "@/src/core";
-import { startDraftSession } from "@/components/new-session";
+import { chatAsking, startChat } from "@/lib/start-chat";
 import { QUIET, SMALL } from "@/components/ui/learn-buttons";
 import { cn } from "@/lib/utils";
 import { SketchFigure } from "@/components/sketch-figure";
@@ -35,8 +35,9 @@ export function useDrill(messages: readonly LannaViewMessage[], title: string) {
 		const topic = score.misses.length > 0 ? score.misses.join(", ") : title;
 		setError(null);
 		setOpening(true);
-		void startDraftSession(`Drill: ${topic}`, fetch, "practice")
-			.then((target) => (target ? router.push(target) : setOpening(false)))
+		const request = `Drill: ${topic}`;
+		startChat(request, "practice")
+			.then((chat) => router.push(chatAsking(chat.id, request)))
 			.catch((failure: unknown) => {
 				setOpening(false);
 				setError(failure instanceof Error ? failure.message : "Could not start the drill. Try again.");

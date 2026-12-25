@@ -1,47 +1,38 @@
 import type { WireEvent } from "./wire";
 
-const STREAM_DROPPED = "The connection dropped before the turn completed.";
-
-export class ConnectionDrop extends Error {
-	constructor() {
-		super(STREAM_DROPPED);
-		this.name = "ConnectionDrop";
-	}
-}
-
-export type TurnFrame = WireEvent | { type: "turn-settled" };
+export type TurnFrame = WireEvent | { type: "turn-settled" } | { type: "end" };
 
 const DATA_PREFIX = "data: ";
-const DONE_PAYLOAD = "[DONE]";
+const END_OF_TURN = "[DONE]";
 
 // Frames are separated by a blank line (WHATWG Server-Sent Events).
-export async function* turnFrames(reader: ReadableStreamDefaultReader<Uint8Array>): AsyncGenerator<TurnFrame, boolean> {
-	const decoder = new TextDecoder();
-	let buffered = "";
-	for (;;) {
-		const chunk = await readChunk(reader);
-		if (chunk.done) return false;
-		buffered += decoder.decode(chunk.value, { stream: true });
-		for (;;) {
-			const end = buffered.indexOf("\n\n");
-			if (end === -1) break;
-			const frame = buffered.slice(0, end);
-			buffered = buffered.slice(end + 2);
+const FRAME_BREAK = "\n\n";
+
+export async function* turnFrames(response: Response): AsyncGenerator<TurnFrame, void> {
+	let unread = "";
+	for await (const text of textOf(response)) {
+		const frames = (unread + text).split(FRAME_BREAK);
+		unread = frames.pop() ?? "";
+		for (const frame of frames) {
 			const payload = payloadOf(frame);
 			if (payload === undefined) continue;
-			if (payload === DONE_PAYLOAD) return true;
-			yield JSON.parse(payload) as TurnFrame;
+			yield payload === END_OF_TURN ? { type: "end" } : (JSON.parse(payload) as TurnFrame);
 		}
 	}
 }
 
-async function readChunk(
-	reader: ReadableStreamDefaultReader<Uint8Array>,
-): Promise<ReadableStreamReadResult<Uint8Array>> {
+async function* textOf(response: Response): AsyncGenerator<string, void> {
+	const reader = response.body?.getReader();
+	if (!reader) return;
+	const decoder = new TextDecoder();
 	try {
-		return await reader.read();
-	} catch {
-		throw new ConnectionDrop();
+		for (;;) {
+			const chunk = await reader.read().catch(() => null);
+			if (chunk === null || chunk.done) return;
+			yield decoder.decode(chunk.value, { stream: true });
+		}
+	} finally {
+		await reader.cancel().catch(() => {});
 	}
 }
 

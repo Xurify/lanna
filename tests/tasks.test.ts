@@ -1,8 +1,3 @@
-/**
- * BACKGROUND TASKS (2026-11-05): the registry behind the sidebar's
- * Background section and the ready notice. No model is called here.
- */
-
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 

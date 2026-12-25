@@ -71,7 +71,7 @@ export interface Course {
 	badSentences?: Array<{ id: number; why: string }>;
 }
 
-const ACTIVE_KEY = "__lhCourse";
+const ACTIVE_KEY = "__lannaCourse";
 
 export function activeCourse(): Course | null {
 	return ((globalThis as Record<string, unknown>)[ACTIVE_KEY] as Course | undefined) ?? null;

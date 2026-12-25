@@ -16,7 +16,7 @@
  * many times; EVAL_SET=<name> reads chat-explain-<name>.json (heldout, fresh,
  * unseen, broad, russian, estonian). A set's top-level `profile` (or EVAL_PROFILE)
  * picks the language: its prompt, bank and skill; the Slovak checker and
- * `slovak_reference` apply to Slovak only. An item with `turns` in place of `question` sends them in order
+ * `language_reference` apply to Slovak only. An item with `turns` in place of `question` sends them in order
  * to one chat and records each turn's reply. Note variants add text to the
  * learner's message the way the server does: `passages` the reference passages
  * for an explanation question, `bank` the checked explanations
@@ -82,7 +82,7 @@ const skillChapters = fs
 	.map((file) => `## Reference: ${file}\n\n${fs.readFileSync(path.join(SKILL_DIR, "references", file), "utf8")}`)
 	.join("\n\n");
 const SKILL_INTRO = IS_SLOVAK
-	? "The slovak-language skill follows. Its reference links are chapters you can also read with `slovak_reference`."
+	? "The slovak-language skill follows. Its reference links are chapters you can also read with `language_reference`."
 	: `The ${SKILL_FOLDERS[PROFILE]} skill follows.`;
 
 const NOTE_VARIANTS: Record<string, (text: string) => string | null> = {
@@ -95,7 +95,7 @@ const VARIANTS: Record<string, string | undefined> = {
 	skill: `${SKILL_INTRO}\n\n${skillMain}`,
 	skillall: `${SKILL_INTRO}\n\n${skillMain}\n\n${skillChapters}`,
 	"": undefined,
-	ref: "Before you explain any grammar point (why a form is what it is, or when to use one form rather than another), call `slovak_reference` for its chapter first, even when you feel sure, and explain from what the chapter says. A request for a word or a translation does not need it.",
+	ref: "Before you explain any grammar point (why a form is what it is, or when to use one form rather than another), call `language_reference` for its chapter first, even when you feel sure, and explain from what the chapter says. A request for a word or a translation does not need it.",
 };
 
 const allItems = evalSet.items;
@@ -209,7 +209,7 @@ for (const config of configArgs) {
 			agent.subscribe((event) => {
 				if (event.type === "tool_execution_start") {
 					tools.push(event.toolName);
-					if (event.toolName === "slovak_reference") {
+					if (event.toolName === "language_reference") {
 						const { topic, query } = event.args as { topic?: string; query?: string };
 						if (topic) chapters.push(topic);
 						if (query) {

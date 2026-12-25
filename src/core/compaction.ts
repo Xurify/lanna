@@ -1,145 +1,17 @@
-import { COMPACTED_HISTORY_HEADER } from "./contracts/chat.ts";
-import type { LannaMessage, LannaMarkerMessage } from "./chat-messages.ts";
-import { newMessageId } from "./chat-messages.ts";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { AssistantMessage, ToolResultMessage, SystemMessage } from "@earendil-works/pi-ai";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
+import { newMessageId, type LannaMarkerMessage, type LannaMessage } from "./chat-messages.ts";
 
-export const KEEP_RECENT_TOKENS = 20_000;
+export const RECENT_TOKENS = 20_000;
+export const REPLY_ROOM_TOKENS = 16_000;
 
-export const COMPACTION_RESERVE_TOKENS = 16_384;
-const SUMMARY_TOOL_RESULT_TRUNCATE = 2_000;
+// OpenAI and Anthropic both put English prose near four characters a token; an image is charged like 1,200 tokens.
+const CHARACTERS_PER_TOKEN = 4;
+const IMAGE_CHARACTERS = 4_800;
+const LONGEST_RESULT = 2_000;
 
-export function calculateContextTokens(usage: {
-	totalTokens?: number;
-	input?: number;
-	output?: number;
-	cacheRead?: number;
-	cacheWrite?: number;
-}): number {
-	return (
-		usage.totalTokens || (usage.input ?? 0) + (usage.output ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0)
-	);
-}
-
-export function estimateMessageTokens(message: LannaMessage | AgentMessage): number {
-	const content: unknown = (message as { content?: unknown }).content;
-	let chars = 0;
-	if ((message as { role?: string }).role === "assistant") {
-		for (const block of (Array.isArray(content) ? content : []) as Array<{
-			type: string;
-			text?: string;
-			thinking?: string;
-			name?: string;
-			arguments?: unknown;
-		}>) {
-			if (block.type === "text") chars += block.text?.length ?? 0;
-			else if (block.type === "thinking") chars += block.thinking?.length ?? 0;
-			else if (block.type === "toolCall")
-				chars += (block.name?.length ?? 0) + JSON.stringify(block.arguments ?? {}).length;
-		}
-	} else {
-		chars += textCharsOfContent(content);
-		if (message.role === "system") {
-			const system = message as SystemMessage;
-			for (const section of Object.values(system.sections ?? {})) chars += section?.length ?? 0;
-			if (system.toolsAdded) chars += JSON.stringify(system.toolsAdded).length;
-		}
-	}
-	return Math.ceil(chars / 4);
-}
-
-// pi's estimateTokens charges a fixed allowance per image, not the provider's real vision token count.
-const ESTIMATED_IMAGE_CHARS = 4_800;
-function textCharsOfContent(content: unknown): number {
-	if (typeof content === "string") return content.length;
-	if (!Array.isArray(content)) return 0;
-	let chars = 0;
-	for (const block of content as Array<string | { type?: string; text?: string }>) {
-		if (typeof block === "string") chars += block.length;
-		else if (block?.type === "image") chars += ESTIMATED_IMAGE_CHARS;
-		else if (block?.type === "text") chars += block.text?.length ?? 0;
-	}
-	return chars;
-}
-
-function lastAssistantUsageIndex(messages: readonly (LannaMessage | AgentMessage)[]): number | null {
-	for (let i = messages.length - 1; i >= 0; i--) {
-		const m = messages[i]!;
-		if ((m as { role?: string }).role === "custom" && (m as LannaMarkerMessage).customType === "compaction")
-			return null;
-		if ((m as { role?: string }).role !== "assistant") continue;
-		const a = m as AssistantMessage & { stopReason?: string };
-		if (a.stopReason === "aborted" || a.stopReason === "error") continue;
-		if (calculateContextTokens((a.usage ?? {}) as Parameters<typeof calculateContextTokens>[0]) === 0) continue;
-		return i;
-	}
-	return null;
-}
-
-interface ContextTokenEstimate {
-	tokens: number;
-	usageTokens: number;
-	trailingTokens: number;
-	lastUsageIndex: number | null;
-}
-
-export function estimateContextTokens(messages: readonly (LannaMessage | AgentMessage)[]): ContextTokenEstimate {
-	const anchor = lastAssistantUsageIndex(messages);
-	if (anchor === null) {
-		let trailing = 0;
-		for (const m of messages) trailing += estimateMessageTokens(m);
-		return { tokens: trailing, usageTokens: 0, trailingTokens: trailing, lastUsageIndex: null };
-	}
-	const anchored = messages[anchor]! as AssistantMessage;
-	const usageTokens = calculateContextTokens(anchored.usage as Parameters<typeof calculateContextTokens>[0]);
-	let trailing = 0;
-	for (let i = anchor + 1; i < messages.length; i++) trailing += estimateMessageTokens(messages[i]!);
-	return { tokens: usageTokens + trailing, usageTokens, trailingTokens: trailing, lastUsageIndex: anchor };
-}
-
-export function estimateTokens(messages: readonly (LannaMessage | AgentMessage)[]): number {
-	let total = 0;
-	for (const m of messages) total += estimateMessageTokens(m);
-	return total;
-}
-
-function cutMessage(message: LannaMessage): LannaMessage | null {
-	if (message.role !== "custom") return message;
-	if (message.customType === "compaction" || message.customType === "problem-dismissed") return null;
-	if (message.content === "") return null;
-	return message;
-}
-
-export function compactionCutIndex(messages: readonly LannaMessage[], keepRecentTokens = KEEP_RECENT_TOKENS): number {
-	const previous = activeCompactionOf(messages);
-	const previousKept = previous ? keptIndexFor(messages, previous) : -1;
-	const start = Math.max(0, previousKept);
-	const points: number[] = [];
-	for (let i = start; i < messages.length; i++) {
-		const message = cutMessage(messages[i]!);
-		if (message && (message.role === "user" || message.role === "assistant" || message.role === "custom"))
-			points.push(i);
-	}
-	if (!points.length) return start;
-	let cut = points[0]!;
-	let accumulated = 0;
-	for (let i = messages.length - 1; i >= start; i--) {
-		const message = cutMessage(messages[i]!);
-		const tokens = message ? estimateMessageTokens(message) : 0;
-		if (tokens === 0) continue;
-		accumulated += tokens;
-		if (accumulated >= keepRecentTokens) {
-			cut = points.find((candidate) => candidate >= i) ?? points.at(-1)!;
-			break;
-		}
-	}
-	while (cut > start) {
-		const before = messages[cut - 1]!;
-		if ((before.role === "custom" && before.customType === "compaction") || cutMessage(before)) break;
-		cut--;
-	}
-	return cut;
-}
+const SUMMARY_INTRODUCTION =
+	"[EARLIER IN THIS CHAT] The start of this conversation was replaced by the summary below. The messages after it are complete.";
 
 export interface CompactionDetails {
 	firstKeptMessageId: string;
@@ -148,95 +20,133 @@ export interface CompactionDetails {
 	at: string;
 }
 
-export function newCompactionMarker(summary: string, details: CompactionDetails): LannaMarkerMessage {
+export type SummaryMarker = LannaMarkerMessage & { details: CompactionDetails };
+
+type AnyMessage = LannaMessage | AgentMessage;
+
+function charactersIn(value: unknown): number {
+	if (typeof value === "string") return value.length;
+	if (Array.isArray(value)) return value.reduce<number>((sum, block) => sum + charactersIn(block), 0);
+	if (typeof value !== "object" || value === null) return 0;
+	const block = value as Record<string, unknown>;
+	if (block.type === "image") return IMAGE_CHARACTERS;
+	if (block.type === "toolCall") return charactersIn(block.name) + JSON.stringify(block.arguments ?? {}).length;
+	return charactersIn(block.text) + charactersIn(block.thinking);
+}
+
+export function roughTokens(message: AnyMessage): number {
+	const { content, sections, toolsAdded } = message as { content?: unknown; sections?: object; toolsAdded?: unknown };
+	const instructions =
+		charactersIn(Object.values(sections ?? {})) + (toolsAdded ? JSON.stringify(toolsAdded).length : 0);
+	return Math.ceil((charactersIn(content) + instructions) / CHARACTERS_PER_TOKEN);
+}
+
+function roughTotal(messages: readonly AnyMessage[]): number {
+	return messages.reduce((sum, message) => sum + roughTokens(message), 0);
+}
+
+export function measuredTokens(messages: readonly LannaMessage[]): number | null {
+	const last = messages.findLastIndex((message) => isSummary(message) || reportedTokens(message) > 0);
+	const measured = last < 0 ? 0 : reportedTokens(messages[last]!);
+	return measured === 0 ? null : measured + roughTotal(messages.slice(last + 1));
+}
+
+function reportedTokens(message: LannaMessage): number {
+	if (message.role !== "assistant") return 0;
+	const { stopReason, usage } = message as LannaMessage & AssistantMessage;
+	if (!usage || stopReason === "error" || stopReason === "aborted") return 0;
+	return usage.totalTokens || usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
+}
+
+function isSummary(message: LannaMessage): message is SummaryMarker & LannaMessage {
+	if (message.role !== "custom" || message.customType !== "compaction") return false;
+	return typeof (message.details as Partial<CompactionDetails> | null)?.firstKeptMessageId === "string";
+}
+
+export function activeCompactionOf(messages: readonly LannaMessage[]): SummaryMarker | null {
+	return messages.findLast(isSummary) ?? null;
+}
+
+export function firstKeptIndex(messages: readonly LannaMessage[]): number {
+	const summary = activeCompactionOf(messages);
+	if (!summary) return 0;
+	return Math.max(
+		0,
+		messages.findIndex((message) => message.id === summary.details.firstKeptMessageId),
+	);
+}
+
+export function whereToCut(messages: readonly LannaMessage[], recentTokens = RECENT_TOKENS): number {
+	const start = firstKeptIndex(messages);
+	const fits = (index: number) =>
+		roughTotal(messages.slice(index).filter((message) => !isSummary(message))) <= recentTokens;
+	if (fits(start)) return start;
+	const starting = (role: LannaMessage["role"]) =>
+		messages.flatMap((message, index) => (index > start && message.role === role ? [index] : []));
+	const questions = starting("user");
+	const steps = starting("assistant");
+	return questions.find(fits) ?? steps.find(fits) ?? questions.at(-1) ?? start;
+}
+
+export function newCompactionMarker(summary: string, details: CompactionDetails): SummaryMarker {
 	return {
 		id: newMessageId(),
 		role: "custom",
 		customType: "compaction",
-		content: `${COMPACTED_HISTORY_HEADER}\n\n${summary.trim()}`,
+		content: `${SUMMARY_INTRODUCTION}\n\n${summary.trim()}`,
 		display: true,
 		details,
 		timestamp: Date.now(),
 	};
 }
 
-export function activeCompactionOf(
-	messages: readonly LannaMessage[],
-): (LannaMarkerMessage & { details: CompactionDetails }) | null {
-	for (let i = messages.length - 1; i >= 0; i--) {
-		const m = messages[i]!;
-		if ((m as { role?: string }).role !== "custom") continue;
-		const marker = m as LannaMarkerMessage;
-		if (marker.customType === "compaction") {
-			const details = marker.details as Partial<CompactionDetails>;
-			if (typeof details.firstKeptMessageId === "string") {
-				return marker as LannaMarkerMessage & { details: CompactionDetails };
-			}
+function transcriptLine(message: LannaMessage): string {
+	switch (message.role) {
+		case "user":
+			return `LEARNER: ${plainText(message.content)}`;
+		case "assistant": {
+			const said = message.content.flatMap((block) => {
+				if (block.type === "text") return [block.text];
+				return block.type === "toolCall" ? [`<${block.name} ${JSON.stringify(block.arguments)}>`] : [];
+			});
+			return said.length > 0 ? `TUTOR: ${said.join("\n")}` : "";
 		}
-	}
-	return null;
-}
-
-export function keptIndexFor(
-	messages: readonly LannaMessage[],
-	marker: LannaMarkerMessage & { details: CompactionDetails },
-): number {
-	const id = marker.details.firstKeptMessageId;
-	for (let i = 0; i < messages.length; i++) {
-		if (messages[i]!.id === id) return i;
-	}
-	return -1;
-}
-
-export function serializeForSummary(messages: readonly LannaMessage[]): string {
-	const lines: string[] = [];
-	for (const m of messages) {
-		const role = (m as { role?: string }).role;
-		if (role === "user") {
-			lines.push(`[LEARNER] ${(m as { content: string }).content}`);
-		} else if (role === "assistant") {
-			const assistant = m as AssistantMessage;
-			const blocks: string[] = [];
-			for (const b of assistant.content) {
-				if (b.type === "text") blocks.push(b.text);
-				else if (b.type === "toolCall") blocks.push(`(tool call ${b.name}: ${JSON.stringify(b.arguments)})`);
-			}
-			if (blocks.length > 0) lines.push(`[TUTOR] ${blocks.join("\n")}`);
-		} else if (role === "toolResult") {
-			const result = m as ToolResultMessage;
-			const text = result.content.map((c) => (c.type === "text" ? c.text : JSON.stringify(c))).join("\n");
-			lines.push(
-				`[RESULT for ${result.toolName}${result.isError ? " (error)" : ""}] ${
-					text.length > SUMMARY_TOOL_RESULT_TRUNCATE
-						? `${text.slice(0, SUMMARY_TOOL_RESULT_TRUNCATE)}…[truncated]`
-						: text
-				}`,
-			);
-		} else if (role === "custom") {
-			const marker = m as LannaMarkerMessage;
-			lines.push(`[SYSTEM NOTE] ${marker.content}`);
+		case "toolResult": {
+			const text = plainText(message.content);
+			const shown = text.length > LONGEST_RESULT ? `${text.slice(0, LONGEST_RESULT)}… (cut)` : text;
+			return `${message.isError ? "FAILED " : ""}RESULT of ${message.toolName}: ${shown}`;
 		}
+		case "custom":
+			return message.content && !isSummary(message) ? `NOTE: ${message.content}` : "";
+		default:
+			return "";
 	}
-	return lines.join("\n\n");
 }
 
-export function buildCompactionPrompt(input: { spanText: string }): string {
-	return `You are compacting the earlier part of a tutoring session — writing the summary your future self will read INSTEAD of that transcript. Everything before the cut is replaced by what you write; everything after stays verbatim. The learner's transcript below labels the learner as [LEARNER], the tutoring agent as [TUTOR], tool traffic as [RESULT …]/[SYSTEM NOTE].
+function plainText(content: string | readonly { type: string; text?: string }[]): string {
+	if (typeof content === "string") return content;
+	return content.map((block) => (block.type === "text" ? block.text : `(${block.type})`)).join("\n");
+}
 
-Write the summary with EXACTLY these sections, in this order:
+export function summaryPrompt(messages: readonly LannaMessage[], cut: number): string {
+	const earlier = activeCompactionOf(messages);
+	const transcript = messages.slice(firstKeptIndex(messages), cut).map(transcriptLine).filter(Boolean).join("\n\n");
+	return `A language tutor and a learner have been talking for a long time. Write the notes the tutor will read in place of the start of that conversation. The tutor will not see the start again, and will see everything after it in full.
 
-## The learner's understanding
-The most detailed picture you can give of what this learner knows and how that EVOLVED across the session: what they answered and how well (quiz outcomes, correct reasoning, mistakes), their stated or displayed confidence, misconceptions that surfaced, which were corrected and which still stand. This section carries the most weight — future teaching decisions hang on it.
+Use these three headings, in this order.
 
-## The teaching arc
-How the session progressed: what was covered and in what order, which explanations landed and which didn't, how the learner responded, where the momentum went.
+## What the learner can and cannot do yet
+The longest part. For each word, form or rule that came up: what the learner wrote, whether it was right, what they mixed it up with, and whether a later answer shows it is fixed. Quote their own sentences. Say which mistakes are still open.
 
-## The current moment
-What is happening RIGHT NOW at the cut: any question or problem awaiting the learner's answer, any commitment the agent has made that a later turn must honor, and the immediate next step.
+## What was explained
+Each explanation in a line: what it was about, which example or comparison made it click, and which one did not.
 
-Rules: no praise, no filler, no speculation beyond the transcript. Every claim about the learner must be traceable to what they actually said or answered. Keep every identifier (file paths, unit ids) exact.
+## Where the conversation stands
+The question the learner still has to answer, anything the tutor promised to come back to, and what was about to happen next.
 
-TRANSCRIPT TO SUMMARIZE:
-
-${input.spanText}`;
+Write only what the conversation shows. Leave out praise and guesses. Keep words of the language being learned exactly as written, with their accents, and keep file paths and unit names exact.
+${earlier ? `\n<notes_so_far>\n${earlier.content}\n</notes_so_far>\n\nThe notes so far cover what came before this conversation. Carry over what is still true.\n` : ""}
+<conversation>
+${transcript}
+</conversation>`;
 }

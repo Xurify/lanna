@@ -1,9 +1,3 @@
-/**
- * READING A DOWNLOAD IN SLICES (2026-11-05): the parser yields to the server
- * every few kilobytes, so a line cut by a slice or by a network chunk must
- * come out whole, once, in order.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -16,7 +10,6 @@ delete process.env.LANNA_PROFILE;
 
 const { lines } = await import("../src/server/language-add.ts");
 
-/** A response whose body arrives in pieces of `chunk` bytes. */
 function body(text: string, chunk: number): Response {
 	const bytes = new TextEncoder().encode(text);
 	const stream = new ReadableStream<Uint8Array>({

@@ -1,4 +1,5 @@
 import type { Agent, AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { ToolCallIdUniquifier } from "./call-ids.ts";
 
 export const TURN_STREAM_HEADERS: HeadersInit = {
@@ -35,9 +36,10 @@ export interface PiTurnHandle {
 	abort(): void;
 }
 
-interface PiTurnSpec {
+export interface PiTurnSpec {
 	agent: Agent;
 	onError?: (error: unknown) => string;
+	describeFailure?: (reply: AssistantMessage) => string;
 	onSettleError?: (error: unknown) => string;
 	onSettleFailure?: (error: unknown, reportedErrorText?: string) => void;
 	onFinish: (messages: AgentMessage[], isAborted: boolean) => void;
@@ -59,10 +61,19 @@ function endedSlotOf(event: TurnWireEvent): string | null {
 	return null;
 }
 
-function slimWireEvent(event: AgentEvent): TurnWireEvent {
+type Rewrite = (message: AgentMessage) => AgentMessage;
+
+function describingFailures(describe: PiTurnSpec["describeFailure"]): Rewrite {
+	return (message) =>
+		describe && message.role === "assistant" && message.stopReason === "error"
+			? { ...message, errorMessage: describe(message) }
+			: message;
+}
+
+function wireEvent(event: AgentEvent, rewrite: Rewrite): TurnWireEvent {
 	// pi-agent-core repeats the full partial message inside assistantMessageEvent on every message_update; the wire keeps only the message.
-	if (event.type !== "message_update") return event;
-	return { type: "message_update", message: event.message };
+	if (event.type === "message_update") return { type: "message_update", message: event.message };
+	return event.type === "message_end" ? { ...event, message: rewrite(event.message) } : event;
 }
 
 function isAbortedAssistantEnd(event: AgentEvent): boolean {
@@ -182,6 +193,7 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 	const updateFlushMs = spec.updateFlushMs ?? DEFAULT_UPDATE_FLUSH_MS;
 	const uniquifier = usedToolCallIds ? new ToolCallIdUniquifier(usedToolCallIds) : undefined;
 	const channel = createTurnChannel(updateFlushMs);
+	const readable = describingFailures(spec.describeFailure);
 	let sawAbort = false;
 	let reportedErrorText: string | undefined;
 
@@ -205,7 +217,7 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 				(message) => (message as { role?: string }).role !== "system",
 			);
 			const messages = uniquifier ? uniquifier.remapSettled(finalMessages) : finalMessages;
-			onFinish(messages as AgentMessage[], sawAbort);
+			onFinish((messages as AgentMessage[]).map(readable), sawAbort);
 		} catch (error) {
 			console.error("[turn] settlement failed:", error);
 			runCleanup(error);
@@ -216,7 +228,7 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 	const handle = (event: AgentEvent): void => {
 		if (channel.isSettled()) return;
 		const uniqued = uniquifier ? uniquifier.event(event) : event;
-		channel.send(slimWireEvent(uniqued));
+		channel.send(wireEvent(uniqued, readable));
 		if (isAbortedAssistantEnd(event)) sawAbort = true;
 		if (event.type === "agent_end") {
 			settle();

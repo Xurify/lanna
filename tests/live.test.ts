@@ -1,11 +1,3 @@
-/**
- * LIVE TALK CORE (2026-11-17): availability (Estonian has no Phonic voice
- * yet), the XP, the counts the microphone and transcripts can prove, filler
- * detection and the picks that follow, the review parser's leniency, and
- * the trend windows (a cell that slips in three talks; a cell that was right
- * for three talks after its last slip). Pure: no model, no disk, no socket.
- */
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { findFillers, pickFillers, type FillerKit } from "../src/core/fillers.ts";

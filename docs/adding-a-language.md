@@ -15,7 +15,6 @@ Everything lands in `<data>/languages/<id>/`, shared by every profile. The steps
 | The tutor's language segment | a template, no model | `prompt.md` |
 | The course: grammar lessons, word themes, tutor sessions, goals, chapters | one call on the Strong slot (the Cheap one when no Strong is set), checked against the dictionary, asked once more if it fails | `course.json`, cost in `build/course-draft.json` |
 | The story bible: series, city, cast, places, a beat per chapter, Read settings, Speak scenes | one more call on the same slot, checked | `world.json`, cost in `build/world-draft.json` |
-| The skill map | derived from the course: one node per grammar lesson, chained in teaching order | `seed.json` |
 | The language itself (tag, names, voices, letters) | the catalog in `src/core/language.ts` | `language.json`, written last |
 
 The word list is the commonest lemmas first, plus the words a written course's themes name. Each lemma keeps its first five sentences, then up to 24, with one or two for each form it lacks.
@@ -66,4 +65,4 @@ In Settings → Learning, press the bin next to an added language. Its words, se
 - `src/server/active-language.ts`: which language the running profile is.
 - `src/server/language-add.ts`: the background task.
 - `app/api/languages/route.ts`: the catalog and the start.
-- `components/add-language-dialog.tsx`, `components/task-notice.tsx`, `components/activity-dock.tsx`: the dialog, the ready card, the Background row.
+- `components/add-language-dialog.tsx`, `components/task-notice.tsx`, `components/app/background-section.tsx`: the dialog, the ready card, the row in the sidebar.

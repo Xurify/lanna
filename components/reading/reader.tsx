@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircleIcon, SparklesIcon } from "lucide-react";
+import { LoaderCircleIcon, PenLineIcon } from "lucide-react";
 import { EmptyState } from "@/components/quiet/empty-state";
 import { cn } from "@/lib/utils";
 import { useActiveTime } from "@/components/use-active-time";
@@ -18,7 +18,7 @@ import {
 import { genreInfo, gradeAnswers, readXp, type ReadingState, type StoryRecord, type WritingProgress } from "@/src/core";
 import { keepSession } from "@/components/session-save";
 import { useSessionSave } from "@/components/use-session-save";
-import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
+import { useServerRefresh } from "@/components/server-events";
 import { type Outcome, COLUMN, Frame, TopBar } from "./reader-shared";
 import { Text } from "./reader-text";
 import { End, nextPartStoryId } from "./reader-end";
@@ -127,11 +127,9 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 	}, [load]);
 
 	const firstPartsBeingWritten = stage === "shelf" && (state?.sources ?? []).some((source) => source.preparing);
-	useServerPushSync("reading-changed", () => void load(), {
-		active: firstPartsBeingWritten,
-		debounceMs: 250,
-		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
-		resyncWhenIdle: stage === "shelf",
+	useServerRefresh("reading-changed", () => void load(), {
+		working: firstPartsBeingWritten,
+		alwaysOnReconnect: stage === "shelf",
 	});
 
 	const open = (id: string) => {
@@ -493,12 +491,7 @@ function Writing({ initial, ownText }: { initial: WritingProgress | null; ownTex
 		return () => controllerRef.current?.abort();
 	}, [tick]);
 
-	useServerPushSync("reading-changed", () => void tick(), {
-		active: true,
-		debounceMs: 150,
-		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
-		resyncWhenIdle: true,
-	});
+	useServerRefresh("reading-changed", () => void tick(), { working: true });
 	const mine = !ownText || !!progress?.title;
 	const heading =
 		progress?.title && ownText
@@ -513,7 +506,7 @@ function Writing({ initial, ownText }: { initial: WritingProgress | null; ownTex
 				<div className={cn(COLUMN, lines.length === 0 && "m-auto max-w-md text-center")} data-testid="read-writing">
 					<div className={cn("flex items-center gap-4", lines.length === 0 && "flex-col")}>
 						<div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-teal-wash text-teal-2">
-							<SparklesIcon className="size-7 lanna-flicker" />
+							<PenLineIcon className="size-7 lanna-flicker" />
 						</div>
 						<div>
 							<h1 className="font-ui text-2xl font-[600] text-foreground">{heading}</h1>

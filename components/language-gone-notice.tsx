@@ -31,7 +31,7 @@ export function LanguageGoneNotice() {
 			className="fixed inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-50 mx-auto w-[min(24rem,calc(100vw-2rem))] rounded-lg bg-card px-4 py-3 shadow-raise-hi"
 		>
 			<p className="text-xs font-medium text-muted-foreground">Language removed</p>
-			<p className="mt-0.5 text-sm text-card-foreground">
+			<p className="mt-0.5 text-sm text-foreground">
 				This page&apos;s language was removed from your list, so it can&apos;t save anything.
 			</p>
 			<div className="mt-3 flex">

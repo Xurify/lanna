@@ -24,7 +24,8 @@
  * so every row should show "page".
  */
 
-import { BROWSER_ARGS, findBrowser, loadPuppeteer, sleep, startServer, table } from "./perf-harness.mjs";
+import puppeteer from "puppeteer-core";
+import { BROWSER_ARGS, findBrowser, sleep, startServer, table } from "./perf-harness.mjs";
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -110,7 +111,6 @@ async function press(page, base, from, door) {
 }
 
 async function main() {
-	const puppeteer = loadPuppeteer();
 	const srv = await startServer({ heavy: false, dev: DEV });
 	console.log(
 		`CPU x${CPU}; ${DEV ? "next dev" : "production build"} on ${srv.base}, scratch data ${srv.dir}; the pointer rests ${REST_MS} ms on a row, the button is down ${PRESS_MS} ms`,

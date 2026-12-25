@@ -88,7 +88,7 @@ export function MilestoneForm({
 						setHasTarget((value) => !value);
 						setError(null);
 					}}
-					className="q-btn sec min-h-11 self-start"
+					className="q-btn sec self-start"
 					data-testid="milestone-target-toggle"
 				>
 					{hasTarget ? "Remove target date" : "Add a target date (optional)"}
@@ -124,7 +124,7 @@ export function MilestoneForm({
 				<button
 					type="submit"
 					disabled={!modelReady || adding || text.trim().length < 3 || (hasTarget && !date)}
-					className="q-btn primary min-h-11 w-full !pl-3 !pr-4 sm:w-auto sm:self-start"
+					className="q-btn primary w-full sm:w-auto sm:self-start"
 					data-testid="milestone-submit"
 				>
 					<PlusIcon className="q-ico" />

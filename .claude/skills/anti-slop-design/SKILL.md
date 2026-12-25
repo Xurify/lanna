@@ -34,15 +34,15 @@ Use it twice: once **before** you write markup (pick from the "Do instead" colum
 
 - **One bold choice per screen, and only one.** In Lanna that is usually the teal main button. Everything around it stays quiet.
 - **A decision you can name beats a default you cannot.** If you cannot say why a color, font, radius or shadow is there, take it out or replace it with a token.
-- **Write the decision down.** A new visual rule that every later screen must follow goes into `CLAUDE.md` in the same PR, so the next agent does not fall back to defaults.
+- **Write the decision down.** A new visual rule that every later screen must follow goes into `docs/agents/interface.md` in the same PR, so the next agent does not fall back to defaults.
 
 ## Checks to run on your diff
 
-For form dialogs use `formDialogBackdrop`, `formDialogPanel`, `FormDialogHeader`, `formDialogBody` and `FormDialogFooter` from `components/ui/form-dialog.tsx`. Pass feedback through the footer's `status` prop so it never pushes Save onto a line of its own. Put the primary action last. Keep segmented labels on one line at the narrowest width. Put explanations below the control. A field that accepts a URL or an article starts small and grows with the text. Give persistent players their own space outside the page scroll area. Follow the gutters and target sizes in `CLAUDE.md`.
+For a dialog use `Modal`, or `FormDialog` when it has fields (`components/ui/`). Pass feedback through its `status` prop so it never pushes Save onto a line of its own. Put the primary action last. Keep segmented labels on one line at the narrowest width. Put explanations below the control. A field that accepts a URL or an article starts small and grows with the text. Give persistent players their own space outside the page scroll area. Follow the gutters and target sizes in `docs/agents/interface.md`.
 
 Run `scripts/verify-ui.mjs` with `--check-layout --check-icons` on the open dialog at 320, 390 and 1280 px. Check long labels, pending actions, errors and a full list. For a stateful walk, run the exported `measurePageLayout` in the page after each change. Scroll to the last item and confirm the player leaves it usable.
 
-Deterministic checks, no screenshot judging. Each hit is a question, not an automatic failure; some old upstream files (chat UI, settings) still match, so judge only the lines you added.
+Deterministic checks, no screenshot judging. Each hit is a question, not an automatic failure.
 
 ```bash
 git diff main --unified=0 -- app components src | grep -nE '^\+.*(bg-gradient|linear-gradient|radial-gradient)'

@@ -1,92 +1,73 @@
-// Regenerate the platform icon set from the flat design source
-// (build/icon-flat.svg — rounded squircle with baked transparency, owner
-// ruling 2026-10-13).
-//
-//   build/icon.ico  — Windows (.ico with 16/24/32/48/64/128/256 PNG entries)
-//   build/icon.png  — Linux (512×512; AppImage/deb/desktop entry)
-//   build/icon.icns — mac fallback for pre-Tahoe (16→1024 @1x/@2x entries)
-//
-// macOS 26+ does NOT use the icns: build/icon.icon (the Icon Composer
-// document) is the layered Liquid Glass source, compiled by actool at
-// package time into Assets.car. actool's own fallback icns caps at 256px,
-// so scripts/after-pack.cjs swaps in this full-res build/icon.icns for
-// older systems. Generating it here (rather than hand-packing via
-// iconutil on a mac) keeps the whole set in step with one source.
-//
-// Renders each size DIRECTLY from the SVG (resvg) — sharper squircle
-// edges than downsampling a raster. Committed outputs; rerun only when
-// the design changes: `node scripts/make-icons.mjs`.
-import { Resvg } from "@resvg/resvg-js";
-import { readFileSync, writeFileSync } from "node:fs";
+// Draws every platform's app icon from build/icon-flat.svg. Run it after changing the design; the results
+// are committed. macOS 26 draws its own from build/icon.icon, and icon.icns is what older macOS shows.
+
+import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { Resvg } from "@resvg/resvg-js";
 
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const svg = readFileSync(path.join(root, "build", "icon-flat.svg"), "utf8");
+const BUILD = path.join(import.meta.dirname, "..", "build");
+const design = fs.readFileSync(path.join(BUILD, "icon-flat.svg"), "utf8");
 
-const render = (size) => new Resvg(svg, { fitTo: { mode: "width", value: size } }).render(size, size).asPng();
-
-// ---- build/icon.ico: ICONDIR + PNG entries ------------------------------
-const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256];
-const pngs = ICO_SIZES.map(render);
-// Header (6) + one 16-byte directory entry per image, then the PNGs.
-const header = Buffer.alloc(6 + ICO_SIZES.length * 16);
-header.writeUInt16LE(0, 0); // reserved
-header.writeUInt16LE(1, 2); // type: icon
-header.writeUInt16LE(ICO_SIZES.length, 4);
-let offset = header.length;
-ICO_SIZES.forEach((size, i) => {
-	const e = 6 + i * 16;
-	header.writeUInt8(size === 256 ? 0 : size, e); // 0 encodes 256
-	header.writeUInt8(size === 256 ? 0 : size, e + 1);
-	header.writeUInt8(0, e + 2); // colors
-	header.writeUInt8(0, e + 3); // reserved
-	header.writeUInt16LE(1, e + 4); // planes
-	header.writeUInt16LE(32, e + 6); // bpp
-	header.writeUInt32LE(pngs[i].length, e + 8);
-	header.writeUInt32LE(offset, e + 12);
-	offset += pngs[i].length;
-});
-const ico = Buffer.concat([header, ...pngs]);
-writeFileSync(path.join(root, "build", "icon.ico"), ico);
-console.log(`build/icon.ico  ${ICO_SIZES.join("/")} — ${(ico.length / 1024).toFixed(1)} KB`);
-
-// ---- build/icon.png: the Linux icon -------------------------------------
-const png512 = render(512);
-writeFileSync(path.join(root, "build", "icon.png"), png512);
-console.log(`build/icon.png  512×512 — ${(png512.length / 1024).toFixed(1)} KB`);
-
-// ---- build/icon.icns: the mac pre-Tahoe fallback -------------------------
-// ICNS is a flat container: 'icns' + total byte length, then an entry per
-// image ('icp4' 16 … 'ic10' 1024; 'ic11'–'ic14' are the @2x pixel sizes).
-const ICNS_ENTRIES = [
-	["icp4", 16],
-	["icp5", 32],
-	["icp6", 64],
-	["ic07", 128],
-	["ic08", 256],
-	["ic09", 512],
-	["ic10", 1024],
-	["ic11", 32],
-	["ic12", 64],
-	["ic13", 256],
-	["ic14", 512],
-];
-const icnsPngs = new Map();
-for (const [, size] of ICNS_ENTRIES) if (!icnsPngs.has(size)) icnsPngs.set(size, render(size));
-const icnsParts = [];
-for (const [type, size] of ICNS_ENTRIES) {
-	const png = icnsPngs.get(size);
-	const entry = Buffer.alloc(8 + png.length);
-	entry.write(type, 0, 4, "ascii");
-	entry.writeUInt32BE(8 + png.length, 4);
-	png.copy(entry, 8);
-	icnsParts.push(entry);
+function drawn(pixels) {
+	return new Resvg(design, { fitTo: { mode: "width", value: pixels } }).render().asPng();
 }
-const icnsBody = Buffer.concat(icnsParts);
-const icns = Buffer.alloc(8 + icnsBody.length);
-icns.write("icns", 0, 4, "ascii");
-icns.writeUInt32BE(icns.length, 4);
-icnsBody.copy(icns, 8);
-writeFileSync(path.join(root, "build", "icon.icns"), icns);
-console.log(`build/icon.icns ${ICNS_ENTRIES.length} entries — ${(icns.length / 1024).toFixed(1)} KB`);
+
+function fields(length, ...writes) {
+	const bytes = Buffer.alloc(length);
+	for (const [method, value, at] of writes) bytes[method](value, at);
+	return bytes;
+}
+
+// https://learn.microsoft.com/en-us/previous-versions/ms997538(v=msdn.10): a 6-byte header, 16 bytes about
+// each image, then the images. A size of 256 is written as 0.
+function windowsIcon(sizes) {
+	const images = sizes.map(drawn);
+	let position = 6 + 16 * sizes.length;
+	const directory = images.map((image, index) => {
+		const size = sizes[index] % 256;
+		const entry = fields(
+			16,
+			["writeUInt8", size, 0],
+			["writeUInt8", size, 1],
+			["writeUInt16LE", 1, 4],
+			["writeUInt16LE", 32, 6],
+			["writeUInt32LE", image.length, 8],
+			["writeUInt32LE", position, 12],
+		);
+		position += image.length;
+		return entry;
+	});
+	const header = fields(6, ["writeUInt16LE", 1, 2], ["writeUInt16LE", sizes.length, 4]);
+	return Buffer.concat([header, ...directory, ...images]);
+}
+
+// https://en.wikipedia.org/wiki/Apple_Icon_Image_format: blocks of a four-letter name, a length that counts
+// the 8 bytes of name and length, and the content. ic11 to ic14 are the double-density sizes.
+function appleIcon(sizeByName) {
+	const block = (name, content) =>
+		Buffer.concat([Buffer.from(name, "ascii"), fields(4, ["writeUInt32BE", content.length + 8, 0]), content]);
+	return block("icns", Buffer.concat(Object.entries(sizeByName).map(([name, size]) => block(name, drawn(size)))));
+}
+
+const icons = {
+	"icon.png": drawn(512),
+	"icon.ico": windowsIcon([16, 24, 32, 48, 64, 128, 256]),
+	"icon.icns": appleIcon({
+		icp4: 16,
+		icp5: 32,
+		icp6: 64,
+		ic07: 128,
+		ic08: 256,
+		ic09: 512,
+		ic10: 1024,
+		ic11: 32,
+		ic12: 64,
+		ic13: 256,
+		ic14: 512,
+	}),
+};
+
+for (const [name, bytes] of Object.entries(icons)) {
+	fs.writeFileSync(path.join(BUILD, name), bytes);
+	console.log(`build/${name}  ${Math.round(bytes.length / 1024)} KB`);
+}

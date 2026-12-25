@@ -1,7 +1,3 @@
-/**
- * Images the learner adds from the chat composer: kept under the profile's
- * data/sources/ with a safe file name, refused when they are not valid images.
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";

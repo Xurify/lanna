@@ -257,22 +257,6 @@ export function heatStrip(lines: readonly FragmentLine[], totalSec: number, buck
 	return words.map((w, i) => (w < 3 ? null : (w - fresh[i]!) / w));
 }
 
-export function linesIn(
-	lines: readonly FragmentLine[],
-	startSec: number,
-	endSec: number,
-): { from: number; to: number } | null {
-	let from = -1;
-	let to = -1;
-	lines.forEach((l, i) => {
-		if (l.start >= startSec - 0.25 && l.end <= endSec + 0.25) {
-			if (from < 0) from = i;
-			to = i;
-		}
-	});
-	return from < 0 ? null : { from, to };
-}
-
 export function linesTouching(
 	lines: readonly FragmentLine[],
 	startSec: number,

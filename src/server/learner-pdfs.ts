@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { PATHS } from "../../config.ts";
-import { pdfInfo, pdfProbe } from "../agent/subagents/pdf-ops.ts";
+import { withPdf } from "../agent/pdf/document.ts";
 
 // Next.js buffers a proxied request body only up to its proxyClientMaxBodySize limit.
 export const LEARNER_PDF_MAX_BYTES = 10 * 1024 * 1024;
@@ -41,9 +41,8 @@ export async function saveLearnerPdf(bytes: Uint8Array, originalName: string): P
 	const file = path.join(dir, learnerPdfFileName(originalName));
 	await fs.writeFile(file, bytes);
 	try {
-		await pdfProbe(file);
-		const info = await pdfInfo(file);
-		return { path: file, name: path.basename(originalName) || "document.pdf", pages: info.page_count };
+		const pages = await withPdf(file, async (pdf) => pdf.pageCount);
+		return { path: file, name: path.basename(originalName) || "document.pdf", pages };
 	} catch {
 		await fs.rm(file, { force: true });
 		throw new LearnerPdfError("The PDF could not be opened.");

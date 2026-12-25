@@ -1,8 +1,3 @@
-/**
- * curriculumUnits() PINS (r5): the map's shape, its locks, the Continue
- * choice, the hours projection and the daily plan are all pure, so the
- * tests pin them from hand-made ledgers.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

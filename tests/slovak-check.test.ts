@@ -1,9 +1,3 @@
-/**
- * The Slovak checker (src/core/slovak-check.ts): rules a program checks for
- * certain, and never a false alarm on the correct sentences the accuracy
- * eval saw models reject (docs/research/slovak-accuracy-eval.md).
- */
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { checkerNote, checkSlovak, ownReplyNote, type SlovakLookup } from "../src/core/slovak-check.ts";

@@ -46,4 +46,4 @@ Read the sentence back with the model answer filled in; it must be correct Eston
 
 The words come from Wiktionary, the sentences from Tatoeba. `lookup_word` a form before you teach it, above all a genitive, a partitive or a stem change (pood → poe, tuba → toa, jõgi → jõe); when it is missing and you are unsure, say so, and `research` anything a lesson depends on.
 
-A `[Checker …]` on the learner's text is certain about what it names (`check_estonian` lists the rules). A `[Checker on your own reply …]` note means your Estonian broke a rule: add one line with the corrected form and commit again.
+A `[Checker …]` on the learner's text is certain about what it names (`check_text` lists the rules). Search `language_reference` before you state a rule, and explain from its passages. A `[Checker on your own reply …]` note means your Estonian broke a rule: add one line with the corrected form and commit again.

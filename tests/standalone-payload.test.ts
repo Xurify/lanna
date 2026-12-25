@@ -62,7 +62,6 @@ describe("the standalone server payload", () => {
 			".next/server/app/api/review/build-manifest.json",
 			".next/server/app/api/review/app-paths-manifest.json",
 			".next/server/app-paths-manifest.json",
-			"node_modules/@shikijs/langs/dist/cpp.mjs",
 			"node_modules/sharp/dist/output.cjs",
 			"node_modules/next/dist/server/capsize-font-metrics.json",
 			"node_modules/next/dist/server/next-server.js",
@@ -105,7 +104,6 @@ describe("the standalone server payload", () => {
 			assert.equal(fs.existsSync(path.join(dir, ".next/server/app/api/review/build-manifest.json")), false);
 			assert.equal(fs.existsSync(path.join(dir, ".next/server/app/api/review/app-paths-manifest.json")), false);
 			assert.equal(fs.existsSync(path.join(dir, ".next/server/app-paths-manifest.json")), true);
-			assert.equal(fs.existsSync(path.join(dir, "node_modules/@shikijs")), false);
 			assert.equal(fs.existsSync(path.join(dir, "node_modules/sharp")), false);
 			assert.equal(fs.existsSync(path.join(dir, "node_modules/next/dist/server/capsize-font-metrics.json")), false);
 			assert.equal(fs.existsSync(path.join(dir, "node_modules/next/dist/server/next-server.js")), true);
@@ -147,17 +145,17 @@ describe("the standalone server payload", () => {
 		const dir = payload(["node_modules/pdfjs-dist/package.json", ".next/server/app/page.js"]);
 		const links = path.join(dir, ".next", "node_modules");
 		fs.mkdirSync(links, { recursive: true });
-		fs.mkdirSync(path.join(dir, "node_modules", "shiki"));
+		fs.mkdirSync(path.join(dir, "node_modules", "sharp"));
 		fs.symlinkSync(
 			path.join("..", "..", "node_modules", "pdfjs-dist"),
 			path.join(links, "pdfjs-dist-29912611"),
 			"junction",
 		);
-		fs.symlinkSync(path.join("..", "..", "node_modules", "shiki"), path.join(links, "shiki-43d062b6"), "junction");
+		fs.symlinkSync(path.join("..", "..", "node_modules", "sharp"), path.join(links, "sharp-43d062b6"), "junction");
 
 		try {
 			const stats = pruneStandalonePayload(dir);
-			assert.deepEqual(stats.danglingLinks, [path.join(links, "shiki-43d062b6")]);
+			assert.deepEqual(stats.danglingLinks, [path.join(links, "sharp-43d062b6")]);
 			assert.deepEqual(fs.readdirSync(links), ["pdfjs-dist-29912611"]);
 			assert.equal(fs.existsSync(path.join(links, "pdfjs-dist-29912611", "package.json")), true);
 		} finally {

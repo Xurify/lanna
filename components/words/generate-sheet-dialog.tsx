@@ -1,14 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-	FormDialogHeader,
-	FormDialogFooter,
-	formDialogBackdrop,
-	formDialogBody,
-	formDialogPanel,
-} from "@/components/ui/form-dialog";
-import { RefreshCwIcon, SparklesIcon } from "lucide-react";
+import { FormDialog } from "@/components/ui/form-dialog";
+import { RefreshCwIcon, PenLineIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveLanguage } from "@/components/speech";
@@ -44,14 +38,6 @@ export function GenerateSheetDialog({
 		promptRef.current?.focus();
 		return () => request.current?.abort();
 	}, []);
-
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") onClose();
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [onClose]);
 
 	const generate = async (again: boolean) => {
 		if (!prompt.trim() || busy) return;
@@ -105,114 +91,24 @@ export function GenerateSheetDialog({
 	const phrases = draft ? cheatsheetRowCount(draft) : 0;
 
 	return (
-		<div className={formDialogBackdrop} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-			<div
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="generate-sheet-title"
-				className={formDialogPanel + " max-w-3xl"}
-				data-testid="generate-sheet-dialog"
-			>
-				<FormDialogHeader id="generate-sheet-title" onClose={onClose}>
-					{draft ? "Keep this cheatsheet?" : "Generate a cheatsheet"}
-				</FormDialogHeader>
-				<div className={formDialogBody + " space-y-4"}>
-					{!draft ? (
-						<label className="block">
-							<span className="font-ui text-xs font-semibold text-muted-foreground">
-								What should the {lang?.english ?? ""} phrases cover?
-							</span>
-							<Textarea
-								ref={promptRef}
-								value={prompt}
-								onChange={(event) => setPrompt(event.target.value)}
-								onKeyDown={(event) => submitOnEnter(event, () => void generate(false))}
-								maxLength={DRAFT_PROMPT_MAX}
-								placeholder="100 everyday phrases for a beginner, ordering at a café, talking to a doctor…"
-								disabled={busy !== null}
-								className="mt-1 min-h-32 text-base"
-								data-testid="generate-sheet-prompt"
-							/>
-						</label>
-					) : (
-						<>
-							<label className="block">
-								<span className="font-ui text-xs font-semibold text-muted-foreground">Title</span>
-								<Input
-									value={title}
-									onChange={(event) => setTitle(event.target.value)}
-									maxLength={CHEATSHEET_TITLE_MAX}
-									className="mt-1 h-10"
-									data-testid="generate-sheet-title"
-								/>
-							</label>
-							<p className="font-ui text-[13px] text-ink-3">
-								{plural(phrases, "phrase")} in {plural(draft.sections.length, "section")}. Written by your Cheap model
-								from “{prompt.trim()}” and not checked against the dictionary, so read it before you learn it.
-							</p>
-							<div className="space-y-5" data-testid="generate-sheet-preview" aria-busy={busy === "writing"}>
-								{draft.sections.map((section) => (
-									<section key={section.id}>
-										<h3 className="q-sh !mb-2">{section.title}</h3>
-										<ul className="divide-y divide-border/70 rounded-lg border border-border/70">
-											{section.rows.map((row, index) => (
-												<li
-													key={index}
-													className="grid gap-x-4 gap-y-0.5 px-3.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-												>
-													<span className="min-w-0">
-														<span
-															lang={lang?.tag}
-															className="block font-prose text-[16px] font-semibold text-foreground"
-														>
-															{row.text}
-														</span>
-														{row.pron && <span className="block font-ui text-[12.5px] text-ink-3">{row.pron}</span>}
-													</span>
-													<span className="min-w-0">
-														{row.meaning && (
-															<span lang="en" className="block font-prose text-[15px] text-ink-2">
-																{row.meaning}
-															</span>
-														)}
-														{row.note && <span className="block font-ui text-xs text-ink-3">{row.note}</span>}
-													</span>
-												</li>
-											))}
-										</ul>
-									</section>
-								))}
-							</div>
-							<label className="block">
-								<span className="font-ui text-xs font-semibold text-muted-foreground">
-									Anything to change? (optional, used by Try again)
-								</span>
-								<Input
-									value={change}
-									onChange={(event) => setChange(event.target.value)}
-									onKeyDown={(event) => submitOnEnter(event, () => void generate(true))}
-									maxLength={DRAFT_PROMPT_MAX}
-									placeholder="Fewer sections, more questions, more polite forms…"
-									disabled={busy !== null}
-									className="mt-1 h-10"
-									data-testid="generate-sheet-change"
-								/>
-							</label>
-						</>
-					)}
-				</div>
-
-				<FormDialogFooter
-					status={
-						<p aria-live="polite" data-testid="generate-sheet-status">
-							{error ? (
-								<span className="text-miss">{error}</span>
-							) : busy === "writing" ? (
-								<span className="text-ink-2">Writing the phrases… this takes up to a minute.</span>
-							) : null}
-						</p>
-					}
-				>
+		<FormDialog
+			title={draft ? "Keep this cheatsheet?" : "Generate a cheatsheet"}
+			onClose={onClose}
+			testid="generate-sheet-dialog"
+			className="max-w-3xl"
+			bodyClass="space-y-4"
+			status={
+				<p className="text-pretty" aria-live="polite" data-testid="generate-sheet-status">
+					{error ? (
+						<span className="text-miss">{error}</span>
+					) : busy === "writing" ? (
+						<span className="text-ink-2">Writing the phrases… this takes up to a minute.</span>
+					) : null}
+				</p>
+			}
+			actions={
+				<>
+					{" "}
 					{draft ? (
 						<>
 							<button
@@ -262,13 +158,94 @@ export function GenerateSheetDialog({
 								disabled={!prompt.trim() || busy !== null}
 								data-testid="generate-sheet-go"
 							>
-								<SparklesIcon className="size-4" />
+								<PenLineIcon className="size-4" />
 								{busy === "writing" ? "Writing…" : "Generate"}
 							</button>
 						</>
 					)}
-				</FormDialogFooter>
-			</div>
-		</div>
+				</>
+			}
+		>
+			{!draft ? (
+				<label className="block">
+					<span className="font-ui text-xs font-semibold text-muted-foreground">
+						What should the {lang?.english ?? ""} phrases cover?
+					</span>
+					<Textarea
+						ref={promptRef}
+						value={prompt}
+						onChange={(event) => setPrompt(event.target.value)}
+						onKeyDown={(event) => submitOnEnter(event, () => void generate(false))}
+						maxLength={DRAFT_PROMPT_MAX}
+						placeholder="100 everyday phrases for a beginner, ordering at a café, talking to a doctor…"
+						disabled={busy !== null}
+						className="mt-1 min-h-32 text-base"
+						data-testid="generate-sheet-prompt"
+					/>
+				</label>
+			) : (
+				<>
+					<label className="block">
+						<span className="font-ui text-xs font-semibold text-muted-foreground">Title</span>
+						<Input
+							value={title}
+							onChange={(event) => setTitle(event.target.value)}
+							maxLength={CHEATSHEET_TITLE_MAX}
+							className="mt-1 h-10"
+							data-testid="generate-sheet-title"
+						/>
+					</label>
+					<p className="text-pretty font-ui text-[13px] text-ink-3">
+						{plural(phrases, "phrase")} in {plural(draft.sections.length, "section")}. Written by your Cheap model from
+						“{prompt.trim()}” and not checked against the dictionary, so read it before you learn it.
+					</p>
+					<div className="space-y-5" data-testid="generate-sheet-preview" aria-busy={busy === "writing"}>
+						{draft.sections.map((section) => (
+							<section key={section.id}>
+								<h3 className="q-sh !mb-2">{section.title}</h3>
+								<ul className="divide-y divide-border/70 rounded-lg border border-border/70">
+									{section.rows.map((row, index) => (
+										<li
+											key={index}
+											className="grid gap-x-4 gap-y-0.5 px-3.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+										>
+											<span className="min-w-0">
+												<span lang={lang?.tag} className="block font-prose text-[16px] font-semibold text-foreground">
+													{row.text}
+												</span>
+												{row.pron && <span className="block font-ui text-[12.5px] text-ink-3">{row.pron}</span>}
+											</span>
+											<span className="min-w-0">
+												{row.meaning && (
+													<span lang="en" className="block font-prose text-[15px] text-ink-2">
+														{row.meaning}
+													</span>
+												)}
+												{row.note && <span className="block font-ui text-xs text-ink-3">{row.note}</span>}
+											</span>
+										</li>
+									))}
+								</ul>
+							</section>
+						))}
+					</div>
+					<label className="block">
+						<span className="font-ui text-xs font-semibold text-muted-foreground">
+							Anything to change? (optional, used by Try again)
+						</span>
+						<Input
+							value={change}
+							onChange={(event) => setChange(event.target.value)}
+							onKeyDown={(event) => submitOnEnter(event, () => void generate(true))}
+							maxLength={DRAFT_PROMPT_MAX}
+							placeholder="Fewer sections, more questions, more polite forms…"
+							disabled={busy !== null}
+							className="mt-1 h-10"
+							data-testid="generate-sheet-change"
+						/>
+					</label>
+				</>
+			)}
+		</FormDialog>
 	);
 }

@@ -1,190 +1,100 @@
-import type { SearchEngineId, SearchHit, SearchProvider, SearchStatus } from "../core/search.ts";
+import type { WebSearch } from "../agent/web/tools.ts";
+import type { SearchEngineId } from "../core/settings.ts";
+import { readSettings } from "../store/settings.ts";
 import { keyValue } from "./keys.ts";
-import { effectiveSettings } from "./stores.ts";
 
-type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
-
-// Tavily search: POST https://api.tavily.com/search with Bearer auth in the Authorization header.
-// Tavily errors come as {detail: {error}}; the api_key-in-body form is retired.
-export function tavilyProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
-	return {
-		id: "tavily",
-		async search(query: string, count: number): Promise<SearchHit[]> {
-			const resp = await fetchFn("https://api.tavily.com/search", {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${apiKey}`,
-				},
-				body: JSON.stringify({ query, max_results: Math.min(count, 20) }),
-				signal: AbortSignal.timeout(30_000),
-			});
-			if (!resp.ok) {
-				const body = await resp.text();
-				// The search API error body is {detail: {error: "..."}}.
-				let detail = body.slice(0, 200);
-				try {
-					const parsed = JSON.parse(body) as { detail?: { error?: string } };
-					if (parsed.detail?.error) detail = parsed.detail.error.slice(0, 200);
-				} catch {}
-				throw new Error(`Tavily search API ${resp.status}: ${detail}`);
-			}
-			const data = (await resp.json()) as {
-				results?: Array<{ title?: string; url?: string; content?: string }>;
-			};
-			return (data.results ?? [])
-				.filter((r) => typeof r.url === "string" && r.url)
-				.map((r) => ({
-					title: r.title ?? r.url ?? "",
-					url: r.url ?? "",
-					snippet: (r.content ?? "").replace(/\n/g, " ").slice(0, 500),
-				}));
-		},
-	};
+interface SearchService {
+	id: SearchEngineId;
+	name: string;
+	keyId: string;
+	request(key: string, query: string, count: number): Request;
+	hits(reply: any): Array<{ title?: string; url?: string; text?: string }> | undefined;
 }
 
-// Brave search: GET https://api.search.brave.com/res/v1/web/search with the key in the X-Subscription-Token header.
-// Brave caps count at 20.
-export function braveProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
-	return {
-		id: "brave",
-		async search(query: string, count: number): Promise<SearchHit[]> {
-			const url = new URL("https://api.search.brave.com/res/v1/web/search");
-			url.searchParams.set("q", query);
-			url.searchParams.set("count", String(Math.min(count, 20)));
-			const resp = await fetchFn(url.toString(), {
-				headers: {
-					accept: "application/json",
-					"x-subscription-token": apiKey,
-				},
-				signal: AbortSignal.timeout(30_000),
-			});
-			if (!resp.ok) {
-				const body = await resp.text();
-				throw new Error(`Brave search API ${resp.status}: ${body.slice(0, 200)}`);
-			}
-			const data = (await resp.json()) as {
-				web?: { results?: Array<{ title?: string; url?: string; description?: string }> };
-			};
-			return (data.web?.results ?? [])
-				.filter((r) => typeof r.url === "string" && r.url)
-				.map((r) => ({
-					title: r.title ?? r.url ?? "",
-					url: r.url ?? "",
-					snippet: (r.description ?? "").replace(/\n/g, " ").slice(0, 500),
-				}));
-		},
-	};
+const ANSWER_LIMIT_MS = 30_000;
+const LONGEST_SNIPPET = 500;
+const LONGEST_ERROR = 200;
+// Brave refuses more than 20 results; the others allow at least that many.
+const MOST_RESULTS = 20;
+
+function post(url: string, key: string, body: object): Request {
+	return new Request(url, {
+		method: "POST",
+		headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+		body: JSON.stringify(body),
+	});
 }
 
-// Context search: POST https://api.context.dev/v1/web/search with Bearer auth and numResults in the JSON body.
-export function contextProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
-	return {
+// docs.context.dev, docs.tavily.com and api-dashboard.search.brave.com describe these requests and replies.
+const SERVICES: readonly SearchService[] = [
+	{
 		id: "context",
-		async search(query: string, count: number): Promise<SearchHit[]> {
-			const resp = await fetchFn("https://api.context.dev/v1/web/search", {
-				method: "POST",
-				headers: {
-					"content-type": "application/json",
-					authorization: `Bearer ${apiKey}`,
-				},
-				body: JSON.stringify({ query, numResults: Math.max(1, Math.min(count, 20)) }),
-				signal: AbortSignal.timeout(30_000),
-			});
-			if (!resp.ok) {
-				const body = await resp.text();
-				let detail = body.slice(0, 200);
-				try {
-					const parsed = JSON.parse(body) as { message?: string; error?: string; error_code?: string };
-					if (parsed.message) detail = parsed.message.slice(0, 200);
-					else if (parsed.error) detail = parsed.error.slice(0, 200);
-				} catch {}
-				throw new Error(`Context search API ${resp.status}: ${detail}`);
-			}
-			const data = (await resp.json()) as {
-				results?: Array<{
-					title?: string;
-					url?: string;
-					description?: string;
-					highlights?: string[] | { highlights?: string[] };
-				}>;
-			};
-			return (data.results ?? [])
-				.filter((r) => typeof r.url === "string" && r.url)
-				.map((r) => {
-					const highlightText = Array.isArray(r.highlights)
-						? r.highlights.join(" ")
-						: Array.isArray(r.highlights?.highlights)
-							? r.highlights.highlights.join(" ")
-							: "";
-					return {
-						title: r.title ?? r.url ?? "",
-						url: r.url ?? "",
-						snippet: (r.description?.trim() || highlightText || "").replace(/\s+/g, " ").slice(0, 500),
-					};
-				});
-		},
-	};
-}
-
-const ENGINE_ORDER: ReadonlyArray<{ id: SearchEngineId; label: string; envVar: string }> = [
-	{ id: "context", label: "Context", envVar: "CONTEXT_API_KEY" },
-	{ id: "tavily", label: "Tavily", envVar: "TAVILY_API_KEY" },
-	{ id: "brave", label: "Brave", envVar: "BRAVE_API_KEY" },
+		name: "Context",
+		keyId: "CONTEXT_API_KEY",
+		request: (key, query, numResults) =>
+			post("https://api.context.dev/v1/web/search", key, { query, numResults: Math.max(1, numResults) }),
+		hits: (reply) =>
+			reply.results?.map((hit: any) => ({
+				...hit,
+				text: hit.description?.trim() || [hit.highlights?.highlights ?? hit.highlights ?? []].flat().join(" "),
+			})),
+	},
+	{
+		id: "tavily",
+		name: "Tavily",
+		keyId: "TAVILY_API_KEY",
+		request: (key, query, max_results) => post("https://api.tavily.com/search", key, { query, max_results }),
+		hits: (reply) => reply.results?.map((hit: any) => ({ ...hit, text: hit.content })),
+	},
+	{
+		id: "brave",
+		name: "Brave",
+		keyId: "BRAVE_API_KEY",
+		request: (key, query, count) =>
+			new Request(
+				`https://api.search.brave.com/res/v1/web/search?${new URLSearchParams({ q: query, count: String(count) })}`,
+				{ headers: { accept: "application/json", "x-subscription-token": key } },
+			),
+		hits: (reply) => reply.web?.results?.map((hit: any) => ({ ...hit, text: hit.description })),
+	},
 ];
 
-function engineKey(id: SearchEngineId): string | null {
-	const envVar = ENGINE_ORDER.find((e) => e.id === id)?.envVar;
-	const value = envVar ? keyValue(envVar) : undefined;
-	return value ? value : null;
+function problemIn(body: string): string {
+	try {
+		const { detail, message, error } = JSON.parse(body);
+		return String(detail?.error ?? message ?? error ?? body).slice(0, LONGEST_ERROR);
+	} catch {
+		return body.slice(0, LONGEST_ERROR);
+	}
 }
 
-export function resolveSearchEngineFor(
-	pinned: SearchEngineId | undefined,
-	keys: Partial<Record<SearchEngineId, string | undefined>>,
-): SearchStatus & { key: string | null } {
-	const pinnedKey = pinned ? (keys[pinned] ?? null) : null;
-	if (pinned) {
-		const entry = ENGINE_ORDER.find((e) => e.id === pinned);
-		if (!pinnedKey) {
-			return {
-				available: false,
-				engine: null,
-				reason: `${entry?.label ?? pinned} is chosen, but its API key is missing. Add ${entry ? `a ${entry.label} key` : "its key"} in API keys.`,
-				key: null,
-			};
-		}
-		return { available: true, engine: pinned, reason: `${entry?.label ?? pinned}, chosen by you.`, key: pinnedKey };
-	}
-	for (const { id, label } of ENGINE_ORDER) {
-		const key = keys[id] ?? null;
-		if (key) return { available: true, engine: id, reason: `${label}, picked automatically.`, key };
-	}
-	return {
-		available: false,
-		engine: null,
-		reason: "No search engine yet. Add a Context, Tavily or Brave key in API keys.",
-		key: null,
+function searchWith(service: SearchService, key: string): WebSearch {
+	return async (query, count) => {
+		const response = await fetch(service.request(key, query, Math.min(count, MOST_RESULTS)), {
+			signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
+		});
+		if (!response.ok)
+			throw new Error(`${service.name} search answered ${response.status}: ${problemIn(await response.text())}`);
+		return (service.hits(await response.json()) ?? []).flatMap(({ title, url, text = "" }) =>
+			url ? [{ title: title ?? url, url, snippet: text.replace(/\s+/g, " ").slice(0, LONGEST_SNIPPET) }] : [],
+		);
 	};
 }
 
-export function searchStatus(): SearchStatus {
-	const { available, engine, reason } = resolveSearchEngineFor(effectiveSettings().agent.search?.engine, {
-		context: engineKey("context") ?? undefined,
-		tavily: engineKey("tavily") ?? undefined,
-		brave: engineKey("brave") ?? undefined,
-	});
-	return { available, engine, reason };
+export function availableSearchEngines(): SearchEngineId[] {
+	return SERVICES.filter((service) => keyValue(service.keyId)).map((service) => service.id);
 }
 
-export function searchProvider(): SearchProvider | null {
-	const resolved = resolveSearchEngineFor(effectiveSettings().agent.search?.engine, {
-		context: engineKey("context") ?? undefined,
-		tavily: engineKey("tavily") ?? undefined,
-		brave: engineKey("brave") ?? undefined,
-	});
-	if (!resolved.available || !resolved.key) return null;
-	if (resolved.engine === "context") return contextProvider(resolved.key);
-	if (resolved.engine === "tavily") return tavilyProvider(resolved.key);
-	return braveProvider(resolved.key);
+export function webSearch(): WebSearch | null {
+	const preferred = readSettings()?.tools?.searchEngine;
+	if (preferred) {
+		const chosen = SERVICES.find((service) => service.id === preferred);
+		const key = chosen ? keyValue(chosen.keyId) : undefined;
+		if (chosen && key) return searchWith(chosen, key);
+	}
+	for (const service of SERVICES) {
+		const key = keyValue(service.keyId);
+		if (key) return searchWith(service, key);
+	}
+	return null;
 }

@@ -1,9 +1,3 @@
-/**
- * ONBOARDING PINS (2026-10-28): the purposes → target
- * mapping, the placement staircase's outcome, how placement moves the
- * map (tested-out units, skipped chapters), the profile block the tutor
- * reads, and the server round trip into progress.json.
- */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allChapters, curriculumState, curriculumUnit, hoursDone, nextLessonUnit } from "../src/core/curriculum.ts";
@@ -17,29 +11,29 @@ import {
 	learnerProfileText,
 	measuredWeak,
 	placementTiers,
-	placementOutcome,
 	PURPOSES,
 	purposeGoals,
 	purposeScenes,
-	REPS_PER_UNIT,
 	suggestedLevel,
 	tierForChapter,
-	tierPassed,
-	type PlacementRep,
+	type PlacementOutcome,
 } from "../src/core/onboarding.ts";
 import { unitBridges, unitsBridgedIn } from "../src/core/unit-bridges.ts";
 import { SPEAK_SCENES } from "../src/core/speak.ts";
 
 const SLOVAK = { code: "sk", english: "Slovak" };
 
-const tierReps = (tierId: string, hits: number): PlacementRep[] => {
-	const t = placementTiers().find((x) => x.id === tierId)!;
-	const reps: PlacementRep[] = [];
-	let n = 0;
-	for (const u of t.units)
-		for (let i = 0; i < REPS_PER_UNIT; i++) reps.push({ tier: t.id, unit: u, verdict: n++ < hits ? "exact" : "wrong" });
-	return reps;
-};
+function placed(rightByTier: Record<string, number>, level: "A2" | "B1", startChapter: string): PlacementOutcome {
+	const units: PlacementOutcome["units"] = {};
+	for (const tier of placementTiers()) {
+		if (!(tier.id in rightByTier)) continue;
+		for (const [index, unit] of tier.units.entries()) {
+			const correct = Math.max(0, Math.min(2, rightByTier[tier.id]! - index * 2));
+			units[unit] = { lessons: 0, reps: 2, correct, placed: true };
+		}
+	}
+	return { level, startChapter, units, tiers: [], from: 0, ceiling: false, testedOut: [], weak: [] };
+}
 
 test("purposes map onto real goals and scenes, and the target follows the most demanding one", () => {
 	for (const p of PURPOSES) {
@@ -81,40 +75,8 @@ test("every placement tier references real lesson units and chapters; B2 chapter
 	assert.equal(tierForChapter(undefined), 0);
 });
 
-test("the staircase outcome: a beginner stops on the first tier, a reader climbs to their edge, a re-check from a later tier holds the tiers below (the A1 demotion bug)", () => {
-	const beginner = placementOutcome(tierReps("a1a", 3));
-	assert.equal(beginner.level, "A1");
-	assert.equal(beginner.startChapter, "hello");
-	assert.equal(beginner.tiers.length, 1);
-	assert.equal(beginner.tiers[0]!.passed, false);
-	assert.ok(beginner.testedOut.length >= 1, "the units it got both right are tested out");
-	assert.ok(beginner.weak.length >= 1);
-	assert.ok(!tierPassed(placementTiers()[0]!, tierReps("a1a", 5)), "5 of 8 is not 75%");
-	assert.ok(tierPassed(placementTiers()[0]!, tierReps("a1a", 6)));
-
-	const reader = placementOutcome([...tierReps("a1a", 8), ...tierReps("a1b", 7), ...tierReps("a2", 4)]);
-	assert.equal(reader.level, "A2", "A1 is behind them: they work at A2 now");
-	assert.equal(reader.startChapter, "health", "the first chapter after the tiers passed");
-	assert.equal(reader.tiers.map((t) => t.passed).join(","), "true,true,false");
-	assert.ok(reader.units["present"]?.placed);
-	assert.equal(reader.units["present"]?.correct, 2);
-	assert.ok(reader.testedOut.includes("present"));
-	assert.ok(reader.weak.includes("motion"), "the A2 misses are the first strengthen tasks");
-	assert.equal(reader.ceiling, false);
-
-	// The bug: a re-check from tier 2 used to score nothing and place at A1/"hello".
-	const recheck = placementOutcome([...tierReps("a2", 8), ...tierReps("b1", 8)], { from: 2 });
-	assert.equal(recheck.tiers.filter((t) => t.held).length, 2, "the tiers below the start are held");
-	assert.equal(recheck.startChapter, "nuance");
-	assert.equal(recheck.level, "B2");
-	assert.equal(recheck.ceiling, true, "every tier passed: the check ran out, the level is a floor");
-	const fell = placementOutcome(tierReps("a2", 2), { from: 2 });
-	assert.equal(fell.startChapter, "health", "a failed re-check never goes below the tier it started at");
-	assert.equal(fell.level, "A2");
-});
-
 test("placement moves the map: tested-out units are done, chapters behind the start are skipped and credited, Continue starts in the new chapter", () => {
-	const o = placementOutcome([...tierReps("a1a", 8), ...tierReps("a1b", 8), ...tierReps("a2", 5)]);
+	const o = placed({ a1a: 8, a1b: 8, a2: 5 }, "A2", "health");
 	const s = curriculumState(o.units, "B2", { startChapter: o.startChapter });
 	assert.equal(s.current, "health");
 	assert.equal(s.level, "A2");
@@ -144,7 +106,7 @@ test("placement moves the map: tested-out units are done, chapters behind the st
 
 test("the profile block says what the tutor must not ask, and is null on a fresh profile", () => {
 	assert.equal(learnerProfileText(SLOVAK, undefined, null, {}), null);
-	const o = placementOutcome([...tierReps("a1a", 8), ...tierReps("a1b", 6)]);
+	const o = placed({ a1a: 8, a1b: 6 }, "A2", "health");
 	const goal = {
 		level: "B1" as const,
 		minutesPerDay: 20,
@@ -295,7 +257,7 @@ test("the server round trip: the wizard's PUT and the drill's POST land in progr
 	assert.deepEqual(lessonFor("loc", 1).bridges, ["ru", "et"], "the better-known language leads");
 	// The check's record: the outcome lands in progress.json; a re-check
 	// from tier 2 replaces only the evidence of the tiers it asked again.
-	const first = placementOutcome([...tierReps("a1a", 8), ...tierReps("a1b", 6)]);
+	const first = placed({ a1a: 8, a1b: 6 }, "A2", "health");
 	const placementNow = new Date("2026-10-28T10:05:00Z");
 	const r = recordPlacement({ outcome: first, reps: [], ms: 90_000, tz: 0 }, placementNow);
 	assert.equal(r.level, "A2");
@@ -310,7 +272,7 @@ test("the server round trip: the wizard's PUT and the drill's POST land in progr
 	assert.ok(r.summary.plan.tasks.some((t) => t.id === "speak"));
 	const again = recordPlacement(
 		{
-			outcome: placementOutcome(tierReps("a2", 8), { from: 2 }),
+			outcome: placed({ a2: 8 }, "B1", "stories"),
 			reps: [],
 			tz: 0,
 			note: "Holds the A2 forms; aspect is the edge.",

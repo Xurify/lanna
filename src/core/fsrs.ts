@@ -134,10 +134,3 @@ export function previewIntervals(
 	}
 	return out;
 }
-
-export function formatInterval(days: number): string {
-	if (days < 1) return `${Math.max(1, Math.round(days * 1440))}m`;
-	if (days < 30) return `${Math.round(days)}d`;
-	if (days < 365) return `${Math.round(days / 30)}mo`;
-	return `${(days / 365).toFixed(1).replace(/\.0$/, "")}y`;
-}

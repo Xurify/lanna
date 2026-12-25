@@ -157,7 +157,7 @@ export function guideReadiness(a: Pick<MistakeAnalysis, "reps" | "wrong" | "chat
 	needWrong: number;
 } {
 	const reps = a.reps + (a.chat?.answers ?? 0);
-	const wrong = a.wrong + (a.chat?.misses ?? 0);
+	const wrong = a.wrong + (a.chat?.misses ?? 0) + (a.chat?.unprompted ?? 0);
 	return {
 		ready: reps >= GUIDE_MIN_REPS && wrong >= GUIDE_MIN_WRONG,
 		reps,
@@ -329,7 +329,9 @@ export function guideFacts(a: MistakeAnalysis): string {
 				? `Mixes up ${m.words.join(" / ")} (${m.misses} misses).`
 				: `Not tested yet but the same pattern: ${m.words.join(" / ")}.`,
 		);
-	if (a.chat?.answers) {
+	if (a.chat?.unprompted)
+		lines.push(`In messages they wrote on their own to the tutor: ${a.chat.unprompted} mistakes.`);
+	if (a.chat?.answers || a.chat?.unprompted) {
 		lines.push(
 			`In chats with the tutor: ${a.chat.answers} graded answers, ${a.chat.firstTryRight} right with no hint, ${a.chat.misses} wrong or given up.`,
 		);

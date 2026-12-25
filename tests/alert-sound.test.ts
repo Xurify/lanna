@@ -1,7 +1,3 @@
-/**
- * The custom reminder sound: kept in data/sounds/, shared by every profile,
- * refused when it is not audio or passes the upload limit.
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";

@@ -10,6 +10,7 @@ import { SidebarToggle } from "@/components/sidebar";
 import { loadYouTubeApi, type YTPlayer } from "@/components/watch/youtube-api";
 import { cn } from "@/lib/utils";
 import {
+	dateWords,
 	belongsToLayoutAccent,
 	MAX_NOTE_LINKS,
 	MAX_NOTE_TITLE,
@@ -39,10 +40,6 @@ async function send(id: string | null, change: Change): Promise<Note> {
 	const out = (await res.json().catch(() => null)) as { note?: Note; message?: string } | null;
 	if (!res.ok || !out?.note) throw new Error(out?.message ?? "The note was not saved.");
 	return out.note;
-}
-
-function longDate(iso: string): string {
-	return new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 }
 
 function hostOf(url: string): string {
@@ -193,13 +190,8 @@ export function NotesPage({
 						)}
 					>
 						<div className={cn(ROW, "mb-3 justify-between gap-3 px-3")}>
-							<h1 className="text-[28px] font-semibold leading-none tracking-[-0.028em] text-foreground">Notes</h1>
-							<button
-								type="button"
-								onClick={startNew}
-								className="q-btn sec t h-9 rounded-xl px-3"
-								data-testid="notes-new"
-							>
+							<h1 className="q-title">Notes</h1>
+							<button type="button" onClick={startNew} className="q-btn sec t" data-testid="notes-new">
 								<PlusIcon className="size-4" strokeWidth={1.8} />
 								New note
 							</button>
@@ -234,14 +226,14 @@ export function NotesPage({
 									<button
 										type="button"
 										onClick={() => setSwitchBlocked(null)}
-										className="q-btn ghost h-8 rounded-lg px-2.5 text-[13px]"
+										className="q-btn ghost h-8 px-2.5 text-[13px]"
 									>
 										Stay
 									</button>
 									<button
 										type="button"
 										onClick={() => applySwitch(switchBlocked)}
-										className="q-btn ghost h-8 rounded-lg px-2.5 text-[13px] text-miss"
+										className="q-btn ghost h-8 px-2.5 text-[13px] text-miss"
 										data-testid="notes-discard-switch"
 									>
 										Discard and switch
@@ -455,7 +447,7 @@ const NoteSheet = forwardRef<
 					Notes
 				</button>
 				<p className="min-w-0 flex-1 truncate font-ui text-[13px] text-ink-3">
-					<span className="@max-md:hidden">{longDate(note?.createdAt ?? new Date().toISOString())} · </span>
+					<span className="@max-md:hidden">{dateWords(note?.createdAt ?? new Date(), "fullDay")} · </span>
 					<span className="tabular-nums">
 						{words} {words === 1 ? "word" : "words"}
 					</span>
@@ -470,7 +462,7 @@ const NoteSheet = forwardRef<
 					<button
 						type="button"
 						onClick={insertStamp}
-						className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px]"
+						className="q-btn ghost px-2.5 text-[13px]"
 						title="Put the video's time where the cursor is"
 						data-testid="notes-stamp"
 					>
@@ -482,7 +474,7 @@ const NoteSheet = forwardRef<
 				<button
 					type="button"
 					onClick={() => setAdding(true)}
-					className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px]"
+					className="q-btn ghost px-2.5 text-[13px]"
 					data-testid="notes-link-open"
 				>
 					<LinkIcon className="size-4" strokeWidth={1.7} />
@@ -493,16 +485,12 @@ const NoteSheet = forwardRef<
 						<button
 							type="button"
 							onClick={() => void remove()}
-							className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px] text-miss"
+							className="q-btn ghost px-2.5 text-[13px] text-miss"
 							data-testid="notes-delete-confirm"
 						>
 							Delete
 						</button>
-						<button
-							type="button"
-							onClick={() => setConfirming(false)}
-							className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px]"
-						>
+						<button type="button" onClick={() => setConfirming(false)} className="q-btn ghost px-2.5 text-[13px]">
 							Keep
 						</button>
 					</span>
@@ -510,7 +498,7 @@ const NoteSheet = forwardRef<
 					<button
 						type="button"
 						onClick={() => setConfirming(true)}
-						className="q-btn ghost h-9 w-9 rounded-lg p-0 text-ink-3"
+						className="q-btn ghost w-9 p-0 text-ink-3"
 						aria-label="Delete note"
 						title="Delete note"
 						data-testid="notes-delete"
@@ -775,7 +763,7 @@ function AddLink({ onAdd, onDone }: { onAdd: (raw: string) => string | null; onD
 					className="q-field h-11 min-w-0 flex-1 rounded-xl px-4 font-ui text-[15px]"
 					data-testid="notes-link-url"
 				/>
-				<button type="submit" className="q-btn sec h-11 rounded-xl px-4" data-testid="notes-link-save">
+				<button type="submit" className="q-btn sec" data-testid="notes-link-save">
 					<PlusIcon className="size-4" strokeWidth={1.8} />
 					Add
 				</button>

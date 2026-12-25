@@ -9,7 +9,7 @@ import fs from "node:fs";
 import { learnerProfileSegment } from "../agent/learner-profile.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { learnerCurriculum } from "../agent/learner-curriculum.ts";
 import { allChapters } from "../core/curriculum.ts";
 import type { LanguageInfo } from "../core/language.ts";
@@ -50,7 +50,7 @@ import { keyValue } from "./keys.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
 import { pronounceEngine, pronunciationReport, type PronReport } from "./pronounce.ts";
 import { resolveWord } from "./reading.ts";
-import { storyEngine } from "./story-engine-sync.ts";
+import { slotEngine } from "./engines.ts";
 import { enqueueWords } from "./review.ts";
 import { loadWorld } from "./world.ts";
 import { usageStep } from "./usage-step.ts";
@@ -157,14 +157,13 @@ function resolveEngine(opts: SpeakOptions): { engine: PiEngine; model: string } 
 	if (opts.engine) return { engine: opts.engine, model: opts.model ?? "faux:test" };
 	const scripted = scriptedEngine();
 	if (scripted) return scripted;
-	const real = storyEngine();
+	const real = slotEngine("cheap", "off");
 	if (!real) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	return real;
 }
 
 async function ask(engine: PiEngine, systemPrompt: string, prompt: string, usage: StoryUsage): Promise<string> {
-	const { text } = await runSubagent([], {
-		role: "researcher",
+	const { text } = await askModel({
 		engine,
 		systemPrompt,
 		prompt,
@@ -346,7 +345,7 @@ export function speakState(): SpeakState {
 	const open = speakStore.unfinished()[0];
 	return {
 		scenes,
-		canSpeak: storyEngine() !== null || scriptedEngine() !== null,
+		canSpeak: slotEngine("cheap", "off") !== null || scriptedEngine() !== null,
 		stt: sttEngine(),
 		pron: pronounceEngine(),
 		unfinished:

@@ -6,7 +6,8 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BROWSER_ARGS, findBrowser, loadPuppeteer, sleep, table } from "./perf-harness.mjs";
+import puppeteer from "puppeteer-core";
+import { BROWSER_ARGS, findBrowser, sleep, table } from "./perf-harness.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BENCH_MEDIA_ID = "sp_bench0000000000000001";
@@ -537,7 +538,6 @@ async function measureClientNavigationCycles(browser, baseUrl, cycles) {
 
 async function main() {
 	const options = parseArgs(process.argv.slice(2));
-	const puppeteer = loadPuppeteer();
 	const server = await startSeededProdServer();
 	const browser = await puppeteer.launch({
 		executablePath: findBrowser(),

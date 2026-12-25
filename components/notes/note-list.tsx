@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { LinkIcon, PlayIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { noteHeading, noteVideo, plainText, type Note } from "@/src/core";
+import { dateWords, noteHeading, noteVideo, plainText, type Note } from "@/src/core";
 
 const DAY_MS = 86_400_000;
 
@@ -16,15 +16,12 @@ function dayGroup(iso: string, now = new Date()): string {
 	if (days <= 0) return "Today";
 	if (days === 1) return "Yesterday";
 	if (days < 7) return "This week";
-	return new Date(iso).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+	return dateWords(iso, "month");
 }
 
 function shortWhen(iso: string, now = new Date()): string {
-	const date = new Date(iso);
-	const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS);
-	if (days <= 0) return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-	if (days < 7) return date.toLocaleDateString("en-US", { weekday: "short" });
-	return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+	const days = Math.round((startOfDay(now) - startOfDay(new Date(iso))) / DAY_MS);
+	return dateWords(iso, days <= 0 ? "time" : days < 7 ? "shortWeekday" : "day");
 }
 
 function snippet(note: Note): string {

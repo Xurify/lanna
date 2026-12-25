@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import type { PracticeDay } from "@/src/core";
+import { dateWords } from "@/src/core";
 
 const measures = [
 	{ id: "recalled", title: "Recall" },
@@ -25,8 +26,7 @@ function count(days: PracticeDay[], metric: Measure) {
 }
 
 function date(day: PracticeDay, weekday = false) {
-	const d = new Date(day.day + "T12:00:00");
-	return d.toLocaleDateString("en-US", weekday ? { weekday: "short" } : { month: "short", day: "numeric" });
+	return dateWords(day.day, weekday ? "shortWeekday" : "day");
 }
 
 export function PracticeWeek({ history }: { history: PracticeDay[] }) {

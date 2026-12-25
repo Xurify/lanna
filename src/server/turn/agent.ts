@@ -1,26 +1,28 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createChatAgent, type AgentBuildOptions, type TeachingAgent } from "../../agent/teacher-agent.ts";
-import { piEngineForSpec, type PiEngine } from "../../agent/models.ts";
+import type { Agent } from "@earendil-works/pi-agent-core";
+import { createChatAgent, type TutorOptions } from "../../agent/teacher-agent.ts";
+import type { PiEngine } from "../../agent/models.ts";
 import type { SourceToolContext } from "../../agent/tools/sources.ts";
 import { engineForExplainDecision, type ExplainTurnDecision } from "../../agent/explain-turn.ts";
 import { explanationContextFor } from "../../agent/explanation-bank.ts";
 import { slovakLookup } from "../../agent/lexicon.ts";
-import { activeProfile, PATHS, type ModelRole } from "../../../config.ts";
+import { activeProfile, PATHS } from "../../../config.ts";
 import { asAgentMessages, type LannaMessage } from "../../core/chat-messages.ts";
 import type { ChatRecord } from "../../core/contracts/chat.ts";
 import { checkNote, checkText, ownReplyNoteFor } from "../../core/language-check.ts";
-import { resolveRoleSpec, type EffectiveSettings } from "../../core/settings-resolution.ts";
 import { appContentNow } from "../app-content.ts";
 import { recordChatAnswer } from "../chat-evidence.ts";
 import { drawForReply, latestReplyText } from "../drawing.ts";
+import { pictureEngine, slotEngine } from "../engines.ts";
 import { providerKeyPresent } from "../keys.ts";
 import { enqueueWords, reviewDigest } from "../review.ts";
-import { searchProvider } from "../search.ts";
-import { stores } from "../stores.ts";
+import { webSearch } from "../search.ts";
+import { chatStore } from "../../store/chats.ts";
+import { readSettings } from "../../store/settings.ts";
 import { callUsageOf, type TurnUsageLedger } from "./usage.ts";
 
-export type AgentFactory = (opts: AgentBuildOptions & { kind?: ChatRecord["kind"] }) => TeachingAgent;
+export type AgentFactory = (opts: TutorOptions & { kind?: ChatRecord["kind"] }) => Agent;
 
 interface TurnAgentPlan {
 	chatId: string;
@@ -28,7 +30,6 @@ interface TurnAgentPlan {
 	engine: PiEngine;
 	messages: LannaMessage[];
 	usage: TurnUsageLedger;
-	settings: EffectiveSettings;
 	explainDecision?: ExplainTurnDecision;
 	explainQuestionText?: string;
 }
@@ -74,7 +75,7 @@ function chatAppContent(chatId: string): string | undefined {
 const TUTOR_UNIT_FRAGMENT = path.join(PATHS.root, "src", "agent", "prompts", "chat", "tutor-unit.md");
 
 function tutorUnitFragment(chatId: string): string | undefined {
-	if (!stores.chatStore.getChat(chatId)?.tutorUnit) return undefined;
+	if (!chatStore.get(chatId)?.tutorUnit) return undefined;
 	try {
 		return fs.readFileSync(TUTOR_UNIT_FRAGMENT, "utf-8").trim();
 	} catch {
@@ -82,27 +83,16 @@ function tutorUnitFragment(chatId: string): string | undefined {
 	}
 }
 
-export function withSlovakEvidence(message: LannaMessage): LannaMessage {
-	if (message.role !== "custom" || message.customType !== "practice-thinking") return message;
-	const text = (message.details as { text?: string } | undefined)?.text;
-	const note = text ? checkerNoteFor(activeProfile(), text) : null;
-	return note ? { ...message, content: `${message.content}\n\n${note}` } : message;
-}
-
-function resolveEngine(role: ModelRole): PiEngine | undefined {
-	const spec = resolveRoleSpec(role, stores.settingsStore.readSettings());
-	return spec ? piEngineForSpec(spec) : undefined;
-}
-
 function sourcesFor(chatId: string, usage: TurnUsageLedger): SourceToolContext {
+	const tools = readSettings()?.tools;
 	return {
-		chatId,
-		engineFor: (reader) => resolveEngine(reader === "research" ? "researcher" : "pdfReader"),
+		engineFor: (reader) => (reader === "research" ? (slotEngine("cheap")?.engine ?? null) : pictureEngine()),
 		cannotRun: (readerEngine) =>
 			providerKeyPresent(readerEngine.model.provider) ? null : "its model's provider has no key (Settings → API keys)",
-		search: searchProvider,
+		webSearch,
+		enabled: { research: tools?.research !== false, pdf: tools?.pdf !== false },
 		recordUsage: (model, steps) =>
-			stores.chatStore.appendTurnUsage(chatId, {
+			chatStore.addTurn(chatId, {
 				id: crypto.randomUUID(),
 				messageId: `reader_${usage.id}`,
 				at: new Date().toISOString(),
@@ -112,20 +102,18 @@ function sourcesFor(chatId: string, usage: TurnUsageLedger): SourceToolContext {
 	};
 }
 
-function agentOptionsOf(plan: TurnAgentPlan): AgentBuildOptions {
+function agentOptionsOf(plan: TurnAgentPlan): TutorOptions {
 	const engine = plan.explainDecision ? engineForExplainDecision(plan.engine, plan.explainDecision) : plan.engine;
 	return {
 		engine,
 		messages: asAgentMessages(plan.messages),
 		onUsage: plan.usage.collect,
-		toolToggles: plan.settings.agent.tools,
 		chatId: plan.chatId,
-		promptSwitches: plan.settings.agent.prompts,
 	};
 }
 
-function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingAgent {
-	const agent: TeachingAgent = createChatAgent(
+function chatAgentOf(plan: TurnAgentPlan, options: TutorOptions): Agent {
+	const agent: Agent = createChatAgent(
 		{
 			review: reviewSeam,
 			answers: {
@@ -139,7 +127,6 @@ function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingA
 						brief,
 						signal,
 						onUsage: plan.usage.collect,
-						chatId: plan.chatId,
 					}),
 			},
 			sources: sourcesFor(plan.chatId, plan.usage),
@@ -154,7 +141,7 @@ function chatAgentOf(plan: TurnAgentPlan, options: AgentBuildOptions): TeachingA
 	return agent;
 }
 
-export function buildTurnAgent(plan: TurnAgentPlan, buildAgent?: AgentFactory): TeachingAgent {
+export function buildTurnAgent(plan: TurnAgentPlan, buildAgent?: AgentFactory): Agent {
 	const options = agentOptionsOf(plan);
 	if (buildAgent) return buildAgent({ ...options, kind: plan.kind });
 	return chatAgentOf(plan, options);

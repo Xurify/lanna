@@ -26,12 +26,11 @@ after(() => {
 	fs.rmSync(scratch, { recursive: true, force: true });
 });
 
-const { createChatAgent, composeInstructions, withLearnerNotes } = await import("../src/agent/teacher-agent.ts");
+const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
+const { tutorInstructions } = await import("../src/agent/instructions.ts");
+const { withLearnerNotes } = await import("../src/agent/own-reply.ts");
 const { chatTools } = await import("../src/agent/tools/chat.ts");
 const { appendChatAnswer, readChatAnswers } = await import("../src/store/chat-answers.ts");
-const { POST } = await import("../app/api/chats/route.ts");
-const { writeSettings } = await import("../src/store/settings.ts");
-const { chatStore } = await import("../src/store/chats.ts");
 const { chatScore, quickReplies, endsWithQuestion, REPLIES_TO_A_QUESTION, REPLIES_AFTER_AN_ANSWER } =
 	await import("../src/core/index.ts");
 
@@ -43,8 +42,8 @@ const CHAT_TOOLS = new Set([
 	"research",
 	"pdf",
 	"lookup_word",
-	"check_slovak",
-	"slovak_reference",
+	"check_text",
+	"language_reference",
 	"add_to_review",
 	"review_status",
 ]);
@@ -55,7 +54,7 @@ function claudeEngine(): PiEngine {
 }
 
 describe("the chat agent's prompt", () => {
-	const prompt = composeInstructions("chat");
+	const prompt = tutorInstructions();
 
 	it("keeps comparisons on the requested pair and treats confusion as clarification", () => {
 		assert.match(prompt, /compare the exact expressions in context and stop unless the learner asks for practice/);
@@ -86,7 +85,7 @@ describe("the chat agent's prompt", () => {
 	});
 });
 
-const sources = { chatId: "c", engineFor: () => undefined, recordUsage: () => {} };
+const sources = { engineFor: () => null, recordUsage: () => {} };
 
 describe("the chat agent's tools", () => {
 	it("holds the commit and grade pair, the checks, the learner's files and the sources, and no learner-output tool even on a Claude model", () => {
@@ -102,7 +101,18 @@ describe("the chat agent's tools", () => {
 		for (const name of ["pose", "grade", "read", "pdf", "research", "add_to_review"])
 			assert.ok(names.includes(name), name);
 		assert.ok(!names.includes("visual"), "drawings are written in the reply");
-		assert.equal(agent.state.systemPrompt, composeInstructions("chat"));
+		assert.equal(agent.state.systemPrompt, tutorInstructions());
+	});
+
+	it("omits research or pdf when turned off in tool settings", () => {
+		const withoutResearch = Object.keys(
+			chatTools({ sources: { ...sources, enabled: { research: false, pdf: true } } }),
+		);
+		assert.ok(!withoutResearch.includes("research"));
+		assert.ok(withoutResearch.includes("pdf"));
+		const withoutPdf = Object.keys(chatTools({ sources: { ...sources, enabled: { research: true, pdf: false } } }));
+		assert.ok(withoutPdf.includes("research"));
+		assert.ok(!withoutPdf.includes("pdf"));
 	});
 
 	it("grade records what the learner answered through the seam", async () => {
@@ -204,64 +214,6 @@ describe("the chat's score", () => {
 			turn([{ type: "tool-grade", input: { verdict: "right", focus: "masculine this", hinted: true } }]),
 		]);
 		assert.deepEqual(score, { asked: 3, firstTryRight: 1, misses: ["feminine this", "masculine this"] });
-	});
-});
-
-describe("POST /api/chats with kind chat", () => {
-	it("an unknown kind is stored as a chat — every record carries a kind", async () => {
-		const res = await POST(
-			new Request("http://test/api/chats", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ title: "x", kind: "other" }),
-			}),
-		);
-		const { id } = (await res.json()) as { id: string };
-		assert.equal(chatStore.getChat(id)?.kind, "chat");
-	});
-
-	it("a tutor unit's chat opens on the cheap slot and carries the unit", async () => {
-		writeSettings({
-			version: 1,
-			models: {
-				strong: { model: { provider: "anthropic", id: "claude-haiku-5-5" }, thinkingLevel: "high" },
-				cheap: { model: { provider: "anthropic", id: "claude-sonnet-5-5" }, thinkingLevel: "medium" },
-			},
-		});
-		const res = await POST(
-			new Request("http://test/api/chats", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ title: "Tutor: ty a vy", kind: "chat", tutorUnit: "ty-vy" }),
-			}),
-		);
-		const { id } = (await res.json()) as { id: string };
-		const record = chatStore.getChat(id);
-		assert.equal(record?.tutorUnit, "ty-vy");
-		assert.deepEqual(record?.settings, {
-			model: { provider: "anthropic", id: "claude-sonnet-5-5" },
-			thinkingLevel: "medium",
-		});
-	});
-
-	it("a tutor unit's chat with no cheap slot falls back to strong", async () => {
-		writeSettings({
-			version: 1,
-			models: { strong: { model: { provider: "anthropic", id: "claude-haiku-5-5" }, thinkingLevel: "high" } },
-		});
-		const res = await POST(
-			new Request("http://test/api/chats", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ title: "Tutor: ty a vy", tutorUnit: "ty-vy" }),
-			}),
-		);
-		const { id } = (await res.json()) as { id: string };
-		const record = chatStore.getChat(id);
-		assert.deepEqual(record?.settings, {
-			model: { provider: "anthropic", id: "claude-haiku-5-5" },
-			thinkingLevel: "high",
-		});
 	});
 });
 

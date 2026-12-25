@@ -1,12 +1,3 @@
-/**
- * THE END SCREEN'S SCORE (2026-10-30): a finished lesson's XP,
- * correct count and perfect flag come from core's lessonScore, so the end
- * screen can show them the moment the last answer is given. The server
- * records the same score; this pins that the two agree.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -27,7 +18,6 @@ interface Case {
 	name: string;
 	mode: "lesson" | "blitz";
 	verdicts: string[];
-	/** Indexes of the reps answered with help. */
 	assisted?: number[];
 }
 

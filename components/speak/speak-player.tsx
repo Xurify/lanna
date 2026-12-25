@@ -616,7 +616,7 @@ export function SpeakPlayer({
 								aria-pressed={listening}
 								aria-label={listening ? "Stop and send" : "Say your line"}
 								className={cn(
-									"lanna-press relative flex size-16 shrink-0 touch-none select-none items-center justify-center rounded-full text-sun-ink transition-colors disabled:opacity-60 [-webkit-touch-callout:none]",
+									"lanna-press relative flex size-16 shrink-0 touch-none select-none items-center justify-center rounded-full text-on-teal transition-colors disabled:opacity-60 [-webkit-touch-callout:none]",
 									listening ? "bg-miss" : "bg-teal hover:bg-teal-2",
 								)}
 								data-testid="speak-mic"
@@ -884,7 +884,7 @@ function EndScreen({
 				<QIcon name="speak" className="text-teal" />
 				Speak · {s.sceneTitle} · done
 			</p>
-			<h1 className="q-hello">
+			<h1 className="q-title mt-1.5">
 				{praise && <span lang={praise.lang}>{praise.text} </span>}
 				{counts.learner} {counts.learner === 1 ? "line" : "lines"} said
 			</h1>

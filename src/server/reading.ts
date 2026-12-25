@@ -857,18 +857,15 @@ async function draft(
 	engine: PiEngine,
 	usage: StoryUsage,
 	onPartial?: (text: string) => void,
-	chatId?: string,
 ): Promise<StoryDraft> {
-	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-	const { text } = await runSubagent([], {
-		role: "researcher",
+	const { askModel } = await import("../agent/ask-model.ts");
+	const { text } = await askModel({
 		engine,
 		systemPrompt,
 		prompt,
 		maxTurns: 1,
 		onUsage: (u) => usage.steps.push(usageStep(u)),
 		onPartialText: onPartial,
-		chatId,
 	});
 	return parseStoryDraft(text);
 }
@@ -952,8 +949,8 @@ interface Writing {
 	firstPartsBeingWritten: Set<string>;
 	firstPartsGivenUp: Set<string>;
 }
-const g = globalThis as unknown as { __lhStoryWriting?: Writing };
-const writing: Writing = (g.__lhStoryWriting ??= {
+const g = globalThis as unknown as { __lannaStoryWriting?: Writing };
+const writing: Writing = (g.__lannaStoryWriting ??= {
 	queue: Promise.resolve(),
 	progress: null,
 	shelfRunning: false,

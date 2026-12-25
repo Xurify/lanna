@@ -1,13 +1,3 @@
-/**
- * READING PINS (2026-10-28): the Read task's pure rules
- * (tokenizing, the model's JSON, grading, XP), glossing against the
- * lexicon (forms → lemma, fresh words), a whole episode written on a
- * scripted engine and kept on disk (one generation, reused until read,
- * redone once when too hard), a reading recorded (log, XP, deck, the
- * daily plan's Read task), and the corpus and spending folds seeing it.
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

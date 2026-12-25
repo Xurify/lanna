@@ -2,8 +2,6 @@ import { keyValue } from "./keys.ts";
 
 export type SttEngine = "elevenlabs" | "deepgram" | "groq";
 
-export const STT_ENGINES: readonly SttEngine[] = ["elevenlabs", "deepgram", "groq"];
-
 export const sttScript = () => (process.env.NODE_ENV !== "production" ? process.env.LANNA_STT_SCRIPT : undefined);
 
 export function availableSttEngines(): SttEngine[] {

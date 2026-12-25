@@ -136,11 +136,7 @@ export function Check({
 							type="button"
 							autoFocus
 							onClick={() => onAnswer(picked)}
-							className={cn(
-								BUTTON,
-								right ? "bg-teal text-primary-foreground" : "bg-miss text-background",
-								"hover:brightness-110",
-							)}
+							className={cn(BUTTON, right ? "bg-teal text-on-teal" : "bg-miss text-background", "hover:brightness-110")}
 							data-testid="read-continue"
 						>
 							{i + 1 >= questions.length ? "Finish" : "Continue"}

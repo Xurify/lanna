@@ -113,19 +113,6 @@ function invalidateStatusCache(): void {
 	statusCache.value = null;
 }
 
-export function storyAudioStatus(): StoryAudioStatus {
-	const plan = storyAudioPlan();
-	return {
-		hasKey: !!keyValue("ELEVENLABS_API_KEY"),
-		stories: plan.stories,
-		storiesReady: plan.storiesReady,
-		sentences: plan.items.length,
-		chars: plan.chars,
-		cost: regenCost(plan.chars),
-		job: job.current,
-	};
-}
-
 export async function storyAudioStatusAsync(): Promise<StoryAudioStatus> {
 	const hasKey = !!keyValue("ELEVENLABS_API_KEY");
 	const storyGeneration = storyStore.listSnapshot().generation;

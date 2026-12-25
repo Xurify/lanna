@@ -40,12 +40,11 @@ Rules:
 - Follow the brief's plan: that many questions, of those kinds in that order, with that many options each; mark each question with its "kind".`;
 }
 
-let cachedRunSubagent: typeof import("../agent/subagents/pi-run.ts").runSubagent | null = null;
+let cachedAskModel: typeof import("../agent/ask-model.ts").askModel | null = null;
 
 export async function ask(engine: PiEngine, system: string, prompt: string, usage: StoryUsage): Promise<string> {
-	cachedRunSubagent ??= (await import("../agent/subagents/pi-run.ts")).runSubagent;
-	const { text } = await cachedRunSubagent([], {
-		role: "researcher",
+	cachedAskModel ??= (await import("../agent/ask-model.ts")).askModel;
+	const { text } = await cachedAskModel({
 		engine,
 		systemPrompt: system,
 		prompt,

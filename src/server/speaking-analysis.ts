@@ -1,5 +1,5 @@
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { addMinutes } from "../core/active-time.ts";
 import { fillerKit } from "./fillers.ts";
 import { rescueKit } from "./rescue.ts";
@@ -20,7 +20,7 @@ import { speakStore } from "../store/speak.ts";
 import { speakingStore } from "../store/speaking.ts";
 import { activeLanguage } from "./active-language.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
-import { storyEngine } from "./story-engine-sync.ts";
+import { slotEngine } from "./engines.ts";
 import { enqueueWords } from "./review.ts";
 
 const TAG = () => activeLanguage().tag;
@@ -110,13 +110,12 @@ export async function analyseTalk(input: LiveCallInput, opts: TalkOptions = {}):
 	const recommended = kit ? pickFillers(kit, finding, level) : [];
 
 	const wantsJudge = opts.judge !== false;
-	const engine = wantsJudge ? storyEngine() : null;
+	const engine = wantsJudge ? slotEngine("cheap", "off") : null;
 	let review: LiveReview | null = null;
 	let model: string | undefined;
 	if (engine) {
 		try {
-			const { text } = await runSubagent([], {
-				role: "researcher",
+			const { text } = await askModel({
 				engine: engine.engine,
 				systemPrompt: reviewSystem(lang.english),
 				prompt: `The talk (${metrics.talkSec} seconds, learner level ${level}):\n${numbered(input)}\n\nReview it.`,

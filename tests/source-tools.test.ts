@@ -34,8 +34,7 @@ function toolsWith(
 ): { tools: Record<"research" | "pdf", AgentTool<any>>; recorded: { model: string; calls: number }[] } {
 	const recorded: { model: string; calls: number }[] = [];
 	const tools = sourceTools({
-		chatId: "chat_source_tools",
-		engineFor: (reader) => engines[reader],
+		engineFor: (reader) => engines[reader] ?? null,
 		recordUsage: (model, usage) => recorded.push({ model, calls: usage.length }),
 		...extra,
 	});

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bump, chooseVersion, composeNotes, learnerChange, mergedPrs } from "../scripts/release-publish.ts";
-import { expectedAssets, verifyAssets, type ReleaseRecord } from "../scripts/verify-release.ts";
 
 test("the next version is above the published release, not above a stale main", () => {
 	assert.equal(chooseVersion("0.1.0", "0.1.2", undefined), "0.1.3");
@@ -20,22 +19,6 @@ test("an explicit version must be higher than the published release", () => {
 	assert.equal(chooseVersion("0.1.2", "0.1.2", "0.3.0"), "0.3.0");
 	assert.throws(() => chooseVersion("0.1.2", "0.1.2", "0.1.2"), /not higher/);
 	assert.throws(() => chooseVersion("0.1.2", "0.1.2", "huge"), /Unknown version/);
-});
-
-test("a Windows and Linux release is complete without the macOS files, and refuses stray ones", () => {
-	const expected = expectedAssets("0.1.3", ["win", "linux"]);
-	assert.equal(expected.files.length, 6);
-	const asset = (name: string, id: number) => ({ id, name, size: 10, state: "uploaded" });
-	const release: ReleaseRecord = {
-		id: 1,
-		tag_name: "v0.1.3",
-		draft: true,
-		assets: expected.files.map(asset),
-	};
-	assert.equal(verifyAssets(release, expected).ok, true);
-	release.assets.push(asset("Lanna-0.1.3-arm64.dmg", 99));
-	assert.equal(verifyAssets(release, expected).ok, false);
-	assert.equal(expectedAssets("0.1.3").files.length, 11);
 });
 
 test("release notes come from merge commits whose work has not shipped", () => {

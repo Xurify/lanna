@@ -16,6 +16,7 @@ import {
 	SlidersHorizontalIcon,
 	XIcon,
 } from "lucide-react";
+import { MenuShell } from "@/components/menu-shell";
 import { cn } from "@/lib/utils";
 import { QIcon, QPie } from "@/components/quiet/icon";
 import { SidebarToggle } from "@/components/sidebar";
@@ -57,8 +58,6 @@ import {
 import { fillStyle } from "@/components/ui/fill";
 import { settle, shake } from "@/components/motion";
 import { SourcesNote } from "@/components/sources/sources-note";
-import { usePopoverDismiss } from "@/components/popover-dismiss";
-import { useFieldCycle } from "@/components/field-cycle";
 
 interface Prompt {
 	card: ReviewCard;
@@ -430,9 +429,7 @@ export function ReviewSession({
 	const [settingsError, setSettingsError] = useState<string | null>(null);
 	const router = useRouter();
 	const [settingsOpen, setSettingsOpen] = useState(false);
-	const bandRef = useRef<HTMLDivElement>(null);
-	const closeSettings = useCallback(() => setSettingsOpen(false), []);
-	usePopoverDismiss(bandRef, settingsOpen, closeSettings);
+	const settingsButtonRef = useRef<HTMLButtonElement>(null);
 	const [hidden, setHidden] = useState<{ id: string; lemma: string } | null>(null);
 	const [savedIds, setSavedIds] = useState<ReadonlySet<string>>(() => new Set());
 	const [newestLineAtOpen, setNewestLineAtOpen] = useState<string | undefined>(() => {
@@ -545,8 +542,6 @@ export function ReviewSession({
 	useEffect(() => {
 		if (cardId && !verdict && !picks) inputRefs.current[0]?.focus();
 	}, [cardId, verdict, picks]);
-	const cycleBlanks = useCallback(() => inputRefs.current.filter((el): el is HTMLInputElement => el !== null), []);
-	useFieldCycle(cycleBlanks);
 
 	const check = (typedParts: string[]) => {
 		if (!rawPrompt || verdict) return;
@@ -825,7 +820,7 @@ export function ReviewSession({
 				</header>
 
 				<main className="flex min-h-0 flex-col">
-					<div className={cn(COLUMN, "relative z-10 shrink-0 pt-4 @6xl:pt-9")} ref={bandRef}>
+					<div className={cn(COLUMN, "relative z-10 shrink-0 pt-4 @6xl:pt-9")}>
 						<div className="flex h-9 items-center gap-3">
 							<span className="flex items-center gap-2 text-[13px] font-semibold text-ink-2">
 								<QIcon name="review" className="text-teal" />
@@ -856,12 +851,12 @@ export function ReviewSession({
 									</>
 								) : null}
 							</span>
-							<div className="relative">
+							<>
 								<button
+									ref={settingsButtonRef}
 									type="button"
-									onClick={() => setSettingsOpen((o) => !o)}
+									onClick={() => setSettingsOpen(!settingsOpen)}
 									aria-expanded={settingsOpen}
-									aria-controls="review-settings"
 									title="Review settings: answer by typing or choosing"
 									className={cn(
 										"grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-well hover:text-ink-2 pointer-coarse:size-11",
@@ -873,16 +868,17 @@ export function ReviewSession({
 									<span className="sr-only">Review settings</span>
 								</button>
 								{settingsOpen && (
-									<div
-										id="review-settings"
-										role="group"
-										aria-label="Review settings"
-										className="lanna-menu-in absolute right-0 top-full mt-2 w-max origin-top-right rounded-xl bg-card p-4 shadow-[var(--q-raise-hi)]"
+									<MenuShell
+										anchorRef={settingsButtonRef}
+										testid="review-settings"
+										preferredSide="down"
+										menuClass="w-max rounded-xl bg-card p-4 shadow-raise-hi"
+										onDismiss={() => setSettingsOpen(false)}
 									>
 										<DeckSettings mode={mode} onMode={chooseMode} />
-									</div>
+									</MenuShell>
 								)}
-							</div>
+							</>
 							<SoundControl
 								className="-mr-1.5 flex shrink-0 items-center justify-center transition-colors pointer-coarse:size-11"
 								iconClass="size-4"

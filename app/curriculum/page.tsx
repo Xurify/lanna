@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { CurriculumPage } from "@/components/curriculum-page";
 import { CLIMB_VIEW_COOKIE, resolveClimbView } from "@/lib/climb-view";
-import { progressSummary, readSettingsRecord } from "@/src/server";
-import { slotsConfigured } from "@/src/core";
+import { progressSummary, readSettings } from "@/src/server";
+import { readyToChat } from "@/src/core";
 
 export const metadata = { title: "Curriculum" };
 
@@ -14,7 +14,7 @@ export default async function CurriculumRoute({
 	searchParams: Promise<{ view?: string | string[] }>;
 }) {
 	const view = resolveClimbView((await searchParams).view, (await cookies()).get(CLIMB_VIEW_COOKIE)?.value);
-	const record = readSettingsRecord();
+	const record = readSettings();
 	let summary = null;
 	try {
 		summary = progressSummary(new Date().getTimezoneOffset());
@@ -24,7 +24,7 @@ export default async function CurriculumRoute({
 	return (
 		<CurriculumPage
 			initialView={view}
-			initialConfigured={slotsConfigured(record?.models)}
+			initialConfigured={readyToChat(record?.models)}
 			state={summary?.curriculum ?? null}
 			next={summary?.next ?? "words"}
 			goal={summary?.goal ?? { level: "B2", minutesPerDay: 30 }}

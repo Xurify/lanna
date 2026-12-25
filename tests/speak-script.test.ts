@@ -1,10 +1,3 @@
-/**
- * SCRIPTED SCENES PINS (phase 5, E13): every scene has a
- * script of six to ten turns, every turn a tutor line and exactly three
- * options with exactly one correct, the correct lines built from lexicon
- * words, and the grader's results — right, wrong with an explanation, and
- * a wrong index never read as an answer.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";

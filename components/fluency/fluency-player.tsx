@@ -317,7 +317,7 @@ function Reread({ initial }: { initial: RereadPlan | null }) {
 						<QIcon name="read" className="text-teal" />
 						Read it faster · done
 					</p>
-					<h1 className="q-hello">
+					<h1 className="q-title mt-1.5">
 						{wpm} words a minute{faster ? ", faster." : "."}
 					</h1>
 					<Stats className="mt-7 max-w-none">
@@ -933,7 +933,7 @@ function Fast({ initial, stt, pron }: { initial: FastPlan | null; stt: boolean; 
 						<QIcon name="fast" className="text-teal" />
 						Speed · done
 					</p>
-					<h1 className="q-hello">
+					<h1 className="q-title mt-1.5">
 						{scoredPasses.length
 							? `${clean} of ${reps.length} said clearly enough in the last window.`
 							: `${clean} of ${reps.length} finished inside the last window.`}

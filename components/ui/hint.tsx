@@ -1,29 +1,21 @@
-"use client";
-
-import * as React from "react";
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
-import { bindingForAction, formatBinding, type KeyAction } from "@/src/core";
+import type { ReactElement } from "react";
+import { Tip } from "@/components/ui/tip";
+import type { TipSide } from "@/components/ui/tip-place";
+import { keysFor, showKeys, type KeyAction } from "@/src/core";
 
 interface HintProps {
 	label: string;
 	action?: KeyAction;
 	binding?: string;
-	side?: "top" | "bottom" | "left" | "right";
-	children: React.ReactElement;
+	side?: TipSide;
+	children: ReactElement<{ "aria-describedby"?: string }>;
 }
 
-function hintText(label: string, action?: KeyAction, binding?: string): string {
-	const live = action ? formatBinding(bindingForAction(action)) : binding ? formatBinding(binding) : "";
-	return live ? `${label} (${live})` : label;
-}
-
-export function Hint({ label, action, binding, side = "top", children }: HintProps) {
+export function Hint({ label, action, binding = "", side, children }: HintProps) {
+	const keys = showKeys(action ? keysFor(action) : binding);
 	return (
-		<TooltipProvider>
-			<Tooltip>
-				<TooltipTrigger asChild>{children}</TooltipTrigger>
-				<TooltipContent side={side}>{hintText(label, action, binding)}</TooltipContent>
-			</Tooltip>
-		</TooltipProvider>
+		<Tip side={side} tip={keys ? `${label} (${keys})` : label}>
+			{children}
+		</Tip>
 	);
 }

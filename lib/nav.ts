@@ -1,3 +1,5 @@
+import { rememberInCookie } from "./remember";
+
 export type NavId =
 	| "today"
 	| "ask"
@@ -152,7 +154,6 @@ export function isNavGroupOpen(
 
 export function saveNavGroups(state: NavGroupOpenState): void {
 	try {
-		const value = serializeNavGroups(state);
-		document.cookie = `${NAV_GROUPS_COOKIE}=${value}; path=/; max-age=31536000; samesite=lax`;
+		rememberInCookie(NAV_GROUPS_COOKIE, serializeNavGroups(state));
 	} catch {}
 }

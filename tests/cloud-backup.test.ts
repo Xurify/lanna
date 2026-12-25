@@ -1,9 +1,3 @@
-/**
- * The cloud copy of the data folder: a push sends only what is new or
- * changed and never the paired devices' file; a pull writes only what is
- * missing and never replaces a file that is already here.
- */
-
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";

@@ -13,7 +13,6 @@ const nudge = (extra: Partial<ScheduledNudge> = {}): ScheduledNudge => ({
 	...extra,
 });
 
-/** The plan's own icon for each practice, as its cards and the log draw them. */
 const PRACTICE_ICON: ReadonlyArray<readonly [TaskKind, QIconName]> = [
 	["review", "review"],
 	["listen", "listen"],

@@ -124,7 +124,7 @@ export function ExamResult({
 					<QIcon name="rule" className="text-teal" />
 					<CapLabel>Chapter exam · {title}</CapLabel>
 				</p>
-				<h1 className="q-hello text-balance">{score.passed ? "Passed" : "Not passed yet"}</h1>
+				<h1 className="q-title mt-1.5 text-balance">{score.passed ? "Passed" : "Not passed yet"}</h1>
 				<p className="q-sub max-w-xl text-pretty" data-testid="exam-outcome">
 					{outcomeLine(score, saving)}
 				</p>

@@ -138,7 +138,7 @@ export function GapDrill({
 				) : (
 					error && <p className="mt-2 font-prose text-sm text-miss">{error}</p>
 				)}
-				<button type="button" onClick={onBack} className={cn(SECONDARY, "mt-4 h-10")} data-testid={`${testid}-back`}>
+				<button type="button" onClick={onBack} className={cn(SECONDARY, "mt-4")} data-testid={`${testid}-back`}>
 					{backLabel}
 				</button>
 			</div>
@@ -236,7 +236,7 @@ export function GapDrill({
 						ref={next}
 						type="button"
 						onClick={() => void advance()}
-						className={cn(PRIMARY, "h-11 px-5")}
+						className={PRIMARY}
 						data-testid={`${testid}-next`}
 					>
 						{at + 1 < reps.length ? "Next" : "Finish"}
@@ -248,7 +248,7 @@ export function GapDrill({
 							type="button"
 							disabled={!typed.trim()}
 							onClick={check}
-							className={cn(PRIMARY, "h-11 px-5")}
+							className={PRIMARY}
 							data-testid={`${testid}-check`}
 						>
 							Check
@@ -257,7 +257,7 @@ export function GapDrill({
 						<button
 							type="button"
 							onClick={() => settle("wrong", true, true)}
-							className={cn(QUIET, "h-11")}
+							className={QUIET}
 							data-testid={`${testid}-dunno`}
 						>
 							I don&apos;t know

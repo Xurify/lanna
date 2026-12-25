@@ -13,7 +13,7 @@ import {
 	isFollowUpExplanationRequest,
 	isReferenceLookupTurn,
 } from "../core/explain-question.ts";
-import { referencePassagesIfFound } from "./tools/language.ts";
+import { findReferencePassages } from "./tools/language.ts";
 
 const banks = new Map<string, Explanation[]>();
 
@@ -32,15 +32,15 @@ export function checkedExplanationsFor(profile: string, text: string): string | 
 	return explanationNote(explanationBank(profile), text, profile);
 }
 
-export function referencePassagesFor(text: string, profile = "slovak"): string | null {
-	if (profile !== "slovak" || !isExplanationQuestion(text)) return null;
-	const passages = referencePassagesIfFound(text);
+export function referencePassagesFor(text: string, profile: string = activeProfile()): string | null {
+	if (!isExplanationQuestion(text)) return null;
+	const passages = findReferencePassages(text, profile);
 	return passages ? `[Reference passages for this question]\n\n${passages}` : null;
 }
 
-function referencePassagesForUsage(text: string, profile = "slovak"): string | null {
-	if (profile !== "slovak" || !isReferenceLookupTurn(text)) return null;
-	const passages = referencePassagesIfFound(text);
+function referencePassagesForUsage(text: string, profile: string = activeProfile()): string | null {
+	if (!isReferenceLookupTurn(text)) return null;
+	const passages = findReferencePassages(text, profile);
 	return passages ? `[Reference passages for this question]\n\n${passages}` : null;
 }
 

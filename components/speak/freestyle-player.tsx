@@ -842,7 +842,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 														isCurrent &&
 															(isBeatFour
 																? "freestyle-land bg-teal text-[var(--q-on-teal)]"
-																: "bg-card text-foreground shadow-[0_0_0_1.5px_var(--q-teal),0_4px_12px_-6px_rgb(var(--q-shadow-rgb)/0.16)]"),
+																: "bg-card text-foreground shadow-[0_0_0_1.5px_var(--q-teal),0_4px_12px_-6px_color-mix(in_srgb,var(--q-shadow)_16%,transparent)]"),
 														!isPast && !isCurrent && "bg-well text-ink-2 shadow-[inset_0_0_0_1px_var(--q-line)]",
 													)}
 												>
@@ -932,7 +932,7 @@ export function FreestylePlayer({ initial }: { initial: FreestylePlan }) {
 								onClick={() => void finishRun()}
 								aria-label="Done talking"
 								className={cn(
-									"lanna-press relative flex size-14 shrink-0 items-center justify-center rounded-full text-sun-ink",
+									"lanna-press relative flex size-14 shrink-0 items-center justify-center rounded-full text-on-teal",
 									listening ? "bg-miss" : "bg-teal hover:bg-teal-2",
 								)}
 								data-testid="freestyle-stop"

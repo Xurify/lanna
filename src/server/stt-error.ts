@@ -7,13 +7,8 @@ const ENGINE = "Settings → Sound";
 
 export type SttService = "ElevenLabs" | "Groq" | "Deepgram";
 
-interface SttFailureBody {
-	message?: string;
-	code?: string;
-}
-
-// ElevenLabs answers {"detail":{"code","message"}}, Groq {"error":{"code","message"}}, Deepgram {"err_code","err_msg"}.
-function readBody(raw: string): SttFailureBody {
+// ElevenLabs answers {"detail":{"message"}}, Groq {"error":{"message"}}, Deepgram {"err_msg"}.
+function readBody(raw: string): { message?: string } {
 	let body: unknown;
 	try {
 		body = JSON.parse(raw);
@@ -27,8 +22,7 @@ function readBody(raw: string): SttFailureBody {
 		| undefined;
 	const pick = (...values: unknown[]) => values.find((v): v is string => typeof v === "string" && v.trim() !== "");
 	const message = pick(inner?.message, record.err_msg, record.message, record.detail, record.error);
-	const code = pick(inner?.code, inner?.status, inner?.type, record.err_code);
-	return { ...(message ? { message: message.trim() } : {}), ...(code ? { code } : {}) };
+	return message ? { message: message.trim() } : {};
 }
 
 function clip(text: string): string {
@@ -36,8 +30,8 @@ function clip(text: string): string {
 }
 
 export function describeSttFailure(service: SttService, status: number, rawBody: string): string {
-	const { message, code } = readBody(redactSecrets(rawBody));
-	const detail = `(${[status, code].filter(Boolean).join(" ")}${message ? `: ${clip(message.replace(/\.$/, ""))}` : ""})`;
+	const { message } = readBody(redactSecrets(rawBody));
+	const said = message ? ` ${service} said: “${clip(message.replace(/\.$/, ""))}.”` : "";
 	let what: string;
 	if (status === 402 || (message && OUT_OF_CREDIT.test(message)))
 		what = `The ${service} key is out of credit, so your speech was not transcribed. Add credit with ${service}, or switch engine in ${ENGINE}.`;
@@ -49,5 +43,5 @@ export function describeSttFailure(service: SttService, status: number, rawBody:
 	else if (status >= 500)
 		what = `${service} had a problem on its side transcribing your speech. Try again in a few minutes, or switch engine in ${ENGINE}.`;
 	else what = `${service} could not transcribe this recording.`;
-	return `${what} ${detail}`;
+	return `${what}${said}`;
 }

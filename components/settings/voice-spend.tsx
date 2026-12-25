@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { formatUsd } from "@/components/usage-format";
+import { formatUsd } from "@/components/amounts";
 import { CapLabel } from "@/components/ui/cap-label";
 import type { VoiceFeature, VoiceHistoryEntry, VoiceService, VoiceSpend } from "@/src/core";
 import { SettingsGroup } from "./controls.tsx";
 import { ProviderIcon } from "./provider-icons.tsx";
+import { dateWords } from "@/src/core";
 
 const SERVICE_LABEL: Record<VoiceService, string> = {
 	phonic: "Phonic",
@@ -54,14 +55,6 @@ function amountLabel(entry: Pick<VoiceHistoryEntry, "service" | "seconds" | "cha
 	return PER_CHARACTERS.has(entry.service) ? charactersLabel(entry.characters ?? 0) : durationLabel(entry.seconds ?? 0);
 }
 
-function whenLabel(iso: string): string {
-	return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
-
-function dayLabel(iso: string): string {
-	return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-}
-
 function ServiceName({ service }: { service: VoiceService }) {
 	return (
 		<span className="flex items-center gap-2">
@@ -86,7 +79,7 @@ export function VoiceSpendGroups({ voice }: { voice: VoiceSpend }) {
 				hint={
 					<>
 						Live talk, speech-to-text, spoken sentences and dictation, priced at each service&apos;s pay-as-you-go rate
-						on {dayLabel(`${voice.ratesAsOf}T12:00:00Z`)}. A plan with included minutes or credits pays less.
+						on {dateWords(voice.ratesAsOf, "dayAndYear")}. A plan with included minutes or credits pays less.
 					</>
 				}
 			>
@@ -120,7 +113,7 @@ export function VoiceSpendGroups({ voice }: { voice: VoiceSpend }) {
 							library.{" "}
 						</>
 					)}
-					{voice.since && <>Tracked since {dayLabel(voice.since)}. </>}
+					{voice.since && <>Tracked since {dateWords(voice.since, "dayAndYear")}. </>}
 					{services.length > 0 && (
 						<>
 							Rates:{" "}
@@ -153,7 +146,7 @@ export function VoiceSpendGroups({ voice }: { voice: VoiceSpend }) {
 										<p className="text-foreground">{FEATURE_LABEL[entry.feature]}</p>
 										{entry.topic && <p className="line-clamp-2 text-foreground">{entry.topic}</p>}
 										<p className="text-xs text-muted-foreground">
-											{whenLabel(entry.at)} · {SERVICE_LABEL[entry.service]} · {amountLabel(entry)}
+											{dateWords(entry.at, "dayAndTime")} · {SERVICE_LABEL[entry.service]} · {amountLabel(entry)}
 										</p>
 									</td>
 									<td className="py-1.5 text-right tabular-nums text-foreground">{formatUsd(entry.usd)}</td>

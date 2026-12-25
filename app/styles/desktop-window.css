@@ -1,0 +1,38 @@
+/* Electron moves a frameless window by its -webkit-app-region: drag areas. macOS draws its three window buttons over
+   the top left corner, 92 px wide with their margin at any page zoom. Windows and Linux report the free width of the
+   title bar as titlebar-area. */
+.lanna-electron {
+	--lanna-zoom: 1;
+	--window-buttons: 0px;
+
+	.lanna-drag {
+		-webkit-app-region: drag;
+	}
+
+	.lanna-no-drag,
+	.lanna-drag :is(a, button, input, select, summary, textarea) {
+		-webkit-app-region: no-drag;
+	}
+
+	.lanna-wco-gutter {
+		padding-inline-end: calc(0.75rem + var(--lanna-wco-right, 0px));
+	}
+
+	&[data-lanna-platform="darwin"] {
+		--window-buttons: calc(92px / var(--lanna-zoom));
+
+		.lanna-lights-gutter {
+			padding-inline-start: var(--window-buttons);
+		}
+
+		@media (width >= 48rem) {
+			.lanna-collapsed-col {
+				width: calc(var(--window-buttons) + 1.5rem);
+			}
+		}
+	}
+
+	&:is([data-lanna-platform="win32"], [data-lanna-platform="linux"]) {
+		--lanna-wco-right: max(0px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+	}
+}

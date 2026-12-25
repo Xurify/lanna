@@ -105,7 +105,7 @@ export function SoundGuide({
 								type="button"
 								onClick={() => hearSoundWord(note.word)}
 								aria-label={`Play ${note.word}`}
-								className={cn(SECONDARY, "h-10 gap-2.5")}
+								className={cn(SECONDARY, "gap-2.5")}
 								data-testid="sound-hear"
 							>
 								<Volume2Icon className="size-4 text-ink-3" strokeWidth={1.6} />

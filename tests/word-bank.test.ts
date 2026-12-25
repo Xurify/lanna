@@ -1,7 +1,3 @@
-/**
- * Tests for Word Bank, Saved Phrases, and Word Favorites.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

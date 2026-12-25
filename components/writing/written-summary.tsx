@@ -26,10 +26,7 @@ export function WrittenSummary({
 	const { text } = outcome;
 	return (
 		<div data-testid="write-summary">
-			<h1
-				tabIndex={-1}
-				className="text-balance text-3xl font-semibold leading-tight tracking-[-0.025em] text-foreground"
-			>
+			<h1 tabIndex={-1} className="q-title text-balance">
 				{outcome.duplicate ? "You already saved this text today" : "Your text is saved"}
 			</h1>
 			<p

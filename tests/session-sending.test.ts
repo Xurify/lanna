@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import type { ChatInput } from "../src/core/input-events.ts";
-import { model, partialUpdate, sseResponse, turnFetch, userRecord, type Fetch } from "./helpers/session-wire.ts";
+import { postTurnInput } from "../components/session/turn-post.ts";
+import { CHAT_ID, model, partialUpdate, sseResponse, turnFetch, type Fetch } from "./helpers/session-wire.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -14,6 +15,7 @@ interface Call {
 }
 
 const TURN_PATH = "/api/chat";
+const QUICK = { checkEveryMs: 10, giveUpAfterMs: 100 };
 const isTurnProbe = (url: string): boolean => /^\/api\/chats\/[^/]+\/turn$/.test(url);
 
 function installTurnRoutes(routes: {
@@ -43,8 +45,7 @@ describe("session sending contracts", () => {
 			calledOnGlobal = true;
 			return Promise.resolve(sseResponse("[DONE]"));
 		} as typeof fetch;
-		const response = await model().postInputEvent({ type: "text", text: "hi" });
-		assert.equal(response.status, 200);
+		await model().send({ type: "text", text: "hi" });
 		assert.ok(calledOnGlobal);
 	});
 
@@ -55,7 +56,7 @@ describe("session sending contracts", () => {
 				attempt === 1 ? new Response("busy", { status: 409 }) : new Response("ok", { status: 200 }),
 			turnInFlight: (poll) => poll <= 1,
 		});
-		const response = await model({ pollMs: 10, waitMaxMs: 100 }).postInputEvent(event);
+		const response = await postTurnInput(globalThis.fetch, CHAT_ID, event, QUICK);
 		assert.equal(response.status, 200);
 		const posts = calls.filter((call) => call.url === TURN_PATH);
 		assert.equal(posts.length, 2);
@@ -66,12 +67,12 @@ describe("session sending contracts", () => {
 			post: () => new Response("busy", { status: 409 }),
 			turnInFlight: () => true,
 		});
-		const busy = await model({ pollMs: 10, waitMaxMs: 100 }).postInputEvent({ type: "text", text: "q" });
+		const busy = await postTurnInput(globalThis.fetch, CHAT_ID, { type: "text", text: "q" }, QUICK);
 		assert.equal(busy.status, 409);
 		assert.ok(timedOutCalls.filter((call) => isTurnProbe(call.url)).length <= 15);
 	});
 
-	it("grows a streamed reply in one slot, ignores concurrent sends, and upserts live steers by id", async () => {
+	it("grows a streamed reply in one slot and ignores concurrent sends", async () => {
 		let push: (event: unknown) => void = () => {};
 		const encoder = new TextEncoder();
 		const body = new ReadableStream<Uint8Array>({
@@ -126,15 +127,5 @@ describe("session sending contracts", () => {
 		const assistantsFinal = session.getState().nativeMessages.filter((entry) => entry.role === "assistant");
 		assert.equal(assistantsFinal.length, 1);
 		assert.equal((assistantsFinal[0] as { id?: string }).id, slotId);
-
-		const steerSession = model({ fetch: () => new Promise<Response>(() => {}) });
-		steerSession.adoptRecord([userRecord("u1", "hello")]);
-		void steerSession.send({ type: "text", text: "hello" });
-		const steer = { id: "steer_live_1", role: "user", content: "also cover Venus", timestamp: 2 };
-		steerSession.applyWireEvent({ type: "message_start", message: steer });
-		steerSession.applyWireEvent({ type: "message_end", message: steer });
-		const countAfterFirst = steerSession.getState().messages.length;
-		steerSession.applyWireEvent({ type: "message_end", message: steer });
-		assert.equal(steerSession.getState().messages.length, countAfterFirst);
 	});
 });

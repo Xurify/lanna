@@ -31,7 +31,6 @@ export interface VoiceUsageEntry {
 	seconds?: number;
 	characters?: number;
 	tokens?: RealtimeTokens;
-	// Deepgram prices streaming and prerecorded audio differently.
 	streaming?: boolean;
 	fromLibrary?: boolean;
 	topic?: string;
@@ -40,7 +39,6 @@ export interface VoiceUsageEntry {
 export type ClientVoiceUsage = (
 	| { service: "phonic"; feature: "live"; model: string; seconds: number }
 	| { service: "openai-realtime"; feature: "live"; model: string; seconds: number; tokens: RealtimeTokens }
-	| { service: "deepgram"; feature: "dictation"; model: string; seconds: number; streaming: true }
 ) & { topic?: string };
 
 const VOICE_TOPIC_MAX = 120;

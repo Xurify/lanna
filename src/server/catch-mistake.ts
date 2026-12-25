@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { activeProfile } from "../../config.ts";
 import { loadLexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import {
 	buildCatchItem,
 	catchBrief,
@@ -23,7 +23,7 @@ import { catchStore } from "../store/catch-mistake.ts";
 import { progressStore } from "../store/progress.ts";
 import { activeLanguage } from "./active-language.ts";
 import { noteMixups } from "./mixups.ts";
-import { storyEngine } from "./story-engine-sync.ts";
+import { slotEngine } from "./engines.ts";
 
 interface CatchOptions {
 	engine?: PiEngine;
@@ -60,11 +60,12 @@ async function makeNext(opts: CatchOptions): Promise<CatchNext> {
 		speaker: CATCH_SPEAKER,
 	});
 	if (!target) return { view: null, reason: "No pair you mix up is ready yet. Keep practicing and check back." };
-	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "faux:catch" } : storyEngine();
+	const resolved = opts.engine
+		? { engine: opts.engine, model: opts.model ?? "faux:catch" }
+		: slotEngine("cheap", "off");
 	if (!resolved) return { view: null, reason: "New texts need an AI key. Add one in Settings → API keys." };
 	const language = activeLanguage().english;
-	const { text } = await runSubagent([], {
-		role: "researcher",
+	const { text } = await askModel({
 		engine: resolved.engine,
 		systemPrompt: `You write short practice sentences in ${language} for an adult learner. You answer with one JSON object and nothing else.`,
 		prompt: catchBrief(target, language),

@@ -26,7 +26,7 @@ import {
 } from "../notifications/notification-dispatcher.ts";
 import {
 	AlarmClockIcon,
-	SparklesIcon,
+	ClockIcon,
 	Volume2Icon,
 	PlusIcon,
 	Trash2Icon,
@@ -309,7 +309,7 @@ export function NotificationsSection({
 
 				{insights && (
 					<div className="rounded-lg border border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground flex items-start gap-2.5">
-						<SparklesIcon className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+						<ClockIcon className="h-4 w-4 text-primary shrink-0 mt-0.5" />
 						<div>
 							<strong className="font-semibold text-foreground">Study times. </strong>
 							{insights.summary}
@@ -370,7 +370,7 @@ export function NotificationsSection({
 							disabled={!current.enabled}
 							className="min-h-9 rounded-md border border-border bg-card px-2.5 py-1 text-sm pointer-coarse:min-h-11 font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
 						/>
-						<button type="button" onClick={handleAddTime} disabled={!current.enabled} className="q-btn sec min-h-9">
+						<button type="button" onClick={handleAddTime} disabled={!current.enabled} className="q-btn sec">
 							<PlusIcon className="h-3 w-3" />
 							<CapLabel>Add time</CapLabel>
 						</button>
@@ -458,7 +458,7 @@ export function NotificationsSection({
 			</SettingsGroup>
 
 			<div className="pt-2">
-				<button type="button" onClick={handleTestAlert} disabled={!current.enabled} className="q-btn sec min-h-9">
+				<button type="button" onClick={handleTestAlert} disabled={!current.enabled} className="q-btn sec">
 					{testSent ? <CheckCircle2Icon className="h-4 w-4 text-teal" /> : <SendIcon className="h-4 w-4" />}
 					<CapLabel>{testSent ? "Test sent" : "Send test reminder"}</CapLabel>
 				</button>

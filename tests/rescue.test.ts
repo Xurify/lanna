@@ -1,11 +1,3 @@
-/**
- * GETTING UNSTUCK (2026-12-07): the moves a learner says are found in their
- * own turns without diacritics or punctuation, help fades only after talks
- * where the move was said unaided, a talk that needed the line counts back,
- * the help is priced, and every language's kit names all six moves with lines
- * its own keys recognise. Pure apart from reading the three kits.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";

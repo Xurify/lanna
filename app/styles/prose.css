@@ -1,0 +1,125 @@
+:root {
+	--reading-size: 16px;
+}
+
+.lanna-prose {
+	font-family: var(--font-prose);
+	font-size: var(--reading-size);
+	line-height: 1.5;
+}
+
+.font-title,
+.lanna-prose :where(h1, h2, h3, h4, h5, h6) {
+	font-weight: 600;
+}
+
+.lanna-prose :where(strong, em) {
+	color: var(--q-ink);
+}
+
+/* Streamdown puts list markers inside the text column and gives cells a fixed size and a grey fill. */
+.lanna-prose :where(ul, ol) {
+	padding-inline-start: 1.5rem;
+	list-style-position: outside;
+}
+.lanna-prose ::marker {
+	color: var(--q-ink-3);
+	font-variant-numeric: tabular-nums;
+}
+.lanna-prose :where(thead, tbody, tr) {
+	background: transparent;
+	border: 0;
+}
+.lanna-prose :where(th, td) {
+	padding: 0.5rem 1.25rem 0.5rem 0;
+	border-block-end: 1px solid var(--q-line);
+	font-size: inherit;
+	text-align: start;
+	vertical-align: baseline;
+}
+.lanna-prose :where(th) {
+	border-block-end-color: var(--q-line-2);
+	color: var(--q-ink-3);
+	font-size: 0.8125em;
+	font-weight: 550;
+}
+.lanna-prose :where(tr:last-child > td) {
+	border-block-end: 0;
+}
+
+.lanna-input {
+	font-family: var(--font-prose);
+	font-size: var(--reading-size);
+	line-height: 1.25;
+}
+
+.lanna-voice .lanna-prose {
+	font-family: var(--font-read), var(--font-geist), system-ui, sans-serif;
+	font-size: 18px;
+	line-height: 1.68;
+	text-wrap: pretty;
+}
+.lanna-voice .lanna-prose :where(p + p) {
+	margin-top: 0.8em;
+}
+.lanna-voice .lanna-prose :where(strong) {
+	font-weight: 600;
+}
+.lanna-voice .lanna-spoken {
+	gap: 0.15em;
+	padding-inline: 0;
+	background: transparent;
+	font-weight: 600;
+}
+.lanna-voice .lanna-spoken [role="button"],
+.lanna-voice .lanna-spoken button {
+	color: var(--q-teal-2);
+}
+
+@keyframes lanna-nib {
+	0%,
+	100% {
+		transform: scaleX(0.35);
+		opacity: 0.5;
+	}
+	50% {
+		transform: scaleX(1);
+		opacity: 1;
+	}
+}
+.lanna-writing .lanna-prose > :last-child::after {
+	content: "";
+	display: inline-block;
+	width: 0.9em;
+	height: 2px;
+	margin-inline-start: 0.3em;
+	border-radius: 1px;
+	background: var(--q-teal);
+	vertical-align: 0.2em;
+	transform-origin: left center;
+	animation: lanna-nib 1.1s var(--ease-in-out) infinite;
+}
+.lanna-recede {
+	opacity: 0.65;
+	transition: opacity var(--dur-base) var(--ease-out);
+}
+@media (hover: hover) {
+	.lanna-recede:hover {
+		opacity: 1;
+	}
+}
+
+/* The variables of pele, which draws Mermaid diagrams. */
+.pele {
+	--pele-bg: transparent;
+	--pele-fg: var(--q-ink);
+	--pele-muted: var(--q-ink-3);
+	--pele-line: var(--q-ink-2);
+	--pele-surface: var(--q-card);
+	--pele-surface-alt: var(--q-well);
+	--pele-border: var(--q-line-2);
+	--pele-accent: var(--q-teal);
+	--pele-radius: 10px;
+	--pele-font: var(--font-geist), system-ui, sans-serif;
+	--pele-font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}

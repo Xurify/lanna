@@ -249,7 +249,6 @@ describe("SSRF: oversized bodies", () => {
 	});
 });
 
-/** Every `<` in the markup opens a tag on the list, and no tag carries script, a handler or a link out. */
 function assertInertSvg(markup: string, label: string): void {
 	const allowed = new Set([
 		"svg",
@@ -354,8 +353,8 @@ describe("XSS: the shared SVG sanitizer", async () => {
 	});
 });
 
-describe("XSS: the Mermaid sinks (chat block and focus overlay)", async () => {
-	const { renderMermaid } = await import("../components/mermaid-render.ts");
+describe("XSS: diagrams in the chat and enlarged", async () => {
+	const { drawDiagram } = await import("../lib/draw-diagram.ts");
 	const charts = [
 		`graph TD\n  A["<img src=x onerror=alert(1)>"] --> B`,
 		`graph TD\n  A["<script>alert(1)</script>"] --> B["</text><svg onload=alert(1)>"]`,
@@ -370,14 +369,9 @@ describe("XSS: the Mermaid sinks (chat block and focus overlay)", async () => {
 		`stateDiagram-v2\n  [*] --> S1: <foreignObject><img src=x onerror=alert(1)>`,
 	];
 	for (const [index, chart] of charts.entries()) {
-		it(`renders chart ${index + 1} without anything that runs or loads`, async () => {
-			let svg: string;
-			try {
-				svg = await renderMermaid(chart);
-			} catch {
-				return;
-			}
-			assertInertSvg(svg, `chart ${index + 1}`);
+		it(`renders chart ${index + 1} without anything that runs or loads`, () => {
+			const drawn = drawDiagram(chart);
+			if (drawn) assertInertSvg(drawn.svg, `chart ${index + 1}`);
 		});
 	}
 });

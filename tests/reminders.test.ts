@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { patchEnv } from "./helpers/globals.ts";
 import {
 	isValidTimeString,
 	normalizeTimeString,
@@ -15,8 +14,14 @@ import {
 	type NotificationSettings,
 	type DayLog,
 	type PlanTaskItem,
-	sanitizeUserSettings,
+	readUserSettings,
+	readNotificationSettings,
 } from "../src/core/index.ts";
+
+const root = mkdtempSync(path.join(tmpdir(), "lanna-reminders-"));
+process.env.LANNA_DATA_DIR = root;
+process.env.LANNA_PROFILE = "slovak";
+after(() => rmSync(root, { recursive: true, force: true }));
 
 test("time string validation and normalization", () => {
 	assert.equal(isValidTimeString("09:00"), true);
@@ -230,7 +235,7 @@ test("shouldTriggerNudge fires on match and prevents duplicate firing", () => {
 	assert.equal(goalMetNudge, null);
 });
 
-test("sanitizeUserSettings handles notifications section strictly", () => {
+test("readUserSettings handles notifications section strictly", () => {
 	const raw = {
 		version: 1,
 		notifications: {
@@ -247,7 +252,7 @@ test("sanitizeUserSettings handles notifications section strictly", () => {
 		},
 	};
 
-	const sanitized = sanitizeUserSettings(raw);
+	const sanitized = readUserSettings(raw);
 	assert.ok(sanitized?.notifications);
 	assert.equal(sanitized.notifications.enabled, true);
 	// Bad time dropped, valid times normalized
@@ -259,7 +264,7 @@ test("sanitizeUserSettings handles notifications section strictly", () => {
 	assert.equal(sanitized.notifications.aiAssisted, true);
 
 	// Invalid sound preset falls back to default "chime"
-	const badPreset = sanitizeUserSettings({
+	const badPreset = readUserSettings({
 		version: 1,
 		notifications: {
 			soundPreset: "invalid_horn",
@@ -269,7 +274,7 @@ test("sanitizeUserSettings handles notifications section strictly", () => {
 });
 
 test("parseNotificationSettingsBody accepts valid partial and full bodies", async () => {
-	const { parseNotificationSettingsBody } = await import("../src/server/settings-body.ts");
+	const { parseNotificationSettingsBody } = await import("../src/server/settings-sections.ts");
 
 	const partial = parseNotificationSettingsBody({ enabled: true });
 	assert.ok(partial.ok);
@@ -293,7 +298,7 @@ test("parseNotificationSettingsBody accepts valid partial and full bodies", asyn
 		assert.deepEqual(res.settings.times, ["07:30", "21:00"]);
 		assert.equal(res.settings.soundPreset, "harp");
 		assert.equal(res.settings.customSoundName, "harp.mp3");
-		assert.equal(sanitizeUserSettings({ notifications: res.settings })?.notifications?.smartAutoNudge, true);
+		assert.equal(readUserSettings({ notifications: res.settings })?.notifications?.smartAutoNudge, true);
 	}
 
 	// Invalid input format returns { ok: false, error: ... }
@@ -415,47 +420,40 @@ test("extra reminders retain the selected task’s full destination", () => {
 });
 
 test("the schedule endpoint scopes history, totals and plans to the device and refreshes after practice", async () => {
-	const root = mkdtempSync(path.join(tmpdir(), "lanna-reminders-"));
-	const restore = patchEnv({ LANNA_DATA_DIR: root, LANNA_PROFILE: "slovak" });
+	const { GET } = await import("../app/api/reminders/schedule/route.ts");
+	const { writeSettings } = await import("../src/store/settings.ts");
+	const { setGoal, recordActiveTime } = await import("../src/server/lesson.ts");
+	const { subscribe } = await import("../src/core/events.ts");
+	const fetchPlan = async (params = "") => {
+		const response = await GET(new Request(`http://localhost/api/reminders/schedule?tz=0${params}`));
+		assert.equal(response.status, 200);
+		return response.json();
+	};
+	writeSettings({ version: 1, notifications: readNotificationSettings({ times: ["08:30"] }) });
+	assert.deepEqual((await fetchPlan()).schedule, []);
+	setGoal({ minutesPerDay: 5, onboarded: true }, 0);
+	const visible = await fetchPlan();
+	assert.deepEqual(
+		visible.schedule.map((item: { time: string }) => item.time),
+		["08:30"],
+	);
+	assert.equal(visible.schedule[0].languageId, "slovak");
+	const hidden = await fetchPlan("&hidden=slovak");
+	assert.deepEqual(hidden.languages, []);
+	assert.deepEqual(hidden.schedule, []);
+	assert.equal(hidden.dailyGoal, 0);
+	assert.equal(hidden.todayMinutes, 0);
+	assert.equal(hidden.trends.totalSessions, 0);
+	assert.doesNotMatch(JSON.stringify(hidden), /slovak|slovenčina/i);
+	let changed = false;
+	const off = subscribe((event) => {
+		if (event.type === "reminders-changed") changed = true;
+	});
 	try {
-		const { GET } = await import("../app/api/reminders/schedule/route.ts");
-		const { writeSettings } = await import("../src/store/settings.ts");
-		const { setGoal, recordActiveTime } = await import("../src/server/lesson.ts");
-		const { subscribe } = await import("../src/core/events.ts");
-		const fetchPlan = async (params = "") => {
-			const response = await GET(new Request(`http://localhost/api/reminders/schedule?tz=0${params}`));
-			assert.equal(response.status, 200);
-			return response.json();
-		};
-		writeSettings({ notifications: { times: ["08:30"] } });
-		assert.deepEqual((await fetchPlan()).schedule, []);
-		setGoal({ minutesPerDay: 5, onboarded: true }, 0);
-		const visible = await fetchPlan();
-		assert.deepEqual(
-			visible.schedule.map((item: { time: string }) => item.time),
-			["08:30"],
-		);
-		assert.equal(visible.schedule[0].languageId, "slovak");
-		const hidden = await fetchPlan("&hidden=slovak");
-		assert.deepEqual(hidden.languages, []);
-		assert.deepEqual(hidden.schedule, []);
-		assert.equal(hidden.dailyGoal, 0);
-		assert.equal(hidden.todayMinutes, 0);
-		assert.equal(hidden.trends.totalSessions, 0);
-		assert.doesNotMatch(JSON.stringify(hidden), /slovak|slovenčina/i);
-		let changed = false;
-		const off = subscribe((event) => {
-			if (event.type === "reminders-changed") changed = true;
-		});
-		try {
-			recordActiveTime("review", 300_000, 0);
-		} finally {
-			off();
-		}
-		assert.ok(changed);
-		assert.deepEqual((await fetchPlan()).schedule, []);
+		recordActiveTime("review", 300_000, 0);
 	} finally {
-		restore();
-		rmSync(root, { recursive: true, force: true });
+		off();
 	}
+	assert.ok(changed);
+	assert.deepEqual((await fetchPlan()).schedule, []);
 });

@@ -23,7 +23,7 @@ export function WeakSpots({ weak, className = "mt-4 border-t pt-4" }: { weak: We
 							className="group -mx-2 block rounded-lg px-2 py-1.5 hover:bg-accent"
 							data-testid={`weak-spot-${g.id}`}
 						>
-							<span className="block text-sm font-bold text-foreground group-hover:text-go">{g.title}</span>
+							<span className="block text-sm font-bold text-foreground group-hover:text-teal">{g.title}</span>
 							<span className="block text-xs text-muted-foreground">
 								{g.spots.length > 1 ? `${g.spots.map((m) => m.title).join(" + ")} · ${g.spots[0]!.line}` : g.line}
 							</span>

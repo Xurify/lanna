@@ -33,6 +33,8 @@ const REQUIRED_ASSETS = [
 	"curriculum/slovak/mixups.json",
 	"curriculum/slovak/pairs.json",
 	".claude/skills/slovak-language/references",
+	".claude/skills/russian-language/references",
+	".claude/skills/eesti-language/references",
 	".next/static",
 	"public",
 ];

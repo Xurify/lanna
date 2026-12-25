@@ -1,7 +1,7 @@
-import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
+import { writeFileAtomic } from "../store/atomic-file.ts";
 import { issueSession, readAccess, signEveryoneOut } from "./remote-access-store.ts";
 import {
 	emptyThrottle,
@@ -48,10 +48,7 @@ function readLogin(): LoginFile {
 }
 
 function writeLogin(next: LoginFile): void {
-	fs.mkdirSync(PATHS.base, { recursive: true });
-	const tmp = `${FILE}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-	fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
-	fs.renameSync(tmp, FILE);
+	writeFileAtomic(FILE, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
 }
 
 let turn: Promise<unknown> = Promise.resolve();

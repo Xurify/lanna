@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { BellIcon, SparklesIcon, XIcon, ArrowRightIcon } from "lucide-react";
+import { BellIcon, ClockIcon, XIcon, ArrowRightIcon } from "lucide-react";
 import { nudgeTarget, type ScheduledNudge } from "@/src/core";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { openNudge } from "./notification-store.ts";
@@ -37,7 +37,7 @@ export function ReminderBanner({
 					isUrgent ? "bg-teal-wash text-teal-2" : isSmart ? "bg-well text-ink-2" : "bg-primary/10 text-primary"
 				}`}
 			>
-				{isSmart ? <SparklesIcon className="h-4 w-4" /> : <BellIcon className="h-4 w-4" />}
+				{isSmart ? <ClockIcon className="h-4 w-4" /> : <BellIcon className="h-4 w-4" />}
 			</div>
 
 			<div className="min-w-0 flex-1">

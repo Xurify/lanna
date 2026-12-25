@@ -9,9 +9,7 @@ import {
 	confirmedChunks,
 	fadingIslands,
 	islandPageData,
-	islandPrompt,
 	islandReadiness,
-	islandStep,
 	parseVaultChunks,
 	rehearsalXp,
 	suggestedTopics,
@@ -141,7 +139,7 @@ test("islands: the ladder climbs from built to fluent and fades after thirty day
 		rehearsals: rehearsed.rehearsals,
 		talks: [goodTalk(4), goodTalk(6), goodTalk(6 + FLUENT_FADE_DAYS + 2)],
 	});
-	assert.equal(islandStep(restored, new Date(at(6 + FLUENT_FADE_DAYS + 3))), "fluent");
+	assert.equal(islandReadiness(restored, { now: new Date(at(6 + FLUENT_FADE_DAYS + 3)) }).step, "fluent");
 });
 
 test("islands: a rehearsal that coasts or stalls does not pass", () => {
@@ -262,20 +260,8 @@ test("islands: the page resolves bridge titles and lists what is fading", () => 
 	assert.equal(due[0]?.daysLeft, 2);
 });
 
-test("islands: rehearsal XP matches the self-talk band and the prompt uses the vault", () => {
+test("islands: rehearsal XP matches the self-talk band", () => {
 	assert.equal(rehearsalXp(5).xp, 0);
 	assert.equal(rehearsalXp(90).metTarget, true);
 	assert.equal(rehearsalXp(90).xp, 25);
-	const island = islandOf("food", [chunk("varím polievku", "I cook soup"), chunk("raňajky", "breakfast")]);
-	const prompt = islandPrompt(island);
-	assert.equal(prompt.topic, "food");
-	assert.match(prompt.prompt, /Tell me about food/);
-	assert.deepEqual(
-		prompt.starters.map((s) => s.sk),
-		["varím polievku"],
-	);
-	assert.deepEqual(
-		prompt.suggestedWords.map((s) => s.sk),
-		["raňajky"],
-	);
 });

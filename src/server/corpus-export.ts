@@ -23,7 +23,7 @@ import type { Cheatsheet } from "../core/cheatsheets.ts";
 import type { VideoRecord } from "../core/watch.ts";
 import type { SpeakSession } from "../core/speak.ts";
 import type { StoryRecord } from "../core/reading.ts";
-import { sessionCost, turnCost } from "./pricing.ts";
+import { chatCost, turnCost } from "./pricing.ts";
 import { migrateAudioOnce } from "./tts.ts";
 
 export function prepareCorpus(): void {
@@ -175,12 +175,7 @@ export function exportDialogue(chat: ChatRecord, deleted = false): ExportedDialo
 		}
 	}
 	usage.models = [...models];
-	try {
-		const priced = sessionCost(chat);
-		usage.costUsd = priced.unpriced === (chat.turns?.length ?? 0) && usage.turns > 0 ? null : priced.cost;
-	} catch {
-		usage.costUsd = null;
-	}
+	usage.costUsd = chatCost(chat.turns ?? []);
 	return {
 		id: chat.id,
 		title: chat.title,
@@ -290,8 +285,8 @@ export function exportCorpus(opts: { stamp?: string; now?: Date } = {}): ExportR
 	const lessons = readLessonLog();
 	const sentences = sentencesFrom(lessons);
 	const live = chatStore
-		.listChats()
-		.map((c) => chatStore.getChat(c.id))
+		.list()
+		.map((c) => chatStore.get(c.id))
 		.filter((c): c is ChatRecord => c !== null)
 		.map((c) => exportDialogue(c, false));
 	const trashed = readTrash().map((c) => exportDialogue(c, true));

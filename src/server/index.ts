@@ -1,19 +1,12 @@
 export * from "./turn/request.ts";
 export * from "./events-stream.ts";
 export * from "./chats.ts";
-export * from "./steers.ts";
-export * from "./stores.ts";
-export { readSettings as readSettingsRecord } from "../store/settings.ts";
+export { readSettings } from "../store/settings.ts";
 export { progressStore } from "../store/progress.ts";
 
 export * from "./keys.ts";
-export * from "./search.ts";
-export * from "./settings-body.ts";
-export * from "./turn/liveness.ts";
 export * from "./turn/registry.ts";
-export * from "./turn/dismissals.ts";
 export * from "./compaction.ts";
-export * from "./observability.ts";
 export * from "./tasks.ts";
 export * from "./model-error.ts";
 export * from "./model-catalog.ts";
@@ -86,7 +79,6 @@ export { DEVICE_COOKIE, safeNext } from "./remote-access.ts";
 export { isPairedToken } from "./remote-access-store.ts";
 export * from "./daylog.ts";
 export * from "./line.ts";
-export * from "./stage.ts";
 export * from "./body-limit.ts";
 export * from "./self-talk.ts";
 export * from "./freestyle.ts";

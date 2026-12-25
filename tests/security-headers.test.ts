@@ -78,12 +78,7 @@ describe("response headers", () => {
 		assert.deepEqual(policy.get("base-uri"), ["'self'"]);
 		assert.deepEqual(policy.get("form-action"), ["'self'"]);
 		assert.deepEqual(policy.get("frame-ancestors"), ["'none'"]);
-		assert.deepEqual(policy.get("connect-src"), [
-			"'self'",
-			"wss://api.deepgram.com",
-			"wss://api.phonic.ai",
-			"https://api.openai.com",
-		]);
+		assert.deepEqual(policy.get("connect-src"), ["'self'", "wss://api.phonic.ai", "https://api.openai.com"]);
 		assert.deepEqual(policy.get("frame-src"), [
 			"'self'",
 			"https://www.youtube-nocookie.com",

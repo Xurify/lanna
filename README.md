@@ -1,6 +1,6 @@
 # Lanna
 
-Version 0.1.2 — a local-first, agent-assisted language learning harness (Slovak built in, plus any language added from the app), with bridges from the languages you already know.
+Version 0.1.2 — a local-first language studio for one learner (Slovak built in, plus any language added from the app), with bridges from the languages you already know.
 
 What each page does is on the page, and the research behind each task is on **Sources** (`/sources`). This file holds what the app cannot show you: how to run it, keys, commands and limits. The rules for working on it are in [CLAUDE.md](CLAUDE.md).
 
@@ -101,10 +101,10 @@ On Windows, `npm test` and `npm run desktop:dev` use Unix-style env syntax. Run 
 
 ```
 npm run lexicon:export   # reads ../slovak.wiki, writes curriculum/slovak/lexicon.json
-npm run seed:build       # curriculum/slovak/seed-source.json → seed.json
+node scripts/build-word-clusters.mjs   # word groups: seed-source.json → src/core/word-clusters.ts
 ```
 
-The seed source is hand-written. Edit nodes, chains, clusters or goals there, then rebuild. An existing profile is not re-seeded. To start fresh, delete `data/profiles/slovak/`.
+The word groups in `curriculum/slovak/seed-source.json` are hand-written. Edit them there, then run the second command.
 
 ## Limits worth knowing
 
@@ -121,4 +121,4 @@ The seed source is hand-written. Edit nodes, chains, clusters or goals there, th
 
 ## License
 
-[AGPL-3.0](LICENSE).
+[AGPL-3.0](LICENSE). Lanna began as a fork of LearnHarness 0.3.8 by Amos Blomqvist, under the same license.

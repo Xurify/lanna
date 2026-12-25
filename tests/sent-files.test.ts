@@ -1,9 +1,3 @@
-/**
- * The sent-files rule (src/agent/tools/sent-files.ts): the tutor may read only
- * the PDFs and images the learner sent with the composer's buttons, which live
- * in PATHS.sentFiles. The read tool and the pdf reader are tested in their own
- * files; this one pins the resolver itself.
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";

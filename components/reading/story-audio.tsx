@@ -2,7 +2,7 @@
 
 import { CheckIcon, LoaderCircleIcon, Volume2Icon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
+import { useServerRefresh } from "@/components/server-events";
 import type { StoryAudioStatus } from "@/src/core";
 
 const number = (value: number) => value.toLocaleString("en");
@@ -29,12 +29,7 @@ export function StoryAudioControl() {
 		return () => controllerRef.current?.abort();
 	}, [load]);
 
-	useServerPushSync("story-audio-changed", () => void load(), {
-		active: running,
-		debounceMs: 250,
-		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
-		resyncWhenIdle: false,
-	});
+	useServerRefresh("story-audio-changed", () => void load(), { working: running });
 
 	const start = async () => {
 		setConfirming(false);
@@ -42,7 +37,7 @@ export function StoryAudioControl() {
 		const res = await fetch("/api/read/audio", { method: "POST" }).catch(() => null);
 		if (!res) return setError("The app did not answer.");
 		const body = (await res.json().catch(() => null)) as (StoryAudioStatus & { message?: string }) | null;
-		if (!res.ok) return setError(body?.message ?? `Could not start (${res.status}).`);
+		if (!res.ok) return setError(body?.message ?? "Could not start. Try again.");
 		if (body) setStatus(body);
 	};
 

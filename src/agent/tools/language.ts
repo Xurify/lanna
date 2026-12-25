@@ -1,12 +1,11 @@
-import * as fs from "node:fs";
-import * as path from "node:path";
 import { Type } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { activeProfile } from "../../../config.ts";
 import { checkNote, checkText } from "../../core/language-check.ts";
+import { bankLanguageName } from "../../core/explanation-bank.ts";
 import { referenceBlocks, searchReference } from "../../core/reference-search.ts";
-import { serverExecute } from "../tool-execute.ts";
-import { referenceDir } from "../language-reference.ts";
+import { activeProfile } from "../../../config.ts";
+import { defineTool } from "../define-tool.ts";
+import { referenceChapters } from "../language-reference.ts";
 import { formatEntry, loadLexicon, lookupWord, slovakLookup } from "../lexicon.ts";
 
 export interface ReviewSeam {
@@ -14,231 +13,186 @@ export interface ReviewSeam {
 	digest(): string;
 }
 
-const lookupInput = Type.Object({
-	word: Type.String({
-		minLength: 1,
-		description: "A word in any form (inflected forms, missing diacritics and English glosses also match).",
-	}),
-});
+const MATCHED_BY = {
+	exact: "exact match",
+	folded: "matched only without its accents: check the spelling",
+	english: "matched by its English meaning",
+} as const;
 
-const lookupWordTool: AgentTool<typeof lookupInput> = {
-	name: "lookup_word",
-	label: "lookup_word",
-	description:
-		"Look a word up in the bundled dictionary: lemma, English gloss, gender, frequency rank, checked declension or verified forms when available, and example sentences. Use it before asserting an inflected form, gender or conjugation you are not certain of, and before marking a learner's form wrong. Returns up to five entries; says plainly when nothing matches.",
-	parameters: lookupInput,
-	executionMode: "sequential",
-	execute: serverExecute("lookup_word", lookupInput, async ({ word }) => {
-		const result = lookupWord(word);
-		if (result.match === "none")
-			return `No dictionary entry matches "${word}" in the bundled ~7,000-lemma lexicon. This does not mean "${word}" is absent from Slovak; check slovak_reference (for Czech/English false friends or grammar notes) or research before claiming whether it exists or presenting a form as certain.`;
-		const how =
-			result.match === "exact"
-				? "exact match"
-				: result.match === "folded"
-					? "matched only after ignoring diacritics — check the spelling"
-					: "matched an English gloss";
-		return [
-			`${result.entries.length} entr${result.entries.length === 1 ? "y" : "ies"} for "${word}" (${how}). Slug in brackets.`,
-			...result.entries.map((e) => `[${e.slug}] ${formatEntry(e)}`),
-		].join("\n\n");
-	}),
-};
-
-function checkInputFor(language: string) {
-	return Type.Object({
-		text: Type.String({
-			minLength: 1,
-			maxLength: 2000,
-			description: `${language} text: the learner's sentence, or a correction you are about to give.`,
+function lookupWordTool(language: string): AgentTool<any> {
+	return defineTool({
+		name: "lookup_word",
+		description:
+			"Look a word up in the dictionary: lemma, meaning, gender, frequency rank, checked forms and example sentences. Use it before you state a form, gender or conjugation you are not certain of, and before you mark a learner's form wrong. Returns up to five entries.",
+		parameters: Type.Object({
+			word: Type.String({
+				minLength: 1,
+				description: "A word in any form. A missing accent and an English meaning also match.",
+			}),
 		}),
+		inOrder: true,
+		run: ({ word }) => {
+			const result = lookupWord(word);
+			if (result.match === "none")
+				return `The dictionary has no entry for "${word}". It is not complete, so the word may still exist in ${language}: check language_reference or research before you say whether it does or teach a form of it.`;
+			return [
+				`"${word}": ${MATCHED_BY[result.match]}. The slug is in brackets.`,
+				...result.entries.map((entry) => `[${entry.slug}] ${formatEntry(entry)}`),
+			].join("\n\n");
+		},
 	});
 }
 
-const CHECK_DESCRIPTIONS = {
-	slovak: `Check Slovak against the rules a program can verify for certain: so/zo/ku/vo before the sounds that need them, bezo/odo/predo/so before mňa and mnou and ku/vo before mne, ma/ťa (not mi/ti) after baví, zaujíma, mrzí, dvoje/troje with plural-only nouns like dvere, "nie je", no Czech letters, budem with a perfective infinitive or "budem ísť", Czech "jedná sa o", a plural past form beside sme (čítali sme), dva/dve/dvaja against the noun's gender, hrdina-type masculine animates taking -om not -ou (kolegom), no caron on d/t/n/l before e/i/í (tretej), and clitic order. Also says when a sentence is a curated dictionary example, which is correct Slovak. Run it before you mark a learner's sentence wrong and before you give a correction. A clean result does not prove a sentence right.`,
+const CHECKED_RULES = {
+	slovak: `Check Slovak against the rules a program can verify for certain: so/zo/ku/vo before the sounds that need them, bezo/odo/predo/so before mňa and mnou and ku/vo before mne, ma/ťa (not mi/ti) after baví, zaujíma, mrzí, dvoje/troje with plural-only nouns like dvere, "nie je", no Czech letters, budem with a perfective infinitive or "budem ísť", Czech "jedná sa o", a plural past form beside sme (čítali sme), dva/dve/dvaja against the noun's gender, hrdina-type masculine animates taking -om not -ou (kolegom), no caron on d/t/n/l before e/i/í (tretej), and clitic order. Also says when a sentence is a curated dictionary example, which is correct Slovak.`,
 	russian:
-		"Check Russian against the rules a program can verify for certain: жи/ши, ча/ща, чу/щу and и (not ы) after г, к, х; no Latin look-alike letter inside a Cyrillic word; -ся after a consonant and -сь after a vowel; -ться for the infinitive after хочу, могу, надо, буду and -тся after он, она, мне; со мной, ко мне, обо мне, во вторник, об этом; the case a preposition takes with a pronoun (у меня, с ним, к нему) and н- on him, her and them after a preposition; живу в Москве (prepositional, not accusative); на улице, на остановке; к маме (dative); у мамы, с мамой; вижу брата, вижу маму; мой брат, моя мама; не знаю written apart; потому что and чтобы; no perfective infinitive after буду or начал. Run it before you mark a learner's sentence wrong and before you give a correction. A clean result does not prove a sentence right.",
+		"Check Russian against the rules a program can verify for certain: жи/ши, ча/ща, чу/щу and и (not ы) after г, к, х; no Latin look-alike letter inside a Cyrillic word; -ся after a consonant and -сь after a vowel; -ться for the infinitive after хочу, могу, надо, буду and -тся after он, она, мне; со мной, ко мне, обо мне, во вторник, об этом; the case a preposition takes with a pronoun (у меня, с ним, к нему) and н- on him, her and them after a preposition; живу в Москве (prepositional, not accusative); на улице, на остановке; к маме (dative); у мамы, с мамой; вижу брата, вижу маму; мой брат, моя мама; не знаю written apart; потому что and чтобы; no perfective infinitive after буду or начал.",
 	estonian:
-		"Check Estonian against the rules a program can verify for certain: no Cyrillic look-alike letter inside a word; the bare verb after ei (ei tule, ei ole) and ära; a partitive object under negation (ma ei osta raamatut, mul ei ole autot); the da-infinitive after tahtma, võima, oskama, saama, meeldima and the ma-infinitive after hakkama and pidama; mulle meeldib; the verb ending that matches ma, sa, me, te, nad; mina olen (not mina on); elan Tallinnas but lähen Tallinnasse and lähen koju; the genitive before a postposition (laua peal, minu juures); and mind, sind, neid as the object of ootama, aitama, armastama. Run it before you mark a learner's sentence wrong and before you give a correction. A clean result does not prove a sentence right.",
+		"Check Estonian against the rules a program can verify for certain: no Cyrillic look-alike letter inside a word; the bare verb after ei (ei tule, ei ole) and ära; a partitive object under negation (ma ei osta raamatut, mul ei ole autot); the da-infinitive after tahtma, võima, oskama, saama, meeldima and the ma-infinitive after hakkama and pidama; mulle meeldib; the verb ending that matches ma, sa, me, te, nad; mina olen (not mina on); elan Tallinnas but lähen Tallinnasse and lähen koju; the genitive before a postposition (laua peal, minu juures); and mind, sind, neid as the object of ootama, aitama, armastama.",
 } as const;
 
-function checkTool(language: keyof typeof CHECK_DESCRIPTIONS): AgentTool<ReturnType<typeof checkInputFor>> {
-	const name = `check_${language}`;
-	const input = checkInputFor(language[0]!.toUpperCase() + language.slice(1));
-	return {
-		name,
-		label: name,
-		description: CHECK_DESCRIPTIONS[language],
-		parameters: input,
-		executionMode: "sequential",
-		execute: serverExecute(name, input, async ({ text }) => {
-			const check = checkText(language, text, language === "slovak" ? (slovakLookup() ?? undefined) : undefined);
+type CheckedLanguage = keyof typeof CHECKED_RULES;
+
+function hasChecker(profile: string): profile is CheckedLanguage {
+	return Object.hasOwn(CHECKED_RULES, profile);
+}
+
+function checkTextTool(profile: CheckedLanguage): AgentTool<any> {
+	return defineTool({
+		name: "check_text",
+		description: `${CHECKED_RULES[profile]} Run it before you mark a learner's sentence wrong and before you give a correction. A clean result does not prove a sentence right.`,
+		parameters: Type.Object({
+			text: Type.String({
+				minLength: 1,
+				maxLength: 2000,
+				description: "The learner's sentence, or a correction you are about to give.",
+			}),
+		}),
+		inOrder: true,
+		run: ({ text }) => {
+			const check = checkText(profile, text, profile === "slovak" ? (slovakLookup() ?? undefined) : undefined);
 			return (
 				(check && checkNote(check)) ??
 				"[Checker: none of the certain rules is broken. That does not prove the text right; use lookup_word for forms.]"
 			);
-		}),
-	};
+		},
+	});
 }
 
-const REFERENCE_DIR = referenceDir("slovak")!;
+const blocksByLanguage = new Map<string, ReturnType<typeof referenceBlocks>>();
 
-const REFERENCES: Record<string, string> = {
-	"grammar-core": "cases, agreement, verbs, aspect, prepositions: the overview",
-	nouns: "noun paradigms, plurals, genitive plural, names, place names",
-	"adjectives-pronouns-numerals": "adjectives, pronouns, numbers with nouns (dva/dve/dvaja, 2–4 vs 5+)",
-	"verb-forms": "conjugation, irregular verbs, past, future, imperative",
-	"aspect-and-motion": "aspect pairs, motion verbs, kde/kam/odkiaľ",
-	"valency-and-prepositions": "which case a verb or preposition takes",
-	"syntax-and-style": "clitic position, negation, word order",
-	"discourse-and-verb-precision":
-		"particles, connectives and clause types (napriek tomu, že; bez toho, aby), sa vs si, possession, prefix families",
-	"advanced-forms-and-usage":
-		"všetok, passive, participles, verbal nouns, impersonal predicates (prší, niet, treba), diminutives, numerals beyond counting, dates",
-	"orthography-and-punctuation": "i/y after consonants, so/zo/ku/vo, capitals, commas, quotes",
-	"phonology-and-orthography": "sounds, stress, vowel length, the rhythmic law (why krásny and not krásný)",
-	"lexical-choice-and-interference": "English and Czech traps, false friends",
-	"spoken-slovak-and-variation": "colloquial speech, register, greetings, idioms",
-	"foundations-and-core-communication": "beginner patterns with examples",
-};
-
-const referenceInput = Type.Object({
-	query: Type.Optional(
-		Type.String({
-			minLength: 2,
-			description:
-				'The point you are about to explain, in a few words with the Slovak forms: "locative v parku v dome", "dva dvaja with animals". Searches every chapter.',
-		}),
-	),
-	topic: Type.Optional(
-		Type.Union(
-			Object.keys(REFERENCES).map((k) => Type.Literal(k)),
-			{
-				description: `A whole chapter, when you need more than the passages: ${Object.entries(REFERENCES)
-					.map(([k, v]) => `${k} (${v})`)
-					.join("; ")}.`,
-			},
-		),
-	),
-});
-
-const EXCLUDED_FROM_SEARCH = new Set(["slovak-wiki-authoring", "practice-and-progression"]);
-
-let blocks: ReturnType<typeof referenceBlocks> | null = null;
-function allBlocks() {
-	blocks ??= referenceBlocks(
-		Object.fromEntries(
-			fs
-				.readdirSync(/*turbopackIgnore: true*/ REFERENCE_DIR)
-				.filter((file) => file.endsWith(".md") && !EXCLUDED_FROM_SEARCH.has(file.replace(/\.md$/u, "")))
-				.map((file) => [
-					file.replace(/\.md$/u, ""),
-					fs.readFileSync(path.join(/*turbopackIgnore: true*/ REFERENCE_DIR, file), "utf-8"),
-				]),
-		),
-	);
+function blocksOf(profile: string) {
+	let blocks = blocksByLanguage.get(profile);
+	if (!blocks) {
+		blocks = referenceBlocks(Object.fromEntries(referenceChapters(profile).map(({ id, markdown }) => [id, markdown])));
+		blocksByLanguage.set(profile, blocks);
+	}
 	return blocks;
 }
 
-const NOT_IN_REFERENCE =
-	"Explain from the passage whose heading names your point; a passage about another case or form does not answer it. If none does, search again with other words or read its chapter with `topic`. Still nothing: give examples and say you are not certain of the reason, but never claim there is no rule. A rule of Russian or Czech is not a Slovak rule until a passage says so.";
+function whenTheReferenceIsSilent(profile: string): string {
+	return `Explain from the passage whose heading names your point; a passage about another case or form does not answer it. If none does, search again with other words or read its chapter with \`chapter\`. Still nothing: give examples and say you are not certain of the reason, but never claim there is no rule. A rule of another language is not a rule of ${bankLanguageName(profile)} until a passage says so.`;
+}
 
-export function referencePassagesIfFound(query: string): string | null {
-	const found = searchReference(allBlocks(), query);
+export function findReferencePassages(query: string, profile: string = activeProfile()): string | null {
+	const found = searchReference(blocksOf(profile), query);
 	if (found.length === 0) return null;
 	return [
-		`Passages from the Slovak reference for "${query}":`,
+		`Passages from the ${bankLanguageName(profile)} reference for "${query}":`,
 		...found.map((passage) => `[${passage.chapter} · ${passage.heading}]\n${passage.text}`),
-		NOT_IN_REFERENCE,
+		whenTheReferenceIsSilent(profile),
 	].join("\n\n");
 }
 
-export function referencePassages(query: string): string {
-	return referencePassagesIfFound(query) ?? `Nothing in the Slovak reference matches "${query}". ${NOT_IN_REFERENCE}`;
+export function referencePassages(query: string, profile: string = activeProfile()): string {
+	return (
+		findReferencePassages(query, profile) ??
+		`Nothing in the ${bankLanguageName(profile)} reference matches "${query}". ${whenTheReferenceIsSilent(profile)}`
+	);
 }
 
-const slovakReferenceTool: AgentTool<typeof referenceInput> = {
-	name: "slovak_reference",
-	label: "slovak_reference",
-	description:
-		"Search the Slovak reference (the slovak-language skill: rules with checked examples). Pass `query` with the point you are about to explain to get the passages that state it, from every chapter. Do this before you give a reason for a form or state a rule you are not certain of, rather than reconstructing it from memory. Pass `topic` only to read a whole chapter.",
-	parameters: referenceInput,
-	executionMode: "sequential",
-	execute: serverExecute("slovak_reference", referenceInput, async ({ query, topic }) => {
-		try {
-			if (query) return referencePassages(query);
-			if (topic) return fs.readFileSync(path.join(/*turbopackIgnore: true*/ REFERENCE_DIR, `${topic}.md`), "utf-8");
-			return "Pass `query` with the point you are explaining.";
-		} catch {
-			return "The Slovak reference is not available here. Say you are not certain rather than guessing.";
-		}
-	}),
-};
+function languageReferenceTool(profile: string): AgentTool<any> {
+	const chapters = referenceChapters(profile);
+	const language = bankLanguageName(profile);
+	return defineTool({
+		name: "language_reference",
+		description: `Search the ${language} reference: rules with checked examples. Pass \`query\` with the point you are about to explain to get the passages that state it. Do this before you give a reason for a form or state a rule you are not certain of. Pass \`chapter\` only to read a whole chapter.`,
+		parameters: Type.Object({
+			query: Type.Optional(
+				Type.String({
+					minLength: 2,
+					description: `The point in a few words, with the ${language} forms. Searches every chapter.`,
+				}),
+			),
+			chapter: Type.Optional(
+				Type.Union(
+					chapters.map(({ id }) => Type.Literal(id)),
+					{
+						description: `A whole chapter, when the passages are not enough: ${chapters.map(({ id, title }) => `${id} (${title})`).join("; ")}.`,
+					},
+				),
+			),
+		}),
+		inOrder: true,
+		run: ({ query, chapter }) => {
+			if (query) return referencePassages(query, profile);
+			const whole = chapters.find(({ id }) => id === chapter);
+			return whole?.markdown ?? "Pass `query` with the point you are explaining.";
+		},
+	});
+}
 
-const enqueueInput = Type.Object({
-	words: Type.Array(Type.String({ minLength: 1 }), {
-		minItems: 1,
-		maxItems: 20,
-		description: "Words taught in this session — lemmas (with diacritics) or dictionary slugs from lookup_word.",
-	}),
-});
-
-function addToReviewTool(seam: ReviewSeam): AgentTool<typeof enqueueInput> {
-	return {
+function addToReviewTool(review: ReviewSeam): AgentTool<any> {
+	return defineTool({
 		name: "add_to_review",
-		label: "add_to_review",
 		description:
-			"Add words this session actually taught to the learner's spaced-review deck (cloze sentences scheduled with FSRS), so they come back before they are forgotten. Use lemmas or slugs; words the dictionary lacks are reported back, not added.",
-		parameters: enqueueInput,
-		execute: serverExecute("add_to_review", enqueueInput, async ({ words }) => {
-			const lexicon = loadLexicon();
-			const slugs: string[] = [];
+			"Add words this chat taught to the learner's review deck, so they come back before they are forgotten. A word the dictionary lacks is named back to you, not added.",
+		parameters: Type.Object({
+			words: Type.Array(Type.String({ minLength: 1 }), {
+				minItems: 1,
+				maxItems: 20,
+				description: "Dictionary forms with their accents, or slugs from lookup_word.",
+			}),
+		}),
+		run: ({ words }) => {
+			const bySlug = loadLexicon()?.bySlug;
+			const known: string[] = [];
 			const unknown: string[] = [];
-			for (const w of words) {
-				const byLemma = lookupWord(w);
-				const entry = lexicon?.bySlug.get(w) ?? (byLemma.match === "exact" ? byLemma.entries[0] : undefined);
-				if (entry) slugs.push(entry.slug);
-				else unknown.push(w);
+			for (const word of words) {
+				const found = lookupWord(word);
+				const entry = bySlug?.get(word) ?? (found.match === "exact" ? found.entries[0] : undefined);
+				if (entry) known.push(entry.slug);
+				else unknown.push(word);
 			}
-			const added = seam.enqueue(slugs);
-			const skipped = slugs.filter((s) => !added.includes(s));
+			const added = review.enqueue(known);
+			const skipped = known.filter((slug) => !added.includes(slug));
 			return [
 				added.length ? `Added to review: ${added.join(", ")}.` : "Nothing new was added.",
-				skipped.length ? `Already in the deck or without a usable sentence: ${skipped.join(", ")}.` : "",
-				unknown.length ? `Not in the dictionary: ${unknown.join(", ")}.` : "",
+				skipped.length ? `Already in the deck, or without a sentence to practice: ${skipped.join(", ")}.` : null,
+				unknown.length ? `Not in the dictionary: ${unknown.join(", ")}.` : null,
 			]
-				.filter(Boolean)
+				.filter((line) => line !== null)
 				.join(" ");
-		}),
-	};
+		},
+	});
 }
 
-const statusInput = Type.Object({});
-
-function reviewStatusTool(seam: ReviewSeam): AgentTool<typeof statusInput> {
-	return {
+function reviewStatusTool(review: ReviewSeam): AgentTool<any> {
+	return defineTool({
 		name: "review_status",
-		label: "review_status",
 		description:
-			"The learner's spaced-review deck at a glance: how many words, how many are stable, how many are due, and which words keep being missed in Review. Read it when choosing vocabulary for checks or practice.",
-		parameters: statusInput,
-		execute: serverExecute("review_status", statusInput, async () => seam.digest()),
-	};
+			"The learner's review deck: how many words, how many are stable or due, and which ones they keep missing. Read it when you choose words to practice.",
+		parameters: Type.Object({}),
+		run: () => review.digest(),
+	});
 }
 
-export function languageTools(review?: ReviewSeam): Record<string, AgentTool<any>> {
-	const tools: Record<string, AgentTool<any>> = {};
-	if (loadLexicon()) tools.lookup_word = lookupWordTool;
+export function languageTools(review?: ReviewSeam): AgentTool<any>[] {
 	const profile = activeProfile();
-	if (profile === "slovak") {
-		tools.check_slovak = checkTool("slovak");
-		tools.slovak_reference = slovakReferenceTool;
-	}
-	if (profile === "russian" || profile === "estonian") tools[`check_${profile}`] = checkTool(profile);
-	if (review) {
-		tools.add_to_review = addToReviewTool(review);
-		tools.review_status = reviewStatusTool(review);
-	}
-	return tools;
+	return [
+		...(loadLexicon() ? [lookupWordTool(bankLanguageName(profile))] : []),
+		...(hasChecker(profile) ? [checkTextTool(profile)] : []),
+		...(referenceChapters(profile).length > 0 ? [languageReferenceTool(profile)] : []),
+		...(review ? [addToReviewTool(review), reviewStatusTool(review)] : []),
+	];
 }

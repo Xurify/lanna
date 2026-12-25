@@ -1,11 +1,3 @@
-/**
- * REVIEW BLANKS (2026-11-17): how many words a card hides follows the card's
- * own memory (FSRS stability), and the extra words are ones the deck proves
- * the learner knows, weakest first. No setting.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

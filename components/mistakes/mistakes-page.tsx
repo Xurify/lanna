@@ -10,12 +10,13 @@ import {
 	LoaderCircleIcon,
 	PlusIcon,
 	RefreshCwIcon,
-	SparklesIcon,
+	PenLineIcon,
 } from "lucide-react";
 import { EmptyState } from "@/components/quiet/empty-state";
 import { cn } from "@/lib/utils";
 import { SidebarToggle } from "@/components/sidebar";
 import {
+	dateWords,
 	FORM_SLIPS,
 	FORM_SLIP_LABEL,
 	guideReadiness,
@@ -82,7 +83,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 			</header>
 			<main className="mx-auto w-full max-w-3xl px-5 pb-20" data-testid="mistakes">
 				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Mistakes</h1>
+				<h1 className="q-title mt-3">Mistakes</h1>
 				<p className="q-line dim mt-2 max-w-2xl">
 					Read from your first tries: the answer you gave before any hint. A miss you then got right still counts here,
 					because that is the one to work on.
@@ -94,7 +95,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 							<>
 								Last analyzed{" "}
 								<time dateTime={a.at} suppressHydrationWarning className="font-semibold text-ink-2">
-									{new Date(a.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+									{dateWords(a.at, "dayAndTime")}
 								</time>
 								{a.from ? ` · ${a.reps} first tries, ${a.from} to ${a.to}` : ""}
 							</>
@@ -135,7 +136,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 					</p>
 				)}
 
-				{a && a.reps === 0 && !a.chat?.answers && !(a.hardwords ?? 0) && !a.writing?.slips ? (
+				{a && a.reps === 0 && !a.chat?.answers && !a.chat?.unprompted && !(a.hardwords ?? 0) && !a.writing?.slips ? (
 					<EmptyState
 						className="mt-8"
 						testid="mistakes-empty"
@@ -345,7 +346,7 @@ function GuideCard({
 				</h2>
 				{guide && (
 					<p className="text-xs text-ink-3" suppressHydrationWarning>
-						Written {new Date(guide.at).toLocaleDateString(undefined, { dateStyle: "medium" })}
+						Written {dateWords(guide.at, "dayAndYear")}
 						{guideCurrent ? "" : " · your answers have changed since"}
 					</p>
 				)}
@@ -387,7 +388,7 @@ function GuideCard({
 						className="q-btn sec"
 						data-testid="mistakes-write-guide"
 					>
-						{busy ? <LoaderCircleIcon className="q-ico animate-spin" /> : <SparklesIcon className="q-ico" />}
+						{busy ? <LoaderCircleIcon className="q-ico animate-spin" /> : <PenLineIcon className="q-ico" />}
 						{guide ? (guideCurrent ? "Guide is up to date" : "Write it again") : "Write my guide"}
 					</button>
 					<p className="text-xs text-ink-3" data-testid="guide-privacy">
@@ -550,12 +551,13 @@ function MixupsSection({ a }: { a: MistakeAnalysis }) {
 
 function ChatSection({ chat }: { chat: ChatAnalysis }) {
 	const lang = useActiveLanguage();
-	if (!chat.misses) return null;
+	const unprompted = chat.unprompted ?? 0;
+	if (!chat.misses && !unprompted) return null;
 	return (
 		<Section
 			id="mistakes-chats"
 			title="From your chats"
-			line={`${chat.answers} graded ${chat.answers === 1 ? "answer" : "answers"} in ${chat.chats} ${chat.chats === 1 ? "chat" : "chats"}: ${chat.firstTryRight} right with no hint, ${chat.misses} missed${chat.hinted ? `, ${chat.hinted} right after a hint` : ""}. A unit missed ${WEAK_CHAT_MISSES} times in ${WEAK_CHAT_DAYS} days goes on Today as a weak spot.`}
+			line={`${chat.answers} graded ${chat.answers === 1 ? "answer" : "answers"} in ${chat.chats} ${chat.chats === 1 ? "chat" : "chats"}: ${chat.firstTryRight} right with no hint, ${chat.misses} missed${chat.hinted ? `, ${chat.hinted} right after a hint` : ""}.${unprompted ? ` ${unprompted} more in messages you wrote on your own.` : ""} A unit missed ${WEAK_CHAT_MISSES} times in ${WEAK_CHAT_DAYS} days goes on Today as a weak spot.`}
 		>
 			{chat.units.length > 0 && (
 				<ul className="q-card flex flex-col divide-y divide-border" data-testid="mistakes-chat-units">

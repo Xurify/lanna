@@ -102,7 +102,7 @@ export function NumberPicker({
 				</button>
 			))}
 			<div
-				className="flex items-center rounded-xl border-2 border-border focus-within:border-go"
+				className="flex items-center rounded-xl border-2 border-border focus-within:border-teal"
 				data-testid={testid ? `${testid}-custom` : undefined}
 			>
 				<button
@@ -319,7 +319,7 @@ export function LanguagePicker({
 												className={cn(
 													"flex items-center gap-2 rounded-sm px-2.5 py-1.5 text-left font-ui text-sm font-semibold transition-colors",
 													on
-														? "bg-go/10 text-foreground"
+														? "bg-teal/10 text-foreground"
 														: "text-muted-foreground hover:bg-accent hover:text-foreground",
 												)}
 												data-testid={`${testid}-pick-${l.id}`}
@@ -327,7 +327,7 @@ export function LanguagePicker({
 												<span
 													className={cn(
 														"flex size-4 shrink-0 items-center justify-center rounded-full border-2",
-														on ? "border-go bg-go text-go-ink" : "border-border",
+														on ? "border-teal bg-teal text-on-teal" : "border-border",
 													)}
 												>
 													{on && <CheckIcon className="size-3" strokeWidth={3} />}
@@ -350,7 +350,7 @@ export function LanguagePicker({
 									<button
 										type="button"
 										onClick={close}
-										className="rounded-sm bg-go px-3 py-1.5 font-ui text-xs font-semibold text-go-ink hover:brightness-110"
+										className="rounded-sm bg-teal px-3 py-1.5 font-ui text-xs font-semibold text-on-teal hover:brightness-110"
 										data-testid={`${testid}-done`}
 									>
 										Done
@@ -400,7 +400,7 @@ export function LanguagePicker({
 								</span>
 								<div className="ml-auto flex shrink-0 items-center gap-2.5">
 									{level === undefined && (
-										<span className="font-ui text-xs font-medium text-sun/90" data-testid={`level-${id}-unset`}>
+										<span className="font-ui text-xs font-medium text-teal/90" data-testid={`level-${id}-unset`}>
 											Pick a level
 										</span>
 									)}
@@ -463,7 +463,7 @@ export function PickSome<T extends string>({
 						data-testid={testid ? `${testid}-${it.id}` : undefined}
 					>
 						{on && max > 1 && (
-							<span className="flex size-5 items-center justify-center rounded-full bg-go font-ui text-[11px] font-semibold text-go-ink">
+							<span className="flex size-5 items-center justify-center rounded-full bg-teal font-ui text-[11px] font-semibold text-on-teal">
 								{at + 1}
 							</span>
 						)}

@@ -302,7 +302,7 @@ export function IslandDetail({
 			</button>
 
 			<div className="mt-4 flex items-baseline justify-between gap-4">
-				<h1 className="font-ui text-[30px] font-[600] tracking-[-0.028em] text-foreground">{island.topic}</h1>
+				<h1 className="q-title">{island.topic}</h1>
 				<span className="shrink-0 font-ui text-[13px] text-ink-3">{island.level}</span>
 			</div>
 			<p className="mt-1 font-prose text-[13px] text-ink-3">

@@ -1,14 +1,3 @@
-/**
- * WATCH PINS (2026-10-28): a YouTube link becomes a guided
- * video — the link parsed, the caption formats read, the cues cut into
- * lines the ear can hold, the coverage and pre-teach pass, the record on
- * disk from a scripted engine (translation + questions), the watching
- * recorded (first-listen stats, XP, the deck), the daily plan and the
- * strand balance counting it.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -26,7 +15,7 @@ const { captionLanguageName } = await import("../src/core/language.ts");
 const sentences = await import("../src/core/watch-sentences.ts");
 const { dailyPlan, curriculumState } = await import("../src/core/curriculum.ts");
 type UnitId = import("../src/core/lesson.ts").UnitId;
-const { strandMinutes } = await import("../src/core/strands.ts");
+const { strandParts } = await import("../src/core/strands.ts");
 const { QUESTION_PLAN } = await import("../src/core/reading.ts");
 const watch = await import("../src/server/watch.ts");
 const watchCaptions = await import("../src/server/watch-captions.ts");
@@ -137,12 +126,6 @@ test("the caption formats: json3 (rolling appends folded in), VTT, both XML shap
 	assert.deepEqual(srv3, [{ start: 1.5, dur: 2, text: "Ahoj svet" }]);
 	assert.equal(core.parseCaptions(FIXTURE).length, 20);
 	assert.equal(core.parseCaptions(VTT).length, 3);
-});
-
-test("stripOverlap drops the tail a rolling caption repeats", () => {
-	assert.equal(core.stripOverlap("ahoj ako sa máš", "ako sa máš dobre"), "dobre");
-	assert.equal(core.stripOverlap("ahoj ako sa máš", "ahoj ako sa máš"), "");
-	assert.equal(core.stripOverlap("ahoj", "svet"), "svet");
 });
 
 test("segmentCues: punctuation closes a line, the word and time limits cut long speech, a silence ends a line, times never run backwards", () => {
@@ -421,7 +404,7 @@ test("dailyPlan: a waiting video is a Watch task; none when nothing waits", () =
 		watch: { id: "dQw4w9WgXcQ", title: "Bratislava", minutes: 4, coverage: 0.91 },
 	});
 	assert.equal(done.tasks.find((t) => t.id === "watch")!.done, true);
-	assert.equal(strandMinutes({ watches: 2 }).input, 16);
+	assert.equal(strandParts({ watches: 2 }).minutes.input, 16);
 
 	const tight = { ...base, minutesPerDay: 15 };
 	const long = { id: "dQw4w9WgXcQ", title: "Bratislava", minutes: 20, coverage: 0.91 };
@@ -677,7 +660,6 @@ describe("a video on a scripted engine", () => {
 		const state = watch.watchState();
 		assert.equal(state.library.length, 1);
 		assert.equal(state.library[0]!.watches, 0);
-		assert.equal(watch.pendingVideo()!.id, "dQw4w9WgXcQ");
 		const task = progressSummary().plan.tasks.find((t) => t.id === "watch");
 		assert.ok(task, "the daily plan carries the waiting video");
 		assert.equal(task.href, "/watch?id=dQw4w9WgXcQ");
@@ -764,7 +746,6 @@ describe("a video on a scripted engine", () => {
 		assert.equal(lib.watches, 1);
 		assert.equal(lib.lastScore!.correct, out.correct);
 		assert.ok(lib.lastGotFirst! > 0);
-		assert.equal(watch.pendingVideo()!.id, "AAAAAAAAAAA", "the other, unwatched video waits");
 		assert.equal(out.summary.plan.tasks.find((t) => t.id === "watch")!.done, true);
 		// The watching's own 6 measured minutes, not the plan's 8.
 		assert.equal(out.summary.balance.minutes.input, 6);
@@ -1350,7 +1331,7 @@ test("preview translation error names provider and model when translation fails 
 	});
 	assert.equal(video.translatedBy, "none");
 	assert.match(video.translationError ?? "", /OpenAI/);
-	assert.match(video.translationError ?? "", /gpt-5\.4-mini|401/);
+	assert.match(video.translationError ?? "", /GPT-5\.4 mini/);
 	videoStore.remove(video.id);
 });
 

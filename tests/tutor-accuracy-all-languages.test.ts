@@ -7,7 +7,7 @@ import { createFauxCore, fauxAssistantMessage, fauxText } from "@earendil-works/
 import { withProfile } from "../config.ts";
 import { resolveExplainTurn } from "../src/agent/explain-turn.ts";
 import { explanationContextFor, partialBankNoteForUsage } from "../src/agent/explanation-bank.ts";
-import { composeInstructions } from "../src/agent/teacher-agent.ts";
+import { tutorInstructions } from "../src/agent/instructions.ts";
 import { isExplanationQuestion } from "../src/core/explain-question.ts";
 import {
 	bankIntro,
@@ -29,17 +29,17 @@ const PROMPT_BASELINE_BYTES = { slovak: 36_328, russian: 30_341, estonian: 29_74
 describe("the base chat prompt per language", () => {
 	for (const profile of PROFILES) {
 		it(`${profile} stays at least 25% below its baseline`, () => {
-			const bytes = withProfile(profile, () => Buffer.byteLength(composeInstructions("chat"), "utf8"));
+			const bytes = withProfile(profile, () => Buffer.byteLength(tutorInstructions(), "utf8"));
 			const budget = Math.floor(PROMPT_BASELINE_BYTES[profile] * 0.75);
 			assert.ok(bytes <= budget, `${profile} prompt is ${bytes} bytes, over its ${budget}-byte budget`);
 		});
 	}
 
-	it("keeps the Slovak-only tools out of the Russian and Estonian prompts' own doctrine", () => {
-		for (const profile of ["russian", "estonian"] as const) {
+	it("names the checker and the reference in every language's prompt", () => {
+		for (const profile of PROFILES) {
 			const language = fs.readFileSync(path.join(ROOT, `src/agent/prompts/language/10-${profile}.md`), "utf8");
-			assert.ok(!language.includes("check_slovak"), profile);
-			assert.ok(!language.includes("slovak_reference"), profile);
+			assert.match(language, /`check_text`/u, profile);
+			assert.match(language, /`language_reference`/u, profile);
 		}
 	});
 });
@@ -66,18 +66,10 @@ describe("the checked explanation banks", () => {
 		});
 	}
 
-	it("introduces each bank in its own language and points away from Slovak tools elsewhere", () => {
-		assert.match(bankIntro("slovak"), /Slovak reference[\s\S]*`slovak_reference`/u);
-		for (const [profile, name] of [
-			["russian", "Russian"],
-			["estonian", "Estonian"],
-		] as const) {
-			for (const intro of [bankIntro(profile), partialBankIntro(profile)]) {
-				assert.ok(!intro.includes("slovak_reference"), `${profile} intro names a Slovak tool`);
-				assert.match(intro, /`lookup_word` or `research`/u);
-			}
-			assert.ok(bankIntro(profile).includes(`${name} reference`));
-		}
+	it("introduces each bank with its own language's reference", () => {
+		assert.match(bankIntro("slovak"), /Slovak reference[\s\S]*`language_reference`/u);
+		assert.match(bankIntro("russian"), /Russian reference[\s\S]*`language_reference`/u);
+		assert.match(bankIntro("estonian"), /Estonian reference[\s\S]*`language_reference`/u);
 	});
 
 	it("routes with a catalog of the profile's own entries", () => {
@@ -135,7 +127,7 @@ describe("explanation questions beyond Slovak", () => {
 		] as const) {
 			assert.ok(!isExplanationQuestion(question), question);
 			const note = explanationContextFor(question, profile);
-			assert.ok(note?.startsWith(partialBankIntro(profile)), `${profile}: no partial note for ${question}`);
+			assert.ok(note?.startsWith(partialBankIntro()), `${profile}: no partial note for ${question}`);
 		}
 		assert.equal(partialBankNoteForUsage("Is 'Idem do banky' right?", "slovak"), null);
 		assert.equal(partialBankNoteForUsage("Let's practise ordering coffee.", "russian"), null);
@@ -157,8 +149,8 @@ describe("explanation questions beyond Slovak", () => {
 			const guided = await resolveExplainTurn({ profile, question, routerEngine });
 			assert.equal(guided.kind, "guided", profile);
 			if (guided.kind !== "guided") continue;
-			assert.equal(guided.referencePassages, null, `${profile}: Slovak passages leaked`);
-			assert.ok(guided.note?.startsWith(partialBankIntro(profile)), profile);
+			assert.ok(!guided.referencePassages?.includes("Slovak reference"), `${profile}: Slovak passages leaked`);
+			assert.ok(guided.note?.startsWith(partialBankIntro()), profile);
 		}
 	});
 });

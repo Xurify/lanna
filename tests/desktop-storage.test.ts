@@ -1,8 +1,3 @@
-/**
- * Settings → Storage, desktop side: the two handlers touch only Electron's HTTP
- * cache and only for the app's own window, and the preload forwards to exactly
- * those two channels.
- */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";

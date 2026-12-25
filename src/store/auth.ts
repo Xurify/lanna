@@ -1,96 +1,56 @@
 import fs from "node:fs";
 import path from "node:path";
 import { AUTH_FILE } from "../../config.ts";
-import type { AuthStore } from "../core/ports.ts";
 import { writeFileAtomic } from "./atomic-file.ts";
 
-function readMap(): Record<string, string> {
+const OWNER_ONLY = 0o600;
+
+function readJson(file: string): unknown {
 	try {
-		const raw = JSON.parse(fs.readFileSync(AUTH_FILE, "utf-8"));
-		if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-		return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === "string") as [string, string][]);
+		return JSON.parse(fs.readFileSync(file, "utf-8"));
 	} catch {
-		return {};
+		return null;
 	}
 }
 
-function writeJson(file: string, map: Record<string, string>): void {
-	writeFileAtomic(file, `${JSON.stringify(map, null, "\t")}\n`, { mode: 0o600 });
+function writeJson(file: string, content: unknown): void {
+	writeFileAtomic(file, `${JSON.stringify(content, null, "\t")}\n`, { mode: OWNER_ONLY });
 }
 
-function writeMap(map: Record<string, string>): void {
-	writeJson(AUTH_FILE, map);
+function textByName(file: string) {
+	const all = (): Record<string, string> => {
+		const stored = readJson(file);
+		if (stored === null || typeof stored !== "object" || Array.isArray(stored)) return {};
+		return Object.fromEntries(
+			Object.entries(stored).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+		);
+	};
+	return {
+		all,
+		set: (name: string, text: string) => writeJson(file, { ...all(), [name]: text }),
+		delete: (name: string) => {
+			const { [name]: removed, ...rest } = all();
+			if (removed !== undefined) writeJson(file, rest);
+		},
+	};
 }
 
-const SAVED_FILE = path.join(path.dirname(AUTH_FILE), "auth-saved.json");
+const beside = (name: string) => path.join(path.dirname(AUTH_FILE), name);
+const DISABLED_FILE = beside("auth-disabled.json");
 
-function readSaved(): Record<string, string> {
-	try {
-		const raw = JSON.parse(fs.readFileSync(SAVED_FILE, "utf-8"));
-		if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-		return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === "string") as [string, string][]);
-	} catch {
-		return {};
-	}
-}
+export const savedKeys = textByName(AUTH_FILE);
+export const keySaveDates = textByName(beside("auth-saved.json"));
 
-export const authKeySavedAt = {
-	all(): Record<string, string> {
-		return readSaved();
-	},
-	set(name: string, iso: string): void {
-		const map = readSaved();
-		map[name] = iso;
-		writeJson(SAVED_FILE, map);
-	},
-	delete(name: string): void {
-		const map = readSaved();
-		if (!(name in map)) return;
-		delete map[name];
-		writeJson(SAVED_FILE, map);
-	},
-};
-
-export const authStore: AuthStore = {
-	authVars() {
-		return readMap();
-	},
-	setAuthVar(name, value) {
-		const map = readMap();
-		map[name] = value;
-		writeMap(map);
-	},
-	deleteAuthVar(name) {
-		const map = readMap();
-		if (!(name in map)) return;
-		delete map[name];
-		writeMap(map);
-	},
-};
-
-const DISABLED_FILE = path.join(path.dirname(AUTH_FILE), "auth-disabled.json");
-
-function readDisabled(): string[] {
-	try {
-		const raw = JSON.parse(fs.readFileSync(DISABLED_FILE, "utf-8"));
-		return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
-	} catch {
-		return [];
-	}
-}
-
-export const authKeyDisabled = {
+export const disabledKeys = {
 	all(): ReadonlySet<string> {
-		return new Set(readDisabled());
-	},
-	has(name: string): boolean {
-		return readDisabled().includes(name);
+		const stored = readJson(DISABLED_FILE);
+		return new Set(Array.isArray(stored) ? stored.filter((name) => typeof name === "string") : []);
 	},
 	set(name: string, disabled: boolean): void {
-		const names = new Set(readDisabled());
+		const names = new Set(this.all());
 		if (names.has(name) === disabled) return;
 		if (disabled) names.add(name);
 		else names.delete(name);
-		writeFileAtomic(DISABLED_FILE, `${JSON.stringify([...names].sort(), null, "\t")}\n`);
+		writeJson(DISABLED_FILE, [...names].toSorted());
 	},
 };

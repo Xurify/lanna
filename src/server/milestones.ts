@@ -438,9 +438,8 @@ export async function addCustomMilestone(
 	const usage = { model: resolved.model, steps: [] as ReturnType<typeof usageStep>[] };
 	let answer: string;
 	try {
-		const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-		({ text: answer } = await runSubagent([], {
-			role: "researcher",
+		const { askModel } = await import("../agent/ask-model.ts");
+		({ text: answer } = await askModel({
 			engine: resolved.engine,
 			systemPrompt: customMilestoneSystem(),
 			prompt: `The learner wrote: "${text}"`,
@@ -461,10 +460,6 @@ export async function addCustomMilestone(
 	};
 	milestoneStore.upsert(record);
 	return { record, reused: false };
-}
-
-export function removeCustomMilestone(id: string, now = new Date()): boolean {
-	return milestoneStore.remove(id, now);
 }
 
 export function setMilestoneHidden(id: string, hidden: boolean, now = new Date()): boolean {

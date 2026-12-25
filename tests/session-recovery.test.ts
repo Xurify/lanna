@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import { CONNECTION_DROPPED } from "../components/session/model.ts";
 import { model, sseResponse, turnFetch } from "./helpers/session-wire.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
 	globalThis.fetch = realFetch;
 });
-
-const CONNECTION_DROPPED = "The connection dropped before the turn completed.";
 
 const truncated = () =>
 	sseResponse({ type: "message_start", message: { role: "assistant", content: [{ type: "text", text: "partial" }] } });

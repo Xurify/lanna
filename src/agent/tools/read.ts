@@ -1,110 +1,70 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { Type } from "typebox";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { serverExecute, type ImageFileResult } from "../tool-execute.ts";
+import { defineTool, type ToolReply } from "../define-tool.ts";
+import { withPdf } from "../pdf/document.ts";
+import { hasLittleText } from "../pdf/tools.ts";
 import { resolveSentFile } from "./sent-files.ts";
-import { pdfExtract, pdfInfo } from "../subagents/pdf-ops.ts";
 
-const MAX_LINES = 2000;
+const PDF_PAGES_IN_CHAT = 10;
+const TEXT_LIMIT = 48_000;
 
-const INLINE_PDF_MAX_PAGES = 10;
-const INLINE_PDF_MIN_PAGE_TEXT = 40;
-const MAX_BYTES = 50 * 1024;
-
-const IMAGE_MIME: Record<string, string> = {
-	".jpg": "image/jpeg",
-	".jpeg": "image/jpeg",
-	".png": "image/png",
-	".gif": "image/gif",
-	".webp": "image/webp",
+const IMAGE_TYPES: Record<string, string> = {
 	".bmp": "image/bmp",
+	".gif": "image/gif",
+	".jpeg": "image/jpeg",
+	".jpg": "image/jpeg",
+	".png": "image/png",
+	".webp": "image/webp",
 };
 
-const readInput = Type.Object({
-	path: Type.String({ minLength: 1, description: "Path to the file to read (relative or absolute)" }),
-	offset: Type.Optional(Type.Integer({ minimum: 1, description: "Line number to start reading from (1-indexed)" })),
-	limit: Type.Optional(Type.Integer({ minimum: 1, description: "Maximum number of lines to read" })),
-});
-
-function formatSize(bytes: number): string {
-	return bytes >= 1024 ? `${(bytes / 1024).toFixed(1)}KB` : `${bytes}B`;
+function pageList(pages: readonly number[]): string {
+	return `${pages.length === 1 ? "page" : "pages"} ${pages.join(", ")}`;
 }
 
-function readTextSlice(text: string, offset: number | undefined, limit: number | undefined): string {
-	const allLines = text.split("\n");
-	const totalLines = allLines.length;
-	const startLine = offset ? Math.max(0, offset - 1) : 0;
-	if (startLine >= totalLines) {
-		throw new Error(`Offset ${offset} is beyond end of file (${totalLines} lines total)`);
-	}
-	let selected = allLines.slice(startLine, limit !== undefined ? startLine + limit : totalLines);
-	let truncatedBy: "lines" | "bytes" | null = null;
-	if (selected.length > MAX_LINES) {
-		selected = selected.slice(0, MAX_LINES);
-		truncatedBy = "lines";
-	}
-	if (Buffer.byteLength(selected.join("\n"), "utf-8") > MAX_BYTES) {
-		while (selected.length > 0 && Buffer.byteLength(selected.join("\n"), "utf-8") > MAX_BYTES) {
-			selected.pop();
-		}
-		truncatedBy = "bytes";
-	}
-	if (truncatedBy === null) {
-		const remaining = totalLines - (startLine + selected.length);
-		if (remaining > 0) {
-			return `${selected.join("\n")}\n\n[${remaining} more lines in file. Use offset=${startLine + selected.length + 1} to continue.]`;
-		}
-		return selected.join("\n");
-	}
-	const endLineDisplay = startLine + selected.length;
-	const reason = truncatedBy === "lines" ? `${MAX_LINES} line limit` : `${formatSize(MAX_BYTES)} limit`;
-	return `${selected.join("\n")}\n\n[Showing lines ${startLine + 1}-${endLineDisplay} of ${totalLines} (${reason}). Use offset=${endLineDisplay + 1} to continue.]`;
+async function readPdfInChat(file: string): Promise<string> {
+	const name = path.basename(file);
+	return withPdf(file, async (pdf) => {
+		if (pdf.pageCount > PDF_PAGES_IN_CHAT)
+			return `${name} has ${pdf.pageCount} pages, too many to read here. Call pdf with this path and your question.`;
+		const outline = await pdf.outline();
+		const scans = outline.filter(hasLittleText).map((page) => page.page);
+		if (scans.length > 0)
+			return `${name} has little or no text on ${pageList(scans)}, so it is probably scanned. Call pdf with this path and your question.`;
+		const text = await pdf.text(outline.map((page) => page.page));
+		return `${name}, ${pageList(outline.map((page) => page.page))}. Cite each claim as (p. N) and copy forms exactly as printed. If accents look broken, call pdf to look at the page.\n\n${text}`;
+	});
 }
 
-export const readTool: AgentTool<typeof readInput> = {
+function textFrom(text: string, firstLine: number): string {
+	const lines = text.split("\n");
+	if (firstLine > lines.length)
+		throw new Error(`The file has ${lines.length} lines, so there is no line ${firstLine}.`);
+	const rest = lines.slice(firstLine - 1);
+	let taken = 0;
+	let size = 0;
+	while (taken < rest.length && size + rest[taken]!.length < TEXT_LIMIT) size += rest[taken++]!.length + 1;
+	if (taken === rest.length) return rest.join("\n");
+	const shown = rest.slice(0, Math.max(taken, 1)).join("\n").slice(0, TEXT_LIMIT);
+	return `${shown}\n\n[The file has ${lines.length} lines. Read on with from_line: ${firstLine + Math.max(taken, 1)}.]`;
+}
+
+export const readTool = defineTool({
 	name: "read",
-	label: "read",
-	description: `Read a file the learner sent with the PDF or Image button; its path is in their message. Nothing else on their computer can be read. Supports images (jpg, png, gif, webp, bmp), short PDFs and text files. Images are sent as attachments. A PDF of up to ${INLINE_PDF_MAX_PAGES} pages with real text comes back as text marked "--- Page N ---"; a longer or scanned PDF returns a note to use the pdf tool instead. For text files, output is truncated to 2000 lines or 50.0KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.`,
-	parameters: readInput,
-	execute: serverExecute(
-		"read",
-		readInput,
-		async ({ path: rawPath, offset, limit }): Promise<string | ImageFileResult> => {
-			const absolute = await resolveSentFile(rawPath);
-			const ext = path.extname(absolute).toLowerCase();
-			const mime = IMAGE_MIME[ext];
-			if (ext === ".pdf") return readPdf(absolute);
-			const buffer = await fs.readFile(/*turbopackIgnore: true*/ absolute);
-			if (mime) {
-				return {
-					text: `Read image file [${mime}] — ${path.basename(absolute)} (${formatSize(buffer.byteLength)}), attached as an image.`,
-					images: [{ data: buffer.toString("base64"), mimeType: mime }],
-				};
-			}
-			const text = buffer.toString("utf-8");
-			return readTextSlice(text, offset, limit);
-		},
-	),
-};
-
-async function readPdf(absolute: string): Promise<string> {
-	await fs.access(/*turbopackIgnore: true*/ absolute);
-	const info = await pdfInfo(absolute);
-	const name = path.basename(absolute);
-	const thinPages = info.pages.filter((p) => p.text_length < INLINE_PDF_MIN_PAGE_TEXT).map((p) => p.page);
-	if (info.page_count > INLINE_PDF_MAX_PAGES || thinPages.length > 0) {
-		const why =
-			info.page_count > INLINE_PDF_MAX_PAGES
-				? `${info.page_count} pages, too long to read in place`
-				: `page${thinPages.length === 1 ? "" : "s"} ${thinPages.join(", ")} ha${thinPages.length === 1 ? "s" : "ve"} little or no text (likely scanned)`;
-		return `${name}: ${why}. Call pdf with this path and your question; it can search and render pages.`;
-	}
-	const text = await pdfExtract(absolute, "all");
-	return [
-		`${name}: ${info.page_count} page${info.page_count === 1 ? "" : "s"}, text extracted below.`,
-		"Cite each claim as (p. N). Copy forms exactly as printed, with diacritics. If accents look broken, call pdf to read the pages by eye.",
-		"",
-		text,
-	].join("\n");
-}
+	description: `Open a file the learner sent with the PDF or Image button; its path is in their message. Nothing else on their computer can be opened. Shows a picture, a text file, or a PDF of up to ${PDF_PAGES_IN_CHAT} pages with real text, marked "--- Page N ---". For a longer or scanned PDF it tells you to use pdf.`,
+	parameters: Type.Object({
+		path: Type.String({ minLength: 1, description: "The path in the learner's message." }),
+		from_line: Type.Optional(
+			Type.Integer({ minimum: 1, description: "For a long text file, the line to continue from." }),
+		),
+	}),
+	run: async ({ path: requested, from_line: firstLine = 1 }): Promise<string | ToolReply> => {
+		const file = await resolveSentFile(requested);
+		const extension = path.extname(file).toLowerCase();
+		if (extension === ".pdf") return readPdfInChat(file);
+		const bytes = await fs.readFile(/*turbopackIgnore: true*/ file);
+		const mimeType = IMAGE_TYPES[extension];
+		if (!mimeType) return textFrom(bytes.toString("utf-8"), firstLine);
+		return { text: `The picture ${path.basename(file)}.`, images: [{ data: bytes.toString("base64"), mimeType }] };
+	},
+});

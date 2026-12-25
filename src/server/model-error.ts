@@ -1,9 +1,9 @@
-import { AUTH_PROVIDER_KEYS } from "../core/auth-keys.ts";
+import { PROVIDER_KEYS } from "../core/key-catalog.ts";
 import { lookupModelName } from "../agent/subscription-credentials-registry.ts";
 import { briefError } from "./tasks.ts";
 
-// Provider SDKs (Anthropic, OpenAI) put the HTTP status and the raw body in Error.message: `401 {"error":{...}}`.
-const STATUS_LINE = /^(\d{3})\s+(.*)$/s;
+// Provider SDKs (Anthropic, OpenAI) and pi-ai put the HTTP status and the raw body in Error.message: `401 {"error":{...}}` or `503: {...}`.
+const STATUS_LINE = /^(\d{3}):?\s+(.*)$/s;
 const OUT_OF_CREDIT = /usage limits?|credit balance|quota|billing|insufficient.?funds/i;
 const UNREACHABLE = /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET|fetch failed|Connection error|network/i;
 const DETAIL_CHARS = 90;
@@ -48,9 +48,9 @@ function catalogName(provider: string, id: string): string | undefined {
 }
 
 function providerLabel(provider: string): string {
-	const known = AUTH_PROVIDER_KEYS.find((p) => p.id === provider);
+	const known = PROVIDER_KEYS.find((p) => p.id === provider);
 	if (known) return known.label;
-	const base = AUTH_PROVIDER_KEYS.find((p) => provider.startsWith(`${p.id}-`));
+	const base = PROVIDER_KEYS.find((p) => provider.startsWith(`${p.id}-`));
 	return base?.label ?? provider;
 }
 
@@ -83,7 +83,7 @@ export function describeModelError(
 		return clip(`${name} (${provider}) failed: ${briefError(raw)}`, MESSAGE_CHARS);
 	}
 	const { status, type, message } = failure;
-	const detail = `(${[status, type].filter(Boolean).join(" ")}${message ? `: ${clip(message.replace(/\.$/, ""), DETAIL_CHARS)}` : ""})`;
+	const said = message ? ` ${provider} said: “${clip(message.replace(/\.$/, ""), DETAIL_CHARS)}.”` : "";
 	const settings = "Settings → AI models";
 	let what: string;
 	if (message && OUT_OF_CREDIT.test(message))
@@ -99,7 +99,7 @@ export function describeModelError(
 	else if (status >= 500)
 		what = `${provider} had a problem on its side running ${name}. Try again in a few minutes, or pick another model in ${settings}.`;
 	else what = `${provider} turned down the request to ${name}.`;
-	return clip(`${what} ${detail}`, MESSAGE_CHARS);
+	return clip(`${what}${said}`, MESSAGE_CHARS);
 }
 
 export function rethrowModelError(model: string | null | undefined): (err: unknown) => never {

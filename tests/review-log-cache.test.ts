@@ -1,11 +1,3 @@
-/**
- * REVIEW LOG CACHE (perf, 2026-11-02): the review log is parsed once and kept until the file
- * changes, so a sidebar load does not re-parse a year of reviews. The cache must never show
- * a log that differs from the file: appends update it, any other change to the file drops it.
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

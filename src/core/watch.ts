@@ -525,15 +525,6 @@ function overlapWordCount(prevNorm: readonly string[], nextNorm: readonly string
 	return 0;
 }
 
-export function stripOverlap(prev: string, next: string): string {
-	const prevWords = wordsOf(prev);
-	const nextWords = wordsOf(next);
-	if (!prevWords.length || !nextWords.length) return next;
-	if (next === prev || prev.endsWith(next)) return "";
-	const overlap = overlapWordCount(prevWords.map(normalizeOverlapWord), nextWords.map(normalizeOverlapWord));
-	return overlap >= nextWords.length ? "" : overlap > 0 ? nextWords.slice(overlap).join(" ") : next;
-}
-
 const PUNCTUATED_SHARE = 0.2;
 
 const SENTENCE_END = /[.!?…]["'»”’)]*$/;

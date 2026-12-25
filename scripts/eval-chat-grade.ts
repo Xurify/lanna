@@ -48,7 +48,7 @@ if (!outDir || resultFiles.length === 0 || !process.env.LANNA_DATA_DIR) {
 
 const { initAuthEnv } = await import("../src/server/keys.ts");
 const { piEngineForSpec } = await import("../src/agent/models.ts");
-const { runSubagent } = await import("../src/agent/subagents/pi-run.ts");
+const { askModel } = await import("../src/agent/ask-model.ts");
 initAuthEnv();
 
 type Grade = "ok" | "wrong" | "doubtful" | "unanswered" | "empty" | "error";
@@ -165,8 +165,7 @@ async function grade(batch: Result[]): Promise<void> {
 			return;
 		}
 		try {
-			const { text } = await runSubagent([], {
-				role: "researcher",
+			const { text } = await askModel({
 				engine,
 				systemPrompt: SYSTEM(first.expectedChapter),
 				prompt: USER(first, batch),

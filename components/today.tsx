@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { HistoryIcon, SlidersHorizontalIcon } from "lucide-react";
+import { Fold } from "@/components/ui/fold";
 import { cn } from "@/lib/utils";
 import { QIcon } from "@/components/quiet/icon";
 import { CapLabel } from "@/components/ui/cap-label";
@@ -23,6 +24,7 @@ import { startTutorChat } from "@/components/lesson/tutor";
 import { switchLanguage } from "@/components/switch-language";
 import {
 	chapterSteps,
+	dateWords,
 	curriculumUnit,
 	skillNames,
 	skillPercent,
@@ -387,7 +389,7 @@ export function Today({
 											todayDate()
 										)}
 									</div>
-									<h1 className="q-hello text-balance @max-lg:!text-[28px]">
+									<h1 className="q-title mt-1.5 text-balance">
 										{s && !up
 											? "Plan complete"
 											: chapter && s?.chapterDay && !multi
@@ -543,12 +545,8 @@ export function Today({
 							</section>
 						)}
 						<div className="mt-6 @min-[60rem]:hidden">{overview}</div>
-						{soonest && <WhereYouAre stage={null} scene={soonest} />}
-						<details className="day-details mt-4 border-t border-border pt-3">
-							<summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[16px] font-semibold hover:text-teal-2">
-								More practice and today’s log
-								<QIcon name="chev" className="day-caret" />
-							</summary>
+						{soonest && <WhereYouAre scene={soonest} />}
+						<Fold title="More practice and today’s log">
 							{s && (
 								<section
 									className="mt-6 q-rise @max-6xl:mt-5"
@@ -629,7 +627,7 @@ export function Today({
 											)}
 										</p>
 									)}
-									<div className="q-acts @max-xl:[&_.q-btn]:min-h-11" style={{ marginTop: 16 }}>
+									<div className="q-acts" style={{ marginTop: 16 }}>
 										<Link
 											href={`/lesson?unit=${weakGroups[0]!.unit}`}
 											className="q-btn sec t"
@@ -655,7 +653,7 @@ export function Today({
 									</div>
 								</section>
 							)}
-						</details>
+						</Fold>
 					</div>
 				</main>
 				<DayRail s={s} overview={overview} />
@@ -693,7 +691,7 @@ function SetupNext({ lang, busy, onOpen }: { lang: DayLanguage; busy: boolean; o
 						Why you are learning it, what you already know, your pace and a short level check. Opens in {lang.english}.
 					</p>
 				</div>
-				<button type="button" className="q-btn primary min-h-11 min-w-36" onClick={onOpen} disabled={busy}>
+				<button type="button" className="q-btn primary min-w-36" onClick={onOpen} disabled={busy}>
 					Start · {SETUP_MINUTES} min
 					<kbd className="q-kbd pointer-coarse:hidden">
 						<QIcon name="enter" />
@@ -753,7 +751,7 @@ function UpNext({
 					{w.rest && (
 						<p className="mt-1.5 text-[15px] leading-snug text-ink-2">
 							{task.from
-								? `Left over from ${new Date(`${task.from}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })}. ${w.rest.charAt(0).toUpperCase()}${w.rest.slice(1)}`
+								? `Left over from ${dateWords(task.from, "weekday")}. ${w.rest.charAt(0).toUpperCase()}${w.rest.slice(1)}`
 								: w.rest}
 						</p>
 					)}
@@ -773,7 +771,7 @@ function UpNext({
 						</p>
 					)}
 				</div>
-				<button type="button" className="q-btn primary min-h-11 min-w-36" onClick={onOpen} disabled={busy}>
+				<button type="button" className="q-btn primary min-w-36" onClick={onOpen} disabled={busy}>
 					Start · {task.minutes} min
 					{enterable && (
 						<kbd className="q-kbd pointer-coarse:hidden">
@@ -833,11 +831,7 @@ function AllDone({
 					)}
 				</div>
 				{step ? (
-					<Link
-						href={step.href}
-						className="q-btn primary @max-xl:mt-3.5 @max-xl:h-11 @max-xl:w-full @max-xl:text-[15px]"
-						data-testid="after-plan-start"
-					>
+					<Link href={step.href} className="q-btn primary @max-xl:mt-3.5 @max-xl:w-full" data-testid="after-plan-start">
 						Start · {step.minutes} min
 						<kbd className="q-kbd pointer-coarse:hidden">
 							<QIcon name="enter" />

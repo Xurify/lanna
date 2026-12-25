@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { useServerPushSync } from "@/components/server-events";
+import { useServerRefresh } from "@/components/server-events";
 import { useSettingsSaved } from "@/components/settings-signal";
 import { deviceLanguageQuery, readHiddenLanguages, subscribeHiddenLanguages } from "@/components/hidden-languages";
 import { dayKey, shouldTriggerNudge, type ScheduledNudge, type NotificationSettings } from "@/src/core";
@@ -170,7 +170,7 @@ export function ReminderScheduler() {
 		};
 	}, [dismiss, refreshSchedule]);
 
-	useServerPushSync("reminders-changed", () => void refreshSchedule(), { debounceMs: 300 });
+	useServerRefresh("reminders-changed", () => void refreshSchedule(), { alwaysOnReconnect: true });
 	useSettingsSaved((section) => {
 		if (section === "notifications") void refreshSchedule();
 	});

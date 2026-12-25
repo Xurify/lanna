@@ -90,51 +90,6 @@ export function ActionBar({
 	);
 }
 
-export function LeaveDialog({
-	answered,
-	total,
-	onStay,
-	onLeave,
-}: {
-	answered: number;
-	total: number;
-	onStay: () => void;
-	onLeave: () => void;
-}) {
-	return (
-		<div
-			className="lanna-fade fixed inset-0 z-50 grid place-items-center bg-[rgb(var(--q-shadow-rgb)/0.45)] p-6"
-			onClick={onStay}
-		>
-			<div
-				role="alertdialog"
-				aria-modal="true"
-				aria-labelledby="lesson-leave-title"
-				aria-describedby="lesson-leave-body"
-				onClick={(e) => e.stopPropagation()}
-				className="lanna-menu-in q-card w-full max-w-sm p-6 text-center shadow-raise-hi"
-				data-testid="lesson-leave-confirm"
-			>
-				<h2 id="lesson-leave-title" className="font-ui text-xl font-semibold tracking-[-0.018em] text-foreground">
-					Leave this lesson?
-				</h2>
-				<p id="lesson-leave-body" className="mt-2 font-prose text-[15px] leading-relaxed text-ink-3">
-					You have answered {answered} of {total}. If you leave now,{" "}
-					{answered === 1 ? "that answer is" : "those answers are"} dropped and the lesson does not count.
-				</p>
-				<div className="mt-6 flex flex-col gap-2">
-					<button type="button" autoFocus onClick={onStay} className={PRIMARY} data-testid="lesson-leave-stay">
-						Keep going
-					</button>
-					<button type="button" onClick={onLeave} className={QUIET} data-testid="lesson-leave-confirm-leave">
-						Leave
-					</button>
-				</div>
-			</div>
-		</div>
-	);
-}
-
 export function statusLine(current: Rep | null, miss: string | null): string {
 	if (current) {
 		const { item, verdict } = current;

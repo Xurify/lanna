@@ -164,9 +164,3 @@ export function weakestGender(
 	if (candidates.length === 0) return null;
 	return candidates.sort((a, b) => a.accuracy - b.accuracy || b.reps - a.reps)[0]!.gender;
 }
-
-export function weakestAtlasCell(atlas: AtlasCell[], minReps = 3, threshold = 0.7): AtlasCell | null {
-	const candidates = atlas.filter((c) => c.unit && c.accuracy !== null && c.reps >= minReps && c.accuracy < threshold);
-	if (candidates.length === 0) return null;
-	return candidates.sort((a, b) => a.accuracy! - b.accuracy! || b.reps - a.reps)[0]!;
-}

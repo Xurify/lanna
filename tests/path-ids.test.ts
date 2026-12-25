@@ -56,7 +56,6 @@ const load = async (route: string): Promise<Record<string, Handler>> =>
 interface Call {
 	route: string;
 	method: string;
-	/** The dynamic segment, for routes such as chats/[id]. */
 	param?: [name: string, from: string];
 	query?: string;
 	extraQuery?: string;
@@ -70,9 +69,6 @@ const calls: Call[] = [
 	{ route: "chats/[id]/restore", method: "POST", param: ["id", "id"] },
 	{ route: "chats/[id]/markdown", method: "GET", param: ["id", "id"] },
 	{ route: "chats/[id]/stream", method: "GET", param: ["id", "id"] },
-	{ route: "chats/[id]/steer", method: "POST", param: ["id", "id"], body: () => ({ input: "x" }) },
-	{ route: "chats/[id]/settings", method: "PUT", param: ["id", "id"], body: () => ({}) },
-	{ route: "chats/[id]/dismiss", method: "POST", param: ["id", "id"], body: () => ({}) },
 	{ route: "chats/[id]/turn", method: "GET", param: ["id", "id"] },
 	{ route: "cheatsheets/[id]", method: "GET", param: ["id", "id"] },
 	{ route: "cheatsheets/[id]", method: "PUT", param: ["id", "id"], body: () => ({ title: "t", text: "a | b" }) },
@@ -83,8 +79,6 @@ const calls: Call[] = [
 	{ route: "keys/[id]", method: "PUT", param: ["id", "id"], body: () => ({ value: "x" }) },
 	{ route: "keys/[id]", method: "DELETE", param: ["id", "id"] },
 	{ route: "settings/[section]", method: "PUT", param: ["section", "id"], body: () => ({}) },
-	{ route: "settings/prompts/[...segment]", method: "PUT", param: ["segment", "id"], body: () => ({ text: "x" }) },
-	{ route: "settings/prompts/[...segment]", method: "DELETE", param: ["segment", "id"] },
 	{ route: "read", method: "GET", query: "id" },
 	{ route: "watch", method: "GET", query: "id" },
 	{ route: "watch/prep", method: "GET", query: "id" },

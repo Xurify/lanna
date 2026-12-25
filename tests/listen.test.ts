@@ -1,12 +1,3 @@
-/**
- * LISTEN + FOUR STRANDS PINS (2026-10-28): the input task's
- * sentence picker (95–98% known words, one stretch word, three meanings),
- * the strand balance under the daily plan, and the server round trip
- * (the day's listening, XP, the stretch words into the deck, the log).
- *
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -32,7 +23,7 @@ const {
 	understood,
 } = await import("../src/core/listen.ts");
 const { foldDiacritics } = await import("../src/core/language.ts");
-const { strandAdvice, strandBalance, STRANDS } = await import("../src/core/strands.ts");
+const { strandBalance, STRANDS } = await import("../src/core/strands.ts");
 const { loadLexicon } = await import("../src/agent/lexicon.ts");
 const { knownWords, resolveWord } = await import("../src/server/reading.ts");
 const { listenFor, recordListen } = await import("../src/server/listen.ts");
@@ -45,7 +36,6 @@ after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 const lexicon = loadLexicon()!;
 assert.ok(lexicon, "the Slovak lexicon loads");
 
-/** A learner who knows the 800 commonest words of each kind. */
 function lookup(bound = 800) {
 	const known = new Set<string>();
 	for (const e of lexicon.entries)
@@ -159,14 +149,11 @@ test("the four strands: minutes by strand from the week's ledger, the share, the
 	assert.equal(b.total, 31);
 	assert.ok(Math.abs(STRANDS.reduce((n, s) => n + b.share[s.id], 0) - 1) < 1e-9);
 	assert.equal(b.behind, "fluency");
-	assert.match(strandAdvice(b), /Speed is furthest behind/);
 	const empty = strandBalance([]);
 	assert.equal(empty.total, 0);
 	assert.equal(empty.behind, null);
-	assert.match(strandAdvice(empty), /Nothing counted/);
 	const even = strandBalance([{ lessons: 2, talks: 1, stories: 1, blitz: 6 }]);
 	assert.equal(even.behind, null);
-	assert.match(strandAdvice(even), /Close to a quarter each/);
 });
 
 test("the server: a session for the learner's known words; finishing records the day, XP, the deck and the log", () => {

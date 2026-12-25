@@ -18,7 +18,7 @@ import { CapLabel } from "@/components/ui/cap-label";
 import { cn } from "@/lib/utils";
 import { useSettingsSaved } from "@/components/settings-signal";
 import {
-	type AuthKeyStatus,
+	type KeyStatus,
 	type VoiceMicLanguage,
 	type VoiceSttEngineChoice,
 	type VoiceTtsEngineChoice,
@@ -33,7 +33,7 @@ function useDeeplActive(): boolean {
 	const load = () =>
 		fetch("/api/keys")
 			.then((r) => r.json())
-			.then((body: { keys?: AuthKeyStatus[] }) =>
+			.then((body: { keys?: KeyStatus[] }) =>
 				setActive(Boolean(body.keys?.some((k) => k.id === "DEEPL_API_KEY" && k.present && !k.disabled))),
 			)
 			.catch(() => setActive(false));
@@ -147,7 +147,7 @@ export function SpeechEngineSettingsRows() {
 	const ttsEngine = useVoiceTtsEngine();
 	const micLanguage = useVoiceMicLanguage();
 
-	const availableStt = catalog?.sttEngines ?? (catalog?.dictationReady ? ["deepgram"] : []);
+	const availableStt = catalog?.sttEngines ?? [];
 	const sttStatus =
 		availableStt.length > 0
 			? `Configured: ${availableStt.map((id) => (id === "elevenlabs" ? "ElevenLabs" : id === "deepgram" ? "Deepgram" : "Groq")).join(", ")}.`
@@ -176,7 +176,7 @@ export function SpeechEngineSettingsRows() {
 		<>
 			<SettingsRow
 				label="Speech recognition"
-				hint={`Which service listens when you dictate or use Speak. Deepgram Nova-3 streams words live; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
+				hint={`Which service listens when you dictate or use Speak. Deepgram Nova-3 transcribes after you stop; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
 				testid="row-voice-stt-engine"
 			>
 				<ProviderChoiceGroup
