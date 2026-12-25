@@ -7,6 +7,7 @@ import { QIcon } from "@/components/quiet/icon";
 import { Chips, NumberPicker } from "@/components/onboarding/controls";
 import { SourcesNote } from "@/components/sources/sources-note";
 import {
+	dateWords,
 	MAX_ENTRY_MINUTES,
 	MAX_WHAT,
 	OUTSIDE_WEIGHT,
@@ -33,7 +34,7 @@ const tz = () => new Date().getTimezoneOffset();
 function dayLabel(key: string, days: string[]): string {
 	if (key === days[0]) return "Today";
 	if (key === days[1]) return "Yesterday";
-	return new Date(`${key}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" });
+	return dateWords(key, "weekday");
 }
 
 export type OutsideListeningState = State;

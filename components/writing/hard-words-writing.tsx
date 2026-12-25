@@ -102,9 +102,7 @@ export function HardWordsWriting({
 				<Link href="/review" className="text-sm text-ink-3 hover:text-foreground">
 					Back to Review
 				</Link>
-				<h1 className="mt-7 text-[32px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
-					Write with these words
-				</h1>
+				<h1 className="q-title mt-7">Write with these words</h1>
 				{targets.length ? (
 					<>
 						<p id="writing-prompt" className="mt-3 max-w-xl font-prose text-lg leading-relaxed text-ink-2">

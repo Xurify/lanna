@@ -165,7 +165,7 @@ export function ExamPlayer({
 			<TaskFrame>
 				<div className={cn(COLUMN, "my-auto py-10")}>
 					<p className="q-date">Chapter exam · {title}</p>
-					<h1 className="q-hello">{draw ? "No exam for this chapter yet" : "The exam did not load"}</h1>
+					<h1 className="q-title mt-1.5">{draw ? "No exam for this chapter yet" : "The exam did not load"}</h1>
 					<p className="q-sub max-w-md">
 						{draw
 							? "This chapter has no words or drills to draw from. The rest of the curriculum still works."
@@ -234,7 +234,7 @@ export function ExamPlayer({
 						<QIcon name="rule" className="text-teal" />
 						Chapter exam · {title}
 					</p>
-					<h1 className="q-hello">{score.passed ? "Passed." : "Not passed."}</h1>
+					<h1 className="q-title mt-1.5">{score.passed ? "Passed." : "Not passed."}</h1>
 					<Stats className="mt-7 max-w-none">
 						<Stat
 							label="Score"

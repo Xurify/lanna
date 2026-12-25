@@ -58,7 +58,7 @@ interface PlaceRowsProps {
 }
 
 function fileCount(files: number): string {
-	return files === 1 ? "1 file" : `${files.toLocaleString()} files`;
+	return files === 1 ? "1 file" : `${files.toLocaleString("en-US")} files`;
 }
 
 function sizeOf(check: BackupCheck): string {
@@ -87,7 +87,9 @@ function CopyProgress({ job }: { job: BackupJob }) {
 	const percent = Math.round(share * 100);
 	const verb = job.action === "upload" ? "Uploading" : "Bringing back";
 	const label =
-		job.total === 0 ? `${verb}…` : `${verb} ${job.done.toLocaleString()} of ${fileCount(job.total)} · ${percent}%`;
+		job.total === 0
+			? `${verb}…`
+			: `${verb} ${job.done.toLocaleString("en-US")} of ${fileCount(job.total)} · ${percent}%`;
 	return (
 		<div className="flex flex-col gap-1.5" data-testid={`backup-progress-${job.place}`}>
 			<span className="font-ui text-xs tabular-nums text-foreground">{label}</span>

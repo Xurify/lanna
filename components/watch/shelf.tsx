@@ -155,7 +155,7 @@ export function Shelf({
 				</header>
 				<main className="lanna-rise @container mx-auto w-full max-w-6xl px-5 pb-24" data-testid="watch-shelf">
 					<div className="flex items-baseline gap-3">
-						<h1 className="text-[32px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Media</h1>
+						<h1 className="q-title">Media</h1>
 						{state && state.watchedToday > 0 && (
 							<span className="font-ui text-[13px] text-ink-3">{state.watchedToday} watched today</span>
 						)}

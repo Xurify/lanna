@@ -302,7 +302,7 @@ export function WordBankPage({
 					<>
 						<TodayLink />
 						<div className="mb-5 mt-3 flex min-h-11 items-center justify-between gap-3">
-							<h1 className="font-title text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Words</h1>
+							<h1 className="q-title">Words</h1>
 							{summary && summary.wordsDue > 0 && (
 								<Link href="/review" className="q-btn sec">
 									<RepeatIcon className="size-4" />

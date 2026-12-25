@@ -21,7 +21,15 @@ import { useStrongKeyless, useZeroKeys } from "@/components/setup-cta";
 import { useSettingsDialog } from "@/components/settings/settings-context";
 import { startTutorChat } from "@/components/lesson/tutor";
 import { switchLanguage } from "@/components/switch-language";
-import { curriculumUnit, skillNames, skillPercent, tutorUnitPrompt, weakSpotGroups, type SkillWeek } from "@/src/core";
+import {
+	dateWords,
+	curriculumUnit,
+	skillNames,
+	skillPercent,
+	tutorUnitPrompt,
+	weakSpotGroups,
+	type SkillWeek,
+} from "@/src/core";
 import type { AfterPlan, DatedSceneView, DayLanguage, LanguageDay, LineState, PlanTask, UnitState } from "@/src/core";
 import { TodayLineRow } from "@/components/today-line-row";
 import { shownDay, useHiddenLanguages } from "@/components/hidden-languages";
@@ -378,7 +386,7 @@ export function Today({
 											todayDate()
 										)}
 									</div>
-									<h1 className="q-hello @max-lg:!text-[28px]">{s && !up ? "Plan complete" : greeting() + "."}</h1>
+									<h1 className="q-title mt-1.5">{s && !up ? "Plan complete" : greeting() + "."}</h1>
 								</div>
 								{day && (
 									<button
@@ -731,7 +739,7 @@ function UpNext({
 					{w.rest && (
 						<p className="mt-1.5 text-[15px] leading-snug text-ink-2">
 							{task.from
-								? `Left over from ${new Date(`${task.from}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })}. ${w.rest.charAt(0).toUpperCase()}${w.rest.slice(1)}`
+								? `Left over from ${dateWords(task.from, "weekday")}. ${w.rest.charAt(0).toUpperCase()}${w.rest.slice(1)}`
 								: w.rest}
 						</p>
 					)}

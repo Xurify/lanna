@@ -5,6 +5,7 @@ import { LoaderCircleIcon, PenLineIcon } from "lucide-react";
 import { AiCallout } from "@/components/ai-callout";
 import { cn } from "@/lib/utils";
 import {
+	dateWords,
 	CAUSE_MIN_SENTENCES,
 	LISTEN_CAUSES,
 	LISTEN_KIND_LABEL,
@@ -176,7 +177,7 @@ function DeepRead({
 				</h3>
 				{guide && (
 					<p className="text-xs text-ink-3" suppressHydrationWarning>
-						Written {new Date(guide.at).toLocaleDateString(undefined, { dateStyle: "medium" })}
+						Written {dateWords(guide.at, "dayAndYear")}
 						{current ? "" : " · your listening has changed since"}
 					</p>
 				)}

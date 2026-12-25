@@ -11,18 +11,13 @@ import { TaskFrame } from "@/components/task-frame";
 import { KBD, PRIMARY, QUIET, SECONDARY } from "@/components/ui/learn-buttons";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { speak, ttsTierLabel, useTtsTier } from "@/components/speech";
-import { sceneCounterpart, scriptFor, tutorLineText, type SpeakSceneEntry } from "@/src/core";
+import { dateWords, sceneCounterpart, scriptFor, tutorLineText, type SpeakSceneEntry } from "@/src/core";
 import type { SpeakState } from "@/components/speak/speak-player";
 import { SpeakHeader } from "@/components/speak/speak-header";
 import { SceneArt } from "@/components/speak/scene-art";
 import { VoiceArcs } from "@/components/speak/speak-motion";
 
 const WHY_RANK = { chapter: 0, goal: 1 } as const;
-
-function shortDate(iso: string): string {
-	const d = new Date(iso);
-	return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-}
 
 function whyLabel(why: SpeakSceneEntry["why"]): string | null {
 	return why === "chapter" ? "Your chapter's scene" : why === "goal" ? "One of your goals" : null;
@@ -388,7 +383,7 @@ function Stage({
 					{unfinished
 						? `Started and not finished: ${unfinished.turns} ${unfinished.turns === 1 ? "line" : "lines"} said so far.`
 						: scene.last
-							? `Said ${scene.done === 1 ? "once" : `${scene.done} times`} · last on ${shortDate(scene.last.at)}: ${scene.last.turns} ${scene.last.turns === 1 ? "line" : "lines"}, ${scene.last.corrections === 0 ? "nothing to fix" : `${scene.last.corrections} to fix`}`
+							? `Said ${scene.done === 1 ? "once" : `${scene.done} times`} · last on ${dateWords(scene.last.at)}: ${scene.last.turns} ${scene.last.turns === 1 ? "line" : "lines"}, ${scene.last.corrections === 0 ? "nothing to fix" : `${scene.last.corrections} to fix`}`
 							: "Not said yet."}
 				</p>
 			</div>

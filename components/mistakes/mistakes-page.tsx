@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/quiet/empty-state";
 import { cn } from "@/lib/utils";
 import { SidebarToggle } from "@/components/sidebar";
 import {
+	dateWords,
 	FORM_SLIPS,
 	FORM_SLIP_LABEL,
 	guideReadiness,
@@ -79,7 +80,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 			</header>
 			<main className="mx-auto w-full max-w-3xl px-5 pb-20" data-testid="mistakes">
 				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Mistakes</h1>
+				<h1 className="q-title mt-3">Mistakes</h1>
 				<p className="q-line dim mt-2 max-w-2xl">
 					Read from your first tries: the answer you gave before any hint. A miss you then got right still counts here,
 					because that is the one to work on.
@@ -91,7 +92,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 							<>
 								Last analyzed{" "}
 								<time dateTime={a.at} suppressHydrationWarning className="font-semibold text-ink-2">
-									{new Date(a.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+									{dateWords(a.at, "dayAndTime")}
 								</time>
 								{a.from ? ` · ${a.reps} first tries, ${a.from} to ${a.to}` : ""}
 							</>
@@ -341,7 +342,7 @@ function GuideCard({
 				</h2>
 				{guide && (
 					<p className="text-xs text-ink-3" suppressHydrationWarning>
-						Written {new Date(guide.at).toLocaleDateString(undefined, { dateStyle: "medium" })}
+						Written {dateWords(guide.at, "dayAndYear")}
 						{guideCurrent ? "" : " · your answers have changed since"}
 					</p>
 				)}

@@ -146,7 +146,7 @@ export function End({
 						<QIcon name="read" className="text-teal" />
 						<span className="truncate">{source ? source.title : "Read"}</span>
 					</p>
-					<h1 className="q-hello" data-testid="read-end-heading">
+					<h1 className="q-title mt-1.5" data-testid="read-end-heading">
 						{cheer ? (
 							<>
 								<span lang={lang?.code}>{cheer.text}</span>{" "}

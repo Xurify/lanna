@@ -17,7 +17,7 @@ export default async function IslandsRoute({ searchParams }: { searchParams: Pro
 	if (!page) {
 		return (
 			<div className="mx-auto max-w-3xl px-5 pt-8 pb-24">
-				<h1 className="font-ui text-[32px] font-[600] tracking-[-0.33px] text-foreground">Language islands</h1>
+				<h1 className="q-title">Language islands</h1>
 				<p className="mt-2 font-prose text-[15px] text-ink-2">The islands could not be read from disk.</p>
 			</div>
 		);

@@ -37,7 +37,7 @@ const FOLDER_FAILED = "Couldn’t use that folder. Try again.";
 const NO_PLACES = "Nothing is copied yet. Copy to a folder, to the bucket, or to both.";
 
 function fileCount(files: number): string {
-	return files === 1 ? "1 file" : `${files.toLocaleString()} files`;
+	return files === 1 ? "1 file" : `${files.toLocaleString("en-US")} files`;
 }
 
 function sizeOf(counts: BackupCounts): string {

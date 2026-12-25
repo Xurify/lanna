@@ -7,7 +7,15 @@ import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { QIcon } from "@/components/quiet/icon";
 import { cn } from "@/lib/utils";
 import { count, quantity, time, skillSummary, SkillBar } from "./skill-bar";
-import { skillNames, PRON_GOOD, skillPercent, type Skill, type SkillScore, type SkillWeek } from "@/src/core";
+import {
+	dateWords,
+	skillNames,
+	PRON_GOOD,
+	skillPercent,
+	type Skill,
+	type SkillScore,
+	type SkillWeek,
+} from "@/src/core";
 
 const descriptions = {
 	Vocabulary: {
@@ -52,13 +60,9 @@ const descriptions = {
 	},
 } as const;
 
-function date(day: string) {
-	return new Date(day + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
 function weekDates({ start, end }: SkillWeek) {
-	const last = start.slice(0, 7) === end.slice(0, 7) ? Number(end.slice(-2)) : date(end);
-	return `${date(start)}–${last}`;
+	const last = start.slice(0, 7) === end.slice(0, 7) ? Number(end.slice(-2)) : dateWords(end);
+	return `${dateWords(start)}–${last}`;
 }
 
 function result(score?: SkillScore) {
@@ -173,7 +177,7 @@ function SkillHistory({
 							)}
 						</span>
 						<span className={cn("text-xs text-ink-2", selected && "font-semibold underline underline-offset-4")}>
-							{date(week.end)}
+							{dateWords(week.end)}
 						</span>
 					</>
 				);
@@ -226,7 +230,7 @@ export function Skills({ weeks, language }: { weeks: SkillWeek[]; language: stri
 	const note = <p className="max-w-[60ch] font-prose text-[15px] leading-snug text-ink-2">{info.note}</p>;
 	return (
 		<section data-testid="skill-progress" aria-label="Skills" className="@container">
-			<h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] sm:text-[34px]">Your {language}</h1>
+			<h1 className="q-title">Your {language}</h1>
 			{anyResults ? (
 				<>
 					<div className="mt-1 flex flex-wrap items-center text-sm text-ink-2">
@@ -259,7 +263,7 @@ export function Skills({ weeks, language }: { weeks: SkillWeek[]; language: stri
 									)}
 								/>
 								<span className="hidden @xl:block">{weekDates(week)}</span>
-								<span className="@xl:hidden">{date(week.end)}</span>
+								<span className="@xl:hidden">{dateWords(week.end)}</span>
 							</span>
 						))}
 					</div>
@@ -306,7 +310,7 @@ export function Skills({ weeks, language }: { weeks: SkillWeek[]; language: stri
 									key={week.end}
 									className={cn("q-num text-end text-sm", week === latest ? "font-semibold" : "text-ink-2")}
 								>
-									<span className="sr-only">Week ending {date(week.end)}, </span>
+									<span className="sr-only">Week ending {dateWords(week.end)}, </span>
 									<bdi>{skillSummary(week, name) ?? "—"}</bdi>
 								</span>
 							))}

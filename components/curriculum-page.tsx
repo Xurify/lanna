@@ -121,7 +121,7 @@ export function CurriculumPage({
 			<LearningNav />
 			<main className="learning-column pt-5 pb-16 sm:pt-6 @container" data-testid="curriculum">
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] sm:text-[34px]">Your path</h1>
+					<h1 className="q-title">Your path</h1>
 					<div
 						role="tablist"
 						aria-label="How to read the climb"

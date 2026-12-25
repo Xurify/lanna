@@ -10,6 +10,7 @@ import { SourcesNote } from "@/components/sources/sources-note";
 import { TrajectorySection } from "@/components/trajectory-section";
 import { useActiveLanguage } from "@/components/speech";
 import {
+	dateWords,
 	CEFR_ORDER,
 	GUIDED_HOURS,
 	languageName,
@@ -95,10 +96,6 @@ function headStartLine(languages: readonly Lang[], targetCode?: string): string 
 	return `${assume} Yours: ${have.join(", ")}. The head start is ${worth} (Ringbom 2007).`;
 }
 
-function monthOf(d: Date): string {
-	return d.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-}
-
 export function HoursSheet({
 	open,
 	languages = [],
@@ -136,7 +133,7 @@ export function HoursSheet({
 	const now = new Date();
 	const dateFor = (hours: number) =>
 		perDay > 0
-			? monthOf(new Date(now.getTime() + Math.ceil(Math.max(0, hours - hoursDone) / perDay) * 86_400_000))
+			? dateWords(now.getTime() + Math.ceil(Math.max(0, hours - hoursDone) / perDay) * 86_400_000, "shortMonth")
 			: "—";
 
 	const W = 560;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { nudgeTarget, type LoggedNotification } from "@/src/core";
+import { dateWords, nudgeTarget, type LoggedNotification } from "@/src/core";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { Button } from "@/components/ui/button";
 import { CountryFlag } from "@/components/ui/country-flag";
@@ -17,9 +17,7 @@ import { nudgeIcon } from "./nudge-icon.ts";
 
 function firedLabel(firedAt: number, now: Date): string {
 	const fired = new Date(firedAt);
-	const clock = `${String(fired.getHours()).padStart(2, "0")}:${String(fired.getMinutes()).padStart(2, "0")}`;
-	if (fired.toDateString() === now.toDateString()) return clock;
-	return `${fired.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${clock}`;
+	return dateWords(fired, fired.toDateString() === now.toDateString() ? "time" : "dayAndTime");
 }
 
 function useOpenLog(): LoggedNotification[] {

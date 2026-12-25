@@ -11,6 +11,7 @@ import { Word } from "@/components/reading/word";
 import { groupTokens } from "@/components/reading/reader-text";
 import { GapDrill, type GapOutcome } from "@/components/watch/gap-drill";
 import {
+	dateWords,
 	captionLanguageName,
 	conciseGloss,
 	excerpt,
@@ -105,8 +106,7 @@ export function GetReady({ video, canFind, prep }: { video: VideoRecord; canFind
 				<h2 className="font-ui text-sm font-[600] text-foreground">Before you watch</h2>
 				{record.done && (
 					<p className="font-prose text-[13px] text-ink-3" data-testid="watch-prep-done">
-						Typed {record.done.right} of {record.done.total} right first time ·{" "}
-						{new Date(record.done.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+						Typed {record.done.right} of {record.done.total} right first time · {dateWords(record.done.at)}
 					</p>
 				)}
 			</div>

@@ -28,7 +28,7 @@ export function TasksPage() {
 			</header>
 			<main className="mx-auto w-full max-w-3xl px-5 pb-20" data-testid="tasks">
 				<TodayLink />
-				<h1 className="mt-3 text-[34px] leading-[1.15] font-semibold tracking-[-0.028em] text-foreground">Tasks</h1>
+				<h1 className="q-title mt-3">Tasks</h1>
 				<p className="q-line dim mt-2 max-w-2xl">
 					Preparing a video or adding a language runs here, so you can leave the page. Finished work stays until you
 					remove it.

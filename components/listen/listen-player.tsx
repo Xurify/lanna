@@ -821,7 +821,7 @@ function SheetEndScreen({
 				<QIcon name="listen" className="text-teal" />
 				Listen · {sheet.title || "your cheatsheet"}
 			</p>
-			<h1 className="q-hello">
+			<h1 className="q-title mt-1.5">
 				{outcome.correct + outcome.almost} of {outcome.total} caught by ear
 			</h1>
 			<PracticeTime ms={practiceMs} how={PAGE_TIME_HOW} />
@@ -910,7 +910,7 @@ function DictionaryEndScreen({
 				<QIcon name="listen" className="text-teal" />
 				Listen · done
 			</p>
-			<h1 className="q-hello">
+			<h1 className="q-title mt-1.5">
 				{outcome.correct} of {outcome.total} typed correctly, without the text
 			</h1>
 			<PracticeTime ms={practiceMs} how={PAGE_TIME_HOW} />

@@ -20,6 +20,7 @@ import { SourcesNote } from "@/components/sources/sources-note";
 import { LevelProgress, StrandBars, StreakCalendar, WeekXpChart } from "@/components/quiet/charts";
 import type { ChartData } from "@/components/quiet/chart-data";
 import {
+	dateWords,
 	DEFAULT_DAYS_PER_WEEK,
 	GUIDED_HOURS,
 	knownLanguages,
@@ -43,8 +44,7 @@ interface PlanReport {
 }
 
 function monthOf(iso: string | null): string | null {
-	if (!iso) return null;
-	return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+	return iso && dateWords(iso, "month");
 }
 
 function clock(minutes: number): string {

@@ -884,7 +884,7 @@ function EndScreen({
 				<QIcon name="speak" className="text-teal" />
 				Speak · {s.sceneTitle} · done
 			</p>
-			<h1 className="q-hello">
+			<h1 className="q-title mt-1.5">
 				{praise && <span lang={praise.lang}>{praise.text} </span>}
 				{counts.learner} {counts.learner === 1 ? "line" : "lines"} said
 			</h1>

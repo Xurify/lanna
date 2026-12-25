@@ -352,7 +352,7 @@ export function Shelf({
 				<TodayLink closes />
 				<div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
 					<div>
-						<h1 className="text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Read</h1>
+						<h1 className="q-title">Read</h1>
 						<p className="q-line dim mt-1">
 							Stories at your level, and your own articles and newsletters. Tap any word for its meaning.
 						</p>

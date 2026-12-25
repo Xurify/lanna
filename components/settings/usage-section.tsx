@@ -5,6 +5,7 @@ import { formatTokens, formatUsd } from "@/components/amounts";
 import type { SessionMode, UsageReport } from "@/src/core";
 import { SettingsGroup } from "./controls.tsx";
 import { VoiceSpendGroups } from "./voice-spend.tsx";
+import { dateWords } from "@/src/core";
 
 const MODE_LABEL: Record<SessionMode, string> = {
 	learn: "Learn a topic",
@@ -16,16 +17,7 @@ const MODE_LABEL: Record<SessionMode, string> = {
 };
 
 function monthLabel(month: string): string {
-	const [y, m] = month.split("-").map(Number);
-	return new Date(Date.UTC(y!, (m ?? 1) - 1, 1)).toLocaleDateString("en-US", {
-		month: "long",
-		year: "numeric",
-		timeZone: "UTC",
-	});
-}
-
-function dateLabel(iso: string): string {
-	return new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short" });
+	return dateWords(`${month}-01`, "month");
 }
 
 function usd(n: number | null): string {
@@ -181,7 +173,7 @@ export function UsageSection() {
 									)}
 								</td>
 								<td className="whitespace-nowrap py-1.5 pr-3 text-muted-foreground">
-									{MODE_LABEL[s.mode]} · {dateLabel(s.createdAt)} · {s.turns} {s.turns === 1 ? "turn" : "turns"}
+									{MODE_LABEL[s.mode]} · {dateWords(s.createdAt)} · {s.turns} {s.turns === 1 ? "turn" : "turns"}
 								</td>
 								<td className="py-1.5 text-right tabular-nums text-foreground">
 									{s.turns === 0 ? "—" : usd(s.costUsd === null && s.jobsUsd === 0 ? null : sessionTotal(s))}

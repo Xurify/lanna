@@ -35,6 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 import { SidebarToggle } from "@/components/sidebar";
 import {
+	dateWords,
 	dateInWords,
 	daysLeftWords,
 	GENRES,
@@ -87,12 +88,11 @@ function Icon({ name, className }: { name: string; className?: string }) {
 	return <C className={className} strokeWidth={1.6} />;
 }
 
-const n = (x: number) => x.toLocaleString("en-GB");
+const n = (x: number) => x.toLocaleString("en-US");
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 function monthOf(iso: string | null): string | null {
-	if (!iso) return null;
-	return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+	return iso && dateWords(iso, "shortMonth");
 }
 
 function when(days: number | null, iso: string | null): string {
@@ -229,9 +229,7 @@ export function MilestonesPage({
 			</header>
 			<main className="mx-auto w-full max-w-3xl px-5 pb-20" data-testid="milestones">
 				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">
-					Milestones
-				</h1>
+				<h1 className="q-title mt-3">Milestones</h1>
 				<p className="q-line dim mt-2 max-w-2xl">
 					<b className="text-foreground">When can I…?</b> Each situation asks two things of you: enough{" "}
 					<b className="text-foreground">words</b> to cover what is said, and the{" "}

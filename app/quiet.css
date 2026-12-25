@@ -240,15 +240,15 @@
 	font-weight: 500;
 	color: var(--q-ink-3);
 }
-.q-hello {
-	font-size: 34px;
+.q-title {
+	font-size: clamp(28px, 25.5px + 0.66vw, 34px);
 	line-height: 1.15;
 	font-weight: 600;
 	letter-spacing: -0.028em;
-	margin-top: 6px;
+	color: var(--q-ink);
 	text-wrap: balance;
 }
-.q-hello em {
+.q-title em {
 	font-style: normal;
 	color: var(--q-teal);
 }

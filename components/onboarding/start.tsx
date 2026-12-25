@@ -14,6 +14,7 @@ import { Chips, explainChoices, LanguagePicker, NumberPicker, PickSome } from "@
 import { HoursSheet } from "@/components/hours-sheet";
 import { SourcesNote } from "@/components/sources/sources-note";
 import {
+	dateWords,
 	CEFR_ORDER,
 	allChapters,
 	DEFAULT_DAYS_PER_WEEK,
@@ -70,8 +71,7 @@ export function keepExplain(explain: readonly Lang[], languages: readonly Lang[]
 }
 
 function monthOf(iso: string | null): string {
-	if (!iso) return "—";
-	return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+	return iso ? dateWords(iso, "month") : "—";
 }
 
 function draftFrom(goal: LearnerGoal | null): Draft {
@@ -673,7 +673,7 @@ export function Start({
 function Heading({ title, line }: { title: string; line: string }) {
 	return (
 		<div>
-			<h1 className="font-ui text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">{title}</h1>
+			<h1 className="q-title">{title}</h1>
 			<p className="mt-2 font-prose text-lg text-muted-foreground">{line}</p>
 		</div>
 	);
@@ -779,7 +779,7 @@ function Result({
 			<div className="lanna-pop mx-auto flex size-20 items-center justify-center rounded-full bg-teal/15 text-teal">
 				<FlagIcon className="size-10" />
 			</div>
-			<h1 className="mt-5 text-center font-ui text-4xl font-semibold text-foreground">
+			<h1 className="q-title mt-5 text-center">
 				{skipped === 0
 					? "Starting at the beginning"
 					: outcome.ceiling
@@ -851,7 +851,7 @@ function Result({
 					<div className="rounded-2xl border bg-card p-4" data-testid="result-words">
 						<p className="font-ui text-xs font-semibold tracking-wide text-muted-foreground">Words</p>
 						<p className="mt-1 font-prose text-base text-foreground">
-							About <b>{outcome.vocabulary.size.toLocaleString("en-GB")}</b> words recognized (a rough size from 40
+							About <b>{outcome.vocabulary.size.toLocaleString("en-US")}</b> words recognized (a rough size from 40
 							words, off by a fifth or more)
 							{outcome.vocabulary.reliable
 								? ""
@@ -861,7 +861,7 @@ function Result({
 						<ul className="mt-2 flex flex-wrap gap-1.5" aria-label="By frequency band">
 							{outcome.vocabulary.bands.map((b) => (
 								<li key={b.id} className="rounded-md bg-accent px-2 py-0.5 font-ui text-xs text-foreground">
-									{b.from === 0 ? "top" : b.from.toLocaleString("en-GB")}–{b.to.toLocaleString("en-GB")}:{" "}
+									{b.from === 0 ? "top" : b.from.toLocaleString("en-US")}–{b.to.toLocaleString("en-US")}:{" "}
 									{Math.round(b.share * 100)}%
 								</li>
 							))}

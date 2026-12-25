@@ -9,6 +9,7 @@ import { CommitInput, Toggle } from "./controls.tsx";
 import { KeyEditor } from "./key-editor.tsx";
 import { ProviderIcon } from "./provider-icons.tsx";
 import type { useKeys } from "./use-keys.ts";
+import { dateWords } from "@/src/core";
 
 type KeyActions = Pick<ReturnType<typeof useKeys>, "save" | "remove" | "enable">;
 
@@ -22,12 +23,10 @@ interface KeyRowProps {
 	onEdit: (editing: boolean) => void;
 }
 
-const DAY = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" });
-
 function whereFrom({ source, savedAt, disabled }: KeyStatus): string {
 	if (source === "env") return "Set outside Lanna, in the environment";
 	if (disabled) return "Kept, but switched off";
-	return savedAt ? `Saved ${DAY.format(new Date(savedAt))}` : "Saved";
+	return savedAt ? `Saved ${dateWords(savedAt, "dayAndYear")}` : "Saved";
 }
 
 function Row({ children, problem, testid }: { children: ReactNode; problem: string | undefined; testid: string }) {

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
+	dateWords,
 	CEFR_ORDER,
 	GUIDED_HOURS,
 	type Cefr,
@@ -14,21 +15,17 @@ import {
 const DAY_MS = 86_400_000;
 
 function monthAt(now: Date, days: number): string {
-	return new Date(now.getTime() + days * DAY_MS).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+	return dateWords(now.getTime() + days * DAY_MS, "month");
 }
 
 function dayAt(now: Date, days: number): string {
-	return new Date(now.getTime() + days * DAY_MS).toLocaleDateString("en-GB", {
-		day: "numeric",
-		month: "short",
-		year: "numeric",
-	});
+	return dateWords(now.getTime() + days * DAY_MS, "dayAndYear");
 }
 
 function formatValue(metric: TrajectoryMetric, v: number): string {
 	if (metric === "hours") return `${Math.round(v)} h`;
 	if (metric === "units") return `${Math.round(v)} unit${Math.round(v) === 1 ? "" : "s"}`;
-	return `${Math.round(v).toLocaleString("en-GB")} words`;
+	return `${Math.round(v).toLocaleString("en-US")} words`;
 }
 
 export function trajectoryHeadline(t: Trajectory, now: Date, targetLevel: Cefr): string {
@@ -36,7 +33,7 @@ export function trajectoryHeadline(t: Trajectory, now: Date, targetLevel: Cefr):
 		return t.metric === "words" ? "Collecting your first week of word counts" : "Finish a lesson to start the line";
 	if (t.metric === "words") {
 		const gain = Math.round(t.ratePerDay * 90);
-		return gain > 0 ? `About ${gain.toLocaleString("en-GB")} more words in 3 months` : "No new words at this pace";
+		return gain > 0 ? `About ${gain.toLocaleString("en-US")} more words in 3 months` : "No new words at this pace";
 	}
 	const what = t.metric === "hours" ? targetLevel : "Every unit to your level";
 	if (t.daysToTarget === null) return `${what} doesn't get closer at this pace`;

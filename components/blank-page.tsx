@@ -15,9 +15,7 @@ export function BlankPage({ title, line, problem, testid, children }: BlankPageP
 		<div data-testid={testid} className="flex min-h-dvh items-center justify-center px-6 pb-16">
 			<div className="w-full max-w-md">
 				<LannaMark className="h-12 text-foreground" />
-				<h1 className="mt-7 font-ui text-3xl font-semibold tracking-[-0.025em] text-balance text-foreground">
-					{title}
-				</h1>
+				<h1 className="q-title mt-7">{title}</h1>
 				<p className="mt-2 text-base leading-relaxed text-pretty text-ink-2">{line}</p>
 				<div className="mt-7 flex flex-wrap gap-2">
 					{children}

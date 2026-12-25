@@ -89,7 +89,7 @@ export function LogPage({ initial = null }: { initial?: { today: string; days: D
 			</header>
 			<main className="mx-auto w-full max-w-3xl px-5 pb-20">
 				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em]">Log</h1>
+				<h1 className="q-title mt-3">Log</h1>
 				<p className="q-line dim mt-1">What you did each day, from your own records.</p>
 
 				<div className="mt-6 flex items-center gap-2" data-testid="log-switcher">

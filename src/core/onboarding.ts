@@ -956,7 +956,7 @@ export function learnerProfileText(
 	}
 	if (goal?.vocabulary)
 		lines.push(
-			`- Vocabulary check on ${goal.vocabulary.at.slice(0, 10)}: about ${goal.vocabulary.size.toLocaleString("en-GB")} lemmas recognized${goal.vocabulary.reliable ? "" : " (over-claimed on the pseudowords: treat as generous)"}.`,
+			`- Vocabulary check on ${goal.vocabulary.at.slice(0, 10)}: about ${goal.vocabulary.size.toLocaleString("en-US")} lemmas recognized${goal.vocabulary.reliable ? "" : " (over-claimed on the pseudowords: treat as generous)"}.`,
 		);
 	if (state) {
 		const cur = state.chapters.find((c) => c.id === state.current);

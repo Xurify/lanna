@@ -10,6 +10,7 @@ import { SidebarToggle } from "@/components/sidebar";
 import { loadYouTubeApi, type YTPlayer } from "@/components/watch/youtube-api";
 import { cn } from "@/lib/utils";
 import {
+	dateWords,
 	belongsToLayoutAccent,
 	MAX_NOTE_LINKS,
 	MAX_NOTE_TITLE,
@@ -39,10 +40,6 @@ async function send(id: string | null, change: Change): Promise<Note> {
 	const out = (await res.json().catch(() => null)) as { note?: Note; message?: string } | null;
 	if (!res.ok || !out?.note) throw new Error(out?.message ?? "The note was not saved.");
 	return out.note;
-}
-
-function longDate(iso: string): string {
-	return new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 }
 
 function hostOf(url: string): string {
@@ -193,7 +190,7 @@ export function NotesPage({
 						)}
 					>
 						<div className={cn(ROW, "mb-3 justify-between gap-3 px-3")}>
-							<h1 className="text-[28px] font-semibold leading-none tracking-[-0.028em] text-foreground">Notes</h1>
+							<h1 className="q-title">Notes</h1>
 							<button
 								type="button"
 								onClick={startNew}
@@ -455,7 +452,7 @@ const NoteSheet = forwardRef<
 					Notes
 				</button>
 				<p className="min-w-0 flex-1 truncate font-ui text-[13px] text-ink-3">
-					<span className="@max-md:hidden">{longDate(note?.createdAt ?? new Date().toISOString())} · </span>
+					<span className="@max-md:hidden">{dateWords(note?.createdAt ?? new Date(), "fullDay")} · </span>
 					<span className="tabular-nums">
 						{words} {words === 1 ? "word" : "words"}
 					</span>

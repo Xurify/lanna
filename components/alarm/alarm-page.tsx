@@ -211,9 +211,7 @@ export function AlarmPage() {
 				<div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
 					<div>
 						<TodayLink />
-						<h1 className="mt-3 text-[34px] leading-[1.15] font-semibold tracking-[-0.028em] text-foreground">
-							Wake-up alarm
-						</h1>
+						<h1 className="q-title mt-3">Wake-up alarm</h1>
 						<p className="mt-1 text-sm text-ink-3" data-testid="alarm-next-summary">
 							{nextAlarm
 								? `Next alarm at ${nextAlarm.alarm.time} (${formatAlarmCountdown(nextAlarm.minutesUntil)})`

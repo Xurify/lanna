@@ -70,6 +70,7 @@ export * from "./help-ladder.ts";
 export * from "./after-plan.ts";
 export * from "./notes.ts";
 export * from "./outside.ts";
+export * from "./date-words.ts";
 export * from "./day-plan.ts";
 export * from "./arc.ts";
 export * from "./exam.ts";

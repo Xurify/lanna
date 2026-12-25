@@ -27,6 +27,7 @@ import { GenerateSheetDialog } from "@/components/words/generate-sheet-dialog";
 import { ChoiceMenu } from "@/components/ui/choice-menu";
 import { cn } from "@/lib/utils";
 import {
+	dateWords,
 	belongsToLayoutAccent,
 	CheatsheetParseError,
 	cheatsheetRowCount,
@@ -46,9 +47,6 @@ interface ReviewState {
 	inDictionary: number;
 	inReview: number;
 }
-
-const dateLabel = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -212,7 +210,8 @@ export function CheatsheetsTab({ openId, onCount }: { openId: string | null; onC
 									<span className="min-w-0 flex-1">
 										<span className="block truncate font-ui text-[15px] font-semibold text-foreground">{s.title}</span>
 										<span className="block font-ui text-xs text-muted-foreground">
-											{plural(s.rows, "phrase")} · {s.repoFile ? "in the repo" : dateLabel(s.updatedAt ?? s.importedAt)}
+											{plural(s.rows, "phrase")} ·{" "}
+											{s.repoFile ? "in the repo" : dateWords(s.updatedAt ?? s.importedAt, "dayAndYear")}
 										</span>
 									</span>
 								</button>
@@ -1018,9 +1017,7 @@ function CheatsheetView({
 				<>
 					<header className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
 						<div className="min-w-0">
-							<h1 className="font-title text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-foreground sm:text-[34px]">
-								{sheet.title}
-							</h1>
+							<h1 className="q-title">{sheet.title}</h1>
 							<p className="mt-1.5 font-ui text-[13px] text-ink-3" title={sheet.repoFile}>
 								{plural(cheatsheetRowCount(sheet), "phrase")} ·{" "}
 								{sheet.repoFile ? (
@@ -1028,9 +1025,9 @@ function CheatsheetView({
 										in the repo<span className="hidden sm:inline">: {sheet.repoFile}</span>
 									</>
 								) : sheet.updatedAt ? (
-									`edited ${dateLabel(sheet.updatedAt)}`
+									`edited ${dateWords(sheet.updatedAt, "dayAndYear")}`
 								) : (
-									`made ${dateLabel(sheet.importedAt)}`
+									`made ${dateWords(sheet.importedAt, "dayAndYear")}`
 								)}
 							</p>
 							{moveError && <p className="mt-1 font-ui text-xs text-miss">{moveError}</p>}

@@ -80,7 +80,7 @@ export function End({
 				<QIcon name="play" className="text-teal" />
 				Watch · done
 			</p>
-			<h1 className="q-hello">{outcome?.rewatch ? "Watched again!" : "Watched!"}</h1>
+			<h1 className="q-title mt-1.5">{outcome?.rewatch ? "Watched again!" : "Watched!"}</h1>
 			<p className="q-line dim mt-2" lang={lang?.code}>
 				{video.title}
 			</p>

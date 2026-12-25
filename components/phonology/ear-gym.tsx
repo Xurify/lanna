@@ -779,7 +779,7 @@ function RoundEnd({
 				<QIcon name="ear" className="text-teal" />
 				Ear gym · done
 			</p>
-			<h1 className="q-hello">
+			<h1 className="q-title mt-1.5">
 				{right.length} of {heard.length} heard right
 			</h1>
 			<div className="mt-4 flex max-w-xs items-center gap-[3px]" aria-hidden="true">
