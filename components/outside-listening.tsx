@@ -96,7 +96,7 @@ export function OutsideListening({ initialState = null }: { initialState?: State
 				}),
 			});
 			const body = (await response.json()) as { state?: State; message?: string };
-			if (!response.ok || !body.state) throw new Error(body.message ?? `Could not save (${response.status})`);
+			if (!response.ok || !body.state) throw new Error(body.message ?? "Could not save. Try again.");
 			setState(body.state);
 		} catch (error) {
 			setState(previous);

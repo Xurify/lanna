@@ -18,14 +18,14 @@ describe("describeModelError", () => {
 		);
 		assert.equal(
 			describeModelError(err, HAIKU, nameOf),
-			"Anthropic did not accept the API key, so Claude Haiku 5.5 could not run. Enter a working Anthropic key in Settings → API keys. (401 authentication_error: invalid x-api-key)",
+			"Anthropic did not accept the API key, so Claude Haiku 5.5 could not run. Enter a working Anthropic key in Settings → API keys. Anthropic said: “invalid x-api-key.”",
 		);
 	});
 
 	test("a status followed by a colon and an unwrapped body still reads as a sentence", () => {
 		const shown = describeModelError('503: {"message":"The model is overloaded","code":503}', HAIKU, nameOf);
 		assert.ok(shown.startsWith("Anthropic had a problem on its side running Claude Haiku 5.5."));
-		assert.ok(shown.endsWith("(503: The model is overloaded)"));
+		assert.ok(shown.endsWith("Anthropic said: “The model is overloaded.”"));
 	});
 
 	test("a key out of credit says to add credit or pick another model", () => {
@@ -35,16 +35,14 @@ describe("describeModelError", () => {
 		const shown = describeModelError(err, HAIKU, nameOf);
 		assert.ok(shown.startsWith("The Anthropic API key is out of credit, so Claude Haiku 5.5 could not run."));
 		assert.ok(shown.includes("Settings → AI models"));
-		assert.ok(
-			shown.endsWith("(400 invalid_request_error: Your credit balance is too low to access the Anthropic API)"),
-		);
+		assert.ok(shown.endsWith("Anthropic said: “Your credit balance is too low to access the Anthropic API.”"));
 	});
 
 	test("a model the provider does not offer points to the model picker", () => {
 		const err = new Error('404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-x"}}');
 		assert.equal(
 			describeModelError(err, HAIKU, nameOf),
-			"Anthropic does not offer Claude Haiku 5.5 to this key. Pick another model in Settings → AI models. (404 not_found_error: model: claude-x)",
+			"Anthropic does not offer Claude Haiku 5.5 to this key. Pick another model in Settings → AI models. Anthropic said: “model: claude-x.”",
 		);
 	});
 
@@ -59,7 +57,7 @@ describe("describeModelError", () => {
 		const shown = describeModelError(new Error("429 rate limited"), HAIKU, () => undefined);
 		assert.equal(
 			shown,
-			"Anthropic is limiting requests to claude-haiku-5-5 right now. Try again in a minute. (429: rate limited)",
+			"Anthropic is limiting requests to claude-haiku-5-5 right now. Try again in a minute. Anthropic said: “rate limited.”",
 		);
 	});
 

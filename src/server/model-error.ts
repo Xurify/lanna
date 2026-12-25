@@ -83,7 +83,7 @@ export function describeModelError(
 		return clip(`${name} (${provider}) failed: ${briefError(raw)}`, MESSAGE_CHARS);
 	}
 	const { status, type, message } = failure;
-	const detail = `(${[status, type].filter(Boolean).join(" ")}${message ? `: ${clip(message.replace(/\.$/, ""), DETAIL_CHARS)}` : ""})`;
+	const said = message ? ` ${provider} said: “${clip(message.replace(/\.$/, ""), DETAIL_CHARS)}.”` : "";
 	const settings = "Settings → AI models";
 	let what: string;
 	if (message && OUT_OF_CREDIT.test(message))
@@ -99,7 +99,7 @@ export function describeModelError(
 	else if (status >= 500)
 		what = `${provider} had a problem on its side running ${name}. Try again in a few minutes, or pick another model in ${settings}.`;
 	else what = `${provider} turned down the request to ${name}.`;
-	return clip(`${what} ${detail}`, MESSAGE_CHARS);
+	return clip(`${what}${said}`, MESSAGE_CHARS);
 }
 
 export function rethrowModelError(model: string | null | undefined): (err: unknown) => never {

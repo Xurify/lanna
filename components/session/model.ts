@@ -131,7 +131,7 @@ export class SessionModel {
 	private async post(input: ChatInput): Promise<void> {
 		const response = await postTurnInput(this.fetch, this.chatId, input, this.timing);
 		if (response.status === 409) throw new Error(STILL_ANSWERING);
-		if (!response.ok) throw new Error(await bodyTextOr(response, `The message was not sent (${response.status}).`));
+		if (!response.ok) throw new Error(await bodyTextOr(response, "The message was not sent. Try again."));
 		await response.body?.cancel().catch(() => {});
 	}
 

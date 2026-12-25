@@ -6,8 +6,8 @@ Lanna began as a fork of LearnHarness 0.3.8 (Amos Blomqvist, AGPL-3.0-only). Bet
 
 | | Before the plan | Before the last round | Now |
 | --- | ---: | ---: | ---: |
-| Lines git still blames on LearnHarness | 26.4% | 8.63% (22,080 of 255,712) | @SHARE@ |
-| The same, also following copied and moved lines (`-C -C`) | not measured | 10.04% (25,684) | @STRICT@ |
+| Lines git still blames on LearnHarness | 26.4% | 8.63% (22,080 of 255,712) | **0.66%** (1,529 of 230,996) |
+| The same, also following copied and moved lines (`-C -C`) | not measured | 10.04% (25,684) | **1.82%** (4,207) |
 
 The remaining lines are imports, closing braces, and short type members such as `text?: string;`, spread over about 90 files. They sit inside code that was rewritten around them. Reformatting them would lower the number and change nothing, so the plan stops here.
 

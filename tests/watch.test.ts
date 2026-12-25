@@ -1331,7 +1331,7 @@ test("preview translation error names provider and model when translation fails 
 	});
 	assert.equal(video.translatedBy, "none");
 	assert.match(video.translationError ?? "", /OpenAI/);
-	assert.match(video.translationError ?? "", /gpt-5\.4-mini|401/);
+	assert.match(video.translationError ?? "", /GPT-5\.4 mini/);
 	videoStore.remove(video.id);
 });
 

@@ -37,7 +37,7 @@ export function StoryAudioControl() {
 		const res = await fetch("/api/read/audio", { method: "POST" }).catch(() => null);
 		if (!res) return setError("The app did not answer.");
 		const body = (await res.json().catch(() => null)) as (StoryAudioStatus & { message?: string }) | null;
-		if (!res.ok) return setError(body?.message ?? `Could not start (${res.status}).`);
+		if (!res.ok) return setError(body?.message ?? "Could not start. Try again.");
 		if (body) setStatus(body);
 	};
 
