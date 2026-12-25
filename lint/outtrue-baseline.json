@@ -353,7 +353,6 @@
 		"components/writing/hard-words-writing.tsx": 1
 	},
 	"outtrue/no-template-classname": {
-		"app/layout.tsx": 1,
 		"components/artifacts/tool-call-card.tsx": 1,
 		"components/catch/catch-player.tsx": 3,
 		"components/lesson/scene-kit.tsx": 1,

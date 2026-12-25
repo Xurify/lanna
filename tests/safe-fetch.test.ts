@@ -377,6 +377,25 @@ describe("the tools and readers that fetch for someone else", () => {
 		assert.deepEqual(reached, []);
 	});
 
+	it("web_fetch sends the Jina fallback through safeFetch instead of raw fetch", async () => {
+		const { createWebTools } = await import("../src/agent/tools/web.ts");
+		const { web_fetch } = createWebTools(() => null);
+		safeFetchSeams.resolve = async () => [PUBLIC];
+		const { transport, seen } = replyWith((request) =>
+			request.url.hostname === "r.jina.ai"
+				? {
+						headers: { "content-type": "text/plain" },
+						body: `Title: Demo\nMarkdown Content:\n${"Readable text from fallback. ".repeat(12)}`,
+					}
+				: { headers: { "content-type": "text/html" }, body: "<html><body><div id='app'></div></body></html>" },
+		);
+		safeFetchSeams.transport = transport;
+		const out = await web_fetch!.execute!("t", { url: "https://spa.example.com/article" });
+		assert.equal(seen.length, 2);
+		assert.equal(seen[1]?.url.hostname, "r.jina.ai");
+		assert.match(String(out.details ?? JSON.stringify(out)), /Readable text from fallback/);
+	});
+
 	it("web_fetch_pdf applies the same guard", async () => {
 		const { createPdfReadTools } = await import("../src/agent/tools/pdf-read.ts");
 		const fs = await import("node:fs/promises");

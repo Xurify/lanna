@@ -13,6 +13,7 @@ import {
 import { authKeyDisabled, authKeySavedAt, authStore } from "../store/auth.ts";
 import { isSubscriptionProvider } from "../core/contracts/subscriptions.ts";
 import { subscriptionSignedIn } from "../store/subscription-credentials.ts";
+import { youtubeProxySecrets } from "./youtube-proxy.ts";
 
 // Next dev hot reload re-imports modules, so state that must survive it is kept on globalThis.
 interface AuthBoot {
@@ -147,6 +148,15 @@ export function redactSecrets(text: string): string {
 		const value = keyValue(id)?.trim();
 		if (value && value.length >= MIN_SECRET_LENGTH && !isPlainAuthSetting(id))
 			out = out.split(value).join("[key hidden]");
+	}
+	const proxySecret = process.env.LANNA_PROXY_SECRET?.trim();
+	if (proxySecret && proxySecret.length >= MIN_SECRET_LENGTH) {
+		out = out.split(proxySecret).join("[key hidden]");
+	}
+	for (const secret of youtubeProxySecrets()) {
+		if (secret.length >= MIN_SECRET_LENGTH) {
+			out = out.split(secret).join("[key hidden]");
+		}
 	}
 	return out;
 }

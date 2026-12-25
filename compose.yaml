@@ -22,6 +22,7 @@ services:
       LANNA_UPDATE_YTDLP: ${LANNA_UPDATE_YTDLP:-0}
       LANNA_PUBLIC_HOST: ${LANNA_PUBLIC_HOST:-}
       LANNA_PROXY_SECRET: ${LANNA_PROXY_SECRET:-}
+      LANNA_YOUTUBE_PROXY: ${LANNA_YOUTUBE_PROXY:-}
     volumes:
       - ${LANNA_HOME:?set LANNA_HOME in .env to the folder that holds data/, keys/ and sheets/}/data:/data
       - ${LANNA_HOME}/keys:/keys

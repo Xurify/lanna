@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { THEME_COOKIE, themeFromCookie } from "@/lib/theme";
 import { Fira_Sans, Geist, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
@@ -75,7 +75,25 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
 	const jar = await cookies();
+	const requestHeaders = await headers();
 	const theme = themeFromCookie(jar.get(THEME_COOKIE)?.value);
+	const authScreen = requestHeaders.get("x-lanna-auth-screen") === "1";
+	const htmlClass = `${geist.variable} ${mono.variable} ${read.variable}${theme === "night" ? " dark" : ""}`;
+	if (authScreen) {
+		return (
+			<html
+				lang="en"
+				className={htmlClass}
+				data-theme={theme === "system" ? undefined : theme}
+				suppressHydrationWarning
+			>
+				<body className="min-h-dvh antialiased">
+					{children}
+					<ThemeSync />
+				</body>
+			</html>
+		);
+	}
 	const sidebarCollapsed = jar.get("lanna-sidebar")?.value === "collapsed";
 	const sidebarWidth = Number(jar.get(SIDEBAR_WIDTH_COOKIE)?.value) || SIDEBAR_MAX;
 	const chatsHeight = Number(jar.get(CHATS_HEIGHT_COOKIE)?.value) || 0;
@@ -105,7 +123,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	return (
 		<html
 			lang="en"
-			className={`${geist.variable} ${mono.variable} ${read.variable}${theme === "night" ? " dark" : ""}`}
+			className={htmlClass}
 			data-theme={theme === "system" ? undefined : theme}
 			data-lanna-language={activeProfile()}
 			style={vars as React.CSSProperties}

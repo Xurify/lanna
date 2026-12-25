@@ -23,9 +23,10 @@ function truncate(text: string): string {
 
 async function fetchViaJina(url: string): Promise<string | null> {
 	try {
-		const res = await fetch(`https://r.jina.ai/${url}`, {
+		const res = await safeFetch(`https://r.jina.ai/${url}`, {
 			headers: { Accept: "text/markdown", "X-No-Cache": "true" },
-			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+			timeoutMs: FETCH_TIMEOUT_MS,
+			maxBytes: MAX_RESPONSE_BYTES,
 		});
 		if (!res.ok) return null;
 		const content = await res.text();
@@ -81,7 +82,7 @@ async function fetchAndExtract(url: string): Promise<string> {
 		const header = extracted.title ? `# ${extracted.title}\n\n${sourceLine}\n\n---\n\n` : `${sourceLine}\n\n---\n\n`;
 		return header + truncate(extracted.content);
 	}
-	const jina = await fetchViaJina(url);
+	const jina = await fetchViaJina(resp.url || url);
 	if (jina) return truncate(jina);
 	throw new Error("Could not extract readable content (the page may be JavaScript-rendered)");
 }

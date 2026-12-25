@@ -110,7 +110,7 @@ const nextConfig: NextConfig = {
 			? Number(process.env.LANNA_BUILD_WORKERS)
 			: Math.min(8, Math.max(2, os.cpus().length - 1)),
 		// Next buffers a request body for the proxy up to this size and silently cuts off the rest.
-		proxyClientMaxBodySize: "10mb",
+		proxyClientMaxBodySize: "13mb",
 		// A page rendered before the click (components/instant-navigation.tsx) is reused by
 		// the router for `static` seconds. Next's default is 300; 30 is the lowest it takes.
 		// lib/render-ahead.ts counts on this number.

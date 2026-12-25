@@ -58,15 +58,15 @@ Run these before you set anything up. They decide where the server goes.
    TZ=Europe/Bratislava
    ```
 
-   For a public address (7b) add `LANNA_PUBLIC_HOST` and `LANNA_PROXY_SECRET` as shown there. Other settings, all optional: `LANNA_PORT` (default 3010), `LANNA_MEM_LIMIT` (default 2g), `LANNA_UPDATE_YTDLP=1` (update yt-dlp each time the container starts, instead of using the version pinned in the image), `LANNA_DOCKER_BUILD_ARGS` (extra `docker build` arguments, such as `--build-arg NODE_IMAGE=mirror.gcr.io/library/node:26-bookworm-slim --build-arg RUNTIME_IMAGE=mirror.gcr.io/library/debian:bookworm-slim --build-arg BUN_IMAGE=mirror.gcr.io/oven/bun:1.5.0-slim` when Docker Hub refuses with "429 Too Many Requests").
+   For a public address (7b) add `LANNA_PUBLIC_HOST` and `LANNA_PROXY_SECRET` as shown there. Other settings, all optional: `LANNA_PORT` (default 3010), `LANNA_MEM_LIMIT` (default 2g), `LANNA_YOUTUBE_PROXY` (optional `http://`, `https://`, `socks5://` or `socks5h://` relay for YouTube and `yt-dlp` YouTube calls only; off by default), `LANNA_UPDATE_YTDLP=1` (update yt-dlp each time the container starts, instead of using the version pinned in the image), `LANNA_DOCKER_BUILD_ARGS` (extra `docker build` arguments, such as `--build-arg NODE_IMAGE=mirror.gcr.io/library/node:26-bookworm-slim --build-arg RUNTIME_IMAGE=mirror.gcr.io/library/debian:bookworm-slim --build-arg BUN_IMAGE=mirror.gcr.io/oven/bun:1.5.0-slim` when Docker Hub refuses with "429 Too Many Requests").
 
-5. **First start.** The update script builds the image, runs the boot check, and starts the container:
+5. **First start.** The update script builds the image, runs the boot check, and starts the container (use `node /srv/lanna/repo/scripts/server-update.mjs` or `/srv/lanna/repo/scripts/update-server.sh`):
 
    ```bash
-   sudo -u lanna /srv/lanna/repo/scripts/update-server.sh
+   sudo -u lanna node /srv/lanna/repo/scripts/server-update.mjs
    ```
 
-   The first build takes several minutes. Afterwards, `sudo -u lanna /srv/lanna/repo/scripts/update-server.sh status` shows what runs.
+   The first build takes several minutes. Afterwards, `sudo -u lanna node /srv/lanna/repo/scripts/server-update.mjs status` shows what runs.
 
 6. **The port.** The container's port is published on the VPS's loopback only (`127.0.0.1:3010`). Never change that to `3010:3010`: Docker writes its own firewall rules, so ufw would not stop the world from reaching it.
 7. **Reaching it.** Two ways.
@@ -121,7 +121,7 @@ Run these before you set anything up. They decide where the server goes.
       	server_name learn.example.com;
       	ssl_certificate     /etc/letsencrypt/live/learn.example.com/fullchain.pem;
       	ssl_certificate_key /etc/letsencrypt/live/learn.example.com/privkey.pem;
-      	client_max_body_size 12m;
+      	client_max_body_size 13m;
       	location / {
       		proxy_pass http://127.0.0.1:3010;
       		proxy_http_version 1.1;
@@ -138,7 +138,7 @@ Run these before you set anything up. They decide where the server goes.
       }
       ```
 
-      `proxy_buffering off` and the long read timeout are for the tutor's streaming answers. `client_max_body_size` is above the 8 MB cap on a spoken line.
+      `proxy_buffering off` and the long read timeout are for the tutor's streaming answers. `client_max_body_size` is above the 12 MB cap on a spoken line (12.25 MB with multipart framing).
 
    3. Start the container with the new settings, then set the password. It asks twice and shows nothing as you type. The first password also turns web access on:
 
@@ -148,9 +148,11 @@ Run these before you set anything up. They decide where the server goes.
       sudo -u lanna docker compose exec lanna node cli/web-password.mjs
       ```
 
-      The same container has `node cli/remote-code.mjs`, which prints a pairing code for a Tailscale device (7a) and replaces the SSH tunnel.
+      The same container ships `node cli/remote-code.mjs` (prints a pairing code for a Tailscale device) and `node cli/remote-access-off.mjs` (immediately disables web/remote access and revokes every session).
 
    4. Open `https://learn.example.com`, sign in, and on the phone choose Share, then Add to Home Screen.
+
+   **c. If YouTube blocks the VPS address (optional relay).** Set `LANNA_YOUTUBE_PROXY` in `/srv/lanna/repo/.env` to a small HTTP or SOCKS5 proxy running on your home NAS over Tailscale (for example `LANNA_YOUTUBE_PROXY=socks5h://nas.your-tailnet.ts.net:1080` or `LANNA_YOUTUBE_PROXY=http://nas.your-tailnet.ts.net:8888`), then recreate the container (`docker compose up -d`). Only YouTube caption/metadata/Discover/oEmbed fetches and `yt-dlp` YouTube calls use this proxy; TikTok, AI providers, and normal web fetches stay direct. Leave it unset when the VPS address works.
 
 8. **Updates and backups on a timer.** As root, create these four files.
 
@@ -267,11 +269,17 @@ The order matters. The point is that two copies never run at the same time, and 
 
 ## 4. Rollback and the restore drill
 
-**Roll back an update.** `scripts/update-server.sh rollback` switches to the previous image and checks out its commit. The commit you rolled back from is not deployed again until a newer commit arrives, or you run the update with `--force`. `rollback <tag>` picks an older image from the three that are kept (`update-server.sh status` lists them).
+**Roll back an update.** `node scripts/server-update.mjs rollback` (or `scripts/update-server.sh rollback`) switches to the previous image and checks out its commit. The commit you rolled back from is not deployed again until a newer commit arrives, or you run the update with `--force`. `rollback <tag>` picks an older image from the three that are kept (`status` lists them).
 
 **What happens by itself.** A build that fails, a boot check that fails, and a container that never turns healthy all leave the old version running (the last one switches back to it). The reason is in `logs/update.log`.
 
-**Restore drill.** Do this once, now, and again after any change to the backup:
+**Restore drill.** Do this once, now, and again after any change to the backup. The one-command drill restores `latest` into a temporary folder, parses every JSON and JSONL file, and cleans up afterwards:
+
+```bash
+sudo -u lanna node /srv/lanna/repo/scripts/restore-drill.mjs
+```
+
+Or inspect and keep a restored copy by hand:
 
 ```bash
 sudo -u lanna /srv/lanna/repo/scripts/backup-data.sh list

@@ -1,6 +1,6 @@
 # Using Lanna away from the PC: the plan
 
-Status: **proposed; revised 2026-11-09: the owner wants a web app at its own address (route W), and each device already runs its own language (E75).** Nothing in this plan is built yet. The evidence, prices and sources are in [../research/always-on-server.md](../research/always-on-server.md). The rules it builds on are E7 (local data), E20 (an installable web app), E21 (Tailscale and pairing) and E45 (one running language).
+Status: **Route W Phase 1 (W1–W6) built and ready for Phase 2 VPS deployment.** Each device already runs its own language (E75). The evidence, prices and sources are in [../research/always-on-server.md](../research/always-on-server.md). The rules it builds on are E7 (local data), E20 (an installable web app), E21 (Tailscale and pairing) and E45 (one running language).
 
 ## The goal
 

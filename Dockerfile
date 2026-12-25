@@ -36,10 +36,10 @@ COPY package.json bun.lock ./
 # Debian (glibc), so the musl ones are dropped from the payload after the build.
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY . .
-RUN npm run build \
+RUN bun run build \
 	&& node scripts/smoke-provider-runtime.mjs \
 	&& node scripts/build-server.mjs \
-	&& npx esbuild scripts/web-password.ts scripts/remote-code.ts --bundle --platform=node --format=esm --target=node22 --out-extension:.js=.mjs --outdir=/src/cli \
+	&& bun build scripts/web-password.ts scripts/remote-code.ts scripts/remote-access-off.ts --target=node --format=esm --outdir=/src/cli --entry-naming='[name].mjs' \
 	&& find .next/standalone/node_modules -mindepth 2 -maxdepth 2 -type d \( -name '*-linuxmusl-*' -o -name '*-musl' \) -prune -exec rm -rf {} +
 
 # The node image's npm, corepack and yarn are build tools; the server needs only the node binary.

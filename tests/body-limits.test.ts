@@ -38,12 +38,21 @@ describe("bodyTooLarge", () => {
 		assert.equal(bodyTooLarge(withLength("-5"), 100)?.status, 413);
 	});
 
-	it("keeps the audio limit above the recording cap the engines accept", async () => {
+	it("keeps the audio limit above the recording cap the engines accept, and proxyClientMaxBodySize above it", async () => {
 		const { STT_MAX_BYTES } = await import("../src/server/speak.ts");
+		const { default: configure } = await import("../next.config.ts");
 		const fiveMinutesPcmWav = 300 * 16_000 * 2 + 44;
 		assert.ok(STT_MAX_BYTES >= fiveMinutesPcmWav);
 		assert.ok(BODY_LIMITS.recording > STT_MAX_BYTES);
 		assert.ok(BODY_LIMITS.cheatsheet > 200_000);
+		const rawLimit = configure("phase-production-build").experimental?.proxyClientMaxBodySize;
+		const limitBytes =
+			typeof rawLimit === "number"
+				? rawLimit
+				: typeof rawLimit === "string" && rawLimit.toLowerCase().endsWith("mb")
+					? Number.parseFloat(rawLimit) * 1024 * 1024
+					: 0;
+		assert.ok(limitBytes >= BODY_LIMITS.recording, `proxyClientMaxBodySize (${String(rawLimit)}) must hold recording`);
 	});
 });
 
@@ -76,6 +85,9 @@ describe("routes refuse an oversized body with 413", () => {
 		["stt", "POST", BODY_LIMITS.recording + 1],
 		["speak", "POST", BODY_LIMITS.recording + 1],
 		["pronounce", "POST", BODY_LIMITS.recording + 1],
+		["learner-images", "POST", 10 * 1024 * 1024 + 64 * 1024 + 1],
+		["learner-pdfs", "POST", 10 * 1024 * 1024 + 64 * 1024 + 1],
+		["alert-sound", "POST", 10 * 1024 * 1024 + 64 * 1024 + 1],
 	];
 	for (const [route, method, bytes, params] of cases) {
 		it(`${method} /api/${route}`, async () => {
