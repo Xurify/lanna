@@ -34,7 +34,7 @@ In the app, the mark uses the app's two tokens and nothing else (E33):
 | Cursor | `--q-ink` #16181B | `--q-ink` #ECEDEE |
 | Answer line | `--q-teal` #0D6764 | `--q-teal` #4CBDB7 |
 
-The app icon is a teal tile (#0D6764, Day `--q-teal`) with a white cursor and a pale teal line (#9FE3DE). The first version used an ink tile, which disappeared on a dark taskbar. Teal stands out on a dark or a light one, and it is the app's one accent. The wordmark follows the in-app split: "Lang" in ink, "Harness" in teal.
+The app icon is a teal tile (#0D6764, Day `--q-teal`) with a white cursor and a pale teal line (#9FE3DE). The first version used an ink tile, which disappeared on a dark taskbar. Teal stands out on a dark or a light one, and it is the app's one accent. The wordmark is the name in ink, in Geist semibold, beside the tile.
 
 ### Where it lives
 
@@ -43,7 +43,7 @@ One geometry, kept in step by hand:
 - `build/mark.svg`: the mark alone, in the app icon's colors. Source for the home-screen icons (`node scripts/make-pwa-icons.mjs` writes `public/icons/*` and `app/apple-icon.png`).
 - `build/icon-flat.svg`: the squircle app icon. Source for `build/icon.ico`, `build/icon.png` and `build/icon.icns` (`node scripts/make-icons.mjs`).
 - `app/icon.svg`: the browser tab icon.
-- `components/lanna-mark.tsx`: the sidebar mark. The cursor is `currentColor` and the line is `var(--q-teal)`, so it follows the theme. Its viewBox is cropped to the drawing.
+- `components/lanna-mark.tsx`: two drawings. `LannaAppIcon` is the tile in the sidebar and on the sign-in page. `LannaMark` is the bare mark on a blank page (a wrong address, a deleted chat, a page that failed): the cursor is `currentColor` and the line is `var(--q-teal)`, so it follows the theme.
 - `build/icon.icon`: the Icon Composer document for macOS 26 (layers `cursor.svg` and `line.svg` on an ink fill).
 
 ### Don't
