@@ -7,6 +7,7 @@ export type NavId =
 	| "listen"
 	| "watch"
 	| "speak"
+	| "write"
 	| "eargym"
 	| "fluency"
 	| "words"
@@ -78,6 +79,12 @@ export const NAV: readonly NavGroupDef[] = [
 			{ id: "listen", href: "/listen", label: "Listen", hint: "Ten sentences you can follow" },
 			{ id: "watch", href: "/watch", label: "Media", hint: "Videos and songs, with the text under them" },
 			{ id: "speak", href: "/speak", label: "Speak", hint: "A scene said out loud" },
+			{
+				id: "write",
+				href: "/write",
+				label: "Write",
+				hint: "Your own text, read quietly, questions instead of corrections",
+			},
 			{
 				id: "eargym",
 				href: "/phonology",

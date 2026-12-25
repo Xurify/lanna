@@ -39,6 +39,7 @@ export interface DayRecord {
 	speaks?: number;
 	rereads?: number;
 	fasts?: number;
+	writings?: number;
 	perfect?: number;
 	minutes?: number;
 	minutesBy?: Partial<Record<TimedActivity, number>>;

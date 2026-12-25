@@ -59,6 +59,7 @@ const WEAK_SOURCE_NAMES: Record<string, string> = {
 	lesson: "Lessons",
 	review: "Review",
 	chat: "Chats",
+	writing: "Writing",
 };
 
 function WeakSpotHover({ unit, weak }: { unit: UnitState; weak: WeakSpotSummary }) {

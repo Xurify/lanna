@@ -61,6 +61,7 @@ const focusStrands: Partial<Record<TaskKind, Strand>> = {
 	read: "input",
 	watch: "input",
 	speak: "output",
+	write: "output",
 	fluency: "fluency",
 	lesson: "form",
 	strengthen: "form",
@@ -89,6 +90,8 @@ function practiced(task: PlanTask, yesterday: StrandDay) {
 			return !!yesterday.watches;
 		case "speak":
 			return !!yesterday.speaks;
+		case "write":
+			return !!yesterday.writings;
 		case "fluency":
 			return !!(yesterday.fasts || yesterday.rereads);
 		default:

@@ -21,6 +21,7 @@ What each page does is on the page, and the research behind each task is on **So
 | Listen | `/listen` |
 | Today's line | `/line` |
 | Read | `/read` |
+| Write | `/write`, `/write?words=missed` |
 | Speak, Talk in writing | `/speak`, `/speak?mode=typed` |
 | Speed | `/speed` |
 | Sound | `/sound?id=<id>` |

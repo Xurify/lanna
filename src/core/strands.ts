@@ -28,6 +28,7 @@ export interface StrandDay {
 	speaks?: number;
 	rereads?: number;
 	fasts?: number;
+	writings?: number;
 }
 
 export const STRAND_MINUTES = {
@@ -41,6 +42,7 @@ export const STRAND_MINUTES = {
 	listen: 4,
 	watch: 8,
 	speak: 6,
+	writing: 5,
 	reread: 3,
 	fast: 3,
 } as const;
@@ -78,7 +80,7 @@ export function strandParts(day: StrandDay): { minutes: Record<Strand, number>; 
 			output:
 				untimed(day.talks, STRAND_MINUTES.talk) +
 				timed("speak", day.speaks, STRAND_MINUTES.speak) +
-				timed("writing", undefined, 0),
+				timed("writing", day.writings, STRAND_MINUTES.writing),
 			form:
 				timed("lesson", day.lessons, STRAND_MINUTES.lesson) +
 				timed("review", day.reviews, STRAND_MINUTES.review) +

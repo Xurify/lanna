@@ -11,6 +11,7 @@ const TASK_ICON: Record<TaskKind, QIconName> = {
 	read: "read",
 	watch: "play",
 	speak: "speak",
+	write: "letter",
 	fluency: "fast",
 };
 

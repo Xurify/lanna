@@ -4,6 +4,7 @@ import type { ListenAnalysis } from "./listen-analysis.ts";
 import type { ListenGuideRecord } from "./listen-guide.ts";
 import type { PersonalPractice } from "./personal.ts";
 import type { StoryUsage } from "./reading.ts";
+import type { WritingAnalysis } from "./writing-analysis.ts";
 import { countsAsFirstTry } from "./first-try.ts";
 import { FORM_SLIPS, type FormSlip } from "./form-slip.ts";
 import { isUnitId, unitInfo } from "./lesson.ts";
@@ -81,6 +82,7 @@ export interface MistakeAnalysis {
 	samples?: WrongSample[];
 	listening?: ListenAnalysis;
 	chat?: ChatAnalysis;
+	writing?: WritingAnalysis;
 	hardwords?: number;
 	hardwordsSample?: string[];
 }
@@ -336,6 +338,15 @@ export function guideFacts(a: MistakeAnalysis): string {
 		for (const t of a.chat.topics.slice(0, 5))
 			lines.push(
 				`In chats, missed ${t.misses}× on "${t.focus}" (last wrote "${t.lastGiven || "nothing"}", wanted "${t.lastExpected}"${t.unit ? `, unit [${t.unit}]` : ""}).`,
+			);
+	}
+	if (a.writing?.slips) {
+		lines.push(
+			`In written texts: ${a.writing.texts} texts, ${a.writing.words} words, ${a.writing.slips} slips; ${a.writing.alone} fixed alone, ${a.writing.helped} with help, ${a.writing.left} left.`,
+		);
+		for (const t of a.writing.topics)
+			lines.push(
+				`In writing, ${t.slips}× on "${t.focus}" (last wrote "${t.lastFound}"${t.lastFix ? `, wanted "${t.lastFix}"` : ""}${t.unit ? `, unit [${t.unit}]` : ""}).`,
 			);
 	}
 	return lines.join("\n");
