@@ -53,7 +53,10 @@ export function FormDialog(props: FormDialogProps) {
 					{children}
 				</div>
 				{actions && (
-					<footer data-testid={`${testid}-footer`} className="shrink-0 px-4 pb-4 sm:px-6 sm:pb-5">
+					<footer
+						data-testid={`${testid}-footer`}
+						className="shrink-0 border-t border-[var(--q-line)] px-4 py-3 sm:px-6 sm:py-4"
+					>
 						{status && (
 							<div className="mb-3 max-h-[20dvh] overflow-y-auto text-sm text-ink-2 [overflow-wrap:anywhere] has-[>:only-child:empty]:mb-0">
 								{status}

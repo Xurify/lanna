@@ -96,11 +96,11 @@ const INTERACTIONS = [
 			if (tabs[1]) await tabs[1].click();
 		},
 	],
-	["settings: open from the rail", "/", [1440, 900], async (p) => click(p, 'button[aria-label="Settings"]')],
+	["settings: open from the rail", "/", [1440, 900], async (p) => click(p, '[data-testid="settings-entry"]')],
 	["drawer (phone): open the menu", "/", [390, 844], async (p) => click(p, '[aria-label="Open sidebar"]')],
 	[
 		"read: tap a word",
-		"/read?id=ep-001-robo-na-trhu",
+		"/read?id=ep-001-martin-na-trhu",
 		[1440, 900],
 		async (p) => {
 			await p.waitForSelector("[data-word]");
