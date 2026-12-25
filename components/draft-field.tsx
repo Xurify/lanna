@@ -3,6 +3,7 @@ import { LoaderCircleIcon } from "lucide-react";
 import { DraftImageChips, uploadLearnerImage } from "@/components/chat-image-button";
 import { DraftPdfChips } from "@/components/chat-pdf-button";
 import { CapLabel } from "@/components/ui/cap-label";
+import type { Dictation } from "@/components/use-dictation";
 import { cn } from "@/lib/utils";
 import { belongsToLayoutAccent, joinDraft, type AttachedImage, type DraftParts } from "@/src/core";
 
@@ -55,7 +56,7 @@ export function useDraftField({ draft, onDraft, inputRef }: DraftFieldInput) {
 
 interface DraftFieldProps {
 	field: ReturnType<typeof useDraftField>;
-	dictation: { active: boolean; cancel: () => void };
+	dictation: Pick<Dictation, "active" | "cancel" | "problem" | "forgetProblem">;
 	onSend: () => void;
 	label: string;
 	placeholder: string;
@@ -66,10 +67,11 @@ interface DraftFieldProps {
 export function DraftField(props: DraftFieldProps) {
 	const { field, dictation, onSend, label, placeholder, attachmentsClass, className } = props;
 	const { draft, change } = field;
-	const attachments = draft.pdfs.length + draft.images.length > 0 || field.paste.state !== "idle";
+	const attached = draft.pdfs.length + draft.images.length > 0;
+	const notices = field.paste.state !== "idle" || dictation.problem !== null;
 	return (
 		<>
-			{attachments && (
+			{(attached || notices) && (
 				<div className={cn("flex flex-col gap-2", attachmentsClass)}>
 					<DraftPdfChips
 						pdfs={draft.pdfs}
@@ -79,7 +81,9 @@ export function DraftField(props: DraftFieldProps) {
 						images={draft.images}
 						onRemove={(image) => change({ images: draft.images.filter((attached) => attached !== image) })}
 					/>
-					<PasteStatus paste={field.paste} onDismiss={field.forgetPaste} />
+					{field.paste.state === "uploading" && <UploadingImage />}
+					{field.paste.state === "failed" && <Problem text={field.paste.message} onDismiss={field.forgetPaste} />}
+					{dictation.problem && <Problem text={dictation.problem} onDismiss={dictation.forgetProblem} />}
 				</div>
 			)}
 			<textarea
@@ -108,22 +112,22 @@ export function DraftField(props: DraftFieldProps) {
 	);
 }
 
-function PasteStatus({ paste, onDismiss }: { paste: PasteState; onDismiss: () => void }) {
-	if (paste.state === "idle") return null;
-	if (paste.state === "uploading") {
-		return (
-			<p role="status" className="flex items-center gap-1.5 font-ui text-xs text-ink-3">
-				<LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
-				<CapLabel>Uploading image…</CapLabel>
-			</p>
-		);
-	}
+function UploadingImage() {
+	return (
+		<p role="status" className="flex items-center gap-1.5 font-ui text-xs text-ink-3">
+			<LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden="true" />
+			<CapLabel>Uploading image…</CapLabel>
+		</p>
+	);
+}
+
+function Problem({ text, onDismiss }: { text: string; onDismiss: () => void }) {
 	return (
 		<div
 			role="alert"
 			className="flex items-center justify-between gap-2 rounded-lg bg-miss-soft px-3 py-1.5 font-ui text-xs text-miss"
 		>
-			<span>{paste.message}</span>
+			<span>{text}</span>
 			<button type="button" onClick={onDismiss} className="q-hit shrink-0 font-semibold underline underline-offset-2">
 				Dismiss
 			</button>

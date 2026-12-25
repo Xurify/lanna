@@ -48,8 +48,8 @@ export function NewChat({ initialConfigured, language, weakTopics, recent }: New
 		if (typing) void loadChat();
 	}, [typing]);
 
-	const ask = async () => {
-		const question = text.trim();
+	const ask = async (written: string) => {
+		const question = written.trim();
 		if (question === "" || busy) return;
 		if (!setup.configured || setup.zeroKeys || strongKeyless) {
 			setup.openSetup();
@@ -92,7 +92,7 @@ export function NewChat({ initialConfigured, language, weakTopics, recent }: New
 					setText(next);
 					setError(null);
 				}}
-				onSend={() => void ask()}
+				onSend={(question) => void ask(question)}
 				language={language}
 				error={error}
 				setup={(setup.zeroKeys || !setup.configured) && <AddKeyButton onOpen={setup.openSetup} />}

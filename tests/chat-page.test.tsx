@@ -16,7 +16,7 @@ import { chatAsking, startChat } from "../lib/start-chat.ts";
 import { openPage, type BrowserPage } from "./helpers/browser.ts";
 import { patchGlobals } from "./helpers/globals.ts";
 
-const silent = { active: false, state: "idle", cancel() {}, finish: async () => {} } as unknown as ChatDictation;
+const silent = { active: false, state: "idle", cancel() {}, finish: async () => true } as unknown as ChatDictation;
 
 let page: BrowserPage | undefined;
 afterEach(async () => {

@@ -27,8 +27,7 @@ export function senderFor(input: SenderInput) {
 	return {
 		send: () => {
 			if (input.compacting) return;
-			if (input.dictation.active) void input.dictation.finish().then(sendDraft);
-			else sendDraft();
+			void input.dictation.finish().then((heard) => heard && sendDraft());
 		},
 		pickReply: (text: string) => {
 			if (!input.busy && !input.compacting) input.send({ type: "text", text });

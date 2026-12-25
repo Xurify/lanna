@@ -5,7 +5,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { CornerDownLeftIcon } from "lucide-react";
 import { ChatAttachMenu } from "@/components/chat-attach-menu";
 import { DiacriticBar } from "@/components/diacritic-bar";
-import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
+import { DictationButton } from "@/components/dictation";
+import { joinDictation, useDictation } from "@/components/use-dictation";
 import { DraftField, useDraftField } from "@/components/draft-field";
 import { Arrow, Box, Figure, Line, Loop, Note, Patch, Sheet } from "@/components/lesson/ink";
 import { SidebarToggle } from "@/components/sidebar";
@@ -53,7 +54,7 @@ interface ChatDraftProps {
 	busy: boolean;
 	text: string;
 	onChange: (value: string) => void;
-	onSend: () => void;
+	onSend: (question: string) => void;
 	language: string;
 	error?: string | null;
 	setup?: ReactNode;
@@ -64,16 +65,21 @@ interface ChatDraftProps {
 export function ChatDraft(props: ChatDraftProps) {
 	const { busy, text, onChange, onSend, language, error, setup, weakTopics = [], recent = [] } = props;
 	const inputRef = useRef<HTMLTextAreaElement>(null);
-	const field = useDraftField({ draft: splitDraft(text), onDraft: onChange, inputRef });
-	const dictation = useDictation({ append: (spoken) => onChange(joinDictation(text, spoken)) });
+	const written = useRef(text);
+	written.current = text;
+	const change = (next: string) => {
+		written.current = next;
+		onChange(next);
+	};
+	const field = useDraftField({ draft: splitDraft(text), onDraft: change, inputRef });
+	const dictation = useDictation((spoken) => change(joinDictation(written.current, spoken)));
 	const canSend = !busy && field.paste.state !== "uploading" && (text.trim() !== "" || dictation.active);
 	const send = () => {
 		if (!canSend) return;
-		if (dictation.active) void dictation.finish().then(onSend);
-		else onSend();
+		void dictation.finish().then((heard) => heard && onSend(written.current));
 	};
 	const pick = (question: string) => {
-		onChange(question);
+		change(question);
 		inputRef.current?.focus();
 	};
 	useEffect(() => inputRef.current?.focus(), []);
@@ -106,7 +112,7 @@ export function ChatDraft(props: ChatDraftProps) {
 							className="max-h-60 min-h-20 px-5 pt-4 font-ui text-lg leading-snug text-foreground placeholder:text-ink-4"
 						/>
 						<div className="flex min-w-0 items-center gap-2 px-3 pb-3">
-							<DictationBar dictation={dictation} compactOnMobile />
+							<DictationButton dictation={dictation} />
 							<ChatAttachMenu {...field.attachMenu} />
 							<span className="flex-1" />
 							{setup}

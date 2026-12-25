@@ -22,7 +22,6 @@ export interface ModelCatalogResponse {
 	models: ModelCatalogEntry[];
 	slots: ModelsSettings;
 	providers: CatalogProvider[];
-	dictationReady: boolean;
 	sttEngines: ("elevenlabs" | "deepgram" | "groq")[];
 	elevenLabsReady: boolean;
 }

@@ -40,7 +40,6 @@ export function modelCatalog(): ModelCatalogResponse {
 			),
 		slots: readSettings()?.models ?? {},
 		providers: all,
-		dictationReady: keyValue("DEEPGRAM_API_KEY") !== undefined,
 		sttEngines: availableSttEngines(),
 		elevenLabsReady: keyValue("ELEVENLABS_API_KEY") !== undefined,
 	};

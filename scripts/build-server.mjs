@@ -1,115 +1,67 @@
 import { createHash } from "node:crypto";
-import * as fs from "node:fs";
-import fsp from "node:fs/promises";
-import * as path from "node:path";
-import * as zlib from "node:zlib";
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
 import { compressStandaloneCurriculum, curateStandalone, pruneStandalonePayload } from "./standalone-payload.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
-const STANDALONE = path.join(ROOT, ".next", "standalone");
-const CACHE_DIR = path.join(ROOT, ".next", "cache", "lanna-brotli");
+const NEXT = path.join(import.meta.dirname, "..", ".next");
+const PUBLIC = path.join(NEXT, "..", "public");
+const SERVER = path.join(NEXT, "standalone");
+const CACHE = path.join(NEXT, "cache", "lanna-brotli");
+const PRIVATE = /^(data|auth\.json|\.env.*|(chatgpt|github-copilot|xai)-credentials\.json.*)$/;
+const BUILD_ONLY = [".next/cache", "dist", "node_modules/electron"];
+const NEEDED = [
+	"src/agent/prompts/chat/10-chat.md",
+	"src/agent/prompts/chat/tutor-unit.md",
+	"src/agent/prompts/language/10-slovak.md",
+	"src/agent/prompts/language/10-estonian.md",
+	"src/agent/prompts/language/10-russian.md",
+	"src/agent/prompts/drawing/10-drawing.md",
+	"curriculum/slovak/lexicon.json",
+	"curriculum/estonian/course.json",
+	"curriculum/russian/course.json",
+];
 
-const exists = (targetPath) => fs.existsSync(targetPath);
+const megabytes = (bytes) => `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 
-async function linkOrCopyTree(from, to) {
-	if (!exists(from)) return;
-	const entries = await fsp.readdir(from, { withFileTypes: true });
-	await fsp.mkdir(to, { recursive: true });
-	await Promise.all(
-		entries.map(async (entry) => {
-			const sourcePath = path.join(from, entry.name);
-			const targetPath = path.join(to, entry.name);
-			if (entry.isDirectory()) {
-				await linkOrCopyTree(sourcePath, targetPath);
-			} else if (entry.isFile()) {
-				await fsp.rm(targetPath, { force: true });
-				try {
-					await fsp.link(sourcePath, targetPath);
-				} catch {
-					await fsp.copyFile(sourcePath, targetPath);
-				}
-			} else if (entry.isSymbolicLink()) {
-				const linkTarget = await fsp.readlink(sourcePath);
-				await fsp.rm(targetPath, { force: true });
-				await fsp.symlink(linkTarget, targetPath);
-			}
-		}),
-	);
-}
-
-if (!exists(path.join(STANDALONE, "server.js"))) {
-	console.error("[build-server] .next/standalone/server.js missing — run `next build` first (output: 'standalone').");
+function stop(problem) {
+	console.error(`The server was not packaged: ${problem}`);
 	process.exit(1);
 }
 
-const staticFrom = path.join(ROOT, ".next", "static");
-const staticTo = path.join(STANDALONE, ".next", "static");
-if (!exists(staticFrom)) {
-	console.error("[build-server] .next/static missing — the build looks incomplete.");
-	process.exit(1);
-}
-await Promise.all([
-	linkOrCopyTree(staticFrom, staticTo),
-	exists(path.join(ROOT, "public")) ? linkOrCopyTree(path.join(ROOT, "public"), path.join(STANDALONE, "public")) : null,
-]);
-
-// The trace can sweep the whole checkout, including data/, auth.json and the
-// repo's own docs and logs, so the payload is cut down to what the server reads
-// at runtime (scripts/standalone-payload.mjs) and then checked.
-const removed = curateStandalone(STANDALONE);
-if (removed.length) console.log(`[build-server] removed from the payload: ${removed.join(", ")}`);
-
-for (const extra of [path.join(".next", "cache"), "dist", path.join("node_modules", "electron")]) {
-	const target = path.join(STANDALONE, extra);
-	if (exists(target)) {
-		fs.rmSync(target, { recursive: true, force: true });
-		console.log(`[build-server] removed build-only payload: ${extra}`);
+function linkFile(from, to) {
+	fs.rmSync(to, { force: true });
+	try {
+		fs.linkSync(from, to);
+	} catch {
+		// A hard link cannot cross drives.
+		fs.copyFileSync(from, to);
 	}
 }
 
-const pruned = pruneStandalonePayload(STANDALONE);
-if (pruned.danglingLinks.length) {
-	console.log(
-		`[build-server] removed links to pruned packages: ${pruned.danglingLinks.map((link) => path.relative(STANDALONE, link)).join(", ")}`,
-	);
-}
-console.log(
-	`[build-server] pruned ${(pruned.totalFreed / (1024 * 1024)).toFixed(2)} MB non-runtime payload ` +
-		`(.next=${(pruned.nextBuildFreed / (1024 * 1024)).toFixed(2)} MB, ` +
-		`node_modules=${(pruned.nodeModulesFreed / (1024 * 1024)).toFixed(2)} MB, ` +
-		`repo=${((pruned.srcFreed + pruned.scriptsFreed + pruned.claudeFreed + pruned.skillsFreed) / (1024 * 1024)).toFixed(2)} MB)`,
-);
-
-const subscriptionSecrets = fs
-	.readdirSync(STANDALONE)
-	.filter((name) => /^(chatgpt|github-copilot|xai)-credentials\.json/.test(name));
-for (const secret of ["data", "auth.json", ...subscriptionSecrets, ".env", ".env.local"]) {
-	if (exists(path.join(STANDALONE, secret))) {
-		console.error(`[build-server] REFUSING: standalone still contains ${secret} after curation.`);
-		process.exit(1);
+function linkFolder(from, to) {
+	fs.mkdirSync(to, { recursive: true });
+	for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+		const [source, target] = [path.join(from, entry.name), path.join(to, entry.name)];
+		if (entry.isDirectory()) linkFolder(source, target);
+		else linkFile(source, target);
 	}
 }
 
-for (const asset of [
-	path.join("src", "agent", "prompts", "chat", "10-chat.md"),
-	path.join("src", "agent", "prompts", "chat", "tutor-unit.md"),
-	path.join("src", "agent", "prompts", "language", "10-slovak.md"),
-	path.join("src", "agent", "prompts", "language", "10-estonian.md"),
-	path.join("src", "agent", "prompts", "language", "10-russian.md"),
-	path.join("src", "agent", "prompts", "drawing", "10-drawing.md"),
-	path.join("curriculum", "slovak", "lexicon.json"),
-	path.join("curriculum", "estonian", "course.json"),
-	path.join("curriculum", "russian", "course.json"),
-]) {
-	const fullAssetPath = path.join(STANDALONE, asset);
-	if (
-		!exists(fullAssetPath) &&
-		!(asset.endsWith(".json") && (exists(`${fullAssetPath}.br`) || exists(`${fullAssetPath}.gz`)))
-	) {
-		console.error(`[build-server] prompt asset missing from the trace: ${asset}`);
-		process.exit(1);
-	}
-}
+if (!fs.existsSync(path.join(SERVER, "server.js"))) stop("run `bun run build` first.");
+linkFolder(path.join(NEXT, "static"), path.join(SERVER, ".next", "static"));
+linkFolder(PUBLIC, path.join(SERVER, "public"));
+
+const removed = curateStandalone(SERVER);
+if (removed.length > 0) console.log(`left out: ${removed.join(", ")}`);
+for (const folder of BUILD_ONLY) fs.rmSync(path.join(SERVER, folder), { recursive: true, force: true });
+const pruned = pruneStandalonePayload(SERVER);
+console.log(`pruned ${megabytes(pruned.totalFreed)} the server never reads`);
+
+const leaked = fs.readdirSync(SERVER).filter((name) => PRIVATE.test(name));
+if (leaked.length > 0) stop(`it still holds ${leaked.join(", ")}.`);
+const lost = NEEDED.filter((file) => ["", ".br", ".gz"].every((end) => !fs.existsSync(path.join(SERVER, file + end))));
+if (lost.length > 0) stop(`the build left out ${lost.join(", ")}.`);
 
 function foldDiacritics(text) {
 	return text
@@ -143,17 +95,17 @@ function bestByRank(list) {
 
 function readLexiconBuffer(profileDir) {
 	const plainPath = path.join(profileDir, "lexicon.json");
-	if (exists(plainPath)) return fs.readFileSync(plainPath);
+	if (fs.existsSync(plainPath)) return fs.readFileSync(plainPath);
 	const brotliPath = `${plainPath}.br`;
-	if (exists(brotliPath)) return zlib.brotliDecompressSync(fs.readFileSync(brotliPath));
+	if (fs.existsSync(brotliPath)) return zlib.brotliDecompressSync(fs.readFileSync(brotliPath));
 	const gzipPath = `${plainPath}.gz`;
-	if (exists(gzipPath)) return zlib.gunzipSync(fs.readFileSync(gzipPath));
+	if (fs.existsSync(gzipPath)) return zlib.gunzipSync(fs.readFileSync(gzipPath));
 	return null;
 }
 
 function buildLexiconFrequencyIndexes(standaloneRoot, { cacheDir, lexiconPayloads } = {}) {
 	const curriculumDir = path.join(standaloneRoot, "curriculum");
-	if (!exists(curriculumDir)) return;
+	if (!fs.existsSync(curriculumDir)) return;
 	const wordTokenPattern = /[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu;
 	const digitsOnlyPattern = /^\p{N}+$/u;
 
@@ -165,9 +117,9 @@ function buildLexiconFrequencyIndexes(standaloneRoot, { cacheDir, lexiconPayload
 		const indexPath = path.join(curriculumDir, profileEntry.name, "lexicon-freq.json");
 		const cachePath =
 			cacheDir && path.join(cacheDir, `freq-v1-${createHash("sha256").update(rawBuffer).digest("hex")}.json`);
-		if (cachePath && exists(cachePath)) {
+		if (cachePath && fs.existsSync(cachePath)) {
 			fs.copyFileSync(cachePath, indexPath);
-			console.log(`[build-server] reused cached ${profileEntry.name} lexicon frequency index`);
+			console.log(`reused cached ${profileEntry.name} lexicon frequency index`);
 			continue;
 		}
 		const parsed = JSON.parse(rawBuffer.toString("utf-8"));
@@ -246,20 +198,11 @@ function buildLexiconFrequencyIndexes(standaloneRoot, { cacheDir, lexiconPayload
 			fs.writeFileSync(`${cachePath}.tmp`, serialized, "utf-8");
 			fs.renameSync(`${cachePath}.tmp`, cachePath);
 		}
-		console.log(`[build-server] pre-indexed ${profileEntry.name} lexicon frequency (${order.length} words)`);
+		console.log(`pre-indexed ${profileEntry.name} lexicon frequency (${order.length} words)`);
 	}
 }
 
-const compressedCurriculum = compressStandaloneCurriculum(STANDALONE, { cacheDir: CACHE_DIR });
-if (compressedCurriculum.freedBytes > 0) {
-	console.log(
-		`[build-server] compressed standalone curriculum (-${(compressedCurriculum.freedBytes / (1024 * 1024)).toFixed(2)} MB)`,
-	);
-}
-
-buildLexiconFrequencyIndexes(STANDALONE, {
-	cacheDir: CACHE_DIR,
-	lexiconPayloads: compressedCurriculum.lexiconPayloads,
-});
-
-console.log("[build-server] server payload ready:", STANDALONE);
+const curriculum = compressStandaloneCurriculum(SERVER, { cacheDir: CACHE });
+if (curriculum.freedBytes > 0) console.log(`compressed the curriculum, ${megabytes(curriculum.freedBytes)} smaller`);
+buildLexiconFrequencyIndexes(SERVER, { cacheDir: CACHE, lexiconPayloads: curriculum.lexiconPayloads });
+console.log(`the packaged server is in ${path.relative(process.cwd(), SERVER)}`);

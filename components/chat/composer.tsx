@@ -3,7 +3,7 @@ import { CornerDownLeftIcon, SquareIcon } from "lucide-react";
 import { ChatAttachMenu } from "@/components/chat-attach-menu";
 import type { ChatDictation } from "@/components/chat/use-chat-dictation";
 import { DiacriticBar } from "@/components/diacritic-bar";
-import { DictationBar } from "@/components/dictation";
+import { DictationButton } from "@/components/dictation";
 import { DraftField, useDraftField } from "@/components/draft-field";
 import { cn } from "@/lib/utils";
 import { questionOpen, type DraftParts, type LannaViewMessage } from "@/src/core";
@@ -47,7 +47,7 @@ export function Composer(props: ComposerProps) {
 				className="lanna-input max-h-48 min-h-11 px-3 py-2 placeholder:text-ink-3"
 			/>
 			<div className="flex items-center gap-1">
-				<DictationBar dictation={dictation} compact />
+				<DictationButton dictation={dictation} iconOnly />
 				<ChatAttachMenu compact {...field.attachMenu} />
 				<DiacriticBar className="min-w-0 flex-1 px-0 pb-0 sm:justify-start" />
 				{busy && !canSend ? (

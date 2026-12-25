@@ -161,7 +161,6 @@
 		"components/day-path.tsx": 6,
 		"components/day-split.tsx": 10,
 		"components/diacritic-bar.tsx": 9,
-		"components/dictation.tsx": 1,
 		"components/exam/exam-player.tsx": 10,
 		"components/fluency/fluency-player.tsx": 22,
 		"components/grammar/atlas.tsx": 7,
@@ -371,7 +370,6 @@
 	"outtrue/text-contrast": {
 		"components/activity-section.tsx": 1,
 		"components/alarm/alarm-page.tsx": 1,
-		"components/dictation.tsx": 2,
 		"components/draft-field.tsx": 1,
 		"components/fluency/fluency-player.tsx": 5,
 		"components/language-switcher.tsx": 1,

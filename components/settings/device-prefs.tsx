@@ -147,7 +147,7 @@ export function SpeechEngineSettingsRows() {
 	const ttsEngine = useVoiceTtsEngine();
 	const micLanguage = useVoiceMicLanguage();
 
-	const availableStt = catalog?.sttEngines ?? (catalog?.dictationReady ? ["deepgram"] : []);
+	const availableStt = catalog?.sttEngines ?? [];
 	const sttStatus =
 		availableStt.length > 0
 			? `Configured: ${availableStt.map((id) => (id === "elevenlabs" ? "ElevenLabs" : id === "deepgram" ? "Deepgram" : "Groq")).join(", ")}.`

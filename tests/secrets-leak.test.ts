@@ -179,8 +179,10 @@ describe("no route answers with a key or a sign-in token", () => {
 			new Response(`bad request: ${String((init?.headers as Record<string, string>)?.Authorization)}`, {
 				status: 401,
 			})) as typeof fetch;
-		const { GET } = await import("../app/api/stt/token/route.ts");
-		const response = await GET();
+		const { POST } = await import("../app/api/stt/route.ts");
+		const response = await POST(
+			new Request("http://localhost/api/stt?engine=deepgram", { method: "POST", body: new Uint8Array(64) }),
+		);
 		const text = await response.text();
 		assert.equal(response.status, 502);
 		assert.deepEqual(leaks(text), []);
