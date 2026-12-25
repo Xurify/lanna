@@ -137,7 +137,7 @@ export function TrajectoryChart({
 								x2={W - pad.r}
 								y1={y(m.value)}
 								y2={y(m.value)}
-								stroke="var(--border)"
+								stroke="var(--q-line)"
 								strokeWidth={m.on ? 1.5 : 1}
 								strokeDasharray={m.on ? undefined : "2 4"}
 							/>
@@ -164,7 +164,7 @@ export function TrajectoryChart({
 								x2={W - pad.r}
 								y1={y(m.value)}
 								y2={y(m.value)}
-								stroke="var(--border)"
+								stroke="var(--q-line)"
 								strokeWidth={1.5}
 								strokeDasharray="3 4"
 							/>
@@ -183,7 +183,7 @@ export function TrajectoryChart({
 							<path
 								d={line(s.t.future)}
 								fill="none"
-								stroke="var(--muted-foreground)"
+								stroke="var(--q-ink-3)"
 								strokeOpacity={0.45}
 								strokeWidth={1.5}
 								strokeDasharray="2 5"
@@ -225,7 +225,7 @@ export function TrajectoryChart({
 					/>
 				)}
 
-				<line x1={nowX} x2={nowX} y1={pad.t} y2={H - pad.b} stroke="var(--border)" strokeWidth={1} />
+				<line x1={nowX} x2={nowX} y1={pad.t} y2={H - pad.b} stroke="var(--q-line)" strokeWidth={1} />
 				<circle
 					cx={nowX}
 					cy={y(t.now)}
@@ -251,14 +251,7 @@ export function TrajectoryChart({
 
 				{!compact && hover !== null && hoverValue !== null && (
 					<g pointerEvents="none">
-						<line
-							x1={x(hover)}
-							x2={x(hover)}
-							y1={pad.t}
-							y2={H - pad.b}
-							stroke="var(--foreground)"
-							strokeOpacity={0.35}
-						/>
+						<line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="var(--q-ink)" strokeOpacity={0.35} />
 						<circle cx={x(hover)} cy={y(hoverValue)} r={4} className="fill-foreground" />
 					</g>
 				)}

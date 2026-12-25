@@ -45,14 +45,16 @@ function colorNumber(css: string): number | null {
 }
 
 function readPalette(el: Element): Palette | null {
-	const style = getComputedStyle(el);
-	const out: Partial<Palette> = {};
+	const swatch = el.appendChild(document.createElement("span"));
+	const style = getComputedStyle(swatch);
+	const palette: Partial<Palette> = {};
 	for (const [key, name] of Object.entries(PALETTE_VARS)) {
-		const n = colorNumber(style.getPropertyValue(name).trim());
-		if (n === null) return null;
-		out[key as keyof Palette] = n;
+		swatch.style.color = `var(${name})`;
+		const color = colorNumber(style.color);
+		if (color !== null) palette[key as keyof Palette] = color;
 	}
-	return out as Palette;
+	swatch.remove();
+	return Object.keys(palette).length === Object.keys(PALETTE_VARS).length ? (palette as Palette) : null;
 }
 
 function isNight(): boolean {

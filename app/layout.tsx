@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import { THEME_COOKIE, themeFromCookie } from "@/lib/theme";
 import { Fira_Sans, Geist, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import "./press.css";
 import { AppShell } from "@/components/app/app-shell";
 import { SidebarProvider } from "@/components/sidebar";
 import { NAV_GROUPS_COOKIE, parseNavGroups } from "@/lib/nav";

@@ -422,7 +422,7 @@ function LeaveDialog({
 }) {
 	return (
 		<div
-			className="lanna-fade fixed inset-0 z-50 grid place-items-center bg-[rgb(var(--q-shadow-rgb)/0.45)] p-6"
+			className="lanna-fade fixed inset-0 z-50 grid place-items-center bg-[color-mix(in_srgb,var(--q-shadow)_45%,transparent)] p-6"
 			onClick={onStay}
 		>
 			<div

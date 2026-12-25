@@ -231,7 +231,7 @@ export function HoursSheet({
 						>
 							{ticks.map((t) => (
 								<g key={t}>
-									<line x1={x(t)} x2={x(t)} y1={top - 6} y2={H - 24} stroke="var(--border)" strokeWidth={1} />
+									<line x1={x(t)} x2={x(t)} y1={top - 6} y2={H - 24} stroke="var(--q-line)" strokeWidth={1} />
 									<text x={x(t)} y={H - 8} textAnchor="middle" className="fill-muted-foreground font-ui" fontSize={11}>
 										{t === 0 ? "0" : `${t} h`}
 									</text>

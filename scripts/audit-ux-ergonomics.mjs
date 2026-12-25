@@ -196,20 +196,20 @@ function isThemeTokenUsed(tokenName, sourceCorpus) {
 	return false;
 }
 
-export function auditCssAndFonts() {
-	const globalsPath = path.join(ROOT, "app", "globals.css");
-	const quietPath = path.join(ROOT, "app", "quiet.css");
-	const fontPath = path.join(ROOT, "public", "fonts", "cmunbx.ttf");
-
-	const globalsCss = fs.readFileSync(globalsPath, "utf-8");
-	const quietCss = fs.readFileSync(quietPath, "utf-8");
-	const pressPath = path.join(ROOT, "app", "press.css");
-	const pressCss = fs.existsSync(pressPath) ? fs.readFileSync(pressPath, "utf-8") : "";
-
-	const globalsBytes = Buffer.byteLength(globalsCss, "utf-8");
-	const quietBytes = Buffer.byteLength(quietCss, "utf-8");
-	const cmunbxExists = fs.existsSync(fontPath);
-	const cmunbxBytes = cmunbxExists ? fs.statSync(fontPath).size : 0;
+export function auditStylesheets() {
+	const sheets = [
+		"app/globals.css",
+		"app/quiet.css",
+		...fs.readdirSync(path.join(ROOT, "app", "styles")).map((name) => `app/styles/${name}`),
+	].map((file) => {
+		const text = fs.readFileSync(path.join(ROOT, file), "utf-8");
+		return { file, bytes: Buffer.byteLength(text, "utf-8"), ...extractCssSelectorsAndTokens(text) };
+	});
+	const sheetsWith = (list, name) =>
+		sheets
+			.filter((sheet) => sheet[list].includes(name))
+			.map((sheet) => sheet.file)
+			.join(", ");
 
 	const sourceDirs = ["app", "components", "lib", "src", "electron", "public"];
 	const codeFiles = sourceDirs.flatMap((directory) =>
@@ -225,19 +225,10 @@ export function auditCssAndFonts() {
 	const sourceCorpus = [...codeFiles, ...streamdownFiles]
 		.map((filePath) => fs.readFileSync(filePath, "utf-8"))
 		.join("\n");
-	const allCss = `${globalsCss}\n${quietCss}\n${pressCss}`;
-
-	const parsedGlobals = extractCssSelectorsAndTokens(globalsCss);
-	const parsedQuiet = extractCssSelectorsAndTokens(quietCss);
-
-	const allClasses = new Set([...parsedGlobals.classes, ...parsedQuiet.classes]);
-	const allDeclaredTokens = new Set([...parsedGlobals.declaredTokens, ...parsedQuiet.declaredTokens]);
-	const allThemeTokens = new Set([...parsedGlobals.themeTokens, ...parsedQuiet.themeTokens]);
-	const allReferencedInCss = new Set([
-		...parsedGlobals.referencedTokens,
-		...parsedQuiet.referencedTokens,
-		...[...stripCssComments(pressCss).matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)].map((match) => match[1]),
-	]);
+	const allClasses = new Set(sheets.flatMap((sheet) => sheet.classes));
+	const allDeclaredTokens = new Set(sheets.flatMap((sheet) => sheet.declaredTokens));
+	const allThemeTokens = new Set(sheets.flatMap((sheet) => [...sheet.themeTokens]));
+	const allReferencedInCss = new Set(sheets.flatMap((sheet) => [...sheet.referencedTokens]));
 
 	const ignoredClasses = new Set([
 		"dark",
@@ -302,18 +293,14 @@ export function auditCssAndFonts() {
 		if (className.startsWith("q-wash-") && /q-wash-/.test(sourceCorpus)) continue;
 		const pattern = new RegExp(`(?<![a-zA-Z0-9_-])${escapeRegExp(className)}(?![a-zA-Z0-9_-])`);
 		if (!pattern.test(sourceCorpus)) {
-			const inGlobals = parsedGlobals.classes.includes(className);
-			const inQuiet = parsedQuiet.classes.includes(className);
-			unusedClasses.push({
-				className,
-				file: inGlobals && inQuiet ? "app/globals.css, app/quiet.css" : inGlobals ? "app/globals.css" : "app/quiet.css",
-			});
+			unusedClasses.push({ className, file: sheetsWith("classes", className) });
 		}
 	}
 
 	const unusedTokens = [];
 	for (const tokenName of [...allDeclaredTokens].sort()) {
 		if (allReferencedInCss.has(tokenName)) continue;
+		if (tokenName.startsWith("--pele-")) continue;
 		if (tokenName.startsWith("--q-paint-") && /--q-paint-/.test(sourceCorpus)) continue;
 		const literalPattern = new RegExp(`(?<![a-zA-Z0-9_-])${escapeRegExp(tokenName)}(?![a-zA-Z0-9_-])`);
 		if (literalPattern.test(sourceCorpus)) continue;
@@ -322,37 +309,13 @@ export function auditCssAndFonts() {
 			const baseToken = tokenName.slice(0, -13);
 			if (allThemeTokens.has(baseToken) && isThemeTokenUsed(baseToken, sourceCorpus)) continue;
 		}
-		if (tokenName.startsWith("--pele-")) continue;
-		const inGlobals = parsedGlobals.declaredTokens.includes(tokenName);
-		const inQuiet = parsedQuiet.declaredTokens.includes(tokenName);
-		unusedTokens.push({
-			tokenName,
-			file: inGlobals && inQuiet ? "app/globals.css, app/quiet.css" : inGlobals ? "app/globals.css" : "app/quiet.css",
-		});
+		unusedTokens.push({ tokenName, file: sheetsWith("declaredTokens", tokenName) });
 	}
 
-	const cmunbxReferencedInCss = /cmunbx\.ttf|lanna-cmu/.test(stripCssComments(allCss));
-	const lannaCmuUsedInFontRule = /font-family\s*:\s*[^;]*lanna-cmu|--font-[a-z-]+\s*:\s*[^;]*lanna-cmu/i.test(
-		stripCssComments(allCss).replace(/@font-face\s*\{[\s\S]*?\}/g, ""),
-	);
-	const lannaCmuUsedInSource = /lanna-cmu|cmunbx\.ttf/.test(sourceCorpus);
-	const cmunbxUnused = (cmunbxExists || cmunbxReferencedInCss) && !lannaCmuUsedInFontRule && !lannaCmuUsedInSource;
-
 	return {
-		bytes: {
-			globalsCss: globalsBytes,
-			quietCss: quietBytes,
-			totalCustomCss: globalsBytes + quietBytes,
-			cmunbxTtf: cmunbxBytes,
-		},
+		bytes: Object.fromEntries(sheets.map((sheet) => [sheet.file, sheet.bytes])),
 		unusedClasses,
 		unusedTokens,
-		cmunbx: {
-			exists: cmunbxExists,
-			referencedInCss: cmunbxReferencedInCss,
-			usedInStylesOrCode: lannaCmuUsedInFontRule || lannaCmuUsedInSource,
-			unused: cmunbxUnused,
-		},
 	};
 }
 
@@ -989,21 +952,6 @@ function measurePageErgonomics(routePath, themeName) {
 		}
 	}
 
-	let cmunbxLoadedInDom = false;
-	for (const fontFace of document.fonts) {
-		if (/lanna-cmu/i.test(fontFace.family) && fontFace.status === "loaded") {
-			cmunbxLoadedInDom = true;
-		}
-	}
-	if (!cmunbxLoadedInDom) {
-		for (const element of document.querySelectorAll("body *")) {
-			if (/lanna-cmu/i.test(getComputedStyle(element).fontFamily)) {
-				cmunbxLoadedInDom = true;
-				break;
-			}
-		}
-	}
-
 	return {
 		route: routePath,
 		overflowIssues,
@@ -1011,7 +959,6 @@ function measurePageErgonomics(routePath, themeName) {
 		touchTargetIssues,
 		fieldIssues,
 		contrastIssues,
-		cmunbxLoadedInDom,
 	};
 }
 
@@ -1033,7 +980,6 @@ async function runRuntimeAudit(baseUrl, options) {
 		iconMisses: [],
 		runtimeErrors: [],
 		iconRowsMeasured: 0,
-		cmunbxLoadedInDom: false,
 	};
 
 	let currentContext = "";
@@ -1067,7 +1013,6 @@ async function runRuntimeAudit(baseUrl, options) {
 					await new Promise((resolve) => setTimeout(resolve, options.settleMs));
 
 					const measured = await page.evaluate(measurePageErgonomics, route, theme);
-					if (measured.cmunbxLoadedInDom) results.cmunbxLoadedInDom = true;
 					for (const issue of measured.overflowIssues) results.overflow.push({ context: currentContext, ...issue });
 					for (const issue of measured.clippedIssues) results.clipped.push({ context: currentContext, ...issue });
 					for (const issue of measured.touchTargetIssues)
@@ -1102,14 +1047,13 @@ async function main() {
 	}
 
 	const deadKeys = auditDeadKeyHandlers();
-	const cssAndFonts = auditCssAndFonts();
+	const stylesheets = auditStylesheets();
 	const runtime = options.staticOnly ? null : await runRuntimeAudit(baseUrl, options);
 
 	const totalViolations =
 		deadKeys.violations.length +
-		cssAndFonts.unusedClasses.length +
-		cssAndFonts.unusedTokens.length +
-		(cssAndFonts.cmunbx.unused ? 1 : 0) +
+		stylesheets.unusedClasses.length +
+		stylesheets.unusedTokens.length +
 		(runtime
 			? runtime.overflow.length +
 				runtime.clipped.length +
@@ -1132,11 +1076,10 @@ async function main() {
 			runtimeErrors: runtime?.runtimeErrors.length ?? 0,
 			deadKeyViolations: deadKeys.violations.length,
 			deadKeyHandlersAudited: deadKeys.entries.length,
-			unusedCssClasses: cssAndFonts.unusedClasses.length,
-			unusedCssTokens: cssAndFonts.unusedTokens.length,
-			cmunbxUnused: cssAndFonts.cmunbx.unused ? 1 : 0,
+			unusedCssClasses: stylesheets.unusedClasses.length,
+			unusedCssTokens: stylesheets.unusedTokens.length,
 		},
-		cssAndFonts,
+		stylesheets,
 		deadKeys,
 		runtime,
 	};
@@ -1149,12 +1092,11 @@ async function main() {
 	if (options.asJson) {
 		console.log(JSON.stringify(report, null, 2));
 	} else {
-		console.log("=== UX Ergonomics, Dead-Keys, Contrast & CSS/Font Audit ===");
+		console.log("=== UX Ergonomics, Dead-Keys, Contrast & CSS Audit ===");
 		console.log(
-			`CSS bytes: globals.css=${cssAndFonts.bytes.globalsCss}, quiet.css=${cssAndFonts.bytes.quietCss}, total=${cssAndFonts.bytes.totalCustomCss}`,
-		);
-		console.log(
-			`Font cmunbx.ttf: exists=${cssAndFonts.cmunbx.exists}, bytes=${cssAndFonts.bytes.cmunbxTtf}, referencedInCss=${cssAndFonts.cmunbx.referencedInCss}, used=${cssAndFonts.cmunbx.usedInStylesOrCode}, loadedInDom=${runtime?.cmunbxLoadedInDom ?? "n/a"}`,
+			`CSS bytes: ${Object.entries(stylesheets.bytes)
+				.map(([file, bytes]) => `${file}=${bytes}`)
+				.join(", ")}`,
 		);
 		console.log(
 			`Static dead-key audit: ${deadKeys.entries.length} keydown+preventDefault handlers, ${deadKeys.violations.length} violation(s)`,
@@ -1164,12 +1106,12 @@ async function main() {
 				`  [dead-key] ${item.file}:${item.line} ${item.surface} (${item.keys.join(",") || "any"}) - ${item.reason}`,
 			);
 		}
-		console.log(`Unused CSS classes: ${cssAndFonts.unusedClasses.length}`);
-		for (const item of cssAndFonts.unusedClasses.slice(0, 40)) {
+		console.log(`Unused CSS classes: ${stylesheets.unusedClasses.length}`);
+		for (const item of stylesheets.unusedClasses.slice(0, 40)) {
 			console.log(`  [css-class] .${item.className} (${item.file})`);
 		}
-		console.log(`Unused CSS tokens: ${cssAndFonts.unusedTokens.length}`);
-		for (const item of cssAndFonts.unusedTokens.slice(0, 40)) {
+		console.log(`Unused CSS tokens: ${stylesheets.unusedTokens.length}`);
+		for (const item of stylesheets.unusedTokens.slice(0, 40)) {
 			console.log(`  [css-token] ${item.tokenName} (${item.file})`);
 		}
 		if (runtime) {

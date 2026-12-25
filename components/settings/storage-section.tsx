@@ -82,7 +82,7 @@ export function StorageSection() {
 					className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-1"
 				>
 					<span className="min-w-0 flex-1">
-						<span className="block font-prose text-(length:--lanna-prose-size)">
+						<span className="block font-prose text-(length:--reading-size)">
 							{desktop ? "App cache" : "Browser cache"}
 						</span>
 						<span className="block text-xs text-muted-foreground">

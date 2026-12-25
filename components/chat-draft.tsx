@@ -122,7 +122,7 @@ export function ChatDraft(props: ChatDraftProps) {
 								onClick={send}
 								disabled={!canSend}
 								aria-label="Ask"
-								className="lanna-press q-hit flex size-9 shrink-0 items-center justify-center rounded-full bg-teal text-primary-foreground transition-[background-color,opacity] hover:bg-teal-2 disabled:opacity-40"
+								className="lanna-press q-hit flex size-9 shrink-0 items-center justify-center rounded-full bg-teal text-on-teal transition-[background-color,opacity] hover:bg-teal-2 disabled:opacity-40"
 							>
 								<CornerDownLeftIcon className="size-4" />
 							</button>

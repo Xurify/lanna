@@ -9,10 +9,10 @@ const CURRENT = "lanna-find-current";
 const LINE = "p, li, h1, h2, h3, h4, h5, h6, td, th, pre, figcaption, blockquote";
 const NOT_TEXT = "script, style, textarea, svg, button svg, .sr-only, [data-lanna-menu]";
 
-// Tailwind 4 refuses to parse ::highlight(), so these two rules cannot live in globals.css.
+// Tailwind 4 refuses to parse ::highlight(), so these two rules cannot live in a stylesheet.
 const HIGHLIGHT_STYLE = `
-::highlight(${ALL}) { background-color: color-mix(in oklab, var(--primary) 22%, transparent); }
-::highlight(${CURRENT}) { background-color: var(--primary); color: var(--primary-foreground); }`;
+::highlight(${ALL}) { background-color: color-mix(in oklab, var(--q-teal) 22%, transparent); }
+::highlight(${CURRENT}) { background-color: var(--q-teal); color: var(--q-on-teal); }`;
 
 const ICON_BUTTON =
 	"q-hit flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-well hover:text-foreground disabled:text-ink-4 disabled:hover:bg-transparent";

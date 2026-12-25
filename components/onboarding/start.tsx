@@ -307,7 +307,7 @@ export function Start({
 					{[1, 2, 3, 4].map((i) => (
 						<li
 							key={i}
-							className={cn("h-2 flex-1 rounded-full transition-colors", i <= progress ? "bg-go" : "bg-accent")}
+							className={cn("h-2 flex-1 rounded-full transition-colors", i <= progress ? "bg-teal" : "bg-accent")}
 						/>
 					))}
 				</ol>
@@ -344,7 +344,7 @@ export function Start({
 										onClick={() => set("purposes", on ? d.purposes.filter((x) => x !== p.id) : [...d.purposes, p.id])}
 										className={cn(
 											"lanna-press flex items-start gap-3 rounded-2xl border-2 bg-card px-4 py-3.5 text-left transition-colors",
-											on ? "border-go bg-go/10" : "border-border hover:border-foreground/40",
+											on ? "border-teal bg-teal/10" : "border-border hover:border-foreground/40",
 											full && "opacity-50",
 										)}
 										data-testid={`purpose-${p.id}`}
@@ -352,7 +352,7 @@ export function Start({
 										<span
 											className={cn(
 												"flex size-10 shrink-0 items-center justify-center rounded-xl",
-												on ? "bg-go text-go-ink" : "bg-accent text-foreground",
+												on ? "bg-teal text-on-teal" : "bg-accent text-foreground",
 											)}
 										>
 											<UnitIcon name={p.glyph} className="size-5" />
@@ -478,7 +478,7 @@ export function Start({
 						</Field>
 						<div className="mt-8 rounded-2xl border bg-card px-5 py-4" data-testid="start-target">
 							<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-								<FlagIcon className="size-4 text-flame" />
+								<FlagIcon className="size-4 text-teal" />
 								<p className="font-ui text-base font-semibold text-foreground">
 									Target {level}
 									<span className="font-normal text-muted-foreground">
@@ -713,14 +713,14 @@ function Choices<T extends string>({
 						onClick={() => onPick(it.id)}
 						className={cn(
 							"lanna-press flex items-center gap-3 rounded-2xl border-2 bg-card px-4 py-3 text-left transition-colors",
-							on ? "border-go bg-go/10" : "border-border hover:border-foreground/40",
+							on ? "border-teal bg-teal/10" : "border-border hover:border-foreground/40",
 						)}
 						data-testid={`choice-${it.id}`}
 					>
 						<span
 							className={cn(
 								"flex size-6 shrink-0 items-center justify-center rounded-full border-2",
-								on ? "border-go bg-go text-go-ink" : "border-border",
+								on ? "border-teal bg-teal text-on-teal" : "border-border",
 							)}
 						>
 							{on && <CheckIcon className="size-4" strokeWidth={3} />}
@@ -743,8 +743,8 @@ interface CheckResult extends PlacementOutcome {
 }
 
 const RESULT_INK: Record<ProbeVerdict["result"], string> = {
-	held: "bg-go-soft text-go",
-	slip: "bg-warn-soft text-warn",
+	held: "bg-teal-wash text-teal",
+	slip: "bg-well-2 text-ink-2",
 	gap: "bg-miss-soft text-miss",
 };
 
@@ -776,7 +776,7 @@ function Result({
 	const missed = outcome.missed;
 	return (
 		<section className="lanna-rise" data-testid="start-result">
-			<div className="lanna-pop mx-auto flex size-20 items-center justify-center rounded-full bg-gold/15 text-gold">
+			<div className="lanna-pop mx-auto flex size-20 items-center justify-center rounded-full bg-teal/15 text-teal">
 				<FlagIcon className="size-10" />
 			</div>
 			<h1 className="mt-5 text-center font-ui text-4xl font-semibold text-foreground">
@@ -801,7 +801,7 @@ function Result({
 						<span
 							className={cn(
 								"flex size-7 shrink-0 items-center justify-center rounded-full font-ui text-xs font-semibold",
-								t.passed ? "bg-go text-go-ink" : "bg-accent text-muted-foreground",
+								t.passed ? "bg-teal text-on-teal" : "bg-accent text-muted-foreground",
 							)}
 						>
 							{t.passed ? <CheckIcon className="size-4" strokeWidth={3} /> : t.level}
@@ -870,13 +870,13 @@ function Result({
 				)}
 				{outcome.testedOut.length > 0 && (
 					<div className="rounded-2xl border bg-card p-4">
-						<p className="font-ui text-xs font-semibold tracking-wide text-go">Tested out</p>
+						<p className="font-ui text-xs font-semibold tracking-wide text-teal">Tested out</p>
 						<p className="mt-1 font-prose text-sm text-foreground">{outcome.testedOut.map(title).join(", ")}</p>
 					</div>
 				)}
 				{outcome.weak.length > 0 && (
 					<div className="rounded-2xl border bg-card p-4">
-						<p className="font-ui text-xs font-semibold tracking-wide text-flame">First in your plan</p>
+						<p className="font-ui text-xs font-semibold tracking-wide text-teal">First in your plan</p>
 						<p className="mt-1 font-prose text-sm text-foreground">{outcome.weak.map(title).join(", ")}</p>
 					</div>
 				)}

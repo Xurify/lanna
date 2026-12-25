@@ -1,6 +1,6 @@
 import { READING_SIZES } from "@/src/core";
 
-const PROPERTY = "--lanna-prose-size";
+const PROPERTY = "--reading-size";
 
 export function readingSizeStyle(size: number = READING_SIZES.standard): Record<string, string> {
 	return { [PROPERTY]: `${size}px` };

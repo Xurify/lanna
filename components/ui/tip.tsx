@@ -63,7 +63,7 @@ export function Tip({ tip, note = false, side = "top", align = "center", classNa
 						className={cn(
 							"lanna-tooltip-in",
 							note
-								? "rounded-xl bg-popover p-3 text-start text-xs shadow-raise-hi"
+								? "rounded-xl bg-card p-3 text-start text-xs shadow-raise-hi"
 								: "pointer-events-none rounded-md bg-card px-2 py-1 text-xs text-balance text-ink-2 shadow-raise-hi",
 							className,
 						)}

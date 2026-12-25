@@ -152,13 +152,15 @@ function TutorSessionHover({ unit }: { unit: UnitState }) {
 			tip={
 				<>
 					<div className="flex items-start gap-2.5">
-						<div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-xp/15 text-xp">
+						<div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-teal/15 text-teal">
 							<BotMessageSquareIcon className="size-3.5" aria-hidden="true" />
 						</div>
 						<div className="min-w-0 flex-1 space-y-1.5">
 							<div className="flex items-baseline justify-between gap-1.5">
 								<span className="text-xs font-semibold text-foreground">With the tutor</span>
-								<span className="rounded bg-xp/10 px-1 py-0.5 text-[10px] font-semibold text-xp">Guided session</span>
+								<span className="rounded bg-teal/10 px-1 py-0.5 text-[10px] font-semibold text-teal">
+									Guided session
+								</span>
 							</div>
 							<p className="text-xs font-semibold text-foreground">{unit.grammarTerm ?? unit.title}</p>
 							<p className="text-[11px] leading-relaxed text-muted-foreground">
@@ -177,11 +179,11 @@ function TutorSessionHover({ unit }: { unit: UnitState }) {
 		>
 			<span
 				tabIndex={0}
-				className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-xp transition-colors hover:bg-xp/15 focus:outline-none focus:ring-1 focus:ring-xp"
+				className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-teal transition-colors hover:bg-teal/15 focus:outline-none focus:ring-1 focus:ring-teal"
 				aria-label="With the tutor"
 				data-testid={`tutor-hint-${unit.id}`}
 			>
-				<BotMessageSquareIcon className="size-3.5 shrink-0 text-xp" aria-hidden="true" />
+				<BotMessageSquareIcon className="size-3.5 shrink-0 text-teal" aria-hidden="true" />
 				<span className="cap-center text-[12px] font-[550]">Tutor</span>
 			</span>
 		</Tip>

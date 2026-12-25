@@ -264,7 +264,7 @@ export function WordCheck() {
 										className={cn(
 											"flex min-h-12 items-center rounded-lg px-4 py-2.5 font-prose text-[18px] font-semibold",
 											known
-												? "bg-go-soft text-foreground"
+												? "bg-teal-wash text-foreground"
 												: judged
 													? "bg-miss-soft text-foreground"
 													: "bg-[var(--q-well)] text-ink-2",

@@ -616,7 +616,7 @@ export function SpeakPlayer({
 								aria-pressed={listening}
 								aria-label={listening ? "Stop and send" : "Say your line"}
 								className={cn(
-									"lanna-press relative flex size-16 shrink-0 touch-none select-none items-center justify-center rounded-full text-sun-ink transition-colors disabled:opacity-60 [-webkit-touch-callout:none]",
+									"lanna-press relative flex size-16 shrink-0 touch-none select-none items-center justify-center rounded-full text-on-teal transition-colors disabled:opacity-60 [-webkit-touch-callout:none]",
 									listening ? "bg-miss" : "bg-teal hover:bg-teal-2",
 								)}
 								data-testid="speak-mic"

@@ -64,7 +64,7 @@ export function Composer(props: ComposerProps) {
 						type="submit"
 						aria-label="Send"
 						disabled={!canSend}
-						className={cn(ROUND_BUTTON, "bg-teal text-primary-foreground hover:bg-teal-2 disabled:opacity-40")}
+						className={cn(ROUND_BUTTON, "bg-teal text-on-teal hover:bg-teal-2 disabled:opacity-40")}
 					>
 						<CornerDownLeftIcon className="size-5" />
 					</button>

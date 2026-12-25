@@ -515,13 +515,13 @@ export function Timeline({ items, paceKnown = true }: { items: MilestoneEstimate
 			>
 				{ticks.map((t) => (
 					<g key={t.label}>
-						<line x1={x(t.d)} x2={x(t.d)} y1={top} y2={axisY} stroke="var(--border)" strokeWidth={1} />
+						<line x1={x(t.d)} x2={x(t.d)} y1={top} y2={axisY} stroke="var(--q-line)" strokeWidth={1} />
 						<text x={x(t.d)} y={axisY + 14} textAnchor="middle" className="fill-muted-foreground font-ui" fontSize={10}>
 							{t.label}
 						</text>
 					</g>
 				))}
-				<line x1={x(0)} x2={x(0)} y1={top} y2={axisY} stroke="var(--border)" strokeWidth={1.5} />
+				<line x1={x(0)} x2={x(0)} y1={top} y2={axisY} stroke="var(--q-line)" strokeWidth={1.5} />
 				<text x={x(0)} y={axisY + 14} textAnchor="middle" className="fill-muted-foreground font-ui" fontSize={10}>
 					today
 				</text>
@@ -569,14 +569,7 @@ export function Timeline({ items, paceKnown = true }: { items: MilestoneEstimate
 								/>
 							)}
 							{showPace && (
-								<circle
-									cx={x(paceOf(m))}
-									cy={cy}
-									r={4}
-									fill="var(--background)"
-									className="stroke-teal"
-									strokeWidth={2}
-								/>
+								<circle cx={x(paceOf(m))} cy={cy} r={4} fill="var(--q-bg)" className="stroke-teal" strokeWidth={2} />
 							)}
 							<circle cx={x(d)} cy={cy} r={5} className="fill-teal" />
 							<text
@@ -640,7 +633,7 @@ export function Timeline({ items, paceKnown = true }: { items: MilestoneEstimate
 					<div
 						role="tooltip"
 						data-testid="timeline-tip"
-						className="pointer-events-none absolute z-10 w-72 max-w-[85%] rounded-xl bg-popover px-3 py-2 text-xs text-popover-foreground shadow-raise-hi"
+						className="pointer-events-none absolute z-10 w-72 max-w-[85%] rounded-xl bg-card px-3 py-2 text-xs text-foreground shadow-raise-hi"
 						style={{
 							top: `calc(${(cy / H) * 100}% + 14px)`,
 							left: `${Math.min(Math.max(anchor * 100, 22), 78)}%`,
@@ -1027,7 +1020,7 @@ function Meter({
 				aria-label={`${label}: ${line}`}
 			>
 				<span
-					className={cn("lanna-fill absolute inset-0 rounded-full", full ? "bg-teal" : dim ? "bg-teal/50" : "bg-teal")}
+					className={cn("lanna-fill absolute inset-0 rounded-full", dim && !full ? "bg-teal/50" : "bg-teal")}
 					style={fillStyle(share)}
 				/>
 			</span>

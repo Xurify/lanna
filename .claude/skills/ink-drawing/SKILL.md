@@ -18,7 +18,7 @@ Use it twice: once **before** you draw (decide the one idea, pick the pieces), o
 | Ink | Three tones only: `ink` (the text color, for the main thing), `graphite` (people), `soft` (scenery), plus `mark` (teal, for the one thing that matters). Day and Night come from the tokens, never from a hex. |
 | Patch | One highlighter patch (`Patch`) behind the single thing the case marks. Not two. |
 | Words | At most one `Note` per picture: the preposition or verb the picture is about. The app's own font, no handwriting font, no third family. |
-| Motion | Each stroke draws itself in the order scenery, people, patch, arrow, label (`delay`). Off under reduced motion (`app/globals.css`, `ink-draw`, `ink-fade`). |
+| Motion | Each stroke draws itself in the order scenery, people, patch, arrow, label (`delay`). Off under reduced motion (`app/styles/motion.css`, `ink-draw`, `ink-fade`). |
 | No | Gradients, shadows, boxes around everything, emoji, clip art, a legend. |
 
 ## The kit

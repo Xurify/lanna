@@ -63,7 +63,7 @@ export function AppearanceSection({
 				</SettingsRow>
 				<p
 					lang="sk"
-					className="rounded-lg px-4 py-3 font-prose text-(length:--lanna-prose-size) leading-relaxed text-pretty text-foreground ring-1 ring-border"
+					className="rounded-lg px-4 py-3 font-prose text-(length:--reading-size) leading-relaxed text-pretty text-foreground ring-1 ring-border"
 				>
 					Ráno pijem kávu a čítam noviny pri okne.
 				</p>

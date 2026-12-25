@@ -704,7 +704,7 @@ function LibraryPanel({
 								onOpen={() => onOpen(v.id)}
 								badge={
 									v.watches === 0 ? (
-										<span className="rounded-sm bg-sun px-1.5 py-0.5 font-ui text-[11.5px] font-[600] leading-none text-sun-ink">
+										<span className="rounded-sm bg-teal px-1.5 py-0.5 font-ui text-[11.5px] font-[600] leading-none text-on-teal">
 											New
 										</span>
 									) : undefined

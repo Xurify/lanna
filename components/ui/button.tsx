@@ -7,9 +7,9 @@ const SHAPE =
 
 const LOOK = {
 	default:
-		"bg-teal text-primary-foreground shadow-[0_1px_0_rgb(255_255_255/0.12)_inset,0_1px_2px_rgb(10_84_82/0.35)] hover:bg-teal-2",
+		"bg-teal text-on-teal shadow-[0_1px_0_rgb(255_255_255/0.12)_inset,0_1px_2px_rgb(10_84_82/0.35)] hover:bg-teal-2",
 	outline:
-		"bg-card text-foreground shadow-[0_0_0_1px_var(--q-line-2),0_1px_2px_rgb(var(--q-shadow-rgb)/0.05)] hover:bg-well",
+		"bg-card text-foreground shadow-[0_0_0_1px_var(--q-line-2),0_1px_2px_color-mix(in_srgb,var(--q-shadow)_5%,transparent)] hover:bg-well",
 	secondary: "bg-well-2 text-foreground hover:bg-well",
 	ghost: "text-ink-3 hover:bg-well hover:text-ink-2",
 	destructive: "bg-danger text-white hover:bg-danger-hover focus-visible:ring-destructive/30",

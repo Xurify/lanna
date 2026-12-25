@@ -545,7 +545,7 @@ export function Screen({
 					>
 						<div ref={holder} className="absolute inset-0 [&>iframe]:size-full" />
 						{!ready && !playerError && (
-							<div className="absolute inset-0 flex items-center justify-center text-sun-ink/70">
+							<div className="absolute inset-0 flex items-center justify-center text-on-teal/70">
 								<LoaderCircleIcon className="size-8 animate-spin" />
 							</div>
 						)}

@@ -1,0 +1,468 @@
+.writing-mark {
+	stroke-dasharray: 1;
+	animation: writing-mark 1.6s var(--ease-in-out) infinite;
+}
+@keyframes writing-mark {
+	from {
+		stroke-dashoffset: 1;
+	}
+	55%,
+	75% {
+		stroke-dashoffset: 0;
+	}
+	to {
+		stroke-dashoffset: -1;
+	}
+}
+
+.lanna-press {
+	transition-property: background-color, color, opacity, scale, translate, transform;
+	transition-duration: var(--dur-fast);
+	transition-timing-function: var(--ease-out);
+}
+.lanna-press:not(:disabled):active {
+	scale: 0.97;
+	transition-duration: var(--dur-press);
+}
+
+.lanna-fill {
+	width: 100%;
+	height: 100%;
+	transform: translateX(calc((min(1, max(0, var(--fill, 0))) - 1) * 100%));
+	transition: transform 600ms var(--ease-out);
+}
+@starting-style {
+	.lanna-fill {
+		transform: translateX(-100%);
+	}
+}
+
+@keyframes ink-draw {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+@keyframes ink-fade {
+	to {
+		opacity: 1;
+	}
+}
+.ink-draw {
+	stroke-dasharray: 1 2;
+	stroke-dashoffset: 1.05;
+	animation: ink-draw 650ms var(--ease-in-out) var(--ink-delay, 0s) forwards;
+}
+.ink-fade {
+	opacity: 0;
+	animation: ink-fade 350ms var(--ease-out) var(--ink-delay, 0s) forwards;
+}
+
+@keyframes lanna-pop {
+	from {
+		transform: scale(0.94);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+@keyframes lanna-shake {
+	0%,
+	100% {
+		transform: translateX(0);
+	}
+	20% {
+		transform: translateX(-6px);
+	}
+	40% {
+		transform: translateX(6px);
+	}
+	60% {
+		transform: translateX(-4px);
+	}
+	80% {
+		transform: translateX(3px);
+	}
+}
+@keyframes lanna-rise {
+	from {
+		transform: translateY(8px);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+@keyframes lanna-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes lanna-float-up {
+	0% {
+		transform: translateY(0);
+		opacity: 0;
+	}
+	20% {
+		opacity: 1;
+	}
+	100% {
+		transform: translateY(-28px);
+		opacity: 0;
+	}
+}
+@keyframes lanna-fade-away {
+	0%,
+	60% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+@keyframes lanna-flicker {
+	0%,
+	100% {
+		transform: scale(1) rotate(0deg);
+	}
+	50% {
+		transform: scale(1.08) rotate(-3deg);
+	}
+}
+@keyframes lanna-menu-in {
+	from {
+		transform: scale(0.96);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+@keyframes lanna-tooltip-in {
+	from {
+		transform: scale(0.97);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+@keyframes lanna-sheet-in {
+	from {
+		transform: translateY(16px);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+@keyframes lanna-stamp {
+	0% {
+		transform: scale(1.5) rotate(-10deg);
+		opacity: 0;
+	}
+	55% {
+		transform: scale(0.96) rotate(1.5deg);
+		opacity: 1;
+	}
+	100% {
+		transform: none;
+		opacity: 1;
+	}
+}
+@keyframes lanna-tile {
+	from {
+		transform: scaleY(0.25);
+		opacity: 0;
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}
+
+.lanna-pop {
+	animation: lanna-pop var(--dur-base) var(--ease-spring) both;
+}
+.lanna-shake {
+	animation: lanna-shake var(--dur-slow) var(--ease-in-out);
+}
+.lanna-rise {
+	animation: lanna-rise var(--dur-base) var(--ease-out) both;
+}
+.lanna-fade {
+	animation: lanna-fade var(--dur-fast) var(--ease-out) both;
+}
+.lanna-menu-in {
+	animation: lanna-menu-in var(--dur-fast) var(--ease-out) both;
+}
+.lanna-dialog-in {
+	transform-origin: center;
+	animation: lanna-menu-in var(--dur-fast) var(--ease-out) both;
+}
+.lanna-tooltip-in {
+	animation: lanna-tooltip-in 125ms var(--ease-out) both;
+}
+.lanna-sheet-in {
+	animation: lanna-sheet-in var(--dur-base) var(--ease-out) both;
+}
+.lanna-toast-in,
+.lanna-toast-top-in {
+	opacity: 1;
+	transform: translateY(0);
+	transition:
+		opacity var(--dur-base) var(--ease-out),
+		transform var(--dur-base) var(--ease-out);
+}
+.lanna-toast-in {
+	@starting-style {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+.lanna-toast-top-in {
+	@starting-style {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+}
+.lanna-float-up {
+	animation: lanna-float-up 800ms var(--ease-out) forwards;
+}
+.lanna-here-ring::after {
+	content: "";
+	position: absolute;
+	inset: -5px;
+	border-radius: 9999px;
+	box-shadow: 0 0 0 1.5px var(--q-teal-line);
+	pointer-events: none;
+}
+.lanna-flicker {
+	animation: lanna-flicker var(--dur-base) var(--ease-out) 1;
+}
+.lanna-stamp {
+	animation: lanna-stamp 0.5s var(--ease-out) both;
+}
+.lanna-tile {
+	transform-origin: bottom;
+	animation: lanna-tile var(--dur-base) var(--ease-out) both;
+}
+
+@keyframes lanna-pen {
+	0% {
+		stroke-dashoffset: 1;
+		opacity: 1;
+	}
+	60% {
+		stroke-dashoffset: 0;
+		opacity: 1;
+	}
+	100% {
+		stroke-dashoffset: 0;
+		opacity: 0;
+	}
+}
+.lanna-pen {
+	stroke-dasharray: 1 2;
+	stroke-dashoffset: 1;
+	animation: lanna-pen 1.6s var(--ease-in-out) infinite;
+}
+
+@keyframes speak-arc {
+	0%,
+	100% {
+		opacity: 0.25;
+		transform: translateX(0) scale(0.94);
+	}
+	45% {
+		opacity: 1;
+		transform: translateX(1.5px) scale(1);
+	}
+}
+@keyframes speak-dot {
+	0%,
+	100% {
+		opacity: 0.35;
+		transform: translateY(0);
+	}
+	40% {
+		opacity: 1;
+		transform: translateY(-2px);
+	}
+}
+@keyframes speak-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+@keyframes speak-lit {
+	0% {
+		transform: scale(1);
+	}
+	40% {
+		transform: scale(1.06);
+	}
+}
+@keyframes speak-deal {
+	from {
+		opacity: 0;
+		transform: translateX(12px) rotate(1deg);
+	}
+}
+@keyframes freestyle-sweep {
+	from {
+		transform: scaleX(0);
+	}
+	to {
+		transform: scaleX(1);
+	}
+}
+@keyframes freestyle-tick {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+	45% {
+		transform: scale(1.25);
+	}
+}
+@keyframes freestyle-land {
+	from {
+		transform: scale(0.98);
+	}
+	to {
+		transform: scale(1);
+	}
+}
+@keyframes freestyle-wave {
+	from {
+		opacity: 0;
+		transform: translateY(var(--rise, 6px));
+	}
+}
+@keyframes debrief-flow-reveal {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+	to {
+		clip-path: inset(0 0 0 0);
+	}
+}
+
+.speak-arc {
+	transform-box: fill-box;
+	transform-origin: left center;
+	animation: speak-arc 1100ms var(--ease-in-out) calc(var(--i, 0) * 140ms) infinite;
+}
+.speak-dot {
+	transform-box: fill-box;
+	animation: speak-dot 1000ms var(--ease-in-out) calc(var(--i, 0) * 160ms) infinite;
+}
+.speak-in > * {
+	animation: speak-in var(--dur-base) var(--ease-out) calc(min(var(--i, 0), 8) * 25ms) both;
+}
+.speak-lit {
+	animation: speak-lit var(--dur-fast) var(--ease-out);
+}
+.speak-deal {
+	animation: speak-deal var(--dur-base) var(--ease-out) both;
+}
+.freestyle-beat-sweep {
+	transform-origin: left center;
+	animation: freestyle-sweep var(--beat-ms, 833ms) linear both;
+}
+.freestyle-beat-tick {
+	animation: freestyle-tick var(--dur-fast) var(--ease-out);
+}
+.freestyle-land {
+	animation: freestyle-land var(--dur-fast) var(--ease-out);
+}
+.freestyle-card-in {
+	animation: freestyle-wave var(--dur-fast) var(--ease-out) var(--delay, 0ms) both;
+}
+.debrief-wave {
+	animation: freestyle-wave var(--dur-base) var(--ease-out) var(--delay, 0ms) both;
+}
+.debrief-flow-reveal {
+	animation: debrief-flow-reveal 280ms var(--ease-out) 80ms both;
+}
+.freestyle-switch-thumb {
+	transition: transform var(--dur-fast) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+	:is(
+		.lanna-pop,
+		.lanna-shake,
+		.lanna-rise,
+		.lanna-fade,
+		.lanna-menu-in,
+		.lanna-dialog-in,
+		.lanna-tooltip-in,
+		.lanna-sheet-in,
+		.lanna-flicker,
+		.lanna-stamp,
+		.lanna-tile,
+		.speak-arc,
+		.speak-dot,
+		.speak-in > *,
+		.speak-lit,
+		.speak-deal,
+		.freestyle-beat-sweep,
+		.freestyle-beat-tick,
+		.freestyle-land
+	) {
+		animation: none;
+	}
+	.ink-draw {
+		stroke-dasharray: none;
+		stroke-dashoffset: 0;
+		animation: none;
+	}
+	.ink-fade,
+	.speak-arc {
+		opacity: 1;
+		animation: none;
+	}
+	.lanna-writing .lanna-prose > :last-child::after {
+		animation: none;
+		transform: none;
+		opacity: 1;
+	}
+	.lanna-pen {
+		stroke-dashoffset: 0;
+		animation: none;
+	}
+	.lanna-float-up {
+		animation: lanna-fade-away 1200ms linear forwards;
+	}
+	.freestyle-card-in,
+	.debrief-wave,
+	.debrief-flow-reveal {
+		animation: lanna-fade var(--dur-fast) ease 0ms both;
+		clip-path: none;
+	}
+	.lanna-toast-in,
+	.lanna-toast-top-in,
+	.lanna-recede,
+	.freestyle-switch-thumb {
+		transition: none;
+	}
+}

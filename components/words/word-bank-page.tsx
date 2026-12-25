@@ -892,10 +892,10 @@ function WordRow({
 						title={item.favorite ? "Remove from favorites" : "Add to favorites"}
 						className={cn(
 							"ml-auto grid size-8 place-items-center rounded-lg transition-colors hover:bg-well pointer-coarse:size-11",
-							item.favorite ? "text-gold" : "text-muted-foreground hover:text-foreground",
+							item.favorite ? "text-teal" : "text-muted-foreground hover:text-foreground",
 						)}
 					>
-						<StarIcon aria-hidden className={cn("size-4", item.favorite && "fill-gold")} />
+						<StarIcon aria-hidden className={cn("size-4", item.favorite && "fill-teal")} />
 					</button>
 				</div>
 			</div>

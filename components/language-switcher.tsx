@@ -480,7 +480,6 @@ export function LanguageSwitcher({
 										href={item.href}
 										testid={`${item.id}-door`}
 										active={lit === item.id}
-										accent="sun"
 										onPress={() => setPressed({ id: item.id, from: pathname })}
 										icon={<Icon className="size-[18px]" />}
 									>
@@ -497,7 +496,7 @@ export function LanguageSwitcher({
 											<span
 												className={cn(
 													"ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-													reviewDue > 0 ? "bg-sun text-sun-ink" : "bg-accent text-foreground",
+													reviewDue > 0 ? "bg-teal text-on-teal" : "bg-accent text-foreground",
 												)}
 												data-testid="review-badge"
 											>
@@ -558,7 +557,6 @@ function NavItem({
 	href,
 	testid,
 	active,
-	accent = "sun",
 	onPress,
 	icon,
 	children,
@@ -566,7 +564,6 @@ function NavItem({
 	href: string;
 	testid: string;
 	active: boolean;
-	accent?: "sun" | "teal";
 	onPress?: () => void;
 	icon: React.ReactNode;
 	children: React.ReactNode;
@@ -611,14 +608,11 @@ function NavItem({
 		>
 			{active && (
 				<span
-					className={cn(
-						"absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r-full",
-						accent === "teal" ? "bg-teal" : "bg-sun",
-					)}
+					className={cn("absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r-full", "bg-teal")}
 					aria-hidden="true"
 				/>
 			)}
-			<span className={cn("shrink-0", active ? (accent === "teal" ? "text-teal" : "text-sun") : "")}>{icon}</span>
+			<span className={cn("shrink-0", active && "text-teal")}>{icon}</span>
 			{withCapLabels(children)}
 		</Link>
 	);
