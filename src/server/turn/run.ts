@@ -10,13 +10,12 @@ import { messagesFor, type ChatInput } from "../../core/input-events.ts";
 import { projectView } from "../../core/view.ts";
 import { aiStatus } from "../ai-status.ts";
 import { slotEngine } from "../engines.ts";
-import { stores } from "../stores.ts";
+import { chatStore } from "../../store/chats.ts";
 import { buildTurnAgent, type AgentFactory } from "./agent.ts";
 import { collectToolCallIds } from "./call-ids.ts";
 import { compactAfterReply, modelIdOf, passTurnGates, unknownChatResponse } from "./gates.ts";
-import { beginTurn, endTurn } from "./liveness.ts";
+import { beginTurn, endTurn, registerTurn, rememberTurnFailure } from "./registry.ts";
 import { persistTurn, TurnPersistenceError } from "./persist.ts";
-import { registerTurn, rememberTurnFailure, unregisterTurn } from "./registry.ts";
 import { runPiTurn } from "./stream.ts";
 import { createTurnUsage, type TurnUsageLedger } from "./usage.ts";
 
@@ -61,7 +60,7 @@ function recordFirstAssistantUsage(
 ): void {
 	const response = stamped.find((message) => message.role === "assistant");
 	if (!response || usage.steps.length === 0) return;
-	stores.chatStore.appendTurnUsage(chatId, {
+	chatStore.addTurn(chatId, {
 		id: usage.id,
 		messageId: response.id,
 		at: new Date().toISOString(),
@@ -71,21 +70,19 @@ function recordFirstAssistantUsage(
 }
 
 function settleTurn(turn: SettlingTurn, finalMessages: AgentMessage[], isAborted: boolean): void {
-	const stamped = persistTurn(stores.chatStore, turn.chatId, turn.baseCount, finalMessages, isAborted);
+	const stamped = persistTurn(chatStore, turn.chatId, turn.baseCount, finalMessages, isAborted);
 	recordFirstAssistantUsage(turn.chatId, stamped, turn.usage, modelIdOf(turn.engine));
 	endTurn(turn.chatId);
-	unregisterTurn(turn.chatId);
 	if (process.env.NODE_ENV !== "test") compactAfterReply(turn.chatId, turn.engine);
 }
 
 function failSettlement(chatId: string, error: unknown, reportedErrorText: string | undefined): void {
 	rememberTurnFailure(chatId, reportedErrorText ?? settlementErrorText(error));
 	endTurn(chatId);
-	unregisterTurn(chatId);
 }
 
 export async function runTurn(chatId: string, input: ChatInput, buildAgent?: AgentFactory): Promise<Response> {
-	const record = stores.chatStore.getChat(chatId);
+	const record = chatStore.get(chatId);
 	if (!record) return unknownChatResponse();
 	const gates = await passTurnGates(chatId, record);
 	if (gates.outcome === "refused") return gates.response;
@@ -98,7 +95,7 @@ export async function runTurn(chatId: string, input: ChatInput, buildAgent?: Age
 
 	const merged = [...turn.record.messages, ...messagesFor(input)];
 	try {
-		stores.chatStore.saveMessages(chatId, merged);
+		chatStore.saveMessages(chatId, merged);
 	} catch (err) {
 		console.error(`[chat ${chatId}] write-ahead persist failed:`, err);
 		endTurn(chatId);

@@ -365,8 +365,8 @@ function* spokenPhrases(): Generator<MigrationCandidate> {
 	}
 	const active = activeLanguage().code;
 	for (const card of Object.values(reviewStore.readCards())) yield* emit(active, card.sentence);
-	for (const summary of chatStore.listChats()) {
-		const chat = chatStore.getChat(summary.id);
+	for (const summary of chatStore.list()) {
+		const chat = chatStore.get(summary.id);
 		if (!chat) continue;
 		for (const message of chat.messages) {
 			const blocks = Array.isArray(message.content)

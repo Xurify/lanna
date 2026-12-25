@@ -1,57 +1,58 @@
+import { emit } from "../../core/events.ts";
+import { processWide } from "../../core/process-wide.ts";
 import { TURN_DONE_FRAME, TURN_STREAM_HEADERS, turnFrame, type PiTurnHandle } from "./stream.ts";
 
-interface TurnRegistryGlobal {
-	__lannaTurnRuns?: Map<string, PiTurnHandle>;
-	__lannaTurnFailures?: Map<string, string>;
-}
+const LOST_AFTER_MS = 30 * 60_000;
 
-type AbortTurnOutcome = { ok: true } | { ok: false; reason: "not_running" };
+const running = processWide("turns.running", () => new Map<string, { startedAt: number; handle?: PiTurnHandle }>());
+const failures = processWide("turns.failures", () => new Map<string, string>());
 
-function runs(): Map<string, PiTurnHandle> {
-	const g = globalThis as typeof globalThis & TurnRegistryGlobal;
-	return (g.__lannaTurnRuns ??= new Map<string, PiTurnHandle>());
-}
-
-function failures(): Map<string, string> {
-	const g = globalThis as typeof globalThis & TurnRegistryGlobal;
-	return (g.__lannaTurnFailures ??= new Map<string, string>());
-}
-
-export function rememberTurnFailure(chatId: string, errorText: string): void {
-	failures().set(chatId, errorText);
-}
-
-export function turnFailure(chatId: string): string | undefined {
-	return failures().get(chatId);
-}
-
-export function clearTurnFailure(chatId: string): void {
-	failures().delete(chatId);
+export function beginTurn(chatId: string): boolean {
+	if (isTurnRunning(chatId)) return false;
+	failures.delete(chatId);
+	running.set(chatId, { startedAt: Date.now() });
+	emit("turn-started", { chatId });
+	return true;
 }
 
 export function registerTurn(chatId: string, handle: PiTurnHandle): void {
-	runs().set(chatId, handle);
+	running.set(chatId, { startedAt: Date.now(), handle });
 }
 
-export function unregisterTurn(chatId: string): void {
-	runs().delete(chatId);
+export function endTurn(chatId: string): void {
+	if (running.delete(chatId)) emit("turn-settled", { chatId });
+}
+
+export function isTurnRunning(chatId: string): boolean {
+	const turn = running.get(chatId);
+	if (turn && Date.now() - turn.startedAt > LOST_AFTER_MS) running.delete(chatId);
+	return running.has(chatId);
 }
 
 export function runningTurn(chatId: string): PiTurnHandle | undefined {
-	return runs().get(chatId);
+	return running.get(chatId)?.handle;
 }
 
-export function abortTurn(chatId: string): AbortTurnOutcome {
-	const handle = runs().get(chatId);
-	if (!handle) return { ok: false, reason: "not_running" };
-	handle.abort();
-	return { ok: true };
+export function abortTurn(chatId: string): boolean {
+	const handle = runningTurn(chatId);
+	handle?.abort();
+	return handle !== undefined;
 }
 
-export function settledTurnResponse(chatId?: string): Response {
-	const errorText = chatId ? turnFailure(chatId) : undefined;
+export function rememberTurnFailure(chatId: string, errorText: string): void {
+	failures.set(chatId, errorText);
+}
+
+export function turnFailure(chatId: string): string | undefined {
+	return failures.get(chatId);
+}
+
+export function clearTurnFailure(chatId: string): void {
+	failures.delete(chatId);
+}
+
+export function settledTurnResponse(chatId: string): Response {
+	const errorText = turnFailure(chatId);
 	const notice = errorText === undefined ? "" : turnFrame({ type: "error", errorText });
-	return new Response(`${notice}${turnFrame({ type: "turn-settled" })}${TURN_DONE_FRAME}`, {
-		headers: TURN_STREAM_HEADERS,
-	});
+	return new Response(notice + turnFrame({ type: "turn-settled" }) + TURN_DONE_FRAME, { headers: TURN_STREAM_HEADERS });
 }

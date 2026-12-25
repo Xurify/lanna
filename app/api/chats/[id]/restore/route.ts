@@ -1,10 +1,8 @@
-import { apiRoute } from "@/src/server/api-route";
-import { getChat, restoreChat, trashedChat } from "@/src/server/chats";
+import { ApiError, apiRoute } from "@/src/server/api-route";
+import { chatStore } from "@/src/server/chats";
 
-export const POST = apiRoute(async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = apiRoute(async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
 	const { id } = await params;
-	if (getChat(id)) return Response.json({ ok: true, already: true });
-	if (!trashedChat(id)) return Response.json({ error: "Not in the trash" }, { status: 404 });
-	if (!restoreChat(id)) return Response.json({ error: "Could not restore the session" }, { status: 500 });
+	if (!chatStore.get(id) && !chatStore.restore(id)) throw new ApiError(404, "This chat is not in the trash.");
 	return Response.json({ ok: true });
 });

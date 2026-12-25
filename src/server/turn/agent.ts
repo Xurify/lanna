@@ -18,7 +18,7 @@ import { pictureEngine, slotEngine } from "../engines.ts";
 import { providerKeyPresent } from "../keys.ts";
 import { enqueueWords, reviewDigest } from "../review.ts";
 import { webSearch } from "../search.ts";
-import { stores } from "../stores.ts";
+import { chatStore } from "../../store/chats.ts";
 import { callUsageOf, type TurnUsageLedger } from "./usage.ts";
 
 export type AgentFactory = (opts: TutorOptions & { kind?: ChatRecord["kind"] }) => Agent;
@@ -74,7 +74,7 @@ function chatAppContent(chatId: string): string | undefined {
 const TUTOR_UNIT_FRAGMENT = path.join(PATHS.root, "src", "agent", "prompts", "chat", "tutor-unit.md");
 
 function tutorUnitFragment(chatId: string): string | undefined {
-	if (!stores.chatStore.getChat(chatId)?.tutorUnit) return undefined;
+	if (!chatStore.get(chatId)?.tutorUnit) return undefined;
 	try {
 		return fs.readFileSync(TUTOR_UNIT_FRAGMENT, "utf-8").trim();
 	} catch {
@@ -89,7 +89,7 @@ function sourcesFor(chatId: string, usage: TurnUsageLedger): SourceToolContext {
 			providerKeyPresent(readerEngine.model.provider) ? null : "its model's provider has no key (Settings → API keys)",
 		webSearch,
 		recordUsage: (model, steps) =>
-			stores.chatStore.appendTurnUsage(chatId, {
+			chatStore.addTurn(chatId, {
 				id: crypto.randomUUID(),
 				messageId: `reader_${usage.id}`,
 				at: new Date().toISOString(),

@@ -7,7 +7,6 @@ import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import type { Creator, ScannedVideo } from "../src/core/discover.ts";
 import type { CaptionCue } from "../src/core/watch.ts";
 
-
 interface ExpectedSpeakerPair {
 	before: string;
 	after: string;

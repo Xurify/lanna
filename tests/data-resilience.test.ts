@@ -153,7 +153,7 @@ interface ProfileRecords {
 }
 
 function chatIdFor(language: string): string {
-	return withProfile(language, () => chatStore.listChats().find((chat) => chat.title === `chat ${language}`)!.id);
+	return withProfile(language, () => chatStore.list().find((chat) => chat.title === `chat ${language}`)!.id);
 }
 
 function records(language: string): ProfileRecords {
@@ -162,7 +162,7 @@ function records(language: string): ProfileRecords {
 		cards: reviewStore.readCards(),
 		progress: progressStore.read(),
 		known: knownWordStore.read(),
-		chat: chatStore.getChat(chatIdFor(language)),
+		chat: chatStore.get(chatIdFor(language)),
 		writing: readWriting(),
 		line: lineStore.read(),
 		ladders: targetLadderStore.read(),
@@ -182,7 +182,7 @@ function fill(language: string, index: number): void {
 			],
 			new Date(AT),
 		);
-		const chat = chatStore.createChat(`chat ${language}`);
+		const chat = chatStore.create(`chat ${language}`);
 		chatStore.saveMessages(chat.id, [
 			{ id: "m1", role: "user", parts: [{ type: "text", text: `${language} ahoj` }] } as never,
 		]);

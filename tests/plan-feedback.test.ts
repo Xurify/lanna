@@ -55,8 +55,7 @@ describe("a lesson", () => {
 
 describe("a tutor unit's session", () => {
 	it("is counted when the learner first types, and once", () => {
-		const chat = chatStore.createChat("Tutor: Aspect", "practice");
-		chatStore.setTutorUnit(chat.id, "aspect");
+		const chat = chatStore.create("Tutor: Aspect", { kind: "practice", tutorUnit: "aspect" });
 		const lessons = () => progressStore.read().units["aspect"]?.lessons ?? 0;
 		// The chat's own opening prompt is the first user message: not counted.
 		persistTurn(chatStore, chat.id, 0, [user("opening prompt")], false);
@@ -65,14 +64,14 @@ describe("a tutor unit's session", () => {
 		assert.equal(lessons(), 1);
 		persistTurn(chatStore, chat.id, 0, [user("and another")], false);
 		assert.equal(lessons(), 1);
-		assert.equal(chatStore.getChat(chat.id)?.tutorCounted, true);
+		assert.equal(chatStore.get(chat.id)?.tutorCounted, true);
 	});
 
 	it("is not counted for a chat with no tutor unit", () => {
-		const chat = chatStore.createChat("Talk: Café", "practice");
+		const chat = chatStore.create("Talk: Café", { kind: "practice" });
 		persistTurn(chatStore, chat.id, 0, [user("one")], false);
 		persistTurn(chatStore, chat.id, 0, [user("two")], false);
-		assert.equal(chatStore.getChat(chat.id)?.tutorCounted, undefined);
+		assert.equal(chatStore.get(chat.id)?.tutorCounted, undefined);
 	});
 });
 

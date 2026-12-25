@@ -133,7 +133,7 @@ describe("what a summary changes", () => {
 
 describe("summarizing a chat that has grown too long", () => {
 	function longChat() {
-		const { id } = chatStore.createChat("A long evening");
+		const { id } = chatStore.create("A long evening");
 		chatStore.saveMessages(id, lessons(6, 6_000));
 		return id;
 	}
@@ -141,7 +141,7 @@ describe("summarizing a chat that has grown too long", () => {
 		const { engine } = scriptedTutor(fauxAssistantMessage([fauxText("Notes from the tutor.")]));
 		return { chatStore, engine, thresholdTokens: 30_000, instructionTokens: 0, ...extra };
 	}
-	const summaryOf = (id: string) => activeCompactionOf(chatStore.getChat(id)!.messages);
+	const summaryOf = (id: string) => activeCompactionOf(chatStore.get(id)!.messages);
 
 	it("writes the notes into the chat, counts what they cost, and says when it starts and ends", async () => {
 		const id = longChat();
@@ -153,7 +153,7 @@ describe("summarizing a chat that has grown too long", () => {
 		stopListening();
 		assert.match(summaryOf(id)!.content, /Notes from the tutor\./);
 		assert.equal(summaryOf(id)!.details.firstKeptMessageId, "question-4");
-		assert.equal(chatStore.getChat(id)!.turns?.[0]?.messageId, summaryOf(id)!.id);
+		assert.equal(chatStore.get(id)!.turns?.[0]?.messageId, summaryOf(id)!.id);
 		assert.deepEqual(heard, [true, false]);
 	});
 
@@ -180,9 +180,9 @@ describe("summarizing a chat that has grown too long", () => {
 	it("leaves the chat as it was when the notes cannot be written, and tries again next time", async (context) => {
 		context.mock.method(console, "error", () => {});
 		const id = longChat();
-		const before = chatStore.getChat(id)!.messages;
+		const before = chatStore.get(id)!.messages;
 		await compactIfLong(id, plan({ summarize: () => Promise.reject(new Error("no answer")) }));
-		assert.deepEqual(chatStore.getChat(id)!.messages, before);
+		assert.deepEqual(chatStore.get(id)!.messages, before);
 		await compactIfLong(id, plan());
 		assert.ok(summaryOf(id));
 	});

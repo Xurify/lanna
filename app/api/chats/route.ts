@@ -1,48 +1,31 @@
-import { apiRoute, readJsonBody } from "@/src/server/api-route";
-import { createChat, listChats, titleFromPrompt } from "@/src/server/chats";
+import { Type } from "typebox";
+import { titleFromPrompt, type ChatListItem } from "@/src/core";
+import { aiSlot } from "@/src/server/ai-status";
+import { apiRoute, readJson } from "@/src/server/api-route";
 import { compactionInFlight } from "@/src/server/compaction";
-import { readSettings } from "@/src/server/route-stores";
-import { stores } from "@/src/server/stores";
-import { isTurnRunning } from "@/src/server/turn/liveness";
-import type { ChatListItem } from "@/src/core";
+import { isTurnRunning } from "@/src/server/turn/registry";
+import { chatStore } from "@/src/server/chats";
 
-export const GET = apiRoute(async function GET() {
-	const chats: ChatListItem[] = listChats().map((c) => ({
-		...c,
-		busy: isTurnRunning(c.id),
-		compacting: compactionInFlight(c.id),
+const NewChat = Type.Object({
+	title: Type.Optional(Type.String()),
+	kind: Type.Optional(Type.Union([Type.Literal("chat"), Type.Literal("practice")])),
+	tutorUnit: Type.Optional(Type.String({ maxLength: 64 })),
+	ephemeral: Type.Optional(Type.Boolean()),
+});
+
+export const GET = apiRoute(async () => {
+	const chats: ChatListItem[] = chatStore.list().map((chat) => ({
+		...chat,
+		busy: isTurnRunning(chat.id),
+		compacting: compactionInFlight(chat.id),
 	}));
 	return Response.json({ chats });
 });
 
-export const POST = apiRoute(async function POST(req: Request) {
-	const body = (await readJsonBody(req, {})) as {
-		title?: unknown;
-		kind?: unknown;
-		tutorUnit?: unknown;
-		ephemeral?: unknown;
-	};
-	const title = typeof body.title === "string" ? body.title : "";
-	const kind = body.kind === "practice" ? "practice" : "chat";
-	const ephemeral = body.ephemeral === true;
-	const chat = createChat(
-		titleFromPrompt(title || "Untitled session"),
-		kind,
-		ephemeral ? { ephemeral: true } : undefined,
-	);
-	const tutorUnit = typeof body.tutorUnit === "string" ? body.tutorUnit.slice(0, 64) : "";
-	if (tutorUnit) stores.chatStore.setTutorUnit(chat.id, tutorUnit);
-	const models = readSettings()?.models;
-	const opensOnCheap = (kind === "practice" || tutorUnit !== "") && !!models?.cheap?.model;
-	const slot =
-		(opensOnCheap
-			? models?.cheap
-			: (models?.strong ?? (kind === "chat" && tutorUnit === "" ? models?.cheap : undefined))) ?? null;
-	if (slot?.model) {
-		stores.chatStore.saveSettings(chat.id, {
-			model: { provider: slot.model.provider, id: slot.model.id },
-			...(slot.thinkingLevel && { thinkingLevel: slot.thinkingLevel }),
-		});
-	}
-	return Response.json({ id: chat.id, title: chat.title, ...(ephemeral ? { ephemeral: true } : {}) });
+export const POST = apiRoute(async (request: Request) => {
+	const { title = "", ...rest } = await readJson(request, NewChat, "Send a title, and a kind of chat or practice.");
+	const isDrill = rest.kind === "practice" || Boolean(rest.tutorUnit);
+	const settings = aiSlot(isDrill ? "cheap" : "strong") ?? undefined;
+	const chat = chatStore.create(titleFromPrompt(title), { ...rest, settings });
+	return Response.json({ id: chat.id, title: chat.title, ephemeral: chat.ephemeral });
 });

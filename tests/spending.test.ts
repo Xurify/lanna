@@ -101,12 +101,12 @@ describe("what a chat costs", () => {
 
 describe("the record of what was spent", () => {
 	it("counts a turn once, survives the next message, and stays out of the chat list", () => {
-		const { id } = chatStore.createChat("Counted");
+		const { id } = chatStore.create("Counted");
 		const turn = { id: "turn-1", messageId: "m1", at: "2026-12-25T10:00:00.000Z", model: HAIKU, steps: [tokens(5, 5)] };
-		chatStore.appendTurnUsage(id, turn);
-		chatStore.appendTurnUsage(id, turn);
+		chatStore.addTurn(id, turn);
+		chatStore.addTurn(id, turn);
 		chatStore.saveMessages(id, []);
-		assert.deepEqual(chatStore.getChat(id)!.turns, [turn]);
-		assert.ok(!("turns" in chatStore.listChats().find((chat) => chat.id === id)!));
+		assert.deepEqual(chatStore.get(id)!.turns, [turn]);
+		assert.ok(!("turns" in chatStore.list().find((chat) => chat.id === id)!));
 	});
 });

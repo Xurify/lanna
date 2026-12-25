@@ -26,15 +26,15 @@ export function openWhy(req: WhyRequest, now = new Date()): WhyOutcome {
 	const key = whyKey(lang, req.sentence, req.answer);
 	const known = findWhy(key);
 	if (known) {
-		if (chatStore.getChat(known.chatId)) {
+		if (chatStore.get(known.chatId)) {
 			countWhyReuse(key);
 			return { id: known.chatId, reused: true };
 		}
 		forgetWhy(key);
 	}
-	const chat = chatStore.createChat(titleFromPrompt(req.title || `Why ${req.answer}?`), "chat");
-	const choice = aiSlot("cheap");
-	if (choice) chatStore.saveSettings(chat.id, choice);
+	const chat = chatStore.create(titleFromPrompt(req.title || `Why ${req.answer}?`), {
+		settings: aiSlot("cheap") ?? undefined,
+	});
 	rememberWhy({
 		key,
 		lang,

@@ -24,10 +24,10 @@ if (!dir) {
 	process.exit(1);
 }
 
-const { createChat, listChats, stores, titleFromPrompt } = await import("../src/server");
+const { chatStore } = await import("../src/server");
 const { newMessageId, newUserMessage } = await import("../src/core/chat-messages.ts");
 
-if (listChats().length > 0) {
+if (chatStore.list().length > 0) {
 	console.error(
 		`${dir} already has chats. This script only seeds an empty folder; use a new one (npm run dev:sandbox makes one).`,
 	);
@@ -99,8 +99,8 @@ const assistant = (text: string) =>
 		timestamp: Date.now(),
 	}) as unknown as LannaMessage;
 
-const quiz = createChat(titleFromPrompt("Instrumental drill"), "chat");
-stores.chatStore.saveMessages(quiz.id, [
+const quiz = chatStore.create("Instrumental drill");
+chatStore.saveMessages(quiz.id, [
 	newUserMessage("Quiz me on the instrumental."),
 	assistant("A quick drill on the same choice:\n\n```quiz\n" + JSON.stringify(quizRows[0], null, 2) + "\n```"),
 ]);
@@ -118,8 +118,8 @@ const orderRows = {
 		{ words: ["Nemám", "čas."], extra: ["nie"], meaning: "I don't have time." },
 	],
 };
-const order = createChat(titleFromPrompt("Word order drill"), "chat");
-stores.chatStore.saveMessages(order.id, [
+const order = chatStore.create("Word order drill");
+chatStore.saveMessages(order.id, [
 	newUserMessage("Drill me on where the short pronouns go."),
 	assistant("Build each sentence:\n\n```order\n" + JSON.stringify(orderRows, null, 2) + "\n```"),
 ]);
@@ -134,14 +134,14 @@ const matchRows = {
 		{ left: "nad stolom", right: "above the table" },
 	],
 };
-const match = createChat(titleFromPrompt("Matching drill"), "chat");
-stores.chatStore.saveMessages(match.id, [
+const match = chatStore.create("Matching drill");
+chatStore.saveMessages(match.id, [
 	newUserMessage("Test me on these phrases."),
 	assistant("Match each phrase to its meaning:\n\n```match\n" + JSON.stringify(matchRows, null, 2) + "\n```"),
 ]);
 
-const program = createChat(titleFromPrompt("Declare program widget"), "chat");
-stores.chatStore.saveMessages(program.id, [
+const program = chatStore.create("Declare program widget");
+chatStore.saveMessages(program.id, [
 	newUserMessage("Can you make me a small interactive drill?"),
 	assistant("Here is one as a full Declare program:\n\n```declare\n" + drill + "\n```"),
 ]);

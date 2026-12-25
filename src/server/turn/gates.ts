@@ -7,7 +7,7 @@ import { readSettings } from "../../store/settings.ts";
 import { compactIfLong, longChatTokens, type CompactionPlan } from "../compaction.ts";
 import { engineOf } from "../engines.ts";
 import { providerKeyPresent } from "../keys.ts";
-import { stores } from "../stores.ts";
+import { chatStore } from "../../store/chats.ts";
 
 const CHARACTERS_PER_TOKEN = 4;
 
@@ -34,7 +34,7 @@ function modelFor(chat: ChatRecord): ModelChoice | null {
 
 function compactionPlan(engine: PiEngine): CompactionPlan {
 	return {
-		chatStore: stores.chatStore,
+		chatStore: chatStore,
 		engine,
 		thresholdTokens: longChatTokens(engine.model.contextWindow),
 		instructionTokens: Math.ceil(tutorInstructions().length / CHARACTERS_PER_TOKEN),
@@ -57,7 +57,7 @@ export async function passTurnGates(chatId: string, chat: ChatRecord): Promise<T
 		return refused(chatId, { error: "The chosen model is no longer offered. Pick another in Settings → AI models." });
 	}
 	await compactIfLong(chatId, compactionPlan(engine));
-	const record = stores.chatStore.getChat(chatId);
+	const record = chatStore.get(chatId);
 	return record
 		? { outcome: "open", turn: { record, engine } }
 		: { outcome: "refused", response: unknownChatResponse() };

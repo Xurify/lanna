@@ -283,8 +283,8 @@ export function exportCorpus(opts: { stamp?: string; now?: Date } = {}): ExportR
 	const lessons = readLessonLog();
 	const sentences = sentencesFrom(lessons);
 	const live = chatStore
-		.listChats()
-		.map((c) => chatStore.getChat(c.id))
+		.list()
+		.map((c) => chatStore.get(c.id))
 		.filter((c): c is ChatRecord => c !== null)
 		.map((c) => exportDialogue(c, false));
 	const trashed = readTrash().map((c) => exportDialogue(c, true));

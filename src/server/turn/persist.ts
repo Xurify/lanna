@@ -29,7 +29,7 @@ export function persistTurn(
 	isAborted: boolean,
 ): LannaMessage[] {
 	try {
-		const record = chatStore.getChat(chatId);
+		const record = chatStore.get(chatId);
 		if (!record) throw new Error(`Chat not found: ${chatId}`);
 		const stamped = turnMessages.slice(baseCount).map((message) => withMessageId(message as LannaMessage));
 		const messages = [...record.messages, ...stamped];

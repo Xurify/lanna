@@ -8,8 +8,7 @@ import { SessionModel } from "../components/session-core.ts";
 import { createChatAgent } from "../src/agent/teacher-agent.ts";
 import type { TurnRefusal } from "../src/core/refusals.ts";
 import { projectView } from "../src/core/view.ts";
-import { isTurnRunning } from "../src/server/turn/liveness.ts";
-import { abortTurn, runningTurn } from "../src/server/turn/registry.ts";
+import { abortTurn, isTurnRunning, runningTurn } from "../src/server/turn/registry.ts";
 import { handleChatRequest } from "../src/server/turn/request.ts";
 import { chatStore } from "../src/store/chats.ts";
 import { patchEnv } from "./helpers/globals.ts";
@@ -30,9 +29,7 @@ afterEach(() => restoreKey());
 function newChat(
 	model: { provider: string; id: string } | null = { provider: "openrouter", id: "z-ai/glm-5.3-flash" },
 ) {
-	const chat = chatStore.createChat("Demonstratives");
-	if (model) chatStore.saveSettings(chat.id, { model });
-	return chat.id;
+	return chatStore.create("Demonstratives", model ? { settings: { model } } : {}).id;
 }
 
 function post(chatId: unknown, input: unknown, tutor?: ScriptedTutor): Promise<Response> {
@@ -48,7 +45,7 @@ function post(chatId: unknown, input: unknown, tutor?: ScriptedTutor): Promise<R
 
 const write = (text: string) => ({ type: "text", text });
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
-const messagesOf = (chatId: string) => chatStore.getChat(chatId)!.messages;
+const messagesOf = (chatId: string) => chatStore.get(chatId)!.messages;
 const rolesOf = (chatId: string) => messagesOf(chatId).map((message) => message.role);
 
 async function watch(chatId: string): Promise<{ raw: string; events: Record<string, any>[] }> {
@@ -189,11 +186,11 @@ describe("stopping a turn", () => {
 		await post(chatId, write("Explain everything"), scriptedTutor(untilStopped));
 		const watching = watch(chatId);
 		await writing;
-		assert.deepEqual(abortTurn(chatId), { ok: true });
+		assert.equal(abortTurn(chatId), true);
 		assert.ok((await watching).raw.endsWith("data: [DONE]\n\n"));
 		assert.equal(isTurnRunning(chatId), false);
 		assert.deepEqual(rolesOf(chatId), ["user", "assistant"]);
-		assert.deepEqual(abortTurn(chatId), { ok: false, reason: "not_running" });
+		assert.equal(abortTurn(chatId), false);
 	});
 });
 
@@ -265,10 +262,10 @@ describe("saving a turn", () => {
 describe("a chat's own record", () => {
 	it("lists it, keeps its model, and renames it without moving it up the list", () => {
 		const chatId = newChat();
-		const { updatedAt } = chatStore.getChat(chatId)!;
-		chatStore.renameChat(chatId, "This and that");
-		const listed = chatStore.listChats().find((chat) => chat.id === chatId)!;
+		const { updatedAt } = chatStore.get(chatId)!;
+		chatStore.rename(chatId, "This and that");
+		const listed = chatStore.list().find((chat) => chat.id === chatId)!;
 		assert.deepEqual([listed.title, listed.updatedAt], ["This and that", updatedAt]);
-		assert.equal(chatStore.getChat(chatId)!.settings?.model?.provider, "openrouter");
+		assert.equal(chatStore.get(chatId)!.settings?.model?.provider, "openrouter");
 	});
 });

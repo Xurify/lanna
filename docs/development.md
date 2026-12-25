@@ -35,7 +35,7 @@ scripts/      builds, data generation, checks, screenshots
 data/         your records; never in git
 ```
 
-`eslint.config.mjs` holds the layers apart. The interface imports `@/src/core` and nothing deeper. Core imports no other layer. The agent never imports the server or the store: `src/server/stores.ts` hands it what it needs.
+`eslint.config.mjs` holds the layers apart. The interface imports `@/src/core` and nothing deeper. Core imports no other layer. The agent never imports the server or the store: `src/server/turn/agent.ts` hands it what it needs.
 
 A learner's records are plain JSON and JSONL files, one folder per language, and you can open them. `LANNA_DATA_DIR` moves the whole folder, which is how the desktop app and every test keep away from yours. A chat written by a newer version of Lanna is refused, not rewritten.
 

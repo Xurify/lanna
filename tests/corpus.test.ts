@@ -166,7 +166,7 @@ describe("Why? reuse", () => {
 			given: "dom",
 		});
 		assert.equal(first.reused, false);
-		const chat = chatStore.getChat(first.id);
+		const chat = chatStore.get(first.id);
 		assert.ok(chat);
 		assert.equal(chat.kind, "chat");
 		assert.equal(chat.settings, undefined, "no model slot in the fixture, so nothing to stamp");
@@ -203,10 +203,10 @@ describe("Why? reuse", () => {
 			lemma: "rieka",
 			given: "rieka",
 		});
-		assert.equal(chatStore.deleteChat(first.id), true);
-		assert.equal(chatStore.getChat(first.id), null);
+		assert.equal(chatStore.trash(first.id), true);
+		assert.equal(chatStore.get(first.id), null);
 		assert.ok(fs.existsSync(path.join(PATHS.chats, "trash", `${first.id}.json`)), "deleted = moved to trash");
-		assert.ok(!chatStore.listChats().some((c) => c.id === first.id), "trash is not in the list");
+		assert.ok(!chatStore.list().some((c) => c.id === first.id), "trash is not in the list");
 		const next = openWhy({
 			title: "Why rieke?",
 			sentence: "Plávam v rieke.",

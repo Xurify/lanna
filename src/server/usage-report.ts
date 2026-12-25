@@ -142,8 +142,8 @@ function buildUsageReport(
 	voiceEntries: ReturnType<typeof readVoiceUsage>,
 ): UsageReport {
 	const live = chatStore
-		.listChats()
-		.map((chatSummary) => chatStore.getChat(chatSummary.id))
+		.list()
+		.map((chatSummary) => chatStore.get(chatSummary.id))
 		.filter((chat): chat is ChatRecord => chat !== null)
 		.map((chat) => ({ chat, deleted: false }));
 	const trashed = trashedRecords.map((chat) => ({ chat, deleted: true }));

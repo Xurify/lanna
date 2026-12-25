@@ -35,7 +35,7 @@ export interface PiTurnHandle {
 	abort(): void;
 }
 
-interface PiTurnSpec {
+export interface PiTurnSpec {
 	agent: Agent;
 	onError?: (error: unknown) => string;
 	onSettleError?: (error: unknown) => string;

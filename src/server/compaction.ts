@@ -52,7 +52,7 @@ export function nextRequestTokens(messages: readonly LannaMessage[], instruction
 
 export async function compactIfLong(chatId: string, plan: CompactionPlan): Promise<void> {
 	while (running.has(chatId)) await running.get(chatId);
-	const messages = plan.chatStore.getChat(chatId)?.messages ?? [];
+	const messages = plan.chatStore.get(chatId)?.messages ?? [];
 	const tokensBefore = nextRequestTokens(messages, plan.instructionTokens);
 	if (tokensBefore <= plan.thresholdTokens) return;
 	const cut = whereToCut(messages);
@@ -76,13 +76,13 @@ async function summarizeStart(
 	tokensBefore: number,
 ): Promise<void> {
 	const { summary, steps } = await (plan.summarize ?? askForSummary)(summaryPrompt(messages, cut), plan.engine);
-	const current = plan.chatStore.getChat(chatId);
+	const current = plan.chatStore.get(chatId);
 	if (!current || summary.trim() === "") return;
 	const model = `${plan.engine.model.provider}:${plan.engine.model.id}`;
 	const at = new Date().toISOString();
 	const marker = newCompactionMarker(summary, { firstKeptMessageId: messages[cut]!.id, tokensBefore, model, at });
 	plan.chatStore.saveMessages(chatId, [...current.messages, marker]);
-	plan.chatStore.appendTurnUsage(chatId, { id: crypto.randomUUID(), messageId: marker.id, at, model, steps });
+	plan.chatStore.addTurn(chatId, { id: crypto.randomUUID(), messageId: marker.id, at, model, steps });
 	emit("record-changed", { chatId });
 }
 
