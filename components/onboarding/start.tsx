@@ -14,6 +14,7 @@ import { Chips, explainChoices, LanguagePicker, NumberPicker, PickSome } from "@
 import { HoursSheet } from "@/components/hours-sheet";
 import { SourcesNote } from "@/components/sources/sources-note";
 import {
+	dateWords,
 	CEFR_ORDER,
 	allChapters,
 	DEFAULT_DAYS_PER_WEEK,
@@ -70,8 +71,7 @@ export function keepExplain(explain: readonly Lang[], languages: readonly Lang[]
 }
 
 function monthOf(iso: string | null): string {
-	if (!iso) return "—";
-	return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+	return iso ? dateWords(iso, "month") : "—";
 }
 
 function draftFrom(goal: LearnerGoal | null): Draft {
@@ -307,7 +307,7 @@ export function Start({
 					{[1, 2, 3, 4].map((i) => (
 						<li
 							key={i}
-							className={cn("h-2 flex-1 rounded-full transition-colors", i <= progress ? "bg-go" : "bg-accent")}
+							className={cn("h-2 flex-1 rounded-full transition-colors", i <= progress ? "bg-teal" : "bg-accent")}
 						/>
 					))}
 				</ol>
@@ -344,7 +344,7 @@ export function Start({
 										onClick={() => set("purposes", on ? d.purposes.filter((x) => x !== p.id) : [...d.purposes, p.id])}
 										className={cn(
 											"lanna-press flex items-start gap-3 rounded-2xl border-2 bg-card px-4 py-3.5 text-left transition-colors",
-											on ? "border-go bg-go/10" : "border-border hover:border-foreground/40",
+											on ? "border-teal bg-teal/10" : "border-border hover:border-foreground/40",
 											full && "opacity-50",
 										)}
 										data-testid={`purpose-${p.id}`}
@@ -352,7 +352,7 @@ export function Start({
 										<span
 											className={cn(
 												"flex size-10 shrink-0 items-center justify-center rounded-xl",
-												on ? "bg-go text-go-ink" : "bg-accent text-foreground",
+												on ? "bg-teal text-on-teal" : "bg-accent text-foreground",
 											)}
 										>
 											<UnitIcon name={p.glyph} className="size-5" />
@@ -478,7 +478,7 @@ export function Start({
 						</Field>
 						<div className="mt-8 rounded-2xl border bg-card px-5 py-4" data-testid="start-target">
 							<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-								<FlagIcon className="size-4 text-flame" />
+								<FlagIcon className="size-4 text-teal" />
 								<p className="font-ui text-base font-semibold text-foreground">
 									Target {level}
 									<span className="font-normal text-muted-foreground">
@@ -673,7 +673,7 @@ export function Start({
 function Heading({ title, line }: { title: string; line: string }) {
 	return (
 		<div>
-			<h1 className="font-ui text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">{title}</h1>
+			<h1 className="q-title">{title}</h1>
 			<p className="mt-2 font-prose text-lg text-muted-foreground">{line}</p>
 		</div>
 	);
@@ -713,14 +713,14 @@ function Choices<T extends string>({
 						onClick={() => onPick(it.id)}
 						className={cn(
 							"lanna-press flex items-center gap-3 rounded-2xl border-2 bg-card px-4 py-3 text-left transition-colors",
-							on ? "border-go bg-go/10" : "border-border hover:border-foreground/40",
+							on ? "border-teal bg-teal/10" : "border-border hover:border-foreground/40",
 						)}
 						data-testid={`choice-${it.id}`}
 					>
 						<span
 							className={cn(
 								"flex size-6 shrink-0 items-center justify-center rounded-full border-2",
-								on ? "border-go bg-go text-go-ink" : "border-border",
+								on ? "border-teal bg-teal text-on-teal" : "border-border",
 							)}
 						>
 							{on && <CheckIcon className="size-4" strokeWidth={3} />}
@@ -743,8 +743,8 @@ interface CheckResult extends PlacementOutcome {
 }
 
 const RESULT_INK: Record<ProbeVerdict["result"], string> = {
-	held: "bg-go-soft text-go",
-	slip: "bg-warn-soft text-warn",
+	held: "bg-teal-wash text-teal-2",
+	slip: "bg-well-2 text-ink-2",
 	gap: "bg-miss-soft text-miss",
 };
 
@@ -776,10 +776,10 @@ function Result({
 	const missed = outcome.missed;
 	return (
 		<section className="lanna-rise" data-testid="start-result">
-			<div className="lanna-pop mx-auto flex size-20 items-center justify-center rounded-full bg-gold/15 text-gold">
+			<div className="lanna-pop mx-auto flex size-20 items-center justify-center rounded-full bg-teal/15 text-teal">
 				<FlagIcon className="size-10" />
 			</div>
-			<h1 className="mt-5 text-center font-ui text-4xl font-semibold text-foreground">
+			<h1 className="q-title mt-5 text-center">
 				{skipped === 0
 					? "Starting at the beginning"
 					: outcome.ceiling
@@ -801,7 +801,7 @@ function Result({
 						<span
 							className={cn(
 								"flex size-7 shrink-0 items-center justify-center rounded-full font-ui text-xs font-semibold",
-								t.passed ? "bg-go text-go-ink" : "bg-accent text-muted-foreground",
+								t.passed ? "bg-teal text-on-teal" : "bg-accent text-muted-foreground",
 							)}
 						>
 							{t.passed ? <CheckIcon className="size-4" strokeWidth={3} /> : t.level}
@@ -851,7 +851,7 @@ function Result({
 					<div className="rounded-2xl border bg-card p-4" data-testid="result-words">
 						<p className="font-ui text-xs font-semibold tracking-wide text-muted-foreground">Words</p>
 						<p className="mt-1 font-prose text-base text-foreground">
-							About <b>{outcome.vocabulary.size.toLocaleString("en-GB")}</b> words recognized (a rough size from 40
+							About <b>{outcome.vocabulary.size.toLocaleString("en-US")}</b> words recognized (a rough size from 40
 							words, off by a fifth or more)
 							{outcome.vocabulary.reliable
 								? ""
@@ -861,7 +861,7 @@ function Result({
 						<ul className="mt-2 flex flex-wrap gap-1.5" aria-label="By frequency band">
 							{outcome.vocabulary.bands.map((b) => (
 								<li key={b.id} className="rounded-md bg-accent px-2 py-0.5 font-ui text-xs text-foreground">
-									{b.from === 0 ? "top" : b.from.toLocaleString("en-GB")}–{b.to.toLocaleString("en-GB")}:{" "}
+									{b.from === 0 ? "top" : b.from.toLocaleString("en-US")}–{b.to.toLocaleString("en-US")}:{" "}
 									{Math.round(b.share * 100)}%
 								</li>
 							))}
@@ -870,13 +870,13 @@ function Result({
 				)}
 				{outcome.testedOut.length > 0 && (
 					<div className="rounded-2xl border bg-card p-4">
-						<p className="font-ui text-xs font-semibold tracking-wide text-go">Tested out</p>
+						<p className="font-ui text-xs font-semibold tracking-wide text-teal">Tested out</p>
 						<p className="mt-1 font-prose text-sm text-foreground">{outcome.testedOut.map(title).join(", ")}</p>
 					</div>
 				)}
 				{outcome.weak.length > 0 && (
 					<div className="rounded-2xl border bg-card p-4">
-						<p className="font-ui text-xs font-semibold tracking-wide text-flame">First in your plan</p>
+						<p className="font-ui text-xs font-semibold tracking-wide text-teal">First in your plan</p>
 						<p className="mt-1 font-prose text-sm text-foreground">{outcome.weak.map(title).join(", ")}</p>
 					</div>
 				)}

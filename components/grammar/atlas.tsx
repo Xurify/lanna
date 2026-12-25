@@ -64,9 +64,7 @@ export function GrammarAtlas({
 				data-testid="grammar"
 			>
 				<TodayLink />
-				<h1 className="mt-2 text-[28px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground sm:mt-3 sm:text-[34px]">
-					Grammar
-				</h1>
+				<h1 className="q-title mt-2 sm:mt-3">Grammar</h1>
 				<GrammarTabs activeTab={activeTab} hasPronouns={!!pronouns} onSelect={setActiveTab} />
 
 				{activeTab === "cases" &&

@@ -95,7 +95,7 @@ export const PURPOSES: PurposeInfo[] = [
 		id: "curious",
 		title: "Curiosity",
 		blurb: "No deadline, the pleasure of a new language",
-		glyph: "sparkles",
+		glyph: "compass",
 		level: "A2",
 		goals: ["can-introduce", "can-order", "can-directions", "can-family"],
 		scenes: ["cafe", "way", "family"],
@@ -604,8 +604,6 @@ function courseTiers(course: Course): PlacementTier[] {
 }
 
 export const placementTiers = perCourse((course): PlacementTier[] => (course ? courseTiers(course) : SLOVAK_TIERS));
-
-export const REPS_PER_UNIT = 2;
 export const PASS_SHARE = 0.75;
 
 export function placementTier(id: string): PlacementTier | undefined {
@@ -618,14 +616,6 @@ export function tierForChapter(chapter: string | undefined): number {
 	const idx = allChapters().findIndex((c) => c.id === chapter);
 	const last = allChapters().findIndex((c) => c.id === placementTiers()[placementTiers().length - 1]!.chapters.at(-1));
 	return idx > last ? placementTiers().length - 1 : 0;
-}
-
-export interface PlacementRep {
-	tier: string;
-	unit: UnitId;
-	verdict: "exact" | "accents" | "wrong";
-	source?: "drill" | "probe";
-	judged?: boolean;
 }
 
 export interface TierResult {
@@ -647,68 +637,6 @@ export interface PlacementOutcome {
 	units: Record<string, UnitEvidence & { placed: true }>;
 	testedOut: UnitId[];
 	weak: UnitId[];
-}
-
-const isHit = (v: PlacementRep["verdict"]) => v !== "wrong";
-
-export function placementOutcome(reps: readonly PlacementRep[], opts: { from?: number } = {}): PlacementOutcome {
-	const from = Math.max(0, Math.min(placementTiers().length - 1, opts.from ?? 0));
-	const tiers: TierResult[] = [];
-	const units: PlacementOutcome["units"] = {};
-	for (const [i, t] of placementTiers().entries()) {
-		if (i < from) {
-			tiers.push({ id: t.id, level: t.level, title: t.title, reps: 0, correct: 0, passed: true, held: true });
-			continue;
-		}
-		const mine = reps.filter((r) => r.tier === t.id);
-		if (mine.length === 0) break;
-		const correct = mine.filter((r) => isHit(r.verdict)).length;
-		tiers.push({
-			id: t.id,
-			level: t.level,
-			title: t.title,
-			reps: mine.length,
-			correct,
-			passed: mine.length >= t.units.length && correct / mine.length >= PASS_SHARE,
-		});
-		for (const u of t.units) {
-			const ours = mine.filter((r) => r.unit === u);
-			if (ours.length === 0) continue;
-			units[u] = { lessons: 0, reps: ours.length, correct: ours.filter((r) => isHit(r.verdict)).length, placed: true };
-		}
-	}
-	let lastPassed = -1;
-	for (let i = 0; i < tiers.length; i++) {
-		if (tiers[i]!.passed) lastPassed = i;
-		else break;
-	}
-	const startChapter =
-		lastPassed >= 0
-			? (allChapters()[allChapters().findIndex((c) => c.id === placementTiers()[lastPassed]!.chapters.at(-1)) + 1]
-					?.id ?? allChapters().at(-1)!.id)
-			: allChapters()[0]!.id;
-	const level: Cefr = STAGES.find((st) => st.id === allChapters().find((c) => c.id === startChapter)!.stage)!.level;
-	const testedOut = Object.entries(units)
-		.filter(([, e]) => e.reps >= REPS_PER_UNIT && e.correct === e.reps)
-		.map(([id]) => id as UnitId);
-	const weak = Object.entries(units)
-		.filter(([, e]) => e.correct < e.reps)
-		.map(([id]) => id as UnitId);
-	return {
-		level,
-		tiers,
-		from,
-		ceiling: lastPassed === placementTiers().length - 1,
-		startChapter,
-		units,
-		testedOut,
-		weak,
-	};
-}
-
-export function tierPassed(tier: PlacementTier, reps: readonly PlacementRep[]): boolean {
-	const mine = reps.filter((r) => r.tier === tier.id);
-	return mine.length >= tier.units.length && mine.filter((r) => isHit(r.verdict)).length / mine.length >= PASS_SHARE;
 }
 export function tierOfUnit(unit: UnitId): PlacementTier | undefined {
 	return placementTiers().find((t) => t.units.includes(unit));
@@ -803,25 +731,6 @@ export function parseProbeReply(text: string, units: readonly UnitId[]): ProbeRe
 	if (typeof o.done === "string" || o.done === true) reply.done = str(o.done, 600) || reply.say;
 	if (!reply.ask && reply.done === undefined) reply.done = reply.say;
 	return reply;
-}
-
-export function probeReps(verdicts: readonly ProbeVerdict[]): PlacementRep[] {
-	const out: PlacementRep[] = [];
-	for (const v of verdicts) {
-		const tier = tierOfUnit(v.unit);
-		if (!tier) continue;
-		const hits = v.result === "held" ? 2 : v.result === "slip" ? 1 : 0;
-		for (let i = 0; i < REPS_PER_UNIT; i++)
-			out.push({ tier: tier.id, unit: v.unit, verdict: i < hits ? "exact" : "wrong", source: "probe" });
-	}
-	return out;
-}
-
-export function withProbe(drill: readonly PlacementRep[], verdicts: readonly ProbeVerdict[]): PlacementRep[] {
-	const last = new Map<UnitId, ProbeVerdict>();
-	for (const v of verdicts) last.set(v.unit, v);
-	const kept = drill.filter((r) => !last.has(r.unit));
-	return [...kept, ...probeReps([...last.values()])];
 }
 
 const PRIOR_LINE: Record<Prior, string> = {
@@ -956,7 +865,7 @@ export function learnerProfileText(
 	}
 	if (goal?.vocabulary)
 		lines.push(
-			`- Vocabulary check on ${goal.vocabulary.at.slice(0, 10)}: about ${goal.vocabulary.size.toLocaleString("en-GB")} lemmas recognized${goal.vocabulary.reliable ? "" : " (over-claimed on the pseudowords: treat as generous)"}.`,
+			`- Vocabulary check on ${goal.vocabulary.at.slice(0, 10)}: about ${goal.vocabulary.size.toLocaleString("en-US")} lemmas recognized${goal.vocabulary.reliable ? "" : " (over-claimed on the pseudowords: treat as generous)"}.`,
 		);
 	if (state) {
 		const cur = state.chapters.find((c) => c.id === state.current);

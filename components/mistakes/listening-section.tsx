@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { LoaderCircleIcon, SparklesIcon } from "lucide-react";
+import { LoaderCircleIcon, PenLineIcon } from "lucide-react";
 import { AiCallout } from "@/components/ai-callout";
 import { cn } from "@/lib/utils";
 import {
+	dateWords,
 	CAUSE_MIN_SENTENCES,
 	LISTEN_CAUSES,
 	LISTEN_KIND_LABEL,
@@ -171,16 +172,12 @@ function DeepRead({
 	return (
 		<section className="q-card mt-6 p-5" aria-labelledby="listen-guide-title" data-testid="listen-guide">
 			<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-				<h3
-					id="listen-guide-title"
-					className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.015em] text-foreground"
-				>
-					<SparklesIcon className="size-4 text-teal" strokeWidth={1.6} aria-hidden="true" />
+				<h3 id="listen-guide-title" className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
 					Deep read
 				</h3>
 				{guide && (
 					<p className="text-xs text-ink-3" suppressHydrationWarning>
-						Written {new Date(guide.at).toLocaleDateString(undefined, { dateStyle: "medium" })}
+						Written {dateWords(guide.at, "dayAndYear")}
 						{current ? "" : " · your listening has changed since"}
 					</p>
 				)}
@@ -215,7 +212,7 @@ function DeepRead({
 						className="q-btn sec"
 						data-testid="listen-guide-write"
 					>
-						{busy ? <LoaderCircleIcon className="q-ico animate-spin" /> : <SparklesIcon className="q-ico" />}
+						{busy ? <LoaderCircleIcon className="q-ico animate-spin" /> : <PenLineIcon className="q-ico" />}
 						{guide ? (current ? "Deep read is up to date" : "Read it again") : "Analyze my listening"}
 					</button>
 					<p className="text-xs text-ink-3" data-testid="listen-guide-privacy">

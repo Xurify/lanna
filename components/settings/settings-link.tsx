@@ -17,11 +17,7 @@ export function SettingsLink({
 	const { open } = useSettingsDialog();
 	const zeroKeys = useZeroKeys();
 	return (
-		<button
-			type="button"
-			onClick={() => open(keys || zeroKeys ? "keys" : "ai")}
-			className={cn("pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center", className)}
-		>
+		<button type="button" onClick={() => open(keys || zeroKeys ? "keys" : "ai")} className={cn("q-hit", className)}>
 			{children}
 		</button>
 	);

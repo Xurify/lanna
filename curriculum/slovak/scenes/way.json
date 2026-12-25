@@ -10,6 +10,7 @@
 			]
 		},
 		{
+			"exam": false,
 			"tutor": { "sk": "Hlavná stanica? Idete pešo alebo vlakom?", "en": "The main station? Are you going on foot or by train?" },
 			"options": [
 				{ "sk": "Pešo, prosím. Je to ďaleko?", "correct": true, "lemmas": ["pešo", "prosím"] },

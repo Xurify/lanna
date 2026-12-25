@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
+import { useServerRefresh } from "@/components/server-events";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import type { SubscriptionId, SubscriptionStatus } from "@/src/core";
-import { ConnectionRow } from "./connection-controls.tsx";
+import { ProviderIcon } from "./provider-icons.tsx";
 
 const PATH = "/api/subscriptions";
 const HEADERS = { "Content-Type": "application/json", "x-lanna-subscriptions": "1" };
@@ -54,12 +54,7 @@ function useSubscriptions() {
 		return () => controllerRef.current?.abort();
 	}, [refresh]);
 	const signingIn = statuses.some((status) => status.login);
-	useServerPushSync("subscriptions-changed", refresh, {
-		active: signingIn,
-		debounceMs: 150,
-		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
-		resyncWhenIdle: false,
-	});
+	useServerRefresh("subscriptions-changed", refresh, { working: signingIn });
 	const act = useCallback(
 		async (op: "start" | "respond" | "cancel" | "sign-out", provider: SubscriptionId, value?: string) => {
 			const next = await send(op, provider, value);
@@ -170,17 +165,25 @@ export function SubscriptionsSection() {
 		<div className="flex flex-col gap-2" data-testid="subscriptions">
 			{statuses.map((status) => (
 				<div key={status.id} className="flex flex-col gap-2">
-					<ConnectionRow
-						label={status.label}
-						testid={`subscription-${status.id}`}
-						action={status.connected ? "Sign out" : "Connect"}
-						disabled={Boolean(status.login)}
-						onAction={() => run(status.connected ? "sign-out" : "start", status.id)}
+					<div
+						className="flex items-center gap-3 rounded-lg bg-well px-4 py-3"
+						data-testid={`subscription-${status.id}`}
 					>
-						<span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
-							{status.connected ? (status.account ?? "Signed in") : ""}
-						</span>
-					</ConnectionRow>
+						<ProviderIcon provider={status.label} className="size-5" />
+						<div className="min-w-0 flex-1">
+							<p className="font-ui text-sm font-medium text-pretty text-foreground">{status.label}</p>
+							{status.connected && <p className="truncate text-xs text-ink-2">{status.account ?? "Signed in"}</p>}
+						</div>
+						<Button
+							type="button"
+							size="sm"
+							variant={status.connected ? "ghost" : "outline"}
+							disabled={Boolean(status.login)}
+							onClick={() => run(status.connected ? "sign-out" : "start", status.id)}
+						>
+							{status.connected ? "Sign out" : "Sign in"}
+						</Button>
+					</div>
 					<SignInSteps status={status} act={act} />
 					{status.error && (
 						<p role="alert" className="text-xs text-miss">

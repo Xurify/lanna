@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { newCompactionMarker } from "../src/core/index.ts";
-import { newThinkingMessage, newUserMessage, type LannaMessage } from "../src/core/chat-messages.ts";
+import { newUserMessage, type LannaMessage } from "../src/core/chat-messages.ts";
 import {
 	assistantMessage,
 	assistantWithCall,
@@ -25,7 +25,7 @@ describe("a failed reply", () => {
 		const m = model({ initialMessages: record });
 		assert.equal(m.getState().error?.message, FIXTURE_FAILURE);
 		assert.equal(m.getState().status, "ready");
-		assert.equal(m.isReady, true, "a restored failure does not block a retry");
+		assert.equal(m.status, "ready", "a restored failure does not block a retry");
 		assert.deepEqual(m.getState().nativeMessages, record, "the saved history stays intact");
 		assert.equal(m.getState().messages.length, 1, "only the user bubble, no permanent error card");
 
@@ -50,7 +50,6 @@ describe("a failed reply", () => {
 			newUserMessage("retry"),
 			assistantMessage("success", "Hello"),
 			{ ...assistantMessage("aborted", ""), stopReason: "aborted", errorMessage: "Aborted" } as LannaMessage,
-			newThinkingMessage("problem", "my attempt"),
 			resultMessage("call"),
 			newCompactionMarker("summary", {
 				firstKeptMessageId: failure.id,
@@ -180,9 +179,9 @@ describe("a failed reply", () => {
 		});
 		await m.resumeStream(false);
 		assert.equal(m.getState().error?.message, "earlier attach failure");
-		m.onChange = () => {
+		m.subscribe(() => {
 			seen.push({ status: m.status, error: m.getState().error?.message });
-		};
+		});
 		await m.resumeStream(false);
 		assert.ok(
 			seen.some((entry) => entry.status === "streaming" && entry.error === "new provider failure"),

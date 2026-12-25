@@ -45,7 +45,7 @@ The shapes (Slovak shown; use the learner's target language):
 - **3 to 5 rows** per quiz or order drill, one change per row.
 - **The blank holds only what is missing:** with `Včera som ___ v kine.` the options are `bol`, `bolo`, `boli`, never `bol som`.
 - **Exactly one option fits the sentence**; every other is a real form that is wrong there, not merely less likely (`píšem` and `napíšem` both fit `Zajtra ___ list.`). When the form depends on who speaks or is addressed, the `gloss` says who.
-- **Read every row back with its answer filled in** (an order row as its sentence); each must be correct word for word. For Slovak, pass all rows to one `check_slovak` call and `lookup_word` any doubtful form. The app drops a row that fails.
+- **Read every row back with its answer filled in** (an order row as its sentence); each must be correct word for word. For Slovak, pass all rows to one `check_text` call and `lookup_word` any doubtful form. The app drops a row that fails.
 - **Only words the learner has met**, from this chat or the course units.
 - **Never with a `pose`.** One line of prose before it ("A quick drill on the same choice:"), nothing else; at most one per reply, only on an ask for practice or to continue a drill, never to teach something new.
 - **A drill report** ("I did the drill: 2 of 4 right…") comes from the widget: each miss in one line, the right form and what decides it. "A harder round, please" wants a new widget one step harder.

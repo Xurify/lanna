@@ -516,7 +516,7 @@ export function ListenPlayer({
 								onMouseDown={keepFieldFocus}
 								onClick={() => replay()}
 								aria-label={`Play the ${unit}`}
-								className="lanna-press flex size-14 shrink-0 items-center justify-center rounded-xl bg-teal text-sun-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_2px_rgb(10_84_82/0.35)] hover:bg-teal-2"
+								className="lanna-press flex size-14 shrink-0 items-center justify-center rounded-xl bg-teal text-on-teal shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_2px_rgb(10_84_82/0.35)] hover:bg-teal-2"
 								data-testid="listen-play"
 							>
 								<Volume2Icon className="size-6" strokeWidth={1.6} />
@@ -821,7 +821,7 @@ function SheetEndScreen({
 				<QIcon name="listen" className="text-teal" />
 				Listen · {sheet.title || "your cheatsheet"}
 			</p>
-			<h1 className="q-hello">
+			<h1 className="q-title mt-1.5">
 				{outcome.correct + outcome.almost} of {outcome.total} caught by ear
 			</h1>
 			<PracticeTime ms={practiceMs} how={PAGE_TIME_HOW} />
@@ -910,7 +910,7 @@ function DictionaryEndScreen({
 				<QIcon name="listen" className="text-teal" />
 				Listen · done
 			</p>
-			<h1 className="q-hello">
+			<h1 className="q-title mt-1.5">
 				{outcome.correct} of {outcome.total} typed correctly, without the text
 			</h1>
 			<PracticeTime ms={practiceMs} how={PAGE_TIME_HOW} />

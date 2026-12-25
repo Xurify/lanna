@@ -1,4 +1,4 @@
-import { ChatInputError, parseChatInput, type TurnInput } from "../../core/input-events.ts";
+import { ChatInputError, parseChatInput, type ChatInput } from "../../core/input-events.ts";
 import type { AgentFactory } from "./agent.ts";
 import { unknownChatResponse } from "./gates.ts";
 import { runTurn } from "./run.ts";
@@ -21,7 +21,7 @@ export async function handleChatRequest(req: Request, buildAgent?: AgentFactory)
 	}
 	const chatId = typeof body?.chatId === "string" ? body.chatId : "";
 	if (!chatId) return unknownChatResponse();
-	let input: TurnInput;
+	let input: ChatInput;
 	try {
 		input = parseChatInput(body?.input);
 	} catch (err) {

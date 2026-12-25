@@ -98,22 +98,22 @@ describe("speech-to-text engine and language selection", () => {
 });
 
 describe("ephemeral quick-ask voice sessions", () => {
-	it("keeps ephemeral voice chats out of listChats until promoted to Ask", () => {
-		const saved = chatStore.createChat("Saved chat", "chat");
-		const quick = chatStore.createChat("Quick voice question", "chat", { ephemeral: true });
+	it("keeps ephemeral voice chats out of the list until promoted to Ask", () => {
+		const saved = chatStore.create("Saved chat");
+		const quick = chatStore.create("Quick voice question", { ephemeral: true });
 		try {
-			const before = chatStore.listChats().map((entry) => entry.id);
+			const before = chatStore.list().map((entry) => entry.id);
 			assert.ok(before.includes(saved.id));
 			assert.ok(!before.includes(quick.id));
-			assert.equal(chatStore.getChat(quick.id)?.ephemeral, true);
+			assert.equal(chatStore.get(quick.id)?.ephemeral, true);
 
-			chatStore.setEphemeral(quick.id, false);
-			const after = chatStore.listChats().map((entry) => entry.id);
+			chatStore.keep(quick.id, true);
+			const after = chatStore.list().map((entry) => entry.id);
 			assert.ok(after.includes(quick.id));
-			assert.equal(chatStore.getChat(quick.id)?.ephemeral, undefined);
+			assert.equal(chatStore.get(quick.id)?.ephemeral, undefined);
 		} finally {
-			chatStore.deleteChat(saved.id);
-			chatStore.deleteChat(quick.id);
+			chatStore.trash(saved.id);
+			chatStore.trash(quick.id);
 		}
 	});
 });

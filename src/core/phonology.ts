@@ -1,12 +1,10 @@
 // Functional load: contrasts that carry more meaning matter more to intelligibility (Catford 1987; Munro & Derwing 2006).
-// Perceptual assimilation of second-language contrasts (PAM-L2) is described by Best (1995) and Best & Tyler (2007).
 // High-variability listening drills (HVPT) are from Logan et al. (1991) and Bradlow et al. (1997).
 
 import slovakPairsJson from "../../curriculum/slovak/phonology-pairs.json";
 import russianPairsJson from "../../curriculum/russian/phonology-pairs.json";
 import estonianPairsJson from "../../curriculum/estonian/phonology-pairs.json";
 import { rng, shuffle } from "./lesson.ts";
-import { getSoundNote } from "./sound-notes.ts";
 
 export type PhonologyFamily = string;
 
@@ -40,12 +38,6 @@ export interface PhonologyPair {
 	exampleB: string;
 }
 
-interface PamPriority {
-	category: "SC" | "TC" | "CG" | "UC";
-	priority: "high" | "medium" | "low";
-	rationale: string;
-}
-
 export interface EarGymExercise {
 	pairId: string;
 	family: PhonologyFamily;
@@ -61,172 +53,6 @@ export interface EarGymExercise {
 	cue: string;
 	functionalLoad: FunctionalLoadLevel;
 	genderPrompt: "female" | "male";
-}
-
-export function getFunctionalWeight(phoneme: string, languageId: string | undefined): number {
-	const load = getSoundNote(phoneme, languageId)?.functionalLoad ?? "medium";
-	switch (load) {
-		case "high":
-			return 1.5;
-		case "low":
-			return 0.3;
-		case "medium":
-		default:
-			return 1.0;
-	}
-}
-
-export function functionalLoadWeightedScore(
-	phonemes: ReadonlyArray<{ p: string; score: number }>,
-	languageId: string | undefined,
-): number {
-	if (!phonemes.length) return 0;
-	let weightedSum = 0;
-	let totalWeight = 0;
-
-	for (const p of phonemes) {
-		const w = getFunctionalWeight(p.p, languageId);
-		weightedSum += p.score * w;
-		totalWeight += w;
-	}
-
-	return totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 0;
-}
-
-export function getPamContrastPriority(family: PhonologyFamily, knownLanguages: readonly string[] = []): PamPriority {
-	const langs = new Set(knownLanguages.map((l) => l.toLowerCase()));
-
-	if (family === "vowel_length") {
-		const hasVowelLength = ["et", "fi", "cs", "hu", "de", "ar", "ja"].some((l) => langs.has(l));
-		if (hasVowelLength) {
-			return {
-				category: "TC",
-				priority: "low",
-				rationale: "Your known language possesses phonemic vowel quantity. Perception and production transfer readily.",
-			};
-		}
-		return {
-			category: "SC",
-			priority: "high",
-			rationale:
-				"Your background lacks phonemic vowel duration. Learners often substitute vowel quality for length. High priority drill.",
-		};
-	}
-
-	if (family === "palatals") {
-		if (langs.has("cs")) {
-			return {
-				category: "TC",
-				priority: "low",
-				rationale: "Czech shares ť, ď, ň with Slovak. Contrast transfers readily.",
-			};
-		}
-		if (langs.has("hu")) {
-			return {
-				category: "TC",
-				priority: "low",
-				rationale: "Hungarian ty, gy, ny share the exact palatal place of articulation with Slovak ť, ď, ň.",
-			};
-		}
-		const hasSlavic = ["ru", "uk", "pl", "be"].some((l) => langs.has(l));
-		if (hasSlavic) {
-			return {
-				category: "CG",
-				priority: "medium",
-				rationale:
-					"Palatal contrasts exist in your background. Focus on Slovak's dorsal tongue contact without Russian-style iotation.",
-			};
-		}
-		return {
-			category: "SC",
-			priority: "high",
-			rationale:
-				"Tongue-blade palatal stops assimilate into native dental/alveolar stops. Critical contrast for verb endings and noun cases.",
-		};
-	}
-
-	if (family === "syllabic_liquids") {
-		const hasCzechOrSouthSlavic = ["cs", "hr", "sr", "sl", "mk"].some((l) => langs.has(l));
-		if (hasCzechOrSouthSlavic) {
-			return {
-				category: "TC",
-				priority: "low",
-				rationale: "Syllabic liquids acting as syllable nuclei are familiar from your background.",
-			};
-		}
-		return {
-			category: "UC",
-			priority: "high",
-			rationale:
-				"Consonants acting as vowels without helping vowels are unfamiliar. Practice sustaining trills and laterals directly.",
-		};
-	}
-
-	if (family === "diphthongs") {
-		return {
-			category: "CG",
-			priority: "medium",
-			rationale: "Rising diphthong [uɔ] must not glide into standard English 'oh' (/oʊ/).",
-		};
-	}
-
-	return {
-		category: "CG",
-		priority: "medium",
-		rationale: "Neutralized at word boundaries by regressive assimilation (*spodobovanie*).",
-	};
-}
-
-interface AssimilationRule {
-	target: string;
-	phonetic: string;
-	rule: string;
-}
-
-const KNOWN_ASSIMILATIONS: Record<string, AssimilationRule> = {
-	včera: {
-		target: "včera",
-		phonetic: "ftʃɛra",
-		rule: "Regressive devoicing: 'v' before voiceless 'č' becomes voiceless [f].",
-	},
-	ťažko: {
-		target: "ťažko",
-		phonetic: "caʃkɔ",
-		rule: "Regressive devoicing: 'ž' before voiceless 'k' becomes voiceless [ʃ].",
-	},
-	vchod: {
-		target: "vchod",
-		phonetic: "fxɔt",
-		rule: "Regressive devoicing: 'v' before voiceless 'ch' [x] becomes [f].",
-	},
-	všetko: {
-		target: "všetko",
-		phonetic: "fʃɛtkɔ",
-		rule: "Regressive devoicing: 'v' before voiceless 'š' becomes [f].",
-	},
-	chlap: {
-		target: "chlap",
-		phonetic: "xlap",
-		rule: "Word-final devoicing: word ends in voiceless stop [p].",
-	},
-	dub: {
-		target: "dub",
-		phonetic: "dup",
-		rule: "Word-final devoicing: final 'b' sounds like [p] in isolation.",
-	},
-	hrad: {
-		target: "hrad",
-		phonetic: "ɦrat",
-		rule: "Word-final devoicing: final 'd' sounds like [t] in isolation.",
-	},
-};
-
-export function getVoicingAssimilationNotes(word: string): AssimilationRule | null {
-	const clean = word
-		.trim()
-		.toLowerCase()
-		.replace(/[.,!?;:]/g, "");
-	return KNOWN_ASSIMILATIONS[clean] ?? null;
 }
 
 const BUNDLED_DATASETS: Record<string, PhonologyDataset> = {

@@ -171,7 +171,5 @@ export function parseClientVoiceUsage(body: unknown): ClientVoiceUsage | null {
 		const tokens = tokensFrom(raw.tokens);
 		return tokens ? { service: "openai-realtime", feature: "live", model, seconds, tokens, ...about } : null;
 	}
-	if (raw.service === "deepgram" && raw.feature === "dictation")
-		return { service: "deepgram", feature: "dictation", model, seconds, streaming: true, ...about };
 	return null;
 }

@@ -1,9 +1,3 @@
-/**
- * THE DAY ACROSS LANGUAGES (2026-11-05): every language in the list with its
- * own plan for today, read by borrowing the language without switching, and
- * the split of the day written as each language's minutes a day.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -130,7 +124,11 @@ describe("the day across languages", () => {
 		const cz = languageDay().languages.find((l) => l.id === "czech")!;
 		assert.ok(cz.setUp && cz.tasks.some((t) => t.id === "lesson"), "the Czech plan has a lesson");
 		assert.equal(config.activeProfile(), "slovak", "nothing switched");
-		assert.equal((globalThis as Record<string, unknown>).__lhCourse, undefined, "the Slovak course is running again");
+		assert.equal(
+			(globalThis as Record<string, unknown>).__lannaCourse,
+			undefined,
+			"the Slovak course is running again",
+		);
 		assert.ok(
 			fs.existsSync(path.join(dir, "profiles", "czech", "progress.json")),
 			"the Czech plan was kept in the Czech folder",

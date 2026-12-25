@@ -1,74 +1,12 @@
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
-import {
-	clampChatLevel,
-	clampModelsLevels,
-	validateChatSettings,
-	validateModelsSettings,
-} from "@/src/server/model-catalog";
-import { allSegmentPaths, promptOverrides, readSettingsRecord, writeSettingsRecord } from "@/src/server/route-stores";
-import { SETTINGS_SECTIONS, type SettingsBodyResult } from "@/src/server/settings-body";
-import { effectiveSettings } from "@/src/server/stores";
-import { emit, type AgentSettings, type ChatSettings, type ModelsSettings } from "@/src/core";
+import { isSectionName, saveSection } from "@/src/server/settings-sections";
 
 export const dynamic = "force-dynamic";
 
-type AnySectionParser = (body: unknown) => SettingsBodyResult<unknown>;
-
-export const PUT = apiRoute(async function PUT(request: Request, ctx: { params: Promise<{ section: string }> }) {
-	const { section } = await ctx.params;
-	const parser = (SETTINGS_SECTIONS as Record<string, AnySectionParser>)[section];
-	if (!parser) {
-		return Response.json(
-			{ error: `unknown settings section "${section}"`, supported: Object.keys(SETTINGS_SECTIONS) },
-			{ status: 404 },
-		);
-	}
-	const body = await readJsonBody(request);
-	const parsed = parser(body);
-	if (!parsed.ok) {
-		return Response.json({ error: parsed.error }, { status: 400 });
-	}
-	let agentHealed: AgentSettings | undefined;
-
-	if (section === "chat") {
-		const verdict = validateChatSettings(parsed.settings as ChatSettings);
-		if (!verdict.ok) {
-			return Response.json({ error: verdict.error, supported: verdict.supported }, { status: 400 });
-		}
-	}
-	if (section === "models") {
-		const verdict = validateModelsSettings(parsed.settings as ModelsSettings);
-		if (!verdict.ok) {
-			return Response.json({ error: verdict.error, supported: verdict.supported }, { status: 400 });
-		}
-	}
-	if (section === "agent") {
-		const agent = parsed.settings as AgentSettings;
-		const segments = new Set(allSegmentPaths());
-		const orphans: string[] = [];
-		for (const [path, on] of Object.entries(agent.prompts ?? {})) {
-			if (on && (!segments.has(path) || promptOverrides.readOverride(path) === null)) orphans.push(path);
-		}
-		if (orphans.length > 0) {
-			const prompts = { ...(agent.prompts ?? {}) };
-			for (const path of orphans) delete prompts[path];
-			agentHealed = { ...agent, prompts };
-			console.info(`[settings] healed orphaned prompt switch(es) to off: ${orphans.join(", ")}`);
-		}
-	}
-
-	const sectionOut =
-		section === "chat"
-			? clampChatLevel(parsed.settings as ChatSettings, effectiveSettings().models.strong)
-			: section === "models"
-				? clampModelsLevels(parsed.settings as ModelsSettings)
-				: section === "agent" && agentHealed
-					? agentHealed
-					: parsed.settings;
-
-	const record = readSettingsRecord() ?? { version: 1 };
-	const next = { ...record, [section]: sectionOut };
-	writeSettingsRecord(next);
-	if (section === "notifications") emit("reminders-changed", {});
-	return Response.json({ settings: next });
+export const PUT = apiRoute(async function PUT(request: Request, { params }: { params: Promise<{ section: string }> }) {
+	const { section } = await params;
+	if (!isSectionName(section)) return Response.json({ error: `There are no "${section}" settings` }, { status: 404 });
+	const saved = saveSection(section, await readJsonBody(request));
+	if (!saved.ok) return Response.json({ error: saved.error }, { status: 400 });
+	return Response.json({ settings: saved.settings });
 });

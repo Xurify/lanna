@@ -60,16 +60,25 @@ export const BAND_UNIT_IDS = [
 ] as const;
 
 export const PAIR_UNIT_IDS = [
+	"pairs-hello",
+	"pairs-cafe",
 	"pairs-town",
 	"pairs-family",
 	"pairs-everyday",
+	"pairs-yesterday",
 	"pairs-health",
 	"pairs-shopping",
 	"pairs-plans",
 	"pairs-moving",
 	"pairs-people",
+	"pairs-work",
 	"pairs-stories",
 	"pairs-opinions",
+	"pairs-offices",
+	"pairs-world",
+	"pairs-nuance",
+	"pairs-register",
+	"pairs-media",
 ] as const;
 
 export type UnitId =

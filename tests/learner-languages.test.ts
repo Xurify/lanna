@@ -1,9 +1,3 @@
-/**
- * WHAT THE LEARNER KNOWS IS THE LEARNER'S (2026-11-05): the languages they
- * know, their levels and the explanation languages are kept once for every
- * language, and the tutor hears which other languages they study here.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

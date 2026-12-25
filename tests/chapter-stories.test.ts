@@ -144,7 +144,7 @@ describe("chapter stories in the written courses", () => {
 	for (const c of cases) {
 		it(`${c.language}: right after the colour words, with weather met in an earlier chapter`, () => {
 			const g = globalThis as Record<string, unknown>;
-			g.__lhCourse = JSON.parse(fs.readFileSync(`curriculum/${c.language}/course.json`, "utf-8"));
+			g.__lannaCourse = JSON.parse(fs.readFileSync(`curriculum/${c.language}/course.json`, "utf-8"));
 			try {
 				const ch = chapterOf("story-rainbow")!;
 				assert.equal(ch.id, c.chapter);
@@ -153,7 +153,7 @@ describe("chapter stories in the written courses", () => {
 				const weather = chapters.findIndex((x) => x.units.includes("lx-words-weather"));
 				assert.ok(weather >= 0 && weather < chapters.indexOf(ch));
 			} finally {
-				g.__lhCourse = undefined;
+				g.__lannaCourse = undefined;
 			}
 		});
 	}
@@ -165,14 +165,14 @@ describe("chapter stories in the written courses", () => {
 	for (const c of cafes) {
 		it(`${c.language}: the café story right after the food words, before ${c.goal}`, () => {
 			const g = globalThis as Record<string, unknown>;
-			g.__lhCourse = JSON.parse(fs.readFileSync(`curriculum/${c.language}/course.json`, "utf-8"));
+			g.__lannaCourse = JSON.parse(fs.readFileSync(`curriculum/${c.language}/course.json`, "utf-8"));
 			try {
 				const ch = chapterOf("story-cafe")!;
 				assert.equal(ch.id, c.chapter);
 				assert.equal(ch.units[ch.units.indexOf("lx-words-food") + 1], "story-cafe");
 				assert.ok(ch.units.indexOf("story-cafe") < ch.units.indexOf(c.goal));
 			} finally {
-				g.__lhCourse = undefined;
+				g.__lannaCourse = undefined;
 			}
 		});
 	}
@@ -198,11 +198,11 @@ describe("the A1 chapter stories of the written courses", () => {
 	for (const [language, stories] of Object.entries(placements))
 		it(`${language}: each story sits in the chapter whose grammar it uses`, () => {
 			const g = globalThis as Record<string, unknown>;
-			g.__lhCourse = JSON.parse(fs.readFileSync(`curriculum/${language}/course.json`, "utf-8"));
+			g.__lannaCourse = JSON.parse(fs.readFileSync(`curriculum/${language}/course.json`, "utf-8"));
 			try {
 				for (const [id, chapter] of Object.entries(stories)) assert.equal(chapterOf(id)?.id, chapter, id);
 			} finally {
-				g.__lhCourse = undefined;
+				g.__lannaCourse = undefined;
 			}
 		});
 

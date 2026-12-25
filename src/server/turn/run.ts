@@ -1,24 +1,22 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { activeProfile } from "../../../config.ts";
 import { resolveExplainTurn, type ExplainTurnDecision } from "../../agent/explain-turn.ts";
-import { routerEngineFor } from "../../agent/explanation-router.ts";
+import { withThinkingLevel, type PiEngine } from "../../agent/models.ts";
 import { learnerExplanationLanguages } from "../../agent/learner-profile.ts";
-import { providerEventNote } from "../../agent/provider-events.ts";
 import { splitAttachedPdfs } from "../../core/attached-pdf.ts";
 import { questionOpen } from "../../core/chat-answers.ts";
 import { userFacingTextOf, type LannaMessage } from "../../core/chat-messages.ts";
-import { ChatInputError, inputAppends, type TurnInput } from "../../core/input-events.ts";
+import { messagesFor, type ChatInput } from "../../core/input-events.ts";
 import { projectView } from "../../core/view.ts";
-import { providerKeyPresent } from "../keys.ts";
-import { reconcileUserSteers, registerLiveAgent, unregisterLiveAgent } from "../steers.ts";
-import { stores } from "../stores.ts";
-import { buildTurnAgent, withSlovakEvidence, type AgentFactory } from "./agent.ts";
+import { aiStatus } from "../ai-status.ts";
+import { slotEngine } from "../engines.ts";
+import { chatStore } from "../../store/chats.ts";
+import { buildTurnAgent, type AgentFactory } from "./agent.ts";
 import { collectToolCallIds } from "./call-ids.ts";
-import { applyParkedDismissal } from "./dismissals.ts";
-import { kickCompactionAfterSettle, modelIdOf, passTurnGates, unknownChatResponse } from "./gates.ts";
-import { beginTurn, endTurn } from "./liveness.ts";
+import { compactAfterReply, modelIdOf, passTurnGates, unknownChatResponse } from "./gates.ts";
+import { describeModelError } from "../model-error.ts";
+import { beginTurn, endTurn, registerTurn, rememberTurnFailure } from "./registry.ts";
 import { persistTurn, TurnPersistenceError } from "./persist.ts";
-import { registerTurn, rememberTurnFailure, unregisterTurn } from "./registry.ts";
 import { runPiTurn } from "./stream.ts";
 import { createTurnUsage, type TurnUsageLedger } from "./usage.ts";
 
@@ -26,7 +24,7 @@ interface SettlingTurn {
 	chatId: string;
 	baseCount: number;
 	usage: TurnUsageLedger;
-	modelId: string;
+	engine: PiEngine;
 }
 
 function settlementErrorText(error: unknown): string {
@@ -38,6 +36,11 @@ function updateFlushOverride(): { updateFlushMs?: number } {
 }
 
 const ROUTER_TIMEOUT_MS = 6000;
+
+function routerEngineFor(tutor: PiEngine): PiEngine {
+	const cheap = aiStatus("cheap").ready ? slotEngine("cheap", "off") : null;
+	return withThinkingLevel(cheap?.engine ?? tutor, "off");
+}
 
 function recentContextFor(messages: readonly LannaMessage[]): string {
 	return messages
@@ -58,7 +61,7 @@ function recordFirstAssistantUsage(
 ): void {
 	const response = stamped.find((message) => message.role === "assistant");
 	if (!response || usage.steps.length === 0) return;
-	stores.chatStore.appendTurnUsage(chatId, {
+	chatStore.addTurn(chatId, {
 		id: usage.id,
 		messageId: response.id,
 		at: new Date().toISOString(),
@@ -68,47 +71,32 @@ function recordFirstAssistantUsage(
 }
 
 function settleTurn(turn: SettlingTurn, finalMessages: AgentMessage[], isAborted: boolean): void {
-	const stamped = persistTurn(stores.chatStore, turn.chatId, turn.baseCount, finalMessages, isAborted);
-	recordFirstAssistantUsage(turn.chatId, stamped, turn.usage, turn.modelId);
-	applyParkedDismissal(stores.chatStore, turn.chatId);
+	const stamped = persistTurn(chatStore, turn.chatId, turn.baseCount, finalMessages, isAborted);
+	recordFirstAssistantUsage(turn.chatId, stamped, turn.usage, modelIdOf(turn.engine));
 	endTurn(turn.chatId);
-	unregisterTurn(turn.chatId);
-	unregisterLiveAgent(turn.chatId);
-	reconcileUserSteers(turn.chatId, stamped);
-	if (process.env.NODE_ENV !== "test") kickCompactionAfterSettle(turn.chatId);
+	if (process.env.NODE_ENV !== "test") compactAfterReply(turn.chatId, turn.engine);
 }
 
 function failSettlement(chatId: string, error: unknown, reportedErrorText: string | undefined): void {
 	rememberTurnFailure(chatId, reportedErrorText ?? settlementErrorText(error));
 	endTurn(chatId);
-	unregisterTurn(chatId);
-	unregisterLiveAgent(chatId);
-	reconcileUserSteers(chatId, stores.chatStore.getChat(chatId)?.messages ?? []);
 }
 
-export async function runTurn(chatId: string, input: TurnInput, buildAgent?: AgentFactory): Promise<Response> {
-	const record = stores.chatStore.getChat(chatId);
+export async function runTurn(chatId: string, input: ChatInput, buildAgent?: AgentFactory): Promise<Response> {
+	const record = chatStore.get(chatId);
 	if (!record) return unknownChatResponse();
 	const gates = await passTurnGates(chatId, record);
 	if (gates.outcome === "refused") return gates.response;
 	const { turn } = gates;
-
-	let appends: LannaMessage[];
-	try {
-		appends = inputAppends(turn.record, input).map(withSlovakEvidence);
-	} catch (err) {
-		if (err instanceof ChatInputError) return Response.json({ error: err.message }, { status: 400 });
-		throw err;
-	}
 
 	if (!beginTurn(chatId)) {
 		console.info(`[chat ${chatId}] turn already in flight — request rejected`);
 		return Response.json({ error: "A turn is already running for this session" }, { status: 409 });
 	}
 
-	const merged = [...turn.record.messages, ...appends];
+	const merged = [...turn.record.messages, ...messagesFor(input)];
 	try {
-		stores.chatStore.saveMessages(chatId, merged);
+		chatStore.saveMessages(chatId, merged);
 	} catch (err) {
 		console.error(`[chat ${chatId}] write-ahead persist failed:`, err);
 		endTurn(chatId);
@@ -116,7 +104,7 @@ export async function runTurn(chatId: string, input: TurnInput, buildAgent?: Age
 	}
 
 	const usage = createTurnUsage();
-	const settling = { chatId, baseCount: merged.length, usage, modelId: modelIdOf(turn.engine) };
+	const settling = { chatId, baseCount: merged.length, usage, engine: turn.engine };
 	try {
 		const latestUserText = input.type === "text" ? input.text : undefined;
 		let explainDecision: ExplainTurnDecision | undefined;
@@ -130,7 +118,7 @@ export async function runTurn(chatId: string, input: TurnInput, buildAgent?: Age
 			explainDecision = await resolveExplainTurn({
 				profile: activeProfile(),
 				question: latestUserText,
-				routerEngine: routerEngineFor(turn.settings, turn.engine, providerKeyPresent),
+				routerEngine: routerEngineFor(turn.engine),
 				explanationLanguages: learnerExplanationLanguages(),
 				priorAssistantTexts,
 				recentContext: recentContextFor(turn.record.messages),
@@ -147,15 +135,11 @@ export async function runTurn(chatId: string, input: TurnInput, buildAgent?: Age
 				engine: turn.engine,
 				messages: merged,
 				usage,
-				settings: turn.settings,
 				explainDecision,
 				explainQuestionText: latestUserText,
 			},
 			buildAgent,
 		);
-		// pi-agent-core drains the steering queue synchronously when the loop starts, so the agent is registered before runPiTurn.
-		registerLiveAgent(chatId, agent);
-		providerEventNote(chatId, "turn", `run start (base: ${merged.length} messages)`);
 		const handle = runPiTurn({
 			agent,
 			...updateFlushOverride(),
@@ -164,6 +148,8 @@ export async function runTurn(chatId: string, input: TurnInput, buildAgent?: Age
 				console.error(`[chat ${chatId}] turn error:`, error);
 				return "An error occurred.";
 			},
+			describeFailure: ({ errorMessage, provider, model }) =>
+				describeModelError(errorMessage ?? "", `${provider}:${model}`),
 			onSettleError: settlementErrorText,
 			onSettleFailure: (error, reportedErrorText) => failSettlement(chatId, error, reportedErrorText),
 			onFinish: (finalMessages, isAborted) => settleTurn(settling, finalMessages, isAborted),
@@ -174,7 +160,6 @@ export async function runTurn(chatId: string, input: TurnInput, buildAgent?: Age
 		return Response.json({ ok: true });
 	} catch (err) {
 		endTurn(chatId);
-		unregisterLiveAgent(chatId);
 		console.error(`[chat ${chatId}] turn failed to start:`, err);
 		return Response.json({ error: "Failed to start the turn" }, { status: 500 });
 	}

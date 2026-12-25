@@ -11,7 +11,7 @@ process.env.LANNA_DATA_DIR = TMP_DATA;
 process.env.LANNA_PROFILE = "slovak";
 
 const { earGymXp, EAR_GYM_ROUND } = await import("../src/core/phonology.ts");
-const { strandMinutes } = await import("../src/core/strands.ts");
+const { strandParts } = await import("../src/core/strands.ts");
 const { earGymTrials, recordEarGym } = await import("../src/server/ear-gym.ts");
 const { recordOnce } = await import("../src/server/session-acks.ts");
 const { progressStore } = await import("../src/store/progress.ts");
@@ -58,8 +58,8 @@ test("a finished round: XP, its minutes in the form strand, one logged rep per p
 	assert.equal(day.xp, out.xp);
 	assert.equal(day.reps, EAR_GYM_ROUND);
 	assert.equal(day.minutesBy?.["ear-gym"], 2.5);
-	assert.equal(strandMinutes(day).form, 2.5);
-	assert.equal(strandMinutes(day).input, 0, "a discrimination drill is not listening input");
+	assert.equal(strandParts(day).minutes.form, 2.5);
+	assert.equal(strandParts(day).minutes.input, 0, "a discrimination drill is not listening input");
 
 	const entry = readLessonLog().find((e) => e.mode === "ear-gym" && e.at === DAY.toISOString());
 	assert.ok(entry, "logged");

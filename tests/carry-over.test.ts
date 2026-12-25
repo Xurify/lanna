@@ -1,7 +1,3 @@
-/**
- * CARRY-OVER PINS: unfinished plan tasks from earlier days come back until a
- * later day or today finishes them; nothing older than the snapshots counts.
- */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { carriedTasks } from "../src/core/carry-over.ts";

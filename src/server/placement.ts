@@ -2,9 +2,10 @@ import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import fs from "node:fs";
 import { learnerProfileSegment } from "../agent/learner-profile.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
-import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
-import { allChapters, curriculumState } from "../core/curriculum.ts";
+import type { PiEngine } from "../agent/models.ts";
+import { askModel } from "../agent/ask-model.ts";
+import { learnerCurriculum } from "../agent/learner-curriculum.ts";
+import { allChapters } from "../core/curriculum.ts";
 import { buildLesson, unitInfo, type LessonItem, type RepVerdict, type UnitId } from "../core/lesson.ts";
 import {
 	placementTiers,
@@ -44,10 +45,9 @@ import {
 import { rng, shuffle } from "../core/lesson.ts";
 import { placementStore, type Judgement, type PlacementItemRecord, type PlacementSession } from "../store/placement.ts";
 import { defaultGoal, progressStore } from "../store/progress.ts";
-import { readSettings } from "../store/settings.ts";
 import { recordPlacement, type PlacementResult, type RepResult } from "./lesson.ts";
 import { frequencyOrder } from "./reading.ts";
-import { storyEngine } from "./story-engine-sync.ts";
+import { slotEngine } from "./engines.ts";
 import { activeLanguage } from "./active-language.ts";
 import type { LanguageInfo } from "../core/language.ts";
 import { usageStep } from "./usage-step.ts";
@@ -56,14 +56,6 @@ interface PlacementOptions {
 	engine?: PiEngine;
 	model?: string;
 	now?: Date;
-}
-
-function probeEngine(): { engine: PiEngine; model: string } | null {
-	const models = readSettings()?.models;
-	const slot = models?.strong?.model ? models.strong : models?.cheap?.model ? models.cheap : null;
-	if (!slot?.model) return null;
-	const spec = { provider: slot.model.provider, id: slot.model.id, thinkingLevel: slot.thinkingLevel };
-	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
 }
 
 let scripted: { file: string; judge: PiEngine; probe: PiEngine } | null = null;
@@ -121,8 +113,7 @@ function scriptedEngines(): { judge: PiEngine; probe: PiEngine } | null {
 }
 
 async function ask(engine: PiEngine, systemPrompt: string, prompt: string, usage: StoryUsage): Promise<string> {
-	const { text } = await runSubagent([], {
-		role: "researcher",
+	const { text } = await askModel({
 		engine,
 		systemPrompt,
 		prompt,
@@ -190,7 +181,7 @@ export function startPlacement(opts: { recheck?: boolean } & PlacementOptions = 
 	const now = opts.now ?? new Date();
 	const p = progressStore.read();
 	const goal = p.goal ?? defaultGoal();
-	const state = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
+	const state = learnerCurriculum(p);
 	const from = opts.recheck ? tierForChapter(state.current) : 0;
 	const id = `pl_${now.getTime().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 	const s: PlacementSession = {
@@ -202,13 +193,22 @@ export function startPlacement(opts: { recheck?: boolean } & PlacementOptions = 
 		ladder: ladderStart({ prior: goal.prior, from }),
 		items: [],
 		probe: { units: [], turns: [], verdicts: [] },
-		usage: { model: opts.model ?? probeEngine()?.model ?? storyEngine()?.model ?? "none", steps: [] },
+		usage: {
+			model: opts.model ?? slotEngine("strong")?.model ?? slotEngine("cheap", "off")?.model ?? "none",
+			steps: [],
+		},
 	};
 	const unit = nextUnit(s.ladder)!;
 	const item = itemFor(s, unit);
 	s.items.push({ item, rung: unit, at: now.toISOString() });
 	placementStore.put(s);
-	return { id, from, item, progress: progressOf(s), judges: !!(opts.engine ?? scriptedEngines() ?? storyEngine()) };
+	return {
+		id,
+		from,
+		item,
+		progress: progressOf(s),
+		judges: !!(opts.engine ?? scriptedEngines() ?? slotEngine("cheap", "off")),
+	};
 }
 
 interface AnswerInput {
@@ -272,7 +272,7 @@ export async function judgeAnswer(
 	earlier: readonly PlacementItemRecord[] = [],
 ): Promise<Judgement | null> {
 	const script = scriptedEngines();
-	const real = opts.engine ? { engine: opts.engine } : script ? { engine: script.judge } : storyEngine();
+	const real = opts.engine ? { engine: opts.engine } : script ? { engine: script.judge } : slotEngine("cheap", "off");
 	if (!real) return null;
 	const answered = earlier.filter((r) => r.verdict !== undefined).slice(-EARLIER_ANSWERS);
 	const history = answered.length
@@ -435,7 +435,7 @@ export async function probePlacement(
 		? { engine: opts.engine, model: opts.model ?? "faux:test" }
 		: script
 			? { engine: script.probe, model: "faux:script" }
-			: probeEngine();
+			: slotEngine("strong");
 	const outcome = ladderOutcome(s.ladder);
 	if (s.probe.units.length === 0) {
 		s.probe.luck = luckRung(s.ladder);

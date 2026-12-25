@@ -3,6 +3,7 @@ import recommended from "outtrue/configs/recommended.json" with { type: "json" }
 import { defineConfig, type OxlintConfig } from "oxlint";
 
 import baseline from "./lint/outtrue-baseline.json" with { type: "json" };
+import { expandedTheme } from "./lint/theme.ts";
 
 // A JSON import types each severity as string; the preset only uses "error" and "warn".
 const outtrue = recommended as Pick<OxlintConfig, "jsPlugins" | "rules">;
@@ -15,6 +16,7 @@ export default defineConfig(
 				correctness: "error",
 			},
 			jsPlugins: outtrue.jsPlugins,
+			settings: { outtrue: { theme: [expandedTheme()] } },
 			rules: {
 				...outtrue.rules,
 				"typescript/no-explicit-any": "off",

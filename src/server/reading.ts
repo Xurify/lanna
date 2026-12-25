@@ -6,7 +6,8 @@ import { emit } from "../core/events.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { PiEngine } from "../agent/models.ts";
 import { addMinutes, sessionMs } from "../core/active-time.ts";
-import { curriculumState, curriculumUnit, allChapters, STAGES, type Cefr } from "../core/curriculum.ts";
+import { learnerCurriculum } from "../agent/learner-curriculum.ts";
+import { curriculumUnit, allChapters, STAGES, type Cefr } from "../core/curriculum.ts";
 import { COVER_MOTIFS } from "../core/cover.ts";
 import { creditedWords, LEVEL_VOCAB } from "../core/milestones.ts";
 import { countryOf, foldDiacritics, type LanguageInfo } from "../core/language.ts";
@@ -278,7 +279,7 @@ export function knownWords(lexicon: Lexicon | null = loadLexicon(), level?: Cefr
 
 	const progress = progressSnapshot.record;
 	const goal = progress.goal ?? defaultGoal();
-	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
+	const state = learnerCurriculum(progress);
 	const at = level ?? state.level;
 	const chapter = allChapters().find((entry) => entry.id === state.current);
 	const met = new Set<string>();
@@ -856,18 +857,15 @@ async function draft(
 	engine: PiEngine,
 	usage: StoryUsage,
 	onPartial?: (text: string) => void,
-	chatId?: string,
 ): Promise<StoryDraft> {
-	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-	const { text } = await runSubagent([], {
-		role: "researcher",
+	const { askModel } = await import("../agent/ask-model.ts");
+	const { text } = await askModel({
 		engine,
 		systemPrompt,
 		prompt,
 		maxTurns: 1,
 		onUsage: (u) => usage.steps.push(usageStep(u)),
 		onPartialText: onPartial,
-		chatId,
 	});
 	return parseStoryDraft(text);
 }
@@ -951,8 +949,8 @@ interface Writing {
 	firstPartsBeingWritten: Set<string>;
 	firstPartsGivenUp: Set<string>;
 }
-const g = globalThis as unknown as { __lhStoryWriting?: Writing };
-const writing: Writing = (g.__lhStoryWriting ??= {
+const g = globalThis as unknown as { __lannaStoryWriting?: Writing };
+const writing: Writing = (g.__lannaStoryWriting ??= {
 	queue: Promise.resolve(),
 	progress: null,
 	shelfRunning: false,

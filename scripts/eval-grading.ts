@@ -496,9 +496,9 @@ function auditDistractors(lang: Lang): DistractorStats {
 	if (!lexicon) return stats;
 	const tag = TAG[lang];
 	const globals = globalThis as Record<string, unknown>;
-	const previous = globals.__lhCourse;
+	const previous = globals.__lannaCourse;
 	const coursePath = path.join(ROOT, "curriculum", COURSE[lang], "course.json");
-	globals.__lhCourse = lang === "sk" ? undefined : JSON.parse(fs.readFileSync(coursePath, "utf-8"));
+	globals.__lannaCourse = lang === "sk" ? undefined : JSON.parse(fs.readFileSync(coursePath, "utf-8"));
 	const translationsOf = sentenceTranslations(lexicon);
 	const index = buildNeighborIndex(
 		lexicon.entries.flatMap((e) => e.examples.filter((x) => !x.rejected).map((x) => x.en ?? "")),
@@ -550,7 +550,7 @@ function auditDistractors(lang: Lang): DistractorStats {
 					}
 				}
 	} finally {
-		globals.__lhCourse = previous;
+		globals.__lannaCourse = previous;
 	}
 	return stats;
 }

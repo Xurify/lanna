@@ -5,7 +5,6 @@
  * (scripts/demo-measured-minutes.ts, as `npm run dev:sandbox -- --seed` does),
  * with keys hidden and a free port. Nothing is deleted afterwards.
  *
- *   PUPPETEER_CORE  folder holding node_modules/puppeteer-core (default: this checkout, then ../langharness-learning-ui)
  *   BROWSER_PATH    the browser executable (default: Edge on Windows)
  */
 
@@ -30,23 +29,6 @@ function freePort() {
 			s.close(() => resolve(port));
 		});
 	});
-}
-
-export function loadPuppeteer() {
-	const roots = [
-		process.env.PUPPETEER_CORE,
-		ROOT,
-		path.resolve(ROOT, "..", "langharness-learning-ui"),
-		"C:/Users/Stream/Projects/langharness-learning-ui",
-	].filter(Boolean);
-	for (const r of roots) {
-		try {
-			return createRequire(path.join(r, "package.json"))("puppeteer-core");
-		} catch {
-			/* try the next one */
-		}
-	}
-	throw new Error("puppeteer-core not found; set PUPPETEER_CORE to a folder that has node_modules/puppeteer-core");
 }
 
 export function findBrowser() {

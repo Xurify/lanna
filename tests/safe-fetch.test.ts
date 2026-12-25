@@ -351,35 +351,29 @@ describe("safeFetch over a real socket", () => {
 });
 
 describe("the tools and readers that fetch for someone else", () => {
-	it("web_fetch will not read this computer's own API, or a cloud metadata address", async () => {
-		const { createWebTools } = await import("../src/agent/tools/web.ts");
-		const { web_fetch } = createWebTools(() => null);
-		const reached: string[] = [];
-		safeFetchSeams.transport = async (request) => {
-			reached.push(request.url.href);
-			return {
-				status: 200,
-				statusText: "",
-				headers: new Headers({ "content-type": "text/plain" }),
-				body: Readable.from(["a page of text long enough to be returned"]),
-			};
+	it("web_read and web_open_pdf refuse this computer's own API and a cloud metadata address", async () => {
+		const { webTools } = await import("../src/agent/web/tools.ts");
+		const tools = webTools({ downloads: "unused" });
+		let reached = 0;
+		safeFetchSeams.transport = async () => {
+			reached++;
+			return { status: 200, statusText: "", headers: new Headers(), body: null };
 		};
 		for (const url of [
 			"http://127.0.0.1/api/keys",
 			"http://localhost/api/chats",
 			"http://169.254.169.254/latest/meta-data/iam",
 			"http://[::1]/",
-			"http://10.0.0.1/",
-		]) {
-			const out = await web_fetch!.execute!("t", { url });
-			assert.match(String(out.details), /web_fetch failed/, url);
-		}
-		assert.deepEqual(reached, []);
+			"http://10.0.0.1/secret.pdf",
+		])
+			for (const name of ["web_read", "web_open_pdf"])
+				await assert.rejects(tools.find((tool) => tool.name === name)!.execute("call", { url }), `${name} ${url}`);
+		assert.equal(reached, 0);
 	});
 
-	it("web_fetch sends the Jina fallback through safeFetch instead of raw fetch", async () => {
-		const { createWebTools } = await import("../src/agent/tools/web.ts");
-		const { web_fetch } = createWebTools(() => null);
+	it("web_read sends the Jina fallback through safeFetch instead of raw fetch", async () => {
+		const { webTools } = await import("../src/agent/web/tools.ts");
+		const webRead = webTools({ downloads: "unused" }).find((tool) => tool.name === "web_read")!;
 		safeFetchSeams.resolve = async () => [PUBLIC];
 		const { transport, seen } = replyWith((request) =>
 			request.url.hostname === "r.jina.ai"
@@ -390,30 +384,10 @@ describe("the tools and readers that fetch for someone else", () => {
 				: { headers: { "content-type": "text/html" }, body: "<html><body><div id='app'></div></body></html>" },
 		);
 		safeFetchSeams.transport = transport;
-		const out = await web_fetch!.execute!("t", { url: "https://spa.example.com/article" });
+		const out = await webRead.execute("call", { url: "https://spa.example.com/article" });
 		assert.equal(seen.length, 2);
 		assert.equal(seen[1]?.url.hostname, "r.jina.ai");
-		assert.match(String(out.details ?? JSON.stringify(out)), /Readable text from fallback/);
-	});
-
-	it("web_fetch_pdf applies the same guard", async () => {
-		const { createPdfReadTools } = await import("../src/agent/tools/pdf-read.ts");
-		const fs = await import("node:fs/promises");
-		const os = await import("node:os");
-		const path = await import("node:path");
-		const dir = await fs.mkdtemp(path.join(os.tmpdir(), "lanna-safe-fetch-"));
-		try {
-			let reached = 0;
-			safeFetchSeams.transport = async () => {
-				reached++;
-				return { status: 200, statusText: "", headers: new Headers(), body: null };
-			};
-			const out = await createPdfReadTools(dir).web_fetch_pdf!.execute!("t", { url: "http://127.0.0.1/secret.pdf" });
-			assert.match(String(out.details), /web_fetch_pdf failed/);
-			assert.equal(reached, 0);
-		} finally {
-			await fs.rm(dir, { recursive: true, force: true });
-		}
+		assert.match(JSON.stringify(out), /Readable text from fallback/);
 	});
 
 	it("only YouTube's own caption addresses are fetched for a track", async () => {

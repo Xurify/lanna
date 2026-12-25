@@ -23,7 +23,8 @@
  */
 
 import fs from "node:fs";
-import { BROWSER_ARGS, findBrowser, loadPuppeteer, sleep, startServer, table } from "./perf-harness.mjs";
+import puppeteer from "puppeteer-core";
+import { BROWSER_ARGS, findBrowser, sleep, startServer, table } from "./perf-harness.mjs";
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -74,10 +75,10 @@ const median = (xs) => {
 const r0 = (x) => (x == null ? "-" : String(Math.round(x)));
 /** Runs in every page before its scripts: long tasks, and a pointer/keyboard -> next-paint probe. */
 const PROBE = () => {
-	window.__lh = { long: [], acts: [], mut: 0 };
+	window.__lannaPerf = { long: [], acts: [], mut: 0 };
 	try {
 		new PerformanceObserver((l) => {
-			for (const e of l.getEntries()) window.__lh.long.push({ s: e.startTime, d: e.duration });
+			for (const e of l.getEntries()) window.__lannaPerf.long.push({ s: e.startTime, d: e.duration });
 		}).observe({ type: "longtask", buffered: true });
 	} catch {
 		/* unsupported */
@@ -88,13 +89,13 @@ const PROBE = () => {
 			type,
 			(ev) => {
 				const t0 = ev.timeStamp;
-				paintAfter(() => window.__lh.acts.push({ type, t0, paint: performance.now() - t0 }));
+				paintAfter(() => window.__lannaPerf.acts.push({ type, t0, paint: performance.now() - t0 }));
 			},
 			true,
 		);
 	}
 	new MutationObserver(() => {
-		window.__lh.mut = performance.now();
+		window.__lannaPerf.mut = performance.now();
 	}).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
 };
 
@@ -111,7 +112,8 @@ const stableAfter = (page, quiet = 250) =>
 	page.evaluate(
 		(q) =>
 			new Promise((res) => {
-				const tick = () => (performance.now() - window.__lh.mut >= q ? res(window.__lh.mut) : setTimeout(tick, 25));
+				const tick = () =>
+					performance.now() - window.__lannaPerf.mut >= q ? res(window.__lannaPerf.mut) : setTimeout(tick, 25);
 				tick();
 			}),
 		quiet,
@@ -144,11 +146,11 @@ async function cold(browser, base, route) {
 			ttfb: nav.responseStart,
 			fcp: fcp ? fcp.startTime : null,
 			load: nav.loadEventEnd,
-			stable: window.__lh.mut,
+			stable: window.__lannaPerf.mut,
 			jsBytes: js.reduce((a, e) => a + (e.encodedBodySize || e.decodedBodySize || 0), 0),
 			jsCount: js.length,
 			api,
-			long: window.__lh.long,
+			long: window.__lannaPerf.long,
 		};
 	});
 	void t0;
@@ -170,7 +172,7 @@ async function navClick(page, base, from, route) {
 	});
 	await page.waitForSelector(sel, { visible: true });
 	await page.evaluate(() => {
-		window.__lh.acts.length = 0;
+		window.__lannaPerf.acts.length = 0;
 	});
 	const want = route.path.split("?")[0];
 	const urlP = page.evaluate(
@@ -184,14 +186,14 @@ async function navClick(page, base, from, route) {
 	await page.click(sel);
 	const urlAt = await urlP;
 	const stableAt = await stableAfter(page, 250);
-	const a = await page.evaluate(() => window.__lh.acts.find((x) => x.type === "pointerdown"));
+	const a = await page.evaluate(() => window.__lannaPerf.acts.find((x) => x.type === "pointerdown"));
 	return { url: urlAt - a.t0, stable: stableAt - a.t0, paint: a.paint };
 }
 
 /** Time one interaction. `go` performs it (page.click ...); `done` is a page-side predicate. */
 async function act(page, go, done, arg) {
 	await page.evaluate(() => {
-		window.__lh.acts.length = 0;
+		window.__lannaPerf.acts.length = 0;
 	});
 	const doneP = page.evaluate(
 		(src, arg) =>
@@ -213,7 +215,7 @@ async function act(page, go, done, arg) {
 	await go();
 	const at = await doneP;
 	await sleep(60);
-	const a = await page.evaluate(() => window.__lh.acts[0]);
+	const a = await page.evaluate(() => window.__lannaPerf.acts[0]);
 	return { paint: a.paint, done: at - a.t0 };
 }
 
@@ -411,7 +413,6 @@ async function interactions(browser, base) {
 }
 
 async function main() {
-	const puppeteer = loadPuppeteer();
 	const srv = await startServer({ heavy: !flag("--light") });
 	console.log(
 		`CPU x${CPU}; production build on ${srv.base}, scratch data ${srv.dir} (seeded demo week${flag("--light") ? "" : " + a year of reviews"})`,

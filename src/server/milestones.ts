@@ -3,7 +3,8 @@ import { activeProfile } from "../../config.ts";
 import { fastLower, loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { curriculumState, GUIDED_HOURS, hoursDone, PACE_WINDOW_DAYS, type Cefr } from "../core/curriculum.ts";
+import { learnerCurriculum } from "../agent/learner-curriculum.ts";
+import { GUIDED_HOURS, hoursDone, PACE_WINDOW_DAYS, type Cefr } from "../core/curriculum.ts";
 import { allUnits } from "../core/lesson.ts";
 import {
 	creditedSpeed,
@@ -71,7 +72,7 @@ const milestonesReportCache = processWide(
 export function wordSets(lexicon: Lexicon | null): WordSets {
 	const progress = progressStore.readSnapshot().record;
 	const goal = progress.goal ?? defaultGoal();
-	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
+	const state = learnerCurriculum(progress);
 	const placed = !!goal.placedAt;
 	const level: Cefr = state.level;
 	const measured = latestMeasuredVocabulary(goal.vocabulary);
@@ -148,7 +149,7 @@ function cumulativeHoursByDay(daysMap: Readonly<Record<string, { minutes?: numbe
 function buildLearnerFacts(lexicon: Lexicon | null, now: Date, tz: number | undefined, sets: WordSets): LearnerFacts {
 	const progress = progressStore.readSnapshot().record;
 	const goal = progress.goal ?? defaultGoal();
-	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
+	const state = learnerCurriculum(progress);
 	const daysPerWeek = goal.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK;
 
 	let paceTotal = 0;
@@ -340,8 +341,7 @@ export function milestonesReport(now = new Date(), tz?: number): MilestonesRepor
 		}
 	}
 	const progress = progressStore.readSnapshot().record;
-	const goal = progress.goal ?? defaultGoal();
-	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
+	const state = learnerCurriculum(progress);
 	const goals: MilestonesReport["goals"] = {};
 	for (const chapter of state.chapters) {
 		for (const unit of chapter.units) {
@@ -438,9 +438,8 @@ export async function addCustomMilestone(
 	const usage = { model: resolved.model, steps: [] as ReturnType<typeof usageStep>[] };
 	let answer: string;
 	try {
-		const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-		({ text: answer } = await runSubagent([], {
-			role: "researcher",
+		const { askModel } = await import("../agent/ask-model.ts");
+		({ text: answer } = await askModel({
 			engine: resolved.engine,
 			systemPrompt: customMilestoneSystem(),
 			prompt: `The learner wrote: "${text}"`,
@@ -461,10 +460,6 @@ export async function addCustomMilestone(
 	};
 	milestoneStore.upsert(record);
 	return { record, reused: false };
-}
-
-export function removeCustomMilestone(id: string, now = new Date()): boolean {
-	return milestoneStore.remove(id, now);
 }
 
 export function setMilestoneHidden(id: string, hidden: boolean, now = new Date()): boolean {

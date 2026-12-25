@@ -2,6 +2,7 @@ import { allUnits, unitDone, isUnitId, unitInfo, type UnitId } from "./lesson.ts
 import { LISTEN_MINUTES } from "./listen.ts";
 import { readingFirst, practiceFocus } from "./practice-week.ts";
 import type { StrandDay } from "./strands.ts";
+import type { ArcStepId, ArcStepState } from "./arc.ts";
 import { perCourse, type Course } from "./course.ts";
 import { chapterStoriesFor } from "./chapter-stories.ts";
 import { getSoundsForLanguage } from "./sounds.ts";
@@ -49,7 +50,7 @@ export const STAGES: Stage[] = [
 
 export type CurriculumKind = "drill" | "words" | "tutor" | "goal" | "story" | "sound";
 
-interface CurriculumUnit {
+export interface CurriculumUnit {
 	id: string;
 	kind: CurriculumKind;
 	title: string;
@@ -65,7 +66,7 @@ interface CurriculumUnit {
 }
 
 export function bareUnitTitle(title: string): string {
-	return title.replace(/^(Grammar|Words|Tutor|Goal|Story):\s*/, "");
+	return title.replace(/^(Grammar|Words|Tutor|Goal|Story|Sound):\s*/, "");
 }
 
 const drill = (id: UnitId, extra: Partial<CurriculumUnit> = {}): CurriculumUnit => {
@@ -153,6 +154,7 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		"Personal pronouns and vykanie: when Slovak drops the pronoun (robím, not ja robím), and when to say ty or vy and the matching verb forms (Ako sa máš? vs Ako sa máte?), including Vy with a capital in writing.",
 		{ slovakTerm: "Vykanie a tykanie", grammarTerm: "Formal vs informal address" },
 	),
+	drill("pairs-hello"),
 	goal(
 		"can-introduce",
 		"Can introduce myself",
@@ -186,6 +188,7 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		"Numbers 1 to 100, prices in euros and cents (dve eurá, päť eur, jedno euro päťdesiat), and the question Koľko to stojí? Drill me on hearing and saying prices.",
 		{ slovakTerm: "Základné číslovky", grammarTerm: "Numbers 1–100 & prices" },
 	),
+	drill("pairs-cafe"),
 	goal("can-order", "Can order in a café", "Dám si kávu, prosím. Zaplatím.", "n_seed_can_order", "cafe", {
 		slovakTerm: "Objednávka v kaviarni",
 		grammarTerm: "Can-Do: Order in a café",
@@ -260,6 +263,7 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		"byť in the past: bol/bola/bolo/boli with som/si/sme/ste, and the negative nebol som. Then mix it with other past-tense verbs in short stories about yesterday.",
 		{ slovakTerm: "Minulý čas slovesa byť", grammarTerm: "Past copula 'byť'" },
 	),
+	drill("pairs-yesterday"),
 	goal(
 		"can-tell-day",
 		"Can tell what I did",
@@ -408,6 +412,7 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		"Slovak word order: the sentence is free but not random — known information first, new information last, clitics in second position. Give me pairs of sentences that differ only in order and make me say which question each answers.",
 		{ slovakTerm: "Slovosled", grammarTerm: "Word order" },
 	),
+	drill("pairs-work"),
 	goal("can-interview", "Can talk about my work", "Pracujem ako… Študoval som…", undefined, "colleague", {
 		slovakTerm: "Rozhovor o práci",
 		grammarTerm: "Can-Do: Talk about work",
@@ -497,6 +502,7 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		"Phone calls and short emails: opening and closing phrases, vykanie, asking for a person, leaving a message, and a formal email's shape (Vážená pani / S pozdravom). Run a phone call with me, then have me write a five-line email and correct it.",
 		{ slovakTerm: "Telefonát a email", grammarTerm: "Formal phone & email" },
 	),
+	drill("pairs-offices"),
 	goal("can-complain", "Can sort out a problem", "Objednal som si…, ale prišlo niečo iné.", undefined, "shop", {
 		slovakTerm: "Riešenie reklamácie",
 		grammarTerm: "Can-Do: Solve problems",
@@ -514,7 +520,8 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		"Passive participles (-ný/-tý: napísaný, otvorený), the verbal noun (-nie/-tie: čítanie, bývanie), and the adverbial participle (-úc/-iac) you meet in writing. Show me each in real headlines and make me rewrite active sentences with them.",
 		{ slovakTerm: "Príčastia a prechodníky", grammarTerm: "Participles & verbal nouns" },
 	),
-	goal("can-read-news", "Can read simple news", "A short article, understood and retold", undefined, undefined, {
+	drill("pairs-world"),
+	goal("can-read-news", "Can read simple news", "A short article, understood and retold", undefined, "news", {
 		slovakTerm: "Čítanie správ",
 		grammarTerm: "Can-Do: Read simple news",
 	}),
@@ -544,7 +551,8 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		"n_seed_numerals",
 		"Numerals in the oblique cases (dvoch/dvom/dvoma, piatich/piatim/piatimi), ordinals and dates (dvadsiateho prvého), collective numerals (dvaja, traja for men), fractions and percentages. Drill me on prices, dates and statistics.",
 	),
-	goal("can-write-formal", "Can write a formal email", "Vážený pán…, obraciam sa na Vás…", undefined, undefined),
+	drill("pairs-nuance"),
+	goal("can-write-formal", "Can write a formal email", "Vážený pán…, obraciam sa na Vás…", undefined, "flat"),
 
 	tutor(
 		"idioms",
@@ -571,6 +579,7 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		"Connectors and conjunctions for argument: preto, lebo, hoci, napriek tomu, pokiaľ, kým, zatiaľ čo, teda, jednak… jednak, and how they shape word order. Make me argue a point for and against in eight sentences using them.",
 	),
 	drill("words-3000"),
+	drill("pairs-register"),
 	goal("can-debate", "Can argue a point", "Na jednej strane…, na druhej strane…", undefined, "colleague"),
 
 	tutor(
@@ -597,7 +606,8 @@ const slovakCurriculum = (): CurriculumUnit[] => [
 		undefined,
 		"Writing: give me a prompt (a complaint, a story, an opinion piece), have me write about 150 words in Slovak, then correct it in three passes: cases and agreement, aspect and tense, then style and register, explaining each change in one line.",
 	),
-	goal("can-follow-media", "Can follow Slovak media", "News, film and a podcast, understood", undefined, undefined),
+	drill("pairs-media"),
+	goal("can-follow-media", "Can follow Slovak media", "News, film and a podcast, understood", undefined, "film"),
 ];
 
 interface Chapter {
@@ -772,6 +782,8 @@ export interface UnitEvidence {
 
 export type UnitStatus = "locked" | "open" | "started" | "skipped" | "done";
 
+export type SkippedBy = "placement" | "exam";
+
 export interface UnitState {
 	id: string;
 	kind: CurriculumKind;
@@ -779,6 +791,7 @@ export interface UnitState {
 	tagline: string;
 	glyph: string;
 	status: UnitStatus;
+	skippedBy?: SkippedBy;
 	lessons: number;
 	reps: number;
 	accuracy: number | null;
@@ -796,6 +809,8 @@ export interface ChapterState {
 	tagline: string;
 	open: boolean;
 	done: boolean;
+	cleared: boolean;
+	needs?: string;
 	doneCount: number;
 	total: number;
 	units: UnitState[];
@@ -808,6 +823,18 @@ export interface CurriculumState {
 	levelProgress: number;
 	done: number;
 	total: number;
+}
+
+export interface ChapterGate {
+	opened: string[];
+	finished: string[];
+}
+
+export interface CurriculumOptions {
+	startChapter?: string;
+	gate?: ChapterGate;
+	passedExams?: ReadonlySet<string>;
+	hasExam?: (chapterId: string) => boolean;
 }
 
 export const TUTOR_SESSIONS = 2;
@@ -839,7 +866,7 @@ export function countsTowardChapter(u: Pick<CurriculumUnit, "kind">): boolean {
 export function curriculumState(
 	evidence: Record<string, UnitEvidence | undefined>,
 	target: Cefr = "B2",
-	opts: { startChapter?: string } = {},
+	opts: CurriculumOptions = {},
 ): CurriculumState {
 	const targetIdx = CEFR_ORDER.indexOf(target);
 	const startIdx = Math.max(
@@ -848,7 +875,11 @@ export function curriculumState(
 	);
 	const doneSet = new Set<string>();
 	const chapters: ChapterState[] = [];
-	let prevOpenSlack: boolean = true;
+	const { gate, hasExam = () => true } = opts;
+	const isGateOpened = new Set(gate?.opened);
+	const isGateFinished = new Set(gate?.finished);
+	let opensNext = true;
+	let previous: ChapterState | undefined;
 	let current: string | undefined;
 	let done = 0;
 	let total = 0;
@@ -856,7 +887,15 @@ export function curriculumState(
 		const stage = STAGES.find((s) => s.id === ch.stage)!;
 		const inTarget = CEFR_ORDER.indexOf(stage.level) <= targetIdx;
 		const skippedChapter = chIdx < startIdx;
-		const open: boolean = prevOpenSlack || skippedChapter;
+		const open: boolean = opensNext || skippedChapter || isGateOpened.has(ch.id);
+		const testedOut = !!gate && (opts.passedExams?.has(ch.id) ?? false);
+		const chapterNeeds = open
+			? undefined
+			: gate
+				? previous!.open && hasExam(previous!.id)
+					? `Pass the “${previous!.title}” exam to open this chapter`
+					: `Opens after “${previous!.title}”`
+				: `Opens when “${ch.title}” opens`;
 		const units: UnitState[] = [];
 		let doneCount = 0;
 		const countable = ch.units.filter((id) => countsTowardChapter(curriculumUnit(id)!)).length;
@@ -866,29 +905,34 @@ export function curriculumState(
 			const lessons = e?.lessons ?? 0;
 			const accuracy = e && e.reps > 0 ? e.correct / e.reps : null;
 			let status: UnitStatus;
+			let skippedBy: SkippedBy | undefined;
 			let progress: number;
 			let needs: string | undefined;
 			if (u.kind === "goal") {
-				const reached = open && doneCount >= countable;
+				const reached = open && (doneCount >= countable || isGateFinished.has(ch.id));
 				status = reached ? (units.some((x) => x.status === "skipped") ? "skipped" : "done") : "locked";
 				progress = countable > 0 ? Math.min(1, doneCount / countable) : 0;
+				if (status === "skipped") skippedBy = units.find((x) => x.status === "skipped")!.skippedBy;
 				if (!reached)
-					needs = open
-						? `Finish the chapter's ${countable - doneCount} open unit${countable - doneCount === 1 ? "" : "s"}`
-						: `Opens when “${ch.title}” opens`;
+					needs =
+						chapterNeeds ??
+						`Finish the chapter's ${countable - doneCount} open unit${countable - doneCount === 1 ? "" : "s"}`;
 			} else {
 				const p = unitProgressOf(u, e, u.lessonsToComplete ?? 0);
 				const missing = (u.requires ?? []).filter((r) => !doneSet.has(r));
 				if (p.done) status = "done";
-				else if (skippedChapter) status = "skipped";
-				else if (!open) status = "locked";
+				else if (skippedChapter) {
+					status = "skipped";
+					skippedBy = "placement";
+				} else if (testedOut && countsTowardChapter(u)) {
+					status = "skipped";
+					skippedBy = "exam";
+				} else if (!open) status = "locked";
 				else if (missing.length) status = "locked";
 				else status = lessons > 0 ? "started" : "open";
 				progress = p.progress;
 				if (status === "locked")
-					needs = !open
-						? `Opens when “${ch.title}” opens`
-						: `After ${missing.map((m) => curriculumUnit(m)?.title ?? m).join(" and ")}`;
+					needs = chapterNeeds ?? `After ${missing.map((m) => curriculumUnit(m)?.title ?? m).join(" and ")}`;
 			}
 			if (status === "done" || status === "skipped") {
 				doneSet.add(id);
@@ -903,6 +947,7 @@ export function curriculumState(
 				tagline: u.tagline,
 				glyph: u.glyph,
 				status,
+				...(skippedBy ? { skippedBy } : {}),
 				lessons,
 				reps: e?.reps ?? 0,
 				accuracy,
@@ -914,11 +959,14 @@ export function curriculumState(
 			});
 		}
 		const chapterDone = doneCount >= countable;
+		const cleared = gate
+			? skippedChapter || testedOut || isGateFinished.has(ch.id) || (open && chapterDone && !hasExam(ch.id))
+			: chapterDone || skippedChapter;
 		if (inTarget) {
 			total += countable;
 			done += doneCount;
 		}
-		if (open && !chapterDone && !current && !skippedChapter) current = ch.id;
+		if (open && !cleared && !current) current = ch.id;
 		chapters.push({
 			id: ch.id,
 			stage: ch.stage,
@@ -926,11 +974,14 @@ export function curriculumState(
 			tagline: ch.tagline,
 			open,
 			done: chapterDone,
+			cleared,
+			...(chapterNeeds ? { needs: chapterNeeds } : {}),
 			doneCount,
 			total: countable,
 			units,
 		});
-		prevOpenSlack = open && countable - doneCount <= CHAPTER_SLACK;
+		opensNext = open && (gate ? cleared : countable - doneCount <= CHAPTER_SLACK);
+		previous = chapters.at(-1);
 	}
 	const cur = chapters.find((c) => c.id === (current ?? chapters[chapters.length - 1]!.id))!;
 	const level = STAGES.find((s) => s.id === cur.stage)!.level;
@@ -940,16 +991,52 @@ export function curriculumState(
 	return { chapters, current: cur.id, level, levelProgress: lt ? lv / lt : 0, done, total };
 }
 
+export function seedGate(
+	evidence: Record<string, UnitEvidence | undefined>,
+	opts: { startChapter?: string } = {},
+): ChapterGate {
+	const isRequired = (id: string) => countsTowardChapter(curriculumUnit(id)!) && !id.startsWith("pairs-");
+	const state = curriculumState(evidence, "B2", opts);
+	const gate: ChapterGate = { opened: [], finished: [] };
+	let open = true;
+	for (const ch of state.chapters) {
+		const left = ch.units.filter(
+			(u) => isRequired(u.id) && u.status !== "done" && u.status !== "skipped" && !isDone(u, evidence),
+		).length;
+		if (open || ch.open) {
+			gate.opened.push(ch.id);
+			if (left === 0) gate.finished.push(ch.id);
+		}
+		open = (open || ch.open) && left <= CHAPTER_SLACK;
+	}
+	return gate;
+}
+
+function isDone(u: UnitState, evidence: Record<string, UnitEvidence | undefined>): boolean {
+	const unit = curriculumUnit(u.id)!;
+	return unitProgressOf(unit, evidence[u.id], unit.lessonsToComplete ?? 0).done;
+}
+
 export function nextLessonUnit(state: CurriculumState): UnitId {
-	const pick = (kinds: CurriculumKind[], statuses: UnitStatus[]) => {
-		for (const ch of state.chapters) {
+	const isForm = (u: UnitState) => !u.id.startsWith("pairs-");
+	const pick = (
+		kinds: CurriculumKind[],
+		statuses: UnitStatus[],
+		chapters = state.chapters,
+		fits: (u: UnitState) => boolean = () => true,
+	) => {
+		for (const ch of chapters) {
 			if (!ch.open) continue;
-			const u = ch.units.find((x) => kinds.includes(x.kind) && statuses.includes(x.status));
+			const u = ch.units.find((x) => kinds.includes(x.kind) && statuses.includes(x.status) && fits(x));
 			if (u) return u.id as UnitId;
 		}
 		return undefined;
 	};
+	const current = state.chapters.filter((ch) => ch.id === state.current);
 	const next =
+		pick(["drill"], ["started", "open"], current, isForm) ??
+		pick(["words"], ["started", "open"], current) ??
+		pick(["drill"], ["started", "open"], current) ??
 		pick(["drill"], ["started", "open"]) ??
 		pick(["words"], ["started", "open"]) ??
 		[...state.chapters.flatMap((c) => c.units)]
@@ -1033,7 +1120,9 @@ export type TaskKind =
 	| "read"
 	| "watch"
 	| "speak"
+	| "write"
 	| "fluency"
+	| "exam"
 	| "blitz";
 
 export interface PlanTask {
@@ -1071,9 +1160,21 @@ interface DayEvidence {
 	speaks?: number;
 	rereads?: number;
 	fasts?: number;
+	writings?: number;
+	sounds?: number;
+}
+
+export interface PlanExam {
+	chapter: string;
+	title: string;
+	done: boolean;
+	passed?: boolean;
+	opens?: string;
 }
 
 interface PlanInput {
+	steps?: readonly ArcStepState[];
+	exam?: PlanExam;
 	state: CurriculumState;
 	evidence: Record<string, UnitEvidence | undefined>;
 	day: DayEvidence;
@@ -1105,9 +1206,11 @@ interface PlanInput {
 
 const BUDGET_ORDER: Record<TaskKind, number> = {
 	review: 0,
+	exam: 0.5,
 	lesson: 1,
 	listen: 2,
 	speak: 3,
+	write: 3.5,
 	read: 4,
 	watch: 4,
 	fluency: 5,
@@ -1123,8 +1226,10 @@ const TASK_MINUTES = {
 	words: 3,
 	read: 4,
 	speak: 6,
+	write: 5,
 	fluency: 3,
 	blitz: 1,
+	exam: 4,
 } as const;
 
 export function dailyPlan(input: PlanInput): DailyPlan {
@@ -1172,6 +1277,35 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 		href: brief ? "/listen?count=5" : "/listen",
 	});
 
+	const steps = input.steps ?? [];
+	const stepReason = (id: ArcStepId | undefined) => {
+		const index = steps.findIndex((step) => step.id === id && step.status !== "done");
+		const title = state.chapters.find((c) => c.id === state.current)?.title;
+		return index < 0 ? undefined : `Step ${index + 1} of ${steps.length} in “${title}”`;
+	};
+	const stepWith = (unit: string) => steps.find((step) => step.units.some((u) => u.id === unit))?.id;
+	const withReason = (id: ArcStepId | undefined) => {
+		const reason = stepReason(id);
+		return reason ? { reason } : {};
+	};
+
+	if (input.exam) {
+		const { chapter, title, done, passed, opens } = input.exam;
+		tasks.push({
+			id: "exam",
+			title: `Exam: ${title}`,
+			line: done
+				? passed
+					? "Passed today"
+					: "Tried today. Take it again when you are ready"
+				: `Ten mixed questions from the chapter. 8 right ${opens ? `opens “${opens}”` : "finishes the path"}`,
+			minutes: TASK_MINUTES.exam,
+			done,
+			href: `/exam?chapter=${chapter}`,
+			...(done ? {} : withReason("exam")),
+		});
+	}
+
 	const activeNext = input.lessonUnit && (day.units[input.lessonUnit] ?? 0) > 0 ? input.lessonUnit : input.next;
 	const next = byId.get(activeNext);
 	const nextUnitInfo = isUnitId(activeNext) ? unitInfo(activeNext) : undefined;
@@ -1183,19 +1317,22 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	const lineGrammar = grammarLabel ? `${grammarLabel} — ` : "";
 	const newGroundDone = (day.units[activeNext] ?? 0) > 0;
 	const nextClean = next ? bareUnitTitle(next.title) : "";
-	tasks.push({
-		id: "lesson",
-		title: next ? `${prefix}: ${nextClean}${termSuffix}` : "Grammar lesson",
-		line: next
-			? next.lessons > 0
-				? `Lesson ${next.lessons + 1} · ${lineGrammar}${next.tagline}`
-				: `New · ${lineGrammar}${next.tagline}`
-			: "The next step on your path",
-		minutes: TASK_MINUTES.lesson,
-		done: newGroundDone,
-		unit: activeNext,
-		href: `/lesson?unit=${activeNext}`,
-	});
+	const isLessonDue = !input.exam || input.exam.done || newGroundDone;
+	if (isLessonDue)
+		tasks.push({
+			id: "lesson",
+			title: next ? `${prefix}: ${nextClean}${termSuffix}` : "Grammar lesson",
+			line: next
+				? next.lessons > 0
+					? `Lesson ${next.lessons + 1} · ${lineGrammar}${next.tagline}`
+					: `New · ${lineGrammar}${next.tagline}`
+				: "The next step on your path",
+			minutes: TASK_MINUTES.lesson,
+			done: newGroundDone,
+			unit: activeNext,
+			href: `/lesson?unit=${activeNext}`,
+			...(newGroundDone ? {} : withReason(stepWith(activeNext))),
+		});
 
 	const spot = (input.weak ?? [])
 		.map((id) => byId.get(id))
@@ -1286,6 +1423,7 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 			done: wordsDone,
 			unit: wordsUnit.id,
 			href: `/lesson?unit=${wordsUnit.id}`,
+			...(wordsDone ? {} : withReason(stepWith(wordsUnit.id))),
 		});
 	}
 
@@ -1327,73 +1465,100 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	const scenes = [...new Set([chapterScene, ...(input.scenes ?? [])].filter((s): s is string => !!s))];
 	const scene = scenes.length ? scenes[input.dayOfYear % scenes.length] : undefined;
 	const speakDone = (day.speaks ?? 0) + (tutorUnit ? day.tutors : 0) > 0;
-	if (input.solo || budget < 9) {
+	const spokeLast = !!input.priorDays?.findLast((d) => d.speaks || d.writings)?.speaks;
+	const writeToday = (day.writings ?? 0) > 0 || (spokeLast && budget >= 9 && !speakDone);
+	if (writeToday)
 		tasks.push({
-			id: "speak",
-			title: "Speak",
-			line: "One minute out loud — describe a familiar topic in your own words",
-			minutes: 2,
-			done: speakDone,
-			href: "/speak/self-talk",
+			id: "write",
+			title: "Write",
+			line: "A few sentences of your own — Lanna reads them after you finish and asks about the spots to look at",
+			minutes: TASK_MINUTES.write,
+			done: (day.writings ?? 0) > 0,
+			href: "/write",
 		});
-	} else if (tutorUnit) {
-		const tutorClean = bareUnitTitle(tutorUnit.title);
-		tasks.push({
-			id: "speak",
-			title: `With the tutor: ${tutorClean}`,
-			line: `${tutorUnit.tagline} · ${tutorUnit.lessons}/${TUTOR_SESSIONS} sessions`,
-			minutes: TASK_MINUTES.speak,
-			done: speakDone,
-			unit: tutorUnit.id,
-			via: "tutor",
-			href: "/curriculum?view=chapters#unit-" + encodeURIComponent(tutorUnit.id),
-		});
-	} else if (scene) {
-		tasks.push({
-			id: "speak",
-			title: "Speak",
-			line:
-				scene === chapterScene
-					? "Say the chapter's scene out loud — the tutor answers and asks you to fix your slips"
-					: "Say a scene from your goals out loud — the tutor answers and asks you to fix your slips",
-			minutes: TASK_MINUTES.speak,
-			done: speakDone,
-			unit: scene,
-			via: "speak",
-			href: `/speak/tutor?scene=${scene}`,
-		});
-	} else {
-		tasks.push({
-			id: "speak",
-			title: "Speak",
-			line: "A scene out loud — the tutor answers and asks you to fix your slips",
-			minutes: TASK_MINUTES.speak,
-			done: speakDone,
-			via: "speak",
-			href: "/speak/tutor",
-		});
+	const writeTakesOutputSlot = writeToday && !tutorUnit && !speakDone;
+	if (!writeTakesOutputSlot) {
+		if (input.solo || budget < 9) {
+			tasks.push({
+				id: "speak",
+				title: "Speak",
+				line: "One minute out loud — describe a familiar topic in your own words",
+				minutes: 2,
+				done: speakDone,
+				href: "/speak/self-talk",
+			});
+		} else if (tutorUnit) {
+			const tutorClean = bareUnitTitle(tutorUnit.title);
+			tasks.push({
+				id: "speak",
+				title: `With the tutor: ${tutorClean}`,
+				line: `${tutorUnit.tagline} · ${tutorUnit.lessons}/${TUTOR_SESSIONS} sessions`,
+				minutes: TASK_MINUTES.speak,
+				done: speakDone,
+				unit: tutorUnit.id,
+				via: "tutor",
+				href: "/curriculum?view=chapters#unit-" + encodeURIComponent(tutorUnit.id),
+			});
+		} else if (scene) {
+			tasks.push({
+				id: "speak",
+				title: "Speak",
+				line:
+					scene === chapterScene
+						? "Say the chapter's scene out loud — the tutor answers and asks you to fix your slips"
+						: "Say a scene from your goals out loud — the tutor answers and asks you to fix your slips",
+				minutes: TASK_MINUTES.speak,
+				done: speakDone,
+				unit: scene,
+				via: "speak",
+				href: `/speak/tutor?scene=${scene}`,
+				...(scene === chapterScene && !speakDone ? withReason("scene") : {}),
+			});
+		} else {
+			tasks.push({
+				id: "speak",
+				title: "Speak",
+				line: "A scene out loud — the tutor answers and asks you to fix your slips",
+				minutes: TASK_MINUTES.speak,
+				done: speakDone,
+				via: "speak",
+				href: "/speak/tutor",
+			});
+		}
 	}
 
-	const fluencyDone = (day.rereads ?? 0) + (day.fasts ?? 0) > 0;
+	const soundUnit = current?.units.find((u) => u.kind === "sound" && (u.status === "open" || u.status === "started"));
+	const fluencyDone = (day.rereads ?? 0) + (day.fasts ?? 0) + (day.sounds ?? 0) > 0;
 	const rereadDay = input.reread && input.dayOfYear % 2 === 1;
 	tasks.push(
-		rereadDay
+		soundUnit && !fluencyDone
 			? {
 					id: "fluency",
-					title: "Read it faster",
-					line: "An episode you have read, against the clock — words a minute, then one question",
+					title: `Sound: ${bareUnitTitle(soundUnit.title)}`,
+					line: "Hear two words that differ by one sound, then say the lines after the voice",
 					minutes: TASK_MINUTES.fluency,
-					done: fluencyDone,
-					href: "/speed?mode=reread",
+					done: false,
+					unit: soundUnit.id,
+					href: `/sound?id=${encodeURIComponent(soundUnit.id)}`,
+					...withReason("sound"),
 				}
-			: {
-					id: "fluency",
-					title: "Speed",
-					line: "Six sentences you know, each said three times in a shrinking window",
-					minutes: TASK_MINUTES.fluency,
-					done: fluencyDone,
-					href: "/speed?mode=fast",
-				},
+			: rereadDay
+				? {
+						id: "fluency",
+						title: "Read it faster",
+						line: "An episode you have read, against the clock — words a minute, then one question",
+						minutes: TASK_MINUTES.fluency,
+						done: fluencyDone,
+						href: "/speed?mode=reread",
+					}
+				: {
+						id: "fluency",
+						title: "Speed",
+						line: "Six sentences you know, each said three times in a shrinking window",
+						minutes: TASK_MINUTES.fluency,
+						done: fluencyDone,
+						href: "/speed?mode=fast",
+					},
 	);
 
 	const prior = input.priorDays ?? [];
@@ -1406,6 +1571,7 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	const rank = (task: PlanTask) => {
 		if (task.done) return -4;
 		if (task.id === "review") return -3;
+		if (task.id === "exam") return -2;
 		if (task.id === "watch" && input.watch?.chosen) return -2;
 		if (task.id === focus?.id) return -1;
 		return order[task.id];
@@ -1420,7 +1586,15 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	const carried = new Map((input.carried ?? []).map((item) => [item.id, item.from]));
 	const selected = tasks.filter((task) => keep.has(task.id));
 	const priority = (task: PlanTask) =>
-		task.id === focus?.id ? 0 : carried.has(task.id) && !task.done ? 1 : task.id === "review" ? 2 : 3;
+		task.id === "exam" && !task.done
+			? -1
+			: task.id === focus?.id
+				? 0
+				: carried.has(task.id) && !task.done
+					? 1
+					: task.id === "review"
+						? 2
+						: 3;
 	const ordered = selected
 		.sort((x, y) => priority(x) - priority(y))
 		.map((task) => {

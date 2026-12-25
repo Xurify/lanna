@@ -1,10 +1,3 @@
-/**
- * The running language is process state, switched in place. `next dev`
- * evaluates config.ts more than once in one process, so every copy of the
- * module must read and switch the same language (2026-11-01: one server ran
- * two languages at once). A query string makes Node evaluate the module
- * again, which is what a route compile or HMR does.
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -25,7 +18,7 @@ fs.writeFileSync(path.join(added, "course.json"), JSON.stringify(czechCourse));
 
 type Config = typeof import("../config.ts");
 const load = async (tag: string) => (await import(new URL(`../config.ts?${tag}`, import.meta.url).href)) as Config;
-const course = () => (globalThis as Record<string, unknown>).__lhCourse as { language?: string } | undefined;
+const course = () => (globalThis as Record<string, unknown>).__lannaCourse as { language?: string } | undefined;
 
 describe("the running language", () => {
 	it("boots from profile.json, and every copy of config agrees on a switch", async () => {

@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	analyzeRhythmicLaw,
-	applyRhythmicLaw,
 	findNuclei,
 	formatStressCadence,
-	isLongQuantity,
 	segmentSyllables,
 	shortenEnding,
 } from "../src/core/rhythm.ts";
@@ -88,17 +86,6 @@ describe("Slovak Rhythmic Law & Rhythm Engine", () => {
 		});
 	});
 
-	describe("isLongQuantity", () => {
-		it("returns true only for stems ending in long nucleus", () => {
-			assert.equal(isLongQuantity("chvál"), true);
-			assert.equal(isLongQuantity("rob"), false);
-			assert.equal(isLongQuantity("krásn"), true);
-			assert.equal(isLongQuantity("pekn"), false);
-			assert.equal(isLongQuantity("vŕb"), true);
-			assert.equal(isLongQuantity("biel"), true);
-		});
-	});
-
 	describe("shortenEnding", () => {
 		it("shortens all long vowels and diphthongs", () => {
 			assert.equal(shortenEnding("ám"), "am");
@@ -108,47 +95,6 @@ describe("Slovak Rhythmic Law & Rhythm Engine", () => {
 			assert.equal(shortenEnding("ých"), "ych");
 			assert.equal(shortenEnding("ie"), "e");
 			assert.equal(shortenEnding("ôv"), "ov");
-		});
-	});
-
-	describe("applyRhythmicLaw", () => {
-		it("shortens long suffixes after long stems", () => {
-			// Verb -ím / -ám
-			const r1 = applyRhythmicLaw("chvál", "ím");
-			assert.equal(r1.form, "chválim");
-			assert.equal(r1.shortened, true);
-
-			const r2 = applyRhythmicLaw("rob", "ím");
-			assert.equal(r2.form, "robím");
-			assert.equal(r2.shortened, false);
-
-			// Adjective -ý
-			const r3 = applyRhythmicLaw("krásn", "ý");
-			assert.equal(r3.form, "krásny");
-			assert.equal(r3.shortened, true);
-
-			const r4 = applyRhythmicLaw("pekn", "ý");
-			assert.equal(r4.form, "pekný");
-			assert.equal(r4.shortened, false);
-
-			// Noun dative pl -ám
-			const r5 = applyRhythmicLaw("tráv", "ám");
-			assert.equal(r5.form, "trávam");
-			assert.equal(r5.shortened, true);
-
-			const r6 = applyRhythmicLaw("žen", "ám");
-			assert.equal(r6.form, "ženám");
-			assert.equal(r6.shortened, false);
-
-			// Syllabic liquid stem
-			const r7 = applyRhythmicLaw("vŕb", "ám");
-			assert.equal(r7.form, "vŕbam");
-			assert.equal(r7.shortened, true);
-
-			// Diphthong stem
-			const r8 = applyRhythmicLaw("biel", "ý");
-			assert.equal(r8.form, "biely");
-			assert.equal(r8.shortened, true);
 		});
 	});
 

@@ -1,5 +1,5 @@
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { addMinutes } from "../core/active-time.ts";
 import { repXp } from "../core/lesson.ts";
 import type { StoryUsage } from "../core/reading.ts";
@@ -23,7 +23,7 @@ import { watchRepStore } from "../store/watch-reps.ts";
 import { activeLanguage } from "./active-language.ts";
 import { rethrowModelError } from "./model-error.ts";
 import { progressSummary, type ProgressSummary } from "./lesson.ts";
-import { storyEngine } from "./story-engine-sync.ts";
+import { slotEngine } from "./engines.ts";
 import { enqueueWords } from "./review.ts";
 import { completeLadderRung } from "./target-ladder.ts";
 import { LADDER_COVERAGE_FLOOR } from "../core/target-ladder.ts";
@@ -49,12 +49,11 @@ export async function findSections(
 	const video = videoFor(id);
 	const kept = videoStore.sections(id);
 	if (kept && !opts.force) return kept;
-	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : storyEngine();
+	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : slotEngine("cheap", "off");
 	if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const usage: StoryUsage = { model: resolved.model, steps: [] };
 	const prompt = sectionsPrompt(video, video.level);
-	const { text } = await runSubagent([], {
-		role: "researcher",
+	const { text } = await askModel({
 		engine: resolved.engine,
 		systemPrompt: sectionsSystem(activeLanguage().english),
 		prompt,

@@ -1,4 +1,3 @@
-/** Languages-you-know picker: a level is only what the learner presses. */
 import React, { act, useState } from "react";
 import assert from "node:assert/strict";
 import { after, afterEach, describe, it } from "node:test";
@@ -36,7 +35,6 @@ const roots: { root: Root; host: HTMLElement }[] = [];
 const q = (host: ParentNode, id: string) => host.querySelector<HTMLElement>(`[data-testid='${id}']`);
 type Levels = Partial<Record<Lang, LangLevel>>;
 
-/** The picker with a record of every change it asks for; its props never move. */
 function recorded(value: Lang[], levels: Levels) {
 	const calls: [Lang[], Levels][] = [];
 	const element = (
@@ -45,7 +43,6 @@ function recorded(value: Lang[], levels: Levels) {
 	return { element, calls };
 }
 
-/** The picker with its own state, so a pressed level shows what was stored. */
 function Stateful({ initial, initialLevels }: { initial: Lang[]; initialLevels: Levels }) {
 	const [value, setValue] = useState<Lang[]>(initial);
 	const [levels, setLevels] = useState<Levels>(initialLevels);

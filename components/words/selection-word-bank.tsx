@@ -608,9 +608,9 @@ export function SelectionWordBankBar() {
 								className={cn(
 									"rounded-md px-1.5 py-0.5 font-ui text-[10px] font-semibold transition-colors",
 									translationMode === "google"
-										? "bg-sky/15 text-sky"
+										? "bg-teal/15 text-teal"
 										: translationMode === "hybrid"
-											? "bg-go/15 text-go"
+											? "bg-teal/15 text-teal"
 											: "bg-accent text-muted-foreground hover:text-foreground",
 								)}
 							>
@@ -624,7 +624,7 @@ export function SelectionWordBankBar() {
 								aria-label={docked ? "Float above selection" : "Pin to corner"}
 								className={cn(
 									"flex size-6 items-center justify-center rounded-lg transition-colors",
-									docked ? "bg-sky/15 text-sky" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+									docked ? "bg-teal/15 text-teal" : "text-muted-foreground hover:bg-accent hover:text-foreground",
 								)}
 							>
 								{docked ? <PinOffIcon className="size-3.5" /> : <PinIcon className="size-3.5" />}
@@ -768,7 +768,7 @@ export function SelectionWordBankBar() {
 							data-testid="selection-add-word"
 							className={cn(
 								"flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-ui text-xs font-semibold transition-colors whitespace-nowrap",
-								wordSaved ? "bg-go/15 text-go" : "bg-go text-primary-foreground hover:brightness-105",
+								wordSaved ? "bg-teal/15 text-teal" : "bg-teal text-on-teal hover:brightness-105",
 							)}
 						>
 							{wordSaved ? (
@@ -794,10 +794,10 @@ export function SelectionWordBankBar() {
 						className={cn(
 							"flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-ui text-xs font-semibold transition-colors whitespace-nowrap",
 							phraseSaved
-								? "bg-xp/15 text-xp"
+								? "bg-teal/15 text-teal"
 								: selection.isSingleWord
 									? "bg-accent text-foreground hover:bg-well-2"
-									: "bg-go text-primary-foreground hover:brightness-105",
+									: "bg-teal text-on-teal hover:brightness-105",
 						)}
 					>
 						{phraseSaved ? (

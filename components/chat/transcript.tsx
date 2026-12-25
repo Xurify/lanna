@@ -1,91 +1,65 @@
 import { Fragment, useMemo } from "react";
-import { ConversationEmptyState } from "@/components/ai-elements/conversation";
-import { learnerLines, type LannaViewMessage } from "@/src/core";
-import type { SessionError, SessionKind, SessionStatus } from "@/components/session/state";
-import { cn } from "@/lib/utils";
-import { TranscriptMessage } from "@/components/chat/transcript-message";
-import { LiveStatus, type DrillState } from "@/components/chat/live-status";
+import { LearnerLineView } from "@/components/chat-voice";
 import { AskedAbout } from "@/components/chat/asked-about";
-import type { AskedAbout as AskedAboutData } from "@/src/core";
+import { LiveStatus, type LiveStatusProps } from "@/components/chat/live-status";
+import { TutorReply } from "@/components/chat/tutor-reply";
+import { isTurnRunning } from "@/components/session/state";
+import { learnerLines, messageText, type AskedAbout as AskedAboutData } from "@/src/core";
 
-const COLUMN = "mx-auto w-full max-w-none px-6";
-
-interface TranscriptProps {
-	kind: SessionKind;
-	messages: LannaViewMessage[];
-	status: SessionStatus;
-	busy: boolean;
-	turnInFlight: boolean;
-	compacting: boolean;
-	error: SessionError | null;
-	heldAnswer: string | null;
-	showWorking: boolean;
-	drill: DrillState;
+interface TranscriptProps extends LiveStatusProps {
+	about: AskedAboutData | null;
 	onPageTitle: (element: HTMLHeadingElement | null) => void;
-	onPickReply: (reply: string) => void;
-	about?: AskedAboutData | null;
 }
 
-export function Transcript({
-	kind,
-	messages,
-	status,
-	busy,
-	turnInFlight,
-	compacting,
-	error,
-	heldAnswer,
-	showWorking,
-	drill,
-	onPageTitle,
-	onPickReply,
-	about = null,
-}: TranscriptProps) {
-	const lines = useMemo(() => (kind === "chat" ? learnerLines(messages) : null), [kind, messages]);
-	const currentLine = useMemo(() => (lines ? Math.max(-1, ...lines.keys()) : -1), [lines]);
-
+export function Transcript({ about, onPageTitle, ...live }: TranscriptProps) {
+	const { messages, status, busy } = live;
+	const lines = useMemo(() => learnerLines(messages), [messages]);
+	const newestLine = Math.max(-1, ...lines.keys());
+	const running = isTurnRunning(status);
 	return (
-		<div
-			data-session-find-root=""
-			className={cn(COLUMN, "flex flex-1 flex-col gap-4 pt-4", kind === "chat" && "max-w-[42rem] gap-5 pt-10")}
-		>
-			{about && messages.length === 0 && <AskedAbout about={about} />}
-			{!about && messages.length === 0 && !busy && (
-				<ConversationEmptyState
-					title="New chat"
-					description={
-						kind === "practice" ? "Your tutor starts with a first problem." : "Ask anything about the language."
-					}
-				/>
-			)}
-			{messages.map((message, index) => (
-				<Fragment key={message.id || `m-${index}`}>
-					<TranscriptMessage
-						message={message}
-						isLast={index === messages.length - 1}
-						kind={kind}
-						status={status}
-						busy={busy}
-						showWorking={showWorking}
-						line={lines?.get(index)}
-						recede={kind === "chat" && busy && index < currentLine}
-						onPageTitle={onPageTitle}
-					/>
-					{about && index === 0 && <AskedAbout about={about} />}
-				</Fragment>
-			))}
-			<LiveStatus
-				kind={kind}
-				status={status}
-				busy={busy}
-				turnInFlight={turnInFlight}
-				compacting={compacting}
-				error={error}
-				heldAnswer={heldAnswer}
-				messages={messages}
-				drill={drill}
-				onPickReply={onPickReply}
-			/>
+		<div data-chat-page="" className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-6 pt-10">
+			{messages.length === 0 && (about ? <AskedAbout about={about} /> : !busy && <EmptyPage />)}
+			{messages.map((message, index) => {
+				const line = lines.get(index);
+				const recede = busy && index < newestLine;
+				return (
+					<Fragment key={message.id}>
+						{message.role === "assistant" && (
+							<TutorReply message={message} writing={running && index === messages.length - 1} recede={recede} />
+						)}
+						{message.role === "user" && !line && <SummaryLine />}
+						{line && (
+							<LearnerLineView
+								line={line}
+								text={messageText(message)}
+								recede={recede}
+								titleRef={line.kind === "title" ? onPageTitle : undefined}
+							/>
+						)}
+						{about && index === 0 && <AskedAbout about={about} />}
+					</Fragment>
+				);
+			})}
+			<LiveStatus {...live} />
 		</div>
+	);
+}
+
+function EmptyPage() {
+	return (
+		<div className="flex flex-1 flex-col items-center justify-center gap-1.5 p-8 text-center">
+			<h1 className="font-ui text-2xl font-semibold tracking-tight text-foreground">A blank page</h1>
+			<p className="text-base text-pretty text-ink-3">Ask anything about the language.</p>
+		</div>
+	);
+}
+
+function SummaryLine() {
+	return (
+		<p data-testid="summary-line" className="my-2 flex items-center gap-4 font-ui text-xs text-pretty text-ink-3">
+			<span className="h-px flex-1 bg-border" aria-hidden />
+			Your tutor remembers everything above in short notes
+			<span className="h-px flex-1 bg-border" aria-hidden />
+		</p>
 	);
 }

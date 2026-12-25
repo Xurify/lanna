@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { needsContinuation, type LannaMessage } from "../src/core/chat-messages.ts";
+import type { LannaMessage } from "../src/core/chat-messages.ts";
+import { replyOwed } from "../src/core/reply-owed.ts";
 import {
 	assistantMessage,
 	assistantWithCall,
@@ -82,16 +83,16 @@ function reply(id: string, content: unknown[], stopReason = "toolUse"): LannaMes
 describe("which records are owed a continuation", () => {
 	it("a record ending on a fully answered tool call is owed a continuation", () => {
 		const messages = [userRecord("u1", "topic"), assistantWithCall("a1", "call-r1"), resultMessage("call-r1")];
-		assert.equal(needsContinuation(messages), true);
+		assert.equal(replyOwed(messages), true);
 	});
 
 	it("a record ending on text is never owed a continuation", () => {
 		const messages = [userRecord("u1", "topic"), assistantMessage("a1", "done talking")];
-		assert.equal(needsContinuation(messages), false);
+		assert.equal(replyOwed(messages), false);
 	});
 
 	it("a result with no asking reply is never owed a continuation", () => {
-		assert.equal(needsContinuation([userRecord("u1", "topic"), resultMessage("call-x")]), false);
+		assert.equal(replyOwed([userRecord("u1", "topic"), resultMessage("call-x")]), false);
 	});
 
 	it("a closed chat reply that used only record tools is not continued", () => {
@@ -100,7 +101,7 @@ describe("which records are owed a continuation", () => {
 			{ type: "toolCall", id: "call-review", name: "add_to_review", arguments: { words: ["kniha"] } },
 		]);
 		const messages = [userRecord("u1", "topic"), reply1, resultMessage("call-review", "add_to_review")];
-		assert.equal(needsContinuation(messages), false);
+		assert.equal(replyOwed(messages), false);
 	});
 
 	it("a reply with text and a job tool is still continued", () => {
@@ -109,17 +110,7 @@ describe("which records are owed a continuation", () => {
 			{ type: "toolCall", id: "call-research", name: "research", arguments: { topic: "x" } },
 		]);
 		const messages = [userRecord("u1", "topic"), reply1, resultMessage("call-research", "research")];
-		assert.equal(needsContinuation(messages), true);
-	});
-
-	it("a practice reply with only record tools moves on to its next problem, but a chat reply does not", () => {
-		const reply1 = reply("a1", [
-			{ type: "text", text: "Saved for review." },
-			{ type: "toolCall", id: "call-review", name: "add_to_review", arguments: { words: ["kniha"] } },
-		]);
-		const messages = [userRecord("u1", "topic"), reply1, resultMessage("call-review", "add_to_review")];
-		assert.equal(needsContinuation(messages, "practice"), true);
-		assert.equal(needsContinuation(messages, "chat"), false);
+		assert.equal(replyOwed(messages), true);
 	});
 
 	it("a dismissed question from an older chat does not restart the tutor", () => {
@@ -128,6 +119,6 @@ describe("which records are owed a continuation", () => {
 			details: { dismissed: true },
 		} as unknown as LannaMessage;
 		const messages = [userRecord("u1", "topic"), assistantWithCall("a1", "call-quiz", "quiz"), skipped];
-		assert.equal(needsContinuation(messages), false);
+		assert.equal(replyOwed(messages), false);
 	});
 });

@@ -3,7 +3,6 @@
 import type { Cefr } from "./curriculum.ts";
 import { foldDiacritics } from "./language.ts";
 import { purposeInfo, type Purpose } from "./onboarding.ts";
-import type { UsefulChunk } from "./self-talk.ts";
 
 export type IslandStep = "started" | "built" | "rehearsed" | "holding" | "fluent";
 
@@ -472,10 +471,6 @@ function stepNeeds(
 	return [`A ${FLUENT_TALK_SEC / 60}-minute talk at the same bars to bring it back; the two-day pass is already done.`];
 }
 
-export function islandStep(island: Island, now = new Date()): IslandStep {
-	return islandReadiness(island, { now }).step;
-}
-
 export interface IslandDue {
 	id: string;
 	topic: string;
@@ -493,26 +488,6 @@ export function fadingIslands(islands: readonly Island[], now = new Date()): Isl
 			out.push({ id: island.id, topic: island.topic, daysLeft: Math.max(0, daysLeft), faded: readiness.faded });
 	}
 	return out.sort((a, b) => a.daysLeft - b.daysLeft);
-}
-
-interface IslandPrompt {
-	topic: string;
-	prompt: string;
-	targetSec: number;
-	starters: UsefulChunk[];
-	suggestedWords: UsefulChunk[];
-}
-
-export function islandPrompt(island: Island): IslandPrompt {
-	const topic = topicById(island.topicId ?? "");
-	const chunks = island.chunks.map((c) => ({ sk: c.sk, en: c.en }));
-	return {
-		topic: island.topic,
-		prompt: topic?.prompt ?? `Tell me about ${island.topic.toLowerCase()}.`,
-		targetSec: REHEARSE_TARGET_SEC,
-		starters: chunks.filter((c) => c.sk.trim().split(/\s+/).length > 1).slice(0, 4),
-		suggestedWords: chunks.filter((c) => c.sk.trim().split(/\s+/).length === 1).slice(0, 8),
-	};
 }
 
 export function rehearsalXp(sec: number): { xp: number; metTarget: boolean } {

@@ -1,8 +1,3 @@
-/**
- * SPEECH-TO-TEXT ERRORS: a failed transcription says which service refused,
- * why, and where in Settings to fix it, never a raw JSON body.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -21,7 +16,7 @@ describe("describeSttFailure", () => {
 		const text = describeSttFailure("ElevenLabs", 401, body);
 		assert.equal(
 			text,
-			"ElevenLabs did not accept the API key, so your speech was not transcribed. Enter a working ElevenLabs key in Settings → API keys, or switch engine in Settings → Sound. (401 unauthorized: Invalid API key)",
+			"ElevenLabs did not accept the API key, so your speech was not transcribed. Enter a working ElevenLabs key in Settings → API keys, or switch engine in Settings → Sound. ElevenLabs said: “Invalid API key.”",
 		);
 		assert.doesNotMatch(text, /[{}"]/);
 	});
@@ -38,7 +33,7 @@ describe("describeSttFailure", () => {
 				401,
 				JSON.stringify({ err_code: "INVALID_AUTH", err_msg: "Invalid credentials." }),
 			),
-			/\(401 INVALID_AUTH: Invalid credentials\)$/,
+			/Deepgram said: “Invalid credentials\.”$/,
 		);
 		assert.match(
 			describeSttFailure("Groq", 429, JSON.stringify({ error: { code: "rate_limit_exceeded", message: "Slow down" } })),
@@ -49,7 +44,7 @@ describe("describeSttFailure", () => {
 	test("a plain-text body and a server error still read cleanly", () => {
 		assert.equal(
 			describeSttFailure("Groq", 503, "Service Unavailable"),
-			"Groq had a problem on its side transcribing your speech. Try again in a few minutes, or switch engine in Settings → Sound. (503: Service Unavailable)",
+			"Groq had a problem on its side transcribing your speech. Try again in a few minutes, or switch engine in Settings → Sound. Groq said: “Service Unavailable.”",
 		);
 	});
 });

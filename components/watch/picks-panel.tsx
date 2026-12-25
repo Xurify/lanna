@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { LoaderCircleIcon, RefreshCwIcon, ScissorsIcon, XIcon } from "lucide-react";
 import { Toggle } from "@/components/settings/controls";
-import { timeAgo } from "@/components/sidebar";
 import { useActiveLanguage } from "@/components/speech";
 import { ChannelLink } from "@/components/watch/channel-link";
 import { post, type Discover } from "@/components/watch/use-discover";
@@ -16,6 +15,7 @@ import {
 	videoUrl,
 	type FragmentRange,
 	type PickedVideo,
+	timeAgo,
 } from "@/src/core";
 
 const SHOWN = 6;

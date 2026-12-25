@@ -1,11 +1,3 @@
-/**
- * Reminder alerts → the OS. The shell raises the notification in the main
- * process for the app's own window only and reports a click back
- * (electron/notifications-ipc.cjs); the preload forwards to exactly those two
- * channels; and the renderer reads the desktop shell as already permitted,
- * because Chromium refuses its own Notification API there (it reports
- * Notification.permission as "denied" — measured with Electron 45 on Windows).
- */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -104,7 +96,7 @@ describe("registerNotificationsIPC", () => {
 		assert.equal("icon" in FakeNotification.shown[0]!.options, false);
 	});
 
-	it("ships the PNG the shell loads for the toast (electron/main.cjs TOAST_ICON_FILE)", () => {
+	it("ships the PNG the shell loads for the toast (electron/files.cjs)", () => {
 		const icon = readFileSync(new URL("../build/icon.png", import.meta.url));
 		assert.deepEqual([...icon.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 	});

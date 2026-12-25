@@ -3,16 +3,250 @@
 	"version": 1,
 	"sounds": [
 		{
+			"id": "slovensky-uvod",
+			"chapter": "hello",
+			"title": "Long ý: slovensky and slovenský",
+			"rule": "slovensky is how you speak: in Slovak. slovenský describes a thing or a person. The ý is held about twice as long as the y.",
+			"bridge": "Estonian also tells words apart by vowel length, so this is a contrast your ear has already met.",
+			"twins": [
+				{
+					"slug": "slovensky-a",
+					"sk": "slovenský",
+					"en": "Slovak (adjective)"
+				},
+				{
+					"slug": "slovensky",
+					"sk": "slovensky",
+					"en": "in Slovak"
+				}
+			],
+			"lines": [
+				"Hovoríte po slovensky?",
+				"Rozumieš po slovensky?",
+				"Tomáš je slovenský študent."
+			]
+		},
+		{
+			"id": "vyborne-kaviaren",
+			"chapter": "cafe",
+			"title": "Hard né, soft ne: výborné and výborne",
+			"rule": "výborné describes a thing. výborne says how something is done or tastes. In the adjective the n is hard and the é is long. In the adverb the n is soft, like ň, and the e is short.",
+			"bridge": "Estonian has a soft n too, in words such as tund, but the spelling does not show it. Slovak shows it only through the letter after the n.",
+			"twins": [
+				{
+					"slug": "vyborny",
+					"sk": "výborné",
+					"en": "excellent; delicious"
+				},
+				{
+					"slug": "vyborne",
+					"sk": "výborne",
+					"en": "excellently; very well"
+				}
+			],
+			"lines": [
+				"Bolo to výborné!",
+				"Pečieš výborné koláče.",
+				"Mám sa výborne!",
+				"Polievka chutí výborne."
+			]
+		},
+		{
+			"id": "sprava-mesto",
+			"chapter": "town",
+			"title": "Long á: sprava and správa",
+			"rule": "sprava means from the right. správa is a message or a piece of news. The á makes the difference.",
+			"bridge": "Estonian also tells words apart by vowel length, so this is a contrast your ear has already met.",
+			"twins": [
+				{
+					"slug": "sprava-adv",
+					"sk": "sprava",
+					"en": "from the right"
+				},
+				{
+					"slug": "sprava",
+					"sk": "správa",
+					"en": "message; news"
+				}
+			],
+			"lines": [
+				"Pozor, sprava ide bicykel!",
+				"Zrazu sa sprava vyrútilo auto.",
+				"To je dobrá správa.",
+				"Toto je správa pre teba."
+			]
+		},
+		{
+			"id": "zit-rodina",
+			"chapter": "family",
+			"title": "ž and š: žiť and šiť",
+			"rule": "žiť is to live. šiť is to sew. The mouth does the same thing for both, but the voice is on for ž and off for š.",
+			"bridge": "Estonian š is the same sound. Its ž is often said as š, so in Slovak switch your voice on for the ž.",
+			"twins": [
+				{
+					"slug": "zit",
+					"sk": "žiť",
+					"en": "to live"
+				},
+				{
+					"slug": "sit",
+					"sk": "šiť",
+					"en": "to sew"
+				}
+			],
+			"lines": [
+				"Chcem žiť v meste.",
+				"Nemôžem bez teba žiť.",
+				"Naučila som sa šiť na stroji."
+			]
+		},
+		{
+			"id": "spat-kazdy-den",
+			"chapter": "everyday",
+			"title": "a and ä: spať and späť",
+			"rule": "spať is to sleep. späť means back. Most Slovaks say ä like an open e, so späť sounds close to speť.",
+			"bridge": "Estonian ä is a clear open vowel. Slovak ä is usually nearer to e, so do not open it as far.",
+			"twins": [
+				{
+					"slug": "spat",
+					"sk": "spať",
+					"en": "to sleep"
+				},
+				{
+					"slug": "spat-adv",
+					"sk": "späť",
+					"en": "back"
+				}
+			],
+			"lines": [
+				"Musím ísť spať.",
+				"Chcem už spať.",
+				"Zavolám ti späť.",
+				"Vitajte späť."
+			]
+		},
+		{
+			"id": "stat-vcera",
+			"chapter": "yesterday",
+			"title": "Long á: stať and stáť",
+			"rule": "stať sa is to happen or to become. stáť is to stand or to cost. The á makes the difference.",
+			"bridge": "Estonian also tells words apart by vowel length, so this is a contrast your ear has already met.",
+			"twins": [
+				{
+					"slug": "stat",
+					"sk": "stať",
+					"en": "to happen; to become"
+				},
+				{
+					"slug": "stat-v",
+					"sk": "stáť",
+					"en": "to stand; to cost"
+				}
+			],
+			"lines": [
+				"Môže sa to stať.",
+				"Chce sa stať lekárom.",
+				"Toto bude stáť 30 eur."
+			]
+		},
+		{
+			"id": "tvar-zdravie",
+			"chapter": "health",
+			"title": "Long á: tvar and tvár",
+			"rule": "tvar is a shape or a form. tvár is a face. The á makes the difference.",
+			"bridge": "Estonian also tells words apart by vowel length, so this is a contrast your ear has already met.",
+			"twins": [
+				{
+					"slug": "tvar-n",
+					"sk": "tvar",
+					"en": "shape; form"
+				},
+				{
+					"slug": "tvar",
+					"sk": "tvár",
+					"en": "face"
+				}
+			],
+			"lines": [
+				"Prosím, napíš správny tvar slovesa.",
+				"Máš detskú tvár.",
+				"Každé ráno si umývam tvár."
+			]
+		},
+		{
+			"id": "cena-nakupy",
+			"chapter": "shopping",
+			"title": "c and ž: cena and žena",
+			"rule": "cena is a price. žena is a woman or a wife. c is ts said as one sound, with the voice off. ž is a long buzzing sound, with the voice on.",
+			"bridge": "Estonian writes ts for the Slovak c, as in tsirkus. The ž is the sound in žanr.",
+			"twins": [
+				{
+					"slug": "cena",
+					"sk": "cena",
+					"en": "price"
+				},
+				{
+					"slug": "zena",
+					"sk": "žena",
+					"en": "woman; wife"
+				}
+			],
+			"lines": [
+				"Cena rastie.",
+				"Cena benzínu stúpa.",
+				"Tá žena číta.",
+				"Moja žena je učiteľka."
+			]
+		},
+		{
+			"id": "hlavne-plany",
+			"chapter": "plans",
+			"title": "Hard né, soft ne: hlavné and hlavne",
+			"rule": "hlavné describes a thing: the main one. hlavne means mainly. In the adjective the n is hard and the é is long. In the adverb the n is soft, like ň, and the e is short.",
+			"bridge": "Estonian has a soft n too, in words such as tund, but the spelling does not show it. Slovak shows it only through the letter after the n.",
+			"twins": [
+				{
+					"slug": "hlavny",
+					"sk": "hlavné",
+					"en": "main"
+				},
+				{
+					"slug": "hlavne",
+					"sk": "hlavne",
+					"en": "mainly"
+				}
+			],
+			"lines": [
+				"Bratislava je hlavné mesto Slovenska.",
+				"Hlavné mesto Poľska je Varšava.",
+				"Hlavne, že sme zdraví.",
+				"Do Tatier chodíme hlavne v lete."
+			]
+		},
+		{
 			"id": "dlzka-a-cestovanie",
 			"chapter": "moving",
 			"title": "Long á: pas and pás",
 			"rule": "Vowel length changes the word. pas is a passport; pás is a belt or a strip. Hold the á about twice as long as the a.",
 			"bridge": "Estonian also tells words apart by vowel length, so this is a contrast your ear has already met.",
 			"twins": [
-				{ "slug": "pas-n", "sk": "pas", "en": "passport" },
-				{ "slug": "pas", "sk": "pás", "en": "belt; strip; band" }
+				{
+					"slug": "pas-n",
+					"sk": "pas",
+					"en": "passport"
+				},
+				{
+					"slug": "pas",
+					"sk": "pás",
+					"en": "belt; strip; band"
+				}
 			],
-			"lines": ["Máš sýrsky pas?", "Váš pas, prosím.", "Zapni si pásy.", "Zapnite si pásy."]
+			"lines": [
+				"Máš sýrsky pas?",
+				"Váš pas, prosím.",
+				"Zapni si pásy.",
+				"Zapnite si pásy."
+			]
 		},
 		{
 			"id": "dlzka-a-ludia",
@@ -21,10 +255,215 @@
 			"rule": "rad is a row, a queue or a turn. rád is glad, or with mať to like. The á makes the difference.",
 			"bridge": "Estonian also tells words apart by vowel length, so this is a contrast your ear has already met.",
 			"twins": [
-				{ "slug": "rad-n", "sk": "rad", "en": "row; line; turn" },
-				{ "slug": "rad", "sk": "rád", "en": "glad; (mať rád) to like" }
+				{
+					"slug": "rad-n",
+					"sk": "rad",
+					"en": "row; line; turn"
+				},
+				{
+					"slug": "rad",
+					"sk": "rád",
+					"en": "glad; (mať rád) to like"
+				}
 			],
-			"lines": ["Kto je na rade?", "Pred pokladňou stál dlhý rad.", "Mám rád knihy.", "Mám rád čaj."]
+			"lines": [
+				"Kto je na rade?",
+				"Pred pokladňou stál dlhý rad.",
+				"Mám rád knihy.",
+				"Mám rád čaj."
+			]
+		},
+		{
+			"id": "financne-praca",
+			"chapter": "work",
+			"title": "Hard né, soft ne: finančné and finančne",
+			"rule": "finančné describes a thing. finančne means in terms of money. In the adjective the n is hard and the é is long. In the adverb the n is soft, like ň, and the e is short.",
+			"bridge": "Estonian has a soft n too, in words such as tund, but the spelling does not show it. Slovak shows it only through the letter after the n.",
+			"twins": [
+				{
+					"slug": "financny",
+					"sk": "finančné",
+					"en": "financial"
+				},
+				{
+					"slug": "financne",
+					"sk": "finančne",
+					"en": "financially"
+				}
+			],
+			"lines": [
+				"Má finančné problémy.",
+				"Firma je finančne zdravá.",
+				"Rodičia ho stále finančne podporujú."
+			]
+		},
+		{
+			"id": "naraz-pribehy",
+			"chapter": "stories",
+			"title": "Long á: naraz and náraz",
+			"rule": "naraz means at once or suddenly. náraz is an impact or a gust. The á makes the difference.",
+			"bridge": "Estonian also tells words apart by vowel length, so this is a contrast your ear has already met.",
+			"twins": [
+				{
+					"slug": "naraz",
+					"sk": "naraz",
+					"en": "at once; suddenly"
+				},
+				{
+					"slug": "naraz-n",
+					"sk": "náraz",
+					"en": "impact; gust"
+				}
+			],
+			"lines": [
+				"Otvor naraz obe okná.",
+				"Naraz zazvonili tri zvončeky.",
+				"Silný náraz vetra vyvrátil starý strom."
+			]
+		},
+		{
+			"id": "vecne-nazory",
+			"chapter": "opinions",
+			"title": "c and č: vecne and večne",
+			"rule": "vecne means to the point, sticking to facts. večne means forever. c is ts, č is the ch in church.",
+			"bridge": "Estonian has the same two sounds, written ts and tš, as in tsirkus and tšello.",
+			"twins": [
+				{
+					"slug": "vecne-adv",
+					"sk": "vecne",
+					"en": "to the point; factually"
+				},
+				{
+					"slug": "vecne",
+					"sk": "večne",
+					"en": "forever"
+				}
+			],
+			"lines": [
+				"Kritiku napíšte vecne a slušne.",
+				"Rozprávajme sa vecne, bez emócií.",
+				"Chceš žiť večne?",
+				"Budem žiť večne."
+			]
+		},
+		{
+			"id": "pisomne-urady",
+			"chapter": "offices",
+			"title": "Hard né, soft ne: písomné and písomne",
+			"rule": "písomné describes a thing. písomne means in writing. In the adjective the n is hard and the é is long. In the adverb the n is soft, like ň, and the e is short.",
+			"bridge": "Estonian has a soft n too, in words such as tund, but the spelling does not show it. Slovak shows it only through the letter after the n.",
+			"twins": [
+				{
+					"slug": "pisomny",
+					"sk": "písomné",
+					"en": "written"
+				},
+				{
+					"slug": "pisomne",
+					"sk": "písomne",
+					"en": "in writing"
+				}
+			],
+			"lines": [
+				"Prosím o písomné potvrdenie rezervácie.",
+				"Pošlite nám žiadosť písomne.",
+				"Písomne potvrdil dohodu."
+			]
+		},
+		{
+			"id": "krik-svet",
+			"chapter": "world",
+			"title": "Long í: krik and krík",
+			"rule": "krik is shouting. krík is a bush. The í is held about twice as long as the i.",
+			"bridge": "Estonian also tells words apart by vowel length, so this is a contrast your ear has already met.",
+			"twins": [
+				{
+					"slug": "krik",
+					"sk": "krik",
+					"en": "shouting"
+				},
+				{
+					"slug": "krik-n",
+					"sk": "krík",
+					"en": "bush"
+				}
+			],
+			"lines": [
+				"Zobudil ma krik zo susedného bytu.",
+				"Mačka sa schovala za krík."
+			]
+		},
+		{
+			"id": "urcite-odtienky",
+			"chapter": "nuance",
+			"title": "Hard té, soft te: určité and určite",
+			"rule": "určité describes a thing: a certain one. určite means certainly. In the adjective the t is hard and the é is long. In the adverb the t is soft, like ť, and the e is short.",
+			"bridge": "Estonian has a soft t too, in words such as kott (sack), but the spelling does not show it.",
+			"twins": [
+				{
+					"slug": "urcity",
+					"sk": "určité",
+					"en": "certain (adjective)"
+				},
+				{
+					"slug": "urcite",
+					"sk": "určite",
+					"en": "certainly"
+				}
+			],
+			"lines": [
+				"Určité veci sa nedajú kúpiť.",
+				"Určite ťa nemôžeme viniť.",
+				"Určite to chcete vedieť?"
+			]
+		},
+		{
+			"id": "super-hovorovo",
+			"chapter": "register",
+			"title": "Long ú: super and súper",
+			"rule": "super is great, in everyday speech. súper is an opponent. The ú makes the difference.",
+			"bridge": "Estonian also tells words apart by vowel length, so this is a contrast your ear has already met.",
+			"twins": [
+				{
+					"slug": "super-adv",
+					"sk": "super",
+					"en": "great"
+				},
+				{
+					"slug": "super",
+					"sk": "súper",
+					"en": "opponent"
+				}
+			],
+			"lines": [
+				"Bolo super.",
+				"Všetko dopadlo super.",
+				"Súper zaútočil hneď po úvodnom hvizde."
+			]
+		},
+		{
+			"id": "hracky-media",
+			"chapter": "media",
+			"title": "Long á: hračky and hráčky",
+			"rule": "hračky are toys. hráčky are female players. The á makes the difference.",
+			"bridge": "Estonian also tells words apart by vowel length, so this is a contrast your ear has already met.",
+			"twins": [
+				{
+					"slug": "hracka-n",
+					"sk": "hračky",
+					"en": "toys"
+				},
+				{
+					"slug": "hracka",
+					"sk": "hráčky",
+					"en": "female players"
+				}
+			],
+			"lines": [
+				"Moja mačka zbožňuje hračky.",
+				"Táto továreň vyrába hračky.",
+				"Tréner pochválil hráčky za výborný výkon."
+			]
 		}
 	]
 }

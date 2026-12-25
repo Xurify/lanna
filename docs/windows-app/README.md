@@ -4,7 +4,7 @@ The Windows app is an installed copy of Lanna. It does not follow `main`. It upd
 
 ## How updates reach an installed app
 
-- The app checks `https://github.com/Xurify/lanna` for releases at startup and every 24 hours (`electron/main.cjs`, `checkForUpdates`). The **Check for Updates…** item in the app menu (press Alt to show the menu) checks now.
+- The app checks `https://github.com/Xurify/lanna` for releases at startup and every 24 hours (`electron/updates.cjs`). The **Check for Updates…** item in the app menu (press Alt to show the menu) checks now.
 - It reads `latest.yml` from the latest published release. If that version is higher than the installed one, it downloads the installer in the background and installs it the next time you quit Lanna.
 - Turn automatic checks off with Settings → General → automatic updates. That is stored as `general.autoUpdate` in `settings.json`.
 - Draft releases are invisible to installed apps. A release only reaches installed copies after you publish it.

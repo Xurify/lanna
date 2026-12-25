@@ -1,6 +1,6 @@
 {
 	"language": "slovak",
-	"about": "Hand-authored A1–B1 seed for the Slovak profile (spec D2 / WF-02). Grammar nodes carry an English statement and an Estonian bridge; lexical clusters list lemmas with Estonian glosses (English comes from the lexicon at build time). Build with: npx tsx scripts/build-seed.ts slovak",
+	"about": "Hand-authored A1–B1 seed for the Slovak profile. Grammar nodes carry an English statement and an Estonian bridge; lexical clusters list lemmas with Estonian glosses (English comes from the lexicon at build time). scripts/build-word-clusters.mjs builds the word groups from it.",
 	"grammar": [
 		{
 			"key": "ph-spelling",

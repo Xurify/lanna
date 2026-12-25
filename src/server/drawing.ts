@@ -4,7 +4,7 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
 import { PATHS } from "../../config.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { parseSketch } from "../core/sketch.ts";
 
 const DRAWING_PROMPT = path.join(PATHS.root, "src", "agent", "prompts", "drawing", "10-drawing.md");
@@ -31,7 +31,6 @@ export async function drawForReply(opts: {
 	brief: string;
 	signal?: AbortSignal;
 	onUsage?: (usage: Usage) => void;
-	chatId?: string;
 	timeoutMs?: number;
 }): Promise<string | null> {
 	if (opts.signal?.aborted) {
@@ -42,15 +41,13 @@ export async function drawForReply(opts: {
 	const timeout = AbortSignal.timeout(opts.timeoutMs ?? DRAWING_TIMEOUT_MS);
 	const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
 	try {
-		const { text } = await runSubagent([], {
-			role: "teacher",
+		const { text } = await askModel({
 			engine: opts.engine,
 			systemPrompt: fs.readFileSync(DRAWING_PROMPT, "utf-8"),
 			prompt: `The reply:\n\n${opts.reply}\n\nThe brief: ${opts.brief}`,
 			maxTurns: 1,
 			abortSignal: signal,
 			onUsage: opts.onUsage,
-			chatId: opts.chatId,
 		});
 		return svgOf(text);
 	} catch (err: any) {

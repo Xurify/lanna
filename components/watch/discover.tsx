@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckIcon, LoaderCircleIcon, RefreshCwIcon, UploadIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { timeAgo } from "@/components/sidebar";
 import { useActiveLanguage } from "@/components/speech";
-import { parseTakeoutHistory, parseTakeoutSubscriptions, takeoutKind } from "@/src/core";
+import { parseTakeoutHistory, parseTakeoutSubscriptions, takeoutKind, timeAgo } from "@/src/core";
 import { Avatar } from "@/components/watch/avatar";
 import { post, type Discover } from "@/components/watch/use-discover";
 

@@ -1,10 +1,3 @@
-/**
- * ZVUK PINS (phase 7): the sounds file's shape, the drop rule
- * (the twins differ in exactly one sound, every shadow line is a verified
- * example of one twin and holds only that twin), the listening check's
- * order, the shadowing verdict, and the clarity thresholds the verdict reads
- * (unchanged from Speak).
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
@@ -32,10 +25,10 @@ const bySlug = new Map(lexicon.words.map((e) => [e.slug, e]));
 const examplesOf = (slug: string): string[] | undefined =>
 	bySlug.get(slug)?.examples.flatMap((x) => (x.sk ? [x.sk] : []));
 
-test("the sounds file: two sounds, each in a real chapter, with a rule, a bridge and two twins", () => {
+test("the sounds file: every chapter has a sound, with a rule, a bridge and two twins", () => {
 	const sounds = getSoundsForLanguage("slovak");
-	assert.equal(sounds.length, 2);
 	const chapters = new Set(allChapters().map((c) => c.id));
+	assert.deepEqual(new Set(sounds.map((s) => s.chapter)), chapters);
 	const ids = new Set<string>();
 	for (const s of sounds) {
 		assert.ok(!ids.has(s.id), `${s.id} appears twice`);
@@ -46,7 +39,7 @@ test("the sounds file: two sounds, each in a real chapter, with a rule, a bridge
 	}
 });
 
-test("each pair differs in exactly one sound (the length of one vowel)", () => {
+test("each pair differs in exactly one sound (one letter)", () => {
 	for (const s of getSoundsForLanguage("slovak")) {
 		const [a, b] = s.twins;
 		assert.equal(soundDistance(a.sk, b.sk), 1, `${a.sk} / ${b.sk}`);

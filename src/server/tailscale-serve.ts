@@ -185,12 +185,6 @@ export function serveMappedPort(text: string, port?: number): number | null {
 	return match ? Number(match[1]) : null;
 }
 
-export function servesPort(text: string, port: number): boolean {
-	const entries = parseServeEntries(text);
-	if (entries.length > 0) return entries.some((entry) => entry.targetPort === port);
-	return serveMappedPort(text) === port;
-}
-
 export function servePointsElsewhere(state: ServeState, port: number): boolean {
 	return state.port !== null && state.port !== port;
 }

@@ -48,7 +48,7 @@ function Avatar({ contact, size }: { contact: Contact; size: string }) {
 }
 
 const CALL =
-	"lanna-press flex shrink-0 items-center justify-center rounded-full bg-teal text-sun-ink transition-colors hover:bg-teal-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-well disabled:text-ink-3";
+	"lanna-press flex shrink-0 items-center justify-center rounded-full bg-teal text-on-teal transition-colors hover:bg-teal-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-well disabled:text-ink-3";
 
 export function LiveContacts({ page, busy, onCall, engine, blocked }: LivePickProps) {
 	const contacts = contactsOf(page);

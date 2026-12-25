@@ -1,35 +1,21 @@
-import { titleFromPrompt } from "../core/title.ts";
+import { chatStore } from "../store/chats.ts";
 import { deletePastJobsForChat } from "../store/jobs.ts";
-import { stores } from "./stores.ts";
-import { isTurnRunning } from "./turn/liveness.ts";
-import { clearTurnFailure } from "./turn/registry.ts";
-import { discardChatSteers } from "./steers.ts";
+import { ApiError } from "./api-route.ts";
+import { clearTurnFailure, isTurnRunning } from "./turn/registry.ts";
 
-export const { createChat, getChat, listChats } = stores.chatStore;
-export { restoreChat, trashedChat } from "../store/chats.ts";
-export { titleFromPrompt };
+export { chatStore };
 
-type ChatDeleteOutcome =
-	| { ok: false; status: 404; code: "not_found"; error: string }
-	| { ok: false; status: 409; code: "turn_in_flight"; error: string }
-	| { ok: true };
+export function chatOr404(id: string) {
+	const chat = chatStore.get(id);
+	if (!chat) throw new ApiError(404, "No such chat.");
+	return chat;
+}
 
-export function deleteChatSession(chatId: string): ChatDeleteOutcome {
-	if (!stores.chatStore.getChat(chatId)) {
-		return { ok: false, status: 404, code: "not_found", error: "No such session" };
-	}
-	if (isTurnRunning(chatId)) {
-		return {
-			ok: false,
-			status: 409,
-			code: "turn_in_flight",
-			error: "A turn is running in this session — try again when it finishes",
-		};
-	}
-	deletePastJobsForChat(chatId);
-	if (stores.chatStore.deleteChat(chatId)) {
-		discardChatSteers(chatId);
-		clearTurnFailure(chatId);
-	}
-	return { ok: true };
+export function deleteChat(id: string): void {
+	chatOr404(id);
+	if (isTurnRunning(id))
+		throw new ApiError(409, "The tutor is still writing in this chat. Delete it when the reply ends.");
+	deletePastJobsForChat(id);
+	chatStore.trash(id);
+	clearTurnFailure(id);
 }

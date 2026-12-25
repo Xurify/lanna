@@ -544,7 +544,7 @@ export function estimateMilestone(def: MilestoneDef, facts: LearnerFacts, opts: 
 	const missing: string[] = [];
 	if (!wordsDone)
 		missing.push(
-			`About ${toGo.toLocaleString("en-GB")} more words: the words you know cover about ${pct(coverageNow)} of ${genre.title}; this needs ${pct(def.coverage)} (≈${need.toLocaleString("en-GB")} lemmas).`,
+			`About ${toGo.toLocaleString("en-US")} more words: the words you know cover about ${pct(coverageNow)} of ${genre.title}; this needs ${pct(def.coverage)} (≈${need.toLocaleString("en-US")} lemmas).`,
 		);
 	if (!speedDone) {
 		const who = facts.speed.basis === "level" ? "a listener at your level" : "you";

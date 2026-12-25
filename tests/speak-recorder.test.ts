@@ -1,8 +1,3 @@
-/**
- * THE RECORDING'S FORMAT (Speak, 2026-10-31): a spoken line is 16 kHz mono
- * 16-bit PCM WAV. These tests pin the WAV header a decoder reads.
- */
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

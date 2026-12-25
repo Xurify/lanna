@@ -229,7 +229,7 @@ export function EndScreen({
 									? "Your plan"
 									: unitInfo(unit).title}
 					</p>
-					<h1 className="q-hello">
+					<h1 className="q-title mt-1.5">
 						{cheers ? (
 							<>
 								<span lang={lessonLanguage()}>{cheers[cheer].text}</span>{" "}

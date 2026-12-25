@@ -1,0 +1,104 @@
+@layer base {
+	html {
+		touch-action: manipulation;
+		-webkit-tap-highlight-color: transparent;
+		scrollbar-color: var(--q-line-2) transparent;
+	}
+
+	body {
+		background: var(--q-bg);
+		color: var(--q-ink);
+		font: 400 15px / 1.5 var(--font-ui);
+		-webkit-font-smoothing: antialiased;
+	}
+
+	*,
+	::before,
+	::after {
+		border-color: var(--q-line);
+		scrollbar-width: thin;
+	}
+
+	:focus {
+		outline: none;
+	}
+
+	html[data-keyboard] :focus-visible {
+		outline: 2px solid var(--q-teal);
+		outline-offset: 2px;
+	}
+
+	/* Firefox draws a placeholder at half opacity unless told otherwise. */
+	::placeholder {
+		color: var(--q-ink-3);
+		opacity: 1;
+	}
+
+	:is(button, summary, select, a[href], [role="button"], [data-word]),
+	input:is([type="checkbox"], [type="radio"], [type="submit"], [type="button"]) {
+		cursor: pointer;
+	}
+
+	:disabled,
+	[aria-disabled="true"] {
+		cursor: not-allowed;
+	}
+
+	a[href]:active,
+	button:not(:disabled, .lanna-press, .q-btn):active,
+	[role="button"]:not([aria-disabled="true"], .lanna-press):active {
+		opacity: 0.78;
+	}
+}
+
+/* Apple's interface guidelines ask for a 44 px target under a finger. */
+@media (pointer: coarse) {
+	[data-sidebar] :is(a, button, [role="button"]) {
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+	}
+}
+
+html[data-sidebar-resizing] {
+	cursor: col-resize;
+	user-select: none;
+}
+html[data-sidebar-resizing="y"] {
+	cursor: row-resize;
+}
+html[data-sidebar-resizing] .sidebar-motion {
+	transition: none !important;
+}
+
+@media print {
+	:is(button, aside, nav, [role="button"]),
+	:is([data-testid="chat-board"], [data-testid="composer-dock"], [data-testid="diacritic-bar"]) {
+		display: none !important;
+	}
+
+	html,
+	body,
+	.h-dvh,
+	.overflow-y-auto,
+	[data-chat-page] {
+		height: auto !important;
+		max-height: none !important;
+		overflow: visible !important;
+	}
+
+	article {
+		break-inside: avoid;
+	}
+
+	.lanna-fade-out {
+		mask-image: none;
+	}
+
+	.lanna-recede {
+		opacity: 1;
+	}
+
+	@page {
+		margin: 1.5cm;
+	}
+}

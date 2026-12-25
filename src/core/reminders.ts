@@ -260,3 +260,36 @@ export function shouldTriggerNudge(options: {
 
 	return null;
 }
+
+export function readNotificationSettings(raw: Record<string, unknown>): NotificationSettings {
+	const out: NotificationSettings = {
+		enabled: typeof raw.enabled === "boolean" ? raw.enabled : DEFAULT_NOTIFICATION_SETTINGS.enabled,
+		times: Array.isArray(raw.times)
+			? raw.times
+					.filter((t): t is string => typeof t === "string" && isValidTimeString(t))
+					.map(normalizeTimeString)
+					.slice(0, 10)
+			: [...DEFAULT_NOTIFICATION_SETTINGS.times],
+		soundPreset:
+			typeof raw.soundPreset === "string" && (NOTIFICATION_SOUND_PRESETS as readonly string[]).includes(raw.soundPreset)
+				? (raw.soundPreset as NotificationSoundPreset)
+				: DEFAULT_NOTIFICATION_SETTINGS.soundPreset,
+		customSoundName:
+			typeof raw.customSoundName === "string" && raw.customSoundName.trim()
+				? raw.customSoundName.trim().slice(0, 100)
+				: undefined,
+		inAppBanner: typeof raw.inAppBanner === "boolean" ? raw.inAppBanner : DEFAULT_NOTIFICATION_SETTINGS.inAppBanner,
+		systemNotification:
+			typeof raw.systemNotification === "boolean"
+				? raw.systemNotification
+				: DEFAULT_NOTIFICATION_SETTINGS.systemNotification,
+		smartAutoNudge: raw.smartAutoNudge === true && raw.extraTimesOptIn === true,
+		extraTimesOptIn: raw.extraTimesOptIn === true,
+		autoScheduleTasks:
+			typeof raw.autoScheduleTasks === "boolean"
+				? raw.autoScheduleTasks
+				: DEFAULT_NOTIFICATION_SETTINGS.autoScheduleTasks,
+		aiAssisted: typeof raw.aiAssisted === "boolean" ? raw.aiAssisted : DEFAULT_NOTIFICATION_SETTINGS.aiAssisted,
+	};
+	return out;
+}

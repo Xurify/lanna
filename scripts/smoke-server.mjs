@@ -1,187 +1,96 @@
+// Starts the packaged server the way the desktop app does, on an empty profile, and opens its main pages.
+//
+//   smoke-server.mjs [--electron]    with Electron's own Node instead of this one
+
 import { spawn } from "node:child_process";
-import * as fs from "node:fs";
-import * as http from "node:http";
+import fs from "node:fs";
+import http from "node:http";
 import { createRequire } from "node:module";
-import * as net from "node:net";
-import * as os from "node:os";
-import * as path from "node:path";
-import { probeEnv, verifyProviderRuntimeAsync } from "./smoke-provider-runtime.mjs";
+import net from "node:net";
+import path from "node:path";
+import { withCleanHome } from "./lib/clean-home.mjs";
+import { checkProviders } from "./smoke-provider-runtime.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
-const STANDALONE = path.join(ROOT, ".next", "standalone");
-const SERVER = path.join(STANDALONE, "server.js");
-const ELECTRON_MODE = process.argv.includes("--electron");
-const RUNTIME = ELECTRON_MODE ? createRequire(import.meta.url)("electron") : process.execPath;
+const { waitUntilUp } = createRequire(import.meta.url)("../electron/server-ready.cjs");
 
-const POLL_MS = 25;
-const BOOT_TIMEOUT_MS = 30_000;
-const PROBES = ["/start", "/api/models", "/api/settings"];
-
-if (!fs.existsSync(SERVER)) {
-	console.error("[smoke-server] .next/standalone/server.js missing — run next build first.");
-	process.exit(1);
-}
+const SERVER = path.join(import.meta.dirname, "..", ".next", "standalone");
+const ANSWER_LIMIT_MS = 10_000;
+const LOG_LINES_SHOWN = 40;
+const PAGES = ["/", "/start", "/curriculum", "/review", "/read", "/watch", "/words", "/progress"];
+const APIS = ["/api/models", "/api/settings", "/api/read", "/api/watch"];
 
 function freePort() {
 	return new Promise((resolve, reject) => {
-		const server = net.createServer();
-		server.listen(0, "127.0.0.1", () => {
-			const address = server.address();
-			server.close(() => resolve(typeof address === "object" && address ? address.port : 0));
-		});
-		server.on("error", reject);
-	});
-}
-
-function get(url) {
-	return new Promise((resolve) => {
-		const request = http.get(url, (response) => {
-			response.resume();
-			resolve({ status: response.statusCode ?? 0, location: response.headers.location ?? "" });
-		});
-		request.on("error", () => resolve({ status: 0, location: "" }));
-		request.setTimeout(5000, () => {
-			request.destroy();
-			resolve({ status: 0, location: "" });
+		const probe = net.createServer().once("error", reject);
+		probe.listen(0, "127.0.0.1", () => {
+			const { port } = probe.address();
+			probe.close(() => resolve(port));
 		});
 	});
 }
 
-function isFirstRunRedirect(response) {
-	return response.status === 307 && new URL(response.location, "http://127.0.0.1").pathname === "/start";
+function statusOf(address, headers = {}) {
+	return new Promise((resolve, reject) => {
+		http
+			.get(address, { headers, timeout: ANSWER_LIMIT_MS }, (answer) => {
+				answer.resume();
+				resolve(answer.statusCode);
+			})
+			.once("timeout", () => reject(new Error(`${address} did not answer in time`)))
+			.once("error", reject);
+	});
 }
 
-async function main() {
-	const providerPromise = verifyProviderRuntimeAsync(STANDALONE, RUNTIME);
-	providerPromise.catch(() => {});
+async function openEverything(address) {
+	// An empty profile is sent to /start.
+	const wanted = [...PAGES.map((route) => [route, [200, 307]]), ...APIS.map((route) => [route, [200]])];
+	await Promise.all(
+		wanted.map(async ([route, statuses]) => {
+			const status = await statusOf(address + route);
+			if (!statuses.includes(status)) throw new Error(`${route} answered ${status}`);
+		}),
+	);
+	// Another site can point its own name at 127.0.0.1; the server must not answer to that name.
+	const stranger = await statusOf(`${address}/api/settings`, { host: "elsewhere.example" });
+	if (stranger !== 401 && stranger !== 403) throw new Error(`a foreign Host header was answered with ${stranger}`);
+	if (fs.existsSync(path.join(SERVER, "data"))) throw new Error("the server wrote data/ beside its own code");
+	return wanted.length;
+}
 
-	const port = await freePort();
-	const url = `http://127.0.0.1:${port}`;
-	const home = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-smoke-"));
-	const dataDir = path.join(home, "data");
-	const authFile = path.join(home, "auth.json");
-	fs.writeFileSync(authFile, "{}\n", "utf-8");
-
-	const tail = [];
-	let tailBytes = 0;
-	let signalReady = null;
-	const readySignal = new Promise((resolve) => {
-		signalReady = resolve;
-	});
-	const keep = (buffer) => {
-		const text = buffer.toString();
-		if (/Ready in|Listening on/i.test(text) && signalReady) {
-			signalReady();
-			signalReady = null;
-		}
-		for (const line of text.split("\n")) {
-			tail.push(line);
-			tailBytes += line.length + 1;
-		}
-		while (tailBytes > 16_000 && tail.length > 2) {
-			tailBytes -= tail[0].length + 1;
-			tail.shift();
-		}
-	};
-	const dumpTail = () => {
-		console.error(`--- server log tail ${"-".repeat(20)}`);
-		for (const line of tail.slice(-40)) if (line.trim()) console.error(`    ${line}`);
-	};
-
-	console.log(`[smoke-server] runtime: ${ELECTRON_MODE ? "Electron bundled Node" : "host Node"}`);
-	const child = spawn(RUNTIME, [SERVER], {
-		cwd: STANDALONE,
-		env: {
-			...probeEnv(process.env, home),
-			...(ELECTRON_MODE ? { ELECTRON_RUN_AS_NODE: "1" } : {}),
-			NODE_ENV: "production",
-			PORT: String(port),
-			HOSTNAME: "127.0.0.1",
-			LANNA_DATA_DIR: dataDir,
-			LANNA_AUTH_FILE: authFile,
-		},
-		stdio: ["ignore", "pipe", "pipe"],
-	});
-	let exited = false;
-	child.stdout.on("data", keep);
-	child.stderr.on("data", keep);
-	child.on("exit", () => {
-		exited = true;
-		if (signalReady) {
-			signalReady();
-			signalReady = null;
-		}
-	});
-
-	const kill = () =>
-		new Promise((resolve) => {
-			if (exited) return resolve();
-			const done = () => {
-				clearTimeout(forceKill);
-				resolve();
-			};
-			child.once("exit", done);
-			child.kill("SIGTERM");
-			const forceKill = setTimeout(() => {
-				if (!exited) {
-					try {
-						child.kill("SIGKILL");
-					} catch {}
-				}
-				done();
-			}, 3000);
-			forceKill.unref();
+function checkServer(runtime) {
+	return withCleanHome(async ({ env }) => {
+		const port = await freePort();
+		const address = `http://127.0.0.1:${port}`;
+		const log = [];
+		const server = spawn(runtime, [path.join(SERVER, "server.js")], {
+			cwd: SERVER,
+			env: { ...env, PORT: String(port), HOSTNAME: "127.0.0.1" },
+			stdio: ["ignore", "pipe", "pipe"],
 		});
-
-	let failed = null;
-	try {
-		let boot = { status: 0, location: "" };
-		const deadline = Date.now() + BOOT_TIMEOUT_MS;
-		while (Date.now() < deadline) {
-			if (exited) throw new Error(`server exited before answering on ${url}`);
-			boot = await get(url);
-			if (boot.status === 200 || isFirstRunRedirect(boot)) break;
-			if (boot.status >= 400) break;
-			await Promise.race([readySignal, new Promise((resolve) => setTimeout(resolve, POLL_MS))]);
-		}
-		if (boot.status !== 200 && !isFirstRunRedirect(boot)) {
-			throw new Error(`server never answered on ${url} (last status: ${boot.status} ${boot.location})`);
-		}
-		console.log(
-			`[smoke-server] boot ok: GET / → ${boot.status}${boot.status === 200 ? "" : ` → ${boot.location} (first run)`} (${url})`,
-		);
-
-		const probeResults = await Promise.all(
-			PROBES.map(async (route) => {
-				const { status } = await get(url + route);
-				return { route, status };
-			}),
-		);
-		for (const { route, status } of probeResults) {
-			if (status !== 200) throw new Error(`GET ${route} → ${status} (expected 200)`);
-			console.log(`[smoke-server] GET ${route} → 200`);
-		}
-
-		await providerPromise;
-	} catch (error) {
-		failed = error;
-		await providerPromise.catch(() => {});
-	} finally {
-		await kill();
+		const ended = new Promise((resolve) => server.once("exit", resolve));
+		for (const output of [server.stdout, server.stderr]) output.on("data", (chunk) => log.push(String(chunk)));
 		try {
-			fs.rmSync(home, { recursive: true, force: true });
-		} catch {}
-	}
-
-	if (failed) {
-		console.error(`[smoke-server] FAIL: ${failed.message}`);
-		dumpTail();
-		process.exit(1);
-	}
-	console.log("[smoke-server] smoke passed — the packaged server boots and serves.");
+			const started = performance.now();
+			await waitUntilUp(address, { child: server });
+			const startMs = Math.round(performance.now() - started);
+			return `the packaged server starts in ${startMs} ms and answers on ${await openEverything(address)} routes`;
+		} catch (error) {
+			const lines = log.join("").trimEnd().split("\n").slice(-LOG_LINES_SHOWN);
+			throw new Error(`${error.message}\n\nThe server's last lines:\n${lines.join("\n")}`, { cause: error });
+		} finally {
+			server.kill("SIGKILL");
+			await ended;
+		}
+	});
 }
 
-main().catch((error) => {
-	console.error(`[smoke-server] FAIL: ${error.message}`);
+const runtime = process.argv.includes("--electron") ? createRequire(import.meta.url)("electron") : process.execPath;
+if (!fs.existsSync(path.join(SERVER, "server.js"))) {
+	console.error("There is no packaged server yet. Run `bun run build` first.");
 	process.exit(1);
-});
+}
+const results = await Promise.allSettled([checkServer(runtime), checkProviders(SERVER, runtime)]);
+for (const { value, reason } of results)
+	if (reason) console.error(reason);
+	else console.log(value);
+if (results.some(({ status }) => status === "rejected")) process.exitCode = 1;

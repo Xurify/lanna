@@ -24,11 +24,6 @@ export const MAX_NOTE_TITLE = 200;
 export const MAX_NOTE_LINKS = 20;
 const MAX_LINK_CHARS = 2048;
 
-interface NoteMoment {
-	sec: number;
-	text: string;
-}
-
 const STAMP = /\[(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\](?!\()/g;
 
 export const MENTION = /@\[((?:\\.|[^\]\\\n])*)\]\((https?:\/\/[^\s)]+)\)/g;
@@ -60,18 +55,6 @@ export function noteWords(markdown: string): number {
 
 export function stampFor(sec: number): string {
 	return `[${formatClock(sec)}]`;
-}
-
-export function noteMoments(body: string): NoteMoment[] {
-	const moments: NoteMoment[] = [];
-	for (const line of body.split("\n")) {
-		for (const m of line.matchAll(STAMP)) {
-			const [h, min, s] = [Number(m[1] ?? 0), Number(m[2]), Number(m[3])];
-			if (s > 59 || (m[1] !== undefined && min > 59)) continue;
-			moments.push({ sec: h * 3600 + min * 60 + s, text: plainLine(line) });
-		}
-	}
-	return moments;
 }
 
 export function noteVideo(note: Pick<Note, "links">): NoteLink | undefined {

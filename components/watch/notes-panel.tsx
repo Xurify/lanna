@@ -34,7 +34,7 @@ export function NotesPanel() {
 						? "Write down what you hear. Paste a YouTube link into a note and stamp its moments."
 						: `${notes.length} ${notes.length === 1 ? "note" : "notes"}, with links and videos or without`}
 				</p>
-				<Link href="/notes?new=1" className="q-btn sec t h-10 shrink-0 rounded-xl px-3.5" data-testid="notes-new">
+				<Link href="/notes?new=1" className="q-btn sec t shrink-0" data-testid="notes-new">
 					<PlusIcon className="size-4" strokeWidth={1.8} />
 					New note
 				</Link>

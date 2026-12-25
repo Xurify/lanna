@@ -24,7 +24,7 @@ export function SpeakHeader({
 				<ArrowLeftIcon className="size-3.5" />
 				<CapLabel>{back.label}</CapLabel>
 			</Link>
-			<h1 className="mt-1 font-ui text-[28px] font-[600] tracking-[-0.028em] text-foreground" lang={titleLang}>
+			<h1 className="q-title mt-1" lang={titleLang}>
 				{title}
 			</h1>
 			{lead && <p className="mt-1 max-w-2xl font-prose text-[15px] text-ink-3">{lead}</p>}

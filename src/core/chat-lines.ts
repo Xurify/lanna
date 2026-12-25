@@ -34,8 +34,8 @@ export function learnerLines(messages: readonly Line[]): Map<number, LearnerLine
 				if (!completedChatRecord(part)) continue;
 				if (part.type === "tool-pose") questionOpen = true;
 				if (part.type !== "tool-grade") continue;
-				const input = part.input as { verdict?: ChatVerdict; hinted?: boolean } | undefined;
-				if (!input?.verdict) continue;
+				const input = part.input as { verdict?: ChatVerdict; hinted?: boolean; unprompted?: boolean } | undefined;
+				if (!input?.verdict || input.unprompted) continue;
 				if (awaitingGrade && !awaitingGrade.grade)
 					awaitingGrade.grade = { verdict: input.verdict, hinted: input.hinted === true };
 				questionOpen = input.verdict === "wrong";

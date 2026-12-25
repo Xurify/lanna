@@ -1,9 +1,3 @@
-/**
- * ADDING A LANGUAGE FROM THE APP (2026-11-05): the word rules on a few
- * Wiktionary lines, and the background task end to end on a fake network,
- * in a throwaway data folder.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -445,7 +439,7 @@ describe("adding a language in the background", () => {
 		const world = JSON.parse(fs.readFileSync(path.join(folder, "world.json"), "utf-8"));
 		assert.equal(world.city, "Brno");
 		assert.equal(world.scenes.cafe.title, "V kavárně");
-		assert.match(fs.readFileSync(path.join(folder, "prompt.md"), "utf-8"), /teaches \*\*Czech\*\* \(Čeština\)/);
+		assert.match(fs.readFileSync(path.join(folder, "prompt.md"), "utf-8"), /teach \*\*Czech\*\* \(Čeština\)/);
 
 		assert.deepEqual(config.addedLanguageIds(), ["czech"]);
 		assert.equal(config.isLanguageProfile("czech"), true);

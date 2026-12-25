@@ -341,7 +341,7 @@ export function CountryFlag({ lang, code, className, title }: CountryFlagProps) 
 			) : null}
 			<span
 				aria-hidden="true"
-				className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[rgb(var(--q-shadow-rgb)/0.14)] dark:ring-white/[0.12]"
+				className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-[color-mix(in_srgb,var(--q-shadow)_14%,transparent)] dark:ring-white/[0.12]"
 			/>
 		</span>
 	);

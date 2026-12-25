@@ -1,12 +1,8 @@
-/**
- * The tutor's own Slovak is checked once before a pose or grade commits the
- * reply (ownSlipOf in src/agent/teacher-agent.ts).
- */
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
-import { createChatAgent, ownSlipOf } from "../src/agent/teacher-agent.ts";
+import { ownSlipOf } from "../src/agent/own-reply.ts";
+import { createChatAgent } from "../src/agent/teacher-agent.ts";
 import { ownReplyNote } from "../src/core/slovak-check.ts";
 
 const said = (text: string) => ({ role: "user", content: text });

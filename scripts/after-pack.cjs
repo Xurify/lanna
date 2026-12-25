@@ -1,30 +1,22 @@
-// electron-builder afterPack hook:
-//   macOS: actool's fallback icns caps at 256px, so replace it with build/icon.icns.
-//   Windows/Linux: trim Chromium locales/*.pak to en-US.pak (matching mac.electronLanguages: [en]).
+// electron-builder runs this on each packaged app before it makes the installer.
+
 const fs = require("node:fs");
 const path = require("node:path");
 
-const KEPT_ELECTRON_LOCALES = new Set(["en-US.pak", "en-US.pak.info"]);
+function useFullSizeMacIcon({ appOutDir, packager }) {
+	// Apple's actool writes a fallback icon for macOS before 26 that stops at 256 pixels.
+	const resources = path.join(appOutDir, `${packager.appInfo.productFilename}.app`, "Contents", "Resources");
+	fs.copyFileSync(path.join(packager.info.projectDir, "build", "icon.icns"), path.join(resources, "icon.icns"));
+}
+
+function dropOtherLanguages({ appOutDir }) {
+	// Chromium ships its own menus and dialogs in about 50 languages; mac.electronLanguages does this on macOS.
+	const folder = path.join(appOutDir, "locales");
+	if (!fs.existsSync(folder)) return;
+	for (const name of fs.readdirSync(folder)) if (!name.startsWith("en-US.pak")) fs.rmSync(path.join(folder, name));
+}
 
 module.exports = async function afterPack(context) {
-	if (context.electronPlatformName === "darwin") {
-		const appBundle = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
-		const target = path.join(appBundle, "Contents", "Resources", "icon.icns");
-		const source = path.join(context.packager.info.projectDir, "build", "icon.icns");
-		fs.copyFileSync(source, target);
-		console.log(`[after-pack] pre-Tahoe fallback icns (full-res) → ${target}`);
-		return;
-	}
-
-	const localesDir = path.join(context.appOutDir, "locales");
-	if (!fs.existsSync(localesDir)) return;
-	let removedCount = 0;
-	for (const entry of fs.readdirSync(localesDir)) {
-		if (KEPT_ELECTRON_LOCALES.has(entry)) continue;
-		fs.rmSync(path.join(localesDir, entry), { force: true });
-		removedCount += 1;
-	}
-	if (removedCount > 0) {
-		console.log(`[after-pack] pruned ${removedCount} unused Chromium locale packs from ${localesDir}`);
-	}
+	if (context.electronPlatformName === "darwin") useFullSizeMacIcon(context);
+	else dropOtherLanguages(context);
 };

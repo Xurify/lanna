@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangleIcon, BotMessageSquareIcon, FlagIcon, StarIcon } from "lucide-react";
+import { AlertTriangleIcon, FlagIcon, PenLineIcon, StarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { renderAheadLesson } from "@/components/instant-navigation";
 import { UnitBadge } from "@/components/unit-badge";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tip } from "@/components/ui/tip";
 import {
 	examLine,
 	TUTOR_SESSIONS,
@@ -25,8 +25,11 @@ function unitLine(u: UnitState, active: boolean): string {
 				? "Reached · prove it in a Speak scene"
 				: "Reached"
 			: u.status === "skipped"
-				? "Passed in placement"
+				? u.skippedBy === "exam"
+					? "Reached by exam"
+					: "Passed in placement"
 				: (u.needs ?? u.tagline);
+	if (u.skippedBy === "exam") return `Tested out${pct ? ` · ${pct}` : ""} · open any time`;
 	if (u.status === "skipped")
 		return u.kind === "tutor"
 			? "Passed in placement · open any time"
@@ -59,6 +62,7 @@ const WEAK_SOURCE_NAMES: Record<string, string> = {
 	lesson: "Lessons",
 	review: "Review",
 	chat: "Chats",
+	writing: "Writing",
 };
 
 function WeakSpotHover({ unit, weak }: { unit: UnitState; weak: WeakSpotSummary }) {
@@ -68,25 +72,12 @@ function WeakSpotHover({ unit, weak }: { unit: UnitState; weak: WeakSpotSummary 
 	const mendPercent = Math.round(WEAK_MEND_ACCURACY * 100);
 
 	return (
-		<TooltipProvider delayDuration={150}>
-			<Tooltip disableHoverableContent={false}>
-				<TooltipTrigger asChild>
-					<span
-						tabIndex={0}
-						className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-miss transition-colors hover:bg-[var(--q-miss-wash)] focus:outline-none focus:ring-1 focus:ring-miss"
-						aria-label={`Weak spot: ${weak.title}`}
-						data-testid={`weak-mark-${unit.id}`}
-					>
-						<AlertTriangleIcon className="size-3.5 shrink-0 text-miss" aria-hidden="true" />
-						<span className="text-[12px] font-[550]">Weak spot</span>
-					</span>
-				</TooltipTrigger>
-				<TooltipContent
-					side="top"
-					align="start"
-					sideOffset={6}
-					className="z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-3 text-left shadow-raise-hi"
-				>
+		<Tip
+			note
+			align="start"
+			className="w-72"
+			tip={
+				<>
 					<div className="flex items-start gap-2.5">
 						<div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-[var(--q-miss-wash)] text-miss">
 							<AlertTriangleIcon className="size-3.5" aria-hidden="true" />
@@ -140,46 +131,44 @@ function WeakSpotHover({ unit, weak }: { unit: UnitState; weak: WeakSpotSummary 
 							)}
 						</div>
 					</div>
-				</TooltipContent>
-			</Tooltip>
-		</TooltipProvider>
+				</>
+			}
+		>
+			<span
+				tabIndex={0}
+				className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-miss transition-colors hover:bg-[var(--q-miss-wash)] focus:outline-none focus:ring-1 focus:ring-miss"
+				aria-label={`Weak spot: ${weak.title}`}
+				data-testid={`weak-mark-${unit.id}`}
+			>
+				<AlertTriangleIcon className="size-3.5 shrink-0 text-miss" aria-hidden="true" />
+				<span className="text-[12px] font-[550]">Weak spot</span>
+			</span>
+		</Tip>
 	);
 }
 
 function TutorSessionHover({ unit }: { unit: UnitState }) {
 	return (
-		<TooltipProvider delayDuration={150}>
-			<Tooltip disableHoverableContent={false}>
-				<TooltipTrigger asChild>
-					<span
-						tabIndex={0}
-						className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-xp transition-colors hover:bg-xp/15 focus:outline-none focus:ring-1 focus:ring-xp"
-						aria-label="With the tutor"
-						data-testid={`tutor-hint-${unit.id}`}
-					>
-						<BotMessageSquareIcon className="size-3.5 shrink-0 text-xp" aria-hidden="true" />
-						<span className="cap-center text-[12px] font-[550]">Tutor</span>
-					</span>
-				</TooltipTrigger>
-				<TooltipContent
-					side="top"
-					align="start"
-					sideOffset={6}
-					className="z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-3 text-left shadow-raise-hi"
-				>
+		<Tip
+			note
+			align="start"
+			className="w-72"
+			tip={
+				<>
 					<div className="flex items-start gap-2.5">
-						<div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-xp/15 text-xp">
-							<BotMessageSquareIcon className="size-3.5" aria-hidden="true" />
+						<div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-teal/15 text-teal">
+							<PenLineIcon className="size-3.5" aria-hidden="true" />
 						</div>
 						<div className="min-w-0 flex-1 space-y-1.5">
 							<div className="flex items-baseline justify-between gap-1.5">
 								<span className="text-xs font-semibold text-foreground">With the tutor</span>
-								<span className="rounded bg-xp/10 px-1 py-0.5 text-[10px] font-semibold text-xp">Guided session</span>
+								<span className="rounded bg-teal/10 px-1 py-0.5 text-[10px] font-semibold text-teal">
+									Guided session
+								</span>
 							</div>
 							<p className="text-xs font-semibold text-foreground">{unit.grammarTerm ?? unit.title}</p>
 							<p className="text-[11px] leading-relaxed text-muted-foreground">
-								Interactive 1-on-1 session with your tutor. Explains pronunciation rules, sentence structure, and
-								grammar concepts aloud with examples before you drill them.
+								The tutor explains this with examples and asks you to use it, before you drill it.
 							</p>
 							{unit.tagline && (
 								<p className="border-t border-border/50 pt-1.5 text-[10px] italic text-muted-foreground">
@@ -188,33 +177,30 @@ function TutorSessionHover({ unit }: { unit: UnitState }) {
 							)}
 						</div>
 					</div>
-				</TooltipContent>
-			</Tooltip>
-		</TooltipProvider>
+				</>
+			}
+		>
+			<span
+				tabIndex={0}
+				className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-teal transition-colors hover:bg-teal/15 focus:outline-none focus:ring-1 focus:ring-teal"
+				aria-label="With the tutor"
+				data-testid={`tutor-hint-${unit.id}`}
+			>
+				<PenLineIcon className="size-3.5 shrink-0 text-teal" aria-hidden="true" />
+				<span className="cap-center text-[12px] font-[550]">Tutor</span>
+			</span>
+		</Tip>
 	);
 }
 
 function StarredGoalHover({ unit }: { unit: UnitState }) {
 	return (
-		<TooltipProvider delayDuration={150}>
-			<Tooltip disableHoverableContent={false}>
-				<TooltipTrigger asChild>
-					<span
-						tabIndex={0}
-						className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-teal transition-colors hover:bg-teal-wash focus:outline-none focus:ring-1 focus:ring-teal"
-						aria-label="Priority goal"
-						data-testid={`starred-hint-${unit.id}`}
-					>
-						<StarIcon className="size-3.5 shrink-0 fill-teal text-teal" aria-hidden="true" />
-						<span className="text-[12px] font-[550]">Priority</span>
-					</span>
-				</TooltipTrigger>
-				<TooltipContent
-					side="top"
-					align="start"
-					sideOffset={6}
-					className="z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-3 text-left shadow-raise-hi"
-				>
+		<Tip
+			note
+			align="start"
+			className="w-72"
+			tip={
+				<>
 					<div className="flex items-start gap-2.5">
 						<div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-teal-wash text-teal-2">
 							<StarIcon className="size-3.5 fill-teal" aria-hidden="true" />
@@ -233,33 +219,30 @@ function StarredGoalHover({ unit }: { unit: UnitState }) {
 							</p>
 						</div>
 					</div>
-				</TooltipContent>
-			</Tooltip>
-		</TooltipProvider>
+				</>
+			}
+		>
+			<span
+				tabIndex={0}
+				className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-teal transition-colors hover:bg-teal-wash focus:outline-none focus:ring-1 focus:ring-teal"
+				aria-label="Priority goal"
+				data-testid={`starred-hint-${unit.id}`}
+			>
+				<StarIcon className="size-3.5 shrink-0 fill-teal text-teal" aria-hidden="true" />
+				<span className="text-[12px] font-[550]">Priority</span>
+			</span>
+		</Tip>
 	);
 }
 
 function CanDoGoalHover({ unit }: { unit: UnitState }) {
 	return (
-		<TooltipProvider delayDuration={150}>
-			<Tooltip disableHoverableContent={false}>
-				<TooltipTrigger asChild>
-					<span
-						tabIndex={0}
-						className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-ink-2 transition-colors hover:bg-well focus:outline-none focus:ring-1 focus:ring-ink-3"
-						aria-label="Can-do goal"
-						data-testid={`goal-hint-${unit.id}`}
-					>
-						<FlagIcon className="size-3.5 shrink-0 text-ink-2" aria-hidden="true" />
-						<span className="cap-center text-[12px] font-[550]">Goal</span>
-					</span>
-				</TooltipTrigger>
-				<TooltipContent
-					side="top"
-					align="start"
-					sideOffset={6}
-					className="z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-3 text-left shadow-raise-hi"
-				>
+		<Tip
+			note
+			align="start"
+			className="w-72"
+			tip={
+				<>
 					<div className="flex items-start gap-2.5">
 						<div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-well text-ink-2">
 							<FlagIcon className="size-3.5" aria-hidden="true" />
@@ -280,32 +263,31 @@ function CanDoGoalHover({ unit }: { unit: UnitState }) {
 							)}
 						</div>
 					</div>
-				</TooltipContent>
-			</Tooltip>
-		</TooltipProvider>
+				</>
+			}
+		>
+			<span
+				tabIndex={0}
+				className="inline-flex cursor-help items-center gap-1 rounded px-1 py-0.5 text-ink-2 transition-colors hover:bg-well focus:outline-none focus:ring-1 focus:ring-ink-3"
+				aria-label="Can-do goal"
+				data-testid={`goal-hint-${unit.id}`}
+			>
+				<FlagIcon className="size-3.5 shrink-0 text-ink-2" aria-hidden="true" />
+				<span className="cap-center text-[12px] font-[550]">Goal</span>
+			</span>
+		</Tip>
 	);
 }
 
 function TermHover({ unit }: { unit: UnitState }) {
 	if (!unit.slovakTerm) return null;
 	return (
-		<TooltipProvider delayDuration={150}>
-			<Tooltip disableHoverableContent={false}>
-				<TooltipTrigger asChild>
-					<span
-						tabIndex={0}
-						className="inline-flex max-w-[120px] shrink truncate cursor-help items-center rounded-md bg-accent/80 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-well hover:text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
-						aria-label={`Grammar term: ${unit.slovakTerm}`}
-					>
-						<span className="truncate">{unit.slovakTerm}</span>
-					</span>
-				</TooltipTrigger>
-				<TooltipContent
-					side="top"
-					align="start"
-					sideOffset={6}
-					className="z-50 w-64 max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-3 text-left shadow-raise-hi"
-				>
+		<Tip
+			note
+			align="start"
+			className="w-64"
+			tip={
+				<>
 					<div className="space-y-1.5">
 						<div className="flex items-baseline justify-between gap-1.5">
 							<span className="text-xs font-semibold text-foreground">{unit.slovakTerm}</span>
@@ -316,9 +298,17 @@ function TermHover({ unit }: { unit: UnitState }) {
 						{unit.grammarTerm && <p className="text-xs font-semibold text-foreground/90">{unit.grammarTerm}</p>}
 						{unit.tagline && <p className="text-[11px] leading-relaxed text-muted-foreground">{unit.tagline}</p>}
 					</div>
-				</TooltipContent>
-			</Tooltip>
-		</TooltipProvider>
+				</>
+			}
+		>
+			<span
+				tabIndex={0}
+				className="cursor-help rounded-md text-xs font-normal text-ink-3 transition-colors hover:text-foreground focus:outline-none focus:ring-1 focus:ring-teal"
+				aria-label={`Grammar term: ${unit.slovakTerm}`}
+			>
+				{unit.slovakTerm}
+			</span>
+		</Tip>
 	);
 }
 
@@ -372,35 +362,12 @@ function UnitBadgeHover({
 					: "Unlocked and ready to practice.";
 
 	return (
-		<TooltipProvider delayDuration={150}>
-			<Tooltip disableHoverableContent={false}>
-				<TooltipTrigger asChild>
-					<span
-						className={cn("inline-flex cursor-help", skipped && "opacity-60")}
-						onClick={(e) => {
-							if (locked) {
-								e.preventDefault();
-								e.stopPropagation();
-							}
-						}}
-					>
-						<UnitBadge
-							glyph={unit.glyph}
-							progress={unit.progress}
-							done={done}
-							active={active}
-							locked={locked}
-							size="sm"
-							tone={tone}
-						/>
-					</span>
-				</TooltipTrigger>
-				<TooltipContent
-					side="right"
-					align="center"
-					sideOffset={8}
-					className="z-50 w-60 max-w-[calc(100vw-2rem)] rounded-xl bg-popover p-2.5 text-left shadow-raise-hi"
-				>
+		<Tip
+			note
+			side="right"
+			className="w-60"
+			tip={
+				<>
 					<div className="space-y-1">
 						<div className="flex items-center justify-between gap-1.5">
 							<span className="truncate text-xs font-semibold text-foreground">{unit.title}</span>
@@ -420,9 +387,29 @@ function UnitBadgeHover({
 						<p className="text-[10px] font-semibold text-muted-foreground">{typeName}</p>
 						<p className="text-[11px] leading-relaxed text-muted-foreground">{detail}</p>
 					</div>
-				</TooltipContent>
-			</Tooltip>
-		</TooltipProvider>
+				</>
+			}
+		>
+			<span
+				className={cn("inline-flex cursor-help", skipped && "opacity-60")}
+				onClick={(e) => {
+					if (locked) {
+						e.preventDefault();
+						e.stopPropagation();
+					}
+				}}
+			>
+				<UnitBadge
+					glyph={unit.glyph}
+					progress={unit.progress}
+					done={done}
+					active={active}
+					locked={locked}
+					size="sm"
+					tone={tone}
+				/>
+			</span>
+		</Tip>
 	);
 }
 
@@ -519,7 +506,7 @@ export function UnitRow({
 	);
 }
 
-export function ExamRow({ chapterId, summary }: { chapterId: string; summary: ExamSummary }) {
+export function ExamRow({ chapterId, summary, opens }: { chapterId: string; summary: ExamSummary; opens?: string }) {
 	const best = summary.best;
 	return (
 		<Link
@@ -536,7 +523,7 @@ export function ExamRow({ chapterId, summary }: { chapterId: string; summary: Ex
 			/>
 			<span className="min-w-0 flex-1">
 				<span className="block font-ui text-sm font-semibold text-foreground">Chapter exam</span>
-				<span className="block truncate font-ui text-xs text-muted-foreground">{examLine(summary)}</span>
+				<span className="block text-pretty font-ui text-xs text-muted-foreground">{examLine(summary, opens)}</span>
 			</span>
 		</Link>
 	);

@@ -1,10 +1,10 @@
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { listenGuideFacts, parseListenGuide, type ListenGuideRecord } from "../core/listen-guide.ts";
 import { digest } from "../core/mistakes.ts";
 import { LISTEN_MIN_MISSED, LISTEN_MIN_SESSIONS, LISTEN_MIN_TYPED } from "../core/listen-analysis.ts";
 import { analysisStore } from "../store/analysis.ts";
-import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
-import { aiMissing, aiSlot, aiStatus, friendlyAiError } from "./ai-status.ts";
+import { slotEngine } from "./engines.ts";
+import { aiMissing, aiStatus, friendlyAiError } from "./ai-status.ts";
 import { analyzeNow, mistakesReportOf, type MistakesReport } from "./mistakes-snapshot.ts";
 import { activeLanguage } from "./active-language.ts";
 import type { LanguageInfo } from "../core/language.ts";
@@ -34,17 +34,6 @@ Reply with one JSON object and nothing else:
 At most 4 patterns, 3 noticed, 4 tips, 4 trends and 4 next steps.`;
 }
 
-function readEngine(): { engine: PiEngine; model: string } | null {
-	const slot = aiSlot("strong");
-	if (!slot?.model) return null;
-	const spec = {
-		provider: slot.model.provider,
-		id: slot.model.id,
-		...(slot.thinkingLevel ? { thinkingLevel: slot.thinkingLevel } : {}),
-	};
-	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
-}
-
 export async function writeListenGuide(
 	opts: { force?: boolean; now?: Date; say?: (system: string, prompt: string) => Promise<string> } = {},
 ): Promise<MistakesReport> {
@@ -69,12 +58,11 @@ export async function writeListenGuide(
 	} else {
 		const status = aiStatus("strong");
 		if (!status.ready) throw new Error(aiMissing(status));
-		const resolved = readEngine();
+		const resolved = slotEngine("strong");
 		if (!resolved) throw new Error(aiMissing({ ready: false, reason: "no-model" }));
 		model = resolved.model;
 		try {
-			({ text } = await runSubagent([], {
-				role: "researcher",
+			({ text } = await askModel({
 				engine: resolved.engine,
 				systemPrompt: listenGuideSystem(),
 				prompt: `Facts:\n${facts}`,

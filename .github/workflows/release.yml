@@ -162,7 +162,7 @@ jobs:
         env:
           BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
       - name: Native renderer tests on this OS
-        run: node ./node_modules/electron/cli.js --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts
+        run: node ./node_modules/electron/cli.js --import tsx --test tests/pdf-document.test.ts tests/pdf-reader.test.ts
         env:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"

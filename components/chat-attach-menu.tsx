@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { FileTextIcon, ImageIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { uploadLearnerImage } from "@/components/chat-image-button";
 import { uploadLearnerPdf } from "@/components/chat-pdf-button";
-import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { MenuShell } from "@/components/menu-shell";
 import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
@@ -25,28 +24,6 @@ export function ChatAttachMenu({
 	const [open, setOpen] = useState(false);
 	const [state, setState] = useState<"idle" | "saving">("idle");
 	const [error, setError] = useState<string | null>(null);
-
-	useEffect(() => {
-		if (!open) return;
-		const onPointerDown = (event: PointerEvent) => {
-			const target = event.target;
-			if (!(target instanceof Element)) return;
-			if (target.closest("[data-lanna-menu]") || triggerRef.current?.contains(target)) return;
-			setOpen(false);
-		};
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
-			event.stopPropagation();
-			setOpen(false);
-			triggerRef.current?.focus();
-		};
-		document.addEventListener("pointerdown", onPointerDown);
-		document.addEventListener("keydown", onKeyDown);
-		return () => {
-			document.removeEventListener("pointerdown", onPointerDown);
-			document.removeEventListener("keydown", onKeyDown);
-		};
-	}, [open]);
 
 	async function handlePdf(file: File) {
 		setState("saving");
@@ -86,12 +63,9 @@ export function ChatAttachMenu({
 					aria-haspopup="menu"
 					disabled={state === "saving"}
 					data-error={error ? "true" : undefined}
-					onClick={(e) => {
-						blurAfterPointerClick(e);
-						setOpen((v) => !v);
-					}}
+					onClick={() => setOpen(!open)}
 					className={cn(
-						"flex shrink-0 items-center justify-center text-ink-3 transition-colors hover:bg-well hover:text-foreground disabled:opacity-60 data-[error=true]:text-miss",
+						"q-hit flex shrink-0 items-center justify-center text-ink-3 transition-colors hover:bg-well hover:text-foreground disabled:opacity-60 data-[error=true]:text-miss",
 						compact
 							? "size-8 rounded-full"
 							: "size-7 rounded-md border border-border/50 bg-card text-muted-foreground shadow-raise hover:border-border",
@@ -108,6 +82,7 @@ export function ChatAttachMenu({
 			{open && (
 				<MenuShell
 					anchorRef={triggerRef}
+					onDismiss={() => setOpen(false)}
 					testid="chat-attach-menu"
 					preferredSide="up"
 					align="left"
@@ -119,8 +94,7 @@ export function ChatAttachMenu({
 							role="menuitem"
 							data-testid="chat-image-button"
 							aria-label="Add image"
-							onClick={(e) => {
-								blurAfterPointerClick(e);
+							onClick={() => {
 								setOpen(false);
 								imageInputRef.current?.click();
 							}}
@@ -134,8 +108,7 @@ export function ChatAttachMenu({
 							role="menuitem"
 							data-testid="chat-pdf-button"
 							aria-label="Add PDF"
-							onClick={(e) => {
-								blurAfterPointerClick(e);
+							onClick={() => {
 								setOpen(false);
 								pdfInputRef.current?.click();
 							}}

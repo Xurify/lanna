@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { joinDictation, useDictation } from "@/components/dictation";
+import { joinDictation, useDictation } from "@/components/use-dictation";
 
 interface ChatDictationInput {
 	textRef: { readonly current: string };
@@ -8,7 +8,7 @@ interface ChatDictationInput {
 }
 
 export function useChatDictation({ textRef, applyText, composerInputRef }: ChatDictationInput) {
-	const dictation = useDictation({ append: (text) => applyText(joinDictation(textRef.current, text)) });
+	const dictation = useDictation((spoken) => applyText(joinDictation(textRef.current, spoken)));
 	const wasActiveRef = useRef(false);
 
 	useEffect(() => {

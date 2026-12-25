@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import {
 	draftFallbackTitle,
 	draftSystemPrompt,
@@ -16,7 +16,7 @@ import { writeFileAtomic } from "../store/atomic-file.ts";
 import { progressStore } from "../store/progress.ts";
 import { activeLanguage } from "./active-language.ts";
 import { aiMissing, aiStatus } from "./ai-status.ts";
-import { storyEngine } from "./story-engine-sync.ts";
+import { slotEngine } from "./engines.ts";
 
 export interface GenerateInput {
 	prompt: string;
@@ -56,10 +56,9 @@ export async function generateCheatsheetDraft(input: GenerateInput): Promise<Che
 		if (cached) return cached;
 	}
 
-	const engine = input.engine ?? storyEngine()?.engine;
+	const engine = input.engine ?? slotEngine("cheap", "off")?.engine;
 	if (!engine) throw new Error(aiMissing(aiStatus("cheap")));
-	const { text } = await runSubagent([], {
-		role: "researcher",
+	const { text } = await askModel({
 		engine,
 		systemPrompt: draftSystemPrompt({
 			language: language.english,

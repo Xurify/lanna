@@ -1,4 +1,4 @@
-import { SessionModel } from "../../components/session-core.ts";
+import { SessionModel } from "../../components/session/model.ts";
 import type { LannaMessage } from "../../src/core/chat-messages.ts";
 import { newUserMessage } from "../../src/core/chat-messages.ts";
 

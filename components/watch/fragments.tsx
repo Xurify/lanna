@@ -309,7 +309,7 @@ function Ready({
 								type="button"
 								disabled={!canPrepare || !!problem}
 								onClick={() => onPrepare(range)}
-								className="q-btn sec t h-9"
+								className="q-btn sec t"
 								title={canPrepare ? "Translate only this stretch and add it to My videos" : "Preparing needs an AI key"}
 								data-testid="watch-fragments-prepare"
 							>

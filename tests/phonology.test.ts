@@ -1,14 +1,3 @@
-/**
- * PHONOLOGICAL ACQUISITION TESTS (2026-11).
- *
- * Verifies the empirical phonology engine:
- * 1. Articulatory motor cues & diagnostic guidance: tests/sound-notes.test.tsx
- * 2. Functional Load weighting in pronunciation scoring
- * 3. Cross-linguistic contrast prioritization (PAM-L2)
- * 4. Slovak voicing assimilation & orthographic de-biasing
- * 5. Minimal-pair dataset validity & Ear Gym 2AFC exercise generator
- */
-
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
@@ -17,113 +6,14 @@ import {
 	EAR_GYM_ROUND,
 	earGymRound,
 	earGymXp,
-	functionalLoadWeightedScore,
-	getFunctionalWeight,
-	getPamContrastPriority,
 	getPhonologyData,
 	getPhonologyPairs,
-	getVoicingAssimilationNotes,
 	type PhonologyPair,
 } from "../src/core/phonology.ts";
 import { hasRhythmPage } from "../src/core/rhythm.ts";
 import { getSoundNote } from "../src/core/sound-notes.ts";
 
 const PHONOLOGY_PAIRS = getPhonologyData("slovak")!.pairs;
-
-describe("Functional Load (FL) weighting in pronunciation scoring", () => {
-	test("assigns weights based on communicative impact", () => {
-		// Vowel length and palatals alter word meanings and noun cases (High FL)
-		assert.equal(getFunctionalWeight("á", "slovak"), 1.5, "Long vowel á is high FL");
-		assert.equal(getFunctionalWeight("ť", "slovak"), 1.5, "Palatal stop ť is high FL");
-
-		// Standard consonants have medium FL
-		assert.equal(getFunctionalWeight("v", "slovak"), 1.0, "Consonant v is medium FL");
-
-		// Soft ľ is merged in Western Slovak without communicative breakdown (Low FL)
-		assert.equal(getFunctionalWeight("ľ", "slovak"), 0.3, "Soft ľ is low FL");
-	});
-
-	test("functionalLoadWeightedScore prevents over-penalizing benign mergers", () => {
-		// Learner produces word with 2 phonemes:
-		// Case A: misses soft ľ (score 20), but nails the vowel (score 100)
-		const caseA = [
-			{ p: "ľ", score: 20 },
-			{ p: "a", score: 100 },
-		];
-		// Unweighted average would be 60.
-		// Weighted: (20 * 0.3 + 100 * 1.5) / (0.3 + 1.5) = 156 / 1.8 ≈ 87!
-		const weightedA = functionalLoadWeightedScore(caseA, "slovak");
-		assert.ok(weightedA > 80, `Soft ľ miss only drops score to ${weightedA}, preserving communicative credit`);
-
-		// Case B: misses vowel length on á (score 20), but gets consonant right (score 100)
-		const caseB = [
-			{ p: "p", score: 100 },
-			{ p: "á", score: 20 },
-		];
-		// Weighted: (100 * 1.0 + 20 * 1.5) / (1.0 + 1.5) = 130 / 2.5 = 52.
-		const weightedB = functionalLoadWeightedScore(caseB, "slovak");
-		assert.ok(
-			weightedB <= 55,
-			`Vowel length miss severely drops score to ${weightedB} due to high communicative impact`,
-		);
-	});
-
-	test("returns 0 for empty phoneme array", () => {
-		assert.equal(functionalLoadWeightedScore([], "slovak"), 0);
-	});
-});
-
-describe("Perceptual Assimilation Model (PAM-L2) contrast prioritization", () => {
-	test("prioritizes vowel length for English/Russian learners (SC) but demotes for Estonian/Czech (TC)", () => {
-		const englishLearner = getPamContrastPriority("vowel_length", ["en"]);
-		assert.equal(englishLearner.category, "SC");
-		assert.equal(englishLearner.priority, "high");
-
-		const estonianLearner = getPamContrastPriority("vowel_length", ["en", "et"]);
-		assert.equal(estonianLearner.category, "TC");
-		assert.equal(estonianLearner.priority, "low");
-
-		const czechLearner = getPamContrastPriority("vowel_length", ["cs"]);
-		assert.equal(czechLearner.category, "TC");
-		assert.equal(czechLearner.priority, "low");
-	});
-
-	test("differentiates palatal contrasts by background", () => {
-		const englishLearner = getPamContrastPriority("palatals", ["en"]);
-		assert.equal(englishLearner.category, "SC");
-		assert.equal(englishLearner.priority, "high");
-
-		const russianLearner = getPamContrastPriority("palatals", ["ru"]);
-		assert.equal(russianLearner.category, "CG");
-		assert.equal(russianLearner.priority, "medium");
-
-		const hungarianLearner = getPamContrastPriority("palatals", ["hu"]);
-		assert.equal(hungarianLearner.category, "TC");
-		assert.equal(hungarianLearner.priority, "low");
-
-		const czechLearner = getPamContrastPriority("palatals", ["cs"]);
-		assert.equal(czechLearner.category, "TC");
-		assert.equal(czechLearner.priority, "low");
-	});
-});
-
-describe("Slovak voicing assimilation (*spodobovanie*) & orthographic rules", () => {
-	test("identifies standard regressive voicing assimilation in common words", () => {
-		const vcera = getVoicingAssimilationNotes("včera");
-		assert.ok(vcera);
-		assert.equal(vcera.phonetic, "ftʃɛra");
-		assert.ok(vcera.rule.includes("Regressive devoicing"));
-
-		const tazko = getVoicingAssimilationNotes("ťažko!");
-		assert.ok(tazko);
-		assert.equal(tazko.phonetic, "caʃkɔ");
-	});
-
-	test("returns null for regular non-assimilated words", () => {
-		assert.equal(getVoicingAssimilationNotes("stôl"), null);
-		assert.equal(getVoicingAssimilationNotes("voda"), null);
-	});
-});
 
 describe("Bundled phonology datasets validation", () => {
 	const bundledLangs = ["slovak", "russian", "estonian"];
@@ -234,7 +124,6 @@ describe("Bundled phonology datasets validation", () => {
 		assert.equal(getSoundNote("ť", "russian"), null);
 		assert.equal(getSoundNote("ť", "estonian"), null);
 		assert.equal(getSoundNote("ť", undefined), null);
-		assert.equal(getFunctionalWeight("ť", "russian"), 1.0);
 		assert.equal(hasRhythmPage(undefined), false);
 	});
 });

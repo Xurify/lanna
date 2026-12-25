@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ModelCatalogEntry } from "../src/core/contracts/models.ts";
-import { modelName, priceLabel, providerLabel, stampModelLabel } from "../components/model-names.ts";
+import { modelName, priceLabel, providerLabel } from "../components/model-names.ts";
 
 const haiku = {
 	id: "claude-haiku-5-5",
@@ -27,11 +27,5 @@ describe("model names for the learner", () => {
 		assert.equal(modelName([haiku], "anthropic", "claude-haiku-5-5"), "Claude Haiku 5.5");
 		assert.equal(modelName([haiku], "openrouter", "claude-haiku-5-5"), "claude-haiku-5-5");
 		assert.equal(modelName([], undefined, "claude-haiku-5-5"), "claude-haiku-5-5");
-	});
-
-	it("a usage stamp reads as the name and the provider", () => {
-		assert.equal(stampModelLabel([haiku], "anthropic:claude-haiku-5-5"), "Claude Haiku 5.5 · Anthropic");
-		assert.equal(stampModelLabel([], "openrouter:z-ai/glm-5.3-flash"), "glm-5.3-flash · OpenRouter");
-		assert.equal(stampModelLabel([], "z-ai/glm-5.3-flash"), "glm-5.3-flash");
 	});
 });

@@ -1,10 +1,3 @@
-/**
- * THE DEEP READ OF LISTENING (2026-11-03): the facts handed to the
- * model, its reply read back safely, the extra cuts the analysis keeps for it
- * (place in the session, sentence length, causes by week), and the service that
- * writes it once per set of figures. The model is a stub. Runs under an isolated
- * LANNA_DATA_DIR, so every app-module import is dynamic.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

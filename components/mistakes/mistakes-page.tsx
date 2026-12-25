@@ -10,12 +10,13 @@ import {
 	LoaderCircleIcon,
 	PlusIcon,
 	RefreshCwIcon,
-	SparklesIcon,
+	PenLineIcon,
 } from "lucide-react";
 import { EmptyState } from "@/components/quiet/empty-state";
 import { cn } from "@/lib/utils";
 import { SidebarToggle } from "@/components/sidebar";
 import {
+	dateWords,
 	FORM_SLIPS,
 	FORM_SLIP_LABEL,
 	guideReadiness,
@@ -23,7 +24,10 @@ import {
 	WEAK_BAR,
 	WEAK_CHAT_DAYS,
 	WEAK_CHAT_MISSES,
+	WEAK_WRITING_DAYS,
+	WEAK_WRITING_SLIPS,
 	type ChatAnalysis,
+	type WritingAnalysis,
 	type GuideData,
 	type MistakeAnalysis,
 	type MistakesReport,
@@ -79,7 +83,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 			</header>
 			<main className="mx-auto w-full max-w-3xl px-5 pb-20" data-testid="mistakes">
 				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Mistakes</h1>
+				<h1 className="q-title mt-3">Mistakes</h1>
 				<p className="q-line dim mt-2 max-w-2xl">
 					Read from your first tries: the answer you gave before any hint. A miss you then got right still counts here,
 					because that is the one to work on.
@@ -91,7 +95,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 							<>
 								Last analyzed{" "}
 								<time dateTime={a.at} suppressHydrationWarning className="font-semibold text-ink-2">
-									{new Date(a.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+									{dateWords(a.at, "dayAndTime")}
 								</time>
 								{a.from ? ` · ${a.reps} first tries, ${a.from} to ${a.to}` : ""}
 							</>
@@ -132,7 +136,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 					</p>
 				)}
 
-				{a && a.reps === 0 && !a.chat?.answers && !(a.hardwords ?? 0) ? (
+				{a && a.reps === 0 && !a.chat?.answers && !a.chat?.unprompted && !(a.hardwords ?? 0) && !a.writing?.slips ? (
 					<EmptyState
 						className="mt-8"
 						testid="mistakes-empty"
@@ -156,6 +160,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 							<GuideCard report={report!} busy={busy === "guide"} onWrite={(force) => void run("guide", force)} />
 							<MixupsSection a={a} />
 							{a.chat && <ChatSection chat={a.chat} />}
+							{a.writing && <WritingSection writing={a.writing} />}
 							<UnitsSection units={a.units} />
 							<WordsSection a={a} />
 							<WeeksSection a={a} />
@@ -341,7 +346,7 @@ function GuideCard({
 				</h2>
 				{guide && (
 					<p className="text-xs text-ink-3" suppressHydrationWarning>
-						Written {new Date(guide.at).toLocaleDateString(undefined, { dateStyle: "medium" })}
+						Written {dateWords(guide.at, "dayAndYear")}
 						{guideCurrent ? "" : " · your answers have changed since"}
 					</p>
 				)}
@@ -383,7 +388,7 @@ function GuideCard({
 						className="q-btn sec"
 						data-testid="mistakes-write-guide"
 					>
-						{busy ? <LoaderCircleIcon className="q-ico animate-spin" /> : <SparklesIcon className="q-ico" />}
+						{busy ? <LoaderCircleIcon className="q-ico animate-spin" /> : <PenLineIcon className="q-ico" />}
 						{guide ? (guideCurrent ? "Guide is up to date" : "Write it again") : "Write my guide"}
 					</button>
 					<p className="text-xs text-ink-3" data-testid="guide-privacy">
@@ -431,7 +436,11 @@ function NextSteps({ a }: { a: MistakeAnalysis }) {
 						title="Write with the words you keep missing"
 						line={`${hardwords} ${hardwords === 1 ? "word" : "words"} missed repeatedly in Review${hardwordsSample}`}
 					>
-						<Link href="/write" className={pairs > 0 ? "q-btn sec t" : "q-btn primary"} data-testid="step-hardwords">
+						<Link
+							href="/write?words=missed"
+							className={pairs > 0 ? "q-btn sec t" : "q-btn primary"}
+							data-testid="step-hardwords"
+						>
 							Start
 							<ArrowRightIcon className="q-ico" />
 						</Link>
@@ -542,12 +551,13 @@ function MixupsSection({ a }: { a: MistakeAnalysis }) {
 
 function ChatSection({ chat }: { chat: ChatAnalysis }) {
 	const lang = useActiveLanguage();
-	if (!chat.misses) return null;
+	const unprompted = chat.unprompted ?? 0;
+	if (!chat.misses && !unprompted) return null;
 	return (
 		<Section
 			id="mistakes-chats"
 			title="From your chats"
-			line={`${chat.answers} graded ${chat.answers === 1 ? "answer" : "answers"} in ${chat.chats} ${chat.chats === 1 ? "chat" : "chats"}: ${chat.firstTryRight} right with no hint, ${chat.misses} missed${chat.hinted ? `, ${chat.hinted} right after a hint` : ""}. A unit missed ${WEAK_CHAT_MISSES} times in ${WEAK_CHAT_DAYS} days goes on Today as a weak spot.`}
+			line={`${chat.answers} graded ${chat.answers === 1 ? "answer" : "answers"} in ${chat.chats} ${chat.chats === 1 ? "chat" : "chats"}: ${chat.firstTryRight} right with no hint, ${chat.misses} missed${chat.hinted ? `, ${chat.hinted} right after a hint` : ""}.${unprompted ? ` ${unprompted} more in messages you wrote on your own.` : ""} A unit missed ${WEAK_CHAT_MISSES} times in ${WEAK_CHAT_DAYS} days goes on Today as a weak spot.`}
 		>
 			{chat.units.length > 0 && (
 				<ul className="q-card flex flex-col divide-y divide-border" data-testid="mistakes-chat-units">
@@ -592,6 +602,45 @@ function ChatSection({ chat }: { chat: ChatAnalysis }) {
 							missed {t.misses} of {t.answers}
 							{t.chats > 1 ? ` · in ${t.chats} chats` : ""}
 						</p>
+					</li>
+				))}
+			</ul>
+		</Section>
+	);
+}
+
+function WritingSection({ writing }: { writing: WritingAnalysis }) {
+	const lang = useActiveLanguage();
+	if (!writing.slips) return null;
+	return (
+		<Section
+			id="mistakes-writing"
+			title="From your writing"
+			line={`${writing.slips} ${writing.slips === 1 ? "spot" : "spots"} in ${writing.texts} ${writing.texts === 1 ? "text" : "texts"}: ${writing.alone} fixed on your own, ${writing.helped} with help, ${writing.left} left. A unit that slips ${WEAK_WRITING_SLIPS} times in ${WEAK_WRITING_DAYS} days goes on Today as a weak spot.`}
+		>
+			<ul className="q-card flex flex-col divide-y divide-border" data-testid="mistakes-writing-topics">
+				{writing.topics.map((t) => (
+					<li key={t.focus} className="flex items-center justify-between gap-4 px-4 py-3">
+						<div className="min-w-0">
+							<p className="text-pretty text-sm font-semibold text-foreground">{t.focus}</p>
+							<p className="text-pretty mt-0.5 text-xs text-ink-3 [overflow-wrap:anywhere]" lang={lang?.code}>
+								<span lang="en">you wrote </span>“{t.lastFound}”
+								{t.lastFix && (
+									<>
+										<span lang="en"> · better: </span>“{t.lastFix}”
+									</>
+								)}
+							</p>
+							<p className="text-pretty text-xs text-ink-3">
+								{t.slips} {t.slips === 1 ? "spot" : "spots"}
+								{t.texts > 1 ? ` in ${t.texts} texts` : ""}
+							</p>
+						</div>
+						{t.unit && (
+							<Link href={`/lesson?unit=${t.unit}`} className="q-btn sec shrink-0">
+								Practice
+							</Link>
+						)}
 					</li>
 				))}
 			</ul>

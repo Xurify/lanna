@@ -1,5 +1,3 @@
-export const SPEAKING_RMS = 0.02;
-
 export type VoiceSttEngine = "elevenlabs" | "deepgram" | "groq";
 export type VoiceSttEngineChoice = "auto" | VoiceSttEngine;
 export type VoiceTtsEngineChoice = "auto" | "elevenlabs" | "edge";

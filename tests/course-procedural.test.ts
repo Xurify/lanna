@@ -1,10 +1,3 @@
-/**
- * THE FREE COURSE (2026-11-05): built from the dictionary alone. A
- * preposition belongs to the case of the unambiguous forms after it; the
- * present tense leaves out imperatives Wiktionary also tags "present";
- * every unit and chapter passes the same check as a written course.
- */
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkCourse } from "../src/core/course.ts";

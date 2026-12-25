@@ -1,10 +1,3 @@
-/**
- * Words marked as known (E71): kept per profile, counted as met wherever
- * "known" is measured, a kept video measured again once the list changed,
- * and the word popover's lookup saying so. Runs under an isolated
- * LANNA_DATA_DIR, so app modules are imported after it.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

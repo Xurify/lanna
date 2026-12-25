@@ -43,6 +43,10 @@ export function retryWhileBusy<T>(operation: () => T): T {
 	}
 }
 
+export function moveFile(from: string, to: string): void {
+	retryWhileBusy(() => fs.renameSync(from, to));
+}
+
 function tempPathFor(file: string): string {
 	state.tempCounter += 1;
 	return `${file}.${process.pid}.${state.tempCounter}.${randomBytes(4).toString("hex")}.tmp`;
@@ -74,7 +78,7 @@ export function writeFileAtomic(
 		} finally {
 			fs.closeSync(descriptor);
 		}
-		retryWhileBusy(() => fs.renameSync(temp, file));
+		moveFile(temp, file);
 		return written;
 	} catch (error) {
 		fs.rmSync(temp, { force: true });
@@ -100,7 +104,7 @@ export function writeFileAtomicNew(file: string, data: string | Uint8Array): voi
 			// exFAT and FAT32 drives have no hard links.
 			if (fs.existsSync(file))
 				throw Object.assign(new Error(`EEXIST: file already exists, '${file}'`), { code: "EEXIST" });
-			retryWhileBusy(() => fs.renameSync(temp, file));
+			moveFile(temp, file);
 		}
 	} finally {
 		fs.rmSync(temp, { force: true });

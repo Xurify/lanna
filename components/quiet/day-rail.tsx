@@ -6,6 +6,7 @@ import { ProgressPanel } from "@/components/quiet/charts";
 import { chartData } from "@/components/quiet/chart-data";
 import { useSettingsDialog } from "@/components/settings/settings-context";
 import type { Goal } from "@/components/daily-plan";
+import { dateWords } from "@/src/core";
 import type {
 	AfterPlan,
 	CurriculumState,
@@ -15,6 +16,7 @@ import type {
 	PlanTask,
 	PracticeDay,
 	Projection,
+	ArcFacts,
 	StampState,
 	StrandBalance,
 	TrailLog,
@@ -65,6 +67,8 @@ export interface Summary {
 	weakSpots?: WeakSpotSummary[];
 	mixups?: MixupSummary[];
 	exams?: Record<string, ExamSummary>;
+	arc?: Record<string, ArcFacts>;
+	chapterDay?: number;
 	pace?: { goalMinutes: number; plannedMinutes: number; logged: number; windowDays: number; dailyAverage: number };
 	backlog?: number;
 	todayMinutes?: number;
@@ -90,15 +94,18 @@ const TASK_LABEL: Record<PlanTask["id"], string> = {
 	read: "Read",
 	watch: "Media",
 	speak: "Speak",
+	write: "Write",
 	fluency: "Speed",
+	exam: "Exam",
 };
 
 export function taskLabel(t: PlanTask): string {
+	if (t.id === "fluency" && t.unit) return "Sound";
 	return t.via === "tutor" ? "Tutor" : TASK_LABEL[t.id];
 }
 
 export function words(t: PlanTask): { primary: string; kind: string; rest?: string } {
-	const m = t.title.match(/^(Grammar|Words|With the tutor|Tutor|Goal|Lesson):\s*(.*?)(?:\s·\s(.+))?$/);
+	const m = t.title.match(/^(Grammar|Words|With the tutor|Tutor|Goal|Lesson|Sound|Exam):\s*(.*?)(?:\s·\s(.+))?$/);
 	if (m) return { primary: m[2]!, kind: `${taskLabel(t)}${m[3] ? ` · ${m[3]}` : ""}`, rest: t.line };
 	if (t.title === TASK_LABEL[t.id] || t.title === taskLabel(t)) {
 		const [first, ...more] = t.line.split(" — ");
@@ -128,7 +135,7 @@ export function useDaySummary(initial: Summary | null = null) {
 	return { s, failed, load };
 }
 export function todayDate(format: "short" | "long" = "long"): string {
-	return new Date().toLocaleDateString("en-US", { weekday: format, month: format, day: "numeric" });
+	return dateWords(new Date(), format === "long" ? "fullDay" : "shortFullDay");
 }
 
 export function DayRail({ s, overview }: { s: Summary | null; overview?: React.ReactNode }) {
@@ -183,7 +190,7 @@ export function DayRail({ s, overview }: { s: Summary | null; overview?: React.R
 function goalLine(s: Summary): React.ReactNode {
 	const level = s.goal.level;
 	const iso = s.projection.etaPace ?? s.projection.etaPlanned;
-	const when = iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : null;
+	const when = iso ? dateWords(iso, "month") : null;
 	const avg = s.pace?.dailyAverage;
 	return (
 		<>

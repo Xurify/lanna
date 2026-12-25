@@ -17,7 +17,7 @@ import {
 	type Cheatsheet,
 	type CheatsheetSummary,
 } from "../core/cheatsheets.ts";
-import { writeFileAtomic } from "./atomic-file.ts";
+import { moveFile, writeFileAtomic } from "./atomic-file.ts";
 import { ensureReadmes } from "./corpus.ts";
 
 const dir = () => PATHS.cheatsheets;
@@ -39,7 +39,7 @@ function trashName(id: string, now: Date): string {
 
 function toTrash(id: string, now: Date): void {
 	fs.mkdirSync(trashDir(), { recursive: true });
-	fs.renameSync(fileFor(id), path.join(trashDir(), trashName(id, now)));
+	moveFile(fileFor(id), path.join(trashDir(), trashName(id, now)));
 }
 
 function keepVersion(id: string, now: Date): void {

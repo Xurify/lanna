@@ -7,8 +7,6 @@ import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import type { Creator, ScannedVideo } from "../src/core/discover.ts";
 import type { CaptionCue } from "../src/core/watch.ts";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-
 interface ExpectedSpeakerPair {
 	before: string;
 	after: string;
@@ -58,15 +56,6 @@ interface LatencyStats {
 	meanMs: number;
 }
 
-interface PollAuditReport {
-	discoverPollIntervals: number;
-	watchPlayerPollIntervals: number;
-	idleRequestsIn30s: number;
-	activeRefreshRequestsIn30s: number;
-	usesServerEventsPush: boolean;
-	details: string[];
-}
-
 export interface WatchEvalReport {
 	defects: {
 		total: number;
@@ -87,7 +76,6 @@ export interface WatchEvalReport {
 		rankPicks: LatencyStats;
 		discoverState: LatencyStats;
 	};
-	polling: PollAuditReport;
 }
 
 const CAPTION_FIXTURES: CaptionFixture[] = [
@@ -539,135 +527,6 @@ function buildDiscoverCatalog(creatorCount: number, scanCount: number, now: Date
 	return { creators, scans };
 }
 
-async function auditPollingBehavior(): Promise<PollAuditReport> {
-	const useDiscoverSource = fs.readFileSync(path.join(ROOT, "components", "watch", "use-discover.ts"), "utf-8");
-	const watchPlayerSource = fs.readFileSync(path.join(ROOT, "components", "watch", "watch-player.tsx"), "utf-8");
-	const details: string[] = [];
-
-	const discoverIntervals = [...useDiscoverSource.matchAll(/setInterval\s*\([\s\S]{0,120}?,\s*(\d+)\s*\)/g)].map(
-		(match) => Number(match[1]),
-	);
-	const discoverIdleTimeouts = [...useDiscoverSource.matchAll(/setTimeout\s*\([\s\S]{0,120}?,\s*(\d+)\s*\)/g)].map(
-		(match) => Number(match[1]),
-	);
-	const watchPlayerFetchPolls = [
-		...watchPlayerSource.matchAll(/setInterval\s*\([\s\S]{0,160}(?:fetch\(|load\()[\s\S]{0,120},\s*(\d+)\s*\)/g),
-	].map((match) => Number(match[1]));
-
-	const usesServerEventsPush =
-		/useNotifyHub|useServerEvent/.test(useDiscoverSource) && /activity-changed/.test(useDiscoverSource);
-
-	let idleRequestsIn30s = 0;
-	let activeRefreshRequestsIn30s = 0;
-
-	if (!usesServerEventsPush) {
-		for (const intervalMs of discoverIntervals) {
-			activeRefreshRequestsIn30s += Math.floor(30_000 / Math.max(250, intervalMs));
-			details.push(`use-discover.ts polls /api/watch/discover every ${intervalMs}ms while refreshing`);
-		}
-		if (/missing[\s\S]{0,240}setTimeout/.test(useDiscoverSource)) {
-			idleRequestsIn30s += 1;
-			details.push(
-				`use-discover.ts fires an idle missing-avatar fetch after ${discoverIdleTimeouts[0] ?? 3500}ms on /watch`,
-			);
-		}
-	} else {
-		const { createNotifyHub } = await import("../components/server-events.tsx");
-		const { wireDiscoverSync } = await import("../components/watch/use-discover.ts");
-
-		const createVirtualClock = () => {
-			let nowMs = 0;
-			let nextId = 1;
-			const pending = new Map<number, { at: number; callback: () => void }>();
-			return {
-				clock: {
-					setTimeout(callback: () => void, ms: number) {
-						const id = nextId++;
-						pending.set(id, { at: nowMs + ms, callback });
-						return id as unknown as ReturnType<typeof setTimeout>;
-					},
-					clearTimeout(handle: ReturnType<typeof setTimeout>) {
-						pending.delete(handle as unknown as number);
-					},
-				},
-				advanceTo(targetMs: number) {
-					while (true) {
-						let earliestId: number | null = null;
-						let earliestAt = Infinity;
-						for (const [id, entry] of pending) {
-							if (entry.at <= targetMs && entry.at < earliestAt) {
-								earliestAt = entry.at;
-								earliestId = id;
-							}
-						}
-						if (earliestId === null) break;
-						const next = pending.get(earliestId)!;
-						pending.delete(earliestId);
-						nowMs = next.at;
-						next.callback();
-					}
-					nowMs = targetMs;
-				},
-			};
-		};
-
-		// 30s idle simulation on /watch (even with missing avatars)
-		const idleClock = createVirtualClock();
-		const idleHub = createNotifyHub();
-		const stopIdle = wireDiscoverSync({
-			hub: idleHub,
-			isRunning: () => false,
-			hasMissingAvatars: () => true,
-			onReload: () => {
-				idleRequestsIn30s += 1;
-			},
-			clock: idleClock.clock,
-		});
-		idleClock.advanceTo(30_000);
-		stopIdle();
-
-		// 30s active-refresh simulation with 2 SSE progress/done events (at 4s and 9s)
-		const activeClock = createVirtualClock();
-		const activeHub = createNotifyHub();
-		let refreshRunning = true;
-		const stopActive = wireDiscoverSync({
-			hub: activeHub,
-			isRunning: () => refreshRunning,
-			hasMissingAvatars: () => false,
-			onReload: () => {
-				activeRefreshRequestsIn30s += 1;
-			},
-			clock: activeClock.clock,
-		});
-		activeClock.advanceTo(4_000);
-		activeHub.dispatch("activity-changed", "{}");
-		activeClock.advanceTo(9_000);
-		refreshRunning = false;
-		activeHub.dispatch("activity-changed", "{}");
-		activeClock.advanceTo(30_000);
-		stopActive();
-
-		details.push(
-			"use-discover.ts uses ServerEventsProvider SSE push with active-job-only fallback (verified over 30s virtual clock)",
-		);
-	}
-
-	for (const intervalMs of watchPlayerFetchPolls) {
-		idleRequestsIn30s += Math.floor(30_000 / Math.max(250, intervalMs));
-		activeRefreshRequestsIn30s += Math.floor(30_000 / Math.max(250, intervalMs));
-		details.push(`watch-player.tsx polls every ${intervalMs}ms`);
-	}
-
-	return {
-		discoverPollIntervals: discoverIntervals.length,
-		watchPlayerPollIntervals: watchPlayerFetchPolls.length,
-		idleRequestsIn30s,
-		activeRefreshRequestsIn30s,
-		usesServerEventsPush,
-		details,
-	};
-}
-
 export async function runWatchPipelineEval(): Promise<WatchEvalReport> {
 	const scratchDir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-eval-watch-"));
 	const previousDataDir = process.env.LANNA_DATA_DIR;
@@ -814,8 +673,6 @@ export async function runWatchPipelineEval(): Promise<WatchEvalReport> {
 			stateSamples.push(performance.now() - started);
 		}
 
-		const polling = await auditPollingBehavior();
-
 		return {
 			defects: { ...defectTotals, byFixture },
 			watchPrep: {
@@ -828,7 +685,6 @@ export async function runWatchPipelineEval(): Promise<WatchEvalReport> {
 				rankPicks: summarizeLatency(rankSamples),
 				discoverState: summarizeLatency(stateSamples),
 			},
-			polling,
 		};
 	} finally {
 		if (previousDataDir === undefined) delete process.env.LANNA_DATA_DIR;
@@ -877,15 +733,6 @@ function formatReport(report: WatchEvalReport): string {
 	lines.push(
 		`  - discoverState:     p50=${report.discover.discoverState.p50Ms}ms  p95=${report.discover.discoverState.p95Ms}ms`,
 	);
-	lines.push("");
-	lines.push("Background polling on /watch (30s window):");
-	lines.push(
-		`  - SSE push enabled:  ${report.polling.usesServerEventsPush ? "yes" : "no"} ` +
-			`(discover setIntervals=${report.polling.discoverPollIntervals}, watch-player poll intervals=${report.polling.watchPlayerPollIntervals})`,
-	);
-	lines.push(`  - idle 30s HTTP reqs:   ${report.polling.idleRequestsIn30s}`);
-	lines.push(`  - active 30s HTTP reqs: ${report.polling.activeRefreshRequestsIn30s}`);
-	for (const detail of report.polling.details) lines.push(`      * ${detail}`);
 	return lines.join("\n");
 }
 

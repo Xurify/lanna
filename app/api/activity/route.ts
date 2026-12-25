@@ -1,8 +1,8 @@
 import { apiRoute } from "@/src/server/api-route";
-import { activityFeed } from "@/src/server/observability";
+import { listTasks } from "@/src/server/tasks";
 
 export const dynamic = "force-dynamic";
 
 export const GET = apiRoute(async function GET() {
-	return Response.json(activityFeed());
+	return Response.json({ tasks: listTasks() });
 });

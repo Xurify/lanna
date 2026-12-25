@@ -8,8 +8,7 @@ import {
 	pickClozeWord,
 	slugifyTitle,
 } from "../src/core/chat-export.ts";
-import type { LannaMessage } from "../src/core/chat-messages.ts";
-import type { LannaViewMessage } from "../src/core/view.ts";
+import { asked, call, replied, resultOf } from "./helpers/chat-record.ts";
 
 describe("chat-export", () => {
 	it("slugifies titles into clean filename slugs", () => {
@@ -20,29 +19,17 @@ describe("chat-export", () => {
 	});
 
 	it("exports a chat session to clean Markdown with SVG drawings", () => {
-		const messages: LannaViewMessage[] = [
-			{
-				id: "m-1",
-				role: "user",
-				parts: [{ type: "text", text: "Why is it ten muž, but táto kniha?" }],
-			},
-			{
-				id: "m-2",
-				role: "assistant",
-				parts: [
-					{
-						type: "text",
-						text: '`say: ten muž` = "that man" uses the masculine demonstrative. For feminine, we use `say: táto kniha` = "this book".',
-					},
-					{
-						type: "tool-draw",
-						callId: "call-1",
-						state: "output-available",
-						input: { brief: "man near book vs far book" },
-						output: { svg: '<svg viewBox="0 0 320 180"><text>ten muž</text></svg>' },
-					},
-				],
-			},
+		const draw = call("draw", { brief: "man near book vs far book" });
+		const messages = [
+			asked("Why is it ten muž, but táto kniha?"),
+			replied([
+				{
+					type: "text",
+					text: '`say: ten muž` = "that man" uses the masculine demonstrative. For feminine, we use `say: táto kniha` = "this book".',
+				},
+				draw,
+			]),
+			resultOf(draw, { svg: '<svg viewBox="0 0 320 180"><text>ten muž</text></svg>' }),
 		];
 
 		const md = exportChatMarkdown(messages, {
@@ -57,32 +44,25 @@ describe("chat-export", () => {
 	});
 
 	it("keeps the tutor's line breaks, puts its headings under the speaker, and drops links that only open in the app", () => {
-		const messages: LannaViewMessage[] = [
-			{
-				id: "m-1",
-				role: "assistant",
-				parts: [
-					{
-						type: "text",
-						text: [
-							"## My and your",
-							"",
-							'`say: môj brat` = "my brother"',
-							'`say: moja sestra` = "my sister"',
-							"",
-							"- one",
-							"- two",
-							"",
-							"The unit is [Gender, this and mine](/lesson?unit=gender-this-my); the forms are at [Hlavac](https://example.org/l22).",
-							"",
-							"```text",
-							"# not a heading",
-							"kept as written",
-							"```",
-						].join("\n"),
-					},
-				],
-			},
+		const messages = [
+			replied(
+				[
+					"## My and your",
+					"",
+					'`say: môj brat` = "my brother"',
+					'`say: moja sestra` = "my sister"',
+					"",
+					"- one",
+					"- two",
+					"",
+					"The unit is [Gender, this and mine](/lesson?unit=gender-this-my); the forms are at [Hlavac](https://example.org/l22).",
+					"",
+					"```text",
+					"# not a heading",
+					"kept as written",
+					"```",
+				].join("\n"),
+			),
 		];
 
 		const md = exportChatMarkdown(messages, { title: "Possessives", exportedAt: "2026-11-09" });
@@ -98,17 +78,13 @@ describe("chat-export", () => {
 	});
 
 	it("writes the tutor's text and a drawing kept in a tool result, and leaves out a tool the learner never sees", () => {
+		const grade = call("grade", { verdict: "right" });
+		const draw = call("draw", { brief: "a house" });
 		const messages = [
-			{ id: "n-1", role: "assistant", content: [{ type: "text", text: "One quick check." }] },
-			{
-				id: "n-3",
-				role: "toolResult",
-				toolName: "draw",
-				isError: false,
-				details: { svg: '<svg viewBox="0 0 10 10"></svg>' },
-			},
-			{ id: "n-4", role: "toolResult", toolName: "grade", isError: false, details: { correct: true } },
-		] as unknown as LannaMessage[];
+			replied([{ type: "text", text: "One quick check." }, grade, draw]),
+			resultOf(grade, { correct: true }),
+			resultOf(draw, { svg: '<svg viewBox="0 0 10 10"></svg>' }),
+		];
 
 		const md = exportChatMarkdown(messages, { title: "Demonstratives", exportedAt: "2026-11-09" });
 
@@ -118,23 +94,14 @@ describe("chat-export", () => {
 	});
 
 	it("makes a Clozemaster sentence from each glossed phrase that holds a word the tutor sent to Review", () => {
-		const messages: LannaViewMessage[] = [
-			{
-				id: "m-1",
-				role: "assistant",
-				parts: [
-					{
-						type: "text",
-						text: 'Correct: `say: Toto je môj brat.` = "This is my brother". Alone it is `say: môj` = "my", and `say: naše auto` = "our car".',
-					},
-					{
-						type: "tool-add_to_review",
-						toolCallId: "call-1",
-						state: "output-available",
-						input: { words: ["môj", "moja sestra"] },
-					},
-				],
-			},
+		const messages = [
+			replied([
+				{
+					type: "text",
+					text: 'Correct: `say: Toto je môj brat.` = "This is my brother". Alone it is `say: môj` = "my", and `say: naše auto` = "our car".',
+				},
+				call("add_to_review", { words: ["môj", "moja sestra"] }),
+			]),
 		];
 
 		assert.deepEqual(chatClozeSentences(messages), [
@@ -159,33 +126,18 @@ describe("chat-export", () => {
 	});
 
 	it("writes the Clozemaster file as bare tab-separated rows: no header, no braces, no line break after the last row", () => {
-		const messages: LannaViewMessage[] = [
-			{
-				id: "m-1",
-				role: "assistant",
-				parts: [
-					{ type: "text", text: '`say: môj dom` = "my house" and `say: jeho brat` = "his brother".' },
-					{
-						type: "tool-add_to_review",
-						toolCallId: "call-1",
-						state: "output-available",
-						input: { words: ["môj", "jeho"] },
-					},
-				],
-			},
+		const messages = [
+			replied([
+				{ type: "text", text: '`say: môj dom` = "my house" and `say: jeho brat` = "his brother".' },
+				call("add_to_review", { words: ["môj", "jeho"] }),
+			]),
 		];
 
 		assert.equal(exportChatClozemasterTsv(messages), "môj dom\tmy house\tmôj\njeho brat\this brother\tjeho");
 	});
 
 	it("exports a chat session as valid JSON with metadata", () => {
-		const messages: LannaViewMessage[] = [
-			{
-				id: "m-1",
-				role: "user",
-				parts: [{ type: "text", text: "Ahoj!" }],
-			},
-		];
+		const messages = [asked("Ahoj!")];
 
 		const jsonStr = exportChatJson("chat-123", "Greetings", messages);
 		const parsed = JSON.parse(jsonStr) as {

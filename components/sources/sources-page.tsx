@@ -15,7 +15,7 @@ export function SourcesPage() {
 			</header>
 			<main className="mx-auto w-full max-w-3xl px-5 pb-20" data-testid="sources">
 				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Sources</h1>
+				<h1 className="q-title mt-3">Sources</h1>
 				<p className="q-line dim mt-2 max-w-2xl">
 					Each task here is built from published research, and each says so on its own page. This is the whole list:
 					what the studies found, what they did not show, and the numbers that are our own choice.

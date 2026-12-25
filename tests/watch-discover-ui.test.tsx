@@ -5,8 +5,6 @@ import { CreatorsPanel } from "../components/watch/creators-panel.tsx";
 import { YouTubeSection, type Discover } from "../components/watch/discover.tsx";
 import { Shelf } from "../components/watch/shelf.tsx";
 import { resolveShelfTab, tabFromSearch } from "../components/watch/shelf-tab.ts";
-import { wireDiscoverSync } from "../components/watch/use-discover.ts";
-import { createNotifyHub } from "../components/server-events.tsx";
 import { TranslationBanner } from "../components/watch/watch-preview.tsx";
 import type { DiscoverStateView, VideoLibraryEntry, VideoRecord } from "../src/core";
 
@@ -107,120 +105,6 @@ describe("YouTubeSection connection controls", () => {
 		assert.match(html, /Connect your YouTube and the app reads your history/);
 		assert.match(html, /data-testid="watch-youtube-connect"/);
 		assert.doesNotMatch(html, /data-testid="watch-youtube-disconnect"/);
-	});
-});
-
-describe("wireDiscoverSync SSE push and active-job fallback", () => {
-	function makeVirtualClock() {
-		let nowMs = 0;
-		let nextId = 1;
-		const pending = new Map<number, { at: number; callback: () => void }>();
-		return {
-			clock: {
-				setTimeout(callback: () => void, ms: number) {
-					const id = nextId++;
-					pending.set(id, { at: nowMs + ms, callback });
-					return id as unknown as ReturnType<typeof setTimeout>;
-				},
-				clearTimeout(handle: ReturnType<typeof setTimeout>) {
-					pending.delete(handle as unknown as number);
-				},
-			},
-			advanceTo(targetMs: number) {
-				while (true) {
-					let earliestId: number | null = null;
-					let earliestAt = Infinity;
-					for (const [id, entry] of pending) {
-						if (entry.at <= targetMs && entry.at < earliestAt) {
-							earliestAt = entry.at;
-							earliestId = id;
-						}
-					}
-					if (earliestId === null) break;
-					const next = pending.get(earliestId)!;
-					pending.delete(earliestId);
-					nowMs = next.at;
-					next.callback();
-				}
-				nowMs = targetMs;
-			},
-			pendingCount: () => pending.size,
-		};
-	}
-
-	it("makes zero background requests over 30s while idle, even when avatars are missing", () => {
-		const hub = createNotifyHub();
-		const virtualClock = makeVirtualClock();
-		let reloads = 0;
-		const stop = wireDiscoverSync({
-			hub,
-			isRunning: () => false,
-			hasMissingAvatars: () => true,
-			onReload: () => {
-				reloads += 1;
-			},
-			clock: virtualClock.clock,
-		});
-		virtualClock.advanceTo(30_000);
-		assert.equal(reloads, 0);
-		assert.equal(virtualClock.pendingCount(), 0);
-		stop();
-	});
-
-	it("pushes updates via SSE activity-changed and only arms fallback while a refresh is running", () => {
-		const hub = createNotifyHub();
-		const virtualClock = makeVirtualClock();
-		let running = true;
-		let reloads = 0;
-		const stop = wireDiscoverSync({
-			hub,
-			isRunning: () => running,
-			hasMissingAvatars: () => false,
-			onReload: () => {
-				reloads += 1;
-			},
-			debounceMs: 200,
-			fallbackMs: 10_000,
-			clock: virtualClock.clock,
-		});
-
-		virtualClock.advanceTo(2_000);
-		hub.dispatch("activity-changed", "{}");
-		hub.dispatch("activity-changed", "{}");
-		virtualClock.advanceTo(2_250);
-		assert.equal(reloads, 1, "burst SSE frames coalesce into one debounced reload");
-
-		// Fallback fires only if the active job goes silent for fallbackMs
-		virtualClock.advanceTo(12_300);
-		assert.equal(reloads, 2, "active-job safety fallback fires after silence");
-
-		// Once refresh finishes, no further fallback timers run
-		running = false;
-		hub.dispatch("activity-changed", "{}");
-		virtualClock.advanceTo(12_600);
-		assert.equal(reloads, 3);
-		virtualClock.advanceTo(45_000);
-		assert.equal(reloads, 3, "no timers fire once the job finishes");
-		assert.equal(virtualClock.pendingCount(), 0);
-		stop();
-	});
-
-	it("resyncs immediately on SSE reconnect when a refresh is active", () => {
-		const hub = createNotifyHub();
-		const virtualClock = makeVirtualClock();
-		let reloads = 0;
-		const stop = wireDiscoverSync({
-			hub,
-			isRunning: () => true,
-			hasMissingAvatars: () => false,
-			onReload: () => {
-				reloads += 1;
-			},
-			clock: virtualClock.clock,
-		});
-		hub.fireOpen();
-		assert.equal(reloads, 1);
-		stop();
 	});
 });
 

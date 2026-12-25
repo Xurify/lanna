@@ -1,10 +1,3 @@
-/**
- * slovak.wiki's own clips: a dictionary sentence is fetched once from the
- * wiki's audio host, kept in the library under the slovak-wiki voice, found
- * again without a request, and found even when the text lost its accents.
- * Text the wiki has no clip for makes no request at all.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";

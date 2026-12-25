@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { levelDates, MIN_PACE_DAYS, paceEta, shiftLine } from "../src/core/index.ts";
+import { levelDates, MIN_PACE_DAYS, paceEta } from "../src/core/index.ts";
 
 const NOW = new Date("2026-10-28T12:00:00Z");
 
@@ -23,11 +23,4 @@ test("levelDates: every level up to the goal, later at a slower pace, reached le
 	const slow = levelDates({ goal: "B1", hoursDone: 100, minutesPerDay: 20, daysPerWeek: 3, now: NOW });
 	assert.ok(slow[2]!.days! > fast[2]!.days!);
 	assert.equal(levelDates({ goal: "A2", hoursDone: 0, minutesPerDay: 0, daysPerWeek: 5, now: NOW })[1]!.date, null);
-});
-
-test("shiftLine says how far a slider moved the date, and nothing for a small move", () => {
-	assert.equal(shiftLine(400, 100), "10 months sooner than your saved plan");
-	assert.match(shiftLine(100, 400)!, /later than your saved plan/);
-	assert.equal(shiftLine(100, 103), null);
-	assert.equal(shiftLine(null, 100), null);
 });

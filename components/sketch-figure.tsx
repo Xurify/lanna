@@ -6,13 +6,13 @@ import { QUIET, SMALL } from "@/components/ui/learn-buttons";
 import { cn } from "@/lib/utils";
 
 const SKETCH_TOKENS = {
-	"--sk-ink": "var(--foreground)",
+	"--sk-ink": "var(--q-ink)",
 	"--sk-graphite": "var(--q-ink-2)",
 	"--sk-faint": "var(--q-ink-3)",
 	"--sk-rule": "var(--q-line-2)",
 	"--sk-mark": "var(--q-teal-2)",
 	"--sk-wash": "var(--q-teal-wash)",
-	"--sk-paper": "var(--card)",
+	"--sk-paper": "var(--q-card)",
 	"--sk-font": "var(--font-prose)",
 } as CSSProperties;
 

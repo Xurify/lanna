@@ -1,7 +1,7 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, Message, ToolResultMessage } from "@earendil-works/pi-ai";
 import type { LannaMarkerMessage, LannaMessage } from "./chat-messages.ts";
-import { activeCompactionOf, keptIndexFor } from "./compaction.ts";
+import { activeCompactionOf, firstKeptIndex } from "./compaction.ts";
 
 const INTERRUPTED_TEXT = "This call was interrupted before it returned a result.";
 
@@ -53,7 +53,7 @@ function interruptedResultsOf(assistant: AssistantMessage, answeredIds: Readonly
 export function toLlmMessages(messages: readonly AgentMessage[]): Message[] {
 	const records = messages as readonly LannaMessage[];
 	const active = activeCompactionOf(records);
-	const keptIndex = active ? keptIndexFor(records, active) : 0;
+	const keptIndex = firstKeptIndex(records);
 	const head = active && keptIndex > 0 ? compactionHead(active) : null;
 	const start = head ? keptIndex : 0;
 	const leading = (messages[0] as { role?: string } | undefined)?.role === "system" ? (messages[0] as Message) : null;

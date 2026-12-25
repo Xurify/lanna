@@ -1,64 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
-import type { LannaMessage, SessionPricing, TurnUsage } from "@/src/core";
-import type { SessionKind } from "@/components/session/state";
+import { useCallback } from "react";
+import type { LannaMessage } from "@/src/core";
 
 interface SessionRecordInput {
 	chatId: string;
-	kind: SessionKind;
 	setMessages: (record: LannaMessage[], turnError?: string) => void;
-	continueIfOwed: (record: readonly LannaMessage[], kind: SessionKind) => void;
+	continueIfOwed: (record: readonly LannaMessage[]) => void;
 	adoptRecord: (record: LannaMessage[]) => void;
 }
 
-interface RecordPayload {
-	messages?: LannaMessage[];
-	turns?: TurnUsage[];
-	pricing?: SessionPricing;
+interface SavedChat {
+	messages: LannaMessage[];
 	turnError?: string;
 }
 
-export function useSessionRecord({ chatId, kind, setMessages, continueIfOwed, adoptRecord }: SessionRecordInput) {
-	const [turns, setTurns] = useState<TurnUsage[]>([]);
-	const [pricing, setPricing] = useState<SessionPricing | undefined>();
-
-	const syncTurns = useCallback(async () => {
-		try {
-			const response = await fetch(`/api/chats/${chatId}`);
-			if (!response.ok) return;
-			const record = (await response.json()) as RecordPayload;
-			if (Array.isArray(record.turns)) setTurns(record.turns);
-			setPricing(record.pricing);
-		} catch {
-			return;
-		}
-	}, [chatId]);
-
-	useEffect(() => {
-		void syncTurns();
-	}, [syncTurns]);
-
-	const syncFromServer = useCallback(async () => {
+async function savedChat(chatId: string): Promise<SavedChat | null> {
+	try {
 		const response = await fetch(`/api/chats/${chatId}`);
-		if (!response.ok) return;
-		const record = (await response.json()) as RecordPayload;
-		if (Array.isArray(record.turns)) setTurns(record.turns);
-		setPricing(record.pricing);
-		if (!Array.isArray(record.messages)) return;
-		setMessages(record.messages, record.turnError);
-		continueIfOwed(record.messages, kind);
-	}, [chatId, setMessages, continueIfOwed, kind]);
+		return response.ok ? ((await response.json()) as SavedChat) : null;
+	} catch {
+		return null;
+	}
+}
+
+export function useSessionRecord({ chatId, setMessages, continueIfOwed, adoptRecord }: SessionRecordInput) {
+	const syncFromServer = useCallback(async () => {
+		const saved = await savedChat(chatId);
+		if (!saved) return;
+		setMessages(saved.messages, saved.turnError);
+		continueIfOwed(saved.messages);
+	}, [chatId, setMessages, continueIfOwed]);
 
 	const adoptAppendOnly = useCallback(async () => {
-		try {
-			const response = await fetch(`/api/chats/${chatId}`);
-			if (!response.ok) return;
-			const record = (await response.json()) as { messages?: LannaMessage[] };
-			if (!Array.isArray(record.messages)) return;
-			adoptRecord(record.messages);
-		} catch {
-			return;
-		}
+		const saved = await savedChat(chatId);
+		if (saved) adoptRecord(saved.messages);
 	}, [chatId, adoptRecord]);
 
-	return { turns, pricing, syncTurns, syncFromServer, adoptAppendOnly };
+	return { syncFromServer, adoptAppendOnly };
 }

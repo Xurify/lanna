@@ -1,33 +1,10 @@
-/*
- * pcm-capture — the dictation audio path (STT wave, 2026-09-17).
- *
- * Runs OFF the main thread (AudioWorklet): converts the mic's Float32
- * samples to 16-bit little-endian PCM (linear16) and hands buffers to the
- * main thread in two streams:
- *
- *   { type: "level", rms }  — every render quantum (128 samples ≈ 8ms at
- *                             16kHz): the quantum's RMS level, 0..1. This
- *                             is the meter's heartbeat; posting per quantum
- *                             is what makes the meter feel instant (the
- *                             dominant latency in the owner's terminal
- *                             version was a 256ms IO buffer — see
- *                             ~/.pi/agent/extensions/dictate).
- *   { type: "audio", buffer } — Int16Array frames of 2048 samples (128ms),
- *                             zero-copy (transferred). Deepgram recommends
- *                             ~100–200ms chunks; silence is streamed too,
- *                             so the socket never idles (no KeepAlive
- *                             needed — the 10s NET-0001 timeout only bites
- *                             a stream that stops SENDING).
- *
- * A recorder (Speak) sends { type: "flush" } when it stops: the frame is
- * posted only when it is full, so the last 0–127ms would otherwise be lost.
- * The worklet answers with { type: "audio" } for the tail it holds (if any),
- * then { type: "flushed" }, so the caller knows the recording is complete.
- * Dictation never flushes.
- *
- * Ships as a static file under public/ so it rides the standalone bundle.
- * Plain JS by necessity (worklets run outside the module graph).
- */
+// The microphone, as 16-bit sound. Runs on the browser's audio thread, in blocks of 128 samples.
+//
+//   { type: "level", rms }     after every block, from 0 to 1
+//   { type: "audio", buffer }  every 2048 samples
+//   { type: "flushed" }        the answer to { type: "flush" }, after a last "audio" with what was left
+//
+// A worklet loads as a plain file, outside the bundle.
 class PcmCaptureProcessor extends AudioWorkletProcessor {
 	constructor() {
 		super();

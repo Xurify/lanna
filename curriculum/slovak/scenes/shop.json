@@ -50,7 +50,8 @@
 			]
 		},
 		{
-			"tutor": { "sk": "Ďakujem, prídte znova!", "en": "Thank you, come again!" },
+			"exam": false,
+			"tutor": { "sk": "Ďakujem, príďte znova!", "en": "Thank you, come again!" },
 			"options": [
 				{ "sk": "Ďakujem, dovidenia!", "correct": true, "lemmas": ["ďakujem", "dovidenia"] },
 				{ "sk": "Ďakujem, dobrý deň!", "why": "On leaving you say 'dovidenia'; 'dobrý deň' is the greeting." },

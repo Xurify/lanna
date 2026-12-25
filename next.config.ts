@@ -34,9 +34,8 @@ const CONTENT_SECURITY_POLICY = [
 	`img-src 'self' data: blob: https://i.ytimg.com ${GOOGLE_AVATAR_HOSTS.map((host) => `https://${host}`).join(" ")}`,
 	"media-src 'self' blob: data:",
 	"font-src 'self' data:",
-	// The browser talks to these voice services directly: Deepgram dictation, the Phonic live-call
-	// socket, and the SDP offer for OpenAI's WebRTC live call.
-	"connect-src 'self' wss://api.deepgram.com wss://api.phonic.ai https://api.openai.com",
+	// The browser talks to these voice services directly: the Phonic live-call socket and the SDP offer for OpenAI's WebRTC live call.
+	"connect-src 'self' wss://api.phonic.ai https://api.openai.com",
 	"frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
 	"worker-src 'self' blob:",
 	"manifest-src 'self'",
@@ -118,130 +117,60 @@ const nextConfig: NextConfig = {
 	},
 	// scripts/install-local.mjs runs the type check beside the build and stops on an error.
 	typescript: { ignoreBuildErrors: process.env.LANNA_TYPES_CHECKED_SEPARATELY === "1" },
-	// Public build metadata only; no new runtime Electron version API.
 	env: { LANNA_VERSION: pkg.version, LANNA_HOMEPAGE: pkg.homepage },
-	// Desktop target (Electron wrapper, 2026-09-17): standalone output = a
-	// self-contained .next/standalone/server.js the Electron shell spawns
-	// on 127.0.0.1. Harmless for plain web deploys (extra build output).
-	// The manual copies the docs require — public/ and .next/static — are
-	// done by scripts/build-server.mjs.
+	// The desktop app starts .next/standalone/server.js. Next leaves public/ and .next/static out of that folder;
+	// scripts/build-server.mjs copies them in.
 	output: "standalone",
-	// The dev "N" bubble sat on top of the sidebar's Settings button in
-	// desktop:dev; build errors still show as an overlay.
 	devIndicators: false,
-	// Tailscale Serve (E21): a phone loads this dev server's chunks from its tailnet
-	// name. Next refuses a dev resource from any origin not listed here, so the page
-	// never hydrates and pairing does nothing. The name lives in .env.local, which is
-	// not committed, and only the dev server reads it, so a build never carries it.
+	// Next refuses to serve development files to an origin that is not listed, such as a phone on the tailnet.
 	allowedDevOrigins:
 		process.env.NODE_ENV === "development" && process.env.LANNA_TAILNET_HOST
 			? [process.env.LANNA_TAILNET_HOST]
 			: undefined,
-	// SAFETY (empirically verified 2026-09-17): without this, output file
-	// tracing sweeps the repo's real data/ — chat records, graph ledgers —
-	// INTO the standalone bundle. A shipped desktop app would carry the
-	// developer's session data inside it.
-	//
-	// SECRETS (2026-10-08, caught in the payload audit): the same sweep
-	// ships the repo-root auth.json — the DEV BYOK key store — byte-identical
-	// into the DMG (the packaged app never reads it: the shell passes
-	// LANNA_AUTH_FILE → userData). Excluded here; build-server.mjs also REFUSES
-	// to package any standalone still containing it. .env* belt-and-braces
-	// the same class. Next also copies loaded bare .env after tracing;
-	// the build-server refusal remains required even with these excludes.
-	//
-	// ⚠ EXCLUDE PATTERNS ARE LOAD-BEARING IN WAYS THE DOCS DON'T DESCRIBE
-	// (empirically established 2026-10-08): adding dir excludes like
-	// "dist/**/*" / "./dist/**/*" for repo-root output dirs STRIPPED THE
-	// server-external packages (pi-ai / pi-agent-core lost everything
-	// under their dist/ — the traced copy collapsed to a bare package.json
-	// and the packaged server died on ERR_MODULE_NOT_FOUND; openai/
-	// @anthropic-ai — pi-ai's deps — vanished from the trace entirely).
-	// Anchored "./"-prefixed forms behave the same. **/data/**/* fixes
-	// suffix matching in Next's JavaScript collector, but NOT its native
-	// Turbopack tracer: that still prunes gcp-metadata and its private deps.
-	// Keep the narrow closure workaround below AND the native runtime gate.
-	// Real SDK data/ directories still need their explicit includes too.
-	// The recursive-DMG payload (repo dist/ swept into the bundle, shipping
-	// the previous build inside the next) is instead prevented by the
-	// desktop:dist clean step AND targeted post-trace curation in
-	// scripts/build-server.mjs (2026-10-11): remove standalone-root dist/
-	// and node_modules/electron/ (the demo helper's DEV runtime; packaged
-	// helpers use the app's own binary). Runtime dependencies' dist/ dirs
-	// stay intact, and the script guards against leaked data/keys.
+	// The trace would otherwise carry the learner's own data and keys into the packaged app; build-server.mjs refuses
+	// to package them as well. Do not exclude whole folders such as dist/ here: Next's tracer then drops the dist/ of
+	// the packages in serverExternalPackages too, and the packaged server cannot start.
 	outputFileTracingExcludes: {
 		"*": [
 			"**/data/**/*",
 			"auth.json",
 			"subscriptions.json*",
 			".env*",
-			// Next's tracer follows HighlightedCodeBlock's browser-only dynamic import of
-			// @streamdown/code and Next's optional sharp image optimizer into standalone
-			// node_modules even though neither runs on the server.
-			"node_modules/@shikijs/**/*",
-			"node_modules/shiki/**/*",
-			"node_modules/oniguruma-to-es/**/*",
-			"node_modules/oniguruma-parser/**/*",
+			// Next's tracer follows its own optional sharp image optimizer, which the server never runs.
 			"node_modules/sharp/**/*",
 			"node_modules/@img/**/*",
 			"node_modules/pdfjs-dist/**/*.map",
 		],
 	},
-	// Empirically verified gaps (2026-09-17 standalone smoke): the tracer
-	// misses JSON loaded via `import ... with { type: "json" }` attributes —
-	// pi-ai's provider catalog (39 JSON files) vanished from the trace and
-	// the server 500s on module load. Include the whole data dirs of the
-	// runtime-loaded engine packages.
-	// pdfjs-dist (sources v0 live smoke, 2026-09-19): its legacy build loads
-	// the node fake worker (pdf.worker.mjs) and our standard_fonts dir via
-	// runtime-resolved paths — invisible to the tracer. Bundling (without
-	// serverExternalPackages below) additionally breaks the worker's
-	// import.meta.url resolution inside .next/dev chunks — the live smoke
-	// caught it; unit tests run unbundled and never see it.
+	// What the trace cannot see: JSON imported with an attribute, files opened by a path made at run time, imports
+	// through a variable, and optional native packages. scripts/smoke-provider-runtime.mjs fails when one is missing.
 	outputFileTracingIncludes: {
 		"*": [
 			"curriculum/**/*",
 			"src/agent/prompts/**/*",
 			"scripts/spotify_helper.py",
-			".claude/skills/slovak-language/references/*.md",
+			".claude/skills/{slovak,russian,eesti}-language/references/*.md",
 			"node_modules/pdfjs-dist/package.json",
 			"node_modules/pdfjs-dist/legacy/build/pdf.mjs",
 			"node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
 			"node_modules/pdfjs-dist/legacy/build/pdf.min.mjs",
 			"node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs",
 			"node_modules/pdfjs-dist/standard_fonts/**/*",
-			// Wave E (2026-10-10): pdf_render paints via @napi-rs/canvas — its
-			// platform binary (@napi-rs/canvas-<platform>-<arch>) is a dynamic
-			// optional-dep require the tracer cannot see. Builds run per-OS and
-			// npm installs only the current platform's binary, so this glob
-			// resolves to exactly one Skia binary per build.
+			// npm installs only this platform's binary.
 			"node_modules/@napi-rs/canvas-*/**/*",
 			"node_modules/@earendil-works/pi-ai/dist/providers/data/**/*",
-			// pi-ai loads its OAuth flows through variable imports the tracer cannot
-			// follow; the ChatGPT flow's own static imports ride along with it.
 			"node_modules/@earendil-works/pi-ai/dist/auth/oauth/{load,github-copilot,xai,device-code,openai-chatgpt,pkce}.js",
 			"node_modules/@earendil-works/pi-ai/dist/utils/{oauth-page,provider-env}.js",
 			"node_modules/@earendil-works/pi-ai/dist/utils/sleep.js",
 			"node_modules/@earendil-works/pi-agent-core/dist/**/*.json",
-			// Next 16.3.2 native Turbopack applies unanchored excludes while
-			// traversing modules; **/data/**/* still prunes gcp-metadata and
-			// its private runtime chain. Includes are applied after traversal.
-			// This is the verified GoogleAuth closure, not a general dep copy;
-			// the offline native Pi gate must catch future SDK closure changes.
+			// **/data/**/* above also hides these three from the tracer, though none of them keeps data there.
 			"node_modules/gcp-metadata/**/*",
 			"node_modules/json-bigint/**/*",
 			"node_modules/bignumber.js/**/*",
 		],
 	},
-	// Framework-free core lives in src/ (plain TS, imported by routes and CLI alike).
-	// The pi engine must stay external: its providers are runtime-loaded Node
-	// code (undici streams, catalog data) that breaks when bundled into routes.
-	serverExternalPackages: [
-		"@earendil-works/pi-ai",
-		"@earendil-works/pi-agent-core",
-		"pdfjs-dist", // sources v0: bundling breaks its node fake-worker path
-		"@napi-rs/canvas", // native binding — bundling breaks the .node require
-	],
+	// Bundling breaks pi-ai's run-time imports, pdf.js's worker path and the canvas's native binary.
+	serverExternalPackages: ["@earendil-works/pi-ai", "@earendil-works/pi-agent-core", "pdfjs-dist", "@napi-rs/canvas"],
 };
 
 export default function configure(phase: string): NextConfig {

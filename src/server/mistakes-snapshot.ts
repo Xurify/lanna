@@ -3,6 +3,8 @@ import { analyzeListening } from "../core/listen-analysis.ts";
 import { listenGuideFacts, type ListenGuideRecord } from "../core/listen-guide.ts";
 import { analyzeMistakes, digest, guideFacts, type MistakeAnalysis, type MistakesReport } from "../core/mistakes.ts";
 import type { UnitId } from "../core/lesson.ts";
+import { analyzeWriting } from "../core/writing-analysis.ts";
+import { readWrittenTexts } from "../store/written-texts.ts";
 import { readChatAnswers } from "../store/chat-answers.ts";
 import { readLessonLog } from "../store/corpus.ts";
 import { analysisStore, type GuideRecord } from "../store/analysis.ts";
@@ -48,6 +50,7 @@ export function analyzeNow(now = new Date()): MistakesReport {
 		...analyzeMistakes(log, progressStore.read().mixups, now),
 		listening: analyzeListening(log, now),
 		chat: analyzeChats(readChatAnswers(), now),
+		writing: analyzeWriting(readWrittenTexts()),
 	};
 	const { guide, listenGuide } = analysisStore.read();
 	analysisStore.write({ analysis, guide, listenGuide });
@@ -58,6 +61,15 @@ export function refreshChatSnapshot(now = new Date()): void {
 	const saved = analysisStore.read();
 	if (!saved.analysis) return;
 	analysisStore.write({ ...saved, analysis: { ...saved.analysis, chat: analyzeChats(readChatAnswers(), now) } });
+}
+
+export function refreshWritingSnapshot(now = new Date()): void {
+	const saved = analysisStore.read();
+	if (!saved.analysis) {
+		analyzeNow(now);
+		return;
+	}
+	analysisStore.write({ ...saved, analysis: { ...saved.analysis, writing: analyzeWriting(readWrittenTexts()) } });
 }
 
 export function refreshSnapshotIfStale(now = new Date()): void {

@@ -2,7 +2,7 @@ import { apiRoute, tzOf } from "@/src/server/api-route";
 import { languageDay } from "@/src/server/day-plan";
 import { dayLogDays } from "@/src/server/daylog";
 import { withProfile } from "@/src/server/language";
-import { readSettingsRecord } from "@/src/server/route-stores";
+import { readSettings } from "@/src/server/route-stores";
 import {
 	analyzeStudyTrends,
 	buildDailyNudges,
@@ -29,7 +29,7 @@ export const GET = apiRoute(async function GET(req: Request) {
 	const tz = tzOf(req) ?? 0;
 	const todayIso = new Date(Date.now() - tz * 60_000).toISOString().slice(0, 10);
 
-	const settingsRecord = readSettingsRecord();
+	const settingsRecord = readSettings();
 	const settings: NotificationSettings = {
 		...DEFAULT_NOTIFICATION_SETTINGS,
 		...(settingsRecord?.notifications ?? {}),

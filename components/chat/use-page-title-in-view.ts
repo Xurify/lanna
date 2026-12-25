@@ -9,7 +9,7 @@ export function usePageTitleInView() {
 			setPageTitleInView(false);
 			return;
 		}
-		const observer = new IntersectionObserver(([entry]) => setPageTitleInView(entry?.isIntersecting ?? false));
+		const observer = new IntersectionObserver((entries) => setPageTitleInView(entries.at(-1)?.isIntersecting ?? false));
 		observer.observe(pageTitle);
 		return () => observer.disconnect();
 	}, [pageTitle]);

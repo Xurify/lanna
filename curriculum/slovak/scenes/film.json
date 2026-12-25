@@ -1,0 +1,61 @@
+{
+	"scene": "film",
+	"turns": [
+		{
+			"tutor": { "sk": "Čo si pozeral cez víkend?", "en": "What did you watch over the weekend?" },
+			"options": [
+				{ "sk": "Pozrel som si nového slovenského filmu.", "why": "'Film' is a thing, so its accusative looks like the dictionary form: 'nový slovenský film'." },
+				{ "sk": "Pozriem som si nový slovenský film.", "why": "The past tense is the -l form with 'som': 'pozrel som si'." },
+				{ "sk": "Pozrel som si nový slovenský film.", "correct": true, "lemmas": ["nový", "slovenský", "film"] }
+			]
+		},
+		{
+			"tutor": { "sk": "Naozaj? A o čom je?", "en": "Really? And what is it about?" },
+			"options": [
+				{ "sk": "Je o mladej žene, ktorá sa vráti na dedinu.", "correct": true, "lemmas": ["mladý", "žena", "dedina"] },
+				{ "sk": "Je o mladá žena, ktorá sa vráti na dedinu.", "why": "'O' meaning about takes the locative: 'o mladej žene'." },
+				{ "sk": "Je o mladej žene, ktorý sa vráti na dedinu.", "why": "'Žena' is feminine: 'ktorá', not 'ktorý'." }
+			]
+		},
+		{
+			"tutor": { "sk": "To znie zaujímavo. Páčil sa ti?", "en": "That sounds interesting. Did you like it?" },
+			"options": [
+				{ "sk": "Áno, páčil som sa, hoci bol trochu dlhý.", "why": "'Páčil som sa' says that someone liked you. The film pleased you: 'páčil sa mi'." },
+				{ "sk": "Áno, páčil sa mi, hoci bol trochu dlhý.", "correct": true, "lemmas": ["trochu", "dlhý"] },
+				{ "sk": "Áno, páčil sa ma, hoci bol trochu dlhý.", "why": "'Páčiť sa' takes the dative: 'páčil sa mi'." }
+			]
+		},
+		{
+			"tutor": { "sk": "A rozumel si všetkému?", "en": "And did you understand everything?" },
+			"options": [
+				{ "sk": "Nie všetkému, ale s titulky to bolo ľahšie.", "why": "'S' takes the instrumental: 's titulkami'." },
+				{ "sk": "Nie všetkému, ale s titulkami to bolo viac ľahké.", "why": "'Ľahký' has its own comparative: 'ľahšie'." },
+				{ "sk": "Nie všetkému, ale s titulkami to bolo ľahšie.", "correct": true, "lemmas": ["ľahký"] }
+			]
+		},
+		{
+			"tutor": { "sk": "Odporučil by si mi ho?", "en": "Would you recommend it to me?" },
+			"options": [
+				{ "sk": "Určite. Keby si mal čas, mohli by sme ísť spolu.", "correct": true, "lemmas": ["určite", "čas", "spolu"] },
+				{ "sk": "Určite. Keby máš čas, mohli by sme ísť spolu.", "why": "After 'keby' the verb is in the past form: 'keby si mal'." },
+				{ "sk": "Určite. Keby si mal čas, môžeme by sme ísť spolu.", "why": "The conditional is the past form with 'by': 'mohli by sme'." }
+			]
+		},
+		{
+			"tutor": { "sk": "Rád! Kde ho hrajú?", "en": "I'd love to! Where is it on?" },
+			"options": [
+				{ "sk": "V kine pri stanicu. Začína sa o siedmej.", "why": "'Pri' takes the locative: 'pri stanici'." },
+				{ "sk": "V kine pri stanici. Začína sa o siedmej.", "correct": true, "lemmas": ["kino", "stanica"] },
+				{ "sk": "V kino pri stanici. Začína sa o siedmej.", "why": "This says where, so 'v' takes the locative: 'v kine'." }
+			]
+		},
+		{
+			"tutor": { "sk": "Dobre, stretneme sa pred kinom.", "en": "OK, let's meet in front of the cinema." },
+			"options": [
+				{ "sk": "Platí. Kúpim nám dva lístkov.", "why": "'Dva' goes with the plain plural: 'dva lístky'. The form 'lístkov' starts at five." },
+				{ "sk": "Platí. Kúpim nás dva lístky.", "why": "You buy them for someone: the dative 'nám', not 'nás'." },
+				{ "sk": "Platí. Kúpim nám dva lístky.", "correct": true, "lemmas": ["platiť", "kúpiť", "lístok"] }
+			]
+		}
+	]
+}

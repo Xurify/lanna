@@ -1,61 +1,62 @@
 import { calculateCost, type Usage } from "@earendil-works/pi-ai";
 import { piModels } from "../agent/models.ts";
-import type { CallUsage, ChatRecord, JobRecord, TurnUsage } from "../core/contracts.ts";
-import {
-	isSubscriptionModel,
-	sessionCost as foldSessionCost,
-	turnCost as foldTurnCost,
-	jobCost as foldJobCost,
-} from "../core/prices.ts";
+import type { CallUsage, PastJobUsage, TurnUsage } from "../core/contracts.ts";
+import { isSubscriptionModel } from "../core/prices.ts";
 
-function catalogModel(id: string) {
-	const colon = id.indexOf(":");
-	if (colon < 0 || isSubscriptionModel(id)) return undefined;
-	return piModels().getModel(id.slice(0, colon), id.slice(colon + 1));
+type PricedModel = NonNullable<ReturnType<ReturnType<typeof piModels>["getModel"]>>;
+type Turn = Pick<TurnUsage, "model" | "steps">;
+
+const FREE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
+
+function pricedModel(qualifiedModel: string): PricedModel | undefined {
+	const [, provider, id] = /^([^:]+):(.+)$/s.exec(qualifiedModel) ?? [];
+	if (!provider || !id || isSubscriptionModel(qualifiedModel)) return undefined;
+	return piModels().getModel(provider, id);
 }
 
-export function callCost(call: Partial<CallUsage>, modelId: string): number | null {
-	const model = catalogModel(modelId);
-	if (!model || call.inputTokens === undefined || call.outputTokens === undefined) return null;
-	const input = call.inputTokens;
-	const output = call.outputTokens;
-	const cacheRead = call.cacheReadTokens ?? 0;
-	const cacheWrite = call.cacheWriteTokens ?? 0;
+function isTokenCount(value: number | undefined): value is number {
+	return value !== undefined && Number.isFinite(value) && value >= 0;
+}
+
+function hourlyCacheCostsTheSame(model: PricedModel): boolean {
+	return [model.cost, ...(model.cost.tiers ?? [])].every((rate) => rate.cacheWrite === 2 * rate.input);
+}
+
+export function callCost(call: Partial<CallUsage>, qualifiedModel: string): number | null {
+	const model = pricedModel(qualifiedModel);
+	const {
+		inputTokens: input,
+		outputTokens: output,
+		cacheReadTokens: cacheRead = 0,
+		cacheWriteTokens: cacheWrite = 0,
+	} = call;
+	if (!model || !isTokenCount(input) || !isTokenCount(output)) return null;
+	if (!isTokenCount(cacheRead) || !isTokenCount(cacheWrite)) return null;
+	const splitUnknown = cacheWrite > 0 && call.cacheWrite1hTokens === undefined;
+	if (splitUnknown && !hourlyCacheCostsTheSame(model)) return null;
 	const cacheWrite1h = call.cacheWrite1hTokens ?? 0;
-	if (
-		[input, output, cacheRead, cacheWrite, cacheWrite1h].some((v) => !Number.isFinite(v) || v < 0) ||
-		cacheWrite1h > cacheWrite
-	)
-		return null;
-	if (
-		cacheWrite > 0 &&
-		call.cacheWrite1hTokens === undefined &&
-		[model.cost, ...(model.cost.tiers ?? [])].some((rate) => rate.cacheWrite !== 2 * rate.input)
-	)
-		return null;
-	const usage: Usage = {
-		input,
-		output,
-		cacheRead,
-		cacheWrite,
-		cacheWrite1h,
-		totalTokens: input + output + cacheRead + cacheWrite,
-		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-	};
-	const total = calculateCost(model, usage).total;
-	return Number.isFinite(total) && total >= 0 ? total : null;
+	if (!isTokenCount(cacheWrite1h) || cacheWrite1h > cacheWrite) return null;
+	const totalTokens = input + output + cacheRead + cacheWrite;
+	const usage: Usage = { input, output, cacheRead, cacheWrite, cacheWrite1h, totalTokens, cost: { ...FREE } };
+	const dollars = calculateCost(model, usage).total;
+	return isTokenCount(dollars) ? dollars : null;
 }
 
-export function turnCost(turn: TurnUsage): number | null {
-	return foldTurnCost(turn, callCost);
+export function turnCost(turn: Turn): number | null {
+	if (!turn.steps?.length) return null;
+	const costs = turn.steps.map((step) => callCost(step, turn.model));
+	return costs.includes(null) ? null : costs.reduce<number>((sum, cost) => sum + cost!, 0);
 }
-export function sessionCost(record: Pick<ChatRecord, "turns">) {
-	return foldSessionCost(record, callCost);
+
+export function chatCost(turns: readonly Turn[]): number | null {
+	const known = turns.map(turnCost).filter((cost) => cost !== null);
+	if (turns.length > 0 && known.length === 0) return null;
+	return known.reduce((sum, cost) => sum + cost, 0);
 }
-export function jobCost(job: Pick<JobRecord, "usage">): number | null {
-	const usage = job.usage;
+
+export function pastJobCost(usage: PastJobUsage | undefined): number | null {
 	if (!usage || usage.steps < 1) return null;
-	const hasCalls = usage.calls?.length === usage.steps;
-	if (!hasCalls && usage.steps > 1 && catalogModel(usage.model)?.cost.tiers?.length) return null;
-	return foldJobCost(job, callCost);
+	if (usage.calls?.length === usage.steps) return turnCost({ model: usage.model, steps: usage.calls });
+	const priceDependsOnCallSize = usage.steps > 1 && pricedModel(usage.model)?.cost.tiers?.length;
+	return priceDependsOnCallSize ? null : callCost(usage, usage.model);
 }

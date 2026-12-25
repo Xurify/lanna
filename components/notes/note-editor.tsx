@@ -254,7 +254,7 @@ function PasteChoices({
 		<div
 			role="listbox"
 			aria-label="Paste the link as"
-			className="lanna-menu-in origin-top-left fixed z-50 w-72 rounded-xl bg-popover p-1.5 shadow-raise-hi"
+			className="lanna-menu-in origin-top-left fixed z-50 w-72 rounded-xl bg-card p-1.5 shadow-raise-hi"
 			style={{ left: menu.left, top: menu.top }}
 			onMouseDown={(e) => e.preventDefault()}
 			data-testid="notes-paste-menu"

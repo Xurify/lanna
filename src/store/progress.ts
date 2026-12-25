@@ -1,6 +1,7 @@
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { TimedActivity } from "../core/active-time.ts";
+import type { ChapterGate } from "../core/curriculum.ts";
 import { emit } from "../core/events.ts";
 import type { FirstTryStats } from "../core/first-try.ts";
 import type { MixupRecord } from "../core/mixups.ts";
@@ -39,6 +40,9 @@ export interface DayRecord {
 	speaks?: number;
 	rereads?: number;
 	fasts?: number;
+	writings?: number;
+	exams?: number;
+	sounds?: number;
 	perfect?: number;
 	minutes?: number;
 	minutesBy?: Partial<Record<TimedActivity, number>>;
@@ -66,6 +70,7 @@ export interface ExamAttempt {
 	total: number;
 	passed: boolean;
 	misses: string[];
+	seed?: number;
 }
 
 export interface ProgressRecord {
@@ -73,6 +78,8 @@ export interface ProgressRecord {
 	days: Record<string, DayRecord>;
 	units: Record<string, UnitRecord>;
 	exams: Record<string, ExamAttempt[]>;
+	gate?: ChapterGate;
+	scenes?: Record<string, string>;
 	recent: string[];
 	bestBlitz?: number;
 	goal?: GoalRecord;

@@ -1,8 +1,3 @@
-/**
- * TASK ERRORS: a failed task shows one short line, not the helper's whole
- * output (terminal colors, progress bars, a traceback).
- */
-
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 

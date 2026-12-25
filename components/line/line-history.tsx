@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { LineDay } from "@/src/core";
+import { dateWords } from "@/src/core";
 
 const PLOT_HEIGHT = 132;
 const DOT = 9;
@@ -12,10 +13,6 @@ function share(h: { caught: number; words: number } | null): number | null {
 
 function monthDay(day: string): string {
 	return String(Number(day.slice(8, 10)));
-}
-
-function longDay(day: string): string {
-	return new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
 function count(h: { caught: number; words: number } | null): string {
@@ -101,7 +98,7 @@ export function LineHistory({
 									<div
 										key={d.day}
 										className="relative"
-										title={`${longDay(d.day)} · first ${count(d.morning)} · second ${count(d.evening)}`}
+										title={`${dateWords(d.day, "shortFullDay")} · first ${count(d.morning)} · second ${count(d.evening)}`}
 										data-day={d.day}
 									>
 										{lo !== null && hi !== null && (
@@ -178,7 +175,7 @@ export function LineHistory({
 				>
 					{[...days].reverse().map((d) => (
 						<li key={d.day} className="grid grid-cols-[1fr_auto_auto] items-baseline gap-x-5 px-4 py-2 text-[13.5px]">
-							<span className="text-ink-2">{longDay(d.day)}</span>
+							<span className="text-ink-2">{dateWords(d.day, "shortFullDay")}</span>
 							<span className="q-num text-ink-3">
 								first {d.morning ? `${d.morning.caught} of ${d.morning.words}` : "—"}
 							</span>

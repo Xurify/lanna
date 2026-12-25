@@ -1,9 +1,3 @@
-/**
- * The data folder under crashes, sync tools and two writers at once, always in a temp folder:
- * every store survives every way a file breaks, writers on the same file lose nothing, and a backup
- * restored into an empty folder gives back every file and every record of every language.
- */
-
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -153,7 +147,7 @@ interface ProfileRecords {
 }
 
 function chatIdFor(language: string): string {
-	return withProfile(language, () => chatStore.listChats().find((chat) => chat.title === `chat ${language}`)!.id);
+	return withProfile(language, () => chatStore.list().find((chat) => chat.title === `chat ${language}`)!.id);
 }
 
 function records(language: string): ProfileRecords {
@@ -162,7 +156,7 @@ function records(language: string): ProfileRecords {
 		cards: reviewStore.readCards(),
 		progress: progressStore.read(),
 		known: knownWordStore.read(),
-		chat: chatStore.getChat(chatIdFor(language)),
+		chat: chatStore.get(chatIdFor(language)),
 		writing: readWriting(),
 		line: lineStore.read(),
 		ladders: targetLadderStore.read(),
@@ -182,7 +176,7 @@ function fill(language: string, index: number): void {
 			],
 			new Date(AT),
 		);
-		const chat = chatStore.createChat(`chat ${language}`);
+		const chat = chatStore.create(`chat ${language}`);
 		chatStore.saveMessages(chat.id, [
 			{ id: "m1", role: "user", parts: [{ type: "text", text: `${language} ahoj` }] } as never,
 		]);

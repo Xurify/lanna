@@ -220,7 +220,7 @@ export function Preview({
 								{prepLead || wordsLead ? (
 									<>
 										{wordsLead ? (
-											<a href="#watch-key-words" className={cn(PRIMARY, "h-10 px-4")}>
+											<a href="#watch-key-words" className={PRIMARY}>
 												Review key words
 											</a>
 										) : (
@@ -228,31 +228,21 @@ export function Preview({
 												type="button"
 												disabled={prep.busy || !canFind}
 												onClick={() => void prep.make(false)}
-												className={cn(PRIMARY, "h-10 px-4")}
+												className={PRIMARY}
 												data-testid="watch-prep-make"
 											>
 												{prep.busy && <LoaderCircleIcon className="size-4 animate-spin" />}
 												<CapLabel>{prep.busy ? "Getting ready…" : "Get ready"}</CapLabel>
 											</button>
 										)}
-										<button
-											type="button"
-											onClick={() => onStart(mode)}
-											className={cn(SECONDARY, "h-10 px-4")}
-											data-testid="watch-start"
-										>
+										<button type="button" onClick={() => onStart(mode)} className={SECONDARY} data-testid="watch-start">
 											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />
 											<CapLabel>Watch</CapLabel>
 										</button>
 									</>
 								) : (
 									<>
-										<button
-											type="button"
-											onClick={() => onStart(mode)}
-											className={cn(PRIMARY, "h-10 px-4")}
-											data-testid="watch-start"
-										>
+										<button type="button" onClick={() => onStart(mode)} className={PRIMARY} data-testid="watch-start">
 											<PlayIcon className="size-3.5 translate-x-[0.5px] fill-current" />
 											<CapLabel>Watch</CapLabel>
 											<kbd className="hidden rounded border border-current/25 px-1.5 font-ui text-[11px] font-[600] opacity-80 pointer-fine:inline-flex">
@@ -264,7 +254,7 @@ export function Preview({
 												type="button"
 												disabled={prep.busy}
 												onClick={() => void prep.make(false)}
-												className={cn(SECONDARY, "h-10 px-4")}
+												className={SECONDARY}
 												data-testid="watch-prep-make"
 											>
 												{prep.busy && <LoaderCircleIcon className="size-4 animate-spin" />}
@@ -473,7 +463,7 @@ export function TranslationBanner({
 				onClick={onTranslate}
 				disabled={!!regenerating || !canFind}
 				aria-busy={translating}
-				className={cn(SECONDARY, "h-9 px-3.5")}
+				className={SECONDARY}
 				data-testid="watch-translate-button"
 			>
 				{translating ? (

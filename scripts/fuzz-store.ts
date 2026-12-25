@@ -214,7 +214,7 @@ async function childBurst(child: number, ops: number): Promise<void> {
 	const { targetLadderStore } = await import("../src/store/target-ladders.ts");
 	const { chatStore } = await import("../src/store/chats.ts");
 	const { progressStore } = await import("../src/store/progress.ts");
-	const chat = chatStore.createChat(`burst ${child}`);
+	const chat = chatStore.create(`burst ${child}`);
 	for (let i = 0; i < ops; i++) {
 		knownWordStore.markMany([{ slug: `p${child}-${i}`, lemma: "slovo" }], FIXED_NOW);
 		appendWriting({ at: FIXED_NOW.toISOString(), child, i } as never);
@@ -225,7 +225,7 @@ async function childBurst(child: number, ops: number): Promise<void> {
 			chat.id,
 			Array.from({ length: (i % 5) + 1 }, (_, n) => message(`${child}-${i}-${n}`)),
 		);
-		if (chatStore.getChat(chat.id)?.messages.length !== (i % 5) + 1)
+		if (chatStore.get(chat.id)?.messages.length !== (i % 5) + 1)
 			throw new Error(`child ${child} cannot read back its own chat at op ${i}`);
 	}
 }
@@ -364,7 +364,7 @@ export async function loadStoreCases(): Promise<StoreCase[]> {
 			kind: "json",
 			file: () => SETTINGS_FILE,
 			read: () => readSettings(),
-			write: (round) => void writeSettings({ thinking: round % 2 ? "low" : "high" }),
+			write: (round) => void writeSettings({ version: 1, appearance: { readingSize: 12 + (round % 12) } }),
 		},
 		{
 			name: "target ladders",
@@ -441,9 +441,9 @@ export async function loadStoreCases(): Promise<StoreCase[]> {
 			kind: "json",
 			rewritable: false,
 			file: () => path.join(PATHS.chats, `${chatId}.json`),
-			read: () => (chatId ? chatStore.getChat(chatId) : null),
+			read: () => (chatId ? chatStore.get(chatId) : null),
 			write: () => {
-				chatId = chatStore.createChat("chaos").id;
+				chatId = chatStore.create("chaos").id;
 				chatStore.saveMessages(chatId, [message("hello")]);
 			},
 		},

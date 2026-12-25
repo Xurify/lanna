@@ -1,9 +1,3 @@
-/**
- * LISTENING OUTSIDE THE APP (2026-11-07): what an entry may hold, the
- * 14-day summary and its weights, the milestone's extra speed date, and the
- * server round trip under an isolated LANNA_DATA_DIR.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

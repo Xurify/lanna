@@ -219,9 +219,8 @@ export async function reviewSpokenPassage(input: ReviewPassageInput): Promise<Sp
 	];
 
 	try {
-		const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-		const { text } = await runSubagent([], {
-			role: "researcher",
+		const { askModel } = await import("../agent/ask-model.ts");
+		const { text } = await askModel({
 			engine: engine.engine,
 			systemPrompt: debriefSystemPrompt(language.english),
 			prompt: promptLines.join("\n"),

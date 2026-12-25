@@ -43,6 +43,11 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 			setMiss(null);
 			if (turnIndex + 1 >= total) {
 				setDone(true);
+				void fetch("/api/speak/script", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ scene: script.scene }),
+				}).catch(() => {});
 				void saveSpeakPractice("/speak/tutor?scene=" + script.scene + "&mode=script");
 			} else {
 				const next = script.turns[turnIndex + 1]!;
@@ -153,7 +158,7 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 						<QIcon name="speak" className="text-teal" />
 						Speak · step by step · done
 					</p>
-					<h1 className="q-hello">Now say it yourself</h1>
+					<h1 className="q-title mt-1.5">Now say it yourself</h1>
 					<p className="q-line dim mt-3 max-w-xl">
 						You walked through all {total} lines. Now say the same scene out loud. The tutor will follow what you say,
 						not the script.

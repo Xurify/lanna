@@ -50,6 +50,7 @@ export interface ChatAnalysis {
 	firstTryRight: number;
 	misses: number;
 	hinted: number;
+	unprompted: number;
 	chats: number;
 	from: string | null;
 	to: string | null;
@@ -81,23 +82,25 @@ export function analyzeChats(answers: readonly ChatAnswer[], now: Date): ChatAna
 	let firstTryRight = 0;
 	let misses = 0;
 	let hinted = 0;
+	let unprompted = 0;
 	let from: string | null = null;
 	let to: string | null = null;
 	for (const a of answers) {
 		const at = Date.parse(a.at);
 		if (!Number.isFinite(at)) continue;
-		const right = isFirstTryRight(a);
+		const right = !a.unprompted && isFirstTryRight(a);
 		const miss = isChatMiss(a);
 		const unit = isUnitId(a.unit) ? a.unit : undefined;
 		const focus = a.focus.trim();
 		chatIds.add(a.chatId);
 		if (right) firstTryRight++;
-		if (miss) misses++;
+		if (a.unprompted) unprompted++;
+		else if (miss) misses++;
 		else if (a.hinted) hinted++;
 		const day = a.at.slice(0, 10);
 		if (!from || day < from) from = day;
 		if (!to || day > to) to = day;
-		if (unit) {
+		if (unit && !a.unprompted) {
 			const u = units.get(unit) ?? {
 				answers: 0,
 				right: 0,
@@ -179,10 +182,11 @@ export function analyzeChats(answers: readonly ChatAnswer[], now: Date): ChatAna
 		.slice(0, TOPICS_SHOWN)
 		.map(({ chatIds: ids, lastMissAt: _lastMissAt, ...t }) => ({ ...t, chats: ids.size }));
 	return {
-		answers: answers.length,
+		answers: answers.length - unprompted,
 		firstTryRight,
 		misses,
 		hinted,
+		unprompted,
 		chats: chatIds.size,
 		from,
 		to,

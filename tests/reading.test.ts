@@ -1,13 +1,3 @@
-/**
- * READING PINS (2026-10-28): the Read task's pure rules
- * (tokenizing, the model's JSON, grading, XP), glossing against the
- * lexicon (forms → lemma, fresh words), a whole episode written on a
- * scripted engine and kept on disk (one generation, reused until read,
- * redone once when too hard), a reading recorded (log, XP, deck, the
- * daily plan's Read task), and the corpus and spending folds seeing it.
- * Runs under an isolated LANNA_DATA_DIR, so every app-module import is dynamic.
- */
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as os from "node:os";
@@ -655,6 +645,7 @@ describe("the chapter's episode on the shelf", () => {
 		const p = progressStore.read();
 		for (const id of ["words", "lx-greetings", "sounds", "lx-questions", "present", "vykanie"])
 			p.units[id] = { lessons: 3, reps: 30, correct: 30 };
+		p.exams.hello = [{ at: "2026-10-30T08:00:00Z", score: 9, total: 10, passed: true, misses: [] }];
 		progressStore.write(p);
 		const k = reading.knownWords();
 		assert.equal(k.chapter, "cafe", "the learner is now in the second chapter");

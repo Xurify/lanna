@@ -388,7 +388,7 @@ export function SelfTalkPlayer({ initialPromptId }: { initialPromptId?: string |
 								onClick={() => void finish()}
 								aria-label="Done talking"
 								className={cn(
-									"lanna-press relative flex size-16 shrink-0 items-center justify-center rounded-full text-sun-ink",
+									"lanna-press relative flex size-16 shrink-0 items-center justify-center rounded-full text-on-teal",
 									listening ? "bg-miss" : "bg-teal hover:bg-teal-2",
 								)}
 								data-testid="self-talk-stop"

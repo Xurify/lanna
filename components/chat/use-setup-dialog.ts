@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { slotsConfigured, type ModelsSettings } from "@/src/core";
+import { readyToChat, type ModelsSettings } from "@/src/core";
 import { useZeroKeys } from "@/components/setup-cta";
 import { useSettingsSaved } from "@/components/settings-signal";
 
@@ -12,7 +12,7 @@ export function useSetupDialog(initialConfigured: boolean) {
 		if (section !== "models") return;
 		fetch("/api/settings")
 			.then((response) => response.json() as Promise<{ settings?: { models?: ModelsSettings } | null } | null>)
-			.then((body) => setConfigured(slotsConfigured(body?.settings?.models)))
+			.then((body) => setConfigured(readyToChat(body?.settings?.models)))
 			.catch(() => {});
 	});
 

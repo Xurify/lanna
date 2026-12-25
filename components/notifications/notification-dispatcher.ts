@@ -125,6 +125,6 @@ export async function dispatchReminderAlert(options: DispatchAlertOptions): Prom
 }
 
 if (typeof window !== "undefined") {
-	(window as unknown as { __lhDispatchReminderAlert?: typeof dispatchReminderAlert }).__lhDispatchReminderAlert =
+	(window as unknown as { __lannaDispatchReminderAlert?: typeof dispatchReminderAlert }).__lannaDispatchReminderAlert =
 		dispatchReminderAlert;
 }

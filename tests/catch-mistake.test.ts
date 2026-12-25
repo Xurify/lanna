@@ -10,7 +10,6 @@ const lexicon = loadLexicon()!;
 const slipLexicon: CatchLexicon = { entries: lexicon.entries, bySlug: lexicon.bySlug };
 const AT = new Date("2026-11-06T09:00:00Z");
 
-/** A mix-up on record with the last miss as evidence: the sentence asked for "kam" and the learner gave "kde". */
 function mixup(a: string, b: string, misses: number): Mixup {
 	const at = "2026-11-02T10:00:00.000Z";
 	return {
@@ -25,7 +24,6 @@ function mixup(a: string, b: string, misses: number): Mixup {
 	};
 }
 
-/** The kam/kde target, chosen the way the server chooses it. */
 function kamTarget(): CatchTarget {
 	const record: MixupRecord = { "kam~kde": mixup("kam", "kde", 2) };
 	const target = chooseCatch({ record, lexicon: slipLexicon, pairs: PAIRS, recentPairs: [], speaker: "item" });

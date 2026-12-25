@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { moveFile, retryWhileBusy } from "./atomic-file.ts";
 
 function checkMerge(source: string, target: string): void {
 	const from = fs.lstatSync(/*turbopackIgnore: true*/ source);
@@ -25,18 +26,18 @@ function mergeDirectory(source: string, target: string): void {
 	for (const name of fs.readdirSync(/*turbopackIgnore: true*/ source)) {
 		const from = path.join(/*turbopackIgnore: true*/ source, name);
 		const to = path.join(/*turbopackIgnore: true*/ target, name);
-		if (!fs.existsSync(/*turbopackIgnore: true*/ to)) fs.renameSync(from, to);
+		if (!fs.existsSync(/*turbopackIgnore: true*/ to)) moveFile(from, to);
 		else if (fs.lstatSync(/*turbopackIgnore: true*/ from).isDirectory()) mergeDirectory(from, to);
 		else fs.unlinkSync(from);
 	}
-	fs.rmdirSync(source);
+	retryWhileBusy(() => fs.rmdirSync(source));
 }
 
 export function mediaDirectory(profileRoot: string): string {
 	const target = path.join(profileRoot, "media");
 	const legacy = path.join(profileRoot, "videos");
 	if (!fs.existsSync(/*turbopackIgnore: true*/ legacy)) return target;
-	if (!fs.existsSync(/*turbopackIgnore: true*/ target)) fs.renameSync(legacy, target);
+	if (!fs.existsSync(/*turbopackIgnore: true*/ target)) moveFile(legacy, target);
 	else {
 		checkMerge(legacy, target);
 		mergeDirectory(legacy, target);

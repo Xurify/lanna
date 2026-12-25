@@ -1,11 +1,8 @@
 import type { ChatInput, LannaMessage } from "../../src/core";
 import { absorbed } from "./absorb";
 import { optimisticEntries } from "./optimistic";
-import { type ConsumeEnd, type RunningTurn, type SessionData, type SessionStatus } from "./state";
-
-export function admitsTurn(status: SessionStatus): boolean {
-	return status === "ready" || status === "error";
-}
+import { errorMessageOf } from "./http";
+import { type RunningTurn, type SessionData, type SessionStatus } from "./state";
 
 export function withStatus(data: SessionData, status: SessionStatus): SessionData {
 	const turn = status === "submitted" ? { ...data.turn, liveFailureId: null } : data.turn;
@@ -17,7 +14,7 @@ export function withError(data: SessionData, message: string | null): SessionDat
 	return { ...data, error: { message }, automaticContinuationBlocked: true };
 }
 
-export function appendTail(data: SessionData, entries: readonly LannaMessage[]): SessionData {
+function appendTail(data: SessionData, entries: readonly LannaMessage[]): SessionData {
 	return { ...data, tail: [...data.tail, ...entries] };
 }
 
@@ -32,7 +29,7 @@ export function retireRunningTurn(data: SessionData): SessionData {
 }
 
 export function cleanSlate(data: SessionData): SessionData {
-	const turn = { ...data.turn, incompleteUsageIds: new Set<string>(), streamingMessageId: null };
+	const turn = { ...data.turn, unfinishedIds: new Set<string>(), streamingMessageId: null };
 	return { ...data, tail: [], turn };
 }
 
@@ -53,8 +50,14 @@ export function beginSubmit(data: SessionData, input: ChatInput): SessionData {
 	return appendTail(unblocked, optimisticEntries(input));
 }
 
-export function settleConsume(data: SessionData, end: ConsumeEnd): SessionData {
-	const retired = retireRunningTurn(data);
-	const finished = end.kind === "done" || end.kind === "settled";
-	return finished && retired.status !== "error" ? withStatus(retired, "ready") : retired;
+export function answering(data: SessionData): SessionData {
+	return data.status === "submitted" ? withStatus(data, "streaming") : data;
+}
+
+export function settled(data: SessionData): SessionData {
+	return withStatus(retireRunningTurn(data), "ready");
+}
+
+export function failed(data: SessionData, error: unknown): SessionData {
+	return withStatus(withError(data, errorMessageOf(error)), "error");
 }

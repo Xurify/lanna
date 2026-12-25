@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { TodayLink } from "@/components/today-link";
-import { LoaderCircleIcon, PlusIcon, SearchIcon, SparklesIcon, XIcon } from "lucide-react";
+import { LoaderCircleIcon, PlusIcon, SearchIcon, PenLineIcon, XIcon } from "lucide-react";
 import { EmptyState, KeyNote, AddKeyButton } from "@/components/quiet/empty-state";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/components/speech";
@@ -158,7 +158,7 @@ export function Shelf({
 		? {
 				label: unread ? "Write another episode" : "Write a new episode",
 				hint: "About a topic you pick",
-				icon: <SparklesIcon />,
+				icon: <PenLineIcon />,
 				onClick: () => onAskingTopic((asking) => !asking),
 				expanded: askingTopic,
 				testId: "read-write-next",
@@ -316,7 +316,7 @@ export function Shelf({
 							maxLength={150}
 						/>
 						<button type="submit" className="q-btn primary shrink-0" data-testid="read-write-submit">
-							<SparklesIcon className="size-4" />
+							<PenLineIcon className="size-4" />
 							Write episode
 						</button>
 					</form>
@@ -352,7 +352,7 @@ export function Shelf({
 				<TodayLink closes />
 				<div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
 					<div>
-						<h1 className="text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Read</h1>
+						<h1 className="q-title">Read</h1>
 						<p className="q-line dim mt-1">
 							Stories at your level, and your own articles and newsletters. Tap any word for its meaning.
 						</p>

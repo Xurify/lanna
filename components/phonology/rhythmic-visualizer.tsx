@@ -69,7 +69,7 @@ export function RhythmicVisualizer() {
 	return (
 		<div data-testid="rhythmic-visualizer">
 			<p className="q-date">Rhythm rule</p>
-			<h1 className="q-hello">Two long syllables never stand side by side</h1>
+			<h1 className="q-title mt-1.5">Two long syllables never stand side by side</h1>
 			<p className="q-line dim mt-3">
 				When a long ending meets a long stem, the ending turns short:{" "}
 				<span className="q-sk" lang={lang?.code}>
@@ -107,7 +107,7 @@ export function RhythmicVisualizer() {
 						type="button"
 						onClick={() => play(analysis.word)}
 						disabled={analysis.syllables.length === 0}
-						className={cn(SECONDARY, "h-12 shrink-0")}
+						className={cn(SECONDARY, "shrink-0")}
 					>
 						<Volume2Icon className="size-4 text-ink-3" strokeWidth={1.6} />
 						Hear it

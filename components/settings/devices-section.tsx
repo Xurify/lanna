@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
+import { useServerRefresh } from "@/components/server-events";
 import { Button } from "@/components/ui/button";
 import { CommitInput, SettingsDisclosure, SettingsGroup, SettingsRow, Toggle } from "./controls.tsx";
+import { dateWords } from "@/src/core";
 
 type Device = {
 	id: string;
@@ -36,15 +37,6 @@ const LOAD_FAILED = "Couldn’t read the remote access settings. Refresh to try 
 const COPY_FAILED = "Couldn’t copy. Select the command and copy it by hand.";
 const SERVE_FAILED = "Couldn’t start Tailscale Serve. Try again, or run the command below in a terminal.";
 const PORT_FAILED = "Couldn’t save the port. Try again.";
-
-function when(iso: string): string {
-	return new Date(iso).toLocaleString(undefined, {
-		day: "numeric",
-		month: "short",
-		hour: "2-digit",
-		minute: "2-digit",
-	});
-}
 
 function clock(ms: number): string {
 	const total = Math.max(0, Math.ceil(ms / 1000));
@@ -157,12 +149,7 @@ export function DevicesSection() {
 	}, [status]);
 
 	const codeActive = Boolean(code && Date.parse(code.expiresAt) > now);
-	useServerPushSync("access-changed", refreshAccess, {
-		active: codeActive,
-		debounceMs: 150,
-		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
-		resyncWhenIdle: false,
-	});
+	useServerRefresh("access-changed", refreshAccess, { working: codeActive });
 
 	useEffect(() => {
 		if (!codeActive) return;
@@ -470,7 +457,7 @@ export function DevicesSection() {
 								type="number"
 								ariaLabel="Preferred port"
 								testid="devices-port-input"
-								onCommit={(next) => void savePort(next)}
+								onChange={(next) => void savePort(next)}
 							/>
 						)}
 					</SettingsRow>
@@ -590,7 +577,7 @@ export function DevicesSection() {
 							<SettingsRow
 								key={device.id}
 								label={device.current ? `${device.name} · this device` : device.name}
-								hint={`${device.via === "password" ? "Signed in" : "Paired"} ${when(device.createdAt)} · last used ${when(device.lastSeenAt)}`}
+								hint={`${device.via === "password" ? "Signed in" : "Paired"} ${dateWords(device.createdAt, "dayAndTime")} · last used ${dateWords(device.lastSeenAt, "dayAndTime")}`}
 								testid={`devices-row-${device.id}`}
 							>
 								{confirming === device.id ? (

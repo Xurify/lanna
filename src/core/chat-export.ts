@@ -1,9 +1,7 @@
 import type { LannaMessage } from "./chat-messages.ts";
-import type { LannaViewMessage } from "./view.ts";
-import { userFacingTextOf } from "./chat-messages.ts";
 import { boardPhrases } from "./chat-board.ts";
+import { projectView, type LannaViewMessage } from "./view.ts";
 
-type ExportMessage = LannaViewMessage | LannaMessage;
 type Speaker = "Learner" | "Tutor";
 
 interface ClozeSentence {
@@ -29,21 +27,10 @@ export function slugifyTitle(title: string): string {
 	return slug || "chat";
 }
 
-function extractMessageText(message: ExportMessage): string {
-	if ("parts" in message && Array.isArray(message.parts)) {
-		const texts = message.parts
-			.filter((p) => p.type === "text" && typeof p.text === "string" && p.text.trim())
-			.map((p) => (p as { type: "text"; text: string }).text.trim());
-		return texts.join("\n\n");
-	}
-	if ("content" in message) {
-		const texts = userFacingTextOf((message as { content: unknown }).content);
-		return texts
-			.map((t) => t.trim())
-			.filter(Boolean)
-			.join("\n\n");
-	}
-	return "";
+function writtenText(message: LannaViewMessage): string {
+	return message.parts
+		.flatMap((part) => (part.type === "text" && part.text?.trim() ? [part.text.trim()] : []))
+		.join("\n\n");
 }
 
 const SAY_SPAN = /`say(?:-[a-z]{2,3})?:\s*([^`]+?)\s*`/g;
@@ -90,7 +77,7 @@ function svgFence(svg: unknown): string {
 	return typeof svg === "string" && svg.trim() ? ["```svg", svg.trim(), "```"].join("\n") : "";
 }
 
-export function exportChatMarkdown(messages: ReadonlyArray<ExportMessage>, opts: ChatExportOptions = {}): string {
+export function exportChatMarkdown(messages: readonly LannaMessage[], opts: ChatExportOptions = {}): string {
 	const title = opts.title?.trim() || "Chat";
 	const date = opts.exportedAt || new Date().toISOString().slice(0, 10);
 	const blocks: string[] = [`# ${title}`, `*Exported from Lanna · ${date}*`, "---"];
@@ -102,19 +89,12 @@ export function exportChatMarkdown(messages: ReadonlyArray<ExportMessage>, opts:
 		speaking = speaker;
 	};
 
-	for (const message of messages) {
-		if (message.role === "user") {
-			say("Learner", portableMarkdown(extractMessageText(message)));
-		} else if (message.role === "assistant") {
-			say("Tutor", portableMarkdown(extractMessageText(message)));
-			if (!("parts" in message) || !Array.isArray(message.parts)) continue;
-			for (const part of message.parts) {
-				if (part.type === "tool-draw") say("Tutor", svgFence((part.output as { svg?: unknown } | undefined)?.svg));
-			}
-		} else if (message.role === "toolResult") {
-			const result = message as { toolName?: string; isError?: boolean; details?: unknown };
-			if (result.isError) continue;
-			if (result.toolName === "draw") say("Tutor", svgFence((result.details as { svg?: unknown } | undefined)?.svg));
+	for (const message of projectView(messages)) {
+		const speaker = message.role === "assistant" ? "Tutor" : "Learner";
+		for (const part of message.parts) {
+			if (part.type === "text") say(speaker, portableMarkdown(part.text?.trim() ?? ""));
+			if (part.type === "past-exercise") say(speaker, `### ${part.heading}\n\n${portableMarkdown(part.text ?? "")}`);
+			if (part.type === "tool-draw") say(speaker, svgFence((part.output as { svg?: unknown } | undefined)?.svg));
 		}
 	}
 
@@ -132,7 +112,7 @@ function wordsOf(sentence: string): string[] {
 		.filter(Boolean);
 }
 
-function wordsSentToReview(messages: ReadonlyArray<ExportMessage>): Set<string> {
+function wordsSentToReview(messages: readonly LannaMessage[]): Set<string> {
 	const sent = new Set<string>();
 	const keep = (input: unknown) => {
 		const words = (input as { words?: unknown } | null | undefined)?.words;
@@ -143,13 +123,9 @@ function wordsSentToReview(messages: ReadonlyArray<ExportMessage>): Set<string> 
 		}
 	};
 	for (const message of messages) {
-		if (message.role !== "assistant") continue;
-		if ("parts" in message && Array.isArray(message.parts)) {
-			for (const part of message.parts) if (part.type === `tool-${REVIEW_TOOL}`) keep(part.input);
-		} else if ("content" in message && Array.isArray(message.content)) {
-			for (const block of message.content as { type?: string; name?: string; arguments?: unknown }[]) {
-				if (block.type === "toolCall" && block.name === REVIEW_TOOL) keep(block.arguments);
-			}
+		if (message.role !== "assistant" || !Array.isArray(message.content)) continue;
+		for (const block of message.content) {
+			if (block.type === "toolCall" && block.name === REVIEW_TOOL) keep(block.arguments);
 		}
 	}
 	return sent;
@@ -200,10 +176,10 @@ export function pickClozeWord(words: readonly string[], taught: ReadonlySet<stri
 	return longestWord(words);
 }
 
-export function chatClozeSentences(messages: ReadonlyArray<ExportMessage>, language = "slovak"): ClozeSentence[] {
-	const replies = messages
+export function chatClozeSentences(messages: readonly LannaMessage[], language = "slovak"): ClozeSentence[] {
+	const replies = projectView(messages)
 		.filter((message) => message.role === "assistant")
-		.map(extractMessageText)
+		.map(writtenText)
 		.filter(Boolean);
 	const taught = wordsSentToReview(messages);
 	const sentences: ClozeSentence[] = [];
@@ -221,7 +197,7 @@ export function chatClozeSentences(messages: ReadonlyArray<ExportMessage>, langu
 // Clozemaster's upload reads tab-separated Sentence, Translation, Cloze rows with no header and no {{braces}}.
 // Users report that a line break after the last row fails the upload.
 // https://forum.clozemaster.com/t/how-to-load-new-custom-lists-easily/59104
-export function exportChatClozemasterTsv(messages: ReadonlyArray<ExportMessage>, language = "slovak"): string {
+export function exportChatClozemasterTsv(messages: readonly LannaMessage[], language = "slovak"): string {
 	const cell = (text: string) => text.replace(/\s+/g, " ").trim();
 	return chatClozeSentences(messages, language)
 		.map(({ sentence, translation, cloze }) => [sentence, translation, cloze].map(cell).join("\t"))
@@ -231,7 +207,7 @@ export function exportChatClozemasterTsv(messages: ReadonlyArray<ExportMessage>,
 export function exportChatJson(
 	chatId: string,
 	title: string,
-	messages: ReadonlyArray<ExportMessage>,
+	messages: readonly LannaMessage[],
 	extra?: Record<string, unknown>,
 ): string {
 	const payload = {

@@ -1,209 +1,87 @@
-import { Agent } from "@earendil-works/pi-agent-core";
-import type { AgentEvent, AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
-import { providerEventObserver } from "./provider-events.ts";
-import type { Message, Usage } from "@earendil-works/pi-ai";
-import { APP_IDENTITY, type PiEngine } from "./models.ts";
-import { effectivePromptSegments } from "./prompt-segments.ts";
-import { learnerProfileSegment } from "./learner-profile.ts";
-import { chatTools, type ChatToolContext } from "./tools/chat.ts";
-import { filterToggleableTools, type EnabledTools } from "../core/pending.ts";
-import { toLlmMessages } from "../core/model-context.ts";
+import { Agent, type AgentMessage, type AgentTool } from "@earendil-works/pi-agent-core";
+import type { AssistantMessage, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
 import { closesChatReply, REPLY_FIRST, turnHasReplyText } from "../core/chat-answers.ts";
-import { activeProfile } from "../../config.ts";
-import { OWN_REPLY_NOTE } from "../core/slovak-check.ts";
-import { newMessageId, type LannaMarkerMessage } from "../core/chat-messages.ts";
+import { toLlmMessages } from "../core/model-context.ts";
+import { tutorInstructions } from "./instructions.ts";
+import { learnerProfileSegment } from "./learner-profile.ts";
+import { APP_IDENTITY, type PiEngine } from "./models.ts";
+import {
+	askingForTheReply,
+	ownReplyMarker,
+	ownSlipOf,
+	withLearnerNotes,
+	type CheckReply,
+	type NoteLearnerText,
+} from "./own-reply.ts";
+import { chatTools, type ChatToolContext } from "./tools/chat.ts";
 
-export function composeInstructions(kind: "chat" = "chat", switches?: Record<string, boolean>): string {
-	return effectivePromptSegments(kind, switches ?? {})
-		.map((s) => (s.enabled ? s.overrideText! : s.sourceText))
-		.map((t) => t.trim())
-		.filter(Boolean)
-		.join("\n\n---\n\n");
-}
-
-const composedInstructionsCache = new Map<string, string>();
-
-function getComposedInstructions(kind: "chat"): string {
-	const key = `${kind}:${activeProfile()}`;
-	let cached = composedInstructionsCache.get(key);
-	if (!cached) {
-		cached = composeInstructions(kind);
-		composedInstructionsCache.set(key, cached);
-	}
-	return cached;
-}
-
-export type StepUsageCollector = (usage: Usage) => void;
-
-export interface AgentBuildOptions {
-	engine?: PiEngine;
+export interface TutorOptions {
+	engine: PiEngine;
 	messages?: AgentMessage[];
-	onUsage?: StepUsageCollector;
 	tools?: Record<string, AgentTool<any>>;
-	toolToggles?: EnabledTools;
-	promptSwitches?: Record<string, boolean>;
 	chatId?: string;
-	noteLearnerText?: (text: string) => string | null;
-	checkReply?: (reply: string, learnerText: string) => string | null;
 	appContent?: string;
+	noteLearnerText?: NoteLearnerText;
+	checkReply?: CheckReply;
+	onUsage?: (usage: Usage) => void;
 }
 
-function makeTurnStopper(sentBack: ReadonlySet<string>) {
-	return (context: {
-		message: { content: Array<{ type: string; id?: string; name?: string; text?: string }> };
-		toolResults: Array<{ toolCallId: string; isError?: boolean }>;
-	}): boolean => {
-		if (context.toolResults.some((r) => sentBack.has(r.toolCallId))) return false;
-		if (closesChatReply(context.message.content)) {
-			const failed = context.toolResults
-				.filter((r) => r.isError)
-				.map((r) => context.message.content.find((c) => c.id === r.toolCallId)?.name ?? r.toolCallId);
-			if (failed.length)
-				console.warn(`[chat] reply kept, record call failed and was not retried: ${failed.join(", ")}`);
-			return true;
-		}
-		return false;
-	};
+function warnOfFailedRecords(message: AssistantMessage, results: ToolResultMessage[]): void {
+	const failed = results.filter((result) => result.isError).map((result) => result.toolName);
+	if (message.content.length > 0 && failed.length > 0)
+		console.warn(`[chat] reply kept, record call failed and was not retried: ${failed.join(", ")}`);
 }
 
-function baseAgentOptions(opts: AgentBuildOptions, tools: AgentTool<any, any>[]) {
-	const engine = opts.engine;
-	if (!engine) throw new Error("no configured model for the chat agent — set your model slots (settings → models)");
+export function createChatAgent(context: ChatToolContext, options: TutorOptions): Agent {
+	const { engine, checkReply, noteLearnerText, onUsage } = options;
 	const sentBack = new Set<string>();
-	const stopper = makeTurnStopper(sentBack);
-	const profile = learnerProfileSegment();
-	const composed = opts.promptSwitches
-		? composeInstructions("chat", opts.promptSwitches)
-		: getComposedInstructions("chat");
-	const systemPrompt = [composed, opts.appContent, profile].filter(Boolean).join("\n\n---\n\n");
-	const providerEvents = opts.chatId ? providerEventObserver(opts.chatId, "chat") : undefined;
+	const slipIn = (messages: AgentMessage[]) => (checkReply ? ownSlipOf(messages, checkReply) : null);
+
 	const agent = new Agent({
 		identity: APP_IDENTITY,
-		sessionId: opts.chatId,
+		sessionId: options.chatId,
 		initialState: {
-			systemPrompt,
+			systemPrompt: [tutorInstructions(), options.appContent, learnerProfileSegment()]
+				.filter(Boolean)
+				.join("\n\n---\n\n"),
 			model: engine.model,
 			thinkingLevel: engine.level,
-			tools,
-			messages: opts.messages ?? [],
+			tools: Object.values(options.tools ?? chatTools(context)),
+			messages: options.messages ?? [],
 		},
 		streamFn: engine.streamFn,
-		...(providerEvents ? { onProviderStreamEvent: providerEvents } : {}),
-		// In pi, finishTurn returning { action: "end" } exits before the steering queue is polled.
-		// Returning undefined keeps the normal turn scheduling.
-		finishTurn: (turn) => {
-			if (stopper(turn)) return { action: "end" };
-			if (!opts.checkReply || turn.message.content.some((c) => c.type === "toolCall")) return undefined;
-			const slip = ownSlipOf(turn.context.messages, opts.checkReply);
-			if (slip) agent.followUp(ownReplyMarker(slip));
-			return undefined;
-		},
-		beforeToolCall: async ({ toolCall, assistantMessage, context }) => {
+
+		beforeToolCall: async ({ toolCall, assistantMessage, context: { messages } }) => {
 			if (toolCall.name !== "pose" && toolCall.name !== "grade") return undefined;
-			const turn =
-				context.messages.at(-1) === assistantMessage ? context.messages : [...context.messages, assistantMessage];
+			const turn = messages.at(-1) === assistantMessage ? messages : [...messages, assistantMessage];
 			if (!turnHasReplyText(turn)) return { block: true, reason: REPLY_FIRST };
-			const slip = opts.checkReply ? ownSlipOf(turn, opts.checkReply) : null;
+			const slip = slipIn(turn);
 			if (!slip) return undefined;
 			sentBack.add(toolCall.id);
 			return { block: true, reason: slip };
 		},
-		// In pi, steeringMode "all" delivers every queued message at one turn boundary.
-		steeringMode: "all",
-		// pi's convertToLlm contract requires that it never throws.
+
+		finishTurn: ({ message, toolResults, context: { messages } }) => {
+			const rewriting = toolResults.some((result) => sentBack.has(result.toolCallId));
+			if (!rewriting && closesChatReply(message.content)) {
+				warnOfFailedRecords(message, toolResults);
+				return { action: "end" };
+			}
+			const slip = message.content.some((part) => part.type === "toolCall") ? null : slipIn(messages);
+			if (slip) agent.followUp(ownReplyMarker(slip));
+			return undefined;
+		},
+
 		convertToLlm: (messages) => {
 			const transcript = toLlmMessages(messages);
-			const annotated = opts.noteLearnerText ? withLearnerNotes(transcript, opts.noteLearnerText) : transcript;
-			return recoverMissingReply(annotated);
+			return askingForTheReply(noteLearnerText ? withLearnerNotes(transcript, noteLearnerText) : transcript);
 		},
 	});
-	if (opts.onUsage) {
-		agent.subscribe((event: AgentEvent) => {
-			if (event.type === "message_end" && event.message.role === "assistant" && "usage" in event.message) {
-				if (event.message.stopReason === "aborted") return;
-				opts.onUsage!(event.message.usage);
-			}
+
+	if (onUsage)
+		agent.subscribe((event) => {
+			if (event.type !== "message_end" || event.message.role !== "assistant") return;
+			if (event.message.stopReason !== "aborted") onUsage(event.message.usage);
 		});
-	}
 	return agent;
 }
-
-function recoverMissingReply(messages: Message[]): Message[] {
-	for (let i = messages.length - 1; i >= 0; i--) {
-		const message = messages[i]!;
-		if (message.role === "user") break;
-		if (message.role !== "toolResult" || message.toolName !== "pose" || !message.isError) continue;
-		if (!textOf(message.content).includes(REPLY_FIRST)) continue;
-		return [
-			...messages,
-			{
-				role: "system",
-				content:
-					"The learner saw no reply or question. Answer their original request in full now. Skip the quiz this turn.",
-				toolsRemoved: [{ name: "pose" }],
-				timestamp: message.timestamp,
-			},
-		];
-	}
-	return messages;
-}
-
-function ownReplyMarker(slip: string): LannaMarkerMessage {
-	return {
-		id: newMessageId(),
-		role: "custom",
-		customType: "own-reply-check",
-		content: slip,
-		display: false,
-		details: null,
-		timestamp: Date.now(),
-	};
-}
-
-function textOf(content: unknown): string {
-	if (typeof content === "string") return content;
-	if (!Array.isArray(content)) return "";
-	return content
-		.flatMap((part) => (part?.type === "text" && typeof part.text === "string" ? [part.text] : []))
-		.join("\n");
-}
-
-export function ownSlipOf(
-	messages: ReadonlyArray<{ role: string; content?: unknown }>,
-	check: (reply: string, learnerText: string) => string | null,
-): string | null {
-	const reply: string[] = [];
-	for (let i = messages.length - 1; i >= 0; i--) {
-		const message = messages[i]!;
-		if (message.role === "user") return check(reply.reverse().join("\n"), textOf(message.content));
-		if (
-			(message.role === "toolResult" || message.role === "custom") &&
-			textOf(message.content).includes(OWN_REPLY_NOTE)
-		)
-			return null;
-		if (message.role === "assistant") reply.push(textOf(message.content));
-	}
-	return null;
-}
-
-export function withLearnerNotes(messages: Message[], note: (text: string) => string | null): Message[] {
-	return messages.map((message) => {
-		if (message.role !== "user") return message;
-		if (typeof message.content === "string") {
-			if (message.content.startsWith(OWN_REPLY_NOTE)) return message;
-			const extra = note(message.content);
-			return extra ? { ...message, content: `${message.content}\n\n${extra}` } : message;
-		}
-		const text = message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
-		const extra = text && !text.startsWith(OWN_REPLY_NOTE) ? note(text) : null;
-		return extra ? { ...message, content: [...message.content, { type: "text" as const, text: extra }] } : message;
-	});
-}
-
-export function createChatAgent(ctx: ChatToolContext, opts: AgentBuildOptions = {}) {
-	const tools = opts.tools ?? filterToggleableTools(chatTools(ctx), opts.toolToggles);
-	return baseAgentOptions(opts, Object.values(tools));
-}
-
-export type ChatAgent = ReturnType<typeof createChatAgent>;
-export type TeachingAgent = ChatAgent;

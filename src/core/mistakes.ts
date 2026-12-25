@@ -4,6 +4,7 @@ import type { ListenAnalysis } from "./listen-analysis.ts";
 import type { ListenGuideRecord } from "./listen-guide.ts";
 import type { PersonalPractice } from "./personal.ts";
 import type { StoryUsage } from "./reading.ts";
+import type { WritingAnalysis } from "./writing-analysis.ts";
 import { countsAsFirstTry } from "./first-try.ts";
 import { FORM_SLIPS, type FormSlip } from "./form-slip.ts";
 import { isUnitId, unitInfo } from "./lesson.ts";
@@ -81,6 +82,7 @@ export interface MistakeAnalysis {
 	samples?: WrongSample[];
 	listening?: ListenAnalysis;
 	chat?: ChatAnalysis;
+	writing?: WritingAnalysis;
 	hardwords?: number;
 	hardwordsSample?: string[];
 }
@@ -155,7 +157,7 @@ export function guideReadiness(a: Pick<MistakeAnalysis, "reps" | "wrong" | "chat
 	needWrong: number;
 } {
 	const reps = a.reps + (a.chat?.answers ?? 0);
-	const wrong = a.wrong + (a.chat?.misses ?? 0);
+	const wrong = a.wrong + (a.chat?.misses ?? 0) + (a.chat?.unprompted ?? 0);
 	return {
 		ready: reps >= GUIDE_MIN_REPS && wrong >= GUIDE_MIN_WRONG,
 		reps,
@@ -327,7 +329,9 @@ export function guideFacts(a: MistakeAnalysis): string {
 				? `Mixes up ${m.words.join(" / ")} (${m.misses} misses).`
 				: `Not tested yet but the same pattern: ${m.words.join(" / ")}.`,
 		);
-	if (a.chat?.answers) {
+	if (a.chat?.unprompted)
+		lines.push(`In messages they wrote on their own to the tutor: ${a.chat.unprompted} mistakes.`);
+	if (a.chat?.answers || a.chat?.unprompted) {
 		lines.push(
 			`In chats with the tutor: ${a.chat.answers} graded answers, ${a.chat.firstTryRight} right with no hint, ${a.chat.misses} wrong or given up.`,
 		);
@@ -336,6 +340,15 @@ export function guideFacts(a: MistakeAnalysis): string {
 		for (const t of a.chat.topics.slice(0, 5))
 			lines.push(
 				`In chats, missed ${t.misses}× on "${t.focus}" (last wrote "${t.lastGiven || "nothing"}", wanted "${t.lastExpected}"${t.unit ? `, unit [${t.unit}]` : ""}).`,
+			);
+	}
+	if (a.writing?.slips) {
+		lines.push(
+			`In written texts: ${a.writing.texts} texts, ${a.writing.words} words, ${a.writing.slips} slips; ${a.writing.alone} fixed alone, ${a.writing.helped} with help, ${a.writing.left} left.`,
+		);
+		for (const t of a.writing.topics)
+			lines.push(
+				`In writing, ${t.slips}× on "${t.focus}" (last wrote "${t.lastFound}"${t.lastFix ? `, wanted "${t.lastFix}"` : ""}${t.unit ? `, unit [${t.unit}]` : ""}).`,
 			);
 	}
 	return lines.join("\n");

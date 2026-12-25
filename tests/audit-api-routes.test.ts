@@ -103,7 +103,7 @@ describe("callers", () => {
 	it("follows a helper that joins a parent path and a literal tail", () => {
 		const callers = [
 			{ file: "components/session/http.ts", text: "return `/api/chats/${encodeURIComponent(chatId)}${suffix}`;" },
-			{ file: "components/session-core.ts", text: 'fetch(chatPath(this.chatId, "/stream"))' },
+			{ file: "components/session/model.ts", text: 'fetch(chatPath(this.chatId, "/stream"))' },
 		];
 		assert.ok(isCalled("/api/chats/[id]/stream", "app/api/chats/[id]/stream/route.ts", callers));
 		assert.ok(!isCalled("/api/chats/[id]/steer", "app/api/chats/[id]/steer/route.ts", callers));

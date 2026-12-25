@@ -8,7 +8,7 @@ const ROOT = fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta
 export const CODE_ROOTS = ["app", "components", "src", "lib", "electron"] as const;
 const CODE_FILE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const CONTEXT_FILES = ["AGENTS.md", "CLAUDE.md"] as const;
-const AGENTS_MAX_BYTES = 16 * 1024;
+const RULES_MAX_BYTES = 16 * 1024;
 
 export type CommentKind = "doc" | "block" | "line";
 
@@ -326,8 +326,9 @@ function main() {
 		);
 	}
 	if (after.brokenReferences.length > 0) failures.push(`${after.brokenReferences.length} broken internal references`);
-	if (after.agentsBytes > AGENTS_MAX_BYTES)
-		failures.push(`AGENTS.md is ${kb(after.agentsBytes)}, above ${kb(AGENTS_MAX_BYTES)}`);
+	const rulesBytes = after.agentsBytes + after.claudeBytes;
+	if (rulesBytes > RULES_MAX_BYTES)
+		failures.push(`AGENTS.md and CLAUDE.md are ${kb(rulesBytes)} together, above ${kb(RULES_MAX_BYTES)}`);
 	if (failures.length > 0) {
 		console.error(`\nFAIL\n- ${failures.join("\n- ")}`);
 		process.exit(1);

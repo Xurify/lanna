@@ -1,241 +1,77 @@
-/** Keyless research availability + the injected search port.
- * No network, no shared data files.
- * A missing search key is a recoverable tool result, not a dispatch gate.
- */
-
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { createWebTools } from "../src/agent/tools/web.ts";
-import { runResearcherAgent } from "../src/agent/subagents/researcher.ts";
-import {
-	createFauxCore,
-	fauxAssistantMessage,
-	fauxText,
-	fauxToolCall,
-	type FauxResponseStep,
-} from "@earendil-works/pi-ai";
-import type { SearchHit, SearchProvider } from "../src/core/search.ts";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { webSearch } from "../src/server/search.ts";
+import { saveSection } from "../src/server/settings-sections.ts";
+import { patchEnv, patchGlobals } from "./helpers/globals.ts";
 
-function stubProvider(hits: SearchHit[] = [{ title: "t", url: "https://e.com/", snippet: "s" }]): SearchProvider {
-	return {
-		id: "tavily",
-		async search() {
-			return hits;
-		},
-	};
+let asked: Request;
+let undo: (() => void)[] = [];
+
+function answering(body: unknown, status = 200) {
+	undo.push(
+		patchGlobals({
+			fetch: async (request: Request) => {
+				asked = request;
+				return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
+			},
+		}),
+	);
 }
 
-describe("web_search on the injected port (web.ts)", () => {
-	it("null provider → the honest unavailability string, never a crash", async () => {
-		const { web_search } = createWebTools(() => null);
-		assert.ok(web_search, "web_search is still exposed without a provider");
-		const out = await web_search!.execute!("c1", { query: "anything" });
-		const missing =
-			"web_search is not available: no search engine is configured. " +
-			"Set a Context, Tavily or Brave search API key in settings. Report in your brief that web search is unavailable.";
-		assert.equal(out.details, missing);
-		assert.deepEqual(out.content, [{ type: "text", text: missing }]);
-		assert.notEqual(out.isError, true, "missing keys remain ordinary recoverable text, not a native error");
+function withKeys(keys: Record<string, string>) {
+	undo.push(patchEnv({ CONTEXT_API_KEY: undefined, TAVILY_API_KEY: undefined, BRAVE_API_KEY: undefined, ...keys }));
+}
+
+beforeEach(() => (undo = []));
+afterEach(() => undo.reverse().forEach((restore) => restore()));
+
+describe("web search", () => {
+	it("needs one key, and prefers Context, then Tavily, then Brave", async () => {
+		answering({ results: [] });
+		withKeys({});
+		assert.equal(webSearch(), null);
+		withKeys({ BRAVE_API_KEY: "brave" });
+		await webSearch()!("kde", 3);
+		assert.match(asked.url, /brave\.com.*q=kde&count=3/);
+		withKeys({ BRAVE_API_KEY: "brave", TAVILY_API_KEY: "tavily" });
+		await webSearch()!("kde", 3);
+		assert.match(asked.url, /tavily/);
+		withKeys({ TAVILY_API_KEY: "tavily", CONTEXT_API_KEY: "context" });
+		await webSearch()!("kde", 50);
+		assert.equal(asked.headers.get("authorization"), "Bearer context");
+		assert.deepEqual(await asked.json(), { query: "kde", numResults: 20 });
 	});
 
-	it("a live provider returns its hits (count defaults to 5)", async () => {
-		const seen: Array<{ query: string; count: number }> = [];
-		const provider: SearchProvider = {
-			id: "tavily",
-			async search(query, count) {
-				seen.push({ query, count });
-				return [{ title: "sigma.js", url: "https://www.sigmajs.org/", snippet: "v3 released" }];
-			},
-		};
-		const { web_search } = createWebTools(() => provider);
-		const out = await web_search!.execute!("c1", { query: "sigma.js latest version" });
-		assert.deepEqual(seen, [{ query: "sigma.js latest version", count: 5 }]);
-		assert.deepEqual(out.details, [{ title: "sigma.js", url: "https://www.sigmajs.org/", snippet: "v3 released" }]);
+	it("reads each service's own shape and skips a result without an address", async () => {
+		withKeys({ CONTEXT_API_KEY: "context" });
+		const url = "https://example.com";
+		answering({ results: [{ title: "A", url, highlights: { highlights: ["one", "two\nlines"] } }, { title: "B" }] });
+		assert.deepEqual(await webSearch()!("kde", 5), [{ title: "A", url, snippet: "one two lines" }]);
+		withKeys({ BRAVE_API_KEY: "brave" });
+		answering({ web: { results: [{ url, description: "d" }] } });
+		assert.deepEqual(await webSearch()!("kde", 5), [{ title: url, url, snippet: "d" }]);
 	});
 
-	it("provider errors surface as error strings, never thrown", async () => {
-		const provider: SearchProvider = {
-			id: "brave",
-			async search() {
-				throw new Error("Brave search API 429: rate limited");
-			},
-		};
-		const { web_search } = createWebTools(() => provider);
-		const out = await web_search!.execute!("c1", { query: "q" });
-		assert.match(String(out.details), /web_search failed: Brave search API 429: rate limited/);
+	it("passes on what the service said went wrong", async () => {
+		withKeys({ TAVILY_API_KEY: "tavily" });
+		answering({ detail: { error: "Unauthorized: invalid key" } }, 401);
+		await assert.rejects(webSearch()!("kde", 5), /Tavily search answered 401: Unauthorized: invalid key/);
+		withKeys({ BRAVE_API_KEY: "brave" });
+		answering("<html>down</html>", 502);
+		await assert.rejects(webSearch()!("kde", 5), /Brave search answered 502: <html>down/);
 	});
 
-	it("the resolution is FRESH per call — a key appearing mid-session takes effect", async () => {
-		let provider: SearchProvider | null = null;
-		const { web_search } = createWebTools(() => provider);
-		const first = await web_search!.execute!("c1", { query: "q" });
-		assert.match(String(first.details), /not available/);
-		provider = stubProvider();
-		const second = await web_search!.execute!("c2", { query: "q" });
-		assert.ok(Array.isArray(second.details), "the live provider answered on the very next call");
-	});
+	it("uses the chosen search engine when its key is present, and falls back otherwise", async () => {
+		answering({ results: [], web: { results: [] } });
+		withKeys({ CONTEXT_API_KEY: "context", BRAVE_API_KEY: "brave" });
+		assert.ok(saveSection("tools", { searchEngine: "brave" }).ok);
+		await webSearch()!("kde", 3);
+		assert.match(asked.url, /brave\.com/);
 
-	it("web_fetch needs no search engine — it stays independent", async () => {
-		const { web_fetch } = createWebTools(() => null);
-		assert.ok(web_fetch, "web_fetch present with no provider");
-		// (Full fetch behavior is out of scope here — no network in tests.)
-		const out = await web_fetch!.execute!("c1", { url: "not a url" });
-		assert.match(String(out.details), /web_fetch failed: invalid URL/);
-	});
+		withKeys({ CONTEXT_API_KEY: "context" });
+		await webSearch()!("kde", 3);
+		assert.equal(asked.headers.get("authorization"), "Bearer context");
 
-	it("web_fetch ACCEPTS a valid http(s) URL — the protocol gate must not reject everything (the colon bug, 2026-10-07)", async () => {
-		// URL.protocol is \"https:\" WITH the colon; the colon-less comparison
-		// ported from the py harness (urlparse().scheme has none) made the
-		// gate throw for every valid URL — the tool never fetched a page in
-		// its life (owner-reported via OpenRouter logs). This pin stubs fetch
-		// so the happy path runs hermetically: a VALID url must REACH the
-		// fetch stage.
-		const { web_fetch } = createWebTools(() => null);
-		const restoreSeams = stubSafeFetch(
-			(async () =>
-				new Response("A plain text page with enough content to matter for the test.", {
-					headers: { "content-type": "text/plain" },
-				})) as typeof fetch,
-		);
-		try {
-			const ok = await web_fetch!.execute!("c-ok", { url: "https://example.com/page" });
-			assert.ok(
-				!String(ok.details).includes("invalid URL"),
-				"a valid https URL passes the protocol gate and reaches fetch",
-			);
-			assert.match(String(ok.details), /plain text page/);
-
-			const ftp = await web_fetch!.execute!("c-ftp", { url: "ftp://example.com/file" });
-			assert.match(String(ftp.details), /invalid URL/, "non-http(s) schemes still rejected");
-		} finally {
-			restoreSeams();
-		}
-	});
-});
-
-describe("keyless researcher loop", () => {
-	it("sends the exact approved missing-credentials guidance in the researcher system prompt", async () => {
-		const approved =
-			"If web_search reports that search is unavailable because credentials are missing, do not retry it with different queries. Use web_fetch when you have source URLs, and continue with any other available sources. If the missing search capability materially limits your work, state the limitation and the missing-key setup needed in your brief. Never invent search results or sources.";
-		const faux = createFauxCore({});
-		faux.setResponses([
-			(context) => {
-				const system = context.messages.find((m) => m.role === "system");
-				assert.ok(system && system.role === "system");
-				assert.equal(typeof system.content, "string");
-				const prompt = system.content as string;
-				assert.ok(prompt.split("\n\n").includes(approved), "approved paragraph is passed verbatim");
-				assert.match(prompt, /Break the question into 2-4 searchable facets/);
-				assert.match(prompt, /## Gaps/);
-				assert.ok(system.toolsAdded?.some((t) => t.name === "web_search"));
-				assert.ok(system.toolsAdded?.some((t) => t.name === "web_fetch"));
-				return fauxAssistantMessage([fauxText("Prompt verified; no model behavior inferred.")]);
-			},
-		]);
-		assert.equal(
-			await runResearcherAgent("Check the prompt only", {
-				engine: { model: faux.getModel(), streamFn: faux.streamSimple },
-			}),
-			"Prompt verified; no model behavior inferred.",
-		);
-	});
-
-	// These scripts prove tool/loop mechanics, not real-model compliance.
-	for (const searchFirst of [true, false]) {
-		it(
-			searchFirst
-				? "recovers from missing search keys by fetching a supplied URL"
-				: "fetch-only research needs no search credentials",
-			async () => {
-				const url = "https://example.com/supplied-source";
-				const brief = `## Summary\nVerified supplied source. [Source](${url})`;
-				const steps: FauxResponseStep[] = [];
-				const fetchCall = () =>
-					fauxAssistantMessage([fauxToolCall("web_fetch", { url }, { id: "fetch1" })], { stopReason: "toolUse" });
-				if (searchFirst) {
-					steps.push(
-						() => {
-							return fauxAssistantMessage(
-								[fauxToolCall("web_search", { query: "supplied source" }, { id: "search1" })],
-								{ stopReason: "toolUse" },
-							);
-						},
-						(context) => {
-							const result = context.messages.find((m) => m.role === "toolResult" && m.toolCallId === "search1");
-							assert.ok(result && result.role === "toolResult");
-							assert.equal(result.isError, false, "missing keys do not abort the native loop");
-							assert.match(JSON.stringify(result.content), /no search engine is configured/);
-							return fetchCall();
-						},
-					);
-				} else steps.push(fetchCall());
-				steps.push((context) => {
-					const result = context.messages.find((m) => m.role === "toolResult" && m.toolCallId === "fetch1");
-					assert.ok(result && result.role === "toolResult");
-					assert.equal(result.isError, false);
-					assert.match(JSON.stringify(result.content), /Synthetic verified source content/);
-					return fauxAssistantMessage([fauxText(brief)]);
-				});
-				const faux = createFauxCore({});
-				faux.setResponses(steps);
-				const fetched: string[] = [];
-				const restoreSeams = stubSafeFetch((async (input) => {
-					fetched.push(String(input));
-					assert.equal(String(input), url, "only the supplied URL is fetched");
-					return new Response("Synthetic verified source content", { headers: { "content-type": "text/plain" } });
-				}) as typeof fetch);
-				try {
-					assert.equal(
-						await runResearcherAgent(`Verify ${url}`, {
-							engine: { model: faux.getModel(), streamFn: faux.streamSimple },
-							// No search seam: this is the keyless backstop, not a search stub.
-						}),
-						brief,
-					);
-					assert.deepEqual(fetched, [url]);
-				} finally {
-					restoreSeams();
-				}
-			},
-		);
-	}
-});
-
-// Exercise live registry factories too: search status must not override
-// the existing per-role/user-toggle policy.
-
-import { chatTools } from "../src/agent/tools/chat.ts";
-import { filterToggleableTools } from "../src/core/pending.ts";
-import type { ChatStore } from "../src/core/ports.ts";
-import { stubSafeFetch } from "./fixtures/stub-safe-fetch.ts";
-
-const ctxBase = {
-	chatId: "chat-gate-test",
-	chatStore: { getChat: () => null, saveMessages: () => {} } as unknown as ChatStore,
-};
-
-const sourcesCtx = (searchAvailable: boolean) => ({
-	chatId: ctxBase.chatId,
-	engineFor: () => undefined,
-	recordUsage: () => {},
-	search: () => (searchAvailable ? stubProvider() : null),
-});
-
-describe("keyless role registries", () => {
-	it("the chat registry: no search engine keeps research", () => {
-		const tools = chatTools({ sources: sourcesCtx(false) });
-		assert.ok(tools.research, "no search key is required to run research");
-		assert.ok(tools.pdf, "the reader survives without a search engine");
-	});
-
-	it("the chat registry: available keeps research", () => {
-		const tools = chatTools({ sources: sourcesCtx(true) });
-		assert.ok(tools.research, "a keyed server exposes research through the chat");
-	});
-
-	it("the chat registry: the user toggle still drops research without search keys", () => {
-		const tools = filterToggleableTools(chatTools({ sources: sourcesCtx(false) }), { research: false });
-		assert.equal("research" in tools, false);
-		assert.ok(tools.pdf);
+		assert.ok(saveSection("tools", {}).ok);
 	});
 });

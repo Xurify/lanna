@@ -1,9 +1,3 @@
-/**
- * Lanna additions: answer comparison, the FSRS scheduler, the cloze
- * card model, the lexicon lookup, the seed file's integrity, the language
- * prompt composition, and the review service over a throwaway data dir.
- * Deterministic: no LLM, no network.
- */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -17,14 +11,13 @@ delete process.env.LANNA_PROFILE;
 
 const { compareAnswer, diacriticSlips, foldDiacritics, LANGUAGES, LANGUAGE_IDS } =
 	await import("../src/core/language.ts");
-const { review, intervalDays, retrievability, initialState, nextDue, formatInterval, FSRS5_WEIGHTS } =
+const { review, intervalDays, retrievability, initialState, nextDue, FSRS5_WEIGHTS } =
 	await import("../src/core/fsrs.ts");
-const { pickClozeExample, mintCard, clozeParts, ratingFor, ratingCeiling, dueCards, lexiconOrder } =
+const { pickClozeExample, mintCard, ratingFor, ratingCeiling, dueCards, lexiconOrder } =
 	await import("../src/core/review.ts");
 const { LANGUAGE_PROFILES, activeProfile } = await import("../config.ts");
 const { lookupWord, loadLexicon, formatEntry } = await import("../src/agent/lexicon.ts");
-const { listSourceSegments } = await import("../src/agent/prompt-segments.ts");
-const { isValidSegmentPath } = await import("../src/core/prompt-segments.ts");
+const { instructionFiles } = await import("../src/agent/instructions.ts");
 const { spokenText, spokenInOther } = await import("../components/speech.tsx");
 
 describe("answer comparison", () => {
@@ -73,8 +66,6 @@ describe("FSRS-5", () => {
 		const s = review(initialState(3), 3, 3);
 		assert.ok(nextDue(now, s, 1).getTime() - now.getTime() < 3_600_000);
 		assert.ok(nextDue(now, s, 3).getTime() - now.getTime() >= 86_400_000);
-		assert.equal(formatInterval(10 / 1440), "10m");
-		assert.equal(formatInterval(45), "2mo");
 	});
 });
 
@@ -120,8 +111,7 @@ describe("cloze cards", () => {
 		const i = pickClozeExample(entry);
 		assert.notEqual(i, undefined);
 		const card = mintCard(entry, i!, new Date())!;
-		const { before, after } = clozeParts(card);
-		assert.equal(before + card.answer + after, card.sentence);
+		assert.equal(card.sentence.slice(card.at, card.at + card.answer.length), card.answer);
 	});
 	it("maps verdicts to ratings and orders the queue", () => {
 		assert.equal(ratingFor("wrong"), 1);
@@ -162,10 +152,9 @@ describe("cloze cards", () => {
 describe("language prompts", () => {
 	it("compose the active language into the chat agent", () => {
 		assert.equal(activeProfile(), "slovak");
-		const paths = listSourceSegments("chat").map((s) => s.path);
+		const paths = instructionFiles().map(({ name }) => name);
 		assert.ok(paths.includes("language/10-slovak.md"));
 		assert.ok(!paths.includes("language/10-russian.md"));
-		assert.ok(isValidSegmentPath("language/10-slovak.md"));
 	});
 	it("say: spans are recognized", () => {
 		assert.equal(spokenText("say: Dobrý deň!"), "Dobrý deň!");

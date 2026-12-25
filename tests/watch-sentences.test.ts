@@ -1,9 +1,3 @@
-/**
- * The pure rules of Watch's sentence step (docs/plans/watch-sentences.md):
- * which words it asks for, what a program refuses without a model, and how
- * a model's answer is read. The server part runs in tests/watch.test.ts.
- */
-
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {

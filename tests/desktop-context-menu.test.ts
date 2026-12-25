@@ -1,8 +1,3 @@
-/**
- * The app window's right-click menu: a link to another site can be copied
- * or opened in the browser; the app's own links and plain clicks get no menu.
- */
-
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { describe, it } from "node:test";

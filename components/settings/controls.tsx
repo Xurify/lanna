@@ -1,8 +1,35 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ChevronDownIcon } from "lucide-react";
 import { CapLabel } from "@/components/ui/cap-label";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+const LONG_HINT = 64;
+
+interface Titled {
+	label: string;
+	hint?: ReactNode;
+	testid?: string;
+	children: ReactNode;
+}
+
+interface Field<Value> {
+	value: Value;
+	onChange: (next: Value) => void;
+	ariaLabel: string;
+	testid?: string;
+}
+
+function Named({ label, hint }: Pick<Titled, "label" | "hint">) {
+	return (
+		<>
+			<span className="block font-ui text-sm font-medium text-foreground">{label}</span>
+			{hint && <span className="mt-0.5 block text-xs leading-relaxed text-pretty text-ink-2">{hint}</span>}
+		</>
+	);
+}
 
 export function SettingsSection({
 	title,
@@ -12,152 +39,129 @@ export function SettingsSection({
 }: {
 	title: string;
 	hint?: string;
-	children: React.ReactNode;
+	children: ReactNode;
 	testid?: string;
 }) {
 	return (
-		<section data-testid={testid} className="px-8 py-7 max-md:px-4 max-md:py-5">
-			<div className="mb-7 flex flex-col gap-1.5 border-b border-border pb-5">
-				<h2 className="font-ui text-xl font-semibold tracking-[-0.02em] text-foreground">{title}</h2>
-				{hint && <p className="text-sm leading-relaxed text-muted-foreground">{hint}</p>}
-			</div>
-			<div className="flex flex-col gap-8">{children}</div>
+		<section data-testid={testid} className="flex flex-col gap-8 px-8 py-7 max-md:px-4 max-md:py-5">
+			<header>
+				<h2 className="font-ui text-2xl font-semibold tracking-[-0.025em] text-balance text-foreground">{title}</h2>
+				{hint && <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-pretty text-ink-2">{hint}</p>}
+			</header>
+			{children}
 		</section>
 	);
 }
 
-export function SettingsGroup({
-	label,
-	hint,
-	children,
-	testid,
-}: {
-	label: string;
-	hint?: React.ReactNode;
-	children: React.ReactNode;
-	testid?: string;
-}) {
+export function SettingsGroup({ label, hint, testid, children }: Titled) {
+	const labelId = useId();
 	return (
-		<div data-testid={testid} className="flex flex-col gap-3">
-			<div className="flex flex-col gap-0.5">
-				<p className="font-ui text-sm font-semibold text-ink-2">{label}</p>
-				{hint && <div className="text-xs leading-relaxed text-muted-foreground">{hint}</div>}
+		<div role="group" aria-labelledby={labelId} data-testid={testid} className="flex flex-col gap-2">
+			<div className="mb-1">
+				<h3 id={labelId} className="font-ui text-sm font-semibold text-balance text-ink-2">
+					{label}
+				</h3>
+				{hint && <div className="mt-0.5 text-xs leading-relaxed text-ink-2">{hint}</div>}
 			</div>
-			<div className="flex flex-col gap-2">{children}</div>
+			{children}
 		</div>
 	);
 }
 
-export function SettingsRow({
-	label,
-	hint,
-	children,
-	testid,
-	dimmed,
-	stack,
-}: {
-	label: string;
-	hint?: ReactNode;
-	children: React.ReactNode;
-	testid?: string;
-	dimmed?: boolean;
-	stack?: boolean;
-}) {
-	const stacked = stack ?? (typeof hint === "string" ? hint.length > 64 : false);
+export function SettingsRow(row: Titled & { dimmed?: boolean; stack?: boolean }) {
+	const { label, hint, testid, dimmed, children } = row;
+	const stack = row.stack ?? (typeof hint === "string" && hint.length > LONG_HINT);
 	return (
 		<div
 			data-testid={testid}
 			className={cn(
-				"flex rounded-lg bg-well px-4 py-3",
-				stacked ? "flex-col gap-3" : "items-center justify-between gap-4 max-md:flex-wrap max-md:gap-y-3",
+				"flex gap-3 rounded-lg bg-well px-4 py-3",
+				stack ? "flex-col" : "items-center justify-between max-md:flex-wrap",
 				dimmed && "opacity-40",
 			)}
 		>
-			<span className={cn("min-w-0 flex-1", !stacked && "max-md:basis-48")}>
-				<span className="block font-ui text-sm font-medium text-foreground">{label}</span>
-				{hint && <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{hint}</span>}
-			</span>
-			<div className={stacked ? "w-full" : "shrink-0"}>{children}</div>
+			<div className={cn("min-w-0", !stack && "flex-1 max-md:basis-48")}>
+				<Named label={label} hint={hint} />
+			</div>
+			<div className={stack ? "w-full" : "shrink-0"}>{children}</div>
 		</div>
 	);
 }
 
-export function SettingsDisclosure({
-	label,
-	hint,
-	children,
-	testid,
-	defaultOpen = false,
-}: {
-	label: string;
-	hint: string;
-	children: React.ReactNode;
-	testid?: string;
-	defaultOpen?: boolean;
-}) {
-	const [open, setOpen] = useState(defaultOpen);
+export function SettingsDisclosure({ label, hint, testid, children }: Titled) {
+	const [open, setOpen] = useState(false);
 	const panelId = useId();
 	return (
-		<div data-testid={testid} className="rounded-lg bg-well px-4 py-3">
+		<div data-testid={testid} className="rounded-lg bg-well">
 			<button
 				type="button"
 				aria-expanded={open}
-				aria-controls={open ? panelId : undefined}
-				data-testid={testid ? `${testid}-toggle` : undefined}
-				onClick={() => setOpen((v) => !v)}
-				className="group flex w-full cursor-pointer items-center justify-between gap-4 text-left"
+				aria-controls={panelId}
+				data-testid={testid && `${testid}-toggle`}
+				onClick={() => setOpen(!open)}
+				className="flex w-full items-center justify-between gap-4 rounded-lg px-4 py-3 text-start outline-none transition-colors hover:bg-well-2 focus-visible:ring-2 focus-visible:ring-teal"
 			>
-				<span className="flex min-w-0 flex-col gap-0.5">
-					<span className="font-ui text-sm font-medium text-foreground transition-colors group-hover:text-teal-2">
-						{label}
-					</span>
-					<span className="text-xs leading-relaxed text-muted-foreground">{hint}</span>
+				<span className="min-w-0">
+					<Named label={label} hint={hint} />
 				</span>
-				<span className="shrink-0 rounded-md bg-card px-3 py-1.5 text-xs font-medium text-ink-2 ring-1 ring-line-2 transition-colors group-hover:bg-well">
-					{open ? "Hide" : "Show"}
-				</span>
+				<ChevronDownIcon
+					aria-hidden
+					className={cn("size-4 shrink-0 text-ink-3 transition-transform", open && "rotate-180")}
+				/>
 			</button>
-			{open && (
-				<div id={panelId} className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
-					{children}
-				</div>
-			)}
+			<div id={panelId} hidden={!open} className={cn(open && "flex flex-col gap-2 px-4 pt-1 pb-3")}>
+				{open && children}
+			</div>
 		</div>
 	);
 }
 
-export function SettingsSegmented<T extends string | number>({
-	options,
-	value,
-	onChange,
-	ariaLabel,
-	testid,
-}: {
-	options: readonly { value: T; label: string; icon?: ReactNode }[];
-	value: T;
-	onChange: (next: T) => void;
-	ariaLabel: string;
-	testid: string;
-}) {
+interface Choice<Value> {
+	value: Value;
+	label: string;
+	icon?: ReactNode;
+}
+
+export function SettingsSegmented<Value extends string | number>(
+	field: Field<Value> & { options: readonly Choice<Value>[] },
+) {
+	const { options, value, onChange, ariaLabel, testid } = field;
+	const chosen = options.findIndex((option) => option.value === value);
+	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+		if (step === undefined) return;
+		event.preventDefault();
+		const next = (Math.max(chosen, 0) + step + options.length) % options.length;
+		onChange(options[next]!.value);
+		(event.currentTarget.children[next] as HTMLElement).focus();
+	};
 	return (
-		<div role="radiogroup" aria-label={ariaLabel} data-testid={testid} className="q-segc shrink-0">
-			{options.map((o) => {
-				const active = o.value === value;
-				return (
-					<button
-						key={String(o.value)}
-						type="button"
-						role="radio"
-						aria-checked={active}
-						data-testid={`${testid}-${o.value}`}
-						onClick={() => onChange(o.value)}
-						className={cn("whitespace-nowrap", o.icon && "inline-flex items-center gap-1.5", active && "on")}
-					>
-						{o.icon}
-						{o.icon ? <CapLabel>{o.label}</CapLabel> : o.label}
-					</button>
-				);
-			})}
+		<div
+			role="radiogroup"
+			aria-label={ariaLabel}
+			data-testid={testid}
+			onKeyDown={onKeyDown}
+			className="q-segc shrink-0"
+		>
+			{options.map((option, index) => (
+				<button
+					key={option.value}
+					type="button"
+					role="radio"
+					aria-checked={index === chosen}
+					tabIndex={index === Math.max(chosen, 0) ? 0 : -1}
+					data-testid={`${testid}-${option.value}`}
+					onClick={() => onChange(option.value)}
+					className={cn(
+						"whitespace-nowrap",
+						option.icon && "inline-flex items-center gap-1.5",
+						index === chosen && "on",
+					)}
+				>
+					{option.icon}
+					{option.icon ? <CapLabel>{option.label}</CapLabel> : option.label}
+				</button>
+			))}
 		</div>
 	);
 }
@@ -167,15 +171,13 @@ export function Toggle({
 	disabled,
 	onChange,
 	label,
-	discIcon,
 	title,
-	testid,
+	testid = `toggle-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
 }: {
 	checked: boolean;
 	disabled?: boolean;
 	onChange: (next: boolean) => void;
 	label: string;
-	discIcon?: ReactNode;
 	title?: string;
 	testid?: string;
 }) {
@@ -185,81 +187,49 @@ export function Toggle({
 			role="switch"
 			aria-checked={checked}
 			aria-label={label}
-			{...(title ? { title } : {})}
+			title={title}
 			disabled={disabled}
-			data-testid={testid ?? `toggle-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+			data-testid={testid}
 			onClick={() => onChange(!checked)}
 			className={cn(
-				"relative h-5 w-9 shrink-0 rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-				checked ? "border-transparent bg-teal" : "border-transparent bg-line-2",
-				disabled && "cursor-not-allowed opacity-50",
+				"q-hit flex h-5 w-9 shrink-0 items-center rounded-full px-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 focus-visible:ring-offset-well disabled:opacity-50",
+				checked ? "bg-teal" : "bg-line-2",
 			)}
 		>
-			{discIcon ? (
-				<span
-					className={cn(
-						"absolute left-px top-px flex size-4 items-center justify-center rounded-full transition-transform",
-						checked ? "translate-x-4 text-white" : "translate-x-0 text-muted-foreground",
-					)}
-				>
-					{discIcon}
-				</span>
-			) : (
-				<span
-					className={cn(
-						"absolute left-px top-px size-4 rounded-full shadow-sm transition-transform",
-						"bg-white",
-						checked ? "translate-x-4" : "translate-x-0",
-					)}
-				/>
-			)}
+			<span
+				className={cn(
+					"size-4 rounded-full bg-white shadow-sm transition-transform",
+					checked && "translate-x-4 rtl:-translate-x-4",
+				)}
+			/>
 		</button>
 	);
 }
 
-export function CommitInput({
-	value,
-	placeholder,
-	onCommit,
-	ariaLabel,
-	testid,
-	type = "text",
-}: {
-	value: string;
-	placeholder?: string;
-	onCommit: (next: string) => void;
-	ariaLabel: string;
-	testid?: string;
-	type?: "text" | "number";
-}) {
-	const [draft, setDraft] = useState(value);
-	const [editing, setEditing] = useState(false);
+export function CommitInput(field: Field<string> & { placeholder?: string; type?: "text" | "number" }) {
+	const { value, onChange, ariaLabel, testid, placeholder, type = "text" } = field;
+	const [draft, setDraft] = useState<string | null>(null);
+	const commit = () => {
+		const next = draft?.trim() ?? value;
+		setDraft(null);
+		if (next !== value) onChange(next);
+	};
 	return (
-		<input
+		<Input
 			type={type}
-			value={editing ? draft : value}
+			value={draft ?? value}
 			placeholder={placeholder}
 			aria-label={ariaLabel}
 			data-testid={testid}
-			onChange={(e) => {
-				setEditing(true);
-				setDraft(e.target.value);
-			}}
-			onBlur={() => {
-				if (!editing) return;
-				setEditing(false);
-				const next = draft.trim();
-				if (next !== value) onCommit(next);
-			}}
+			className="w-44"
+			onChange={(event) => setDraft(event.target.value)}
+			onBlur={commit}
 			onKeyDown={(event) => {
 				if (event.key === "Enter") event.currentTarget.blur();
-				if (event.key === "Escape") {
-					event.stopPropagation();
-					setEditing(false);
-					event.currentTarget.blur();
-				}
+				if (event.key !== "Escape" || draft === null) return;
+				event.stopPropagation();
+				setDraft(null);
 			}}
-			className="h-9 w-44 rounded-md bg-card px-3 font-ui text-sm text-foreground outline-hidden ring-1 ring-line-2 placeholder:text-ink-4 transition-shadow focus:ring-2 focus:ring-teal"
 		/>
 	);
 }

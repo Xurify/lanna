@@ -1,14 +1,10 @@
-/**
- * curriculumUnits() PINS (r5): the map's shape, its locks, the Continue
- * choice, the hours projection and the daily plan are all pure, so the
- * tests pin them from hand-made ledgers.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import {
 	allChapters,
+	countsTowardChapter,
 	curriculumUnits,
 	curriculumState,
 	curriculumUnit,
@@ -58,18 +54,18 @@ test("a chapter opens when the one before has at most two units left; a goal is 
 	const hello = allChapters()[0]!;
 	const evidence: Record<string, UnitEvidence> = {};
 	// Everything but the goal and one more unit done: the next chapter opens, the goal is not reached.
-	const open = hello.units.filter((id) => curriculumUnit(id)!.kind !== "goal");
+	const open = hello.units.filter((id) => countsTowardChapter(curriculumUnit(id)!));
 	for (const id of open.slice(0, -1))
 		evidence[id] = curriculumUnit(id)!.kind === "tutor" ? sessions(TUTOR_SESSIONS) : practiced();
 	let s = curriculumState(evidence, "B2");
 	assert.equal(s.chapters[1]!.open, true);
-	assert.equal(s.chapters[0]!.units.at(-1)!.status, "locked");
+	assert.equal(s.chapters[0]!.units.find((u) => u.kind === "goal")!.status, "locked");
 	assert.equal(s.current, "hello");
 	// The last one too: goal reached, chapter done, current moves on.
 	evidence[open.at(-1)!] = curriculumUnit(open.at(-1)!)!.kind === "tutor" ? sessions(TUTOR_SESSIONS) : aced();
 	s = curriculumState(evidence, "B2");
 	assert.equal(s.chapters[0]!.done, true);
-	assert.equal(s.chapters[0]!.units.at(-1)!.status, "done");
+	assert.equal(s.chapters[0]!.units.find((u) => u.kind === "goal")!.status, "done");
 	assert.equal(s.current, "cafe");
 });
 
@@ -183,7 +179,14 @@ test("the daily plan: review first, listen (input) before the lesson, strengthen
 	assert.match(spoken.href ?? "", /^\/speak\/tutor\?scene=[a-z]+$/);
 	// Speed: "say it faster" until an episode has been read on an earlier
 	// day; then a timed re-read on alternate days.
-	assert.equal(plan.tasks[7]!.href, "/speed?mode=fast");
+	assert.equal(plan.tasks[7]!.href, "/sound?id=slovensky-uvod", "the chapter's sound comes before speed");
+	evidence["slovensky-uvod"] = { lessons: 1, reps: 3, correct: 3 };
+	base.state = curriculumState(evidence, "B2");
+	assert.equal(
+		dailyPlan({ ...base, day: { units: {}, reviews: 0, blitz: 0, talks: 0, stories: 0, tutors: 0 } }).tasks.at(-1)!
+			.href,
+		"/speed?mode=fast",
+	);
 	assert.equal(
 		dailyPlan({
 			...base,

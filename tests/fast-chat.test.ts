@@ -26,10 +26,11 @@ after(() => {
 	fs.rmSync(scratch, { recursive: true, force: true });
 });
 
-const { createChatAgent, composeInstructions } = await import("../src/agent/teacher-agent.ts");
+const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
+const { tutorInstructions } = await import("../src/agent/instructions.ts");
 const {
 	closesChatReply,
-	needsContinuation,
+	replyOwed,
 	appContentText,
 	unitHref,
 	tutorUnitAt,
@@ -43,7 +44,6 @@ const { appContentNow } = await import("../src/server/app-content.ts");
 const POSE = { answer: "táto kniha", focus: "feminine this" };
 const GRADE = { verdict: "right", given: "tento muž", expected: "tento muž", focus: "masculine this" };
 
-/** A scripted model: each step is one model call; the count says how many calls the turn made. */
 function scripted(steps: Array<() => ReturnType<typeof fauxAssistantMessage>>): {
 	engine: PiEngine;
 	calls: () => number;
@@ -77,7 +77,7 @@ describe("a chat reply that ends on its record", () => {
 		assert.equal(recorded.length, 1, "the grade is still recorded");
 		const last = agent.state.messages.at(-1) as { role: string; toolName?: string };
 		assert.equal(last.role, "toolResult");
-		assert.equal(needsContinuation(agent.state.messages as never), false, "a reload owes no second call");
+		assert.equal(replyOwed(agent.state.messages as never), false, "a reload owes no second call");
 	});
 
 	it("ends even when a record call fails, so the reply is never written twice", async () => {
@@ -94,7 +94,7 @@ describe("a chat reply that ends on its record", () => {
 		assert.equal(model.calls(), 1);
 		const last = agent.state.messages.at(-1) as { role: string; isError?: boolean };
 		assert.equal(last.isError, true, "the failed call stays in the record for the next turn to see");
-		assert.equal(needsContinuation(agent.state.messages as never), false);
+		assert.equal(replyOwed(agent.state.messages as never), false);
 	});
 
 	it("disables pose after a silent attempt and restores it on the next learner turn", async () => {
@@ -117,7 +117,7 @@ describe("a chat reply that ends on its record", () => {
 
 	it("refuses a pose before any reply text, so the learner never gets an empty reply", async () => {
 		const model = scripted([
-			() => fauxAssistantMessage([fauxToolCall("slovak_reference", { topic: "syntax-and-style" }, { id: "r1" })]),
+			() => fauxAssistantMessage([fauxToolCall("language_reference", { chapter: "syntax-and-style" }, { id: "r1" })]),
 			() => fauxAssistantMessage([fauxToolCall("pose", POSE, { id: "p1" })]),
 			() =>
 				fauxAssistantMessage([
@@ -176,7 +176,7 @@ describe("closesChatReply", () => {
 			closesChatReply([
 				{ type: "text", text: "Hi" },
 				{ type: "toolCall", name: "pose" },
-				{ type: "toolCall", name: "check_slovak" },
+				{ type: "toolCall", name: "check_text" },
 			]),
 			false,
 		);
@@ -244,7 +244,7 @@ describe("what the app has, for the chat", () => {
 		const map = appContentNow();
 		assert.match(map, /^# What the app has/);
 		const agent = createChatAgent({}, { engine: scripted([]).engine, appContent: map });
-		assert.ok(agent.state.systemPrompt.startsWith(composeInstructions("chat")));
+		assert.ok(agent.state.systemPrompt.startsWith(tutorInstructions()));
 		assert.ok(agent.state.systemPrompt.includes(map));
 	});
 });

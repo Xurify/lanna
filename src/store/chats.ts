@@ -1,288 +1,199 @@
-import * as fs from "node:fs";
-import * as path from "node:path";
+import fs from "node:fs";
+import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { LannaMessage } from "../core/chat-messages.ts";
-import { CURRENT_CHAT_VERSION } from "../core/contracts.ts";
-import type { ChatRecord, ChatSettings, ChatSummary, TurnUsage } from "../core/contracts.ts";
+import {
+	CURRENT_CHAT_VERSION,
+	type ChatKind,
+	type ChatRecord,
+	type ChatSettings,
+	type ChatSummary,
+	type TurnUsage,
+} from "../core/contracts/chat.ts";
 import { emit } from "../core/events.ts";
-import type { ChatStore } from "../core/ports.ts";
 import { processWide } from "../core/process-wide.ts";
-import { preserveCorrupt, readTextIfPresent, writeFileAtomic } from "./atomic-file.ts";
+import { moveFile, preserveCorrupt, readTextIfPresent, writeFileAtomic } from "./atomic-file.ts";
 import { sameStat, statFile, type FileStatSignature } from "./file-cache.ts";
 
-interface CachedChatSummary {
-	stat: FileStatSignature;
-	summary: ChatSummary | null;
+const UNTITLED = "Untitled chat";
+
+const known = processWide(
+	"store.chats",
+	() => new Map<string, { stat: FileStatSignature; summary: ChatSummary | null }>(),
+);
+
+const trashFolder = () => path.join(PATHS.chats, "trash");
+const announce = () => emit("chats-changed", {});
+
+function fileOf(id: string): string | null {
+	return /^[\w-]+$/.test(id) ? path.join(PATHS.chats, `${id}.json`) : null;
 }
 
-interface CachedChatList {
-	dirMtimeNs: bigint;
-	fileCount: number;
-	summaries: ChatSummary[];
-}
-
-const summaryCache = processWide("store.chats.summaries", () => new Map<string, CachedChatSummary>());
-const listCache = processWide("store.chats.lists", () => new Map<string, CachedChatList>());
-
-function chatFile(id: string): string {
-	if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`Invalid chat id: ${id}`);
-	return path.join(PATHS.chats, `${id}.json`);
-}
-
-function projectSummary(record: ChatRecord): ChatSummary | null {
-	const { messages, turns: _turns, ...rest } = record;
-	const { tree: _tree, ...summary } = rest as typeof rest & { tree?: unknown };
-	try {
-		return {
-			...summary,
-			kind: summary.kind ?? "chat",
-			archived: !!summary.archivedAt,
-			messageCount: messages.length,
-			pendingProblem: false,
-		};
-	} catch (error) {
-		console.error(`[chat ${summary.id}] summary projection failed:`, error);
-		return null;
-	}
-}
-
-function createChat(title: string, kind?: "practice" | "chat", options?: { ephemeral?: boolean }): ChatRecord {
-	const now = new Date().toISOString();
-	const record: ChatRecord = {
-		id: `chat_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`,
-		title: title.trim() || "Untitled session",
-		createdAt: now,
-		updatedAt: now,
-		messages: [],
-		kind: kind ?? "chat",
-		...(options?.ephemeral ? { ephemeral: true } : {}),
-	};
-	fs.mkdirSync(PATHS.chats, { recursive: true });
-	writeChat(record);
-	if (!options?.ephemeral) emit("chats-changed", {});
-	return { ...record, version: CURRENT_CHAT_VERSION };
-}
-
-function writeChat(record: ChatRecord): void {
-	const file = chatFile(record.id);
-	const stamped: ChatRecord = { ...record, version: CURRENT_CHAT_VERSION };
-	const written = writeFileAtomic(file, JSON.stringify(stamped, null, "\t"));
-	const nextStat = statFile(file);
-	if (nextStat && nextStat.ino === written.ino) {
-		summaryCache.set(file, { stat: nextStat, summary: projectSummary(stamped) });
-	} else {
-		summaryCache.delete(file);
-	}
-	listCache.delete(PATHS.chats);
-}
-
-function getChat(id: string): ChatRecord | null {
-	let file: string;
-	try {
-		file = chatFile(id);
-	} catch {
-		return null;
-	}
+function read(file: string): ChatRecord | null {
 	const text = readTextIfPresent(file);
 	if (text === null) return null;
-	let parsed: unknown;
+	let chat: ChatRecord;
 	try {
-		parsed = JSON.parse(text);
+		chat = JSON.parse(text) as ChatRecord;
 	} catch {
 		preserveCorrupt(file);
 		return null;
 	}
-	const version = (parsed as { version?: unknown }).version;
-	if (typeof version === "number" && version > CURRENT_CHAT_VERSION) {
-		console.error(
-			`[chat ${id}] record stamped with schema version ${version} > ${CURRENT_CHAT_VERSION} — this app build is older; refusing to read it`,
-		);
-		return null;
-	}
-	return parsed as ChatRecord;
+	if ((chat.version ?? 0) <= CURRENT_CHAT_VERSION) return chat;
+	console.error(`[chats] ${file} was written by a newer Lanna (version ${chat.version}), so this one leaves it alone.`);
+	return null;
 }
 
-function summaryForFile(filePath: string, id: string): ChatSummary | null {
-	const currentStat = statFile(filePath);
-	if (!currentStat) {
-		summaryCache.delete(filePath);
-		return null;
-	}
-	const cached = summaryCache.get(filePath);
-	if (cached && sameStat(cached.stat, currentStat)) return cached.summary;
-	const record = getChat(id);
-	const summary = record ? projectSummary(record) : null;
-	summaryCache.set(filePath, { stat: currentStat, summary });
+function write(chat: ChatRecord): void {
+	const file = fileOf(chat.id);
+	if (!file) throw new Error(`Invalid chat id: ${chat.id}`);
+	const { ino } = writeFileAtomic(file, JSON.stringify({ ...chat, version: CURRENT_CHAT_VERSION }, null, "\t"));
+	const stat = statFile(file);
+	if (stat?.ino === ino) known.set(file, { stat, summary: summaryOf(chat) });
+	else known.delete(file);
+}
+
+function summaryOf(chat: ChatRecord): ChatSummary {
+	const { id, title, createdAt, updatedAt, settings, ephemeral } = chat;
+	return {
+		id,
+		title,
+		createdAt,
+		updatedAt,
+		kind: chat.kind ?? "chat",
+		archived: chat.archivedAt !== undefined,
+		messageCount: chat.messages.length,
+		...(settings && { settings }),
+		...(ephemeral && { ephemeral }),
+	};
+}
+
+function summaryIn(file: string): ChatSummary | null {
+	const stat = statFile(file);
+	if (!stat) return null;
+	const seen = known.get(file);
+	if (seen && sameStat(seen.stat, stat)) return seen.summary;
+	const chat = read(file);
+	const summary = chat && summaryOf(chat);
+	known.set(file, { stat, summary });
 	return summary;
 }
 
-function listChats(): ChatSummary[] {
-	const dir = PATHS.chats;
-	try {
-		const dirStat = statFile(dir);
-		if (!dirStat) {
-			fs.mkdirSync(dir, { recursive: true });
-			listCache.delete(dir);
-			return [];
-		}
-		const names = fs.readdirSync(dir).filter((name) => name.endsWith(".json"));
-		const cachedList = listCache.get(dir);
-		if (cachedList && cachedList.dirMtimeNs === dirStat.mtimeNs && cachedList.fileCount === names.length) {
-			let allMatch = true;
-			for (const name of names) {
-				const filePath = path.join(dir, name);
-				const currentStat = statFile(filePath);
-				const cachedEntry = summaryCache.get(filePath);
-				if (!currentStat || !cachedEntry || !sameStat(cachedEntry.stat, currentStat)) {
-					allMatch = false;
-					break;
-				}
-			}
-			if (allMatch) return cachedList.summaries.map((summary) => ({ ...summary }));
-		}
-		const summaries: ChatSummary[] = [];
-		for (const name of names) {
-			const filePath = path.join(dir, name);
-			const summary = summaryForFile(filePath, name.slice(0, -5));
-			if (summary && !summary.ephemeral) summaries.push(summary);
-		}
-		summaries.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
-		listCache.set(dir, { dirMtimeNs: dirStat.mtimeNs, fileCount: names.length, summaries });
-		return summaries.map((summary) => ({ ...summary }));
-	} catch {
-		return [];
-	}
+function edit(id: string, change: (chat: ChatRecord) => Partial<ChatRecord>): ChatRecord {
+	const chat = chatStore.get(id);
+	if (!chat) throw new Error(`Chat not found: ${id}`);
+	const edited = { ...chat, ...change(chat) };
+	write(edited);
+	return edited;
 }
 
-function saveMessages(id: string, messages: LannaMessage[]): void {
-	const record = getChat(id);
-	if (!record) throw new Error(`Chat not found: ${id}`);
-	record.messages = messages;
-	record.updatedAt = new Date().toISOString();
-	writeChat(record);
+interface NewChat {
+	kind?: ChatKind;
+	ephemeral?: boolean;
+	tutorUnit?: string;
+	settings?: ChatSettings;
 }
 
-function appendTurnUsage(id: string, entry: TurnUsage): void {
-	const record = getChat(id);
-	if (!record) throw new Error(`Chat not found: ${id}`);
-	record.turns = record.turns?.some((turn) => turn.id === entry.id) ? record.turns : [...(record.turns ?? []), entry];
-	writeChat(record);
-}
+export type ChatStore = typeof chatStore;
 
-function saveSettings(id: string, settings: ChatSettings): void {
-	const record = getChat(id);
-	if (!record) throw new Error(`Chat not found: ${id}`);
-	record.settings = settings;
-	writeChat(record);
-}
+export const chatStore = {
+	create(title: string, { kind = "chat", ephemeral, tutorUnit, settings }: NewChat = {}): ChatRecord {
+		const at = new Date();
+		const chat: ChatRecord = {
+			id: `chat_${at.getTime().toString(36)}_${crypto.randomUUID().slice(0, 8)}`,
+			title: title.trim() || UNTITLED,
+			createdAt: at.toISOString(),
+			updatedAt: at.toISOString(),
+			messages: [],
+			kind,
+			...(ephemeral && { ephemeral }),
+			...(tutorUnit && { tutorUnit }),
+			...(settings && { settings }),
+		};
+		fs.mkdirSync(PATHS.chats, { recursive: true });
+		write(chat);
+		if (!ephemeral) announce();
+		return chat;
+	},
 
-function setTutorUnit(id: string, unit: string): void {
-	const record = getChat(id);
-	if (!record) throw new Error(`Chat not found: ${id}`);
-	record.tutorUnit = unit;
-	writeChat(record);
-}
+	get(id: string): ChatRecord | null {
+		const file = fileOf(id);
+		return file ? read(file) : null;
+	},
 
-function markTutorCounted(id: string): void {
-	const record = getChat(id);
-	if (!record) throw new Error(`Chat not found: ${id}`);
-	record.tutorCounted = true;
-	writeChat(record);
-}
+	list(): ChatSummary[] {
+		if (!fs.existsSync(PATHS.chats)) return [];
+		return fs
+			.readdirSync(PATHS.chats)
+			.filter((name) => name.endsWith(".json"))
+			.flatMap((name) => summaryIn(path.join(PATHS.chats, name)) ?? [])
+			.filter((summary) => !summary.ephemeral)
+			.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+			.map((summary) => ({ ...summary }));
+	},
 
-function renameChat(id: string, title: string): ChatRecord {
-	const record = getChat(id);
-	if (!record) throw new Error(`Chat not found: ${id}`);
-	record.title = title.trim() || "Untitled session";
-	writeChat(record);
-	emit("chats-changed", {});
-	return record;
-}
+	saveMessages(id: string, messages: LannaMessage[]): void {
+		edit(id, () => ({ messages, updatedAt: new Date().toISOString() }));
+	},
 
-function setArchived(id: string, archived: boolean): ChatRecord {
-	const record = getChat(id);
-	if (!record) throw new Error(`Chat not found: ${id}`);
-	if (archived) record.archivedAt = record.archivedAt ?? new Date().toISOString();
-	else delete record.archivedAt;
-	writeChat(record);
-	emit("chats-changed", {});
-	return record;
-}
+	addTurn(id: string, turn: TurnUsage): void {
+		edit(id, ({ turns = [] }) => ({ turns: turns.some((saved) => saved.id === turn.id) ? turns : [...turns, turn] }));
+	},
 
-function setEphemeral(id: string, ephemeral: boolean): ChatRecord {
-	const record = getChat(id);
-	if (!record) throw new Error(`Chat not found: ${id}`);
-	if (ephemeral) record.ephemeral = true;
-	else delete record.ephemeral;
-	writeChat(record);
-	emit("chats-changed", {});
-	return record;
-}
+	markTutorCounted(id: string): void {
+		edit(id, () => ({ tutorCounted: true }));
+	},
 
-function deleteChat(id: string): boolean {
-	const file = chatFile(id);
-	if (!fs.existsSync(file)) return false;
-	try {
-		const trash = path.join(PATHS.chats, "trash");
-		fs.mkdirSync(trash, { recursive: true });
-		let target = path.join(trash, `${id}.json`);
-		if (fs.existsSync(target)) target = path.join(trash, `${id}.${Date.now().toString(36)}.json`);
-		fs.renameSync(file, target);
-		summaryCache.delete(file);
-		listCache.delete(PATHS.chats);
-		emit("chats-changed", {});
+	rename(id: string, title: string): ChatRecord {
+		const renamed = edit(id, () => ({ title: title.trim() || UNTITLED }));
+		announce();
+		return renamed;
+	},
+
+	archive(id: string, archived: boolean): ChatRecord {
+		const changed = edit(id, ({ archivedAt = new Date().toISOString() }) => ({
+			archivedAt: archived ? archivedAt : undefined,
+		}));
+		announce();
+		return changed;
+	},
+
+	keep(id: string, kept: boolean): ChatRecord {
+		const changed = edit(id, () => ({ ephemeral: kept ? undefined : true }));
+		announce();
+		return changed;
+	},
+
+	trash(id: string): boolean {
+		const file = fileOf(id);
+		if (!file || !fs.existsSync(file)) return false;
+		const plain = path.join(trashFolder(), `${id}.json`);
+		const taken = fs.existsSync(plain);
+		fs.mkdirSync(trashFolder(), { recursive: true });
+		moveFile(file, taken ? path.join(trashFolder(), `${id}.${Date.now().toString(36)}.json`) : plain);
+		announce();
 		return true;
-	} catch {
-		return false;
-	}
-}
+	},
 
-function trashDir(): string {
-	return path.join(PATHS.chats, "trash");
-}
+	inTrash(id: string): boolean {
+		return newestInTrash(id) !== null;
+	},
 
-function trashedFile(id: string): string | null {
-	const dir = trashDir();
-	if (!fs.existsSync(dir)) return null;
-	const plain = path.join(dir, `${id}.json`);
-	const copies = fs
-		.readdirSync(dir)
-		.filter((name) => name.startsWith(`${id}.`) && name.endsWith(".json"))
-		.map((name) => path.join(dir, name))
-		.sort((left, right) => fs.statSync(right).mtimeMs - fs.statSync(left).mtimeMs);
-	return copies.includes(plain) ? plain : (copies[0] ?? null);
-}
-
-export function trashedChat(id: string): boolean {
-	return trashedFile(id) !== null;
-}
-
-export function restoreChat(id: string): boolean {
-	const from = trashedFile(id);
-	const destination = chatFile(id);
-	if (!from || fs.existsSync(destination)) return false;
-	try {
-		fs.renameSync(from, destination);
-		summaryCache.delete(destination);
-		listCache.delete(PATHS.chats);
-		emit("chats-changed", {});
+	restore(id: string): boolean {
+		const [from, to] = [newestInTrash(id), fileOf(id)];
+		if (!from || !to || fs.existsSync(to)) return false;
+		moveFile(from, to);
+		announce();
 		return true;
-	} catch {
-		return false;
-	}
-}
-
-export const chatStore: ChatStore = {
-	createChat,
-	getChat,
-	listChats,
-	saveMessages,
-	saveSettings,
-	setTutorUnit,
-	markTutorCounted,
-	renameChat,
-	setArchived,
-	setEphemeral,
-	deleteChat,
-	appendTurnUsage,
+	},
 };
+
+function newestInTrash(id: string): string | null {
+	if (!fs.existsSync(trashFolder())) return null;
+	const copies = fs
+		.readdirSync(trashFolder())
+		.filter((name) => name.startsWith(`${id}.`) && name.endsWith(".json"))
+		.map((name) => path.join(trashFolder(), name))
+		.sort((left, right) => fs.statSync(right).mtimeMs - fs.statSync(left).mtimeMs);
+	return copies[0] ?? null;
+}

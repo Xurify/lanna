@@ -1,3 +1,5 @@
+import { rememberInCookie } from "./remember";
+
 export const CLIMB_VIEW_COOKIE = "lanna-climb-view";
 export type ClimbView = "chapters" | "mountain";
 
@@ -17,6 +19,6 @@ export function resolveClimbView(param: string | string[] | null | undefined, co
 
 export function saveClimbView(view: ClimbView): void {
 	try {
-		document.cookie = `${CLIMB_VIEW_COOKIE}=${view}; path=/; max-age=31536000; samesite=lax`;
+		rememberInCookie(CLIMB_VIEW_COOKIE, view);
 	} catch {}
 }

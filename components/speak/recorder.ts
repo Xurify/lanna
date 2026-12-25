@@ -3,7 +3,8 @@
 // ElevenLabs, Deepgram and Azure pronunciation scoring accept 16 kHz mono PCM WAV.
 
 import { createAudioContext } from "@/components/audio-unlock";
-import type { PronScore } from "@/src/core";
+import { chosenSttEngine } from "@/components/chat/voice-setting";
+import type { PronScore, VoiceSttEngine } from "@/src/core";
 
 interface Recording {
 	wav: Blob;
@@ -235,18 +236,22 @@ export async function scoreClip(wav: Blob, reference: string, heard?: string): P
 	return data.score ?? null;
 }
 
-export async function transcribeClip(wav: Blob, lang?: string): Promise<string> {
+interface TranscribeOptions {
+	engine?: VoiceSttEngine;
+	feature?: "dictation";
+	signal?: AbortSignal;
+}
+
+export async function transcribeClip(
+	wav: Blob,
+	language?: string,
+	{ engine = chosenSttEngine(), feature, signal }: TranscribeOptions = {},
+): Promise<string> {
 	const form = new FormData();
 	form.set("audio", wav, "line.wav");
-	if (lang) form.set("lang", lang);
-	try {
-		const engine = localStorage.getItem("lanna-voice-stt-engine");
-		if (engine === "elevenlabs" || engine === "deepgram" || engine === "groq") {
-			form.set("engine", engine);
-		}
-	} catch {}
-	const res = await fetch("/api/stt", { method: "POST", body: form });
-	const data = (await res.json().catch(() => ({}))) as { text?: string; message?: string };
-	if (!res.ok) throw new Error(data.message ?? `HTTP ${res.status}`);
-	return (data.text ?? "").trim();
+	for (const [name, value] of Object.entries({ lang: language, engine, feature })) if (value) form.set(name, value);
+	const response = await fetch("/api/stt", { method: "POST", body: form, signal });
+	const body = (await response.json().catch(() => ({}))) as { text?: string; message?: string };
+	if (!response.ok) throw new Error(body.message ?? `HTTP ${response.status}`);
+	return (body.text ?? "").trim();
 }

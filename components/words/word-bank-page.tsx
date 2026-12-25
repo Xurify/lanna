@@ -302,7 +302,7 @@ export function WordBankPage({
 					<>
 						<TodayLink />
 						<div className="mb-5 mt-3 flex min-h-11 items-center justify-between gap-3">
-							<h1 className="font-title text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Words</h1>
+							<h1 className="q-title">Words</h1>
 							{summary && summary.wordsDue > 0 && (
 								<Link href="/review" className="q-btn sec">
 									<RepeatIcon className="size-4" />
@@ -633,7 +633,7 @@ export function WordBankPage({
 												<button
 													type="button"
 													onClick={() => void handleDeletePhrase(phrase)}
-													className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px] text-miss"
+													className="q-btn ghost px-2.5 text-[13px] text-miss"
 													data-testid="phrase-delete-confirm"
 												>
 													Remove
@@ -641,7 +641,7 @@ export function WordBankPage({
 												<button
 													type="button"
 													onClick={() => setConfirmingPhraseId(null)}
-													className="q-btn ghost h-9 rounded-lg px-2.5 text-[13px]"
+													className="q-btn ghost px-2.5 text-[13px]"
 												>
 													Keep
 												</button>
@@ -892,10 +892,10 @@ function WordRow({
 						title={item.favorite ? "Remove from favorites" : "Add to favorites"}
 						className={cn(
 							"ml-auto grid size-8 place-items-center rounded-lg transition-colors hover:bg-well pointer-coarse:size-11",
-							item.favorite ? "text-gold" : "text-muted-foreground hover:text-foreground",
+							item.favorite ? "text-teal" : "text-muted-foreground hover:text-foreground",
 						)}
 					>
-						<StarIcon aria-hidden className={cn("size-4", item.favorite && "fill-gold")} />
+						<StarIcon aria-hidden className={cn("size-4", item.favorite && "fill-teal")} />
 					</button>
 				</div>
 			</div>

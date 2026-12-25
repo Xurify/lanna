@@ -14,7 +14,7 @@ const ISOLATION_PATTERNS: readonly RegExp[] = [
 	/Object\.assign\(\s*(?:globalThis|global)\b/,
 	/\b(?:globalThis|global)\.fetch\s*=(?!=)/,
 	/\b(?:spawn|spawnSync|execFile|execFileSync|execSync|fork)\s*\(/,
-	/\bpdfjs-dist\b|pdf-native-render/,
+	/\bpdfjs-dist\b|\/agent\/pdf\/document/,
 ];
 
 const HEAVY_FILE_PATTERN = /lexicon\.json|auditAllContent|app\/api\//;
@@ -204,11 +204,19 @@ function collectTestFiles(filters: string[]): string[] {
 		.map((name) => path.join("tests", name));
 }
 
+const dataFolders = freshFolder(process.env.LANNA_DATA_DIR ?? os.tmpdir(), "lanna-test-run-");
+process.on("exit", () => fs.rmSync(dataFolders, { recursive: true, force: true, maxRetries: 3 }));
+
+function freshFolder(parent: string, prefix: string): string {
+	fs.mkdirSync(parent, { recursive: true });
+	return fs.mkdtempSync(path.join(parent, prefix));
+}
+
 function runTestJob(cmd: string, args: string[]): Promise<{ code: number; output: string }> {
 	return new Promise((resolve) => {
 		const child = spawn(cmd, args, {
 			cwd: ROOT,
-			env: { ...process.env, NODE_ENV: "test" },
+			env: { ...process.env, NODE_ENV: "test", LANNA_DATA_DIR: freshFolder(dataFolders, "job-") },
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		const chunks: Buffer[] = [];
@@ -252,7 +260,7 @@ async function main(): Promise<void> {
 		const result = spawnSync(runner.cmd, runner.argsFor(files), {
 			cwd: ROOT,
 			stdio: "inherit",
-			env: { ...process.env, NODE_ENV: "test" },
+			env: { ...process.env, NODE_ENV: "test", LANNA_DATA_DIR: freshFolder(dataFolders, "job-") },
 		});
 		process.exit(result.status ?? 1);
 	}

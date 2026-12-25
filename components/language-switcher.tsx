@@ -21,6 +21,7 @@ import {
 	SunIcon,
 	ClapperboardIcon,
 	NotebookPenIcon,
+	PencilLineIcon,
 	HeadphonesIcon,
 	type LucideIcon,
 	TableIcon,
@@ -33,10 +34,10 @@ import { cn } from "@/lib/utils";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { sharedJson } from "@/lib/shared-fetch";
-import { useActivity, type FeedTask } from "@/components/activity-dock";
+import { runningTasks, useBackgroundTasks } from "@/components/background-tasks";
 import { useLanguageActions, type ProfileEntry, type ProfileInfo } from "@/components/language-actions";
 import { useSidebar } from "@/components/sidebar";
-import { belongsToLayoutAccent, catalogLanguage } from "@/src/core";
+import { belongsToLayoutAccent, catalogLanguage, type BackgroundTask } from "@/src/core";
 import { shownLanguages, useHiddenLanguages } from "@/components/hidden-languages";
 
 const MenuShell = dynamic(() => import("@/components/menu-shell").then((module) => module.MenuShell), {
@@ -49,7 +50,7 @@ interface Counts {
 	newLeft: number;
 }
 
-function AddingRow({ task, sheet = false }: { task: FeedTask; sheet?: boolean }) {
+function AddingRow({ task, sheet = false }: { task: BackgroundTask; sheet?: boolean }) {
 	const id = task.language?.id ?? "";
 	const english = task.language?.english ?? task.title;
 	const endonym = catalogLanguage(id)?.endonym ?? english;
@@ -85,7 +86,7 @@ function LanguageSheetBody({
 	profiles: ProfileEntry[];
 	active: string;
 	switching: string | null;
-	addsRunning: FeedTask[];
+	addsRunning: BackgroundTask[];
 	note: string | null;
 	onChoose: (id: string) => void;
 	onOpenAdd: () => void;
@@ -189,7 +190,7 @@ function LanguageSheet({
 	profiles: ProfileEntry[];
 	active: string;
 	switching: string | null;
-	addsRunning: FeedTask[];
+	addsRunning: BackgroundTask[];
 	note: string | null;
 	onChoose: (id: string) => void;
 	onOpenAdd: () => void;
@@ -249,9 +250,9 @@ export function LanguageSwitcher({
 	const [profile, setProfile] = useState<ProfileInfo | null>(initialProfile);
 	const [counts, setCounts] = useState<Counts | null>(null);
 	const [open, setOpen] = useState(false);
-	const { feed } = useActivity();
+	const { tasks } = useBackgroundTasks();
 	const hidden = useHiddenLanguages();
-	const addsRunning = feed.tasks.filter((task) => task.kind === "language" && task.status === "running");
+	const addsRunning = runningTasks(tasks).filter((task) => task.kind === "language");
 
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const menuRef = useRef<HTMLDivElement>(null);
@@ -480,7 +481,6 @@ export function LanguageSwitcher({
 										href={item.href}
 										testid={`${item.id}-door`}
 										active={lit === item.id}
-										accent="sun"
 										onPress={() => setPressed({ id: item.id, from: pathname })}
 										icon={<Icon className="size-[18px]" />}
 									>
@@ -497,7 +497,7 @@ export function LanguageSwitcher({
 											<span
 												className={cn(
 													"ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-													reviewDue > 0 ? "bg-sun text-sun-ink" : "bg-accent text-foreground",
+													reviewDue > 0 ? "bg-teal text-on-teal" : "bg-accent text-foreground",
 												)}
 												data-testid="review-badge"
 											>
@@ -551,6 +551,7 @@ const NAV_ICONS: Record<NavId, LucideIcon> = {
 	words: BookAIcon,
 	grammar: TableIcon,
 	notes: NotebookPenIcon,
+	write: PencilLineIcon,
 	progress: ChartNoAxesColumnIcon,
 };
 
@@ -558,7 +559,6 @@ function NavItem({
 	href,
 	testid,
 	active,
-	accent = "sun",
 	onPress,
 	icon,
 	children,
@@ -566,7 +566,6 @@ function NavItem({
 	href: string;
 	testid: string;
 	active: boolean;
-	accent?: "sun" | "teal";
 	onPress?: () => void;
 	icon: React.ReactNode;
 	children: React.ReactNode;
@@ -611,14 +610,11 @@ function NavItem({
 		>
 			{active && (
 				<span
-					className={cn(
-						"absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r-full",
-						accent === "teal" ? "bg-teal" : "bg-sun",
-					)}
+					className={cn("absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r-full", "bg-teal")}
 					aria-hidden="true"
 				/>
 			)}
-			<span className={cn("shrink-0", active ? (accent === "teal" ? "text-teal" : "text-sun") : "")}>{icon}</span>
+			<span className={cn("shrink-0", active && "text-teal")}>{icon}</span>
 			{withCapLabels(children)}
 		</Link>
 	);

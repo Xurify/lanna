@@ -1,10 +1,3 @@
-/**
- * A GENERATED COURSE RUNS THE CORE (2026-11-05): with a language's course
- * set before the core loads, the lessons, the map, the chapters and the
- * placement tiers are that course's, and a grammar unit drills the
- * dictionary's sentences whose blank carries its tags.
- */
-
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
 import type { Course } from "../src/core/course.ts";
@@ -70,7 +63,7 @@ const COURSE: Course = {
 	],
 };
 
-const restoreCourse = patchGlobals({ __lhCourse: COURSE });
+const restoreCourse = patchGlobals({ __lannaCourse: COURSE });
 after(() => restoreCourse());
 const lesson = await import("../src/core/lesson.ts");
 const curriculum = await import("../src/core/curriculum.ts");

@@ -99,7 +99,7 @@ App [
         visible = { picked >= 0 && !finished },
         text = { right ? "Correct — " + cur.full + " = “" + cur.meaning + "”"
                        : "It is " + cur.full + " — s takes the instrumental." },
-        textColor = { right ? (app.night ? 0x7BD3CE : 0x0D6764) : (app.night ? 0xF0867B : 0xB42318) } ],
+        textColor = { right ? (app.night ? 0x7BD3CE : 0x0D6764) : (app.night ? 0xF4998F : 0xB42318) } ],
 
     options: View [ width = 100%, visible = { !finished },
         layout: SimpleLayout [ axis = x, spacing = 10 ],
@@ -143,5 +143,5 @@ class Option extends Button [
     wrong: State [ applied = { isWrong },
         fill = { app.night ? 0x40231F : 0xFBECEB },
         stroke = { Stroke(1, app.night ? 0x59332E : 0xF2C6C1) },
-        ink = { app.night ? 0xF0867B : 0xB42318 } ]
+        ink = { app.night ? 0xF4998F : 0xB42318 } ]
     ]

@@ -6,6 +6,7 @@ import { LearningNav } from "@/components/learning-nav";
 import { useSettingsDialog } from "@/components/settings/settings-context";
 import { PROGRESS_LINKS } from "@/lib/nav";
 import { FlagIcon } from "lucide-react";
+import { Fold } from "@/components/ui/fold";
 import { cn } from "@/lib/utils";
 
 import { HoursSheet } from "@/components/hours-sheet";
@@ -20,6 +21,7 @@ import { SourcesNote } from "@/components/sources/sources-note";
 import { LevelProgress, StrandBars, StreakCalendar, WeekXpChart } from "@/components/quiet/charts";
 import type { ChartData } from "@/components/quiet/chart-data";
 import {
+	dateWords,
 	DEFAULT_DAYS_PER_WEEK,
 	GUIDED_HOURS,
 	knownLanguages,
@@ -29,6 +31,7 @@ import {
 	PACE_WINDOW_DAYS,
 	paceEta,
 	purposePhrase,
+	type ArcStepState,
 	type ChapterState,
 	type LearnerGoal,
 	type PracticeDay,
@@ -43,8 +46,7 @@ interface PlanReport {
 }
 
 function monthOf(iso: string | null): string | null {
-	if (!iso) return null;
-	return new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+	return iso && dateWords(iso, "month");
 }
 
 function clock(minutes: number): string {
@@ -66,6 +68,8 @@ export function PlanPage({
 	goal,
 	practice,
 	chapter,
+	steps = [],
+	chapterDay,
 	report,
 	weak,
 	stamps = null,
@@ -77,6 +81,8 @@ export function PlanPage({
 	goal: LearnerGoal;
 	practice: PracticeDay[];
 	chapter?: ChapterState;
+	steps?: ArcStepState[];
+	chapterDay?: number;
 	report: PlanReport | null;
 	weak: WeakSpotSummary[];
 	stamps?: StampState[] | null;
@@ -124,7 +130,7 @@ export function PlanPage({
 			<LearningNav />
 			<main className="learning-column pt-5 pb-20 sm:pt-6" data-testid="plan">
 				<Skills key={language} weeks={skills} language={language} />
-				{chapter && <ChapterProgress chapter={chapter} />}
+				{chapter && <ChapterProgress chapter={chapter} steps={steps} day={chapterDay} />}
 				<nav aria-label="Progress details" className="mt-4 flex flex-wrap gap-x-5">
 					{PROGRESS_LINKS.map((link) => (
 						<Link
@@ -136,10 +142,7 @@ export function PlanPage({
 						</Link>
 					))}
 				</nav>
-				<details className="mt-4 border-t border-border pt-3">
-					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
-						Practice history, XP and streaks
-					</summary>
+				<Fold title="Practice history, XP and streaks">
 					<PracticeWeek history={practice} />
 
 					{charts && (
@@ -154,11 +157,8 @@ export function PlanPage({
 							</div>
 						</section>
 					)}
-				</details>
-				<details className="mt-4 border-t border-border pt-3">
-					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
-						Goal, pace and study time
-					</summary>
+				</Fold>
+				<Fold title="Goal, pace and study time">
 					<section className="mt-4" data-testid="plan-goal" aria-label="Your goal">
 						<h2 className="q-sh">Your goal</h2>
 						<p className="text-[28px] font-semibold leading-[1.15] tracking-[-0.022em] text-foreground">{goal.level}</p>
@@ -246,7 +246,7 @@ export function PlanPage({
 							</p>
 						</section>
 					)}
-				</details>
+				</Fold>
 				{stamps && stamps.length > 0 && (
 					<section id="stamps" className={cn(CARD, "scroll-mt-20")} data-testid="plan-stamps" aria-label="Stamp book">
 						<h2 className={H2}>Stamp book</h2>
@@ -260,10 +260,7 @@ export function PlanPage({
 					</section>
 				)}
 
-				<details className="mt-4 border-t border-border pt-3">
-					<summary className="cursor-pointer py-2 text-[16px] font-semibold hover:text-teal-2">
-						Level estimates and milestones
-					</summary>
+				<Fold title="Level estimates and milestones">
 					<section className={CARD} data-testid="plan-hours" aria-label="Hours to each level">
 						<div className="flex items-baseline justify-between gap-3">
 							<h2 className={H2}>Guided hours to each level</h2>
@@ -326,7 +323,7 @@ export function PlanPage({
 							<Timeline items={milestones} paceKnown={paceKnown} />
 						</section>
 					)}
-				</details>
+				</Fold>
 				{weak.length > 0 && (
 					<section
 						className={cn(CARD, "[&>div]:mt-0 [&>div]:border-t-0 [&>div]:pt-0")}

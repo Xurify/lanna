@@ -1,32 +1,23 @@
-import type { FeedTask } from "@/components/activity-dock";
+import type { BackgroundTask } from "@/src/core";
 
-const JSON_POST = { method: "POST", headers: { "content-type": "application/json" } } as const;
-
-export async function taskAction(
-	body: { action: "dismiss" | "remove"; id: string } | { action: "clear" },
-): Promise<boolean> {
+async function post(address: string, body: object): Promise<boolean> {
 	try {
-		return (await fetch("/api/tasks", { ...JSON_POST, body: JSON.stringify(body) })).ok;
-	} catch {
-		return false;
-	}
-}
-
-export async function stopTask(id: string): Promise<void> {
-	try {
-		await fetch("/api/activity/abort", { ...JSON_POST, body: JSON.stringify({ kind: "task", id }) });
-	} catch {}
-}
-
-export async function retryTask(task: FeedTask): Promise<boolean> {
-	if (!task.retry) return false;
-	try {
-		const res = await fetch("/api/watch", {
-			...JSON_POST,
-			body: JSON.stringify({ action: "add", url: task.retry.url, transcribe: task.retry.transcribe, background: true }),
+		const response = await fetch(address, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify(body),
 		});
-		return res.ok;
+		return response.ok;
 	} catch {
 		return false;
 	}
+}
+
+export const dismissTask = (id: string) => post("/api/tasks", { action: "dismiss", id });
+export const removeTask = (id: string) => post("/api/tasks", { action: "remove", id });
+export const clearFinishedTasks = () => post("/api/tasks", { action: "clear" });
+export const stopTask = (id: string) => post("/api/activity/abort", { kind: "task", id });
+
+export async function prepareAgain({ url, transcribe }: NonNullable<BackgroundTask["retry"]>): Promise<boolean> {
+	return post("/api/watch", { action: "add", url, transcribe, background: true });
 }

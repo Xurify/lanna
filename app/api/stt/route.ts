@@ -29,7 +29,8 @@ export const POST = apiRoute({ maxBytes: BODY_LIMITS.recording }, async function
 			const file = form.get("audio");
 			if (!(file instanceof Blob)) return Response.json({ message: "audio is required" }, { status: 400 });
 			const asked = form.get("lang");
-			if (typeof asked === "string" && (asked === "auto" || /^[a-z]{2,3}$/.test(asked))) lang = asked;
+			if (typeof asked === "string" && (asked === "auto" || asked === "multi" || /^[a-z]{2,3}$/.test(asked)))
+				lang = asked;
 			engine = parseEngine(form.get("engine")) ?? engine;
 			if (form.get("feature") === "dictation") feature = "dictation";
 			data = new Uint8Array(await file.arrayBuffer());

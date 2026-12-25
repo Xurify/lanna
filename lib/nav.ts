@@ -1,3 +1,5 @@
+import { rememberInCookie } from "./remember";
+
 export type NavId =
 	| "today"
 	| "ask"
@@ -7,6 +9,7 @@ export type NavId =
 	| "listen"
 	| "watch"
 	| "speak"
+	| "write"
 	| "eargym"
 	| "fluency"
 	| "words"
@@ -79,6 +82,12 @@ export const NAV: readonly NavGroupDef[] = [
 			{ id: "watch", href: "/watch", label: "Media", hint: "Videos and songs, with the text under them" },
 			{ id: "speak", href: "/speak", label: "Speak", hint: "A scene said out loud" },
 			{
+				id: "write",
+				href: "/write",
+				label: "Write",
+				hint: "Your own text, read quietly, questions instead of corrections",
+			},
+			{
 				id: "eargym",
 				href: "/phonology",
 				label: "Ear gym",
@@ -145,7 +154,6 @@ export function isNavGroupOpen(
 
 export function saveNavGroups(state: NavGroupOpenState): void {
 	try {
-		const value = serializeNavGroups(state);
-		document.cookie = `${NAV_GROUPS_COOKIE}=${value}; path=/; max-age=31536000; samesite=lax`;
+		rememberInCookie(NAV_GROUPS_COOKIE, serializeNavGroups(state));
 	} catch {}
 }
