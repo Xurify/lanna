@@ -14,7 +14,7 @@ const ISOLATION_PATTERNS: readonly RegExp[] = [
 	/Object\.assign\(\s*(?:globalThis|global)\b/,
 	/\b(?:globalThis|global)\.fetch\s*=(?!=)/,
 	/\b(?:spawn|spawnSync|execFile|execFileSync|execSync|fork)\s*\(/,
-	/\bpdfjs-dist\b|pdf-native-render/,
+	/\bpdfjs-dist\b|\/agent\/pdf\/document/,
 ];
 
 const HEAVY_FILE_PATTERN = /lexicon\.json|auditAllContent|app\/api\//;
@@ -204,11 +204,18 @@ function collectTestFiles(filters: string[]): string[] {
 		.map((name) => path.join("tests", name));
 }
 
+function ownDataFolder(): { LANNA_DATA_DIR?: string } {
+	const shared = process.env.LANNA_DATA_DIR;
+	if (!shared) return {};
+	fs.mkdirSync(shared, { recursive: true });
+	return { LANNA_DATA_DIR: fs.mkdtempSync(path.join(shared, "job-")) };
+}
+
 function runTestJob(cmd: string, args: string[]): Promise<{ code: number; output: string }> {
 	return new Promise((resolve) => {
 		const child = spawn(cmd, args, {
 			cwd: ROOT,
-			env: { ...process.env, NODE_ENV: "test" },
+			env: { ...process.env, NODE_ENV: "test", ...ownDataFolder() },
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		const chunks: Buffer[] = [];

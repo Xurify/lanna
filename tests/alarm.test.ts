@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
 import {
 	alarmMatchesMoment,
@@ -19,7 +19,12 @@ import {
 	type AlarmCandidateMeta,
 	type WakeAlarm,
 } from "../src/core/index.ts";
-import { parseAlarmSettingsBody } from "../src/server/settings-sections.ts";
+
+const scratch = mkdtempSync(path.join(tmpdir(), "lanna-alarm-test-"));
+process.env.LANNA_DATA_DIR = scratch;
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+const { parseAlarmSettingsBody } = await import("../src/server/settings-sections.ts");
 
 const require = createRequire(import.meta.url);
 const { registerAlarmIPC } = require("../electron/alarm-ipc.cjs");
@@ -210,145 +215,136 @@ describe("wake-up alarm settings sanitization and PUT parsing", () => {
 
 describe("wake-up alarm server drill and grading", () => {
 	it("builds real retrieval items from review and blitz pools and records answers", async () => {
-		const scratch = mkdtempSync(path.join(tmpdir(), "lanna-alarm-test-"));
-		const previousDir = process.env.LANNA_DATA_DIR;
-		process.env.LANNA_DATA_DIR = scratch;
-		try {
-			const { alarmDrillFor, answerAlarmDrillItem, completeAlarmDrill } = await import("../src/server/alarm.ts");
-			const { setGoal } = await import("../src/server/lesson.ts");
-			assert.deepEqual(alarmDrillFor({ count: 5 }).items, []);
-			setGoal({ minutesPerDay: 20, onboarded: true });
-			const { GET } = await import("../app/api/alarm/drill/route.ts");
-			const response = await GET(new Request("http://localhost/api/alarm/drill?count=5&hidden=slovak"));
-			assert.equal(response.status, 200);
-			const hidden = await response.json();
-			assert.deepEqual(hidden.items, []);
-			assert.deepEqual(hidden.languages, {});
-			assert.equal(hidden.reviewCount + hidden.blitzCount, 0);
-			assert.doesNotMatch(JSON.stringify(hidden), /slovak|slovenčina/i);
-			const payload = alarmDrillFor({ count: 5, tz: 0 });
-			assert.ok(payload.items.length >= 5, `expected at least 5 drill items, got ${payload.items.length}`);
-			assert.equal(payload.languageId, "slovak");
-			assert.equal(payload.items[0]!.languageId, "slovak");
-			assert.ok(payload.languages.slovak);
-			assert.ok(payload.items.every((item) => Boolean(payload.languages[item.languageId])));
+		const { alarmDrillFor, answerAlarmDrillItem, completeAlarmDrill } = await import("../src/server/alarm.ts");
+		const { setGoal } = await import("../src/server/lesson.ts");
+		assert.deepEqual(alarmDrillFor({ count: 5 }).items, []);
+		setGoal({ minutesPerDay: 20, onboarded: true });
+		const { GET } = await import("../app/api/alarm/drill/route.ts");
+		const response = await GET(new Request("http://localhost/api/alarm/drill?count=5&hidden=slovak"));
+		assert.equal(response.status, 200);
+		const hidden = await response.json();
+		assert.deepEqual(hidden.items, []);
+		assert.deepEqual(hidden.languages, {});
+		assert.equal(hidden.reviewCount + hidden.blitzCount, 0);
+		assert.doesNotMatch(JSON.stringify(hidden), /slovak|slovenčina/i);
+		const payload = alarmDrillFor({ count: 5, tz: 0 });
+		assert.ok(payload.items.length >= 5, `expected at least 5 drill items, got ${payload.items.length}`);
+		assert.equal(payload.languageId, "slovak");
+		assert.equal(payload.items[0]!.languageId, "slovak");
+		assert.ok(payload.languages.slovak);
+		assert.ok(payload.items.every((item) => Boolean(payload.languages[item.languageId])));
 
-			const first = payload.items[0]!;
-			const wrongOutcome = answerAlarmDrillItem({
-				source: first.source,
-				cardId: first.cardId,
-				expected: first.answer,
-				alternatives: first.alternatives,
-				given: "zzzzzz",
-				spans: first.spans,
-				ms: 1500,
-				activeMs: 1500,
-				tz: 0,
-			});
-			assert.equal(wrongOutcome.accepted, false);
-			assert.equal(wrongOutcome.verdict, "wrong");
+		const first = payload.items[0]!;
+		const wrongOutcome = answerAlarmDrillItem({
+			source: first.source,
+			cardId: first.cardId,
+			expected: first.answer,
+			alternatives: first.alternatives,
+			given: "zzzzzz",
+			spans: first.spans,
+			ms: 1500,
+			activeMs: 1500,
+			tz: 0,
+		});
+		assert.equal(wrongOutcome.accepted, false);
+		assert.equal(wrongOutcome.verdict, "wrong");
 
-			const second = payload.items[1] ?? first;
-			const rightOutcome = answerAlarmDrillItem({
-				source: second.source,
-				cardId: second.cardId,
-				expected: second.answer,
-				alternatives: second.alternatives,
-				given: second.answer,
-				spans: second.spans,
-				ms: 2000,
-				activeMs: 2000,
-				tz: 0,
-			});
-			assert.equal(rightOutcome.accepted, true);
-			assert.equal(rightOutcome.verdict, "exact");
+		const second = payload.items[1] ?? first;
+		const rightOutcome = answerAlarmDrillItem({
+			source: second.source,
+			cardId: second.cardId,
+			expected: second.answer,
+			alternatives: second.alternatives,
+			given: second.answer,
+			spans: second.spans,
+			ms: 2000,
+			activeMs: 2000,
+			tz: 0,
+		});
+		assert.equal(rightOutcome.accepted, true);
+		assert.equal(rightOutcome.verdict, "exact");
 
-			const { enqueueWords } = await import("../src/server/review.ts");
-			const enqueued = enqueueWords(payload.items.slice(2).map((item) => item.slug));
-			assert.ok(enqueued.length > 0, "expected a word to enter review");
-			const reviewItem = alarmDrillFor({ count: 8, tz: 0 }).items.find(
-				(item) => item.source === "review" && enqueued.includes(item.slug),
-			);
-			assert.ok(reviewItem, "expected a review item in the drill");
-			const helpedOutcome = answerAlarmDrillItem({
-				source: "review",
-				cardId: reviewItem.cardId,
-				given: reviewItem.answer,
-				spans: reviewItem.spans,
-				ms: 1500,
-				tz: 0,
-				hints: 2,
-			});
-			assert.equal(helpedOutcome.verdict, "exact");
-			assert.equal(helpedOutcome.rating, 2, "a base-form hint caps the review rating at Hard");
+		const { enqueueWords } = await import("../src/server/review.ts");
+		const enqueued = enqueueWords(payload.items.slice(2).map((item) => item.slug));
+		assert.ok(enqueued.length > 0, "expected a word to enter review");
+		const reviewItem = alarmDrillFor({ count: 8, tz: 0 }).items.find(
+			(item) => item.source === "review" && enqueued.includes(item.slug),
+		);
+		assert.ok(reviewItem, "expected a review item in the drill");
+		const helpedOutcome = answerAlarmDrillItem({
+			source: "review",
+			cardId: reviewItem.cardId,
+			given: reviewItem.answer,
+			spans: reviewItem.spans,
+			ms: 1500,
+			tz: 0,
+			hints: 2,
+		});
+		assert.equal(helpedOutcome.verdict, "exact");
+		assert.equal(helpedOutcome.rating, 2, "a base-form hint caps the review rating at Hard");
 
-			const missedReview = answerAlarmDrillItem({
-				source: "review",
-				cardId: reviewItem.cardId,
-				given: "zzzzzz",
-				spans: reviewItem.spans,
-				tz: 0,
-			});
-			assert.equal(missedReview.verdict, "wrong");
-			assert.equal(missedReview.reason?.answer, reviewItem.answer, "a missed review item explains what was needed");
+		const missedReview = answerAlarmDrillItem({
+			source: "review",
+			cardId: reviewItem.cardId,
+			given: "zzzzzz",
+			spans: reviewItem.spans,
+			tz: 0,
+		});
+		assert.equal(missedReview.verdict, "wrong");
+		assert.equal(missedReview.reason?.answer, reviewItem.answer, "a missed review item explains what was needed");
 
-			const blitzItem = payload.items.find((item) => item.source === "blitz");
-			assert.ok(blitzItem, "expected a blitz item in the drill");
-			const blitzTarget = {
-				slug: blitzItem.slug,
-				lemma: blitzItem.lemma,
-				gloss: blitzItem.gloss,
-				sentence: blitzItem.sentence,
-				at: blitzItem.pieces[0]!.length,
-			};
-			const missedBlitz = answerAlarmDrillItem({
+		const blitzItem = payload.items.find((item) => item.source === "blitz");
+		assert.ok(blitzItem, "expected a blitz item in the drill");
+		const blitzTarget = {
+			slug: blitzItem.slug,
+			lemma: blitzItem.lemma,
+			gloss: blitzItem.gloss,
+			sentence: blitzItem.sentence,
+			at: blitzItem.pieces[0]!.length,
+		};
+		const missedBlitz = answerAlarmDrillItem({
+			source: "blitz",
+			expected: blitzItem.answer,
+			given: "zzzzzz",
+			target: blitzTarget,
+			tz: 0,
+		});
+		assert.equal(missedBlitz.reason?.answer, blitzItem.answer, "a missed blitz item explains what was needed");
+		assert.equal(missedBlitz.reason?.given, "zzzzzz");
+		assert.equal(
+			answerAlarmDrillItem({
 				source: "blitz",
 				expected: blitzItem.answer,
 				given: "zzzzzz",
-				target: blitzTarget,
+				target: { ...blitzTarget, at: blitzTarget.at + 1 },
 				tz: 0,
-			});
-			assert.equal(missedBlitz.reason?.answer, blitzItem.answer, "a missed blitz item explains what was needed");
-			assert.equal(missedBlitz.reason?.given, "zzzzzz");
-			assert.equal(
-				answerAlarmDrillItem({
-					source: "blitz",
-					expected: blitzItem.answer,
-					given: "zzzzzz",
-					target: { ...blitzTarget, at: blitzTarget.at + 1 },
-					tz: 0,
-				}).reason,
-				undefined,
-				"a target that does not point at the answer gives no explanation",
-			);
-			const completion = completeAlarmDrill({
-				languageId: payload.languageId,
-				blitzReps: [
-					{
-						itemId: blitzItem.id,
-						slug: blitzItem.slug,
-						unit: blitzItem.unit,
-						verdict: "exact",
-						given: blitzItem.answer,
-						answer: blitzItem.answer,
-						sentence: blitzItem.sentence,
-						translation: blitzItem.translation,
-						lemma: blitzItem.lemma,
-						gloss: blitzItem.gloss,
-						latencyMs: 2100,
-					},
-				],
-				ms: 5000,
-				activeMs: 4000,
-				tz: 0,
-				clientId: "alarm-test-1",
-			});
-			assert.equal(completion.recordedBlitzReps, 1);
-		} finally {
-			if (previousDir === undefined) delete process.env.LANNA_DATA_DIR;
-			else process.env.LANNA_DATA_DIR = previousDir;
-			rmSync(scratch, { recursive: true, force: true });
-		}
+			}).reason,
+			undefined,
+			"a target that does not point at the answer gives no explanation",
+		);
+		const completion = completeAlarmDrill({
+			languageId: payload.languageId,
+			blitzReps: [
+				{
+					itemId: blitzItem.id,
+					slug: blitzItem.slug,
+					unit: blitzItem.unit,
+					verdict: "exact",
+					given: blitzItem.answer,
+					answer: blitzItem.answer,
+					sentence: blitzItem.sentence,
+					translation: blitzItem.translation,
+					lemma: blitzItem.lemma,
+					gloss: blitzItem.gloss,
+					latencyMs: 2100,
+				},
+			],
+			ms: 5000,
+			activeMs: 4000,
+			tz: 0,
+			clientId: "alarm-test-1",
+		});
+		assert.equal(completion.recordedBlitzReps, 1);
 	});
 });
 
