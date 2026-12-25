@@ -18,7 +18,7 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const { PATHS } = await import("../config.ts");
 const corpus = await import("../src/store/corpus.ts");
 const { storyStore } = await import("../src/store/stories.ts");
-const { storyAudioPlan, startStoryAudio, storyAudioStatus } = await import("../src/server/story-audio.ts");
+const { storyAudioPlan, startStoryAudio } = await import("../src/server/story-audio.ts");
 
 const NARRATOR = "YJsJ2Mt3VRr0gCiTY6DA";
 const ZUZANA = "abcdefgh12345678";
@@ -93,9 +93,8 @@ describe("story audio", () => {
 			assert.ok(fs.statSync(PATHS.audio).isDirectory());
 			const hello = corpus.findAudioClip(corpus.audioKey("sk", ZUZANA, "Ahoj, Martin!"))!;
 			assert.equal(hello.tier, "elevenlabs");
-			const status = storyAudioStatus();
-			assert.equal(status.sentences, 0);
-			assert.equal(status.storiesReady, 1);
+			assert.equal(storyAudioPlan().items.length, 0);
+			assert.equal(storyAudioPlan().storiesReady, 1);
 		} finally {
 			globalThis.fetch = realFetch;
 			if (hadKey === undefined) delete process.env.ELEVENLABS_API_KEY;

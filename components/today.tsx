@@ -530,7 +530,7 @@ export function Today({
 							</section>
 						)}
 						<div className="mt-6 @min-[60rem]:hidden">{overview}</div>
-						{soonest && <WhereYouAre stage={null} scene={soonest} />}
+						{soonest && <WhereYouAre scene={soonest} />}
 						<Fold title="More practice and today’s log">
 							{s && (
 								<section

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { groupTokens } from "@/components/reading/reader-text";
-import { kindOf, sourceMeta, storyMeta } from "@/components/reading/reader-shared";
+import { kindOf, sourceMeta } from "@/components/reading/reader-shared";
 import { storyBookMeta } from "@/components/reading/reader-shelf";
 import { linksIn } from "@/components/reading/add-reading-dialog";
 import { coverMotif } from "@/src/core";
@@ -32,14 +32,6 @@ describe("the reader's text", () => {
 		const groups = groupTokens(tokens).filter((g) => !g.space);
 		assert.equal(groups.length, 2);
 		assert.deepEqual(groups[1]!.indexes, [2, 3]);
-	});
-
-	it("the library line leaves out what does not exist", () => {
-		assert.equal(storyMeta({ level: "A1", wordCount: 80, coverage: 0, newWords: [] }), "A1 · about 1 min");
-		assert.equal(
-			storyMeta({ level: "A2", wordCount: 160, coverage: 0.92, newWords: ["stanica", { sk: "lístok" }] }),
-			"A2 · about 2 min · 2 new words · 92% of words counted as known",
-		);
 	});
 
 	it("a text of your own says where it is from, how far it is read and how hard it is", () => {

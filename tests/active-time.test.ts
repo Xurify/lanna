@@ -103,8 +103,7 @@ it("watchClockOn: nothing counts before the video loads; playing counts; a line 
 		"the end card is not watching",
 	);
 });
-const { strandBalance, strandCaption, strandMinutes, strandParts, STRAND_MINUTES } =
-	await import("../src/core/strands.ts");
+const { strandBalance, strandCaption, strandParts, STRAND_MINUTES } = await import("../src/core/strands.ts");
 const { dayKey } = await import("../src/core/review.ts");
 const { recordActiveTime, recordLesson, recordReviewXp } = await import("../src/server/lesson.ts");
 const { emptyProgress, progressStore } = await import("../src/store/progress.ts");
@@ -294,13 +293,13 @@ describe("the strand balance reads measured minutes, then the plan's estimate", 
 	});
 
 	it("Blitz is Speed and a lesson is Words & rules, each from its own key", () => {
-		const m = strandMinutes({ blitz: 1, lessons: 1, minutesBy: { blitz: 1.5, lesson: 5 } });
+		const m = strandParts({ blitz: 1, lessons: 1, minutesBy: { blitz: 1.5, lesson: 5 } }).minutes;
 		assert.equal(m.fluency, 1.5);
 		assert.equal(m.form, 5);
 	});
 
 	it("listening, reading and watching are input; speaking is output; re-reads and say-it-faster are speed", () => {
-		const m = strandMinutes({ minutesBy: { listen: 2.5, read: 4, watch: 6, speak: 7, reread: 3, fast: 2 } });
+		const m = strandParts({ minutesBy: { listen: 2.5, read: 4, watch: 6, speak: 7, reread: 3, fast: 2 } }).minutes;
 		assert.equal(m.input, 12.5);
 		assert.equal(m.output, 7);
 		assert.equal(m.fluency, 5);
@@ -334,7 +333,7 @@ describe("the strand balance reads measured minutes, then the plan's estimate", 
 	});
 
 	it("keeps the count-only behavior for days with no measurement at all", () => {
-		assert.equal(strandMinutes({ watches: 2 }).input, 16);
+		assert.equal(strandParts({ watches: 2 }).minutes.input, 16);
 		const p = strandParts({ lessons: 3, reviews: 28 });
 		assert.equal(p.minutes.form, 3 * 3 + 28 * 0.25);
 		assert.equal(p.estimated, p.minutes.form);

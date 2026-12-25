@@ -11,7 +11,6 @@ import {
 	addSpokenSlip,
 	countsAsFirstTry,
 	emptyTally,
-	firstTryAccuracy,
 	firstTryOf,
 	recordFirstTry,
 	recordSpokenSlip,
@@ -42,16 +41,12 @@ test("a tally steps by verdict; a wrong one without a slip counts as other", () 
 	t = addFirstTry(t, "wrong", "base");
 	t = addFirstTry(t, "wrong");
 	assert.deepEqual(t, { reps: 4, right: 2, accents: 1, slips: { base: 1, other: 1 } });
-	assert.equal(firstTryAccuracy(t), 0.25);
-	assert.equal(firstTryAccuracy(addFirstTry(emptyTally(), "accents")), 0);
 });
 
-test("a spoken slip counts apart: no reps beside it, so no accuracy", () => {
+test("a spoken slip counts apart: no reps beside it", () => {
 	const t = addSpokenSlip(addSpokenSlip(emptyTally(), "base"), "same-word");
 	assert.deepEqual(t.spoken, { base: 1, "same-word": 1 });
 	assert.equal(t.reps, 0);
-	assert.equal(firstTryAccuracy(t), null, "no first tries, never a percentage");
-	assert.equal(firstTryAccuracy(undefined), null);
 });
 
 test("what counts: a form rep's first answer, unaided, the first ask of the sentence", () => {

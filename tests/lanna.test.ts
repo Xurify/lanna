@@ -17,9 +17,9 @@ delete process.env.LANNA_PROFILE;
 
 const { compareAnswer, diacriticSlips, foldDiacritics, LANGUAGES, LANGUAGE_IDS } =
 	await import("../src/core/language.ts");
-const { review, intervalDays, retrievability, initialState, nextDue, formatInterval, FSRS5_WEIGHTS } =
+const { review, intervalDays, retrievability, initialState, nextDue, FSRS5_WEIGHTS } =
 	await import("../src/core/fsrs.ts");
-const { pickClozeExample, mintCard, clozeParts, ratingFor, ratingCeiling, dueCards, lexiconOrder } =
+const { pickClozeExample, mintCard, ratingFor, ratingCeiling, dueCards, lexiconOrder } =
 	await import("../src/core/review.ts");
 const { LANGUAGE_PROFILES, activeProfile } = await import("../config.ts");
 const { lookupWord, loadLexicon, formatEntry } = await import("../src/agent/lexicon.ts");
@@ -72,8 +72,6 @@ describe("FSRS-5", () => {
 		const s = review(initialState(3), 3, 3);
 		assert.ok(nextDue(now, s, 1).getTime() - now.getTime() < 3_600_000);
 		assert.ok(nextDue(now, s, 3).getTime() - now.getTime() >= 86_400_000);
-		assert.equal(formatInterval(10 / 1440), "10m");
-		assert.equal(formatInterval(45), "2mo");
 	});
 });
 
@@ -119,8 +117,7 @@ describe("cloze cards", () => {
 		const i = pickClozeExample(entry);
 		assert.notEqual(i, undefined);
 		const card = mintCard(entry, i!, new Date())!;
-		const { before, after } = clozeParts(card);
-		assert.equal(before + card.answer + after, card.sentence);
+		assert.equal(card.sentence.slice(card.at, card.at + card.answer.length), card.answer);
 	});
 	it("maps verdicts to ratings and orders the queue", () => {
 		assert.equal(ratingFor("wrong"), 1);

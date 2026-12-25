@@ -1,7 +1,7 @@
 import { allUnits, classifyAll, type RepVerdict, type UnitId } from "./lesson.ts";
 import { formCaseCell } from "./course.ts";
 import { formSlip, isFormOf, knownForms, type FormSlip } from "./form-slip.ts";
-import { atlasCellOf, caseDrill, firstTryScore, type AtlasCase, type AtlasGender } from "./grammar.ts";
+import { atlasCellOf, caseDrill, type AtlasCase, type AtlasGender } from "./grammar.ts";
 import { foldDiacritics } from "./language.ts";
 import { entryLemma, type LexiconEntry } from "./review.ts";
 
@@ -34,10 +34,6 @@ export function addFirstTry(t: FirstTally, verdict: RepVerdict, slip?: FormSlip)
 export function addSpokenSlip(t: FirstTally, slip: FormSlip): FirstTally {
 	const spoken = t.spoken ?? {};
 	return { ...t, spoken: { ...spoken, [slip]: (spoken[slip] ?? 0) + 1 } };
-}
-
-export function firstTryAccuracy(t: FirstTally | undefined): number | null {
-	return firstTryScore(t).accuracy;
 }
 
 export function countsAsFirstTry(rep: { kind: string; again?: boolean; first?: FirstAnswer }): boolean {

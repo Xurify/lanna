@@ -462,10 +462,6 @@ export async function addCustomMilestone(
 	return { record, reused: false };
 }
 
-export function removeCustomMilestone(id: string, now = new Date()): boolean {
-	return milestoneStore.remove(id, now);
-}
-
 export function setMilestoneHidden(id: string, hidden: boolean, now = new Date()): boolean {
 	if (MILESTONES.some((m) => m.id === id)) {
 		milestoneStore.setBuiltinHidden(id, hidden);

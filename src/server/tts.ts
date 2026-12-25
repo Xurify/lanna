@@ -38,46 +38,6 @@ interface TtsRequest {
 const VOICE_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const EDGE_VOICE_NAME = /^[a-z]{2,3}-[A-Z]{2}-[A-Za-z]+Neural$/;
 
-export interface TtsVoiceOption {
-	id: string;
-	name: string;
-	detail?: string;
-}
-
-export interface TtsVoiceCatalog {
-	elevenLabsReady: boolean;
-	edge: TtsVoiceOption[];
-	elevenlabs: TtsVoiceOption[];
-}
-
-// Microsoft Edge Neural English voices supported by msedge-tts.
-export const EDGE_ENGLISH_VOICES: readonly TtsVoiceOption[] = [
-	{ id: "en-US-AvaNeural", name: "Ava", detail: "US · Warm" },
-	{ id: "en-US-AndrewNeural", name: "Andrew", detail: "US · Calm" },
-	{ id: "en-US-EmmaNeural", name: "Emma", detail: "US · Clear" },
-	{ id: "en-US-BrianNeural", name: "Brian", detail: "US · Casual" },
-	{ id: "en-GB-SoniaNeural", name: "Sonia", detail: "UK · Bright" },
-	{ id: "en-GB-RyanNeural", name: "Ryan", detail: "UK · Steady" },
-];
-
-// ElevenLabs premade voice IDs used as fallback when /v1/voices is unreachable.
-const FALLBACK_ELEVENLABS_VOICES: readonly TtsVoiceOption[] = [
-	{ id: "Xb7hH8MSUJpSbSDYk0k2", name: "Alice", detail: "British · Clear" },
-	{ id: "JBFqnCBsd6RMkjVDRZzb", name: "George", detail: "British · Warm" },
-	{ id: "21m00Tcm4TlvDq8ikWAM", name: "Rachel", detail: "American · Calm" },
-	{ id: "9BWtsMINqrJLrRacOk9x", name: "Aria", detail: "American · Expressive" },
-	{ id: "CwhRBWXzGAHq8TQ4Fs17", name: "Roger", detail: "American · Laid-back" },
-	{ id: "pNInz6obpgDQGcFmaJgB", name: "Adam", detail: "American · Deep" },
-];
-
-const ELEVENLABS_VOICES_TTL_MS = 5 * 60_000;
-const ELEVENLABS_VOICES_TIMEOUT_MS = 6_000;
-const elevenLabsVoicesCache = processWide("tts.elevenLabsVoices", () => ({
-	keyTag: "",
-	at: 0,
-	voices: null as TtsVoiceOption[] | null,
-}));
-
 export function isEdgeVoiceName(value: string | null | undefined): value is string {
 	return typeof value === "string" && EDGE_VOICE_NAME.test(value);
 }
@@ -86,55 +46,6 @@ export function ttsVoice(value: string | null | undefined): string {
 	if (value === "male" || value === "female") return value;
 	if (isEdgeVoiceName(value)) return value;
 	return value && VOICE_ID.test(value) ? value : "female";
-}
-
-export async function listTtsVoices(): Promise<TtsVoiceCatalog> {
-	const key = keyValue("ELEVENLABS_API_KEY");
-	const edge = [...EDGE_ENGLISH_VOICES];
-	if (!key) {
-		return { elevenLabsReady: false, edge, elevenlabs: [...FALLBACK_ELEVENLABS_VOICES] };
-	}
-	const keyTag = `${key.slice(0, 6)}:${key.length}`;
-	const now = Date.now();
-	if (
-		elevenLabsVoicesCache.voices &&
-		elevenLabsVoicesCache.keyTag === keyTag &&
-		now - elevenLabsVoicesCache.at < ELEVENLABS_VOICES_TTL_MS
-	) {
-		return { elevenLabsReady: true, edge, elevenlabs: elevenLabsVoicesCache.voices };
-	}
-	try {
-		const response = await fetch("https://api.elevenlabs.io/v1/voices", {
-			headers: { "xi-api-key": key, accept: "application/json" },
-			signal: AbortSignal.timeout(ELEVENLABS_VOICES_TIMEOUT_MS),
-		});
-		if (response.ok) {
-			const body = (await response.json()) as {
-				voices?: Array<{
-					voice_id?: unknown;
-					name?: unknown;
-					category?: unknown;
-					labels?: Record<string, unknown>;
-				}>;
-			};
-			const fetched: TtsVoiceOption[] = [];
-			for (const entry of body.voices ?? []) {
-				if (typeof entry.voice_id !== "string" || !VOICE_ID.test(entry.voice_id)) continue;
-				if (typeof entry.name !== "string" || !entry.name.trim()) continue;
-				const accent = typeof entry.labels?.accent === "string" ? entry.labels.accent : "";
-				const category = typeof entry.category === "string" && entry.category !== "premade" ? entry.category : "";
-				const detail = [accent, category].filter(Boolean).join(" · ") || undefined;
-				fetched.push({ id: entry.voice_id, name: entry.name.trim(), ...(detail ? { detail } : {}) });
-			}
-			if (fetched.length > 0) {
-				elevenLabsVoicesCache.keyTag = keyTag;
-				elevenLabsVoicesCache.at = now;
-				elevenLabsVoicesCache.voices = fetched;
-				return { elevenLabsReady: true, edge, elevenlabs: fetched };
-			}
-		}
-	} catch {}
-	return { elevenLabsReady: true, edge, elevenlabs: [...FALLBACK_ELEVENLABS_VOICES] };
 }
 
 interface TtsClip {

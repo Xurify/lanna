@@ -78,7 +78,6 @@ export { DEVICE_COOKIE, safeNext } from "./remote-access.ts";
 export { isPairedToken } from "./remote-access-store.ts";
 export * from "./daylog.ts";
 export * from "./line.ts";
-export * from "./stage.ts";
 export * from "./body-limit.ts";
 export * from "./self-talk.ts";
 export * from "./freestyle.ts";

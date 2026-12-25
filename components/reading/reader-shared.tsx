@@ -63,23 +63,6 @@ export function TopBar({ story, step, progress }: { story: StoryRecord; step: st
 	);
 }
 
-function newWordList(words: ReadonlyArray<string | { sk?: string; lemma?: string }>): string[] {
-	return words.map((w) => (typeof w === "string" ? w : (w.sk ?? w.lemma ?? ""))).filter(Boolean);
-}
-
-export function storyMeta(s: {
-	level: string;
-	wordCount: number;
-	coverage: number;
-	newWords: ReadonlyArray<string | { sk?: string; lemma?: string }>;
-}): string {
-	const parts = [s.level, `about ${Math.max(1, Math.round(s.wordCount / 80))} min`];
-	const fresh = newWordList(s.newWords);
-	if (fresh.length) parts.push(`${fresh.length} new ${fresh.length === 1 ? "word" : "words"}`);
-	if (s.coverage > 0) parts.push(`${Math.round(s.coverage * 100)}% of words counted as known`);
-	return parts.join(" · ");
-}
-
 const partsWord = (parts: number) => `${parts} ${parts === 1 ? "part" : "parts"}`;
 
 export function sourceMeta(entry: SourceEntry): string {

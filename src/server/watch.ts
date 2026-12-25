@@ -562,10 +562,6 @@ export function watchState(tz?: number, now = new Date()): WatchState {
 	};
 }
 
-export function pendingVideo(): VideoLibraryEntry | null {
-	return [...videoLibrary()].reverse().find((v) => v.watches === 0) ?? null;
-}
-
 interface WatchResultInput {
 	videoId: string;
 	mode: WatchMode;

@@ -44,7 +44,6 @@ const micLanguage = deviceChoice<VoiceMicLanguage>("lanna-voice-mic-lang", ["en"
 
 export const setVoiceSttEngine = sttEngine.save;
 export const useVoiceSttEngine = sttEngine.use;
-export const getVoiceTtsEngine = ttsEngine.read;
 export const setVoiceTtsEngine = ttsEngine.save;
 export const useVoiceTtsEngine = ttsEngine.use;
 export const setVoiceMicLanguage = micLanguage.save;

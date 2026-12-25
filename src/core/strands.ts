@@ -93,10 +93,6 @@ export function strandParts(day: StrandDay): { minutes: Record<Strand, number>; 
 	};
 }
 
-export function strandMinutes(day: StrandDay): Record<Strand, number> {
-	return strandParts(day).minutes;
-}
-
 export function strandBalance(days: readonly StrandDay[]): StrandBalance {
 	const minutes: Record<Strand, number> = { input: 0, output: 0, form: 0, fluency: 0 };
 	let estimated = 0;
@@ -128,20 +124,4 @@ export function strandCaption(b: StrandBalance): string {
 	if (guessed <= 0) return `${total} min this week, measured while you were active. ${quarter}`;
 	if (guessed >= total) return `About ${total} min this week, counted from each activity's planned minutes. ${quarter}`;
 	return `${total} min this week: ${total - guessed} measured while you were active, ${guessed} counted from planned minutes (tutor, Talk, Story and older days). ${quarter}`;
-}
-
-export function strandAdvice(b: StrandBalance): string {
-	if (b.total === 0)
-		return "Nothing counted yet this week. Nation's four strands suggest about a quarter of the time in each.";
-	const over = STRANDS.filter((s) => b.share[s.id] > 0.5).map((s) => s.title);
-	const name = (s: Strand) => STRANDS.find((x) => x.id === s)!.title;
-	if (!b.behind) return "Close to a quarter each, the balance Nation suggests for a course.";
-	const pct = Math.round(b.share[b.behind] * 100);
-	const where: Record<Strand, string> = {
-		input: "Listen, Read or Watch",
-		output: "A spoken scene",
-		form: "A lesson or the review deck",
-		fluency: "A Blitz, a timed re-read or a Speed round",
-	};
-	return `${name(b.behind)} is furthest behind at ${pct}%${over.length ? ` while ${over.join(" and ")} ${over.length > 1 ? "are" : "is"} over half` : ""}. ${where[b.behind]} is the quickest way to catch up.`;
 }

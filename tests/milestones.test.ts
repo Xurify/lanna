@@ -38,8 +38,7 @@ const {
 } = core;
 const { loadLexicon } = await import("../src/agent/lexicon.ts");
 const { frequencyOrder } = await import("../src/server/reading.ts");
-const { addCustomMilestone, learnerFacts, milestonesReport, removeCustomMilestone, wordSets } =
-	await import("../src/server/milestones.ts");
+const { addCustomMilestone, learnerFacts, milestonesReport, wordSets } = await import("../src/server/milestones.ts");
 const { milestoneStore } = await import("../src/store/milestones.ts");
 const { progressStore } = await import("../src/store/progress.ts");
 const { reviewStore } = await import("../src/store/review.ts");
@@ -467,12 +466,6 @@ test("a custom milestone is mapped once on the cheap slot and kept; the same wor
 	const mine = report.milestones.find((m) => m.def.custom)!;
 	assert.equal(mine.def.title, "Follow the in-laws on the phone");
 	assert.equal(mine.speed.need, 105);
-	// Removing keeps the line on disk, hidden.
-	assert.equal(removeCustomMilestone(mine.def.id, NOW), true);
-	report = milestonesReport(NOW, 0);
-	assert.equal(report.milestones.length, MILESTONES.length);
-	assert.ok(milestoneStore.find(mine.def.id)?.removedAt);
-	assert.equal(removeCustomMilestone(mine.def.id, NOW), false);
 	// Adding it back restores it without a model call.
 	const back = await addCustomMilestone(text, { engine: engine as never, now: NOW });
 	assert.equal(back.reused, true);

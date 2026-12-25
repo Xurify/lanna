@@ -135,10 +135,6 @@ export function mintCard(entry: LexiconEntry, exampleIndex: number, now: Date): 
 	};
 }
 
-export function clozeParts(card: Pick<ReviewCard, "sentence" | "answer" | "at">): { before: string; after: string } {
-	return { before: card.sentence.slice(0, card.at), after: card.sentence.slice(card.at + card.answer.length) };
-}
-
 export type Span = [number, number];
 
 export interface Blank {

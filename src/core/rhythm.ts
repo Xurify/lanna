@@ -17,16 +17,6 @@ interface NucleusSpan {
 	end: number;
 }
 
-interface RhythmicLawResult {
-	form: string;
-	shortened: boolean;
-	stem: string;
-	stemQuantity: SyllableQuantity;
-	suffixOriginal: string;
-	suffixApplied: string;
-	explanation: string;
-}
-
 export interface RhythmicAnalysis {
 	word: string;
 	syllables: Syllable[];
@@ -210,12 +200,6 @@ export function segmentSyllables(word: string): Syllable[] {
 	return syllables;
 }
 
-export function isLongQuantity(text: string): boolean {
-	const nuclei = findNuclei(text);
-	if (nuclei.length === 0) return false;
-	return nuclei[nuclei.length - 1]!.quantity === "long";
-}
-
 export function shortenEnding(suffix: string): string {
 	let s = suffix;
 
@@ -232,41 +216,6 @@ export function shortenEnding(suffix: string): string {
 	s = s.replace(/ý/g, "y");
 
 	return s;
-}
-
-export function applyRhythmicLaw(stem: string, suffix: string): RhythmicLawResult {
-	const stemNuclei = findNuclei(stem);
-	const lastStemNucleus = stemNuclei.length > 0 ? stemNuclei[stemNuclei.length - 1]! : null;
-	const stemIsLong = lastStemNucleus?.quantity === "long";
-
-	const suffixNuclei = findNuclei(suffix);
-	const firstSuffixNucleus = suffixNuclei.length > 0 ? suffixNuclei[0]! : null;
-	const suffixIsLong = firstSuffixNucleus?.quantity === "long";
-
-	if (stemIsLong && suffixIsLong) {
-		const shortenedSuffix = shortenEnding(suffix);
-		return {
-			form: `${stem}${shortenedSuffix}`,
-			shortened: true,
-			stem,
-			stemQuantity: "long",
-			suffixOriginal: suffix,
-			suffixApplied: shortenedSuffix,
-			explanation: `Rhythmic shortening applied: long stem '${stem}' causes long suffix '${suffix}' to shorten to '${shortenedSuffix}'. Two long syllables cannot occur in succession.`,
-		};
-	}
-
-	return {
-		form: `${stem}${suffix}`,
-		shortened: false,
-		stem,
-		stemQuantity: stemIsLong ? "long" : "short",
-		suffixOriginal: suffix,
-		suffixApplied: suffix,
-		explanation: stemIsLong
-			? `No shortening: suffix '${suffix}' is already short.`
-			: `No shortening: stem '${stem}' is short, so long suffix '${suffix}' remains long.`,
-	};
 }
 
 const EXCEPTION_PATTERNS: Array<{ regex: RegExp; reason: string }> = [

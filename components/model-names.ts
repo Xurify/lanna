@@ -21,12 +21,3 @@ export function modelName(
 	const entry = catalog?.find((m) => m.id === id && (provider === undefined || m.provider === provider));
 	return entry?.name ?? plainModelName(id.slice(id.indexOf(":") + 1));
 }
-
-export function stampModelLabel(catalog: readonly ModelCatalogEntry[] | null | undefined, stamp: string): string {
-	const colon = stamp.indexOf(":");
-	const provider = colon === -1 ? undefined : stamp.slice(0, colon);
-	const id = colon === -1 ? stamp : stamp.slice(colon + 1);
-	return provider === undefined
-		? modelName(catalog, undefined, id)
-		: `${modelName(catalog, provider, id)} · ${providerLabel(provider)}`;
-}

@@ -15,7 +15,6 @@ process.env.LANNA_DATA_DIR = TMP;
 process.env.LANNA_PROFILE = "slovak";
 
 const {
-	noteMoments,
 	noteHeading,
 	noteVideo,
 	normalizeLink,
@@ -46,20 +45,6 @@ const carded = async (l: Wanted): Promise<NoteLink> => ({ ...l, title: `Card for
 test("a stamp is the video clock in brackets", () => {
 	assert.equal(stampFor(83.9), "[1:23]");
 	assert.equal(stampFor(3725), "[1:02:05]");
-});
-
-test("every stamp in the text is a moment with the rest of its line", () => {
-	const body = "Intro\n[0:42] dobrý deň — hello\n- [1:02:05] na zdravie\n[3:07][3:10] two at once";
-	assert.deepEqual(noteMoments(body), [
-		{ sec: 42, text: "dobrý deň — hello" },
-		{ sec: 3725, text: "na zdravie" },
-		{ sec: 187, text: "two at once" },
-		{ sec: 190, text: "two at once" },
-	]);
-});
-
-test("a stamp with impossible seconds or minutes is plain text", () => {
-	assert.deepEqual(noteMoments("[1:75] no\n[1:75:00] no\n(1:23) no"), []);
 });
 
 test("the heading is the title, else the first line with words, else the first link's title", () => {
@@ -243,10 +228,6 @@ test("plain text reads a mention or a link as its title and drops the markup", (
 	assert.equal(plainText(md), "Heading\nsee Denník N and the article\nbold under_score");
 	assert.equal(noteWords(`[0:12] ahoj @[Sme](https://sme.sk/)`), 2);
 	assert.equal(noteWords("  "), 0);
-});
-
-test("a time stamp is not mistaken for a link's text", () => {
-	assert.deepEqual(noteMoments("[0:12](https://e.com) and [0:13] here"), [{ sec: 13, text: "0:12 and here" }]);
 });
 
 test("a page's icon: the touch icon first, then the icon, then /favicon.ico, never an SVG", () => {

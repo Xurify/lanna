@@ -32,7 +32,7 @@ const {
 	understood,
 } = await import("../src/core/listen.ts");
 const { foldDiacritics } = await import("../src/core/language.ts");
-const { strandAdvice, strandBalance, STRANDS } = await import("../src/core/strands.ts");
+const { strandBalance, STRANDS } = await import("../src/core/strands.ts");
 const { loadLexicon } = await import("../src/agent/lexicon.ts");
 const { knownWords, resolveWord } = await import("../src/server/reading.ts");
 const { listenFor, recordListen } = await import("../src/server/listen.ts");
@@ -159,14 +159,11 @@ test("the four strands: minutes by strand from the week's ledger, the share, the
 	assert.equal(b.total, 31);
 	assert.ok(Math.abs(STRANDS.reduce((n, s) => n + b.share[s.id], 0) - 1) < 1e-9);
 	assert.equal(b.behind, "fluency");
-	assert.match(strandAdvice(b), /Speed is furthest behind/);
 	const empty = strandBalance([]);
 	assert.equal(empty.total, 0);
 	assert.equal(empty.behind, null);
-	assert.match(strandAdvice(empty), /Nothing counted/);
 	const even = strandBalance([{ lessons: 2, talks: 1, stories: 1, blitz: 6 }]);
 	assert.equal(even.behind, null);
-	assert.match(strandAdvice(even), /Close to a quarter each/);
 });
 
 test("the server: a session for the learner's known words; finishing records the day, XP, the deck and the log", () => {

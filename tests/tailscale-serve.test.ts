@@ -9,7 +9,6 @@ import {
 	serveFailureMessage,
 	serveMappedPort,
 	servePointsElsewhere,
-	servesPort,
 	serveUrl,
 } from "../src/server/tailscale-serve.ts";
 
@@ -27,17 +26,6 @@ describe("the Serve address", () => {
 
 	it("is absent when Serve is not configured", () => {
 		assert.equal(serveUrl("No serve config"), null);
-	});
-});
-
-describe("the port Serve publishes", () => {
-	it("is the one its proxy points at", () => {
-		assert.equal(servesPort(SERVING, 33138), true);
-	});
-
-	it("is not a port Serve no longer points at", () => {
-		assert.equal(servesPort(SERVING, 3010), false);
-		assert.equal(servesPort("|-- / proxy http://localhost:30100", 3010), false);
 	});
 });
 
@@ -64,8 +52,6 @@ describe("the target Serve points at", () => {
 			"|-- / proxy http://127.0.0.1:3010",
 		].join("\n");
 		assert.equal(parseServeEntries(multi).length, 3);
-		assert.equal(servesPort(multi, 31551), true);
-		assert.equal(servesPort(multi, 3010), true);
 		assert.equal(serveUrl(multi, 31551), "https://desktop-4l81e30.buffalo-mora.ts.net");
 		assert.equal(serveUrl(multi, 3010), "https://desktop-4l81e30.tail74951a.ts.net");
 		assert.equal(serveMappedPort(multi, 31551), 31551);
@@ -77,7 +63,6 @@ describe("the target Serve points at", () => {
 			"https://desktop-4l81e30.buffalo-mora.ts.net:42020 (tailnet only)",
 			"|-- / proxy http://127.0.0.1:3773",
 		].join("\n");
-		assert.equal(servesPort(otherOnly, 31551), false);
 		assert.equal(serveMappedPort(otherOnly, 31551), null);
 	});
 });

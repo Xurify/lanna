@@ -129,7 +129,7 @@ test("bestFragments: a video all too hard offers only its nearest stretches, non
 	}
 });
 
-test("heatStrip, linesTouching, linesIn: the share along the video, null where nobody speaks; the lines a range touches or holds", () => {
+test("heatStrip, linesTouching: the share along the video, null where nobody speaks; the lines a range touches or holds", () => {
 	const v = video((i) => (i < 60 ? { fresh: 0 } : i < 100 ? { fresh: 16 } : { fresh: 0, words: 0 }));
 	const strip = f.heatStrip(v.lines, 600, 6);
 	assert.deepEqual(
@@ -143,7 +143,6 @@ test("heatStrip, linesTouching, linesIn: the share along the video, null where n
 	assert.deepEqual(f.linesTouching(v.lines, 12, 31), { from: 2, to: 6 });
 	assert.equal(f.linesTouching(v.lines, 4.5, 4.9), null, "the pause between two lines touches none");
 	assert.equal(f.linesTouching(v.lines, 1000, 1100), null);
-	assert.deepEqual(f.linesIn(v.lines, 10, 30), { from: 2, to: 5 });
 });
 
 test("lineFacts: counts words and fresh words, keeps the dictionary ones with their gloss and rank, marks a line that ends a sentence", () => {

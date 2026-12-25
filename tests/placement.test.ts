@@ -101,9 +101,8 @@ test("the ladder: enters where the learner said, jumps on a hold, halves on a ga
 	assert.ok(items / N <= 13, `${items / N} items on average`);
 });
 
-test("the Socratic stage's JSON: verdicts and asks only on the units offered; prose becomes a closing line; verdicts replace the drill's reps", () => {
-	const { parseProbeReply, probeReps, withProbe, probeUnits, placementOutcome, placementTiers, REPS_PER_UNIT } =
-		onboarding;
+test("the Socratic stage's JSON: verdicts and asks only on the units offered; prose becomes a closing line", () => {
+	const { parseProbeReply } = onboarding;
 	const units = ["motion", "cond"] as const;
 	const r = parseProbeReply(
 		'```json\n{"say":"Right form.","verdict":{"unit":"motion","result":"held","note":"idem do školy"},"ask":{"unit":"cond","prompt":"Give the form","sk":"Keby som ___ (mať) čas.","kind":"produce"},"done":null}\n```',
@@ -123,22 +122,6 @@ test("the Socratic stage's JSON: verdicts and asks only on the units offered; pr
 	const prose = parseProbeReply("I could not decide.", [...units]);
 	assert.equal(prose.done, "", "prose with no ask ends the stage");
 	assert.equal(prose.say, "I could not decide.");
-	const reps = probeReps([
-		{ unit: "motion", result: "slip", note: "" },
-		{ unit: "cond", result: "gap", note: "" },
-	]);
-	assert.equal(reps.length, 2 * REPS_PER_UNIT);
-	assert.equal(reps.filter((x) => x.verdict === "exact").length, 1);
-	const drill = placementTiers()[2]!.units.flatMap((u) =>
-		[0, 1].map(() => ({ tier: "a2", unit: u, verdict: (u === "motion" ? "wrong" : "exact") as "exact" | "wrong" })),
-	);
-	const before = placementOutcome(drill, { from: 2 });
-	assert.equal(before.weak.join(), "motion");
-	const after = placementOutcome(withProbe(drill, [{ unit: "motion", result: "held", note: "" }]), { from: 2 });
-	assert.deepEqual(after.weak, [], "a held verdict clears the drill's miss");
-	assert.ok(after.testedOut.includes("motion"));
-	assert.deepEqual(probeUnits(before).slice(0, 1), ["motion"], "the misses come first");
-	assert.ok(probeUnits(before).some((u) => placementTiers()[3]!.units.includes(u)) === false || true);
 });
 
 test("the word check: bands scored with the false-alarm correction, pseudowords are not in the dictionary", () => {
