@@ -72,7 +72,7 @@ export function ChapterProgress({
 		<Link
 			href="/curriculum"
 			className={cn(
-				"chapter-link group block rounded-xl bg-well px-4 py-4 hover:bg-well-2 @lg:px-5",
+				"chapter-link group @container block rounded-xl bg-well px-4 py-4 hover:bg-well-2 @lg:px-5",
 				showTrail ? "mt-3" : "mt-5",
 			)}
 			data-testid="chapter-progress"

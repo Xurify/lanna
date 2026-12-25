@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronDownIcon, MapIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ExamRow, UnitRow } from "@/components/curriculum-path";
-import { QCheck } from "@/components/quiet/icon";
+import { QCheck, QIcon } from "@/components/quiet/icon";
 import { EmptyState } from "@/components/quiet/empty-state";
 import { StepName } from "@/components/step-name";
 import { ridgeY } from "@/components/trail";
@@ -325,22 +325,14 @@ export function Climb({
 							{unitRows(step.units)}
 							{step.id === "story" && step.units.length === 0 && ch.open && (
 								<li>
-									<Link
-										href="/read"
-										className="flex min-h-11 items-center rounded-xl px-2 text-sm font-medium hover:bg-well"
-									>
+									<StepLink href="/read">
 										{step.status === "done" ? "Read another story" : "Read a story at your level"}
-									</Link>
+									</StepLink>
 								</li>
 							)}
 							{step.id === "scene" && step.href && step.status !== "done" && ch.open && (
 								<li>
-									<Link
-										href={step.href}
-										className="flex min-h-11 items-center rounded-xl px-2 text-sm font-medium hover:bg-well"
-									>
-										Practice the scene
-									</Link>
+									<StepLink href={step.href}>Practice the scene</StepLink>
 								</li>
 							)}
 							{step.id === "exam" && ch.open && exams?.[ch.id] && (
@@ -489,6 +481,18 @@ function StepHead({ step, n }: { step: ArcStepState; n: number }) {
 				{isDone ? "Done" : step.total > 1 ? `${step.done} of ${step.total}` : step.status === "now" ? "Next" : ""}
 			</span>
 		</h3>
+	);
+}
+
+function StepLink({ href, children }: { href: string; children: React.ReactNode }) {
+	return (
+		<Link
+			href={href}
+			className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-2 text-sm font-medium text-teal-2 hover:bg-well"
+		>
+			{children}
+			<QIcon name="chev" className="shrink-0" />
+		</Link>
 	);
 }
 
