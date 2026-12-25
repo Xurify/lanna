@@ -10,7 +10,7 @@ import {
 	LoaderCircleIcon,
 	PlusIcon,
 	RefreshCwIcon,
-	SparklesIcon,
+	PenLineIcon,
 } from "lucide-react";
 import { EmptyState } from "@/components/quiet/empty-state";
 import { cn } from "@/lib/utils";
@@ -383,7 +383,7 @@ function GuideCard({
 						className="q-btn sec"
 						data-testid="mistakes-write-guide"
 					>
-						{busy ? <LoaderCircleIcon className="q-ico animate-spin" /> : <SparklesIcon className="q-ico" />}
+						{busy ? <LoaderCircleIcon className="q-ico animate-spin" /> : <PenLineIcon className="q-ico" />}
 						{guide ? (guideCurrent ? "Guide is up to date" : "Write it again") : "Write my guide"}
 					</button>
 					<p className="text-xs text-ink-3" data-testid="guide-privacy">

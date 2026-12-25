@@ -1,6 +1,6 @@
 "use client";
 
-import { SparklesIcon } from "lucide-react";
+import { PenLineIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SECONDARY, SMALL } from "@/components/ui/learn-buttons";
 import { SettingsLink } from "@/components/settings/settings-link";
@@ -23,7 +23,7 @@ export function AiCallout({
 	return (
 		<div className={cn("q-well", className)} data-testid="ai-callout">
 			<p className="flex items-center gap-1.5 font-ui text-sm font-semibold text-foreground">
-				<SparklesIcon className="size-4 text-teal" aria-hidden="true" />
+				<PenLineIcon className="size-4 text-teal" aria-hidden="true" />
 				{title}
 			</p>
 			{adds.length > 0 && (

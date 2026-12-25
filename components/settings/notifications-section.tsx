@@ -26,7 +26,7 @@ import {
 } from "../notifications/notification-dispatcher.ts";
 import {
 	AlarmClockIcon,
-	SparklesIcon,
+	ClockIcon,
 	Volume2Icon,
 	PlusIcon,
 	Trash2Icon,
@@ -309,7 +309,7 @@ export function NotificationsSection({
 
 				{insights && (
 					<div className="rounded-lg border border-border bg-card p-3 text-xs leading-relaxed text-muted-foreground flex items-start gap-2.5">
-						<SparklesIcon className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+						<ClockIcon className="h-4 w-4 text-primary shrink-0 mt-0.5" />
 						<div>
 							<strong className="font-semibold text-foreground">Study times. </strong>
 							{insights.summary}

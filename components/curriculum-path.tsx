@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangleIcon, BotMessageSquareIcon, FlagIcon, StarIcon } from "lucide-react";
+import { AlertTriangleIcon, FlagIcon, PenLineIcon, StarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { renderAheadLesson } from "@/components/instant-navigation";
 import { UnitBadge } from "@/components/unit-badge";
@@ -153,7 +153,7 @@ function TutorSessionHover({ unit }: { unit: UnitState }) {
 				<>
 					<div className="flex items-start gap-2.5">
 						<div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-teal/15 text-teal">
-							<BotMessageSquareIcon className="size-3.5" aria-hidden="true" />
+							<PenLineIcon className="size-3.5" aria-hidden="true" />
 						</div>
 						<div className="min-w-0 flex-1 space-y-1.5">
 							<div className="flex items-baseline justify-between gap-1.5">
@@ -164,8 +164,7 @@ function TutorSessionHover({ unit }: { unit: UnitState }) {
 							</div>
 							<p className="text-xs font-semibold text-foreground">{unit.grammarTerm ?? unit.title}</p>
 							<p className="text-[11px] leading-relaxed text-muted-foreground">
-								Interactive 1-on-1 session with your tutor. Explains pronunciation rules, sentence structure, and
-								grammar concepts aloud with examples before you drill them.
+								The tutor explains this with examples and asks you to use it, before you drill it.
 							</p>
 							{unit.tagline && (
 								<p className="border-t border-border/50 pt-1.5 text-[10px] italic text-muted-foreground">
@@ -183,7 +182,7 @@ function TutorSessionHover({ unit }: { unit: UnitState }) {
 				aria-label="With the tutor"
 				data-testid={`tutor-hint-${unit.id}`}
 			>
-				<BotMessageSquareIcon className="size-3.5 shrink-0 text-teal" aria-hidden="true" />
+				<PenLineIcon className="size-3.5 shrink-0 text-teal" aria-hidden="true" />
 				<span className="cap-center text-[12px] font-[550]">Tutor</span>
 			</span>
 		</Tip>
@@ -300,10 +299,10 @@ function TermHover({ unit }: { unit: UnitState }) {
 		>
 			<span
 				tabIndex={0}
-				className="inline-flex max-w-[120px] shrink truncate cursor-help items-center rounded-md bg-accent/80 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-well hover:text-foreground focus:outline-none focus:ring-1 focus:ring-accent"
+				className="cursor-help rounded-md text-xs font-normal text-ink-3 transition-colors hover:text-foreground focus:outline-none focus:ring-1 focus:ring-teal"
 				aria-label={`Grammar term: ${unit.slovakTerm}`}
 			>
-				<span className="truncate">{unit.slovakTerm}</span>
+				{unit.slovakTerm}
 			</span>
 		</Tip>
 	);

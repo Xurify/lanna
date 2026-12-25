@@ -26,7 +26,7 @@ import {
 	PhoneIcon,
 	PlusIcon,
 	RadioIcon,
-	SparklesIcon,
+	FlagIcon,
 	TvIcon,
 	UsersIcon,
 	VideoIcon,
@@ -76,14 +76,14 @@ const ICONS: Record<string, React.ComponentType<{ className?: string; strokeWidt
 	landmark: LandmarkIcon,
 	tv: TvIcon,
 	mic: MicIcon,
-	sparkles: SparklesIcon,
+	sparkles: FlagIcon,
 	baby: BabyIcon,
 	"gamepad-2": Gamepad2Icon,
 	map: MapIcon,
 };
 
 function Icon({ name, className }: { name: string; className?: string }) {
-	const C = ICONS[name] ?? SparklesIcon;
+	const C = ICONS[name] ?? FlagIcon;
 	return <C className={className} strokeWidth={1.6} />;
 }
 

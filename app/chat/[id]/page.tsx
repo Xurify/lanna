@@ -1,21 +1,20 @@
 import { Chat } from "@/components/chat";
-import { SessionGone } from "@/components/session-gone";
+import { DeletedChat, MissingChat } from "@/components/missing-chat";
 import { readyToChat } from "@/src/core";
 import { askedAbout, compactionInFlight, chatStore, isTurnRunning, readSettings, turnFailure } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function ChatPage({
-	params,
-	searchParams,
-}: {
+interface ChatAddress {
 	params: Promise<{ id: string }>;
-	searchParams: Promise<{ prompt?: string }>;
-}) {
-	const [{ id }, { prompt }] = await Promise.all([params, searchParams]);
+	searchParams: Promise<{ prompt?: string | string[] }>;
+}
+
+export default async function ChatPage(page: ChatAddress) {
+	const { id } = await page.params;
+	const { prompt } = await page.searchParams;
 	const chat = chatStore.get(id);
-	if (!chat) return <SessionGone id={id} trashed={chatStore.inTrash(id)} />;
-	const record = readSettings();
+	if (!chat) return chatStore.inTrash(id) ? <DeletedChat id={id} /> : <MissingChat />;
 	return (
 		<Chat
 			key={chat.id}
@@ -23,8 +22,8 @@ export default async function ChatPage({
 			title={chat.title}
 			initialMessages={chat.messages}
 			initialError={turnFailure(chat.id)}
-			initialConfigured={readyToChat(record?.models)}
-			initialPrompt={prompt}
+			initialConfigured={readyToChat(readSettings()?.models)}
+			initialPrompt={typeof prompt === "string" ? prompt : undefined}
 			about={askedAbout(chat.id)}
 			initiallyInFlight={isTurnRunning(chat.id)}
 			initiallyCompacting={compactionInFlight(chat.id)}

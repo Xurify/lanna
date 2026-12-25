@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FormDialog } from "@/components/ui/form-dialog";
-import { RefreshCwIcon, SparklesIcon } from "lucide-react";
+import { RefreshCwIcon, PenLineIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveLanguage } from "@/components/speech";
@@ -158,7 +158,7 @@ export function GenerateSheetDialog({
 								disabled={!prompt.trim() || busy !== null}
 								data-testid="generate-sheet-go"
 							>
-								<SparklesIcon className="size-4" />
+								<PenLineIcon className="size-4" />
 								{busy === "writing" ? "Writing…" : "Generate"}
 							</button>
 						</>

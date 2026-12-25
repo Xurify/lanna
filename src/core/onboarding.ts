@@ -95,7 +95,7 @@ export const PURPOSES: PurposeInfo[] = [
 		id: "curious",
 		title: "Curiosity",
 		blurb: "No deadline, the pleasure of a new language",
-		glyph: "sparkles",
+		glyph: "compass",
 		level: "A2",
 		goals: ["can-introduce", "can-order", "can-directions", "can-family"],
 		scenes: ["cafe", "way", "family"],

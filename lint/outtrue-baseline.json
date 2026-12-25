@@ -111,7 +111,6 @@
 		"components/words/word-check.tsx": 3
 	},
 	"outtrue/no-important": {
-		"app/not-found.tsx": 1,
 		"components/alarm/alarm-overlay.tsx": 14,
 		"components/alarm/alarm-page.tsx": 41,
 		"components/diacritic-bar.tsx": 4,
@@ -134,7 +133,6 @@
 		"components/words/word-estimate-panel.tsx": 1
 	},
 	"outtrue/no-raw-values": {
-		"app/not-found.tsx": 2,
 		"app/speak/islands/page.tsx": 3,
 		"app/speak/live/page.tsx": 3,
 		"components/accent-keyboard.tsx": 6,
@@ -153,7 +151,7 @@
 		"components/chat/dock.tsx": 1,
 		"components/climb.tsx": 5,
 		"components/curriculum-page.tsx": 2,
-		"components/curriculum-path.tsx": 25,
+		"components/curriculum-path.tsx": 23,
 		"components/dated-scene-card.tsx": 5,
 		"components/day-path.tsx": 6,
 		"components/day-split.tsx": 10,
@@ -362,7 +360,6 @@
 		"components/language-switcher.tsx": 1
 	},
 	"outtrue/text-wrap": {
-		"app/not-found.tsx": 1,
 		"app/speak/islands/page.tsx": 1,
 		"app/speak/live/page.tsx": 1,
 		"components/alarm/alarm-overlay.tsx": 8,
@@ -422,7 +419,6 @@
 		"components/reading/story-audio.tsx": 4,
 		"components/review-known-removal.tsx": 2,
 		"components/review-session.tsx": 12,
-		"components/session-gone.tsx": 3,
 		"components/settings/backup-places.tsx": 1,
 		"components/settings/clip-trimmer.tsx": 1,
 		"components/settings/devices-section.tsx": 3,

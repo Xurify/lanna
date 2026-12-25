@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircleIcon, SparklesIcon } from "lucide-react";
+import { LoaderCircleIcon, PenLineIcon } from "lucide-react";
 import { EmptyState } from "@/components/quiet/empty-state";
 import { cn } from "@/lib/utils";
 import { useActiveTime } from "@/components/use-active-time";
@@ -506,7 +506,7 @@ function Writing({ initial, ownText }: { initial: WritingProgress | null; ownTex
 				<div className={cn(COLUMN, lines.length === 0 && "m-auto max-w-md text-center")} data-testid="read-writing">
 					<div className={cn("flex items-center gap-4", lines.length === 0 && "flex-col")}>
 						<div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-teal-wash text-teal-2">
-							<SparklesIcon className="size-7 lanna-flicker" />
+							<PenLineIcon className="size-7 lanna-flicker" />
 						</div>
 						<div>
 							<h1 className="font-ui text-2xl font-[600] text-foreground">{heading}</h1>

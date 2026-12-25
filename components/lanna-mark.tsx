@@ -10,3 +10,12 @@ export function LannaAppIcon({ className = "" }: { className?: string }) {
 		</svg>
 	);
 }
+
+export function LannaMark({ className = "" }: { className?: string }) {
+	return (
+		<svg viewBox="262 212 500 600" className={className} aria-hidden="true">
+			<rect x="262" y="212" width="116" height="600" rx="22" fill="currentColor" />
+			<rect x="418" y="696" width="344" height="116" rx="22" fill="var(--q-teal)" />
+		</svg>
+	);
+}

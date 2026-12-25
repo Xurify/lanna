@@ -12,7 +12,7 @@ import {
 	PlusIcon,
 	RepeatIcon,
 	SearchIcon,
-	SparklesIcon,
+	PenLineIcon,
 	Trash2Icon,
 	UploadIcon,
 	Volume2Icon,
@@ -181,7 +181,7 @@ export function CheatsheetsTab({ openId, onCount }: { openId: string | null; onC
 					onClick={() => setGenerating(true)}
 					data-testid="cheatsheet-generate"
 				>
-					<SparklesIcon className="size-4" />
+					<PenLineIcon className="size-4" />
 					Generate
 				</button>
 				<button
