@@ -15,7 +15,7 @@ function send(name: string, content: string | Uint8Array): string {
 	const file = path.join(PATHS.sentFiles, FOLDER, name);
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	fs.writeFileSync(file, content);
-	return fs.realpathSync(file);
+	return fs.realpathSync.native(file);
 }
 
 async function read(input: { path: string; from_line?: number }) {

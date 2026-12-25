@@ -204,18 +204,19 @@ function collectTestFiles(filters: string[]): string[] {
 		.map((name) => path.join("tests", name));
 }
 
-function ownDataFolder(): { LANNA_DATA_DIR?: string } {
-	const shared = process.env.LANNA_DATA_DIR;
-	if (!shared) return {};
-	fs.mkdirSync(shared, { recursive: true });
-	return { LANNA_DATA_DIR: fs.mkdtempSync(path.join(shared, "job-")) };
+const dataFolders = freshFolder(process.env.LANNA_DATA_DIR ?? os.tmpdir(), "lanna-test-run-");
+process.on("exit", () => fs.rmSync(dataFolders, { recursive: true, force: true, maxRetries: 3 }));
+
+function freshFolder(parent: string, prefix: string): string {
+	fs.mkdirSync(parent, { recursive: true });
+	return fs.mkdtempSync(path.join(parent, prefix));
 }
 
 function runTestJob(cmd: string, args: string[]): Promise<{ code: number; output: string }> {
 	return new Promise((resolve) => {
 		const child = spawn(cmd, args, {
 			cwd: ROOT,
-			env: { ...process.env, NODE_ENV: "test", ...ownDataFolder() },
+			env: { ...process.env, NODE_ENV: "test", LANNA_DATA_DIR: freshFolder(dataFolders, "job-") },
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		const chunks: Buffer[] = [];
@@ -259,7 +260,7 @@ async function main(): Promise<void> {
 		const result = spawnSync(runner.cmd, runner.argsFor(files), {
 			cwd: ROOT,
 			stdio: "inherit",
-			env: { ...process.env, NODE_ENV: "test" },
+			env: { ...process.env, NODE_ENV: "test", LANNA_DATA_DIR: freshFolder(dataFolders, "job-") },
 		});
 		process.exit(result.status ?? 1);
 	}
