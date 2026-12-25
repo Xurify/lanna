@@ -14,6 +14,7 @@ export interface SourceToolContext {
 	cannotRun?: (engine: PiEngine) => string | null;
 	webSearch?: () => WebSearch | null;
 	recordUsage: (model: string, usage: Usage[]) => void;
+	enabled?: { research?: boolean; pdf?: boolean };
 }
 
 export const researchInputSchema = Type.Object({

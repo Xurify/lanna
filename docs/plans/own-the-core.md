@@ -42,4 +42,4 @@ After step 6, functions that nothing called were removed together with the tests
 - `research` and `pdf` run inside the reply. Long work (preparing a video, adding a language, writing a story) is a task in `src/server/tasks.ts`.
 - `grade` feeds Mistakes. There is no second tool for noting a mistake.
 - Strong answers in Ask, Cheap does everything else, and Pictures and PDFs may name a third model when neither can see images.
-- Settings has no prompt editor, tool switches, search-engine picker, chat length limit, background color or reading font. Day, Night and System, text size, and the transcription engine stay.
+- Settings has no prompt editor, chat length limit, background color or reading font. Tool switches, search-engine picker, Day, Night and System, text size, and the transcription engine stay.

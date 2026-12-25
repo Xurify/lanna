@@ -2,7 +2,15 @@
 
 import { useEffect, useEffectEvent } from "react";
 
-type SettingsSection = "general" | "keys" | "transcription" | "models" | "appearance" | "notifications" | "alarm";
+type SettingsSection =
+	| "general"
+	| "keys"
+	| "transcription"
+	| "models"
+	| "tools"
+	| "appearance"
+	| "notifications"
+	| "alarm";
 type SavedListener = (section: SettingsSection) => void;
 
 const listeners = new Set<SavedListener>();

@@ -196,6 +196,7 @@ const PARSERS = {
 	general: (body: unknown) => parseSection("general", body),
 	models: parseModels,
 	transcription: (body: unknown) => parseSection("transcription", body),
+	tools: (body: unknown) => parseSection("tools", body),
 	appearance: (body: unknown) => parseSection("appearance", body),
 	notifications: parseNotificationSettingsBody,
 	alarm: parseAlarmSettingsBody,

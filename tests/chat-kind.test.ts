@@ -104,6 +104,17 @@ describe("the chat agent's tools", () => {
 		assert.equal(agent.state.systemPrompt, tutorInstructions());
 	});
 
+	it("omits research or pdf when turned off in tool settings", () => {
+		const withoutResearch = Object.keys(
+			chatTools({ sources: { ...sources, enabled: { research: false, pdf: true } } }),
+		);
+		assert.ok(!withoutResearch.includes("research"));
+		assert.ok(withoutResearch.includes("pdf"));
+		const withoutPdf = Object.keys(chatTools({ sources: { ...sources, enabled: { research: true, pdf: false } } }));
+		assert.ok(withoutPdf.includes("research"));
+		assert.ok(!withoutPdf.includes("pdf"));
+	});
+
 	it("grade records what the learner answered through the seam", async () => {
 		const recorded: unknown[] = [];
 		const tools = chatTools({ answers: { record: (a) => recorded.push(a) } });

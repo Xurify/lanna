@@ -26,6 +26,9 @@ export type ModelsSettings = Partial<Record<ModelSlotName, ModelChoice>>;
 export const TRANSCRIPTION_ENGINES = ["whisper", "elevenlabs"] as const;
 export type TranscriptionEngineId = (typeof TRANSCRIPTION_ENGINES)[number];
 
+export const SEARCH_ENGINES = ["context", "tavily", "brave"] as const;
+export type SearchEngineId = (typeof SEARCH_ENGINES)[number];
+
 export const READING_SIZES = { smallest: 12, standard: 16, largest: 24 } as const;
 
 export const MIN_SERVER_PORT = 1024;
@@ -41,6 +44,12 @@ export interface TranscriptionSettings {
 	engine?: TranscriptionEngineId;
 }
 
+export interface ToolSettings {
+	research?: boolean;
+	pdf?: boolean;
+	searchEngine?: SearchEngineId;
+}
+
 export interface AppearanceSettings {
 	readingSize?: number;
 }
@@ -54,6 +63,7 @@ export interface UserSettings {
 	general?: GeneralSettings;
 	models?: ModelsSettings;
 	transcription?: TranscriptionSettings;
+	tools?: ToolSettings;
 	appearance?: AppearanceSettings;
 	notifications?: NotificationSettings;
 	alarm?: AlarmSettings;
@@ -116,6 +126,17 @@ const SECTIONS = {
 		return {};
 	},
 
+	tools({ research, pdf, searchEngine }: Fields, refuse: Refuse): ToolSettings {
+		const tools: ToolSettings = {};
+		if (typeof research === "boolean") tools.research = research;
+		else if (research !== undefined) refuse("research must be true or false");
+		if (typeof pdf === "boolean") tools.pdf = pdf;
+		else if (pdf !== undefined) refuse("pdf must be true or false");
+		if (oneOf(SEARCH_ENGINES, searchEngine)) tools.searchEngine = searchEngine;
+		else if (searchEngine !== undefined) refuse(`searchEngine must be one of ${SEARCH_ENGINES.join(", ")}`);
+		return tools;
+	},
+
 	appearance({ readingSize }: Fields, refuse: Refuse): AppearanceSettings {
 		const { smallest, largest } = READING_SIZES;
 		if (isWholeNumber(readingSize, smallest, largest)) return { readingSize };
@@ -153,10 +174,17 @@ const ignore: Refuse = () => {};
 
 function fromOlderVersions(raw: Fields): Fields {
 	const agent = isFields(raw.agent) ? raw.agent : {};
+	const legacyTools = isFields(agent.tools) ? agent.tools : {};
+	const legacySearch = isFields(agent.search) ? agent.search : {};
 	const appearance = isFields(raw.appearance) ? raw.appearance : {};
 	return {
 		...raw,
 		transcription: raw.transcription ?? agent.transcription,
+		tools: raw.tools ?? {
+			research: legacyTools.research,
+			pdf: legacyTools.pdf,
+			searchEngine: legacySearch.engine,
+		},
 		appearance: { readingSize: appearance.readingSize ?? appearance.proseFontSize },
 	};
 }

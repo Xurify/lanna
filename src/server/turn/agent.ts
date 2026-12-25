@@ -19,6 +19,7 @@ import { providerKeyPresent } from "../keys.ts";
 import { enqueueWords, reviewDigest } from "../review.ts";
 import { webSearch } from "../search.ts";
 import { chatStore } from "../../store/chats.ts";
+import { readSettings } from "../../store/settings.ts";
 import { callUsageOf, type TurnUsageLedger } from "./usage.ts";
 
 export type AgentFactory = (opts: TutorOptions & { kind?: ChatRecord["kind"] }) => Agent;
@@ -83,11 +84,13 @@ function tutorUnitFragment(chatId: string): string | undefined {
 }
 
 function sourcesFor(chatId: string, usage: TurnUsageLedger): SourceToolContext {
+	const tools = readSettings()?.tools;
 	return {
 		engineFor: (reader) => (reader === "research" ? (slotEngine("cheap")?.engine ?? null) : pictureEngine()),
 		cannotRun: (readerEngine) =>
 			providerKeyPresent(readerEngine.model.provider) ? null : "its model's provider has no key (Settings → API keys)",
 		webSearch,
+		enabled: { research: tools?.research !== false, pdf: tools?.pdf !== false },
 		recordUsage: (model, steps) =>
 			chatStore.addTurn(chatId, {
 				id: crypto.randomUUID(),

@@ -135,11 +135,17 @@ function drawTool(drawing: ChatDrawingSeam): AgentTool<any> {
 }
 
 export function chatTools(ctx: ChatToolContext): Record<string, AgentTool<any>> {
+	const sources = ctx.sources ? sourceTools(ctx.sources) : null;
+	const enabledSources = sources
+		? (["research", "pdf"] as const)
+				.filter((name) => ctx.sources?.enabled?.[name] !== false)
+				.map((name) => sources[name])
+		: [];
 	return toolRecord([
 		pose,
 		gradeTool(ctx.answers),
 		readTool,
-		...(ctx.sources ? Object.values(sourceTools(ctx.sources)) : []),
+		...enabledSources,
 		...languageTools(ctx.review),
 		...(ctx.drawing ? [drawTool(ctx.drawing)] : []),
 	]);

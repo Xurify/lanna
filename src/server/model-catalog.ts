@@ -7,6 +7,7 @@ import { PROVIDER_KEYS } from "../core/key-catalog.ts";
 import { readSettings } from "../store/settings.ts";
 import { subscriptionCredential } from "../store/subscription-credentials.ts";
 import { keyValue, providerKeyPresent } from "./keys.ts";
+import { availableSearchEngines } from "./search.ts";
 import { availableSttEngines } from "./stt-engine.ts";
 
 function modelsOf(provider: string): readonly Model<Api>[] {
@@ -41,6 +42,7 @@ export function modelCatalog(): ModelCatalogResponse {
 		slots: readSettings()?.models ?? {},
 		providers: all,
 		sttEngines: availableSttEngines(),
+		searchEngines: availableSearchEngines(),
 		elevenLabsReady: keyValue("ELEVENLABS_API_KEY") !== undefined,
 	};
 }

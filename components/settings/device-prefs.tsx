@@ -176,7 +176,7 @@ export function SpeechEngineSettingsRows() {
 		<>
 			<SettingsRow
 				label="Speech recognition"
-				hint={`Which service listens when you dictate or use Speak. Deepgram Nova-3 streams words live; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
+				hint={`Which service listens when you dictate or use Speak. Deepgram Nova-3 transcribes after you stop; ElevenLabs Scribe and Groq Whisper auto-detect languages. ${sttStatus}`}
 				testid="row-voice-stt-engine"
 			>
 				<ProviderChoiceGroup

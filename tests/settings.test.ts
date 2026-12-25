@@ -23,12 +23,17 @@ describe("reading the settings file", () => {
 
 	it("reads the places older versions wrote to", () => {
 		const settings = readUserSettings({
-			agent: { transcription: { engine: "whisper" }, tools: { research: false } },
+			agent: {
+				transcription: { engine: "whisper" },
+				tools: { research: false, pdf: true },
+				search: { engine: "brave" },
+			},
 			appearance: { proseFontSize: 18, fontFamily: "Georgia" },
 		});
 		assert.deepEqual(settings, {
 			version: 1,
 			transcription: { engine: "whisper" },
+			tools: { research: false, pdf: true, searchEngine: "brave" },
 			appearance: { readingSize: 18 },
 		});
 	});
@@ -46,6 +51,9 @@ describe("saving one section", () => {
 		assert.match(errorOf(parseSection("models", { strong: { ...strong, thinkingLevel: "huge" } }))!, /thinking level/);
 		assert.match(errorOf(parseSection("appearance", { readingSize: 40 }))!, /from 12 to 24/);
 		assert.match(errorOf(parseSection("transcription", { engine: "ears" }))!, /whisper, elevenlabs/);
+		assert.match(errorOf(parseSection("tools", { research: "yes" }))!, /research must be true or false/);
+		assert.match(errorOf(parseSection("tools", { pdf: 1 }))!, /pdf must be true or false/);
+		assert.match(errorOf(parseSection("tools", { searchEngine: "duckduckgo" }))!, /context, tavily, brave/);
 		assert.match(errorOf(parseSection("general", "yes"))!, /JSON object/);
 	});
 

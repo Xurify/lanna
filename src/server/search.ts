@@ -1,7 +1,10 @@
 import type { WebSearch } from "../agent/web/tools.ts";
+import type { SearchEngineId } from "../core/settings.ts";
+import { readSettings } from "../store/settings.ts";
 import { keyValue } from "./keys.ts";
 
 interface SearchService {
+	id: SearchEngineId;
 	name: string;
 	keyId: string;
 	request(key: string, query: string, count: number): Request;
@@ -25,6 +28,7 @@ function post(url: string, key: string, body: object): Request {
 // docs.context.dev, docs.tavily.com and api-dashboard.search.brave.com describe these requests and replies.
 const SERVICES: readonly SearchService[] = [
 	{
+		id: "context",
 		name: "Context",
 		keyId: "CONTEXT_API_KEY",
 		request: (key, query, numResults) =>
@@ -36,12 +40,14 @@ const SERVICES: readonly SearchService[] = [
 			})),
 	},
 	{
+		id: "tavily",
 		name: "Tavily",
 		keyId: "TAVILY_API_KEY",
 		request: (key, query, max_results) => post("https://api.tavily.com/search", key, { query, max_results }),
 		hits: (reply) => reply.results?.map((hit: any) => ({ ...hit, text: hit.content })),
 	},
 	{
+		id: "brave",
 		name: "Brave",
 		keyId: "BRAVE_API_KEY",
 		request: (key, query, count) =>
@@ -75,7 +81,17 @@ function searchWith(service: SearchService, key: string): WebSearch {
 	};
 }
 
+export function availableSearchEngines(): SearchEngineId[] {
+	return SERVICES.filter((service) => keyValue(service.keyId)).map((service) => service.id);
+}
+
 export function webSearch(): WebSearch | null {
+	const preferred = readSettings()?.tools?.searchEngine;
+	if (preferred) {
+		const chosen = SERVICES.find((service) => service.id === preferred);
+		const key = chosen ? keyValue(chosen.keyId) : undefined;
+		if (chosen && key) return searchWith(chosen, key);
+	}
 	for (const service of SERVICES) {
 		const key = keyValue(service.keyId);
 		if (key) return searchWith(service, key);

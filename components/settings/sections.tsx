@@ -38,7 +38,7 @@ import { SystemVoicesRow } from "./system-voices.tsx";
 import { UpdateSettings } from "./update-settings.tsx";
 import { UsageSection } from "./usage-section.tsx";
 
-export type SavedSection = "general" | "models" | "transcription" | "appearance" | "notifications";
+export type SavedSection = "general" | "models" | "tools" | "transcription" | "appearance" | "notifications";
 
 export type SectionId =
 	| "learner"
@@ -158,13 +158,16 @@ export const SECTION_GROUPS: ReadonlyArray<{ label: string; sections: readonly S
 				id: "ai",
 				label: "AI models",
 				icon: FeatherIcon,
-				findBy: "models strong cheap pictures pdf thinking whisper transcription video",
+				findBy:
+					"models strong cheap pictures pdf thinking whisper transcription video tools web research search engine context tavily brave",
 				render: ({ settings, save, show }) => (
 					<SettingsSection title="AI models" hint="Which models teach you, and at what price." testid="section-ai">
 						<AiSection
 							models={settings.models}
+							tools={settings.tools}
 							transcription={settings.transcription}
 							onModelsChange={(next) => save("models", next)}
+							onToolsChange={(next) => save("tools", next)}
 							onTranscriptionChange={(next) => save("transcription", next)}
 							onOpenKeys={() => show("keys")}
 						/>

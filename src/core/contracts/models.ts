@@ -1,5 +1,5 @@
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
-import type { ModelsSettings } from "../settings.ts";
+import type { ModelsSettings, SearchEngineId } from "../settings.ts";
 
 export interface ModelCatalogEntry {
 	id: string;
@@ -23,5 +23,6 @@ export interface ModelCatalogResponse {
 	slots: ModelsSettings;
 	providers: CatalogProvider[];
 	sttEngines: ("elevenlabs" | "deepgram" | "groq")[];
+	searchEngines: SearchEngineId[];
 	elevenLabsReady: boolean;
 }
