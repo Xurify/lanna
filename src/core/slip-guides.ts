@@ -334,7 +334,7 @@ export function guideForCase(language: string, issue: CaseIssue): SlipGuide {
 	const placeOrMovement = PLACE_OR_MOVEMENT.has(trigger);
 	const unit = trigger === "na" ? "kam-kde" : units[issue.wants[0] ?? ""];
 	return {
-		focus: `The case after ${trigger}`,
+		focus: `The case after “${trigger}”`,
 		question: placeOrMovement
 			? `Does the sentence say where something is, or where it is going? Which case does “${trigger}” take for that?`
 			: `Which case does “${trigger}” take here?`,
