@@ -167,7 +167,12 @@ export function DevicesSection() {
 				body: JSON.stringify({ enabled: next }),
 				cache: "no-store",
 			});
-			setStatus(await readStatus(response));
+			const nextStatus = await readStatus(response);
+			if (!next && status?.devices.some((device) => device.current && device.via === "password")) {
+				window.location.assign("/login");
+				return;
+			}
+			setStatus(nextStatus);
 			setConfirming(null);
 			if (!next) setCode(null);
 			setNotice({

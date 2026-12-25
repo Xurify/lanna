@@ -11,6 +11,7 @@ import {
 } from "../core/notes.ts";
 import { notesStore, NOTE_IMAGE_TYPES } from "../store/notes.ts";
 import { videoStore } from "../store/videos.ts";
+import { youtubeFetch } from "./youtube-proxy.ts";
 
 type LinkLookup = (link: Pick<NoteLink, "url" | "videoId">) => Promise<NoteLink>;
 
@@ -30,7 +31,7 @@ async function youTubeCard(link: Pick<NoteLink, "url" | "videoId">): Promise<Not
 	if (kept) return { ...card, title: kept };
 	try {
 		// oEmbed needs no key and answers for any public video (oembed.com).
-		const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(link.url)}`, {
+		const res = await youtubeFetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(link.url)}`, {
 			signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
 		});
 		if (!res.ok) return card;

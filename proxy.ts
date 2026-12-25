@@ -20,6 +20,15 @@ import { readAccess, resolveDevice } from "./src/server/remote-access-store.ts";
 const NO_STORE = { "Cache-Control": "no-store" };
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const CROSS_SITE_MESSAGE = "Another website tried to change Lanna. Only Lanna's own pages can do that.";
+const AUTH_SCREEN_HEADER = "x-lanna-auth-screen";
+
+function isApiPath(pathname: string): boolean {
+	return pathname === "/api" || pathname.startsWith("/api/");
+}
+
+function isAuthScreenPath(pathname: string): boolean {
+	return pathname === "/login" || pathname === "/pair";
+}
 
 /**
  * Browsers send Sec-Fetch-Site on every request (Fetch Metadata), and a page on
@@ -36,7 +45,8 @@ function crossSiteWrite(request: NextRequest): boolean {
 export async function proxy(request: NextRequest) {
 	const { pathname, search } = request.nextUrl;
 	const headers = request.headers;
-	if (pathname.startsWith("/api/") && crossSiteWrite(request)) {
+	const api = isApiPath(pathname);
+	if (api && crossSiteWrite(request)) {
 		return NextResponse.json({ error: "cross_site", message: CROSS_SITE_MESSAGE }, { status: 403, headers: NO_STORE });
 	}
 	const access = readAccess();
@@ -60,9 +70,14 @@ export async function proxy(request: NextRequest) {
 			isLanguageProfile,
 		);
 		if (gone) return NextResponse.json(gone, { status: 409, headers: NO_STORE });
-		const next = NextResponse.next();
+		const authScreen = isAuthScreenPath(pathname);
+		const upstreamHeaders = new Headers(headers);
+		upstreamHeaders.delete(AUTH_SCREEN_HEADER);
+		if (authScreen) upstreamHeaders.set(AUTH_SCREEN_HEADER, "1");
+		const next = NextResponse.next({ request: { headers: upstreamHeaders } });
 		if (
-			!pathname.startsWith("/api/") &&
+			!api &&
+			!authScreen &&
 			request.method === "GET" &&
 			!isLanguageProfile(readCookie(headers, DEVICE_LANGUAGE_COOKIE))
 		) {
@@ -70,7 +85,6 @@ export async function proxy(request: NextRequest) {
 		}
 		return next;
 	}
-	const api = pathname.startsWith("/api/");
 	if (decision.action === "login") {
 		if (api || request.method !== "GET") {
 			return NextResponse.json(

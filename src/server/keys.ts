@@ -10,6 +10,7 @@ import {
 import { processWide } from "../core/process-wide.ts";
 import { disabledKeys, keySaveDates, savedKeys } from "../store/auth.ts";
 import { subscriptionSignedIn } from "../store/subscription-credentials.ts";
+import { youtubeProxySecrets } from "./youtube-proxy.ts";
 
 const SHORTEST_SECRET = 8;
 
@@ -106,11 +107,12 @@ export function providerKeyPresent(provider: string): boolean {
 }
 
 export function redactSecrets(text: string): string {
-	return [...knownIds()]
-		.filter((id) => !serviceKey(id)?.notSecret)
-		.map((id) => keyValue(id)?.trim() ?? "")
-		.filter((secret) => secret.length >= SHORTEST_SECRET)
-		.reduce((clean, secret) => clean.replaceAll(secret, () => "[key hidden]"), text);
+	const secrets = [
+		...[...knownIds()].filter((id) => !serviceKey(id)?.notSecret).map((id) => keyValue(id)?.trim() ?? ""),
+		process.env.LANNA_PROXY_SECRET?.trim() ?? "",
+		...youtubeProxySecrets(),
+	].filter((secret) => secret.length >= SHORTEST_SECRET);
+	return secrets.reduce((clean, secret) => clean.replaceAll(secret, () => "[key hidden]"), text);
 }
 
 initAuthEnv();

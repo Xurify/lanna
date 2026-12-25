@@ -22,6 +22,7 @@ import {
 	captionsForTikTok,
 	captionsViaAudioTranscription,
 } from "./watch-transcribe.ts";
+import { youtubeFetch } from "./youtube-proxy.ts";
 
 const UA =
 	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
@@ -127,7 +128,7 @@ function metaOf(player: unknown, id: string, via: VideoMeta["via"]): VideoMeta |
 
 // YouTube's innertube player endpoint returns plain JSON, so no watch page needs scraping.
 async function metaFromInnertube(id: string, signal?: AbortSignal): Promise<VideoMeta | null> {
-	const res = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+	const res = await youtubeFetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
 		method: "POST",
 		headers: {
 			"content-type": "application/json",
@@ -157,7 +158,7 @@ async function metaFromInnertube(id: string, signal?: AbortSignal): Promise<Vide
 }
 
 async function metaFromWatchPage(id: string, signal?: AbortSignal): Promise<VideoMeta | null> {
-	const res = await fetch(`https://www.youtube.com/watch?v=${id}&hl=en&bpctr=9999999999&has_verified=1`, {
+	const res = await youtubeFetch(`https://www.youtube.com/watch?v=${id}&hl=en&bpctr=9999999999&has_verified=1`, {
 		headers: {
 			"user-agent": UA,
 			"accept-language": "en-US,en;q=0.9",
@@ -209,7 +210,7 @@ export async function fetchTrack(
 		["", "xml"],
 	] as const) {
 		try {
-			const res = await fetch(fmt ? `${base}&fmt=${fmt}` : base, {
+			const res = await youtubeFetch(fmt ? `${base}&fmt=${fmt}` : base, {
 				headers: { "user-agent": UA, "accept-language": "en-US,en;q=0.9" },
 				signal,
 			});

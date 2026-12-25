@@ -46,6 +46,7 @@ import { prepareStage, prepareVideo, watchState } from "./watch.ts";
 import { extractJsonAfter, fetchTrack, fetchVideoMeta, pickTrack } from "./watch-captions.ts";
 import { measurePlainLines } from "./watch-gloss.ts";
 import { usageStep } from "./usage-step.ts";
+import { youtubeFetch } from "./youtube-proxy.ts";
 
 const UA =
 	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
@@ -86,7 +87,7 @@ async function innertube(
 	hl: string = activeLanguage().code,
 ): Promise<Json | null> {
 	const gl = region();
-	const res = await fetch(`https://www.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`, {
+	const res = await youtubeFetch(`https://www.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`, {
 		method: "POST",
 		headers: { "content-type": "application/json", "user-agent": UA },
 		body: JSON.stringify({
@@ -125,10 +126,13 @@ async function channelVideos(
 	signal?: AbortSignal,
 ): Promise<{ channel: FoundChannel | null; videos: FoundVideo[] }> {
 	try {
-		const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`, {
-			headers: { "user-agent": UA },
-			signal,
-		});
+		const res = await youtubeFetch(
+			`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`,
+			{
+				headers: { "user-agent": UA },
+				signal,
+			},
+		);
 		if (res.ok) {
 			const feed = parseChannelFeed(await res.text());
 			if (feed.channel || feed.videos.length) return feed;
@@ -265,7 +269,7 @@ async function resolveChannel(input: string, signal?: AbortSignal): Promise<Foun
 		const browseId = ((resolved?.endpoint as Json | undefined)?.browseEndpoint as Json | undefined)?.browseId;
 		if (typeof browseId === "string" && browseId.startsWith("UC")) id = browseId;
 		else {
-			const res = await fetch(parsed.url, {
+			const res = await youtubeFetch(parsed.url, {
 				headers: {
 					"user-agent": UA,
 					"accept-language": "en-US,en;q=0.9",

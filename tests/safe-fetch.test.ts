@@ -371,6 +371,25 @@ describe("the tools and readers that fetch for someone else", () => {
 		assert.equal(reached, 0);
 	});
 
+	it("web_read sends the Jina fallback through safeFetch instead of raw fetch", async () => {
+		const { webTools } = await import("../src/agent/web/tools.ts");
+		const webRead = webTools({ downloads: "unused" }).find((tool) => tool.name === "web_read")!;
+		safeFetchSeams.resolve = async () => [PUBLIC];
+		const { transport, seen } = replyWith((request) =>
+			request.url.hostname === "r.jina.ai"
+				? {
+						headers: { "content-type": "text/plain" },
+						body: `Title: Demo\nMarkdown Content:\n${"Readable text from fallback. ".repeat(12)}`,
+					}
+				: { headers: { "content-type": "text/html" }, body: "<html><body><div id='app'></div></body></html>" },
+		);
+		safeFetchSeams.transport = transport;
+		const out = await webRead.execute("call", { url: "https://spa.example.com/article" });
+		assert.equal(seen.length, 2);
+		assert.equal(seen[1]?.url.hostname, "r.jina.ai");
+		assert.match(JSON.stringify(out), /Readable text from fallback/);
+	});
+
 	it("only YouTube's own caption addresses are fetched for a track", async () => {
 		const { isYouTubeCaptionUrl } = await import("../src/core/watch.ts");
 		assert.equal(isYouTubeCaptionUrl("https://www.youtube.com/api/timedtext?v=abc&lang=sk"), true);

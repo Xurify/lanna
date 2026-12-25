@@ -32,8 +32,36 @@ const CREDENTIAL_TOKENS = [
 	canary("xai-access"),
 ];
 
+const PROXY_SECRET_CANARY = canary("proxy-secret");
+const YOUTUBE_PROXY_PASSWORD_CANARY = canary("yt-proxy-pass");
+const YOUTUBE_PROXY_CANARY = `socks5h://relay:${YOUTUBE_PROXY_PASSWORD_CANARY}@nas.tail1234.ts.net:1080`;
+const LOGIN_SALT_CANARY = "0123456789abcdef0123456789abcdef";
+const LOGIN_HASH_CANARY = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+
+process.env.LANNA_PROXY_SECRET = PROXY_SECRET_CANARY;
+process.env.LANNA_YOUTUBE_PROXY = YOUTUBE_PROXY_CANARY;
+
 fs.mkdirSync(process.env.LANNA_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LANNA_AUTH_FILE, JSON.stringify(SECRETS), { mode: 0o600 });
+fs.writeFileSync(
+	path.join(process.env.LANNA_DATA_DIR, "web-login.json"),
+	JSON.stringify({
+		version: 1,
+		password: {
+			version: 1,
+			algo: "scrypt",
+			N: 1024,
+			r: 8,
+			p: 1,
+			keyLength: 32,
+			salt: LOGIN_SALT_CANARY,
+			hash: LOGIN_HASH_CANARY,
+			changedAt: "2026-12-25T00:00:00Z",
+		},
+		throttle: { addresses: {}, globalAttempts: [], globalLockedUntil: 0 },
+	}),
+	{ mode: 0o600 },
+);
 fs.writeFileSync(
 	path.join(TMP, "subscriptions.json"),
 	JSON.stringify({
@@ -70,10 +98,20 @@ initAuthEnv();
 const originalFetch = globalThis.fetch;
 after(() => {
 	globalThis.fetch = originalFetch;
+	delete process.env.LANNA_PROXY_SECRET;
+	delete process.env.LANNA_YOUTUBE_PROXY;
 	fs.rmSync(TMP, { recursive: true, force: true });
 });
 
-const everySecret = [...Object.values(SECRETS), ...CREDENTIAL_TOKENS];
+const everySecret = [
+	...Object.values(SECRETS),
+	...CREDENTIAL_TOKENS,
+	PROXY_SECRET_CANARY,
+	YOUTUBE_PROXY_PASSWORD_CANARY,
+	YOUTUBE_PROXY_CANARY,
+	LOGIN_SALT_CANARY,
+	LOGIN_HASH_CANARY,
+];
 const leaks = (text: string): string[] =>
 	everySecret.filter(
 		(secret) => text.includes(secret) || text.includes(secret.slice(0, -4)) || text.includes(secret.slice(8, 40)),
@@ -191,10 +229,10 @@ describe("no route answers with a key or a sign-in token", () => {
 
 describe("redactSecrets", () => {
 	it("removes every key the server holds, wherever it sits in the text", () => {
-		const text = `a ${SECRETS.DEEPGRAM_API_KEY} b Token ${SECRETS.ELEVENLABS_API_KEY} c ${SECRETS.SOME_UNKNOWN_VAR}`;
+		const text = `a ${SECRETS.DEEPGRAM_API_KEY} b Token ${SECRETS.ELEVENLABS_API_KEY} c ${SECRETS.SOME_UNKNOWN_VAR} d ${PROXY_SECRET_CANARY} e ${YOUTUBE_PROXY_CANARY}`;
 		const out = redactSecrets(text);
 		assert.deepEqual(leaks(out), []);
-		assert.equal(out, "a [key hidden] b Token [key hidden] c [key hidden]");
+		assert.equal(out, "a [key hidden] b Token [key hidden] c [key hidden] d [key hidden] e [key hidden]");
 	});
 
 	it("leaves ordinary text and a plain setting such as the Azure region alone", () => {

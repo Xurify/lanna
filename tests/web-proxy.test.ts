@@ -62,12 +62,28 @@ describe("proxy.ts at the public address", () => {
 	});
 
 	it("lets the sign-in page, its POST and the static files through without a session", async () => {
-		assert.equal(passes(await call("/login")), true);
+		const loginResponse = await call("/login");
+		assert.equal(passes(loginResponse), true);
+		assert.equal(loginResponse.headers.get("x-middleware-request-x-lanna-auth-screen"), "1");
+		assert.equal(loginResponse.headers.get("set-cookie"), null);
 		assert.equal(
 			passes(await call("/api/access/login", { method: "POST", headers: proxied({ origin: `https://${HOST}` }) })),
 			true,
 		);
 		assert.equal(passes(await call("/_next/static/chunks/app.js")), true);
+		assert.equal((await call("/api")).status, 401);
+	});
+
+	it("strips any spoofed auth-screen header on authenticated pages", async () => {
+		await login.setWebPassword(PASSWORD, { params: { N: 1024, r: 8, p: 1, keyLength: 32, saltBytes: 16 } });
+		const signed = await login.signInWithPassword({ password: PASSWORD, client: "203.0.113.15", deviceName: "PC" });
+		assert.ok(signed.ok);
+		if (!signed.ok) return;
+		const homeResponse = await call("/", {
+			headers: proxied({ cookie: `lanna_device=${signed.token}`, "x-lanna-auth-screen": "1" }),
+		});
+		assert.equal(passes(homeResponse), true);
+		assert.equal(homeResponse.headers.get("x-middleware-request-x-lanna-auth-screen"), null);
 	});
 
 	it("refuses a request without the proxy secret, whatever else it says", async () => {

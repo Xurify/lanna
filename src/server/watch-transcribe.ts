@@ -11,6 +11,7 @@ import { readSettings } from "../store/settings.ts";
 import { recordVoiceUsage } from "./voice-usage.ts";
 import { keyValue, redactSecrets } from "./keys.ts";
 import { type VideoMeta, type FetchedCaptions, notThisLanguage } from "./watch-tracks.ts";
+import { ytDlpProxyArgs } from "./youtube-proxy.ts";
 
 const run = promisify(execFile);
 
@@ -134,6 +135,74 @@ export function warmTranscriptionCheck(): void {
 	void canTranscribeAudio();
 }
 
+export function ytDlpCaptionArgs(
+	id: string,
+	langs: readonly string[],
+	outputTemplate: string,
+	env: Record<string, string | undefined> = process.env,
+): string[] {
+	const subLangs = langs.map((lang) => `${lang},${lang}-orig,${lang}.*`).join(",");
+	return [
+		...ytDlpProxyArgs(env),
+		"--skip-download",
+		"--write-subs",
+		"--write-auto-subs",
+		"--sub-langs",
+		subLangs,
+		"--sub-format",
+		"json3/srv3/vtt/best",
+		"--no-warnings",
+		"--no-playlist",
+		"--print-json",
+		"-o",
+		outputTemplate,
+		videoUrl(id),
+	];
+}
+
+export function ytDlpAudioArgs(
+	id: string,
+	outputTemplate: string,
+	env: Record<string, string | undefined> = process.env,
+): string[] {
+	return [
+		...ytDlpProxyArgs(env),
+		"-x",
+		"--audio-format",
+		"mp3",
+		"--audio-quality",
+		"6",
+		"--no-warnings",
+		"--no-playlist",
+		"--print-json",
+		"-o",
+		outputTemplate,
+		videoUrl(id),
+	];
+}
+
+export function ytDlpTikTokArgs(id: string, outputTemplate: string, knownHandle?: string): string[] {
+	return [
+		"-f",
+		"b[ext=mp4][vcodec^=avc]/b[ext=mp4]/b",
+		"-x",
+		"-k",
+		"--audio-format",
+		"mp3",
+		"--audio-quality",
+		"6",
+		"--write-thumbnail",
+		"--convert-thumbnails",
+		"jpg",
+		"--no-warnings",
+		"--no-playlist",
+		"--print-json",
+		"-o",
+		outputTemplate,
+		videoUrl(id, knownHandle),
+	];
+}
+
 export async function captionsViaYtDlp(
 	id: string,
 	langs: readonly string[],
@@ -143,26 +212,13 @@ export async function captionsViaYtDlp(
 	if (!bin) return null;
 	const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "lanna-captions-"));
 	try {
-		const subLangs = langs.map((lang) => `${lang},${lang}-orig,${lang}.*`).join(",");
-		const { stdout } = await run(
-			bin,
-			[
-				"--skip-download",
-				"--write-subs",
-				"--write-auto-subs",
-				"--sub-langs",
-				subLangs,
-				"--sub-format",
-				"json3/srv3/vtt/best",
-				"--no-warnings",
-				"--no-playlist",
-				"--print-json",
-				"-o",
-				path.join(dir, "%(id)s.%(ext)s"),
-				videoUrl(id),
-			],
-			{ timeout: 120_000, maxBuffer: 64 * 1024 * 1024, signal, windowsHide: true, env: subprocessEnv() },
-		);
+		const { stdout } = await run(bin, ytDlpCaptionArgs(id, langs, path.join(dir, "%(id)s.%(ext)s")), {
+			timeout: 120_000,
+			maxBuffer: 64 * 1024 * 1024,
+			signal,
+			windowsHide: true,
+			env: subprocessEnv(),
+		});
 		const info = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
 			title?: string;
 			channel?: string;
@@ -498,29 +554,13 @@ export async function captionsForTikTok(
 	await fs.promises.mkdir(audioDir, { recursive: true });
 	const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "lanna-tiktok-"));
 	try {
-		const { stdout } = await run(
-			bin,
-			[
-				"-f",
-				"b[ext=mp4][vcodec^=avc]/b[ext=mp4]/b",
-				"-x",
-				"-k",
-				"--audio-format",
-				"mp3",
-				"--audio-quality",
-				"6",
-				"--write-thumbnail",
-				"--convert-thumbnails",
-				"jpg",
-				"--no-warnings",
-				"--no-playlist",
-				"--print-json",
-				"-o",
-				path.join(dir, "clip.%(ext)s"),
-				videoUrl(id, knownHandle),
-			],
-			{ timeout: 300_000, maxBuffer: 64 * 1024 * 1024, signal, windowsHide: true, env: subprocessEnv() },
-		);
+		const { stdout } = await run(bin, ytDlpTikTokArgs(id, path.join(dir, "clip.%(ext)s"), knownHandle), {
+			timeout: 300_000,
+			maxBuffer: 64 * 1024 * 1024,
+			signal,
+			windowsHide: true,
+			env: subprocessEnv(),
+		});
 		const info = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
 			title?: string;
 			uploader?: string;
@@ -582,23 +622,13 @@ export async function captionsViaAudioTranscription(
 	if (!bin || !(await canTranscribeAudio())) return null;
 	const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "lanna-audio-"));
 	try {
-		const { stdout } = await run(
-			bin,
-			[
-				"-x",
-				"--audio-format",
-				"mp3",
-				"--audio-quality",
-				"6",
-				"--no-warnings",
-				"--no-playlist",
-				"--print-json",
-				"-o",
-				path.join(dir, "%(id)s.%(ext)s"),
-				videoUrl(id),
-			],
-			{ timeout: 300_000, maxBuffer: 64 * 1024 * 1024, signal, windowsHide: true, env: subprocessEnv() },
-		);
+		const { stdout } = await run(bin, ytDlpAudioArgs(id, path.join(dir, "%(id)s.%(ext)s")), {
+			timeout: 300_000,
+			maxBuffer: 64 * 1024 * 1024,
+			signal,
+			windowsHide: true,
+			env: subprocessEnv(),
+		});
 		const info = JSON.parse(stdout.trim().split("\n").pop() ?? "{}") as {
 			title?: string;
 			channel?: string;

@@ -43,9 +43,10 @@ function articleIn(html: string): string | null {
 
 // r.jina.ai runs a page's scripts and returns the text after a "Markdown Content:" line.
 async function renderedText(url: URL): Promise<string | null> {
-	const response = await fetch(`https://r.jina.ai/${url.href}`, {
+	const response = await safeFetch(`https://r.jina.ai/${url.href}`, {
 		headers: { Accept: "text/markdown" },
-		signal: AbortSignal.timeout(PAGE_LIMIT_MS),
+		timeoutMs: PAGE_LIMIT_MS,
+		maxBytes: PAGE_LIMIT_BYTES,
 	}).catch(() => null);
 	if (!response?.ok) return null;
 	const [, text = ""] = (await response.text()).split("Markdown Content:");
@@ -61,7 +62,9 @@ export async function readPage(address: string): Promise<WebPage> {
 	if (/^(image|audio|video)\/|zip$|octet-stream$/.test(type))
 		throw new Error(`This address is a ${type} file, not a page.`);
 	const source = await response.text();
-	const text = type.includes("html") ? (articleIn(source) ?? (await renderedText(url))) : source;
+	const text = type.includes("html")
+		? (articleIn(source) ?? (await renderedText(webAddress(response.url || url.href))))
+		: source;
 	if (!text) throw new Error("No article was found on this page.");
 	const cut = text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT)}\n\n[Cut at ${TEXT_LIMIT} characters.]` : text;
 	return { kind: "text", text: `Source: ${response.url || url.href} (HTTP ${response.status})\n\n${cut}` };

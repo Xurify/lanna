@@ -57,14 +57,18 @@ function request(base, route, headers = {}) {
 		const req = http.request(
 			{ host: url.hostname, port: url.port, path: url.pathname + url.search, method: "GET", headers },
 			(res) => {
-				res.resume();
-				resolve({ status: res.statusCode ?? 0, location: res.headers.location ?? "" });
+				let body = "";
+				res.setEncoding("utf8");
+				res.on("data", (chunk) => {
+					if (body.length < 32_768) body += chunk;
+				});
+				res.on("end", () => resolve({ status: res.statusCode ?? 0, location: res.headers.location ?? "", body }));
 			},
 		);
-		req.on("error", () => resolve({ status: 0, location: "" }));
+		req.on("error", () => resolve({ status: 0, location: "", body: "" }));
 		req.setTimeout(10_000, () => {
 			req.destroy();
-			resolve({ status: 0, location: "" });
+			resolve({ status: 0, location: "", body: "" });
 		});
 		req.end();
 	});
@@ -320,6 +324,7 @@ async function probePublicMode(base) {
 	check("public mode: the API without a session answers 401", api.status === 401, String(api.status));
 	const login = await request(base, "/login", proxied);
 	check("public mode: /login is served", login.status === 200, String(login.status));
+	check("public mode: /login leaks no learner course payload", !login.body.includes("__lhCourse"));
 
 	const origin = { origin: `https://${PUBLIC_NAME}` };
 	const wrong = await post(base, "/api/access/login", { ...proxied, ...origin }, { password: "not the password" });
