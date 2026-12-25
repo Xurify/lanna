@@ -3,64 +3,58 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { readOrigin } from "@/components/origin";
-import { RotateCcwIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { EXAM_FORM, ExamQuestion } from "@/components/exam/exam-question";
+import { ExamResult, type ExamOutcome, type ExamSaving } from "@/components/exam/exam-result";
 import { sfx } from "@/components/lesson/sound";
-import {
-	COLUMN,
-	Dock,
-	endEnterBlocked,
-	EnterHint,
-	onFocusedControl,
-	OptionTile,
-	PracticeCard,
-	SentenceRow,
-	SentenceRows,
-	Stat,
-	Stats,
-	TaskEnd,
-	TaskFrame,
-	TaskTop,
-	VerdictDisc,
-} from "@/components/task-frame";
 import { LeaveDialog } from "@/components/leave-dialog";
-import { KBD, PRIMARY, SECONDARY } from "@/components/ui/learn-buttons";
-import { QIcon } from "@/components/quiet/icon";
-import { belongsToLayoutAccent, EXAM_PASS_MARK, scoreExam, type ExamDraw, type ExamScore } from "@/src/core";
+import { readOrigin } from "@/components/origin";
 import { speak, stopPageSpeech, useActiveLanguage } from "@/components/speech";
+import { COLUMN, Dock, endEnterBlocked, PracticeCard, TaskFrame, TaskTop, VerdictDisc } from "@/components/task-frame";
+import { KBD, PRIMARY, QUIET, SECONDARY } from "@/components/ui/learn-buttons";
 import { useActiveTime } from "@/components/use-active-time";
+import {
+	belongsToLayoutAccent,
+	compareAnswer,
+	EXAM_PASS_MARK,
+	examAnswerRight,
+	scoreExam,
+	type ExamAnswer,
+	type ExamDraw,
+	type ExamItem,
+	type ExamScore,
+} from "@/src/core";
 
-type Phase =
-	| { state: "playing" }
-	| { state: "saving"; score: ExamScore }
-	| { state: "result"; score: ExamScore; recorded: boolean };
+type Phase = { state: "playing" } | { state: "result"; score: ExamScore; saving: ExamSaving };
 
 export function ExamPlayer({
 	chapterId,
 	title,
 	initial,
+	locked,
+	opens,
 }: {
 	chapterId: string;
 	title: string;
 	initial: ExamDraw | null;
+	locked?: string;
+	opens?: string;
 }) {
 	const router = useRouter();
-	const lang = useActiveLanguage();
 	const [draw, setDraw] = useState<ExamDraw | null>(initial);
+	const [answers, setAnswers] = useState<ExamAnswer[]>([]);
 	const [index, setIndex] = useState(0);
-	const [picked, setPicked] = useState<number | null>(null);
-	const [answers, setAnswers] = useState<number[]>([]);
 	const [phase, setPhase] = useState<Phase>({ state: "playing" });
 	const [leaving, setLeaving] = useState(false);
 	const [drawing, setDrawing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	useActiveTime("lesson", "interactive", { active: phase.state === "playing" });
+	const items = draw?.items ?? [];
+	const item = items[index];
+	const settled = answers.length > index;
+	const isRight = settled && !!item && examAnswerRight(item, answers[index]);
+	useActiveTime("lesson", "interactive", { active: phase.state === "playing" && !!item });
 
-	const leave = useCallback(() => {
-		router.push(readOrigin());
-	}, [router]);
-
+	const leave = useCallback(() => router.push(readOrigin()), [router]);
 	const askLeave = useCallback(() => {
 		if (phase.state === "playing" && answers.length > 0) setLeaving(true);
 		else leave();
@@ -68,66 +62,59 @@ export function ExamPlayer({
 
 	useEffect(() => () => stopPageSpeech(), []);
 
-	const items = draw?.items ?? [];
-	const item = items[Math.min(index, items.length - 1)];
-	const empty = draw !== null && items.length === 0;
-	const right = picked !== null && item?.options?.[picked] === item?.answer;
-
-	const pick = useCallback(
-		(choice: number) => {
-			if (phase.state !== "playing" || picked !== null || !item) return;
-			setPicked(choice);
-			setAnswers((prev) => {
-				const next = [...prev];
-				next[index] = choice;
-				return next;
-			});
-			if (item.options?.[choice] === item.answer) sfx.right(2);
+	const settle = useCallback(
+		(answer: ExamAnswer) => {
+			if (phase.state !== "playing" || settled || !item) return;
+			setAnswers((previous) => [...previous, answer]);
+			if (examAnswerRight(item, answer)) sfx.right(2);
 			else sfx.wrong();
 			void speak(item.sentence).catch(() => {});
 		},
-		[phase, picked, item, index],
+		[phase.state, settled, item],
 	);
 
-	const submitAttempt = useCallback(
+	const save = useCallback(
 		(score: ExamScore) => {
 			if (!draw) return;
-			setPhase({ state: "saving", score });
+			setPhase({ state: "result", score, saving: { state: "saving" } });
 			fetch("/api/exam", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ chapter: chapterId, seed: draw.seed, answers }),
+				body: JSON.stringify({
+					chapter: chapterId,
+					seed: draw.seed,
+					answers,
+					tz: new Date().getTimezoneOffset(),
+				}),
 			})
-				.then((response) => setPhase({ state: "result", score, recorded: response.ok }))
-				.catch(() => setPhase({ state: "result", score, recorded: false }));
+				.then((response) => {
+					if (!response.ok) throw new Error(String(response.status));
+					return response.json() as Promise<ExamOutcome>;
+				})
+				.then((outcome) => setPhase({ state: "result", score, saving: { state: "saved", outcome } }))
+				.catch(() => setPhase({ state: "result", score, saving: { state: "failed" } }));
 		},
 		[chapterId, draw, answers],
 	);
 
 	const next = useCallback(() => {
-		if (phase.state !== "playing" || picked === null || !draw) return;
-		if (index + 1 < items.length) {
-			setIndex(index + 1);
-			setPicked(null);
-			return;
-		}
-		submitAttempt(scoreExam(items, answers));
-	}, [phase, picked, index, items, answers, draw, submitAttempt]);
+		if (phase.state !== "playing" || !settled) return;
+		if (index + 1 < items.length) setIndex(index + 1);
+		else save(scoreExam(items, answers));
+	}, [phase.state, settled, index, items, answers, save]);
 
 	const retry = useCallback(() => {
 		setDrawing(true);
 		setError(null);
-		fetch(`/api/exam?chapter=${chapterId}&seed=${Date.now()}`)
-			.then((res) => {
-				if (!res.ok) throw new Error(`exam draw ${res.status}`);
-				return res.json() as Promise<ExamDraw>;
+		fetch(`/api/exam?chapter=${encodeURIComponent(chapterId)}&seed=${Date.now()}`)
+			.then((response) => {
+				if (!response.ok) throw new Error(String(response.status));
+				return response.json() as Promise<ExamDraw>;
 			})
 			.then((fresh) => {
 				setDraw(fresh);
 				setIndex(0);
-				setPicked(null);
 				setAnswers([]);
-				setLeaving(false);
 				setPhase({ state: "playing" });
 			})
 			.catch(() => setError("Could not load a new exam. Check the connection, then try again."))
@@ -135,41 +122,56 @@ export function ExamPlayer({
 	}, [chapterId]);
 
 	useEffect(() => {
+		if (!item) return;
 		const onKey = (event: KeyboardEvent) => {
-			if (belongsToLayoutAccent(event)) return;
+			if (belongsToLayoutAccent(event) || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
 			if (event.key === "Escape") {
 				event.preventDefault();
-				askLeave();
+				if (leaving) setLeaving(false);
+				else askLeave();
 				return;
 			}
-			if (phase.state !== "playing") {
+			if (leaving) return;
+			if (phase.state === "result") {
 				if (event.key !== "Enter" || endEnterBlocked(event)) return;
 				event.preventDefault();
 				if (phase.score.passed) router.push("/curriculum");
 				else retry();
 				return;
 			}
-			const choiceNumber = Number(event.key);
-			if (choiceNumber >= 1 && choiceNumber <= (item?.options?.length ?? 0)) pick(choiceNumber - 1);
-			if ((event.key === "Enter" || event.key === " ") && picked !== null && !onFocusedControl(event)) {
+			if (settled) {
+				const isOnControl = event.target instanceof Element && !!event.target.closest("a, button");
+				if ((event.key !== "Enter" && event.key !== " ") || isOnControl) return;
 				event.preventDefault();
 				next();
+				return;
 			}
+			const choice = Number(event.key);
+			if (item.ask !== "type" && choice >= 1 && choice <= (item.options?.length ?? 0)) settle(choice - 1);
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [pick, next, item, picked, phase, router, retry, askLeave]);
+	}, [item, settled, phase, leaving, askLeave, next, settle, retry, router]);
 
-	if (!draw || empty) {
+	if (locked || !item) {
 		return (
 			<TaskFrame>
-				<div className={cn(COLUMN, "my-auto py-10")}>
+				<div className={cn(COLUMN, "my-auto py-10")} data-testid={locked ? "exam-locked" : "exam-empty"}>
 					<p className="q-date">Chapter exam · {title}</p>
-					<h1 className="q-title mt-1.5">{draw ? "No exam for this chapter yet" : "The exam did not load"}</h1>
-					<p className="q-sub max-w-md">
-						{draw
-							? "This chapter has no words or drills to draw from. The rest of the curriculum still works."
-							: "Check the connection, then try again."}
+					<h1 className="q-title mt-1.5 text-balance">
+						{locked ? "This exam is not open yet" : draw ? "No exam for this chapter yet" : "The exam did not load"}
+					</h1>
+					<p className="q-sub max-w-md text-pretty">
+						{locked ? (
+							<>
+								{locked}. The exam of any open chapter can be taken at any time, so you can skip ahead one chapter after
+								another.
+							</>
+						) : draw ? (
+							"There is not enough practice material in this chapter for an exam. It counts as finished when its units are done."
+						) : (
+							"Check the connection, then try again."
+						)}
 					</p>
 					{error && (
 						<p className="mt-3 font-ui text-sm text-miss" role="alert">
@@ -177,13 +179,13 @@ export function ExamPlayer({
 						</p>
 					)}
 					<div className="q-acts mt-6">
-						{!draw && (
+						{!draw && !locked && (
 							<button type="button" onClick={retry} disabled={drawing} className={PRIMARY}>
 								Try again
 							</button>
 						)}
-						<Link href="/curriculum" className={draw ? PRIMARY : SECONDARY}>
-							Back to Curriculum
+						<Link href="/curriculum" className={draw || locked ? PRIMARY : SECONDARY}>
+							Back to your path
 						</Link>
 					</div>
 				</div>
@@ -191,208 +193,57 @@ export function ExamPlayer({
 		);
 	}
 
-	if (phase.state !== "playing") {
-		const { score } = phase;
+	if (phase.state === "result") {
 		return (
-			<TaskFrame>
-				<TaskEnd
-					testId="exam-result"
-					hint={<EnterHint>{score.passed ? "for Curriculum" : "to try again"}</EnterHint>}
-					actions={
-						<>
-							{score.passed ? (
-								<>
-									<button
-										type="button"
-										onClick={retry}
-										disabled={drawing}
-										className={SECONDARY}
-										data-testid="exam-retry"
-									>
-										<RotateCcwIcon className="size-4" strokeWidth={1.6} />
-										Try again
-									</button>
-									<Link href="/curriculum" className={PRIMARY}>
-										Back to Curriculum
-									</Link>
-								</>
-							) : (
-								<>
-									<Link href="/curriculum" className={SECONDARY}>
-										Back to Curriculum
-									</Link>
-									<button type="button" onClick={retry} disabled={drawing} className={PRIMARY} data-testid="exam-retry">
-										<RotateCcwIcon className="size-4" strokeWidth={1.6} />
-										Try again
-									</button>
-								</>
-							)}
-						</>
-					}
-				>
-					<p className="q-date flex items-center gap-1.5">
-						<QIcon name="rule" className="text-teal" />
-						Chapter exam · {title}
-					</p>
-					<h1 className="q-title mt-1.5">{score.passed ? "Passed." : "Not passed."}</h1>
-					<Stats className="mt-7 max-w-none">
-						<Stat
-							label="Score"
-							value={`${score.correct} of ${score.total}`}
-							ink={score.passed ? "text-teal-2" : "text-foreground"}
-						/>
-						<Stat
-							label="Pass mark"
-							value={`${Math.ceil(EXAM_PASS_MARK * score.total)} of ${score.total}`}
-							ink="text-ink-2"
-						/>
-					</Stats>
-					<p className="mt-3 font-prose text-[13px] text-ink-3" data-testid="exam-saved">
-						{phase.state === "saving" ? (
-							"Saving…"
-						) : phase.recorded ? (
-							"Saved. It shows in Curriculum."
-						) : (
-							<>
-								This attempt was not saved, so Curriculum will not show it.{" "}
-								<button
-									type="button"
-									onClick={() => submitAttempt(phase.score)}
-									className="font-ui font-[550] text-ink-2 underline decoration-[var(--q-line-2)] underline-offset-[3px] hover:text-foreground pointer-coarse:py-3"
-									data-testid="exam-save-retry"
-								>
-									Save again
-								</button>
-							</>
-						)}
-					</p>
-					{score.misses.length > 0 && (
-						<div className="mt-8" data-testid="exam-misses" data-word-lookup-enabled="true">
-							<h2 className="q-sh">Missed</h2>
-							<SentenceRows>
-								{score.misses.map((id) => {
-									const missed = items.find((i) => i.id === id);
-									if (!missed) return null;
-									return (
-										<SentenceRow
-											key={id}
-											sentence={missed.sentence}
-											lang={lang?.code}
-											translation={missed.translation}
-											onPlay={() => void speak(missed.sentence).catch(() => {})}
-											note={
-												<span>
-													The answer is{" "}
-													<span className="font-semibold text-teal-2" lang={lang?.code}>
-														{missed.answer}
-													</span>
-												</span>
-											}
-										/>
-									);
-								})}
-							</SentenceRows>
-						</div>
-					)}
-					{error && (
-						<p className="mt-6 font-ui text-sm text-miss" role="alert">
-							{error}
-						</p>
-					)}
-				</TaskEnd>
-			</TaskFrame>
+			<ExamResult
+				title={title}
+				items={items}
+				score={phase.score}
+				saving={phase.saving}
+				drawing={drawing}
+				error={error}
+				onRetry={retry}
+				onSaveAgain={() => save(phase.score)}
+			/>
 		);
 	}
 
 	return (
 		<TaskFrame>
 			<TaskTop
-				progress={(index + (picked !== null ? 1 : 0)) / items.length}
+				progress={(index + (settled ? 1 : 0)) / items.length}
 				label={`Question ${index + 1} of ${items.length}`}
 				count={`${index + 1}/${items.length}`}
 				onLeave={askLeave}
 			/>
-			<div className="flex flex-1 flex-col overflow-y-auto pb-8 pt-[9vh]">
+			<div className="flex flex-1 flex-col overflow-y-auto pb-8 pt-[6vh]">
 				<div className={COLUMN}>
-					<PracticeCard icon="grammar" title={`Chapter exam · ${title}`} right={`${index + 1} of ${items.length}`}>
-						<p
-							className="font-prose text-[28px] font-semibold leading-[1.5] tracking-[-0.032em] text-foreground sm:text-[44px] sm:leading-[64px]"
-							lang={lang?.code}
-							data-testid="exam-sentence"
-							data-word-lookup-enabled={picked !== null ? "true" : "false"}
-						>
-							{item!.before}
-							<span className="q-blank mx-0.5 w-[5ch]" role="img" aria-label="blank" />
-							{item!.after}
-						</p>
-						<p className="mt-3 font-prose text-base text-ink-2">{item!.hint}</p>
-						<div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="exam-options">
-							{item!.options?.map((o, i) => {
-								const chosen = picked === i;
-								const isAnswer = o === item!.answer;
-								return (
-									<OptionTile
-										key={i}
-										n={i + 1}
-										lang={lang?.code}
-										testId={`exam-option-${i}`}
-										disabled={picked !== null}
-										onClick={() => pick(i)}
-										state={picked === null ? "idle" : isAnswer ? "right" : chosen ? "wrong" : "dim"}
-									>
-										{o}
-									</OptionTile>
-								);
-							})}
-						</div>
+					<PracticeCard icon="rule" title={`Chapter exam · ${title}`}>
+						{index === 0 && (
+							<p className="mb-5 text-pretty font-prose text-base text-ink-3" data-testid="exam-intro">
+								{items.length} questions, no hints. {Math.ceil(EXAM_PASS_MARK * items.length)} right{" "}
+								{opens ? `opens “${opens}”` : "passes"}, even if some units are not done.
+							</p>
+						)}
+						<ExamQuestion
+							key={`${draw!.seed}:${item.id}`}
+							item={item}
+							answer={answers[index]}
+							settled={settled}
+							onAnswer={settle}
+						/>
 					</PracticeCard>
 				</div>
 			</div>
-			<Dock tone={picked === null ? "plain" : right ? "right" : "miss"} live testId="exam-footer">
-				<div className={cn(COLUMN, "flex min-h-20 items-center justify-between gap-4 py-4")}>
-					{picked === null ? (
-						<p className="hidden items-center gap-1.5 font-ui text-[13px] text-ink-3 pointer-fine:flex">
-							<kbd className={KBD}>1</kbd>–<kbd className={KBD}>{item!.options?.length ?? 1}</kbd> to pick
-						</p>
-					) : (
-						<div className="flex min-w-0 items-start gap-3" data-testid="exam-feedback">
-							<span className="mt-0.5">
-								<VerdictDisc ok={right} />
-							</span>
-							<div className="min-w-0">
-								<p
-									className={cn(
-										"font-ui text-[19px] font-semibold leading-tight tracking-[-0.015em]",
-										right ? "text-teal-2" : "text-miss",
-									)}
-								>
-									{right ? "Right" : "Not quite"}
-								</p>
-								{!right && (
-									<p className="mt-1 font-prose text-[15px] text-foreground">
-										The answer is{" "}
-										<span className="font-semibold" lang={lang?.code}>
-											{item!.answer}
-										</span>
-										.
-									</p>
-								)}
-								<p className="mt-1 font-prose text-[15px] text-foreground" lang={lang?.code}>
-									{item!.sentence}
-								</p>
-								<p data-no-word-lookup="true" className="font-prose text-sm text-ink-3">
-									{item!.translation}
-								</p>
-							</div>
-						</div>
-					)}
-					{picked !== null && (
-						<button type="button" onClick={next} className={cn(PRIMARY, "shrink-0")} data-testid="exam-next">
-							{index + 1 < items.length ? "Next" : "Finish"}
-						</button>
-					)}
-				</div>
-			</Dock>
+			<ExamDock
+				item={item}
+				answer={answers[index]}
+				settled={settled}
+				isRight={isRight}
+				isLast={index + 1 === items.length}
+				onSkip={() => settle(null)}
+				onNext={next}
+			/>
 			{leaving && (
 				<LeaveDialog
 					task="exam"
@@ -403,5 +254,86 @@ export function ExamPlayer({
 				/>
 			)}
 		</TaskFrame>
+	);
+}
+
+function ExamDock({
+	item,
+	answer,
+	settled,
+	isRight,
+	isLast,
+	onSkip,
+	onNext,
+}: {
+	item: ExamItem;
+	answer: ExamAnswer | undefined;
+	settled: boolean;
+	isRight: boolean;
+	isLast: boolean;
+	onSkip: () => void;
+	onNext: () => void;
+}) {
+	const lang = useActiveLanguage();
+	const isTyped = item.ask === "type";
+	const hasAccentSlip =
+		isRight &&
+		typeof answer === "string" &&
+		compareAnswer(item.answer, answer, lang?.tag, item.alternatives) === "accents";
+	const why = !isRight && typeof answer === "number" ? item.whys?.[answer] : undefined;
+	return (
+		<Dock tone={!settled ? "plain" : isRight ? "right" : "miss"} live testId="exam-footer">
+			<div className={cn(COLUMN, "flex min-h-20 items-center justify-between gap-4 py-4")}>
+				{!settled && !isTyped && (
+					<p className="hidden items-center gap-1.5 font-ui text-sm text-ink-3 pointer-fine:flex">
+						<kbd className={KBD}>1</kbd>–<kbd className={KBD}>{item.options?.length ?? 1}</kbd> to pick
+					</p>
+				)}
+				{!settled && (
+					<button type="button" onClick={onSkip} className={cn(QUIET, !isTyped && "ms-auto")} data-testid="exam-skip">
+						I don’t know
+					</button>
+				)}
+				{!settled && isTyped && (
+					<button type="submit" form={EXAM_FORM} className={PRIMARY} data-testid="exam-check">
+						Check
+					</button>
+				)}
+				{settled && (
+					<>
+						<div className="flex min-w-0 items-start gap-3" data-testid="exam-feedback">
+							<span className="mt-0.5">
+								<VerdictDisc ok={isRight} />
+							</span>
+							<div className="min-w-0 font-prose text-base text-foreground">
+								<p className={cn("font-ui text-lg font-semibold leading-tight", isRight ? "text-teal-2" : "text-miss")}>
+									{isRight ? "Right" : "Not quite"}
+								</p>
+								{(!isRight || hasAccentSlip) && (
+									<p className="mt-1 text-pretty">
+										{hasAccentSlip ? "Watch the accents: " : "The answer is "}
+										<span className="font-semibold" lang={lang?.code}>
+											{item.answer}
+										</span>
+									</p>
+								)}
+								{why && <p className="mt-1 text-pretty text-ink-2">{why}</p>}
+								{!item.prompt && (
+									<p className="mt-1 text-pretty" lang={lang?.code}>
+										{item.sentence}
+									</p>
+								)}
+								<p data-no-word-lookup="true" className="text-pretty text-sm text-ink-3">
+									{item.prompt ? `They said: ${item.prompt.en}` : item.translation}
+								</p>
+							</div>
+						</div>
+						<button type="button" onClick={onNext} className={cn(PRIMARY, "shrink-0")} data-testid="exam-next">
+							{isLast ? "Finish" : "Next"}
+						</button>
+					</>
+				)}
+			</div>
+		</Dock>
 	);
 }

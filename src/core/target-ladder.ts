@@ -139,6 +139,9 @@ const SCENE_PATTERNS: Array<{ scene: string; pattern: RegExp }> = [
 	{ scene: "cafe", pattern: /\b(caf[eé]|coffee|cake|tea|pastry|kaviare[nň]|k[aá]v)\b/i },
 	{ scene: "shop", pattern: /\b(market|shop|store|grocer|buy|price|trh|obchod|k[uú]p)\b/i },
 	{ scene: "colleague", pattern: /\b(colleague|office|work|meeting|boss|job|koleg|pr[aá]c)\b/i },
+	{ scene: "film", pattern: /\b(film|movie|cinema|series|podcast|kin[oae]|seri[aá]l)\b/i },
+	{ scene: "news", pattern: /\b(news|newspaper|spr[aá]v[ay]|noviny)\b/i },
+	{ scene: "flat", pattern: /\b(apartment|flat|rent|landlord|byt|pren[aá]jom|n[aá]jom)\b/i },
 	{ scene: "way", pattern: /\b(way|street|direction|lost|map|cest|ulic)\b/i },
 ];
 

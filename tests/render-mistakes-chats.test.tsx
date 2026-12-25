@@ -61,14 +61,14 @@ describe("From your chats on the Mistakes page", () => {
 		initial.analysis!.hardwordsSample = ["one", "two"];
 		const html = renderToStaticMarkup(<MistakesPage initial={initial} />);
 		assert.ok(!html.includes('data-testid="mistakes-empty"'));
-		assert.match(html, /href="\/write"/);
+		assert.match(html, /href="\/write\?words=missed"/);
 		assert.match(html, /Write with the words you keep missing/);
 		assert.ok(!html.includes("/lesson?mode=hardwords"));
 	});
 	it("shows the units and topics missed in chats even with no lesson answers yet", () => {
 		const html = renderToStaticMarkup(<MistakesPage initial={report(answers)} />);
 		assert.ok(!html.includes('data-testid="mistakes-empty"'));
-		assert.doesNotMatch(html, /href="\/write"/);
+		assert.doesNotMatch(html, /href="\/write\?words=missed"/);
 		assert.match(html, /data-testid="mistakes-chats"/);
 		assert.match(html, /3 graded answers in 2 chats: 1 right with no hint, 2 missed/);
 		assert.match(html, /Feminine accusative/);

@@ -43,6 +43,11 @@ export function ScriptPlayer({ sceneId, langId }: { sceneId: string; langId: str
 			setMiss(null);
 			if (turnIndex + 1 >= total) {
 				setDone(true);
+				void fetch("/api/speak/script", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ scene: script.scene }),
+				}).catch(() => {});
 				void saveSpeakPractice("/speak/tutor?scene=" + script.scene + "&mode=script");
 			} else {
 				const next = script.turns[turnIndex + 1]!;

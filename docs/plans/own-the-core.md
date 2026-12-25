@@ -28,7 +28,7 @@ git blame -w -M --ignore-revs-file <revs> 3dc88472..HEAD -- <file>
 
 1. **Deleted what nobody used**: the browser-service helper, Chrome lookup, and the documents that described LearnHarness. 26.3%.
 2. **Subscriptions on pi-ai**: ChatGPT, GitHub Copilot and Grok sign in through the library, behind Lanna's own credential store. 23.1%.
-3. **The tutor chat, designed for a language learner**: one chat screen, one session model, and Write. 14.9%.
+3. **The tutor chat, designed for a language learner**: one chat screen, one session model, and Write ([quiet-writing.md](../research/quiet-writing.md)). 14.9%.
 4. **The agent runtime, smaller**: every tool the tutor has is Lanna's own. `grade` also records a slip in a free message, and the language check and grammar reference work for the active language.
 5. **Settings and the desktop shell** around the two model slots, Cheap and Strong.
 6. **Fixtures and documents**: recorded Lanna chats in place of the LearnHarness demos.

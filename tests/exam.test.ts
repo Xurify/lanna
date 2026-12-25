@@ -3,203 +3,257 @@ import fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { after, describe, it } from "node:test";
+import type { ExamAnswer, ExamItem } from "../src/core/exam.ts";
 
 const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-exam-"));
 process.env.LANNA_DATA_DIR = TMP_DATA;
 process.env.LANNA_PROFILE = "slovak";
 
-const { allChapters } = await import("../src/core/curriculum.ts");
-const { unitInfo } = await import("../src/core/lesson.ts");
-const { EXAM_LENGTH, EXAM_PASS_MARK, bestAttempt, chapterHasExam, examItems, examLine, examSummaries, scoreExam } =
-	await import("../src/core/exam.ts");
+const { allChapters, curriculumUnit } = await import("../src/core/curriculum.ts");
+const {
+	EXAM_LENGTH,
+	bestAttempt,
+	chapterHasExam,
+	examAnswerRight,
+	examItems,
+	examLine,
+	examSummaries,
+	scoreExam,
+	unitsToReview,
+} = await import("../src/core/exam.ts");
+const { scriptFor } = await import("../src/core/speak-script.ts");
 const { loadLexicon } = await import("../src/agent/lexicon.ts");
 const { progressStore } = await import("../src/store/progress.ts");
-const { examFor, recordExam } = await import("../src/server/exam.ts");
+const { reviewStore } = await import("../src/store/review.ts");
+const { ExamLocked, examFor, examPage, recordExam } = await import("../src/server/exam.ts");
 
 after(() => {
 	fs.rmSync(TMP_DATA, { recursive: true, force: true });
 });
 
 const entries = loadLexicon()?.entries ?? [];
-// unitInfo().kind is undefined for the plain grammar drills — default here.
-const kindOf = (unit: Parameters<typeof unitInfo>[0]) => unitInfo(unit).kind ?? "grammar";
-// A chapter with no word or drill units at all: media (its units are the
-// reading, listening and writing tutors plus the goal — nothing to draw from).
-const NO_EXAM = new Set(["media"]);
-const SEED_42_DRAWS = new Map(allChapters().map((chapter) => [chapter.id, examItems(chapter.id, 42, entries)]));
+const draws = new Map(allChapters().map((chapter) => [chapter.id, examItems(chapter.id, 42, entries)!]));
+const rightAnswer = (item: ExamItem): ExamAnswer =>
+	item.ask === "type" ? item.answer : item.options!.indexOf(item.answer);
+const wrongAnswer = (item: ExamItem): ExamAnswer =>
+	item.ask === "type" ? "xyz" : item.options!.findIndex((option) => option !== item.answer);
+const answersMissing = (items: readonly ExamItem[], misses: number) =>
+	items.map((item, i) => (i < misses ? wrongAnswer(item) : rightAnswer(item)));
 
 describe("the draw", () => {
-	it("gives every chapter with word or drill units eight choose items, answers among the options, no item twice", () => {
-		for (const ch of allChapters()) {
-			const draw = SEED_42_DRAWS.get(ch.id);
-			assert.ok(draw, `${ch.id}: no draw`);
-			if (NO_EXAM.has(ch.id)) {
-				assert.equal(draw!.items.length, 0, `${ch.id}: has nothing to draw from`);
-				continue;
+	it("gives every chapter ten different questions that can be answered", () => {
+		for (const [id, { items }] of draws) {
+			assert.equal(items.length, EXAM_LENGTH, id);
+			assert.equal(new Set(items.map((item) => item.id)).size, EXAM_LENGTH, `${id}: a question is drawn twice`);
+			for (const item of items) {
+				assert.ok(examAnswerRight(item, rightAnswer(item)), `${id} ${item.id}: the right answer is refused`);
+				assert.ok(!examAnswerRight(item, wrongAnswer(item)), `${id} ${item.id}: a wrong answer passes`);
+				if (item.ask === "type") continue;
+				assert.equal(item.options!.filter((option) => option === item.answer).length, 1, `${id} ${item.id}`);
+				assert.equal(new Set(item.options).size, item.options!.length, `${id} ${item.id}: an option repeats`);
 			}
-			assert.equal(draw!.items.length, EXAM_LENGTH, `${ch.id}: ${draw!.items.length} items`);
-			const ids = new Set(draw!.items.map((i) => i.id));
-			assert.equal(ids.size, EXAM_LENGTH, `${ch.id}: an item is drawn twice`);
-			draw!.items.forEach((item, i) => {
-				assert.equal(item.kind, "choose", `${ch.id} item ${i}: not a choose item`);
-				assert.ok(item.options && item.options.length >= 2, `${ch.id} item ${i}: no options`);
-				assert.ok(item.options!.includes(item.answer), `${ch.id} item ${i}: the answer is not among the options`);
-			});
 		}
 	});
 
-	it("is deterministic per seed: the same seed, the same eight items", () => {
-		const a = examItems("cafe", 7, entries)!;
-		const b = examItems("cafe", 7, entries)!;
-		assert.deepEqual(b, a);
+	it("mixes words, a pair, a sound to hear, a scene line and typed answers in every chapter", () => {
+		for (const [id, { items }] of draws) {
+			assert.equal(items.filter((item) => item.step === "pairs").length, 1, `${id}: one pair`);
+			assert.equal(items.filter((item) => item.ask === "listen").length, 1, `${id}: one sound`);
+			assert.equal(items.filter((item) => item.ask === "reply").length, 1, `${id}: one scene line`);
+			assert.ok(items.filter((item) => item.step === "words").length >= 3, `${id}: three words`);
+			assert.ok(
+				items.some((item) => item.ask === "type"),
+				`${id}: something typed`,
+			);
+		}
 	});
 
-	it("three items come from the chapter's word units, at least three from its form drill", () => {
-		const draw = SEED_42_DRAWS.get("cafe")!;
-		const words = draw.items.filter((i) => kindOf(i.unit) === "words" && !i.pair);
-		assert.ok(words.length >= 3, `at least three word items, got ${words.length}`);
-		const forms = draw.items.filter((i) => kindOf(i.unit) === "grammar" && !i.pair);
-		assert.ok(forms.length >= 3, `at least three form items, got ${forms.length}`);
+	it("draws form questions wherever the chapter drills forms", () => {
+		for (const id of ["hello", "cafe", "town", "health", "stories"])
+			assert.ok(draws.get(id)!.items.filter((item) => item.step === "forms").length >= 3, id);
 	});
 
-	it("a chapter without a pairs unit draws three form items; with one, the Dvojičky rep takes a form slot", () => {
-		const cafe = SEED_42_DRAWS.get("cafe")!;
-		assert.equal(cafe.items.filter((i) => i.pair).length, 0, "cafe: no pair item");
+	it("never asks a scene line whose other answers are also good Slovak", () => {
+		for (const chapter of allChapters()) {
+			const scene = curriculumUnit(chapter.units.find((id) => curriculumUnit(id)!.kind === "goal")!)!.scene!;
+			assert.ok(scriptFor(scene)!.turns.filter((turn) => turn.exam !== false).length >= 4, scene);
+		}
+		for (let seed = 1; seed <= 12; seed++) {
+			const reply = examItems("cafe", seed, entries)!.items.find((item) => item.ask === "reply")!;
+			assert.notEqual(reply.answer, "Nie, ďakujem, to je dosť.");
+		}
+	});
 
-		const town = SEED_42_DRAWS.get("town")!;
-		const townForms = town.items.filter((i) => kindOf(i.unit) === "grammar" && !i.pair);
-		const pairs = town.items.filter((i) => i.pair);
-		assert.ok(townForms.length >= 2, `at least two form items, got ${townForms.length}`);
-		assert.equal(pairs.length, 1, "town: one pair item replaces one form item");
-		assert.ok(pairs[0]!.options!.length === 2, "the pair item is a choice between the two twins");
+	it("is the same for the same seed and different for another", () => {
+		assert.deepEqual(examItems("cafe", 7, entries), examItems("cafe", 7, entries));
+		const ids = (seed: number) => examItems("cafe", seed, entries)!.items.map((item) => item.id);
+		assert.notDeepEqual(ids(7), ids(8));
+	});
+
+	it("never plays a sentence that holds both twins", () => {
+		for (const [id, { items }] of draws) {
+			const heard = items.find((item) => item.ask === "listen")!;
+			assert.equal(
+				heard.before + heard.answer + heard.after,
+				heard.sentence.replace(/^./, (c) => (heard.before ? c : heard.answer[0]!)),
+				id,
+			);
+			assert.ok(heard.hint.includes("("), `${id}: the twins carry their meanings for reading instead`);
+		}
 	});
 });
 
 describe("the score", () => {
-	it("counts the right picks and lists the misses in exam order", () => {
-		const draw = SEED_42_DRAWS.get("cafe")!;
-		const right = draw.items.map((i) => i.options!.findIndex((o) => o === i.answer));
-		const score = scoreExam(draw.items, right);
-		assert.equal(score.correct, EXAM_LENGTH);
-		assert.equal(score.total, EXAM_LENGTH);
-		assert.ok(score.passed);
-		assert.deepEqual(score.misses, []);
+	const { items } = draws.get("cafe")!;
 
-		const wrong = right.map((r, i) => (i < 2 ? (r === 0 ? 1 : 0) : r));
-		const two = scoreExam(draw.items, wrong);
-		assert.equal(two.correct, EXAM_LENGTH - 2);
+	it("8 of 10 passes and 7 does not", () => {
+		assert.equal(scoreExam(items, answersMissing(items, 2)).passed, true);
+		const failed = scoreExam(items, answersMissing(items, 3));
+		assert.equal(failed.passed, false);
 		assert.deepEqual(
-			two.misses,
-			[draw.items[0]!.id, draw.items[1]!.id],
-			"the misses are the missed items' ids, in exam order",
+			failed.misses,
+			items.slice(0, 3).map((item) => item.id),
 		);
 	});
 
-	it("an out-of-range or missing pick is a miss, never a crash", () => {
-		const draw = SEED_42_DRAWS.get("cafe")!;
-		const score = scoreExam(draw.items, [99, ...draw.items.slice(1).map(() => -1)]);
-		assert.equal(score.correct, 0);
-		assert.equal(score.misses.length, EXAM_LENGTH);
-	});
-
-	it(`the pass rule is ${Math.round(EXAM_PASS_MARK * 100)}%: 7 of 8 passes, 6 of 8 does not`, () => {
-		const draw = SEED_42_DRAWS.get("cafe")!;
-		const right = draw.items.map((i) => i.options!.findIndex((o) => o === i.answer));
+	it("counts a skipped, missing, out-of-range or wrong-typed answer as a miss", () => {
+		assert.equal(scoreExam(items, []).correct, 0);
 		assert.equal(
 			scoreExam(
-				draw.items,
-				right.map((r, i) => (i === 0 ? -1 : r)),
-			).passed,
-			true,
-			"7 of 8 passes",
+				items,
+				items.map(() => null),
+			).correct,
+			0,
 		);
 		assert.equal(
 			scoreExam(
-				draw.items,
-				right.map((r, i) => (i < 2 ? -1 : r)),
-			).passed,
-			false,
-			"6 of 8 does not",
+				items,
+				items.map(() => 99),
+			).correct,
+			0,
 		);
+		assert.equal(
+			scoreExam(
+				items,
+				items.map(() => ({})),
+			).correct,
+			0,
+		);
+	});
+
+	it("takes a typed answer without its accents, and not another form", () => {
+		const typed: ExamItem = {
+			id: "x",
+			ask: "type",
+			step: "forms",
+			unit: "acc-fem",
+			before: "Dám si ",
+			after: ".",
+			sentence: "Dám si kávu.",
+			translation: "I will have a coffee.",
+			hint: "káva",
+			answer: "kávu",
+		};
+		assert.ok(examAnswerRight(typed, "kávu"));
+		assert.ok(examAnswerRight(typed, " Kavu "));
+		assert.ok(!examAnswerRight(typed, "káva"));
+	});
+
+	it("names each unit to review once", () => {
+		const misses = items.slice(0, 4).map((item) => item.id);
+		const units = unitsToReview(items, misses);
+		assert.equal(new Set(units).size, units.length);
+		assert.deepEqual(new Set(units), new Set(items.slice(0, 4).map((item) => item.unit)));
+		assert.deepEqual(unitsToReview(items, []), []);
 	});
 });
 
-describe("the record", () => {
-	it("a finished attempt is kept per chapter: at, score, total, passed, misses (fenced temp data)", () => {
-		const seed = 1234;
-		const draw = examFor("cafe", seed);
-		const right = draw.items.map((i) => i.options!.findIndex((o) => o === i.answer));
-		const { attempt, best, attempts } = recordExam({ chapterId: "cafe", seed, answers: right });
-		assert.equal(attempt.score, EXAM_LENGTH);
-		assert.equal(attempt.total, EXAM_LENGTH);
-		assert.equal(attempt.passed, true);
-		assert.deepEqual(attempt.misses, []);
-		assert.ok(attempt.at, "the attempt is stamped with the time");
-		assert.equal(attempts, 1);
-		assert.deepEqual(best, attempt);
+describe("taking an exam", () => {
+	const seed = 1234;
 
-		const kept = progressStore.read().exams["cafe"];
-		assert.equal(kept?.length, 1, "the attempt is in progress.json");
-		assert.deepEqual(kept?.[0], attempt);
-
-		// A failed attempt records its misses too.
-		const failed = recordExam({
-			chapterId: "cafe",
-			seed,
-			answers: right.map((r, i) => (i < 2 ? (r === 0 ? 1 : 0) : r)),
-		});
-		assert.equal(failed.attempt.passed, false);
-		assert.equal(failed.attempt.misses.length, 2);
-		assert.equal(progressStore.read().exams["cafe"]?.length, 2);
+	it("refuses a chapter that is not open, and says what opens it", () => {
+		assert.throws(() => examFor("town", seed), ExamLocked);
+		assert.throws(() => recordExam({ chapterId: "cafe", seed, answers: [] }), ExamLocked);
+		assert.deepEqual(examPage("cafe"), { draw: null, locked: "Pass the “Hello” exam to open this chapter" });
+		assert.throws(() => examFor("nope", seed), /no such chapter/);
 	});
 
-	it("a chapter's best attempt: the highest score, the more recent breaking a tie", () => {
-		const t = (at: string, score: number) => ({ at, score, total: 8, passed: score >= 7 });
-		assert.deepEqual(
-			bestAttempt([t("2026-10-30T10:00:00Z", 5), t("2026-10-30T11:00:00Z", 7), t("2026-10-30T09:00:00Z", 6)]),
-			t("2026-10-30T11:00:00Z", 7),
-		);
-		assert.deepEqual(bestAttempt([t("2026-10-30T10:00:00Z", 7), t("2026-10-30T11:00:00Z", 7)].reverse()), {
-			at: "2026-10-30T11:00:00Z",
-			score: 7,
-			total: 8,
-			passed: true,
-		});
-		assert.equal(bestAttempt([]), null);
+	it("a failed try stays on the record, puts the missed words in Review and opens nothing", () => {
+		const { items } = examFor("hello", seed);
+		const result = recordExam({ chapterId: "hello", seed, answers: items.map(() => null) });
+		assert.equal(result.attempt.passed, false);
+		assert.equal(result.opened, null);
+		assert.ok(result.queued > 0);
+		const inReview = new Set(Object.values(reviewStore.readCards()).map((card) => card.slug));
+		for (const item of items) if (item.slug) assert.ok(inReview.has(item.slug), item.slug);
+		assert.throws(() => examFor("cafe", seed), ExamLocked);
+	});
+
+	it("saving the same try twice counts it once", () => {
+		const { items } = examFor("hello", seed);
+		const again = recordExam({ chapterId: "hello", seed, answers: items.map(() => null) });
+		assert.equal(again.attempts, 1);
+		assert.equal(progressStore.read().exams.hello!.length, 1);
+	});
+
+	it("a pass opens the next chapter without finishing the units, one chapter at a time", () => {
+		const { items } = examFor("hello", seed + 1);
+		const result = recordExam({ chapterId: "hello", seed: seed + 1, answers: answersMissing(items, 1) });
+		assert.equal(result.attempt.score, 9);
+		assert.equal(result.opened, "At the café");
+		assert.ok(result.testedOut > 0);
+		assert.equal(examFor("cafe", seed).items.length, EXAM_LENGTH);
+		assert.throws(() => examFor("town", seed), ExamLocked);
+		const today = Object.values(progressStore.read().days)[0]!;
+		assert.equal(today.exams, 2);
+		assert.equal(today.xp, 18);
+	});
+
+	it("a worse try later does not close the chapter again", () => {
+		recordExam({ chapterId: "hello", seed: seed + 2, answers: [] });
+		assert.ok(examFor("cafe", seed));
 	});
 });
 
-describe("the path's exam row", () => {
-	const t = (at: string, score: number) => ({
+describe("the exam row", () => {
+	const attempt = (at: string, score: number, total = EXAM_LENGTH) => ({
 		at,
 		score,
-		total: EXAM_LENGTH,
-		passed: score / EXAM_LENGTH >= EXAM_PASS_MARK,
+		total,
+		passed: score / total >= 0.8,
 	});
 
-	it("a chapter has an exam when its arc gives it words or a form drill: every chapter but media", () => {
-		for (const ch of allChapters()) assert.equal(chapterHasExam(ch.id), ch.id !== "media", `${ch.id}`);
-		assert.equal(chapterHasExam("nope"), false, "an unknown chapter has no exam");
-	});
-
-	it("examSummaries: an entry per exam chapter, its attempts, and the best; no entry for media", () => {
-		const summaries = examSummaries({ cafe: [t("2026-10-30T10:00:00Z", 5), t("2026-10-30T11:00:00Z", 7)] });
-		assert.deepEqual(summaries["cafe"], {
-			attempts: 2,
-			best: { at: "2026-10-30T11:00:00Z", score: 7, total: EXAM_LENGTH, passed: true },
-		});
-		assert.deepEqual(
-			summaries["town"],
-			{ attempts: 0, best: null },
-			"a chapter with no attempt is listed, not taken yet",
+	it("the best try is the highest share, the later one on a tie, across the old eight-question exam", () => {
+		const old = attempt("2026-10-30T09:00:00Z", 8, 8);
+		assert.deepEqual(bestAttempt([attempt("2026-12-30T10:00:00Z", 9), old]), old);
+		assert.equal(
+			bestAttempt([attempt("2026-12-01T10:00:00Z", 7), attempt("2026-12-02T10:00:00Z", 7)])!.at,
+			"2026-12-02T10:00:00Z",
 		);
-		assert.equal(summaries["media"], undefined);
-		assert.equal(Object.keys(summaries).length, allChapters().filter((c) => c.id !== "media").length);
+		assert.equal(bestAttempt([]), null);
 	});
 
-	it("examLine says where the exam stands, with the pass mark", () => {
-		assert.equal(examLine({ attempts: 0, best: null }), "Not taken yet · pass mark 80%");
-		assert.equal(examLine({ attempts: 2, best: t("2026-10-30T10:00:00Z", 5) }), "Best 5 of 8 · pass mark 80%");
-		assert.equal(examLine({ attempts: 1, best: t("2026-10-30T10:00:00Z", 8) }), "Passed · best 8 of 8");
+	it("every chapter has an exam and a summary; an unknown one has none", () => {
+		const summaries = examSummaries({ cafe: [attempt("2026-12-01T10:00:00Z", 6)] });
+		assert.deepEqual(
+			Object.keys(summaries),
+			allChapters().map((chapter) => chapter.id),
+		);
+		assert.equal(summaries.cafe!.attempts, 1);
+		assert.equal(summaries.town!.best, null);
+		assert.equal(chapterHasExam("nope"), false);
+	});
+
+	it("says what passes and what it opens", () => {
+		assert.equal(examLine({ attempts: 0, best: null }, "In town"), "8 of 10 right passes and opens “In town”");
+		assert.equal(examLine({ attempts: 0, best: null }), "8 of 10 right passes");
+		assert.equal(
+			examLine({ attempts: 1, best: attempt("2026-12-01T10:00:00Z", 6) }, "In town"),
+			"Best 6 of 10 · 8 of 10 right passes and opens “In town”",
+		);
+		assert.equal(
+			examLine({ attempts: 1, best: attempt("2026-12-01T10:00:00Z", 9) }, "In town"),
+			"Passed · best 9 of 10",
+		);
 	});
 });

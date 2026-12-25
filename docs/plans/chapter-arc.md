@@ -1,6 +1,6 @@
 # Chapter arc: implementation plan
 
-Status: **proposed.** Decided: keep the 19 chapters; the exam is a required gate, introduced in steps; skip-ahead comes after the gate. Still open: story bible, the wording of the "I can" lines and calendar. Nothing here is built yet. The one shipped piece is PR #37 (settings links and the Talk duplicate), which does not depend on this plan.
+Status (2026-12-25): **the seven steps, the exam gate and skip-ahead are built.** Still open: the story bible (phase 2), the wording of the "I can" lines and the calendar (phase 8). A chapter without its own story counts any story read since the learner started it.
 
 Date: 2026-10-30. Evidence: [../research/slovake-eu-benchmark.md](../research/slovake-eu-benchmark.md).
 
@@ -27,7 +27,7 @@ The **arc** is the fixed run of seven steps that every chapter goes through, in 
 3. **Story bible.** Who writes the cast and plot? I can draft it. Nothing is generated until you approve it. **Open. Blocks phase 2.**
 4. **"I can" wording.** Paraphrase the CEFR "can do" descriptors with attribution, or write our own "I can" lines? **Open. Blocks phase 6a.**
 5. **Calendar.** Which dates and traditions go in? Christmas, Easter and other holidays are cultural content, so this is your call. **Open. Blocks phase 8.**
-6. **Skip-ahead.** **Decided 2026-10-30: later, after the gate.** Passing a chapter's exam can open it early, without its lessons. Its rules come with phase 6c.
+6. **Skip-ahead.** **Decided 2026-10-30: later, after the gate. Built 2026-12-25 with the gate**; see phase 6 for the rules.
 
 ## Phases
 
@@ -60,6 +60,8 @@ Settings links open the dialog. Talk and Story run on one screen each (E8).
 - Tests in `tests/lesson.test.ts`: two options per rep, the target present in the sentence, and every pair with at least three verified sentences.
 - Acceptance: no rep is built from an unverified form (P8).
 
+**Status (2026-12-25):** all 19 Slovak chapters have a pair drill.
+
 ### Phase 4: grammar atlas
 
 - `src/core/grammar.ts` (pure): builds reference pages from the unit rules and bridges (`src/core/lesson.ts`, `src/core/unit-bridges.ts`), and each learner's cell from `progress.units` and the review log.
@@ -74,6 +76,8 @@ Settings links open the dialog. Talk and Story run on one screen each (E8).
 - `components/speak/speak-player.tsx`: the script screen.
 - Tests in `tests/speak.test.ts`: script grading and branch order.
 - Acceptance: the script runs with no model call. The live scene starts after it.
+
+**Status (2026-12-25):** every Slovak chapter has a scene with a script; the news, renting a flat and a film are new. Walking through a script or finishing a live scene completes the step.
 
 ### Phase 6: Skúška and the "I can" record, in three steps
 
@@ -97,6 +101,15 @@ The exam is a required gate, but it can't block anyone until we trust it. So it 
 - Needs before it's built: which chapters can be opened early (the next one only, or any later one), and how skipped lessons are labeled. The app already counts skipped units as done in its unit totals (`curriculumState`), so the labels keep the numbers honest (P8).
 - Acceptance: skipped lessons show as "tested out", not as studied.
 
+**Status (2026-12-25): 6b and 6c are built together** (`src/core/exam.ts`, `src/server/exam.ts`, `curriculumState` in `src/core/curriculum.ts`). The owner asked for the gate before the 6a results were reviewed, so watch the first real attempts. The rules:
+
+- Ten questions: words and forms, some chosen and some typed, plus one pair, one sound to hear and one scene line. No hints. 8 of 10 passes. A typed answer without its accents counts as right, and the screen shows them.
+- Try again at once, as often as you like. Each try draws new questions. A failed try lists the units to look at and puts the missed words in Review. A worse try later never closes a chapter.
+- Only the exam opens the next chapter. The "two units left" rule is gone.
+- The exam of any open chapter can be taken at any time, so a learner can skip ahead one chapter after another, never past a chapter. Unfinished units then read "Tested out" and stay open for practice.
+- A learner from before the gate keeps every chapter they had open or finished (`seedGate`, kept in `progress.json` as `gate`). The new pair units do not reopen a finished chapter. Placement still opens everything below its chapter.
+- A course whose chapter has too little material for an exam opens the next chapter when its units are done.
+
 ### Phase 7: Zvuk (sound of the week)
 
 - `curriculum/slovak/sounds.json`: one sound per chapter with minimal pairs (pas/pás, rad/rád, and the soft de/te/ne).
@@ -107,6 +120,8 @@ The exam is a required gate, but it can't block anyone until we trust it. So it 
 **Status (2026-11-08):** the data (`curriculum/slovak/sounds.json`), the screen (`/sound?id=`) and the pins (`tests/sounds.test.ts`) are in. Two vowel-length pairs: pas/pás in "moving", rad/rád in "people". Not yet: the soft consonant pair (no verified twins in the lexicon).
 
 **Status (2026-11-23):** each sound is a unit on the path, right before its chapter's goal (`withSounds` in `src/core/curriculum.ts`), the arc's sound step points at it, and finishing a round saves the lines said clearly and the practice time (`POST /api/sound`, `recordSound`). Like a story, a sound unit is done after one round and does not count toward finishing its chapter. See `docs/research/shadowing.md` and E81.
+
+**Status (2026-12-25):** all 19 Slovak chapters have a sound. The rest are word pairs one letter apart that sit in verified sentences (twins in vowel length are rare in the lexicon, so several differ in a consonant or an ending, not in vowel length). The day's fluency task is the chapter's sound until it is done.
 
 ### Phase 8: calendar and immersion labels
 

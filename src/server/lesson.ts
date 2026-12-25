@@ -32,12 +32,12 @@ import { activeLanguage } from "./active-language.ts";
 import { dayKey, type LexiconEntry } from "../core/review.ts";
 import {
 	CEFR_ORDER,
-	curriculumState,
 	curriculumUnit,
 	dailyPlan,
 	GUIDED_HOURS,
 	hoursDone,
 	nextLessonUnit,
+	seedGate,
 	projection,
 	STAGES,
 	type Cefr,
@@ -84,6 +84,9 @@ import {
 	weakSpotList,
 	type WeakSpotSummary,
 } from "../core/weak-spots.ts";
+import { chapterDay, chapterSteps, type ArcFacts } from "../core/arc.ts";
+import { learnerCurriculum } from "../agent/learner-curriculum.ts";
+import { chapterFacts } from "./chapter-arc.ts";
 import { defaultGoal, progressStore, type DayRecord, type GoalRecord, type ProgressRecord } from "../store/progress.ts";
 import { analysisStore } from "../store/analysis.ts";
 import { knownWordStore } from "../store/known-words.ts";
@@ -288,8 +291,7 @@ export function recordLesson(input: LessonResultInput, now = new Date()): Lesson
 		total > 0 &&
 		(!day.lessonUnit || !isUnitId(day.lessonUnit) || (day.units?.[day.lessonUnit] ?? 0) === 0)
 	) {
-		const goal = p.goal ?? defaultGoal();
-		day.lessonUnit = nextLessonUnit(curriculumState(p.units, goal.level, { startChapter: goal.startChapter }));
+		day.lessonUnit = nextLessonUnit(learnerCurriculum(p));
 	}
 	const tries = input.reps.map((r) => (focused ? { count: null } : repTry(r)));
 	for (const { count } of tries) {
@@ -468,7 +470,9 @@ export function recordSound(
 	unit.reps += scored;
 	unit.correct += Math.min(clear, scored);
 	unit.lastAt = now.toISOString();
-	addMinutes(dayOf(p, today(tz, now)), "speak", ms);
+	const day = dayOf(p, today(tz, now));
+	day.sounds = (day.sounds ?? 0) + 1;
+	addMinutes(day, "speak", ms);
 	progressStore.write(p);
 	return true;
 }
@@ -534,6 +538,8 @@ export interface ProgressSummary {
 	weakSpots: WeakSpotSummary[];
 	mixups: MixupSummary[];
 	exams: Record<string, ExamSummary>;
+	arc: Record<string, ArcFacts>;
+	chapterDay: number;
 	pace: { goalMinutes: number; plannedMinutes: number; logged: number; windowDays: number; dailyAverage: number };
 	backlog: number;
 	todayMinutes: number;
@@ -710,8 +716,22 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		};
 	});
 	const goal = record.goal ?? defaultGoal();
-	const curriculum = curriculumState(record.units, goal.level, { startChapter: goal.startChapter });
+	const curriculum = learnerCurriculum(record);
+	if (!record.gate) ensureMutable().gate = seedGate(record.units, { startChapter: goal.startChapter });
 	const next = nextLessonUnit(curriculum);
+	const facts = chapterFacts(record, curriculum, tz);
+	const currentChapter = curriculum.chapters.find((chapter) => chapter.id === curriculum.current)!;
+	const examsToday = Object.entries(record.exams).flatMap(([id, attempts]) =>
+		attempts.filter((attempt) => dayKey(new Date(attempt.at), tz) === key).map((attempt) => ({ id, ...attempt })),
+	);
+	const examToday = examsToday.sort((a, b) => a.at.localeCompare(b.at)).at(-1);
+	const following = (id: string) => curriculum.chapters[curriculum.chapters.findIndex((c) => c.id === id) + 1];
+	const isExamNext = currentChapter.done && !currentChapter.cleared && facts[currentChapter.id]!.hasExam && !examToday;
+	const examChapter = examToday
+		? curriculum.chapters.find((c) => c.id === examToday.id)
+		: isExamNext
+			? currentChapter
+			: undefined;
 	const reviewState = reviewStatus(now, tz, { mint: false });
 	const review = {
 		due: reviewState.counts.due + reviewState.counts.learning,
@@ -742,6 +762,18 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 	const sessionMinutes = todayEntry?.sessionMinutes ?? goal.minutesPerDay;
 	const plan = dailyPlan({
 		state: curriculum,
+		steps: chapterSteps(currentChapter, facts[currentChapter.id]!),
+		...(examChapter
+			? {
+					exam: {
+						chapter: examChapter.id,
+						title: examChapter.title,
+						done: !!examToday,
+						...(examToday ? { passed: examToday.passed } : {}),
+						...(following(examChapter.id) ? { opens: following(examChapter.id)!.title } : {}),
+					},
+				}
+			: {}),
 		evidence: record.units,
 		day: {
 			units: todayEntry?.units ?? {},
@@ -758,6 +790,8 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 			speaks: todayEntry?.speaks ?? 0,
 			rereads: todayEntry?.rereads ?? 0,
 			fasts: todayEntry?.fasts ?? 0,
+			writings: todayEntry?.writings ?? 0,
+			sounds: todayEntry?.sounds ?? 0,
 		},
 		review,
 		minutesPerDay: sessionMinutes,
@@ -917,6 +951,8 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 		weakSpots: weakSpotList(record.weak),
 		mixups: mixupList(record.mixups),
 		exams: examSummaries(record.exams),
+		arc: facts,
+		chapterDay: chapterDay(currentChapter, record.days, active, key),
 		pace: {
 			goalMinutes: goal.minutesPerDay,
 			plannedMinutes: plan.minutes,

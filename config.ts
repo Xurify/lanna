@@ -291,6 +291,9 @@ export const PATHS = {
 	get writing() {
 		return path.join(dataRoot(), "writing.jsonl");
 	},
+	get writtenTexts() {
+		return path.join(dataRoot(), "written-texts.jsonl");
+	},
 	get saved() {
 		return path.join(dataRoot(), "saved");
 	},

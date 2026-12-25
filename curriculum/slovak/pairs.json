@@ -3,6 +3,22 @@
 	"version": 1,
 	"pairs": [
 		{
+			"id": "dobry-vs-dobre",
+			"a": "dobrý",
+			"b": "dobre",
+			"rule": "dobrý describes a person or a thing; dobre says how something is done or how someone is.",
+			"bridge": "Estonian makes the same split: hea nõu ≈ dobrá rada, but mul läheb hästi ≈ mám sa dobre.",
+			"chapter": "hello"
+		},
+		{
+			"id": "vela-vs-velmi",
+			"a": "veľa",
+			"b": "veľmi",
+			"rule": "veľa is a lot of something, or doing something a lot; veľmi is very, before an adjective.",
+			"bridge": "Estonian splits them too: palju is veľa (palju tööd ≈ veľa práce), väga is veľmi (väga lihtne ≈ veľmi jednoduché).",
+			"chapter": "cafe"
+		},
+		{
 			"id": "kam-vs-kde",
 			"a": "kam",
 			"b": "kde",
@@ -41,6 +57,14 @@
 			"rule": "pripravovať is preparing as a process; pripraviť is it ready — one finished act.",
 			"bridge": "Estonian valmistama covers both; the Slovak prefix closes the act: pripravujem večeru (at it), pripravil som večeru (done).",
 			"chapter": "everyday"
+		},
+		{
+			"id": "minuly-vs-posledny",
+			"a": "minulý",
+			"b": "posledný",
+			"rule": "minulý is the one before this one; posledný is the final one, with none after it.",
+			"bridge": "Estonian has eelmine for minulý (eelmisel aastal ≈ minulý rok) and viimane for posledný (viimane rong ≈ posledný vlak).",
+			"chapter": "yesterday"
 		},
 		{
 			"id": "pomahat-vs-pomoc",
@@ -123,6 +147,14 @@
 			"chapter": "people"
 		},
 		{
+			"id": "hladat-vs-najst",
+			"a": "hľadať",
+			"b": "nájsť",
+			"rule": "hľadať is looking for something; nájsť is finding it.",
+			"bridge": "Exactly otsima and leidma: otsin tööd ≈ hľadám prácu, leidsin raamatu ≈ našiel som knihu.",
+			"chapter": "work"
+		},
+		{
 			"id": "vidiet-vs-uvidiet",
 			"a": "vidieť",
 			"b": "uvidieť",
@@ -145,6 +177,46 @@
 			"rule": "aký asks what something is like (a quality); ktorý picks which one of a set.",
 			"bridge": "Estonian milline covers both: Aký je? asks what it is like, Ktorý? picks one of a set (kumb?).",
 			"chapter": "opinions"
+		},
+		{
+			"id": "ze-vs-aby",
+			"a": "že",
+			"b": "aby",
+			"rule": "že introduces what someone knows, thinks or says; aby introduces what someone wants to happen, and takes the past form of the verb.",
+			"bridge": "Estonian uses et for both: Tean, et... is viem, že..., but Tahan, et ta tuleks is chcem, aby prišiel.",
+			"chapter": "offices"
+		},
+		{
+			"id": "zmenit-vs-vymenit",
+			"a": "zmeniť",
+			"b": "vymeniť",
+			"rule": "zmeniť makes the same thing different; vymeniť puts another thing in its place.",
+			"bridge": "Estonian has muutma for zmeniť and vahetama for vymeniť: lambipirni vahetama ≈ vymeniť žiarovku.",
+			"chapter": "world"
+		},
+		{
+			"id": "spomenut-vs-pamatat",
+			"a": "spomenúť",
+			"b": "pamätať",
+			"rule": "spomenúť si is calling something back to mind in one moment; pamätať si is having it in memory.",
+			"bridge": "Estonian: ei tule meelde ≈ nemôžem si spomenúť, mäletan ≈ pamätám si.",
+			"chapter": "nuance"
+		},
+		{
+			"id": "preto-vs-lebo",
+			"a": "preto",
+			"b": "lebo",
+			"rule": "preto gives the result: that is why; lebo gives the reason: because.",
+			"bridge": "Estonian seepärast is preto and sest is lebo: Mul on kiire, sest... ≈ Ponáhľam sa, lebo...",
+			"chapter": "register"
+		},
+		{
+			"id": "pocut-vs-pocuvat",
+			"a": "počuť",
+			"b": "počúvať",
+			"rule": "počuť is hearing: the sound reaches you; počúvať is listening: you pay attention on purpose.",
+			"bridge": "Exactly kuulma and kuulama: kuulen muusikat ≈ počujem hudbu, kuulan muusikat ≈ počúvam hudbu.",
+			"chapter": "media"
 		}
 	],
 	"excluded": [
@@ -177,6 +249,31 @@
 			"slug": "kupit",
 			"sk": "Tomáš by zmeškal vlak, ak by sa zastavil kúpiť si čokoládu.",
 			"why": "English and Slovak tenses do not match (verifier)."
+		},
+		{
+			"slug": "posledny",
+			"sk": "Za posledný rok veľa pršalo.",
+			"why": "minulý fits as well: the English says last year."
+		},
+		{
+			"slug": "vela",
+			"sk": "Za posledný rok veľa pršalo.",
+			"why": "veľmi pršalo is also right: it rained heavily."
+		},
+		{
+			"slug": "velmi",
+			"sk": "Ruže zvädli a Ania veľmi plakala.",
+			"why": "veľa plakala is also right."
+		},
+		{
+			"slug": "zmenit",
+			"sk": "Kde si môžem zmeniť peniaze?",
+			"why": "vymeniť peniaze is also right, and more common."
+		},
+		{
+			"slug": "spomenut",
+			"sk": "Zabudol som spomenúť niečo dôležité.",
+			"why": "This spomenúť means to mention, not to remember."
 		}
 	]
 }

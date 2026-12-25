@@ -25,8 +25,11 @@ function unitLine(u: UnitState, active: boolean): string {
 				? "Reached · prove it in a Speak scene"
 				: "Reached"
 			: u.status === "skipped"
-				? "Passed in placement"
+				? u.skippedBy === "exam"
+					? "Reached by exam"
+					: "Passed in placement"
 				: (u.needs ?? u.tagline);
+	if (u.skippedBy === "exam") return `Tested out${pct ? ` · ${pct}` : ""} · open any time`;
 	if (u.status === "skipped")
 		return u.kind === "tutor"
 			? "Passed in placement · open any time"
@@ -59,6 +62,7 @@ const WEAK_SOURCE_NAMES: Record<string, string> = {
 	lesson: "Lessons",
 	review: "Review",
 	chat: "Chats",
+	writing: "Writing",
 };
 
 function WeakSpotHover({ unit, weak }: { unit: UnitState; weak: WeakSpotSummary }) {
@@ -502,7 +506,7 @@ export function UnitRow({
 	);
 }
 
-export function ExamRow({ chapterId, summary }: { chapterId: string; summary: ExamSummary }) {
+export function ExamRow({ chapterId, summary, opens }: { chapterId: string; summary: ExamSummary; opens?: string }) {
 	const best = summary.best;
 	return (
 		<Link
@@ -519,7 +523,7 @@ export function ExamRow({ chapterId, summary }: { chapterId: string; summary: Ex
 			/>
 			<span className="min-w-0 flex-1">
 				<span className="block font-ui text-sm font-semibold text-foreground">Chapter exam</span>
-				<span className="block truncate font-ui text-xs text-muted-foreground">{examLine(summary)}</span>
+				<span className="block text-pretty font-ui text-xs text-muted-foreground">{examLine(summary, opens)}</span>
 			</span>
 		</Link>
 	);

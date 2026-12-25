@@ -4,7 +4,8 @@ import { learnerProfileSegment } from "../agent/learner-profile.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
 import { askModel } from "../agent/ask-model.ts";
-import { allChapters, curriculumState } from "../core/curriculum.ts";
+import { learnerCurriculum } from "../agent/learner-curriculum.ts";
+import { allChapters } from "../core/curriculum.ts";
 import { buildLesson, unitInfo, type LessonItem, type RepVerdict, type UnitId } from "../core/lesson.ts";
 import {
 	placementTiers,
@@ -180,7 +181,7 @@ export function startPlacement(opts: { recheck?: boolean } & PlacementOptions = 
 	const now = opts.now ?? new Date();
 	const p = progressStore.read();
 	const goal = p.goal ?? defaultGoal();
-	const state = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
+	const state = learnerCurriculum(p);
 	const from = opts.recheck ? tierForChapter(state.current) : 0;
 	const id = `pl_${now.getTime().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 	const s: PlacementSession = {

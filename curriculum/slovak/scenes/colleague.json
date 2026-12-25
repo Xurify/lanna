@@ -26,6 +26,7 @@
 			]
 		},
 		{
+			"exam": false,
 			"tutor": { "sk": "Super, ja tiež. Kávu chceš?", "en": "Great, me too. Do you want a coffee?" },
 			"options": [
 				{ "sk": "Áno, chcem. Ďakujem!", "correct": true, "lemmas": ["chcieť", "ďakujem"] },
@@ -45,7 +46,7 @@
 			"tutor": { "sk": "To je dobré. Ja som sa učila tri roky.", "en": "That is good. I studied it for three years." },
 			"options": [
 				{ "sk": "Tri roky? Ty hovoríš dobre!", "correct": true, "lemmas": ["rok", "hovoriť"] },
-				{ "sk": "Tri roky? Ty hovoríť dobre!", "why": "'Hovoríš' (you speak), not the infinitive 'hovoriť'." },
+				{ "sk": "Tri roky? Ty hovoriť dobre!", "why": "'Hovoríš' (you speak), not the infinitive 'hovoriť'." },
 				{ "sk": "Tri roky? Ty hovorím dobre!", "why": "'Hovoríš' is you speak; 'hovorím' is I speak." }
 			]
 		},

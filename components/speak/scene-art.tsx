@@ -12,6 +12,9 @@ const SCENE_MOTIFS: Record<string, CoverMotif> = {
 	station: "train",
 	restaurant: "plate",
 	hotel: "mountains",
+	news: "table",
+	flat: "home",
+	film: "friends",
 };
 
 function seedOf(text: string): number {

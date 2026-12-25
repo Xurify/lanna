@@ -95,6 +95,10 @@ where the format is not obvious.
   words, learner text, feedback, raw model reply, model and token usage, date.
   Identical passages and target sets reuse this record. Exported as \`writing.json\`.
   Unchecked drafts stay in browser storage on the device.
+- \`written-texts.jsonl\`: every text finished in Write: the prompt, what you
+  wrote, the text after your fixes, each slip (what it is about, what you
+  wrote, your fix, how many help steps you opened), XP, time and date. Checked
+  on this device with no model call. Exported as \`written-texts.json\`.
 - \`known.json\`: the words you marked as known (I know this): each word's
   slug, dictionary form and when, and \`updatedAt\`. They count as known
   wherever the app measures what you know.

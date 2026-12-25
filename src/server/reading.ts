@@ -6,7 +6,8 @@ import { emit } from "../core/events.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { PiEngine } from "../agent/models.ts";
 import { addMinutes, sessionMs } from "../core/active-time.ts";
-import { curriculumState, curriculumUnit, allChapters, STAGES, type Cefr } from "../core/curriculum.ts";
+import { learnerCurriculum } from "../agent/learner-curriculum.ts";
+import { curriculumUnit, allChapters, STAGES, type Cefr } from "../core/curriculum.ts";
 import { COVER_MOTIFS } from "../core/cover.ts";
 import { creditedWords, LEVEL_VOCAB } from "../core/milestones.ts";
 import { countryOf, foldDiacritics, type LanguageInfo } from "../core/language.ts";
@@ -278,7 +279,7 @@ export function knownWords(lexicon: Lexicon | null = loadLexicon(), level?: Cefr
 
 	const progress = progressSnapshot.record;
 	const goal = progress.goal ?? defaultGoal();
-	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
+	const state = learnerCurriculum(progress);
 	const at = level ?? state.level;
 	const chapter = allChapters().find((entry) => entry.id === state.current);
 	const met = new Set<string>();

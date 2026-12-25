@@ -645,6 +645,7 @@ describe("the chapter's episode on the shelf", () => {
 		const p = progressStore.read();
 		for (const id of ["words", "lx-greetings", "sounds", "lx-questions", "present", "vykanie"])
 			p.units[id] = { lessons: 3, reps: 30, correct: 30 };
+		p.exams.hello = [{ at: "2026-10-30T08:00:00Z", score: 9, total: 10, passed: true, misses: [] }];
 		progressStore.write(p);
 		const k = reading.knownWords();
 		assert.equal(k.chapter, "cafe", "the learner is now in the second chapter");

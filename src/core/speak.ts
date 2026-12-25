@@ -80,6 +80,27 @@ export const SPEAK_SCENES: SpeakScene[] = [
 			"a receptionist at a guest house in the mountains; I have a reservation for two nights, need the wifi and breakfast info",
 		task: "Check into your room, ask about breakfast times and the wifi password.",
 	},
+	{
+		id: "news",
+		title: "The news",
+		blurb: "Talk about the news with a neighbor",
+		brief: "my neighbor on the stairs who has just heard the news about a storm; we use vy with each other",
+		task: "Find out what happened, react to it, and say where you get your news.",
+	},
+	{
+		id: "flat",
+		title: "An apartment to rent",
+		blurb: "Call the owner of an apartment, politely",
+		brief: "the owner of an apartment to rent, on the phone; I want to see it and ask about the price and my dog",
+		task: "Arrange a visit, and ask politely about the price and about keeping a dog.",
+	},
+	{
+		id: "film",
+		title: "A film to recommend",
+		blurb: "Tell a friend about a film you saw",
+		brief: "a friend who asks what I watched over the weekend and wants to know if the film is worth seeing",
+		task: "Say what the film is about and what you thought of it, and arrange to see one together.",
+	},
 ];
 
 export interface SpeakSceneEntry extends SpeakScene {
