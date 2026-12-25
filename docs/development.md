@@ -74,7 +74,7 @@ See [compaction and accounting](compaction-accounting.md) for the local Pi cutof
 
 **Practice problems.** A practice session's tutor poses one problem at a time with `problem` and closes it with `conclude`; the problem stays open in the record until then, so a learner can leave and come back mid-problem. Dismissing a problem writes a marker, and the next input turns it into a concluded pair the model reads.
 
-**Research and PDF reading.** `research` and `pdf` run their reader inside the turn (up to five minutes, stopped with the turn) and return the brief as the tool's result, so the tutor answers from it in the same reply. The reader's model calls are a usage entry of their own, priced under the reader's model. The PDF reader renders pages with pdfjs and Skia (`src/agent/subagents/pdf-pages.ts`), with no browser, and opens only files the learner sent (`data/sources`).
+**Research and PDF reading.** `research` and `pdf` run their reader inside the turn (up to five minutes, stopped with the turn) and return the brief as the tool's result, so the tutor answers from it in the same reply. The reader's model calls are a usage entry of their own, priced under the reader's model. The PDF reader renders pages with pdfjs and Skia (`src/agent/pdf/document.ts`), with no browser, and opens only files the learner sent (`data/sources`).
 
 **Dictation.** Optional speech-to-text: the server mints short-lived Deepgram tokens; audio streams from the browser to Deepgram over a WebSocket, never through the server.
 

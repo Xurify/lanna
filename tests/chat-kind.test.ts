@@ -43,8 +43,8 @@ const CHAT_TOOLS = new Set([
 	"research",
 	"pdf",
 	"lookup_word",
-	"check_slovak",
-	"slovak_reference",
+	"check_text",
+	"language_reference",
 	"add_to_review",
 	"review_status",
 ]);

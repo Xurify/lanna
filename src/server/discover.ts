@@ -567,8 +567,8 @@ async function interestSearches(
 	if (!resolved) return kept?.queries ?? [];
 	const usage: StoryUsage = { model: resolved.model, steps: [] };
 	const prompt = `Write ${SEARCH_COUNT} searches.\n\nWhat they watch and follow:\n${lines.map((l) => `- ${l}`).join("\n")}`;
-	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-	const { text } = await runSubagent([], {
+	const { askModel } = await import("../agent/ask-model.ts");
+	const { text } = await askModel({
 		role: "researcher",
 		engine: resolved.engine,
 		systemPrompt: searchSystem(),

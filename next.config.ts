@@ -203,7 +203,7 @@ const nextConfig: NextConfig = {
 			"curriculum/**/*",
 			"src/agent/prompts/**/*",
 			"scripts/spotify_helper.py",
-			".claude/skills/slovak-language/references/*.md",
+			".claude/skills/{slovak,russian,eesti}-language/references/*.md",
 			"node_modules/pdfjs-dist/package.json",
 			"node_modules/pdfjs-dist/legacy/build/pdf.mjs",
 			"node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { learnerProfileSegment } from "../agent/learner-profile.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { allChapters, curriculumState } from "../core/curriculum.ts";
 import { buildLesson, unitInfo, type LessonItem, type RepVerdict, type UnitId } from "../core/lesson.ts";
 import {
@@ -121,7 +121,7 @@ function scriptedEngines(): { judge: PiEngine; probe: PiEngine } | null {
 }
 
 async function ask(engine: PiEngine, systemPrompt: string, prompt: string, usage: StoryUsage): Promise<string> {
-	const { text } = await runSubagent([], {
+	const { text } = await askModel({
 		role: "researcher",
 		engine,
 		systemPrompt,

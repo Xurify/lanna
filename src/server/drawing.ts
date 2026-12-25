@@ -4,7 +4,7 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
 import { PATHS } from "../../config.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { parseSketch } from "../core/sketch.ts";
 
 const DRAWING_PROMPT = path.join(PATHS.root, "src", "agent", "prompts", "drawing", "10-drawing.md");
@@ -42,7 +42,7 @@ export async function drawForReply(opts: {
 	const timeout = AbortSignal.timeout(opts.timeoutMs ?? DRAWING_TIMEOUT_MS);
 	const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
 	try {
-		const { text } = await runSubagent([], {
+		const { text } = await askModel({
 			role: "teacher",
 			engine: opts.engine,
 			systemPrompt: fs.readFileSync(DRAWING_PROMPT, "utf-8"),

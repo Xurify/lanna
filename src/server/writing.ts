@@ -1,6 +1,6 @@
 import { PATHS } from "../../config.ts";
 import { piEngineForSpec } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import type { StoryUsage } from "../core/reading.ts";
 import {
 	parseWritingFeedback,
@@ -90,7 +90,7 @@ export async function checkWriting(
 			if (!model || !providerKeyPresent(model.provider))
 				throw new Error("Set up the Cheap model in Settings to get writing feedback. Your draft stays here.");
 			usage.model = `${model.provider}:${model.id}`;
-			const result = await runSubagent([], {
+			const result = await askModel({
 				role: "researcher",
 				engine: piEngineForSpec({ ...model, thinkingLevel: "off" }),
 				systemPrompt: system,

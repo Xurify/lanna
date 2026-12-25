@@ -1,7 +1,7 @@
 import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
 import fs from "node:fs";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import type { LanguageInfo } from "../core/language.ts";
 import type { StoryUsage } from "../core/reading.ts";
 import { plainMeaning } from "../core/word-estimate.ts";
@@ -143,7 +143,7 @@ export async function judgeMeaning(
 	const real = marker(opts.engine);
 	if (!real) return null;
 	try {
-		const { text } = await runSubagent([], {
+		const { text } = await askModel({
 			role: "researcher",
 			engine: real.engine,
 			systemPrompt: meaningJudgeSystem(),

@@ -4,7 +4,7 @@ import { parseRouterOutput, routerSystemPrompt, type ExplanationRoute } from "..
 import type { EffectiveSettings } from "../core/settings-resolution.ts";
 import { explanationBank } from "./explanation-bank.ts";
 import { piEngineForSpec, withThinkingLevel, type PiEngine } from "./models.ts";
-import { runSubagent } from "./subagents/pi-run.ts";
+import { askModel } from "./ask-model.ts";
 
 export function routerEngineFor(
 	settings: EffectiveSettings,
@@ -38,7 +38,7 @@ export async function routeExplanationQuestion(options: {
 		? `Recent chat context:\n${options.recentContext.trim()}\n\nLatest learner message:\n${options.question}`
 		: options.question;
 	try {
-		const subagentResult = await runSubagent([], {
+		const modelReply = await askModel({
 			role: "researcher",
 			engine: withThinkingLevel(options.engine, "off"),
 			systemPrompt: routerSystemPrompt(bank, options.profile),
@@ -48,7 +48,7 @@ export async function routeExplanationQuestion(options: {
 			onUsage: options.onUsage,
 		});
 		const validIds = new Set(bank.map((entry) => entry.id));
-		const route = parseRouterOutput(subagentResult.text, validIds);
+		const route = parseRouterOutput(modelReply.text, validIds);
 		const entry = route.entryId ? (findExplanationById(bank, route.entryId) ?? null) : null;
 		return { route, entry };
 	} catch (error) {

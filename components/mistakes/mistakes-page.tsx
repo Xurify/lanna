@@ -132,7 +132,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 					</p>
 				)}
 
-				{a && a.reps === 0 && !a.chat?.answers && !(a.hardwords ?? 0) ? (
+				{a && a.reps === 0 && !a.chat?.answers && !a.chat?.unprompted && !(a.hardwords ?? 0) ? (
 					<EmptyState
 						className="mt-8"
 						testid="mistakes-empty"
@@ -542,12 +542,13 @@ function MixupsSection({ a }: { a: MistakeAnalysis }) {
 
 function ChatSection({ chat }: { chat: ChatAnalysis }) {
 	const lang = useActiveLanguage();
-	if (!chat.misses) return null;
+	const unprompted = chat.unprompted ?? 0;
+	if (!chat.misses && !unprompted) return null;
 	return (
 		<Section
 			id="mistakes-chats"
 			title="From your chats"
-			line={`${chat.answers} graded ${chat.answers === 1 ? "answer" : "answers"} in ${chat.chats} ${chat.chats === 1 ? "chat" : "chats"}: ${chat.firstTryRight} right with no hint, ${chat.misses} missed${chat.hinted ? `, ${chat.hinted} right after a hint` : ""}. A unit missed ${WEAK_CHAT_MISSES} times in ${WEAK_CHAT_DAYS} days goes on Today as a weak spot.`}
+			line={`${chat.answers} graded ${chat.answers === 1 ? "answer" : "answers"} in ${chat.chats} ${chat.chats === 1 ? "chat" : "chats"}: ${chat.firstTryRight} right with no hint, ${chat.misses} missed${chat.hinted ? `, ${chat.hinted} right after a hint` : ""}.${unprompted ? ` ${unprompted} more in messages you wrote on your own.` : ""} A unit missed ${WEAK_CHAT_MISSES} times in ${WEAK_CHAT_DAYS} days goes on Today as a weak spot.`}
 		>
 			{chat.units.length > 0 && (
 				<ul className="q-card flex flex-col divide-y divide-border" data-testid="mistakes-chat-units">

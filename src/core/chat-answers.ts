@@ -8,6 +8,7 @@ export interface ChatAnswer {
 	expected: string;
 	focus: string;
 	hinted: boolean;
+	unprompted?: boolean;
 	unit?: string;
 }
 
@@ -68,8 +69,10 @@ export function chatScore(messages: ReadonlyArray<{ role: string; parts: readonl
 				continue;
 			}
 			if (part.type !== "tool-grade" || pending !== "answer") continue;
-			const input = part.input as { verdict?: ChatVerdict; hinted?: boolean; focus?: string } | undefined;
-			if (!input?.verdict) continue;
+			const input = part.input as
+				| { verdict?: ChatVerdict; hinted?: boolean; unprompted?: boolean; focus?: string }
+				| undefined;
+			if (!input?.verdict || input.unprompted) continue;
 			pending = null;
 			asked++;
 			if ((input.verdict === "right" || input.verdict === "slip") && !input.hinted) firstTryRight++;
@@ -86,8 +89,9 @@ export function questionOpen(messages: ReadonlyArray<{ role: string; parts: read
 		for (const part of message.parts) {
 			if (!completedChatRecord(part)) continue;
 			if (part.type === "tool-pose") open = true;
-			else if (part.type === "tool-grade")
-				open = (part.input as { verdict?: ChatVerdict } | undefined)?.verdict === "wrong";
+			if (part.type !== "tool-grade") continue;
+			const grade = part.input as { verdict?: ChatVerdict; unprompted?: boolean } | undefined;
+			if (!grade?.unprompted) open = grade?.verdict === "wrong";
 		}
 	}
 	return open;

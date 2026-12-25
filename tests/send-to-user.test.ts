@@ -12,7 +12,7 @@ import {
 	type FauxResponseStep,
 } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../src/agent/models.ts";
-import { runSubagent } from "../src/agent/subagents/pi-run.ts";
+import { askModel } from "../src/agent/ask-model.ts";
 import { composeInstructions, createChatAgent } from "../src/agent/teacher-agent.ts";
 import { SEND_TO_USER_TOOL, sendToUserText, userFacingTextOf, type LannaMessage } from "../src/core/chat-messages.ts";
 import { sessionMarkdown } from "../src/core/session-markdown.ts";
@@ -72,7 +72,7 @@ describe("send_to_user retired from active agents", () => {
 		assert.ok(agent.state.systemPrompt.startsWith(composeInstructions("chat")));
 		assert.ok(!agent.state.systemPrompt.includes(SEND_TO_USER_TOOL));
 
-		await runSubagent([], {
+		await askModel({
 			role: "researcher",
 			engine,
 			systemPrompt: "Synthetic fixture.",

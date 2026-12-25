@@ -1,5 +1,5 @@
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { addMinutes } from "../core/active-time.ts";
 import { fillerKit } from "./fillers.ts";
 import { rescueKit } from "./rescue.ts";
@@ -115,7 +115,7 @@ export async function analyseTalk(input: LiveCallInput, opts: TalkOptions = {}):
 	let model: string | undefined;
 	if (engine) {
 		try {
-			const { text } = await runSubagent([], {
+			const { text } = await askModel({
 				role: "researcher",
 				engine: engine.engine,
 				systemPrompt: reviewSystem(lang.english),

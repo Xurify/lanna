@@ -1,5 +1,5 @@
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { addMinutes } from "../core/active-time.ts";
 import { repXp } from "../core/lesson.ts";
 import type { StoryUsage } from "../core/reading.ts";
@@ -53,7 +53,7 @@ export async function findSections(
 	if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const usage: StoryUsage = { model: resolved.model, steps: [] };
 	const prompt = sectionsPrompt(video, video.level);
-	const { text } = await runSubagent([], {
+	const { text } = await askModel({
 		role: "researcher",
 		engine: resolved.engine,
 		systemPrompt: sectionsSystem(activeLanguage().english),

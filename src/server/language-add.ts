@@ -13,7 +13,7 @@ import {
 	readProfileChoice,
 	saveProfileChoice,
 } from "../../config.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import {
 	catalogLanguage,
 	LANGUAGE_CATALOG,
@@ -564,13 +564,13 @@ const askOn =
 			...engine,
 			streamFn: ((m, c, o) => engine.streamFn(m, c, { ...o, maxTokens: cap })) as typeof engine.streamFn,
 		};
-		const { text, newMessages } = await runSubagent([], {
+		const { text, stopReason } = await askModel({
 			role: "researcher",
 			engine: capped,
 			systemPrompt: system,
 			prompt,
 			maxTurns: 1,
-			shouldStop: () => signal.aborted,
+			abortSignal: signal,
 			onUsage: (u: Usage) =>
 				usage.steps.push({
 					inputTokens: u.input,
@@ -581,8 +581,7 @@ const askOn =
 					reasoningTokens: u.reasoning,
 				}),
 		});
-		const last = [...newMessages].reverse().find((m) => m.role === "assistant") as { stopReason?: string } | undefined;
-		return { text, usage, level: engine.level ?? "off", cut: last?.stopReason === "length" };
+		return { text, usage, level: engine.level ?? "off", cut: stopReason === "length" };
 	};
 
 function jsonOf(text: string): unknown {

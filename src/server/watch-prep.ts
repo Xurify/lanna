@@ -1,6 +1,6 @@
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { knownCoverage, type StoryUsage } from "../core/reading.ts";
 import { captionLanguageName } from "../core/language.ts";
 import { foreignCaptions, videoCoverage, type VideoRecord } from "../core/watch.ts";
@@ -109,7 +109,7 @@ export async function makePrep(id: string, opts: PrepOptions = {}): Promise<Prep
 	const name = activeLanguage().english;
 	const usage: StoryUsage = { model: resolved.model, steps: [] };
 	const ask = async (system: string, prompt: string) => {
-		const { text } = await runSubagent([], {
+		const { text } = await askModel({
 			role: "researcher",
 			engine: resolved.engine,
 			systemPrompt: system,

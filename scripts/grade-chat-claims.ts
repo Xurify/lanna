@@ -26,7 +26,7 @@ if (!outFile || inputs.length === 0) {
 
 const { initAuthEnv } = await import("../src/server/keys.ts");
 const { piEngineForSpec } = await import("../src/agent/models.ts");
-const { runSubagent } = await import("../src/agent/subagents/pi-run.ts");
+const { askModel } = await import("../src/agent/ask-model.ts");
 initAuthEnv();
 
 const GRADER = process.env.GRADER ?? "anthropic/claude-opus-5-5:medium";
@@ -97,7 +97,7 @@ async function grade(r: Result): Promise<Claim[] | null> {
 	const prompt = `Learner asked: ${r.question}\n${r.rubric ? `What a right answer must say: ${r.rubric}\n` : ""}\nTutor's reply:\n"""\n${r.reply}\n"""`;
 	const text = engine
 		? (
-				await runSubagent([], {
+				await askModel({
 					role: "researcher",
 					engine,
 					systemPrompt,

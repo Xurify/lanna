@@ -37,7 +37,7 @@ if (!outDir || configArgs.length === 0 || !process.env.LANNA_DATA_DIR) {
 
 const { initAuthEnv } = await import("../src/server/keys.ts");
 const { piEngineForSpec } = await import("../src/agent/models.ts");
-const { runSubagent } = await import("../src/agent/subagents/pi-run.ts");
+const { askModel } = await import("../src/agent/ask-model.ts");
 const { checkerNote, checkSlovak, ownReplyNote } = await import("../src/core/slovak-check.ts");
 const { slovakLookup } = await import("../src/agent/lexicon.ts");
 // The server does this at boot: saved keys become the provider env vars.
@@ -177,7 +177,7 @@ async function ask(model: string, level: string, skill: boolean, check: boolean,
 	};
 	try {
 		const run = (prompt: string) =>
-			runSubagent([], {
+			askModel({
 				role: "researcher",
 				engine,
 				systemPrompt: systemPrompt(item, skill),

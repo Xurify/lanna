@@ -1,7 +1,7 @@
 type ReferencePassage = { chapter: string; heading: string; text: string; score: number };
 
 const IGNORED = new Set(
-	"the and for with when what why how does that this than not are was use used using slovak word words form forms rule rules say mean means between which take takes into from like about after before there their they them have has can to of in is it on at an or be as by if we he me my different difference change changes changed always never same both another thing things person people really actually explain instead question sentence example way ways one two".split(
+	"the and for with when what why how does that this than not are was use used using slovak russian estonian word words form forms rule rules say mean means between which take takes into from like about after before there their they them have has can to of in is it on at an or be as by if we he me my different difference change changes changed always never same both another thing things person people really actually explain instead question sentence example way ways one two".split(
 		" ",
 	),
 );
@@ -11,7 +11,7 @@ const MIN_SCORE_RATIO = 0.45;
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function stem(word: string): string {
-	const bare = word.replace(/[aeiouy]+$/u, "");
+	const bare = word.replace(/[aeiouyаеиоуыэюяь]+$/u, "");
 	const kept = bare.length >= 3 ? bare : word;
 	return kept.slice(0, Math.max(STEM, kept.length - 3));
 }

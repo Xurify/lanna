@@ -116,8 +116,8 @@ async function writeNearMisses(
 ): Promise<void> {
 	const input = { in: 0, out: 0 };
 	const prompt = `Sentences (${activeLanguage().english} — right English translation):\n${JSON.stringify(need.map((n) => [n.sentence, n.translation]))}\n\nReturn {"near": [...]} with ${need.length} pairs.`;
-	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-	const { text } = await runSubagent([], {
+	const { askModel } = await import("../agent/ask-model.ts");
+	const { text } = await askModel({
 		role: "researcher",
 		engine: resolved.engine,
 		systemPrompt: distractorSystem(),

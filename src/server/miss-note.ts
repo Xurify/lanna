@@ -48,8 +48,8 @@ export function ensureMissNote(a: LexiconEntry, b: LexiconEntry, opts: MissNoteO
 
 async function ask(engine: PiEngine, systemPrompt: string, prompt: string): Promise<{ text: string; cost: number }> {
 	let cost = 0;
-	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-	const { text } = await runSubagent([], {
+	const { askModel } = await import("../agent/ask-model.ts");
+	const { text } = await askModel({
 		role: "researcher",
 		engine,
 		systemPrompt,

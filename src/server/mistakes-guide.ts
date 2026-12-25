@@ -1,4 +1,4 @@
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { loadLexicon } from "../agent/lexicon.ts";
 import { digest, guideFacts, guideReadiness, parseGuide } from "../core/mistakes.ts";
 import { addGuideProbes, mixupFamiliesFor, mixupLexicon } from "../core/mixups.ts";
@@ -42,7 +42,7 @@ function guideEngine(): { engine: PiEngine; model: string } | null {
 }
 
 export async function writeGuide(
-	opts: { force?: boolean; now?: Date; engine?: Parameters<typeof runSubagent>[1]["engine"]; model?: string } = {},
+	opts: { force?: boolean; now?: Date; engine?: Parameters<typeof askModel>[0]["engine"]; model?: string } = {},
 ): Promise<MistakesReport> {
 	const saved = analysisStore.read();
 	const analysis = saved.analysis ?? analyzeNow(opts.now).analysis;
@@ -64,7 +64,7 @@ export async function writeGuide(
 	const steps: ReturnType<typeof usageStep>[] = [];
 	let text: string;
 	try {
-		({ text } = await runSubagent([], {
+		({ text } = await askModel({
 			role: "researcher",
 			engine: resolved.engine,
 			systemPrompt: mistakesGuideSystem(),

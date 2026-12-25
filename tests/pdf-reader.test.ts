@@ -1,264 +1,107 @@
-/**
- * The pdf-reader sub-agent (sources v0) — the hand-rolled loop on a faux
- * engine: triage→extract→brief flow, the unread-finish doctrine gate, the
- * render path via the renderer fake, and the unreadable-source failure.
- * The pdfjs layer itself is covered by pdf-ops.test.ts against the fixture.
- */
 import assert from "node:assert/strict";
-import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import { after, before, describe, it } from "node:test";
-import {
-	createFauxCore,
-	fauxAssistantMessage,
-	fauxText,
-	fauxToolCall,
-	type FauxResponseStep,
-} from "@earendil-works/pi-ai";
+import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, type Message } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../src/agent/models.ts";
-import { runPdfReaderAgent } from "../src/agent/subagents/pdf-reader.ts";
-import type { PdfPageRenderer } from "../src/agent/subagents/pdf-pages.ts";
+import { readPdf } from "../src/agent/pdf/reader.ts";
+import type { PagePainter } from "../src/agent/pdf/tools.ts";
 import { sendCopy, unsend } from "./fixtures/sent-files.ts";
 
-const FIXTURE = path.join(import.meta.dirname, "fixtures", "sample-3page.pdf");
-const NOT_A_PDF = path.join(import.meta.dirname, "fixtures", "not-a-pdf.txt");
-const SENT = "pdf-reader";
-const OUTSIDE = "Only the PDFs and images the learner sends with the composer's buttons can be read.";
+const FIXTURES = path.join(import.meta.dirname, "fixtures");
+const SAMPLE = path.join(FIXTURES, "sample-3page.pdf");
+const FOLDER = "pdf-reader";
+const NOT_SENT = "Only the PDFs and images the learner sends with the composer's buttons can be read.";
 
-function fauxEngine(steps: FauxResponseStep[]): PiEngine {
-	const faux = createFauxCore({ tokenSize: { min: 64, max: 64 } });
-	faux.setResponses(steps);
-	return { model: faux.getModel(), streamFn: faux.streamSimple };
-}
+type Step = [tool: string, input: Record<string, string | number | boolean>] | string;
 
-/** Runs the reader on a path it must refuse, counting any model call. */
-async function refused(input: string) {
-	let modelCalls = 0;
-	const engine = fauxEngine([]);
-	engine.streamFn = () => {
-		modelCalls++;
-		throw new Error("the model must not be called");
-	};
-	const result = await runPdfReaderAgent({ path: input, question: "anything" }, { engine });
-	return { result, modelCalls };
-}
-
-const PNG_1PX = Buffer.from([
-	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
-	0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0a, 0x49,
-	0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00,
-	0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
-]);
-
-function fakeRenderer(
-	rendered: { pages: number[] } = { pages: [] },
-): PdfPageRenderer & { calls: string[]; paths: string[] } {
-	const calls: string[] = [];
-	const paths: string[] = [];
-	return {
-		calls,
-		paths,
-		renderPdfPages: async (pdfPath, pages) => {
-			paths.push(pdfPath);
-			calls.push(`render:${pages.join(",")}`);
-			rendered.pages.push(...pages);
-			return pages.map((page) => ({ page, png: PNG_1PX }));
+function readerThat(...steps: Step[]) {
+	const faux = createFauxCore({});
+	const contexts: Message[][] = [];
+	faux.setResponses(
+		steps.map(
+			(step, index) => () =>
+				typeof step === "string"
+					? fauxAssistantMessage([fauxText(step)])
+					: fauxAssistantMessage([fauxToolCall(step[0], step[1] as never, { id: `call-${index}` })], {
+							stopReason: "toolUse",
+						}),
+		),
+	);
+	const engine: PiEngine = {
+		model: faux.getModel(),
+		streamFn: (model, context, options) => {
+			contexts.push(context.messages as Message[]);
+			return faux.streamSimple(model, context, options);
 		},
 	};
+	return { engine, contexts };
 }
 
-describe("pdf-reader source paths", () => {
-	const relativePath = path.join(SENT, "Course notes", "sample document.pdf");
-	let absolutePath: string;
+const paint: PagePainter = async (_file, pages) => pages.map((page) => ({ page, png: Buffer.from("png") }));
 
-	before(() => {
-		absolutePath = sendCopy(FIXTURE, relativePath);
-	});
-
-	after(() => unsend(SENT));
-
-	for (const kind of ["absolute", "relative"] as const) {
-		it(`${kind} path to a sent PDF reaches text tools and rendering as the same absolute path`, async () => {
-			const inputPath = kind === "absolute" ? absolutePath : relativePath;
-			const renderer = fakeRenderer();
-			const engine = fauxEngine([
-				fauxAssistantMessage([fauxToolCall("pdf_info", {}, { id: "i1" })], { stopReason: "toolUse" }),
-				fauxAssistantMessage([fauxToolCall("pdf_search", { query: "integral", literal: true }, { id: "s1" })], {
-					stopReason: "toolUse",
-				}),
-				fauxAssistantMessage([fauxToolCall("pdf_extract", { pages: "2" }, { id: "e1" })], { stopReason: "toolUse" }),
-				fauxAssistantMessage([fauxToolCall("pdf_render", { pages: "3" }, { id: "r1" })], { stopReason: "toolUse" }),
-				fauxAssistantMessage([fauxText("Read the requested document (p. 1, p. 2, p. 3).")]),
-			]);
-			let lastContext = "";
-			const stream = engine.streamFn;
-			engine.streamFn = (...args) => {
-				lastContext = JSON.stringify(args[1]);
-				return stream(...args);
-			};
-			const result = await runPdfReaderAgent(
-				{ path: inputPath, question: "Read the document" },
-				{ engine, pdfPages: renderer },
-			);
-			assert.equal(result.path, absolutePath);
-			assert.match(result.brief, /^Read the requested document/);
-			assert.match(lastContext, /Pages: 3/, "metadata opened the sent PDF");
-			assert.deepEqual(result.pagesRead, [2, 3]);
-			assert.deepEqual(result.pagesConsulted, [1, 2, 3], "search and extraction opened the sent PDF");
-			assert.deepEqual(renderer.paths, [absolutePath]);
-		});
-	}
-
-	it("a PDF outside the sent-files folder is refused before any model call", async () => {
-		const { result, modelCalls } = await refused(FIXTURE);
-		assert.equal(result.path, FIXTURE);
-		assert.equal(result.brief, `PDF failed: ${OUTSIDE}`);
-		assert.equal(modelCalls, 0);
-		assert.deepEqual(result.pagesRead, []);
-		assert.deepEqual(result.pagesConsulted, []);
-	});
-
-	it("a PDF in the OS temp dir is refused the same way", async () => {
-		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-pdf-outside-"));
-		try {
-			const file = path.join(dir, "sample document.pdf");
-			fs.copyFileSync(FIXTURE, file);
-			const { result, modelCalls } = await refused(file);
-			assert.equal(result.brief, `PDF failed: ${OUTSIDE}`);
-			assert.equal(modelCalls, 0);
-		} finally {
-			fs.rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	it("a symbolic link in the sent-files folder that points outside is refused before any model call", async (t) => {
-		const link = path.join(path.dirname(absolutePath), "escape.pdf");
-		try {
-			fs.symlinkSync(FIXTURE, link, "file");
-		} catch (err) {
-			if ((err as { code?: string }).code === "EPERM") return t.skip("creating symlinks needs privileges on this PC");
-			throw err;
-		}
-		try {
-			const { result, modelCalls } = await refused(link);
-			assert.equal(result.brief, `PDF failed: ${OUTSIDE}`);
-			assert.equal(modelCalls, 0);
-		} finally {
-			fs.rmSync(link, { force: true });
-		}
-	});
-
-	it("a missing sent file fails before any model call", async () => {
-		const missing = path.join(SENT, "Course notes", "missing.pdf");
-		const { result, modelCalls } = await refused(missing);
-		assert.equal(result.path, missing);
-		assert.equal(result.brief, `PDF failed: No such file: ${missing}`);
-		assert.equal(modelCalls, 0);
-		assert.deepEqual(result.pagesRead, []);
-		assert.deepEqual(result.pagesConsulted, []);
-	});
-});
-
-describe("pdf-reader loop (faux engine)", () => {
+describe("reading a PDF for the tutor", () => {
 	let sent: string;
-
 	before(() => {
-		sent = sendCopy(FIXTURE, path.join(SENT, "loop", "sample-3page.pdf"));
+		sent = sendCopy(SAMPLE, path.join(FOLDER, "Course notes", "sample document.pdf"));
 	});
+	after(() => unsend(FOLDER));
 
-	after(() => unsend(SENT));
-
-	it("triage → extract → final brief: pagesConsulted tracks the extract", async () => {
-		const engine = fauxEngine([
-			fauxAssistantMessage([fauxToolCall("pdf_info", {}, { id: "i1" })], { stopReason: "toolUse" }),
-			fauxAssistantMessage([fauxToolCall("pdf_extract", { pages: "1-2" }, { id: "e1" })], { stopReason: "toolUse" }),
-			fauxAssistantMessage([fauxText("The integral rule appears on page 1 (p. 1). Pages consulted: 1, 2")]),
-		]);
-		const result = await runPdfReaderAgent({ path: sent, question: "what is the integral of x?" }, { engine });
-		assert.equal(result.path, sent);
-		assert.match(result.brief, /integral rule/);
-		assert.deepEqual(result.pagesRead, [1, 2], "extracted pages are read pages");
-		assert.deepEqual(result.pagesConsulted, [1, 2]);
-	});
-
-	it("the unread-finish gate: a brief with zero consultation is bounced, not delivered", async () => {
-		let nudged = false;
-		const engine = fauxEngine([
-			// first finish attempt with NOTHING read — the loop must inject the
-			// nudge and keep going rather than deliver invention
-			fauxAssistantMessage([fauxText("The answer is 42, trust me.")]),
-			// after the nudge: consult, then brief honestly
-			fauxAssistantMessage([fauxToolCall("pdf_search", { query: "integral", literal: false }, { id: "s1" })], {
-				stopReason: "toolUse",
-			}),
-			fauxAssistantMessage([fauxText("Found it on page 1 (p. 1): the integral of x dx.")]),
-		]);
-		const result = await runPdfReaderAgent(
-			{ path: sent, question: "integral of x?" },
-			{ engine, onActivity: (line) => void (line && (nudged ||= line.startsWith("pdf_search"))) },
+	it("tells pages it read from pages a search only touched", async () => {
+		const activity: string[] = [];
+		const { engine } = readerThat(
+			["pdf_outline", {}],
+			["pdf_find", { query: "integral", literal: true }],
+			["pdf_text", { pages: "2" }],
+			["pdf_look", { pages: "3" }],
+			"The law is on (p. 2).",
 		);
-		assert.match(result.brief, /Found it on page 1/);
-		assert.deepEqual(result.pagesRead, [], "search hits consult but do not read (the split)");
-		assert.deepEqual(result.pagesConsulted, [1]);
-		// and the gate lets it through: search hits ARE genuine consultation
-		// the first (invention) answer must NOT be the delivered brief
-		assert.notEqual(result.brief, "The answer is 42, trust me.");
-	});
-
-	it("the render path: images ride a user message after tool results; pages counted", async () => {
-		const renderer = fakeRenderer();
-		const engine = fauxEngine([
-			fauxAssistantMessage([fauxToolCall("pdf_render", { pages: "2-3", dpi: 150 }, { id: "r1" })], {
-				stopReason: "toolUse",
-			}),
-			fauxAssistantMessage([fauxText("The physics formula is visible on page 2 (p. 2).")]),
-		]);
-		const result = await runPdfReaderAgent(
-			{ path: sent, question: "what is the force formula?" },
-			{ engine, pdfPages: renderer },
+		const result = await readPdf(
+			{ path: path.join(FOLDER, "Course notes", "sample document.pdf"), question: "Which law?" },
+			{ engine, paint, onActivity: (line) => activity.push(line) },
 		);
-		assert.deepEqual(result.pagesRead, [2, 3], "rendered pages are read pages");
-		assert.deepEqual(result.pagesConsulted, [2, 3]);
-		assert.deepEqual(renderer.calls, ["render:2,3"]);
-	});
-
-	it("a failed render degrades to an error note, text tools still work", async () => {
-		const engine = fauxEngine([
-			fauxAssistantMessage([fauxToolCall("pdf_render", { pages: "1", dpi: 150 }, { id: "r1" })], {
-				stopReason: "toolUse",
-			}),
-			// the reader adapts after the error: extract instead, then brief
-			fauxAssistantMessage([fauxToolCall("pdf_extract", { pages: "1" }, { id: "e1" })], {
-				stopReason: "toolUse",
-			}),
-			fauxAssistantMessage([fauxText("Extracted instead: the calculus line (p. 1).")]),
+		assert.deepEqual(result, {
+			path: sent,
+			question: "Which law?",
+			brief: "The law is on (p. 2).",
+			pagesRead: [2, 3],
+			pagesConsulted: [1, 2, 3],
+		});
+		assert.deepEqual(activity, [
+			"Opening the PDF",
+			'Searching the PDF for "integral"',
+			"Reading pages 2",
+			"Looking at page 3",
 		]);
-		const result = await runPdfReaderAgent(
-			{ path: sent, question: "page 1 content?" },
-			{
-				engine,
-				pdfPages: {
-					renderPdfPages: async () => {
-						throw new Error("render failed");
-					},
-				},
-			},
-		);
-		assert.match(result.brief, /Extracted instead/);
-		assert.deepEqual(result.pagesRead, [1]);
-		assert.deepEqual(result.pagesConsulted, [1]);
 	});
 
-	it("an unreadable sent file fails deterministically before any model call", async () => {
-		const unreadable = sendCopy(NOT_A_PDF, path.join(SENT, "loop", "not-a-pdf.txt"));
-		const engine = fauxEngine([fauxAssistantMessage([fauxText("never reached")])]);
-		const result = await runPdfReaderAgent({ path: unreadable, question: "anything" }, { engine });
-		// had the model been consulted, the brief would be its text instead
-		assert.match(result.brief, /^PDF failed:/);
-		assert.ok(!result.brief.includes(OUTSIDE), "the file is sent, so the failure is the parse, not the refusal");
-		assert.ok(!result.brief.includes("never reached"));
-		assert.deepEqual(result.pagesRead, []);
-		assert.deepEqual(result.pagesConsulted, []);
+	it("sends back an answer written without opening a page", async () => {
+		const { engine, contexts } = readerThat("It is 42.", ["pdf_text", { pages: "1" }], "It is x²/2 (p. 1).");
+		const result = await readPdf({ path: sent, question: "What is the integral?" }, { engine });
+		assert.equal(result.brief, "It is x²/2 (p. 1).");
+		assert.match(JSON.stringify(contexts[1]!.at(-1)), /You have not opened a single page/);
+	});
+
+	it("lets the reader recover from a page it could not look at", async () => {
+		const { engine, contexts } = readerThat(["pdf_look", { pages: "1" }], ["pdf_text", { pages: "1" }], "Read (p. 1).");
+		const result = await readPdf(
+			{ path: sent, question: "Page 1?" },
+			{ engine, paint: () => Promise.reject(new Error("no canvas")) },
+		);
+		assert.match(JSON.stringify(contexts[1]!.at(-1)), /no canvas/);
+		assert.deepEqual([result.brief, result.pagesRead], ["Read (p. 1).", [1]]);
+	});
+
+	it("fails before any model call on a file the learner did not send, a missing one and a broken one", async () => {
+		const broken = sendCopy(path.join(FIXTURES, "not-a-pdf.txt"), path.join(FOLDER, "broken.pdf"));
+		for (const [file, reason] of [
+			[SAMPLE, NOT_SENT],
+			[path.join(FOLDER, "missing.pdf"), "No such file"],
+			[broken, "Invalid PDF"],
+		] as const) {
+			const { engine, contexts } = readerThat("never");
+			const result = await readPdf({ path: file, question: "Anything" }, { engine });
+			assert.ok(result.brief.startsWith(`PDF failed: ${reason}`), result.brief);
+			assert.deepEqual([contexts.length, result.pagesConsulted], [0, []]);
+		}
 	});
 });

@@ -438,8 +438,8 @@ export async function addCustomMilestone(
 	const usage = { model: resolved.model, steps: [] as ReturnType<typeof usageStep>[] };
 	let answer: string;
 	try {
-		const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-		({ text: answer } = await runSubagent([], {
+		const { askModel } = await import("../agent/ask-model.ts");
+		({ text: answer } = await askModel({
 			role: "researcher",
 			engine: resolved.engine,
 			systemPrompt: customMilestoneSystem(),

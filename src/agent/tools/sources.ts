@@ -1,14 +1,11 @@
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { Type } from "typebox";
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { PdfResult, ResearchResult } from "../../core/contracts/jobs.ts";
 import type { SearchProvider } from "../../core/search.ts";
 import type { PiEngine } from "../models.ts";
-import { runPdfReaderAgent } from "../subagents/pdf-reader.ts";
-import { runResearcherAgent } from "../subagents/researcher.ts";
+import { readPdf } from "../pdf/reader.ts";
+import { researchWeb } from "../web/researcher.ts";
 
 const READER_LIMIT_MS = 5 * 60_000;
 
@@ -86,6 +83,12 @@ async function runReader<T>(
 	}
 }
 
+function researchStep(toolName: string, subject: string | undefined): string {
+	if (toolName === "web_search") return `Searching the web for "${subject}"`;
+	const site = subject ? URL.parse(subject)?.hostname : undefined;
+	return site ? `Reading ${site}` : "Reading a PDF";
+}
+
 function sourcesOf(brief: string, fetched: readonly string[]): ResearchResult["sources"] {
 	const sources: ResearchResult["sources"] = [];
 	const seen = new Set<string>();
@@ -122,32 +125,24 @@ export function sourceTools(ctx: SourceToolContext): Record<"research" | "pdf", 
 				const prompt = [
 					`Research question: ${input.question}`,
 					input.context?.trim() ? `Context (what this is needed for): ${input.context}` : null,
-					"Produce your final brief in the required format.",
 				]
 					.filter(Boolean)
 					.join("\n\n");
 				const fetched: string[] = [];
-				const pdfDir = await fs.mkdtemp(path.join(os.tmpdir(), "lanna-research-"));
-				try {
-					const brief = await runResearcherAgent(prompt, {
-						engine,
-						search: ctx.search,
-						pdfDir,
-						abortSignal: readerSignal,
-						chatId: ctx.chatId,
-						onUsage,
-						onToolStart: (toolName, args) => {
-							const url = (args as { url?: unknown } | undefined)?.url;
-							if (typeof url === "string" && (toolName === "web_fetch" || toolName === "web_fetch_pdf"))
-								fetched.push(url);
-							onUpdate?.(progress(`Researching: ${toolName}`));
-						},
-					});
-					if (!brief.trim()) return failed("the researcher wrote nothing");
-					return { brief: brief.trim(), sources: sourcesOf(brief, fetched) };
-				} finally {
-					await fs.rm(pdfDir, { recursive: true, force: true });
-				}
+				const brief = await researchWeb(prompt, {
+					engine,
+					search: ctx.search,
+					abortSignal: readerSignal,
+					chatId: ctx.chatId,
+					onUsage,
+					onToolStart: (toolName, toolInput) => {
+						const { url, query } = (toolInput ?? {}) as { url?: string; query?: string };
+						if (url && toolName.startsWith("web_")) fetched.push(url);
+						onUpdate?.(progress(researchStep(toolName, url ?? query)));
+					},
+				});
+				if (!brief) return failed("the researcher wrote nothing");
+				return { brief, sources: sourcesOf(brief, fetched) };
 			});
 			return textResult(result.brief, result);
 		},
@@ -166,7 +161,7 @@ export function sourceTools(ctx: SourceToolContext): Record<"research" | "pdf", 
 				pagesConsulted: [],
 			});
 			const result = await runReader(ctx, "pdf", signal, failed, (engine, readerSignal, onUsage) =>
-				runPdfReaderAgent(
+				readPdf(
 					{ path: input.path, question: input.question },
 					{
 						engine,

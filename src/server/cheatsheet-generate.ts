@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import {
 	draftFallbackTitle,
 	draftSystemPrompt,
@@ -58,7 +58,7 @@ export async function generateCheatsheetDraft(input: GenerateInput): Promise<Che
 
 	const engine = input.engine ?? storyEngine()?.engine;
 	if (!engine) throw new Error(aiMissing(aiStatus("cheap")));
-	const { text } = await runSubagent([], {
+	const { text } = await askModel({
 		role: "researcher",
 		engine,
 		systemPrompt: draftSystemPrompt({

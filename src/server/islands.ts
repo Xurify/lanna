@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PiEngine } from "../agent/models.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import {
 	addMinutes,
 	dayKey,
@@ -75,7 +75,7 @@ async function askForVault(
 	prompt: string,
 	level: Cefr,
 ): Promise<ChunkCandidate[]> {
-	const { text } = await runSubagent([], {
+	const { text } = await askModel({
 		role: "researcher",
 		engine: resolved.engine,
 		systemPrompt: vaultSystem(activeLanguage().english, level),

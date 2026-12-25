@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { activeProfile } from "../../config.ts";
 import { loadLexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import {
 	buildCatchItem,
 	catchBrief,
@@ -63,7 +63,7 @@ async function makeNext(opts: CatchOptions): Promise<CatchNext> {
 	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "faux:catch" } : storyEngine();
 	if (!resolved) return { view: null, reason: "New texts need an AI key. Add one in Settings → API keys." };
 	const language = activeLanguage().english;
-	const { text } = await runSubagent([], {
+	const { text } = await askModel({
 		role: "researcher",
 		engine: resolved.engine,
 		systemPrompt: `You write short practice sentences in ${language} for an adult learner. You answer with one JSON object and nothing else.`,

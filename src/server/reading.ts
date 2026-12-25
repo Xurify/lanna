@@ -858,8 +858,8 @@ async function draft(
 	onPartial?: (text: string) => void,
 	chatId?: string,
 ): Promise<StoryDraft> {
-	const { runSubagent } = await import("../agent/subagents/pi-run.ts");
-	const { text } = await runSubagent([], {
+	const { askModel } = await import("../agent/ask-model.ts");
+	const { text } = await askModel({
 		role: "researcher",
 		engine,
 		systemPrompt,

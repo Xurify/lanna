@@ -1,4 +1,4 @@
-import { runSubagent } from "../agent/subagents/pi-run.ts";
+import { askModel } from "../agent/ask-model.ts";
 import { listenGuideFacts, parseListenGuide, type ListenGuideRecord } from "../core/listen-guide.ts";
 import { digest } from "../core/mistakes.ts";
 import { LISTEN_MIN_MISSED, LISTEN_MIN_SESSIONS, LISTEN_MIN_TYPED } from "../core/listen-analysis.ts";
@@ -73,7 +73,7 @@ export async function writeListenGuide(
 		if (!resolved) throw new Error(aiMissing({ ready: false, reason: "no-model" }));
 		model = resolved.model;
 		try {
-			({ text } = await runSubagent([], {
+			({ text } = await askModel({
 				role: "researcher",
 				engine: resolved.engine,
 				systemPrompt: listenGuideSystem(),

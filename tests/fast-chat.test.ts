@@ -117,7 +117,7 @@ describe("a chat reply that ends on its record", () => {
 
 	it("refuses a pose before any reply text, so the learner never gets an empty reply", async () => {
 		const model = scripted([
-			() => fauxAssistantMessage([fauxToolCall("slovak_reference", { topic: "syntax-and-style" }, { id: "r1" })]),
+			() => fauxAssistantMessage([fauxToolCall("language_reference", { chapter: "syntax-and-style" }, { id: "r1" })]),
 			() => fauxAssistantMessage([fauxToolCall("pose", POSE, { id: "p1" })]),
 			() =>
 				fauxAssistantMessage([
@@ -176,7 +176,7 @@ describe("closesChatReply", () => {
 			closesChatReply([
 				{ type: "text", text: "Hi" },
 				{ type: "toolCall", name: "pose" },
-				{ type: "toolCall", name: "check_slovak" },
+				{ type: "toolCall", name: "check_text" },
 			]),
 			false,
 		);
