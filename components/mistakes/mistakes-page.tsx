@@ -23,7 +23,10 @@ import {
 	WEAK_BAR,
 	WEAK_CHAT_DAYS,
 	WEAK_CHAT_MISSES,
+	WEAK_WRITING_DAYS,
+	WEAK_WRITING_SLIPS,
 	type ChatAnalysis,
+	type WritingAnalysis,
 	type GuideData,
 	type MistakeAnalysis,
 	type MistakesReport,
@@ -132,7 +135,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 					</p>
 				)}
 
-				{a && a.reps === 0 && !a.chat?.answers && !(a.hardwords ?? 0) ? (
+				{a && a.reps === 0 && !a.chat?.answers && !(a.hardwords ?? 0) && !a.writing?.slips ? (
 					<EmptyState
 						className="mt-8"
 						testid="mistakes-empty"
@@ -156,6 +159,7 @@ export function MistakesPage({ initial }: { initial: MistakesReport | null }) {
 							<GuideCard report={report!} busy={busy === "guide"} onWrite={(force) => void run("guide", force)} />
 							<MixupsSection a={a} />
 							{a.chat && <ChatSection chat={a.chat} />}
+							{a.writing && <WritingSection writing={a.writing} />}
 							<UnitsSection units={a.units} />
 							<WordsSection a={a} />
 							<WeeksSection a={a} />
@@ -431,7 +435,11 @@ function NextSteps({ a }: { a: MistakeAnalysis }) {
 						title="Write with the words you keep missing"
 						line={`${hardwords} ${hardwords === 1 ? "word" : "words"} missed repeatedly in Review${hardwordsSample}`}
 					>
-						<Link href="/write" className={pairs > 0 ? "q-btn sec t" : "q-btn primary"} data-testid="step-hardwords">
+						<Link
+							href="/write?words=missed"
+							className={pairs > 0 ? "q-btn sec t" : "q-btn primary"}
+							data-testid="step-hardwords"
+						>
 							Start
 							<ArrowRightIcon className="q-ico" />
 						</Link>
@@ -592,6 +600,45 @@ function ChatSection({ chat }: { chat: ChatAnalysis }) {
 							missed {t.misses} of {t.answers}
 							{t.chats > 1 ? ` · in ${t.chats} chats` : ""}
 						</p>
+					</li>
+				))}
+			</ul>
+		</Section>
+	);
+}
+
+function WritingSection({ writing }: { writing: WritingAnalysis }) {
+	const lang = useActiveLanguage();
+	if (!writing.slips) return null;
+	return (
+		<Section
+			id="mistakes-writing"
+			title="From your writing"
+			line={`${writing.slips} ${writing.slips === 1 ? "spot" : "spots"} in ${writing.texts} ${writing.texts === 1 ? "text" : "texts"}: ${writing.alone} fixed on your own, ${writing.helped} with help, ${writing.left} left. A unit that slips ${WEAK_WRITING_SLIPS} times in ${WEAK_WRITING_DAYS} days goes on Today as a weak spot.`}
+		>
+			<ul className="q-card flex flex-col divide-y divide-border" data-testid="mistakes-writing-topics">
+				{writing.topics.map((t) => (
+					<li key={t.focus} className="flex items-center justify-between gap-4 px-4 py-3">
+						<div className="min-w-0">
+							<p className="text-pretty text-sm font-semibold text-foreground">{t.focus}</p>
+							<p className="text-pretty mt-0.5 text-xs text-ink-3 [overflow-wrap:anywhere]" lang={lang?.code}>
+								<span lang="en">you wrote </span>“{t.lastFound}”
+								{t.lastFix && (
+									<>
+										<span lang="en"> · better: </span>“{t.lastFix}”
+									</>
+								)}
+							</p>
+							<p className="text-pretty text-xs text-ink-3">
+								{t.slips} {t.slips === 1 ? "spot" : "spots"}
+								{t.texts > 1 ? ` in ${t.texts} texts` : ""}
+							</p>
+						</div>
+						{t.unit && (
+							<Link href={`/lesson?unit=${t.unit}`} className="q-btn sec shrink-0">
+								Practice
+							</Link>
+						)}
 					</li>
 				))}
 			</ul>

@@ -90,6 +90,7 @@ const TASK_LABEL: Record<PlanTask["id"], string> = {
 	read: "Read",
 	watch: "Media",
 	speak: "Speak",
+	write: "Write",
 	fluency: "Speed",
 };
 

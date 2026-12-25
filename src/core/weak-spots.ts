@@ -2,7 +2,7 @@ import type { ChatAnswer } from "./chat-answers.ts";
 import { isChatMiss, WEAK_CHAT_MISSES } from "./chat-analysis.ts";
 import { unitInfo, allUnits, type UnitId } from "./lesson.ts";
 
-export type WeakSource = "check" | "lesson" | "review" | "chat";
+export type WeakSource = "check" | "lesson" | "review" | "chat" | "writing";
 
 export interface WeakSpot {
 	since: string;
@@ -51,6 +51,7 @@ const SOURCE_LABEL: Record<WeakSource, string> = {
 	lesson: "from your lessons",
 	review: "from review",
 	chat: "from your chats",
+	writing: "from your writing",
 };
 
 function isUnit(id: string): id is UnitId {
@@ -154,7 +155,7 @@ export function weakSpotList(weak: WeakRecord | undefined): WeakSpotSummary[] {
 			line: `${SOURCE_LABEL[s.source]}${s.note ? `: ${s.note}` : ""}${since}`,
 		});
 	}
-	const order: Record<WeakSource, number> = { check: 0, chat: 1, review: 1, lesson: 2 };
+	const order: Record<WeakSource, number> = { check: 0, chat: 1, writing: 1, review: 1, lesson: 2 };
 	return out.sort((a, b) => order[a.source] - order[b.source] || b.misses - a.misses || a.since.localeCompare(b.since));
 }
 

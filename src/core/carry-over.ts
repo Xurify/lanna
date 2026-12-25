@@ -25,6 +25,7 @@ interface DayLedger {
 	speaks?: number;
 	rereads?: number;
 	fasts?: number;
+	writings?: number;
 }
 
 export function doneInLedger(id: string, day: DayLedger): boolean {
@@ -39,6 +40,8 @@ export function doneInLedger(id: string, day: DayLedger): boolean {
 			return (day.watches ?? 0) > 0;
 		case "speak":
 			return (day.speaks ?? 0) + (day.tutors ?? 0) > 0;
+		case "write":
+			return (day.writings ?? 0) > 0;
 		case "fluency":
 			return (day.rereads ?? 0) + (day.fasts ?? 0) > 0;
 		case "blitz":

@@ -21,6 +21,7 @@ import {
 	SunIcon,
 	ClapperboardIcon,
 	NotebookPenIcon,
+	PencilLineIcon,
 	HeadphonesIcon,
 	type LucideIcon,
 	TableIcon,
@@ -551,6 +552,7 @@ const NAV_ICONS: Record<NavId, LucideIcon> = {
 	words: BookAIcon,
 	grammar: TableIcon,
 	notes: NotebookPenIcon,
+	write: PencilLineIcon,
 	progress: ChartNoAxesColumnIcon,
 };
 

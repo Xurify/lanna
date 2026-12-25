@@ -1033,6 +1033,7 @@ export type TaskKind =
 	| "read"
 	| "watch"
 	| "speak"
+	| "write"
 	| "fluency"
 	| "blitz";
 
@@ -1071,6 +1072,7 @@ interface DayEvidence {
 	speaks?: number;
 	rereads?: number;
 	fasts?: number;
+	writings?: number;
 }
 
 interface PlanInput {
@@ -1108,6 +1110,7 @@ const BUDGET_ORDER: Record<TaskKind, number> = {
 	lesson: 1,
 	listen: 2,
 	speak: 3,
+	write: 3.5,
 	read: 4,
 	watch: 4,
 	fluency: 5,
@@ -1123,6 +1126,7 @@ const TASK_MINUTES = {
 	words: 3,
 	read: 4,
 	speak: 6,
+	write: 5,
 	fluency: 3,
 	blitz: 1,
 } as const;
@@ -1327,51 +1331,65 @@ export function dailyPlan(input: PlanInput): DailyPlan {
 	const scenes = [...new Set([chapterScene, ...(input.scenes ?? [])].filter((s): s is string => !!s))];
 	const scene = scenes.length ? scenes[input.dayOfYear % scenes.length] : undefined;
 	const speakDone = (day.speaks ?? 0) + (tutorUnit ? day.tutors : 0) > 0;
-	if (input.solo || budget < 9) {
+	const spokeLast = !!input.priorDays?.findLast((d) => d.speaks || d.writings)?.speaks;
+	const writeToday = (day.writings ?? 0) > 0 || (spokeLast && budget >= 9 && !speakDone);
+	if (writeToday)
 		tasks.push({
-			id: "speak",
-			title: "Speak",
-			line: "One minute out loud — describe a familiar topic in your own words",
-			minutes: 2,
-			done: speakDone,
-			href: "/speak/self-talk",
+			id: "write",
+			title: "Write",
+			line: "A few sentences of your own — Lanna reads them after you finish and asks about the spots to look at",
+			minutes: TASK_MINUTES.write,
+			done: (day.writings ?? 0) > 0,
+			href: "/write",
 		});
-	} else if (tutorUnit) {
-		const tutorClean = bareUnitTitle(tutorUnit.title);
-		tasks.push({
-			id: "speak",
-			title: `With the tutor: ${tutorClean}`,
-			line: `${tutorUnit.tagline} · ${tutorUnit.lessons}/${TUTOR_SESSIONS} sessions`,
-			minutes: TASK_MINUTES.speak,
-			done: speakDone,
-			unit: tutorUnit.id,
-			via: "tutor",
-			href: "/curriculum?view=chapters#unit-" + encodeURIComponent(tutorUnit.id),
-		});
-	} else if (scene) {
-		tasks.push({
-			id: "speak",
-			title: "Speak",
-			line:
-				scene === chapterScene
-					? "Say the chapter's scene out loud — the tutor answers and asks you to fix your slips"
-					: "Say a scene from your goals out loud — the tutor answers and asks you to fix your slips",
-			minutes: TASK_MINUTES.speak,
-			done: speakDone,
-			unit: scene,
-			via: "speak",
-			href: `/speak/tutor?scene=${scene}`,
-		});
-	} else {
-		tasks.push({
-			id: "speak",
-			title: "Speak",
-			line: "A scene out loud — the tutor answers and asks you to fix your slips",
-			minutes: TASK_MINUTES.speak,
-			done: speakDone,
-			via: "speak",
-			href: "/speak/tutor",
-		});
+	const writeTakesOutputSlot = writeToday && !tutorUnit && !speakDone;
+	if (!writeTakesOutputSlot) {
+		if (input.solo || budget < 9) {
+			tasks.push({
+				id: "speak",
+				title: "Speak",
+				line: "One minute out loud — describe a familiar topic in your own words",
+				minutes: 2,
+				done: speakDone,
+				href: "/speak/self-talk",
+			});
+		} else if (tutorUnit) {
+			const tutorClean = bareUnitTitle(tutorUnit.title);
+			tasks.push({
+				id: "speak",
+				title: `With the tutor: ${tutorClean}`,
+				line: `${tutorUnit.tagline} · ${tutorUnit.lessons}/${TUTOR_SESSIONS} sessions`,
+				minutes: TASK_MINUTES.speak,
+				done: speakDone,
+				unit: tutorUnit.id,
+				via: "tutor",
+				href: "/curriculum?view=chapters#unit-" + encodeURIComponent(tutorUnit.id),
+			});
+		} else if (scene) {
+			tasks.push({
+				id: "speak",
+				title: "Speak",
+				line:
+					scene === chapterScene
+						? "Say the chapter's scene out loud — the tutor answers and asks you to fix your slips"
+						: "Say a scene from your goals out loud — the tutor answers and asks you to fix your slips",
+				minutes: TASK_MINUTES.speak,
+				done: speakDone,
+				unit: scene,
+				via: "speak",
+				href: `/speak/tutor?scene=${scene}`,
+			});
+		} else {
+			tasks.push({
+				id: "speak",
+				title: "Speak",
+				line: "A scene out loud — the tutor answers and asks you to fix your slips",
+				minutes: TASK_MINUTES.speak,
+				done: speakDone,
+				via: "speak",
+				href: "/speak/tutor",
+			});
+		}
 	}
 
 	const fluencyDone = (day.rereads ?? 0) + (day.fasts ?? 0) > 0;

@@ -758,6 +758,7 @@ export function progressSummary(tz?: number, now = new Date()): ProgressSummary 
 			speaks: todayEntry?.speaks ?? 0,
 			rereads: todayEntry?.rereads ?? 0,
 			fasts: todayEntry?.fasts ?? 0,
+			writings: todayEntry?.writings ?? 0,
 		},
 		review,
 		minutesPerDay: sessionMinutes,
