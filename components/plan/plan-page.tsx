@@ -29,6 +29,7 @@ import {
 	PACE_WINDOW_DAYS,
 	paceEta,
 	purposePhrase,
+	type ArcStepState,
 	type ChapterState,
 	type LearnerGoal,
 	type PracticeDay,
@@ -66,6 +67,8 @@ export function PlanPage({
 	goal,
 	practice,
 	chapter,
+	steps = [],
+	chapterDay,
 	report,
 	weak,
 	stamps = null,
@@ -77,6 +80,8 @@ export function PlanPage({
 	goal: LearnerGoal;
 	practice: PracticeDay[];
 	chapter?: ChapterState;
+	steps?: ArcStepState[];
+	chapterDay?: number;
 	report: PlanReport | null;
 	weak: WeakSpotSummary[];
 	stamps?: StampState[] | null;
@@ -124,7 +129,7 @@ export function PlanPage({
 			<LearningNav />
 			<main className="learning-column pt-5 pb-20 sm:pt-6" data-testid="plan">
 				<Skills key={language} weeks={skills} language={language} />
-				{chapter && <ChapterProgress chapter={chapter} />}
+				{chapter && <ChapterProgress chapter={chapter} steps={steps} day={chapterDay} />}
 				<nav aria-label="Progress details" className="mt-4 flex flex-wrap gap-x-5">
 					{PROGRESS_LINKS.map((link) => (
 						<Link

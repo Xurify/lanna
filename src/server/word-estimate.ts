@@ -2,7 +2,8 @@ import { activeProfile } from "../../config.ts";
 import { fastLower, loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { PiEngine } from "../agent/models.ts";
-import { curriculumState, type Cefr } from "../core/curriculum.ts";
+import { learnerCurriculum } from "../agent/learner-curriculum.ts";
+import type { Cefr } from "../core/curriculum.ts";
 import { retrievability } from "../core/fsrs.ts";
 import { rng } from "../core/lesson.ts";
 import { creditedWords } from "../core/milestones.ts";
@@ -119,7 +120,7 @@ function gather(now: Date): Gathered | null {
 	}
 	const progress = progressStore.readSnapshot().record;
 	const goal = progress.goal ?? defaultGoal();
-	const state = curriculumState(progress.units, goal.level, { startChapter: goal.startChapter });
+	const state = learnerCurriculum(progress);
 	const priorSize = creditedWords(goal.vocabulary, state.level, state.levelProgress);
 	return {
 		lexicon,

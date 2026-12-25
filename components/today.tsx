@@ -21,7 +21,15 @@ import { useStrongKeyless, useZeroKeys } from "@/components/setup-cta";
 import { useSettingsDialog } from "@/components/settings/settings-context";
 import { startTutorChat } from "@/components/lesson/tutor";
 import { switchLanguage } from "@/components/switch-language";
-import { curriculumUnit, skillNames, skillPercent, tutorUnitPrompt, weakSpotGroups, type SkillWeek } from "@/src/core";
+import {
+	chapterSteps,
+	curriculumUnit,
+	skillNames,
+	skillPercent,
+	tutorUnitPrompt,
+	weakSpotGroups,
+	type SkillWeek,
+} from "@/src/core";
 import type { AfterPlan, DatedSceneView, DayLanguage, LanguageDay, LineState, PlanTask, UnitState } from "@/src/core";
 import { TodayLineRow } from "@/components/today-line-row";
 import { shownDay, useHiddenLanguages } from "@/components/hidden-languages";
@@ -348,6 +356,7 @@ export function Today({
 	};
 	const watchTask = tasks.find((t) => t.id === "watch") ?? null;
 	const chapter = s?.curriculum.chapters.find((chapter) => chapter.id === s.curriculum.current);
+	const chapterArc = chapter && s?.arc?.[chapter.id] ? chapterSteps(chapter, s.arc[chapter.id]!) : [];
 	const practiced = multi ? day!.practiced : (s?.todayMinutes ?? 0);
 	const showPractice = s && up && practiced > 0;
 	const goal = multi ? day!.minutes : (s?.sessionMinutes ?? s?.goal.minutesPerDay ?? 0);
@@ -378,7 +387,13 @@ export function Today({
 											todayDate()
 										)}
 									</div>
-									<h1 className="q-hello @max-lg:!text-[28px]">{s && !up ? "Plan complete" : greeting() + "."}</h1>
+									<h1 className="q-hello text-balance @max-lg:!text-[28px]">
+										{s && !up
+											? "Plan complete"
+											: chapter && s?.chapterDay && !multi
+												? `Day ${s.chapterDay} of “${chapter.title}”`
+												: greeting() + "."}
+									</h1>
 								</div>
 								{day && (
 									<button
@@ -494,7 +509,14 @@ export function Today({
 									</p>
 								)}
 
-								{chapter && <ChapterProgress chapter={chapter} showTrail />}
+								{chapter && (
+									<ChapterProgress
+										chapter={chapter}
+										steps={chapterArc}
+										day={multi ? s?.chapterDay : undefined}
+										showTrail
+									/>
+								)}
 								{line?.item && (
 									<div className="mt-3" data-testid="today-line">
 										<TodayLineRow line={line} />

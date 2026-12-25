@@ -2,7 +2,10 @@ import cafe from "../../curriculum/slovak/scenes/cafe.json";
 import colleague from "../../curriculum/slovak/scenes/colleague.json";
 import doctor from "../../curriculum/slovak/scenes/doctor.json";
 import family from "../../curriculum/slovak/scenes/family.json";
+import film from "../../curriculum/slovak/scenes/film.json";
+import flat from "../../curriculum/slovak/scenes/flat.json";
 import hotel from "../../curriculum/slovak/scenes/hotel.json";
+import news from "../../curriculum/slovak/scenes/news.json";
 import restaurant from "../../curriculum/slovak/scenes/restaurant.json";
 import shop from "../../curriculum/slovak/scenes/shop.json";
 import station from "../../curriculum/slovak/scenes/station.json";
@@ -35,6 +38,7 @@ export function tutorLineText(tutor: ScriptTurn["tutor"]): string {
 }
 
 export interface ScriptTurn {
+	exam?: boolean;
 	tutor: { text?: string; sk?: string; en: string };
 	options: SceneOption[];
 }
@@ -45,7 +49,7 @@ export interface SceneScript {
 }
 
 const RAW_BY_LANGUAGE: Record<string, SceneScript[]> = {
-	slovak: [cafe, colleague, doctor, family, hotel, restaurant, shop, station, way].map(
+	slovak: [cafe, colleague, doctor, family, film, flat, hotel, news, restaurant, shop, station, way].map(
 		(script) => script as SceneScript,
 	),
 	russian: [ruCafe, ruDoctor, ruShop, ruStation, ruWay].map((script) => script as SceneScript),

@@ -10,7 +10,8 @@ import { learnerProfileSegment } from "../agent/learner-profile.ts";
 import { loadLexicon, type Lexicon } from "../agent/lexicon.ts";
 import type { PiEngine } from "../agent/models.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
-import { allChapters, curriculumState } from "../core/curriculum.ts";
+import { learnerCurriculum } from "../agent/learner-curriculum.ts";
+import { allChapters } from "../core/curriculum.ts";
 import type { LanguageInfo } from "../core/language.ts";
 import { activeLanguage } from "./active-language.ts";
 import { purposeScenes } from "../core/onboarding.ts";
@@ -319,7 +320,7 @@ export function scoredChapterScene() {
 export function speakState(): SpeakState {
 	const p = progressStore.read();
 	const goal = p.goal ?? defaultGoal();
-	const state = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
+	const state = learnerCurriculum(p);
 	const chapterScene = state.chapters.find((c) => c.id === state.current)?.units.find((u) => u.kind === "goal")?.scene;
 	const wanted = [...new Set([chapterScene, ...purposeScenes(goal.purposes ?? [])].filter((s): s is string => !!s))];
 	const done = speakStore.list();
@@ -375,8 +376,7 @@ export function speakStart(sceneId: string, opts: SpeakOptions = {}): Promise<Sp
 		if (!scene) throw new Error(`unknown scene ${sceneId}`);
 		const now = opts.now ?? new Date();
 		const p = progressStore.read();
-		const goal = p.goal ?? defaultGoal();
-		const state = curriculumState(p.units, goal.level, { startChapter: goal.startChapter });
+		const state = learnerCurriculum(p);
 		const { engine, model } = resolveEngine(opts);
 		const s: SpeakSession = {
 			id: speakId(now, scene.id),

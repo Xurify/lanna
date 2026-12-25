@@ -13,9 +13,11 @@ const TASK_ICON: Record<TaskKind, QIconName> = {
 	speak: "speak",
 	write: "letter",
 	fluency: "fast",
+	exam: "check",
 };
 
 export function taskIcon(t: PlanTask): QIconName {
+	if (t.id === "fluency" && t.unit) return "listen";
 	return t.via === "tutor" ? "tutor" : TASK_ICON[t.id];
 }
 

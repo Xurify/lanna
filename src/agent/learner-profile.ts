@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { activeProfile, PATHS, shownProfiles, withProfile } from "../../config.ts";
-import { curriculumState, STAGES, type UnitEvidence } from "../core/curriculum.ts";
+import { learnerCurriculum } from "./learner-curriculum.ts";
+import { chapterHasExam, type ExamResult } from "../core/exam.ts";
+import { STAGES, type ChapterGate, type UnitEvidence } from "../core/curriculum.ts";
 import type { FirstTryStats } from "../core/first-try.ts";
 import {
 	explanationLanguages,
@@ -23,6 +25,8 @@ import type { WeakRecord } from "../core/weak-spots.ts";
 interface ProgressFile {
 	units?: Record<string, (UnitEvidence & FirstTryStats) | undefined>;
 	goal?: LearnerGoal;
+	exams?: Record<string, ExamResult[]>;
+	gate?: ChapterGate;
 	weak?: WeakRecord;
 	mixups?: MixupRecord;
 	days?: Record<string, { minutes?: number } | undefined>;
@@ -66,7 +70,7 @@ function otherStudied(): StudiedLanguage[] {
 				const record = readProgress();
 				const goal = record?.goal;
 				if (!goal?.onboardedAt) return [{ english }];
-				const state = curriculumState(record?.units ?? {}, goal.level, { startChapter: goal.startChapter });
+				const state = learnerCurriculum({ ...record, units: record?.units ?? {}, goal }, chapterHasExam);
 				const stage = STAGES.find((s) => s.id === state.chapters.find((c) => c.id === state.current)?.stage);
 				return [
 					{
@@ -85,7 +89,7 @@ export function weakestTopics(limit = 3): Array<{ title: string; accuracy: numbe
 	if (!record) return [];
 	const units = record.units ?? {};
 	const goal = withShared(record.goal);
-	const state = curriculumState(units, goal?.level ?? "B2", { startChapter: goal?.startChapter });
+	const state = learnerCurriculum({ ...record, units, goal });
 	const tries = Object.fromEntries(Object.entries(units).map(([id, u]) => [id, u?.first]));
 	return measuredWeakPoints(state, tries)
 		.slice(0, limit)
@@ -135,7 +139,7 @@ export function learnerProfileSegment(): string | null {
 	const goal = withShared(record.goal);
 	const hasEvidence = Object.values(units).some((u) => u && u.reps > 0);
 	if (!goal?.onboardedAt && !hasEvidence) return null;
-	const state = curriculumState(units, goal?.level ?? "B2", { startChapter: goal?.startChapter });
+	const state = learnerCurriculum({ ...record, units, goal });
 	const tries = Object.fromEntries(Object.entries(units).map(([id, u]) => [id, u?.first]));
 	const text = learnerProfileText(
 		activeLanguage(),

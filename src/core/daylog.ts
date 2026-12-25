@@ -224,6 +224,8 @@ export function buildDayLog(day: string, input: DayLogInput): DayLog {
 		counted(rec?.watches, "video watched", "videos watched"),
 		counted(rec?.stories, "story told", "stories told"),
 		counted(rec?.writings, "text written", "texts written"),
+		counted(rec?.exams, "chapter exam", "chapter exams"),
+		counted(rec?.sounds, "sound practiced", "sounds practiced"),
 		counted(rec?.talks, "talk in writing", "talks in writing"),
 		counted(rec?.tutors, "tutor session", "tutor sessions"),
 		counted(rec?.rereads, "timed re-read", "timed re-reads"),
