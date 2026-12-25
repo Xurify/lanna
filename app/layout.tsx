@@ -11,7 +11,7 @@ import { CHATS_HEIGHT_COOKIE, SIDEBAR_FOLDED_COOKIE, SIDEBAR_MAX, SIDEBAR_WIDTH_
 import { readingSizeStyle } from "@/lib/reading-size";
 import { activeLanguage, activeProfile, profileStatus, readSettings } from "@/src/server";
 import { activeCourse } from "@/src/core";
-import { ActivityProvider } from "@/components/activity-dock";
+import { BackgroundTasksProvider } from "@/components/background-tasks";
 import { TaskNotice } from "@/components/task-notice";
 import { ServerEventsProvider } from "@/components/server-events";
 import UpdateBanner from "@/components/update-banner";
@@ -124,11 +124,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 						defaultNavGroups={navGroups}
 						initialProfile={initialProfile}
 					>
-						<ActivityProvider>
+						<BackgroundTasksProvider>
 							<AppShell>{children}</AppShell>
 							<TaskNotice />
 							<LanguageGoneNotice />
-						</ActivityProvider>
+						</BackgroundTasksProvider>
 					</SidebarProvider>
 					<ReminderScheduler />
 				</ServerEventsProvider>

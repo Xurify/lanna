@@ -66,4 +66,4 @@ In Settings → Learning, press the bin next to an added language. Its words, se
 - `src/server/active-language.ts`: which language the running profile is.
 - `src/server/language-add.ts`: the background task.
 - `app/api/languages/route.ts`: the catalog and the start.
-- `components/add-language-dialog.tsx`, `components/task-notice.tsx`, `components/activity-dock.tsx`: the dialog, the ready card, the Background row.
+- `components/add-language-dialog.tsx`, `components/task-notice.tsx`, `components/app/background-section.tsx`: the dialog, the ready card, the row in the sidebar.

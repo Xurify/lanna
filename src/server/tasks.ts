@@ -1,26 +1,8 @@
+import type { BackgroundTask } from "../core/contracts/tasks.ts";
 import { emit } from "../core/events.ts";
 
-export type TaskKind = "video" | "language";
-export type TaskStatus = "running" | "done" | "error";
-
-export interface TaskRecord {
-	id: string;
-	kind: TaskKind;
-	title: string;
-	step: string;
-	status: TaskStatus;
-	startedAt: number;
-	finishedAt?: number;
-	href?: string;
-	error?: string;
-	dismissed?: boolean;
-	retry?: { label: string; url: string; transcribe: boolean };
-	language?: { id: string; english: string };
-	note?: string;
-}
-
 interface TaskState {
-	tasks: Map<string, TaskRecord>;
+	tasks: Map<string, BackgroundTask>;
 	aborts: Map<string, AbortController>;
 }
 
@@ -79,17 +61,17 @@ const changed = () => emit("activity-changed", {});
 
 export function startTask(init: {
 	id: string;
-	kind: TaskKind;
+	kind: BackgroundTask["kind"];
 	title: string;
 	step: string;
 	now?: number;
-	language?: TaskRecord["language"];
-}): { task: TaskRecord; signal: AbortSignal; fresh: boolean } {
+	language?: BackgroundTask["language"];
+}): { task: BackgroundTask; signal: AbortSignal; fresh: boolean } {
 	const s = state();
 	const running = s.tasks.get(init.id);
 	if (running?.status === "running") return { task: running, signal: s.aborts.get(init.id)!.signal, fresh: false };
 	const controller = new AbortController();
-	const task: TaskRecord = {
+	const task: BackgroundTask = {
 		id: init.id,
 		kind: init.kind,
 		title: init.title,
@@ -104,7 +86,7 @@ export function startTask(init: {
 	return { task, signal: controller.signal, fresh: true };
 }
 
-export function updateTask(id: string, patch: Partial<Pick<TaskRecord, "title" | "step">>): void {
+export function updateTask(id: string, patch: Partial<Pick<BackgroundTask, "title" | "step">>): void {
 	const task = state().tasks.get(id);
 	if (!task || task.status !== "running") return;
 	if (patch.title !== undefined) task.title = patch.title;
@@ -112,7 +94,7 @@ export function updateTask(id: string, patch: Partial<Pick<TaskRecord, "title" |
 	changed();
 }
 
-function end(id: string, patch: Partial<TaskRecord> & { status: "done" | "error" }): void {
+function end(id: string, patch: Partial<BackgroundTask> & { status: "done" | "error" }): void {
 	const s = state();
 	const task = s.tasks.get(id);
 	if (!task || task.status !== "running") return;
@@ -130,7 +112,7 @@ export function finishTask(id: string, patch: { title?: string; href?: string; n
 	end(id, { status: "done", step: "Ready", ...patch });
 }
 
-export function failTask(id: string, error: string, retry?: TaskRecord["retry"]): void {
+export function failTask(id: string, error: string, retry?: BackgroundTask["retry"]): void {
 	end(id, { status: "error", step: "Failed", error, ...(retry ? { retry } : {}) });
 }
 
@@ -166,7 +148,7 @@ export function clearFinishedTasks(): number {
 	return done.length;
 }
 
-export function listTasks(): TaskRecord[] {
+export function listTasks(): BackgroundTask[] {
 	return [...state().tasks.values()].sort((a, b) => a.startedAt - b.startedAt).map((t) => ({ ...t }));
 }
 

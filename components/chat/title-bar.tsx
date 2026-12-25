@@ -1,6 +1,6 @@
 import { ChatExportMenu } from "@/components/chat-export";
 import type { useSessionTitle } from "@/components/chat/use-session-title";
-import { TopBar } from "@/components/top-bar";
+import { SidebarToggle } from "@/components/sidebar";
 import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import type { LannaMessage } from "@/src/core";
@@ -15,7 +15,13 @@ interface TitleBarProps {
 export function TitleBar({ chatId, title, titleOnPage, record }: TitleBarProps) {
 	const { renaming, titleText, titleDraft, titleInputRef } = title;
 	return (
-		<TopBar bare drag={!renaming}>
+		<header
+			className={cn(
+				"lanna-wco-gutter sticky top-0 z-10 flex h-15 items-center gap-3 bg-background px-3 select-none",
+				!renaming && "lanna-drag",
+			)}
+		>
+			<SidebarToggle />
 			{renaming ? (
 				<input
 					ref={titleInputRef}
@@ -49,6 +55,6 @@ export function TitleBar({ chatId, title, titleOnPage, record }: TitleBarProps) 
 			)}
 			<div className="min-w-4 flex-1" aria-hidden="true" />
 			{record.length > 0 && <ChatExportMenu chatId={chatId} title={titleText} messages={record} />}
-		</TopBar>
+		</header>
 	);
 }

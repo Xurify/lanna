@@ -9,7 +9,6 @@ export * from "./keys.ts";
 export * from "./turn/liveness.ts";
 export * from "./turn/registry.ts";
 export * from "./compaction.ts";
-export * from "./observability.ts";
 export * from "./tasks.ts";
 export * from "./model-error.ts";
 export * from "./model-catalog.ts";

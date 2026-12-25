@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
+import { useServerRefresh } from "@/components/server-events";
 import { Button } from "@/components/ui/button";
 import { CommitInput, SettingsDisclosure, SettingsGroup, SettingsRow, Toggle } from "./controls.tsx";
 
@@ -157,12 +157,7 @@ export function DevicesSection() {
 	}, [status]);
 
 	const codeActive = Boolean(code && Date.parse(code.expiresAt) > now);
-	useServerPushSync("access-changed", refreshAccess, {
-		active: codeActive,
-		debounceMs: 150,
-		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
-		resyncWhenIdle: false,
-	});
+	useServerRefresh("access-changed", refreshAccess, { working: codeActive });
 
 	useEffect(() => {
 		if (!codeActive) return;

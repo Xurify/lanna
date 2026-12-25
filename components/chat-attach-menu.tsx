@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { FileTextIcon, ImageIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { uploadLearnerImage } from "@/components/chat-image-button";
 import { uploadLearnerPdf } from "@/components/chat-pdf-button";
-import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { MenuShell } from "@/components/menu-shell";
 import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
@@ -64,12 +63,9 @@ export function ChatAttachMenu({
 					aria-haspopup="menu"
 					disabled={state === "saving"}
 					data-error={error ? "true" : undefined}
-					onClick={(e) => {
-						blurAfterPointerClick(e);
-						setOpen((v) => !v);
-					}}
+					onClick={() => setOpen(!open)}
 					className={cn(
-						"flex shrink-0 items-center justify-center text-ink-3 transition-colors hover:bg-well hover:text-foreground disabled:opacity-60 data-[error=true]:text-miss",
+						"q-hit flex shrink-0 items-center justify-center text-ink-3 transition-colors hover:bg-well hover:text-foreground disabled:opacity-60 data-[error=true]:text-miss",
 						compact
 							? "size-8 rounded-full"
 							: "size-7 rounded-md border border-border/50 bg-card text-muted-foreground shadow-raise hover:border-border",
@@ -98,8 +94,7 @@ export function ChatAttachMenu({
 							role="menuitem"
 							data-testid="chat-image-button"
 							aria-label="Add image"
-							onClick={(e) => {
-								blurAfterPointerClick(e);
+							onClick={() => {
 								setOpen(false);
 								imageInputRef.current?.click();
 							}}
@@ -113,8 +108,7 @@ export function ChatAttachMenu({
 							role="menuitem"
 							data-testid="chat-pdf-button"
 							aria-label="Add PDF"
-							onClick={(e) => {
-								blurAfterPointerClick(e);
+							onClick={() => {
 								setOpen(false);
 								pdfInputRef.current?.click();
 							}}

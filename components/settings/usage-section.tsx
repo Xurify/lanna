@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatTokens, formatUsd } from "@/components/usage-format";
+import { formatTokens, formatUsd } from "@/components/amounts";
 import type { SessionMode, UsageReport } from "@/src/core";
 import { SettingsGroup } from "./controls.tsx";
 import { VoiceSpendGroups } from "./voice-spend.tsx";

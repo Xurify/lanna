@@ -1,7 +1,6 @@
 {
 	"outtrue/logical-properties": {
 		"components/accent-keyboard.tsx": 2,
-		"components/activity-section.tsx": 2,
 		"components/add-language-dialog.tsx": 3,
 		"components/ai-callout.tsx": 1,
 		"components/chat-attach-menu.tsx": 2,
@@ -12,7 +11,7 @@
 		"components/chat-voice.tsx": 1,
 		"components/climb.tsx": 2,
 		"components/curriculum-page.tsx": 2,
-		"components/curriculum-path.tsx": 6,
+		"components/curriculum-path.tsx": 1,
 		"components/day-path.tsx": 5,
 		"components/day-split.tsx": 3,
 		"components/diacritic-bar.tsx": 4,
@@ -89,7 +88,6 @@
 		"components/speech.tsx": 2,
 		"components/target-ladder.tsx": 5,
 		"components/task-frame.tsx": 10,
-		"components/task-notice.tsx": 4,
 		"components/today-line-row.tsx": 1,
 		"components/today.tsx": 1,
 		"components/ui/choice-menu.tsx": 1,
@@ -267,13 +265,12 @@
 		"components/today-line-row.tsx": 3,
 		"components/today-link.tsx": 1,
 		"components/today.tsx": 24,
-		"components/ui/button.tsx": 2,
+		"components/ui/button.tsx": 1,
 		"components/ui/choice-menu.tsx": 1,
 		"components/ui/country-flag.tsx": 15,
 		"components/ui/icon-swap.tsx": 1,
 		"components/ui/input.tsx": 1,
 		"components/ui/learn-buttons.ts": 1,
-		"components/ui/tooltip.tsx": 1,
 		"components/unit-badge.tsx": 3,
 		"components/watch/avatar.tsx": 4,
 		"components/watch/choose-video.tsx": 11,
@@ -312,8 +309,7 @@
 		"components/menu-shell.tsx": 1,
 		"components/notifications/reminder-banner.tsx": 1,
 		"components/reading/cover-scene.tsx": 3,
-		"components/settings/devices-section.tsx": 2,
-		"components/top-bar.tsx": 1
+		"components/settings/devices-section.tsx": 2
 	},
 	"outtrue/prefer-shorthand": {
 		"components/alarm/alarm-overlay.tsx": 2,
@@ -335,7 +331,6 @@
 		"components/ui/country-flag.tsx": 1
 	},
 	"outtrue/smart-punctuation": {
-		"components/activity-section.tsx": 1,
 		"components/day-split.tsx": 1,
 		"components/diacritic-bar.tsx": 1,
 		"components/hours-sheet.tsx": 1,
@@ -368,7 +363,6 @@
 		"components/words/word-estimate-panel.tsx": 2
 	},
 	"outtrue/text-contrast": {
-		"components/activity-section.tsx": 1,
 		"components/alarm/alarm-page.tsx": 1,
 		"components/draft-field.tsx": 1,
 		"components/fluency/fluency-player.tsx": 5,

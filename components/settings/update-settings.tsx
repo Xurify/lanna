@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { BrailleSpinner } from "@/components/braille-spinner";
 import { Button } from "@/components/ui/button";
+import { WritingMark } from "@/components/ui/writing-mark";
 import { useDesktopUpdate, type UpdateState } from "@/components/use-desktop-update";
 import { SettingsRow, Toggle } from "./controls.tsx";
 
@@ -85,7 +85,7 @@ export function UpdateSettings({
 						aria-busy={working}
 						onClick={check}
 					>
-						{working && <BrailleSpinner label="Updating" />}
+						{working && <WritingMark label="Updating" />}
 						Check for updates
 					</Button>
 				)}

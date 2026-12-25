@@ -1,5 +1,9 @@
 import { PROVIDER_KEYS, type ModelCatalogEntry } from "@/src/core";
-import { prettyModel } from "@/components/usage-format";
+
+function plainModelName(id: string): string {
+	const afterSlash = id.slice(id.lastIndexOf("/") + 1);
+	return afterSlash.replace(/-\d{4,}$/, "");
+}
 
 export function providerLabel(id: string): string {
 	return PROVIDER_KEYS.find((p) => p.id === id)?.label ?? id;
@@ -15,7 +19,7 @@ export function modelName(
 	id: string,
 ): string {
 	const entry = catalog?.find((m) => m.id === id && (provider === undefined || m.provider === provider));
-	return entry?.name ?? prettyModel(id);
+	return entry?.name ?? plainModelName(id.slice(id.indexOf(":") + 1));
 }
 
 export function stampModelLabel(catalog: readonly ModelCatalogEntry[] | null | undefined, stamp: string): string {

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
+import { useServerRefresh } from "@/components/server-events";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import type { SubscriptionId, SubscriptionStatus } from "@/src/core";
 import { ProviderIcon } from "./provider-icons.tsx";
@@ -54,12 +54,7 @@ function useSubscriptions() {
 		return () => controllerRef.current?.abort();
 	}, [refresh]);
 	const signingIn = statuses.some((status) => status.login);
-	useServerPushSync("subscriptions-changed", refresh, {
-		active: signingIn,
-		debounceMs: 150,
-		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
-		resyncWhenIdle: false,
-	});
+	useServerRefresh("subscriptions-changed", refresh, { working: signingIn });
 	const act = useCallback(
 		async (op: "start" | "respond" | "cancel" | "sign-out", provider: SubscriptionId, value?: string) => {
 			const next = await send(op, provider, value);

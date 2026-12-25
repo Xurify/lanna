@@ -1,69 +1,54 @@
-import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { Slot } from "@/components/ui/slot";
-
+import type { ComponentProps } from "react";
 import { withCapLabels } from "@/components/ui/cap-label";
 import { cn } from "@/lib/utils";
 
-const buttonVariants = cva(
-	"q-hit inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-[550] tracking-[-0.005em] whitespace-nowrap transition-[color,background-color,border-color,opacity,scale] active:not-disabled:scale-[0.97] outline-none focus-visible:ring-[3px] focus-visible:ring-teal/40 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-	{
-		variants: {
-			variant: {
-				default:
-					"bg-teal text-primary-foreground hover:bg-teal-2 shadow-[0_1px_0_rgb(255_255_255/0.12)_inset,0_1px_2px_rgb(10_84_82/0.35)]",
-				destructive: "bg-danger text-white hover:bg-danger-hover focus-visible:ring-destructive/30",
-				"destructive-soft":
-					"bg-destructive/15 text-destructive hover:bg-destructive/25 focus-visible:ring-destructive/30",
-				"accent-soft": "bg-gold/15 text-gold hover:bg-gold/25 focus-visible:ring-gold/30",
-				outline:
-					"bg-card text-foreground shadow-[0_0_0_1px_var(--q-line-2),0_1px_2px_rgb(var(--q-shadow-rgb)/0.05)] hover:bg-well",
-				secondary: "bg-well-2 text-foreground hover:bg-well",
-				ghost: "text-ink-3 hover:bg-well hover:text-ink-2",
-				link: "text-teal-2 underline-offset-4 hover:underline",
-			},
-			size: {
-				default: "h-9 px-4 py-2 has-[>svg]:px-3",
-				xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-				sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-				lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-				icon: "size-9",
-				"icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-				"icon-sm": "size-8",
-				"icon-lg": "size-10",
-			},
-		},
-		defaultVariants: {
-			variant: "default",
-			size: "default",
-		},
-	},
-);
+const SHAPE =
+	"q-hit inline-flex shrink-0 items-center justify-center rounded-md font-[550] tracking-[-0.005em] whitespace-nowrap outline-none transition-[color,background-color,scale] active:not-disabled:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-teal/40 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0";
 
-function Button({
-	className,
-	variant = "default",
-	size = "default",
-	asChild = false,
-	children,
-	...props
-}: React.ComponentProps<"button"> &
-	VariantProps<typeof buttonVariants> & {
-		asChild?: boolean;
-	}) {
-	const Comp = asChild ? Slot : "button";
+const LOOK = {
+	default:
+		"bg-teal text-primary-foreground shadow-[0_1px_0_rgb(255_255_255/0.12)_inset,0_1px_2px_rgb(10_84_82/0.35)] hover:bg-teal-2",
+	outline:
+		"bg-card text-foreground shadow-[0_0_0_1px_var(--q-line-2),0_1px_2px_rgb(var(--q-shadow-rgb)/0.05)] hover:bg-well",
+	secondary: "bg-well-2 text-foreground hover:bg-well",
+	ghost: "text-ink-3 hover:bg-well hover:text-ink-2",
+	destructive: "bg-danger text-white hover:bg-danger-hover focus-visible:ring-destructive/30",
+	"destructive-soft": "bg-destructive/15 text-destructive hover:bg-destructive/25 focus-visible:ring-destructive/30",
+};
 
+const SMALL_ICON = "[&_svg:not([class*='size-'])]:size-3";
+const NORMAL_ICON = "[&_svg:not([class*='size-'])]:size-4";
+
+const SIZE = {
+	default: `h-9 gap-2 px-4 text-sm has-[>svg]:px-3 ${NORMAL_ICON}`,
+	sm: `h-8 gap-1.5 px-3 text-sm has-[>svg]:px-2.5 ${NORMAL_ICON}`,
+	xs: `h-6 gap-1 px-2 text-xs has-[>svg]:px-1.5 ${SMALL_ICON}`,
+	icon: `size-9 ${NORMAL_ICON}`,
+	"icon-sm": `size-8 ${NORMAL_ICON}`,
+};
+
+interface ButtonLook {
+	variant?: keyof typeof LOOK;
+	size?: keyof typeof SIZE;
+	className?: string;
+}
+
+function buttonClass({ variant = "default", size = "default", className }: ButtonLook): string {
+	return cn(SHAPE, LOOK[variant], SIZE[size], className);
+}
+
+export function Button({ variant, size, className, children, ...button }: ComponentProps<"button"> & ButtonLook) {
 	return (
-		<Comp
-			data-slot="button"
-			data-variant={variant}
-			data-size={size}
-			className={cn(buttonVariants({ variant, size, className }))}
-			{...props}
-		>
-			{asChild ? children : withCapLabels(children)}
-		</Comp>
+		<button {...button} className={buttonClass({ variant, size, className })}>
+			{withCapLabels(children)}
+		</button>
 	);
 }
 
-export { Button, buttonVariants };
+export function ButtonLink({ variant, size, className, children, ...link }: ComponentProps<"a"> & ButtonLook) {
+	return (
+		<a {...link} className={buttonClass({ variant, size, className })}>
+			{withCapLabels(children)}
+		</a>
+	);
+}

@@ -1,145 +1,88 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { CheckIcon, XIcon } from "lucide-react";
-import { useActivity, type FeedTask } from "@/components/activity-dock";
-import { retryTask, taskAction } from "@/components/task-actions";
-import { addLanguage, switchLanguage } from "@/components/switch-language";
+import { useBackgroundTasks } from "@/components/background-tasks";
+import { dismissTask } from "@/components/task-actions";
+import { TaskFollowUp, useTaskRun } from "@/components/task-follow-up";
+import { CapLabel } from "@/components/ui/cap-label";
+import type { BackgroundTask } from "@/src/core";
 
-const TASK_HEADLINE: Record<FeedTask["kind"], Record<"done" | "error", string>> = {
+const HEADLINE = {
 	video: { done: "Video ready", error: "Video not prepared" },
 	language: { done: "Language added", error: "Language not added" },
-};
+} as const;
 
-export function TaskNotice({ tasks }: { tasks?: FeedTask[] } = {}) {
-	const { feed, refresh } = useActivity();
-	const [busy, setBusy] = useState<string | null>(null);
-	const [lines, setLines] = useState<Record<string, string>>({});
-	const finished = (tasks ?? feed.tasks).filter((t) => t.status !== "running" && !t.dismissed);
-	if (finished.length === 0) return null;
-
-	const dismiss = async (id: string) => {
-		setBusy(id);
-		await taskAction({ action: "dismiss", id });
-		setBusy(null);
-		refresh();
-	};
-
-	const say = (id: string, err: unknown) =>
-		setLines((l) => ({ ...l, [id]: err instanceof Error ? err.message : String(err) }));
-
-	const switchTo = async (task: FeedTask) => {
-		if (!task.language) return;
-		setBusy(task.id);
-		try {
-			await switchLanguage(task.language.id, task.language.english);
-		} catch (err) {
-			say(task.id, err);
-		}
-		setBusy(null);
-	};
-
-	const addAgain = async (task: FeedTask) => {
-		if (!task.language) return;
-		setBusy(task.id);
-		try {
-			await taskAction({ action: "remove", id: task.id });
-			await addLanguage(task.language.id);
-		} catch (err) {
-			say(task.id, err);
-		}
-		setBusy(null);
-		refresh();
-	};
-
-	const retry = async (task: FeedTask) => {
-		setBusy(task.id);
-		if (await retryTask(task)) await taskAction({ action: "dismiss", id: task.id });
-		setBusy(null);
-		refresh();
-	};
-
+export function TaskNotice() {
+	const { tasks } = useBackgroundTasks();
+	const onTasksPage = usePathname() === "/tasks";
+	const { busy, problem, run } = useTaskRun();
+	const finished = tasks.filter((task) => task.status !== "running" && !task.dismissed);
+	if (onTasksPage || finished.length === 0) return null;
 	return (
 		<div
 			data-testid="task-notice"
-			className="fixed right-4 bottom-4 z-40 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2"
+			className="fixed inset-e-4 top-16 z-40 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2"
 			role="status"
 			aria-live="polite"
 		>
 			{finished.map((task) => (
-				<div
+				<FinishedTask
 					key={task.id}
-					data-testid={`task-notice-${task.status}`}
-					className="lanna-toast-in relative rounded-lg bg-card py-3 pr-9 pl-4 shadow-raise-hi"
-				>
-					<p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-						{task.status === "done" && <CheckIcon className="size-3.5" />}
-						{TASK_HEADLINE[task.kind]?.[task.status === "done" ? "done" : "error"] ?? task.title}
-					</p>
-					<p className="mt-0.5 truncate text-sm font-medium text-card-foreground" title={task.title}>
-						{task.title}
-					</p>
-					{task.status === "error" && <p className="mt-0.5 text-xs text-muted-foreground">{task.error}</p>}
-					{task.status === "done" && task.note && <p className="mt-0.5 text-xs text-muted-foreground">{task.note}</p>}
-					{lines[task.id] && <p className="mt-0.5 text-xs text-muted-foreground">{lines[task.id]}</p>}
-					<div className="mt-2 flex gap-2 text-sm">
-						{task.status === "done" && task.href && (
-							<Link
-								href={task.href}
-								onClick={() => void dismiss(task.id)}
-								className="font-medium text-primary hover:underline"
-								data-testid="task-notice-open"
-							>
-								Open
-							</Link>
-						)}
-						{task.status === "done" && task.language && (
-							<button
-								type="button"
-								disabled={busy === task.id}
-								onClick={() => void switchTo(task)}
-								className="font-medium text-primary hover:underline disabled:opacity-50"
-								data-testid="task-notice-switch"
-							>
-								Switch to {task.language.english}
-							</button>
-						)}
-						{task.status === "error" && task.language && (
-							<button
-								type="button"
-								disabled={busy === task.id}
-								onClick={() => void addAgain(task)}
-								className="font-medium text-primary hover:underline disabled:opacity-50"
-								data-testid="task-notice-retry"
-							>
-								Try again
-							</button>
-						)}
-						{task.status === "error" && task.retry && (
-							<button
-								type="button"
-								disabled={busy === task.id}
-								onClick={() => void retry(task)}
-								className="font-medium text-primary hover:underline disabled:opacity-50"
-								data-testid="task-notice-retry"
-							>
-								{task.retry.label}
-							</button>
-						)}
-					</div>
-					<button
-						type="button"
-						onClick={() => void dismiss(task.id)}
-						disabled={busy === task.id}
-						aria-label={`Dismiss ${task.title}`}
-						data-testid="task-notice-dismiss"
-						className="absolute top-2 right-2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent disabled:opacity-50"
-					>
-						<XIcon className="size-3.5" />
-					</button>
-				</div>
+					task={task}
+					busy={busy === task.id}
+					problem={problem?.id === task.id ? problem.text : null}
+					run={(work) => void run(task.id, work)}
+				/>
 			))}
+		</div>
+	);
+}
+
+interface FinishedTaskProps {
+	task: BackgroundTask;
+	busy: boolean;
+	problem: string | null;
+	run: (work: () => Promise<unknown>) => void;
+}
+
+function FinishedTask({ task, busy, problem, run }: FinishedTaskProps) {
+	const done = task.status === "done";
+	const dismiss = () => dismissTask(task.id);
+	const details = [done ? task.note : task.error, problem].filter(Boolean);
+	return (
+		<div className="lanna-toast-in relative rounded-lg bg-card py-3 ps-4 pe-11 shadow-raise-hi">
+			<p className="flex items-center gap-1.5 text-xs font-medium text-pretty text-ink-3">
+				{done && <CheckIcon className="size-3.5 shrink-0 text-teal-2" />}
+				<CapLabel>{HEADLINE[task.kind][done ? "done" : "error"]}</CapLabel>
+			</p>
+			<p className="mt-0.5 truncate text-sm font-medium text-foreground" title={task.title}>
+				{task.title}
+			</p>
+			{details.map((detail) => (
+				<p key={detail} className="mt-0.5 text-xs text-pretty text-ink-3">
+					{detail}
+				</p>
+			))}
+			<div className="mt-2 flex gap-4 text-sm">
+				<TaskFollowUp
+					task={task}
+					busy={busy}
+					run={run}
+					forget={dismiss}
+					onOpen={() => run(dismiss)}
+					className="q-hit font-medium text-primary hover:underline disabled:opacity-50"
+				/>
+			</div>
+			<button
+				type="button"
+				onClick={() => run(dismiss)}
+				disabled={busy}
+				aria-label={`Dismiss ${task.title}`}
+				className="q-hit absolute inset-e-2 top-2 rounded-md p-1.5 text-ink-3 transition-colors hover:bg-well hover:text-foreground disabled:opacity-50"
+			>
+				<XIcon className="size-3.5" />
+			</button>
 		</div>
 	);
 }

@@ -16,7 +16,6 @@ import {
 import { SidebarToggle } from "@/components/sidebar";
 import { CapLabel } from "@/components/ui/cap-label";
 import { useActiveLanguage } from "@/components/speech";
-import type { FeedTask } from "@/components/activity-dock";
 import { KeyNote } from "@/components/quiet/empty-state";
 import { PRIMARY } from "@/components/ui/learn-buttons";
 import { cn } from "@/lib/utils";
@@ -57,6 +56,7 @@ import {
 	type FragmentRange,
 	type PickedVideo,
 	type VideoLibraryEntry,
+	type BackgroundTask,
 	type WatchState,
 } from "@/src/core";
 
@@ -86,7 +86,7 @@ export function Shelf({
 	onDelete,
 }: {
 	state: WatchState | null;
-	running: FeedTask[];
+	running: BackgroundTask[];
 	starting?: string | null;
 	discover: ReturnType<typeof useDiscover>;
 	initialTab?: ShelfTab;

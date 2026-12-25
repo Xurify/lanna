@@ -33,10 +33,10 @@ import { cn } from "@/lib/utils";
 import { useBackdropDismiss } from "@/components/backdrop-dismiss";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { sharedJson } from "@/lib/shared-fetch";
-import { useActivity, type FeedTask } from "@/components/activity-dock";
+import { runningTasks, useBackgroundTasks } from "@/components/background-tasks";
 import { useLanguageActions, type ProfileEntry, type ProfileInfo } from "@/components/language-actions";
 import { useSidebar } from "@/components/sidebar";
-import { belongsToLayoutAccent, catalogLanguage } from "@/src/core";
+import { belongsToLayoutAccent, catalogLanguage, type BackgroundTask } from "@/src/core";
 import { shownLanguages, useHiddenLanguages } from "@/components/hidden-languages";
 
 const MenuShell = dynamic(() => import("@/components/menu-shell").then((module) => module.MenuShell), {
@@ -49,7 +49,7 @@ interface Counts {
 	newLeft: number;
 }
 
-function AddingRow({ task, sheet = false }: { task: FeedTask; sheet?: boolean }) {
+function AddingRow({ task, sheet = false }: { task: BackgroundTask; sheet?: boolean }) {
 	const id = task.language?.id ?? "";
 	const english = task.language?.english ?? task.title;
 	const endonym = catalogLanguage(id)?.endonym ?? english;
@@ -85,7 +85,7 @@ function LanguageSheetBody({
 	profiles: ProfileEntry[];
 	active: string;
 	switching: string | null;
-	addsRunning: FeedTask[];
+	addsRunning: BackgroundTask[];
 	note: string | null;
 	onChoose: (id: string) => void;
 	onOpenAdd: () => void;
@@ -189,7 +189,7 @@ function LanguageSheet({
 	profiles: ProfileEntry[];
 	active: string;
 	switching: string | null;
-	addsRunning: FeedTask[];
+	addsRunning: BackgroundTask[];
 	note: string | null;
 	onChoose: (id: string) => void;
 	onOpenAdd: () => void;
@@ -249,9 +249,9 @@ export function LanguageSwitcher({
 	const [profile, setProfile] = useState<ProfileInfo | null>(initialProfile);
 	const [counts, setCounts] = useState<Counts | null>(null);
 	const [open, setOpen] = useState(false);
-	const { feed } = useActivity();
+	const { tasks } = useBackgroundTasks();
 	const hidden = useHiddenLanguages();
-	const addsRunning = feed.tasks.filter((task) => task.kind === "language" && task.status === "running");
+	const addsRunning = runningTasks(tasks).filter((task) => task.kind === "language");
 
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const menuRef = useRef<HTMLDivElement>(null);

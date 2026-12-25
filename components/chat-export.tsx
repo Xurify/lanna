@@ -14,7 +14,6 @@ import {
 } from "@/src/core";
 import { MenuShell } from "@/components/menu-shell";
 import { Hint } from "@/components/ui/hint";
-import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/components/speech";
 
@@ -53,7 +52,7 @@ function ExportItem({
 	detail?: string;
 	disabled?: boolean;
 	testid: string;
-	onSelect: (e: React.MouseEvent) => void;
+	onSelect: () => void;
 }) {
 	return (
 		<button
@@ -91,20 +90,17 @@ export function ChatExportMenu({ chatId, title, messages }: ChatExportMenuProps)
 		copyTimeoutRef.current = setTimeout(() => setCopy("idle"), 2000);
 	};
 
-	const copyMarkdown = async (e: React.MouseEvent) => {
-		blurAfterPointerClick(e);
+	const copyMarkdown = async () => {
 		const ok = await copyTextToClipboard(exportChatMarkdown(messages, { title, chatId }));
 		showCopy(ok ? "copied" : "failed");
 	};
 
-	const download = (e: React.MouseEvent, filename: string, content: string, mimeType: string) => {
-		blurAfterPointerClick(e);
+	const download = (filename: string, content: string, mimeType: string) => {
 		triggerFileDownload(filename, content, mimeType);
 		setOpen(false);
 	};
 
-	const print = (e: React.MouseEvent) => {
-		blurAfterPointerClick(e);
+	const print = () => {
 		setOpen(false);
 		// window.print() blocks painting while the print dialog is open.
 		setTimeout(() => window.print(), 100);
@@ -119,10 +115,7 @@ export function ChatExportMenu({ chatId, title, messages }: ChatExportMenuProps)
 					data-testid="export-chat-trigger"
 					aria-expanded={open}
 					aria-haspopup="menu"
-					onClick={(e) => {
-						blurAfterPointerClick(e);
-						setOpen((v) => !v);
-					}}
+					onClick={() => setOpen(!open)}
 					className={cn(
 						"lanna-no-drag q-hit flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors",
 						open ? "bg-well text-foreground" : "text-ink-3 hover:bg-well hover:text-foreground",
@@ -160,13 +153,8 @@ export function ChatExportMenu({ chatId, title, messages }: ChatExportMenuProps)
 							icon={<FileTextIcon className="size-3.5 shrink-0" aria-hidden />}
 							label="Download as Markdown"
 							detail=".md"
-							onSelect={(e) =>
-								download(
-									e,
-									`${slug}.md`,
-									exportChatMarkdown(messages, { title, chatId }),
-									"text/markdown;charset=utf-8",
-								)
+							onSelect={() =>
+								download(`${slug}.md`, exportChatMarkdown(messages, { title, chatId }), "text/markdown;charset=utf-8")
 							}
 						/>
 						<ExportItem
@@ -177,9 +165,8 @@ export function ChatExportMenu({ chatId, title, messages }: ChatExportMenuProps)
 								sentenceCount === 0 ? "none yet" : sentenceCount === 1 ? "1 sentence" : `${sentenceCount} sentences`
 							}
 							disabled={sentenceCount === 0}
-							onSelect={(e) =>
+							onSelect={() =>
 								download(
-									e,
 									`${slug}-clozemaster.tsv`,
 									exportChatClozemasterTsv(messages, language),
 									"text/tab-separated-values;charset=utf-8",
@@ -199,9 +186,8 @@ export function ChatExportMenu({ chatId, title, messages }: ChatExportMenuProps)
 							icon={<CodeIcon className="size-3.5 shrink-0" aria-hidden />}
 							label="Full session data"
 							detail=".json"
-							onSelect={(e) =>
+							onSelect={() =>
 								download(
-									e,
 									`${slug}-session.json`,
 									exportChatJson(chatId, title, messages),
 									"application/json;charset=utf-8",

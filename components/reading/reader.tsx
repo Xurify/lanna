@@ -18,7 +18,7 @@ import {
 import { genreInfo, gradeAnswers, readXp, type ReadingState, type StoryRecord, type WritingProgress } from "@/src/core";
 import { keepSession } from "@/components/session-save";
 import { useSessionSave } from "@/components/use-session-save";
-import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
+import { useServerRefresh } from "@/components/server-events";
 import { type Outcome, COLUMN, Frame, TopBar } from "./reader-shared";
 import { Text } from "./reader-text";
 import { End, nextPartStoryId } from "./reader-end";
@@ -127,11 +127,9 @@ export function Reader({ initial, initialStory }: { initial: ReadingState | null
 	}, [load]);
 
 	const firstPartsBeingWritten = stage === "shelf" && (state?.sources ?? []).some((source) => source.preparing);
-	useServerPushSync("reading-changed", () => void load(), {
-		active: firstPartsBeingWritten,
-		debounceMs: 250,
-		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
-		resyncWhenIdle: stage === "shelf",
+	useServerRefresh("reading-changed", () => void load(), {
+		working: firstPartsBeingWritten,
+		alwaysOnReconnect: stage === "shelf",
 	});
 
 	const open = (id: string) => {
@@ -493,12 +491,7 @@ function Writing({ initial, ownText }: { initial: WritingProgress | null; ownTex
 		return () => controllerRef.current?.abort();
 	}, [tick]);
 
-	useServerPushSync("reading-changed", () => void tick(), {
-		active: true,
-		debounceMs: 150,
-		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
-		resyncWhenIdle: true,
-	});
+	useServerRefresh("reading-changed", () => void tick(), { working: true });
 	const mine = !ownText || !!progress?.title;
 	const heading =
 		progress?.title && ownText

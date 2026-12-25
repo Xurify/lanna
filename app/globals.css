@@ -586,22 +586,21 @@ body {
 	border-bottom: 1px solid var(--border);
 }
 
-@keyframes braille-frame {
-	0%,
-	10% {
-		opacity: 1;
-	}
-	10.001%,
-	100% {
-		opacity: 0;
-	}
+.writing-mark {
+	stroke-dasharray: 1;
+	animation: writing-mark 1.6s var(--ease-in-out, ease-in-out) infinite;
 }
-.braille-frame {
-	animation: braille-frame 800ms linear infinite;
-	opacity: 0;
-}
-.braille-frame[data-frame="0"] {
-	opacity: 1;
+@keyframes writing-mark {
+	from {
+		stroke-dashoffset: 1;
+	}
+	55%,
+	75% {
+		stroke-dashoffset: 0;
+	}
+	to {
+		stroke-dashoffset: -1;
+	}
 }
 
 /* Electron frameless window drag regions and native titlebar overlay gutters (macOS traffic lights, Windows/Linux WCO). */
@@ -1131,7 +1130,6 @@ html[data-sidebar-resizing] .sidebar-motion {
 		scroll-behavior: auto !important;
 	}
 	:is(
-		.braille-frame,
 		.lanna-card-enter,
 		.lanna-pop,
 		.lanna-shake,

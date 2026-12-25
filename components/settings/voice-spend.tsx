@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatUsd } from "@/components/usage-format";
+import { formatUsd } from "@/components/amounts";
 import { CapLabel } from "@/components/ui/cap-label";
 import type { VoiceFeature, VoiceHistoryEntry, VoiceService, VoiceSpend } from "@/src/core";
 import { SettingsGroup } from "./controls.tsx";

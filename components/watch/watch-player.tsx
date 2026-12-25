@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useActivity } from "@/components/activity-dock";
-import { useNotifyHub } from "@/components/server-events";
+import { runningTasks, useBackgroundTasks } from "@/components/background-tasks";
+import { useServerOpen } from "@/components/server-events";
 import { EmptyState, AddKeyButton } from "@/components/quiet/empty-state";
 import { useActiveTime } from "@/components/use-active-time";
 import { switchLanguage } from "@/components/switch-language";
@@ -139,10 +139,9 @@ export function WatchPlayer({
 		}),
 	});
 
-	const { feed } = useActivity();
-	const notifyHub = useNotifyHub();
-	const running = feed.tasks.filter((t) => t.kind === "video" && t.status === "running");
-	const taskSig = feed.tasks
+	const { tasks } = useBackgroundTasks();
+	const running = runningTasks(tasks).filter((task) => task.kind === "video");
+	const taskSig = tasks
 		.filter((t) => t.kind === "video")
 		.map((t) => `${t.id}:${t.status}`)
 		.join("|");
@@ -244,36 +243,9 @@ export function WatchPlayer({
 	}, [taskSig, load]);
 
 	const hasActiveBackgroundPrep = running.length > 0 || (state?.preparing.length ?? 0) > 0;
-	const activePrepRef = useRef(hasActiveBackgroundPrep);
-	activePrepRef.current = hasActiveBackgroundPrep;
-
-	useEffect(() => {
-		if (!notifyHub) return;
-		const off = notifyHub.onResync(() => {
-			if (activePrepRef.current) void load();
-		});
-		return () => {
-			off();
-		};
-	}, [notifyHub, load]);
-
-	useEffect(() => {
-		if (notifyHub || !hasActiveBackgroundPrep) return;
-		let alive = true;
-		let fallbackTimer: number | null = null;
-		const scheduleFallback = () => {
-			fallbackTimer = window.setTimeout(() => {
-				if (!alive || !activePrepRef.current) return;
-				void load();
-				scheduleFallback();
-			}, 10_000);
-		};
-		scheduleFallback();
-		return () => {
-			alive = false;
-			if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-		};
-	}, [notifyHub, hasActiveBackgroundPrep, load]);
+	useServerOpen(() => {
+		if (hasActiveBackgroundPrep) void load();
+	});
 
 	const kicked = useRef(false);
 	useEffect(() => {
@@ -316,7 +288,7 @@ export function WatchPlayer({
 		kind: RegenKind;
 		error?: string;
 	} | null>(null);
-	const regenTask = regen ? feed.tasks.find((t) => t.id === `video:${regen.id}`) : undefined;
+	const regenTask = regen ? tasks.find((t) => t.id === `video:${regen.id}`) : undefined;
 	const openRef = useRef<(id: string) => void>(() => {});
 	useEffect(() => {
 		if (!regen || regen.error || !regenTask || regenTask.status === "running" || (regenTask.finishedAt ?? 0) < regen.at)

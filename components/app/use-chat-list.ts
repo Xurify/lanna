@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useServerEvent, useServerResync } from "@/components/server-events";
+import { useServerEvent, useServerOpen } from "@/components/server-events";
 import type { ChatListItem } from "@/src/core";
 
 const SETTLE_MS = 250;
@@ -49,7 +49,7 @@ export function useChatList(visible: boolean) {
 	useServerEvent("turn-started", loadSoon);
 	useServerEvent("turn-settled", loadSoon);
 	useServerEvent("compaction-changed", loadSoon);
-	useServerResync(() => void load());
+	useServerOpen(() => void load());
 
 	useEffect(() => {
 		const renamed = (event: Event) => {

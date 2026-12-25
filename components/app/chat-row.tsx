@@ -1,6 +1,6 @@
 import { useRef, type MouseEvent } from "react";
 import { CheckIcon } from "lucide-react";
-import { BrailleSpinner } from "@/components/braille-spinner";
+import { WritingMark } from "@/components/ui/writing-mark";
 import { cn } from "@/lib/utils";
 import { timeAgo, type ChatListItem } from "@/src/core";
 
@@ -86,7 +86,7 @@ export function ChatRow({ chat, current, highlighted, selecting, selected, onOpe
 					{selected && <CheckIcon className="size-3" strokeWidth={3} />}
 				</span>
 			)}
-			{(chat.busy || chat.compacting) && <BrailleSpinner />}
+			{(chat.busy || chat.compacting) && <WritingMark label="Working" />}
 			<span className="min-w-0 flex-1">
 				<span className="block truncate font-prose text-sm leading-5">{chat.title}</span>
 				<span className="block text-xs text-ink-3">{chatStatus(chat)}</span>

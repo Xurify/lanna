@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ExternalLinkIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { KeyStatus } from "@/src/core";
 import { CommitInput, Toggle } from "./controls.tsx";
@@ -82,12 +82,10 @@ export function KeyRow({ name, icon, status, problem, actions, editing, onEdit }
 				{!editing && (
 					<div className="flex shrink-0 items-center gap-2">
 						{info && !present && (
-							<Button asChild variant="ghost" size="sm">
-								<a href={info.docsUrl} target="_blank" rel="noreferrer">
-									Get a key
-									<ExternalLinkIcon aria-hidden />
-								</a>
-							</Button>
+							<ButtonLink variant="ghost" size="sm" href={info.docsUrl} target="_blank" rel="noreferrer">
+								Get a key
+								<ExternalLinkIcon aria-hidden />
+							</ButtonLink>
 						)}
 						{editable && present && <DeleteKey name={name} onDelete={() => void actions.remove(id)} />}
 						{editable && (

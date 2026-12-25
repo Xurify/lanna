@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AlarmClockIcon, BellIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, SettingsIcon } from "lucide-react";
-import { toBlobs, useActivity } from "@/components/activity-dock";
 import { getCachedAlarmSettings, subscribeAlarmSettings } from "@/components/alarm/alarm-bus";
+import { BackgroundSection } from "@/components/app/background-section";
 import { ChatsSection } from "@/components/app/chats-section";
 import { ResizeHandle } from "@/components/app/resize-handle";
+import { useBackgroundTasks } from "@/components/background-tasks";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LannaAppIcon } from "@/components/lanna-mark";
 import { useNotificationLog } from "@/components/notifications/notification-store";
@@ -24,10 +25,6 @@ const NotificationsDialog = dynamic(
 	() => import("@/components/notifications/notifications-dialog").then((module) => module.NotificationsDialog),
 	{ ssr: false },
 );
-const ActivitySection = dynamic(
-	() => import("@/components/activity-section").then((module) => module.ActivitySection),
-	{ ssr: false },
-);
 
 const FOOTER_ROW =
 	"flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm font-semibold text-ink-3 transition-colors hover:bg-accent hover:text-foreground aria-[current]:bg-accent aria-[current]:text-foreground";
@@ -36,8 +33,7 @@ export function AppSidebar() {
 	const { open, phone, drawer, toggle, closeDrawer, width, setWidth, initialProfile } = useSidebar();
 	const visible = phone ? drawer : open;
 	const navRef = useRef<HTMLDivElement>(null);
-	const { feed } = useActivity();
-	const working = useMemo(() => feed.tasks.length > 0 || toBlobs(feed).length > 0, [feed]);
+	const { tasks } = useBackgroundTasks();
 
 	useEffect(() => {
 		if (!drawer) return;
@@ -116,7 +112,7 @@ export function AppSidebar() {
 						<LanguageSwitcher phone={phone} drawerOpen={drawer} initialProfile={initialProfile} />
 					</div>
 					<ChatsSection visible={visible} navRef={navRef} />
-					{working && <ActivitySection />}
+					{tasks.length > 0 && <BackgroundSection />}
 					<SidebarFooter />
 				</div>
 				{open && (

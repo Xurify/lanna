@@ -1,39 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { TodayLink } from "@/components/today-link";
 import { CheckIcon, LoaderCircleIcon, SquareIcon, XIcon } from "lucide-react";
-import { SidebarToggle } from "@/components/sidebar";
+import { TASK_NAME, formatElapsed, runningTasks, useBackgroundTasks } from "@/components/background-tasks";
 import { EmptyState } from "@/components/quiet/empty-state";
-import { formatElapsed, useActivity, type FeedTask } from "@/components/activity-dock";
-import { retryTask, stopTask, taskAction } from "@/components/task-actions";
-import { addLanguage, switchLanguage } from "@/components/switch-language";
+import { SidebarToggle } from "@/components/sidebar";
 import { useActiveLanguage } from "@/components/speech";
+import { clearFinishedTasks, removeTask, stopTask } from "@/components/task-actions";
+import { TaskFollowUp, useTaskRun } from "@/components/task-follow-up";
+import { TodayLink } from "@/components/today-link";
+import type { BackgroundTask } from "@/src/core";
 
-const KIND_LABEL: Record<FeedTask["kind"], string> = { video: "Video preparation", language: "Adding a language" };
-
-export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
-	const { feed, refresh } = useActivity();
-	const [busy, setBusy] = useState<string | null>(null);
-	const [note, setNote] = useState<string | null>(null);
-	const tasks = tasksProp ?? feed.tasks;
-	const running = tasks.filter((t) => t.status === "running").sort((a, b) => a.startedAt - b.startedAt);
+export function TasksPage() {
+	const { tasks } = useBackgroundTasks();
+	const { busy, problem, run } = useTaskRun();
+	const running = runningTasks(tasks);
 	const finished = tasks
-		.filter((t) => t.status !== "running")
-		.sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
-
-	const act = async (id: string, run: () => Promise<unknown>) => {
-		setBusy(id);
-		setNote(null);
-		try {
-			await run();
-		} catch (err) {
-			setNote(err instanceof Error ? err.message : String(err));
-		}
-		setBusy(null);
-		refresh();
-	};
+		.filter((task) => task.status !== "running")
+		.sort((left, right) => (right.finishedAt ?? 0) - (left.finishedAt ?? 0));
 
 	return (
 		<div className="relative min-h-dvh bg-background">
@@ -43,10 +28,10 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 			</header>
 			<main className="mx-auto w-full max-w-3xl px-5 pb-20" data-testid="tasks">
 				<TodayLink />
-				<h1 className="mt-3 text-[34px] font-semibold leading-[1.15] tracking-[-0.028em] text-foreground">Tasks</h1>
+				<h1 className="mt-3 text-[34px] leading-[1.15] font-semibold tracking-[-0.028em] text-foreground">Tasks</h1>
 				<p className="q-line dim mt-2 max-w-2xl">
-					Work that runs in the background, so a page does not have to wait: preparing a video, adding a language. What
-					runs shows here and in the sidebar; what finished stays until you remove it.
+					Preparing a video or adding a language runs here, so you can leave the page. Finished work stays until you
+					remove it.
 				</p>
 
 				{tasks.length === 0 && (
@@ -60,117 +45,62 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 							</Link>
 						}
 					>
-						<p>
-							When you prepare a video or add a language, it runs here and you can leave the page. It stays on this list
-							when it is done.
-						</p>
+						<p>Prepare a video or add a language, and it shows up here.</p>
 					</EmptyState>
 				)}
 
 				{running.length > 0 && (
-					<>
-						<h2 className="q-sh mt-8">
-							Running<small>{running.length}</small>
-						</h2>
-						<ul className="flex flex-col gap-2" data-testid="tasks-running">
-							{running.map((t) => (
-								<TaskRow key={t.id} task={t} line={t.step}>
-									<button
-										type="button"
-										disabled={busy === t.id}
-										onClick={() => void act(t.id, () => stopTask(t.id))}
-										className="q-btn ghost"
-										data-testid="task-stop"
-									>
-										<SquareIcon className="q-ico size-3" />
-										Stop
-									</button>
-								</TaskRow>
-							))}
-						</ul>
-					</>
+					<TaskList title="Running" count={running.length}>
+						{running.map((task) => (
+							<TaskRow key={task.id} task={task} line={task.step}>
+								<button
+									type="button"
+									disabled={busy === task.id}
+									onClick={() => void run(task.id, () => stopTask(task.id))}
+									className="q-btn ghost"
+								>
+									<SquareIcon className="q-ico size-3" />
+									Stop
+								</button>
+							</TaskRow>
+						))}
+					</TaskList>
 				)}
 
 				{finished.length > 0 && (
 					<>
-						<h2 className="q-sh mt-8">
-							Finished<small>{finished.length}</small>
-						</h2>
-						<ul className="flex flex-col gap-2" data-testid="tasks-finished">
-							{finished.map((t) => (
-								<TaskRow key={t.id} task={t} line={t.status === "done" ? (t.note ?? "Ready") : (t.error ?? "Failed")}>
-									{t.status === "done" && t.href && (
-										<Link href={t.href} className="q-btn sec" data-testid="task-open">
-											Open
-										</Link>
-									)}
-									{t.status === "done" && t.language && (
-										<button
-											type="button"
-											disabled={busy === t.id}
-											onClick={() => void act(t.id, () => switchLanguage(t.language!.id, t.language!.english))}
-											className="q-btn sec"
-											data-testid="task-switch"
-										>
-											Switch to {t.language.english}
-										</button>
-									)}
-									{t.status === "error" && t.language && (
-										<button
-											type="button"
-											disabled={busy === t.id}
-											onClick={() =>
-												void act(t.id, async () => {
-													await taskAction({ action: "remove", id: t.id });
-													await addLanguage(t.language!.id);
-												})
-											}
-											className="q-btn sec"
-											data-testid="task-retry"
-										>
-											Try again
-										</button>
-									)}
-									{t.status === "error" && t.retry && (
-										<button
-											type="button"
-											disabled={busy === t.id}
-											onClick={() =>
-												void act(
-													t.id,
-													async () => (await retryTask(t)) && (await taskAction({ action: "remove", id: t.id })),
-												)
-											}
-											className="q-btn sec"
-											data-testid="task-retry"
-										>
-											{t.retry.label}
-										</button>
-									)}
+						<TaskList title="Finished" count={finished.length}>
+							{finished.map((task) => (
+								<TaskRow
+									key={task.id}
+									task={task}
+									line={task.status === "done" ? (task.note ?? "Ready") : (task.error ?? "Failed")}
+								>
+									<TaskFollowUp
+										task={task}
+										busy={busy === task.id}
+										run={(work) => void run(task.id, work)}
+										forget={() => removeTask(task.id)}
+										className="q-btn sec"
+									/>
 									<button
 										type="button"
-										disabled={busy === t.id}
-										onClick={() => void act(t.id, () => taskAction({ action: "remove", id: t.id }))}
-										aria-label={`Remove ${t.title}`}
+										disabled={busy === task.id}
+										onClick={() => void run(task.id, () => removeTask(task.id))}
+										aria-label={`Remove ${task.title}`}
 										className="q-btn ghost"
-										data-testid="task-remove"
 									>
 										<XIcon className="q-ico size-3.5" />
 									</button>
 								</TaskRow>
 							))}
-						</ul>
-						{note && (
+						</TaskList>
+						{problem && (
 							<p className="q-line dim mt-3" role="status">
-								{note}
+								{problem.text}
 							</p>
 						)}
-						<button
-							type="button"
-							onClick={() => void act("clear", () => taskAction({ action: "clear" }))}
-							className="q-btn ghost mt-3"
-							data-testid="tasks-clear"
-						>
+						<button type="button" onClick={() => void run("all", clearFinishedTasks)} className="q-btn ghost mt-3">
 							Clear finished
 						</button>
 					</>
@@ -180,32 +110,43 @@ export function TasksPage({ tasks: tasksProp }: { tasks?: FeedTask[] } = {}) {
 	);
 }
 
-function TaskRow({ task, line, children }: { task: FeedTask; line: string; children: React.ReactNode }) {
-	const lang = useActiveLanguage();
-	const ms = (task.finishedAt ?? Date.now()) - task.startedAt;
+function TaskList({ title, count, children }: { title: string; count: number; children: ReactNode }) {
 	return (
-		<li className="q-card flex items-center gap-3 px-4 py-3" data-testid={`task-${task.status}`}>
-			{task.status === "running" ? (
-				<LoaderCircleIcon className="size-4 shrink-0 animate-spin text-ink-3" />
-			) : task.status === "done" ? (
-				<CheckIcon className="size-4 shrink-0 text-teal-2" />
-			) : (
-				<XIcon className="size-4 shrink-0 text-miss" />
-			)}
+		<>
+			<h2 className="q-sh mt-8">
+				{title}
+				<small>{count}</small>
+			</h2>
+			<ul className="flex flex-col gap-2">{children}</ul>
+		</>
+	);
+}
+
+const STATUS_ICON = {
+	running: <LoaderCircleIcon className="size-4 shrink-0 animate-spin text-ink-3" />,
+	done: <CheckIcon className="size-4 shrink-0 text-teal-2" />,
+	error: <XIcon className="size-4 shrink-0 text-miss" />,
+};
+
+function TaskRow({ task, line, children }: { task: BackgroundTask; line: string; children: ReactNode }) {
+	const language = useActiveLanguage();
+	return (
+		<li className="q-card flex items-center gap-3 px-4 py-3 max-sm:flex-wrap">
+			{STATUS_ICON[task.status]}
 			<span className="min-w-0 flex-1">
 				<span
-					className="block truncate font-ui text-[15px] font-[600] text-foreground"
-					lang={task.kind === "video" ? lang?.code : undefined}
+					className="block truncate font-ui text-[15px] font-semibold text-foreground"
+					lang={task.kind === "video" ? language?.code : undefined}
 					title={task.title}
 				>
 					{task.title}
 				</span>
 				<span className="block font-prose text-[13px] text-ink-3">
-					{KIND_LABEL[task.kind]} · {line}
-					{task.status !== "running" && <> · took {formatElapsed(ms)}</>}
+					{TASK_NAME[task.kind]} · {line}
+					{task.finishedAt !== undefined && <> · took {formatElapsed(task.finishedAt - task.startedAt)}</>}
 				</span>
 			</span>
-			<span className="flex shrink-0 items-center gap-1">{children}</span>
+			<span className="flex shrink-0 items-center gap-1 max-sm:ms-auto">{children}</span>
 		</li>
 	);
 }

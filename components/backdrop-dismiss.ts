@@ -1,51 +1,24 @@
-"use client";
-
 import { useRef, type MouseEvent, type PointerEvent } from "react";
 
+// A drag that starts inside a dialog and ends on the backdrop still fires a click on the backdrop.
 export function useBackdropDismiss(onDismiss: () => void) {
-	const gesture = useRef<{
-		pointerId: number;
-		backdrop: HTMLDivElement;
-		released: boolean;
-	} | null>(null);
-
+	const press = useRef<"none" | "down" | "complete">("none");
+	const onBackdrop = (event: MouseEvent) => event.button === 0 && event.target === event.currentTarget;
 	return {
-		onPointerDownCapture(event: PointerEvent<HTMLDivElement>) {
-			gesture.current =
-				event.isPrimary && event.button === 0 && event.target === event.currentTarget
-					? { pointerId: event.pointerId, backdrop: event.currentTarget, released: false }
-					: null;
-			// Touch input implicitly captures the pointer on press (Pointer Events spec).
-			if (gesture.current && event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+		onPointerDown: (event: PointerEvent) => {
+			press.current = onBackdrop(event) ? "down" : "none";
+			// Touch and pen send every later event to the element that was pressed until the capture is released.
+			if (onBackdrop(event) && event.currentTarget.hasPointerCapture(event.pointerId)) {
 				event.currentTarget.releasePointerCapture(event.pointerId);
 			}
 		},
-		onPointerUpCapture(event: PointerEvent<HTMLDivElement>) {
-			const press = gesture.current;
-			gesture.current =
-				press &&
-				press.pointerId === event.pointerId &&
-				event.isPrimary &&
-				event.button === 0 &&
-				event.target === event.currentTarget &&
-				press.backdrop === event.currentTarget
-					? { ...press, released: true }
-					: null;
+		onPointerUp: (event: PointerEvent) => {
+			press.current = press.current === "down" && onBackdrop(event) ? "complete" : "none";
 		},
-		onPointerCancelCapture() {
-			gesture.current = null;
-		},
-		onClickCapture(event: MouseEvent<HTMLDivElement>) {
-			const press = gesture.current;
-			gesture.current = null;
-			if (
-				press?.released &&
-				press.backdrop === event.currentTarget &&
-				event.button === 0 &&
-				event.target === event.currentTarget
-			) {
-				onDismiss();
-			}
+		onClick: (event: MouseEvent) => {
+			const complete = press.current === "complete" && onBackdrop(event);
+			press.current = "none";
+			if (complete) onDismiss();
 		},
 	};
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ACTIVE_JOB_FALLBACK_MS, useServerPushSync } from "@/components/server-events";
+import { useServerRefresh } from "@/components/server-events";
 import { Button } from "@/components/ui/button";
 import {
 	BACKUP_AREAS,
@@ -179,12 +179,7 @@ export function BackupSection() {
 		if (!running && Date.now() < suppressSseUntilRef.current) return;
 		void load();
 	}, [running, load]);
-	useServerPushSync("backup-changed", refreshFromEvent, {
-		active: running,
-		debounceMs: 250,
-		fallbackMs: ACTIVE_JOB_FALLBACK_MS,
-		resyncWhenIdle: false,
-	});
+	useServerRefresh("backup-changed", refreshFromEvent, { working: running });
 	const working = busy !== null || running;
 	const here = state?.here ?? null;
 	const folderCheck = state?.checks.folder ?? null;

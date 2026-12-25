@@ -3,7 +3,7 @@
 import { modelName, priceLabel, providerLabel } from "@/components/model-names";
 import { thinkingLabel } from "@/components/thinking-default";
 import { Picker } from "@/components/ui/picker";
-import { formatTokens } from "@/components/usage-format";
+import { formatTokens } from "@/components/amounts";
 import {
 	defaultThinkingLevel,
 	subscriptionLabel,
