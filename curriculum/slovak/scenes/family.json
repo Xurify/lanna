@@ -18,7 +18,7 @@
 			]
 		},
 		{
-			"tutor": { "sk": "A sú tam všetci? Súrodenci máš?", "en": "Is everyone there? Do you have siblings?" },
+			"tutor": { "sk": "A sú tam všetci? Máš súrodencov?", "en": "Is everyone there? Do you have siblings?" },
 			"options": [
 				{ "sk": "Mám jedného brata a jednu sestru.", "correct": true, "lemmas": ["mať", "brat", "sestra"] },
 				{ "sk": "Mám jeden brat a jedna sestra.", "why": "Having them takes the accusative: 'mám brata a sestru', not the naming forms." },
@@ -50,6 +50,7 @@
 			]
 		},
 		{
+			"exam": false,
 			"tutor": { "sk": "Krásne mesto, však? Poď, predstavím ťa ostatným!", "en": "A beautiful city, isn't it? Come, I'll introduce you to the others!" },
 			"options": [
 				{ "sk": "Ďakujem, teší ma!", "correct": true, "lemmas": ["ďakujem", "tešiť"] },

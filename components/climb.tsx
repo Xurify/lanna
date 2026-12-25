@@ -7,9 +7,13 @@ import { cn } from "@/lib/utils";
 import { ExamRow, UnitRow } from "@/components/curriculum-path";
 import { QCheck } from "@/components/quiet/icon";
 import { EmptyState } from "@/components/quiet/empty-state";
+import { StepName } from "@/components/step-name";
 import { ridgeY } from "@/components/trail";
 import {
+	chapterSteps,
 	STAGES,
+	type ArcFacts,
+	type ArcStepState,
 	type ChapterState,
 	type CurriculumState,
 	type ExamSummary,
@@ -21,7 +25,7 @@ import {
 type Mark = "done" | "next" | "ahead" | "locked";
 
 const markOf = (ch: ChapterState, current: boolean): Mark =>
-	ch.done ? "done" : current ? "next" : ch.open ? "ahead" : "locked";
+	ch.cleared ? "done" : current ? "next" : ch.open ? "ahead" : "locked";
 
 function ChapterMark({ mark, label }: { mark: Mark; label: string | number }) {
 	return (
@@ -88,7 +92,7 @@ function ClimbMap({
 	const H = PAD_TOP + 2 * R + Math.max(0, n - 1) * ROW + PAD_BOTTOM;
 	const y = (i: number) => H - PAD_BOTTOM - R - i * ROW;
 	const currentIndex = chapters.findIndex((c) => c.id === currentId);
-	const reached = currentIndex >= 0 ? currentIndex : chapters.every((c) => c.done) ? n : 0;
+	const reached = currentIndex >= 0 ? currentIndex : chapters.every((c) => c.cleared) ? n : 0;
 	const summitX = nodeX(n);
 	const summitY = y(n - 1) - ROW * 0.72;
 	const trail = [...chapters.map((_, i) => [nodeX(i), y(i)] as const), [summitX, summitY] as const];
@@ -100,18 +104,18 @@ function ClimbMap({
 	const from = trail[Math.max(reached, 0)]!;
 	const to = trail[Math.min(reached + 1, trail.length - 1)]!;
 	const climber =
-		cur && share > 0 && !cur.done
+		cur && share > 0 && !cur.cleared
 			? ([from[0] + (to[0] - from[0]) * share * 0.85, from[1] + (to[1] - from[1]) * share * 0.85] as const)
 			: null;
 	const doneSegs = segs(0, Math.min(reached + 1, trail.length));
 	const aheadSegs = segs(Math.max(reached, 0), trail.length);
-	const stageDone = n > 0 && chapters.every((c) => c.done);
+	const stageDone = n > 0 && chapters.every((c) => c.cleared);
 	const ridge = Array.from({ length: 25 }, (_, k) => {
 		const t = k / 24;
 		const x = summitX > VW / 2 ? t : 1 - t;
 		return `${(t * VW).toFixed(1)} ${(PAD_TOP * 0.4 + ridgeY(x) * (H * 0.46)).toFixed(1)}`;
 	});
-	const doneCount = chapters.filter((c) => c.done).length;
+	const doneCount = chapters.filter((c) => c.cleared).length;
 	const alt = `${stage.level} ${stage.title}: ${n} chapters, ${doneCount} finished. ${cur ? `You are on ${cur.title}, ${cur.doneCount} of ${cur.total} units done. ` : ""}At the top: ${summit}.`;
 	return (
 		<div className="q-card overflow-hidden px-1 pb-1 pt-2" data-testid={`climb-stage-${stage.id}`}>
@@ -178,19 +182,19 @@ function ClimbMap({
 					const current = ch.id === currentId;
 					const left = cx < VW / 2;
 					const lx = left ? cx + R + 10 : cx - R - 10;
-					const locked = !ch.open && !ch.done;
+					const locked = !ch.open && !ch.cleared;
 					return (
 						<g key={ch.id} aria-hidden="true">
 							<circle
 								cx={cx}
 								cy={cy}
 								r={R}
-								fill={ch.done ? "var(--q-teal)" : current ? "var(--q-teal-wash)" : "var(--q-card)"}
-								stroke={ch.done ? "var(--q-teal)" : current ? "var(--q-teal)" : "var(--q-line-2)"}
+								fill={ch.cleared ? "var(--q-teal)" : current ? "var(--q-teal-wash)" : "var(--q-card)"}
+								stroke={ch.cleared ? "var(--q-teal)" : current ? "var(--q-teal)" : "var(--q-line-2)"}
 								strokeWidth={current ? 2 : 1.5}
 								strokeDasharray={locked ? "3 3" : undefined}
 							/>
-							{ch.done ? (
+							{ch.cleared ? (
 								<path
 									d={`M ${cx - 5} ${cy} l 3.5 3.5 l 6.5 -7`}
 									fill="none"
@@ -262,6 +266,7 @@ interface ClimbProps {
 	goals?: ReadonlySet<string>;
 	weak?: WeakSpotSummary[];
 	exams?: Record<string, ExamSummary>;
+	arc?: Record<string, ArcFacts>;
 	busy?: boolean;
 	onTutor: (unit: UnitState) => void;
 	onScene: (scene: string, unit: UnitState) => void;
@@ -277,6 +282,7 @@ export function Climb({
 	goals,
 	weak,
 	exams,
+	arc,
 	busy = false,
 	onTutor,
 	onScene,
@@ -287,28 +293,71 @@ export function Climb({
 	const currentStage = STAGES.find((s) => s.level === state.level) ?? STAGES[0]!;
 	const stages: Stage[] =
 		mode === "compact" ? [currentStage] : STAGES.filter((s) => !selectedStage || s.id === selectedStage);
-	const chapterUnits = (ch: ChapterState) => (
-		<ol className="flex flex-col gap-0.5" data-testid={`climb-units-${ch.id}`}>
-			{ch.units.map((u) => (
-				<li key={u.id}>
-					<UnitRow
-						unit={u}
-						active={u.id === next}
-						starred={goals?.has(u.id) ?? false}
-						weak={weakBy.get(u.id)}
-						busy={busy}
-						onTutor={onTutor}
-						onScene={onScene}
-					/>
-				</li>
-			))}
-			{ch.open && exams?.[ch.id] && (
-				<li>
-					<ExamRow chapterId={ch.id} summary={exams[ch.id]!} />
-				</li>
-			)}
-		</ol>
-	);
+	const unitRows = (units: readonly UnitState[]) =>
+		units.map((u) => (
+			<li key={u.id}>
+				<UnitRow
+					unit={u}
+					active={u.id === next}
+					starred={goals?.has(u.id) ?? false}
+					weak={weakBy.get(u.id)}
+					busy={busy}
+					onTutor={onTutor}
+					onScene={onScene}
+				/>
+			</li>
+		));
+	const chapterUnits = (ch: ChapterState) => {
+		const facts = arc?.[ch.id];
+		if (!facts)
+			return (
+				<ol className="flex flex-col gap-0.5" data-testid={`climb-units-${ch.id}`}>
+					{unitRows(ch.units)}
+				</ol>
+			);
+		const following = state.chapters[state.chapters.indexOf(ch) + 1];
+		return (
+			<ol className="flex flex-col gap-3 pt-1" data-testid={`climb-units-${ch.id}`}>
+				{chapterSteps(ch, facts).map((step, i) => (
+					<li key={step.id} data-testid={`step-${ch.id}-${step.id}`} data-status={step.status}>
+						<StepHead step={step} n={i + 1} />
+						<ol className="flex flex-col gap-0.5">
+							{unitRows(step.units)}
+							{step.id === "story" && step.units.length === 0 && ch.open && (
+								<li>
+									<Link
+										href="/read"
+										className="flex min-h-11 items-center rounded-xl px-2 text-sm font-medium hover:bg-well"
+									>
+										{step.status === "done" ? "Read another story" : "Read a story at your level"}
+									</Link>
+								</li>
+							)}
+							{step.id === "scene" && step.href && step.status !== "done" && ch.open && (
+								<li>
+									<Link
+										href={step.href}
+										className="flex min-h-11 items-center rounded-xl px-2 text-sm font-medium hover:bg-well"
+									>
+										Practice the scene
+									</Link>
+								</li>
+							)}
+							{step.id === "exam" && ch.open && exams?.[ch.id] && (
+								<li>
+									<ExamRow
+										chapterId={ch.id}
+										summary={exams[ch.id]!}
+										opens={following && !following.open ? following.title : undefined}
+									/>
+								</li>
+							)}
+						</ol>
+					</li>
+				))}
+			</ol>
+		);
+	};
 
 	if (state.chapters.length === 0) {
 		return (
@@ -359,9 +408,8 @@ export function Climb({
 										key={ch.id}
 										chapter={ch}
 										index={i}
-										previous={chapters[i - 1]}
 										current={ch.id === state.current}
-										defaultOpen={ch.id === state.current || (ch.open && !ch.done)}
+										defaultOpen={ch.id === state.current || (ch.open && !ch.cleared)}
 									>
 										{chapterUnits(ch)}
 									</ChapterCard>
@@ -404,10 +452,9 @@ export function Climb({
 									key={ch.id}
 									chapter={ch}
 									index={i}
-									previous={chapters[i - 1]}
 									current={ch.id === state.current}
 									defaultOpen={
-										mode === "compact" ? ch.id === state.current : ch.id === state.current || (ch.open && !ch.done)
+										mode === "compact" ? ch.id === state.current : ch.id === state.current || (ch.open && !ch.cleared)
 									}
 								>
 									{chapterUnits(ch)}
@@ -431,27 +478,35 @@ export function Climb({
 	);
 }
 
+function StepHead({ step, n }: { step: ArcStepState; n: number }) {
+	const isDone = step.status === "done";
+	return (
+		<h3 className="flex items-baseline gap-2 px-2 pb-0.5 text-sm">
+			<span className={cn("font-semibold", step.status === "now" ? "text-teal-2" : "text-ink-2")}>
+				{n}. <StepName step={step} />
+			</span>
+			<span className="ms-auto shrink-0 text-xs text-ink-3">
+				{isDone ? "Done" : step.total > 1 ? `${step.done} of ${step.total}` : step.status === "now" ? "Next" : ""}
+			</span>
+		</h3>
+	);
+}
+
 function ChapterCard({
 	chapter: ch,
 	index,
-	previous,
 	current,
 	defaultOpen,
 	children,
 }: {
 	chapter: ChapterState;
 	index: number;
-	previous?: ChapterState;
 	current: boolean;
 	defaultOpen: boolean;
 	children: React.ReactNode;
 }) {
 	const [open, setOpen] = useState(defaultOpen);
-	const sub = ch.open
-		? `${ch.doneCount} of ${ch.total} units · ${ch.tagline}`
-		: previous?.open && !previous.done
-			? `Opens after ${previous.title}`
-			: ch.tagline;
+	const sub = ch.open ? `${ch.doneCount} of ${ch.total} units · ${ch.tagline}` : (ch.needs ?? ch.tagline);
 	return (
 		<li
 			className={cn("q-card", current && "shadow-[var(--q-raise),inset_0_0_0_1.5px_var(--q-teal-line)]")}
@@ -467,9 +522,9 @@ function ChapterCard({
 				<span className="min-w-0 flex-1">
 					<span className={cn("block text-sm font-semibold", ch.open || ch.done ? "text-foreground" : "text-ink-4")}>
 						{ch.title}
-						{current && !ch.done && <span className="ml-2 text-xs text-teal-2">You’re here</span>}
+						{current && !ch.cleared && <span className="ml-2 text-xs text-teal-2">You’re here</span>}
 					</span>
-					<span className="block truncate text-xs text-ink-3">{sub}</span>
+					<span className={cn("block text-xs text-ink-3", ch.open && "truncate")}>{sub}</span>
 				</span>
 				<ChevronDownIcon
 					className={cn("size-4 shrink-0 text-ink-3 transition-transform duration-150 ease-out", !open && "-rotate-90")}

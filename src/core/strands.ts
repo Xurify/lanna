@@ -29,6 +29,8 @@ export interface StrandDay {
 	rereads?: number;
 	fasts?: number;
 	writings?: number;
+	sounds?: number;
+	exams?: number;
 }
 
 export const STRAND_MINUTES = {

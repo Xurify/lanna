@@ -1,6 +1,6 @@
 import { PlanPage } from "@/components/plan/plan-page";
 import { chartData } from "@/components/quiet/chart-data";
-import type { SkillWeek } from "@/src/core";
+import { chapterSteps, type SkillWeek } from "@/src/core";
 import {
 	activeLanguage,
 	skillProgress,
@@ -21,6 +21,7 @@ export default function PlanRoute() {
 	const skills: SkillWeek[] = skillProgress(now, tz);
 	const scene = scoredChapterScene();
 	if (scene) skills.at(-1)!.tutorHref = "/speak/tutor?scene=" + encodeURIComponent(scene.id);
+	const chapter = summary.curriculum.chapters.find(({ id }) => id === summary.curriculum.current)!;
 	let report: MilestonesReport | null = null;
 	try {
 		report = milestonesReport(now, tz);
@@ -33,7 +34,9 @@ export default function PlanRoute() {
 			skills={skills}
 			goal={summary.goal}
 			practice={summary.practice}
-			chapter={summary.curriculum.chapters.find((chapter) => chapter.id === summary.curriculum.current)}
+			chapter={chapter}
+			steps={chapterSteps(chapter, summary.arc[chapter.id]!)}
+			chapterDay={summary.chapterDay}
 			report={report}
 			weak={summary.weakSpots}
 			stamps={summary.stamps.all}

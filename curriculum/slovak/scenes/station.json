@@ -34,11 +34,12 @@
 			]
 		},
 		{
+			"exam": false,
 			"tutor": { "sk": "Máte nárok na nejakú zľavu, napríklad študentskú alebo seniorskú?", "en": "Are you entitled to any discount, for instance student or senior?" },
 			"options": [
 				{ "sk": "Nie, nemám zľavu. Platím plnú cenu.", "correct": true, "lemmas": ["platiť", "cena"] },
 				{ "sk": "Nie, neplatím zľavu.", "why": "The clerk asked if you have a discount card; 'nemám' (I don't have one) answers the question directly." },
-				{ "sk": "Nie, nemám zľavou.", "why": "'Nemať' takes the genitive: 'nemám zľavu' or 'nemám nárok'; 'zľavou' is instrumental." }
+				{ "sk": "Nie, nemám zľavou.", "why": "'Nemať' takes the accusative: 'nemám zľavu' or 'nemám nárok'; 'zľavou' is instrumental." }
 			]
 		},
 		{

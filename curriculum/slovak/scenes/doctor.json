@@ -34,6 +34,7 @@
 			]
 		},
 		{
+			"exam": false,
 			"tutor": { "sk": "Máme. Pite veľa vody a odpočívajte.", "en": "We do. Drink lots of water and rest." },
 			"options": [
 				{ "sk": "Áno, ďakujem za pomoc.", "correct": true, "lemmas": ["áno", "ďakujem", "pomoc"] },
@@ -44,9 +45,9 @@
 		{
 			"tutor": { "sk": "Nemusíte dnes ísť do práce. Tri dni doma, a príďte znova.", "en": "You do not need to go to work today. Three days at home, and come again." },
 			"options": [
-				{ "sk": "Áno, pane doktore. Ďakujem!", "correct": true, "lemmas": ["áno", "ďakujem"] },
-				{ "sk": "Áno, pane doktor. Ďakujem!", "why": "Addressing the doctor takes the calling form: 'pane doktore', not 'pane doktor'." },
-				{ "sk": "Áno, pán doktor. Ďakujem!", "why": "In direct address it is 'pane doktore', the calling form, not 'pán doktor'." }
+				{ "sk": "Áno, pán doktor. Ďakujem!", "correct": true, "lemmas": ["áno", "ďakujem"] },
+				{ "sk": "Áno, pane doktor. Ďakujem!", "why": "Before a title Slovak keeps the naming form: 'pán doktor'. 'Pane' is used only on its own." },
+				{ "sk": "Áno, pane doktore. Ďakujem!", "why": "'Pane doktore' is Czech. Slovak says 'pán doktor' to the doctor too." }
 			]
 		}
 	]

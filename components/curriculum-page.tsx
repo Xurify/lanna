@@ -21,6 +21,7 @@ import {
 	purposeGoals,
 	speakScene,
 	tutorUnitPrompt,
+	type ArcFacts,
 	type CurriculumState,
 	type ExamSummary,
 	type LearnerGoal,
@@ -36,6 +37,7 @@ export function CurriculumPage({
 	goal,
 	weak = [],
 	exams = {},
+	arc,
 }: {
 	initialView?: ClimbView;
 	initialConfigured: boolean;
@@ -44,6 +46,7 @@ export function CurriculumPage({
 	goal: LearnerGoal;
 	weak?: WeakSpotSummary[];
 	exams?: Record<string, ExamSummary>;
+	arc?: Record<string, ArcFacts>;
 }) {
 	const router = useRouter();
 	const pathname = usePathname();
@@ -208,6 +211,7 @@ export function CurriculumPage({
 						goals={purposeGoals(goal.purposes ?? [])}
 						weak={weak}
 						exams={exams}
+						arc={arc}
 						busy={busy}
 						onTutor={onTutor}
 						onScene={onScene}

@@ -15,6 +15,7 @@ import type {
 	PlanTask,
 	PracticeDay,
 	Projection,
+	ArcFacts,
 	StampState,
 	StrandBalance,
 	TrailLog,
@@ -65,6 +66,8 @@ export interface Summary {
 	weakSpots?: WeakSpotSummary[];
 	mixups?: MixupSummary[];
 	exams?: Record<string, ExamSummary>;
+	arc?: Record<string, ArcFacts>;
+	chapterDay?: number;
 	pace?: { goalMinutes: number; plannedMinutes: number; logged: number; windowDays: number; dailyAverage: number };
 	backlog?: number;
 	todayMinutes?: number;
@@ -92,14 +95,16 @@ const TASK_LABEL: Record<PlanTask["id"], string> = {
 	speak: "Speak",
 	write: "Write",
 	fluency: "Speed",
+	exam: "Exam",
 };
 
 export function taskLabel(t: PlanTask): string {
+	if (t.id === "fluency" && t.unit) return "Sound";
 	return t.via === "tutor" ? "Tutor" : TASK_LABEL[t.id];
 }
 
 export function words(t: PlanTask): { primary: string; kind: string; rest?: string } {
-	const m = t.title.match(/^(Grammar|Words|With the tutor|Tutor|Goal|Lesson):\s*(.*?)(?:\s·\s(.+))?$/);
+	const m = t.title.match(/^(Grammar|Words|With the tutor|Tutor|Goal|Lesson|Sound|Exam):\s*(.*?)(?:\s·\s(.+))?$/);
 	if (m) return { primary: m[2]!, kind: `${taskLabel(t)}${m[3] ? ` · ${m[3]}` : ""}`, rest: t.line };
 	if (t.title === TASK_LABEL[t.id] || t.title === taskLabel(t)) {
 		const [first, ...more] = t.line.split(" — ");

@@ -1,0 +1,61 @@
+{
+	"scene": "flat",
+	"turns": [
+		{
+			"tutor": { "sk": "Dobrý deň, tu Horváthová. Čo pre vás môžem urobiť?", "en": "Hello, this is Mrs. Horváthová. What can I do for you?" },
+			"options": [
+				{ "sk": "Dobrý deň, volám kvôli bytu, ktorého prenajímate.", "why": "'Byt' is a thing, so the accusative is 'ktorý', not 'ktorého'." },
+				{ "sk": "Dobrý deň, volám kvôli bytu, ktorý prenajímate.", "correct": true, "lemmas": ["volať", "byt"] },
+				{ "sk": "Dobrý deň, volám kvôli byt, ktorý prenajímate.", "why": "'Kvôli' takes the dative: 'kvôli bytu'." }
+			]
+		},
+		{
+			"tutor": { "sk": "Áno, byt je ešte voľný. Kedy by ste si ho chceli pozrieť?", "en": "Yes, the apartment is still free. When would you like to see it?" },
+			"options": [
+				{ "sk": "Keby to je možné, prišiel by som v piatok.", "why": "After 'keby' the verb is in the past form: 'keby to bolo'." },
+				{ "sk": "Keby to bolo možné, prídem by som v piatok.", "why": "The conditional is the past form with 'by': 'prišiel by som'." },
+				{ "sk": "Keby to bolo možné, prišiel by som v piatok.", "correct": true, "lemmas": ["možný", "prísť", "piatok"] }
+			]
+		},
+		{
+			"tutor": { "sk": "V piatok o piatej? To mi vyhovuje.", "en": "On Friday at five? That suits me." },
+			"options": [
+				{ "sk": "Výborne. Chcel by som sa ešte opýtať na cenu.", "correct": true, "lemmas": ["chcieť", "cena"] },
+				{ "sk": "Výborne. Chcel by som sa ešte opýtať o cenu.", "why": "'Opýtať sa' goes with 'na' and the accusative: 'na cenu'." },
+				{ "sk": "Výborne. Chcel by som sa ešte opýtať na cene.", "why": "'Opýtať sa na' takes the accusative: 'na cenu', not 'na cene'." }
+			]
+		},
+		{
+			"tutor": { "sk": "Nájom je šesťsto eur mesačne a energie sa platia zvlášť.", "en": "The rent is six hundred euros a month, and utilities are paid separately." },
+			"options": [
+				{ "sk": "Rozumiem. A môžem v byte bývať so psa?", "why": "'S' and 'so' take the instrumental: 'so psom'." },
+				{ "sk": "Rozumiem. A môžem v byte bývať so psom?", "correct": true, "lemmas": ["rozumieť", "byt", "bývať", "pes"] },
+				{ "sk": "Rozumiem. A môžem v byt bývať so psom?", "why": "This says where, so 'v' takes the locative: 'v byte'." }
+			]
+		},
+		{
+			"tutor": { "sk": "Ak je pes tichý, nebude to problém.", "en": "If the dog is quiet, it will not be a problem." },
+			"options": [
+				{ "sk": "Je veľa tichý. Máme ho už päť rokov.", "why": "Before an adjective, very is 'veľmi': 'veľmi tichý'." },
+				{ "sk": "Je veľmi tichý. Máme ho už päť roky.", "why": "After 'päť' the genitive plural follows: 'päť rokov'." },
+				{ "sk": "Je veľmi tichý. Máme ho už päť rokov.", "correct": true, "lemmas": ["veľmi", "tichý", "rok"] }
+			]
+		},
+		{
+			"tutor": { "sk": "Dobre. Pošlite mi, prosím, e-mail so svojím menom.", "en": "Good. Please send me an email with your name." },
+			"options": [
+				{ "sk": "Samozrejme, pošlem vám ho ešte dnes.", "correct": true, "lemmas": ["poslať", "dnes"] },
+				{ "sk": "Samozrejme, pošlem vás ho ešte dnes.", "why": "The person you send it to is in the dative: 'vám', not 'vás'." },
+				{ "sk": "Samozrejme, poslal som vám ho ešte dnes.", "why": "You have not sent it yet. The future of 'poslať' is 'pošlem'." }
+			]
+		},
+		{
+			"tutor": { "sk": "Ďakujem. Teším sa na vás v piatok.", "en": "Thank you. I look forward to seeing you on Friday." },
+			"options": [
+				{ "sk": "Aj ja sa tešíš. Dovidenia v piatok.", "why": "'Teším sa' is I look forward; 'tešíš sa' is you look forward." },
+				{ "sk": "Aj ja sa teším. Dovidenia v piatok.", "correct": true, "lemmas": ["piatok"] },
+				{ "sk": "Aj ja teším. Dovidenia v piatok.", "why": "The verb is 'tešiť sa'. The 'sa' stays: 'sa teším'." }
+			]
+		}
+	]
+}

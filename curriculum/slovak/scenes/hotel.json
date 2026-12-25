@@ -4,9 +4,9 @@
 		{
 			"tutor": { "sk": "Dobrý deň, vitajte v našom penzióne! Ako vám môžem pomôcť?", "en": "Good day, welcome to our guest house! How can I help you?" },
 			"options": [
-				{ "sk": "Dobrý deň. Hľadám moju izbu, moje meno je Martin Kováč.", "correct": true, "lemmas": ["izba", "meno"] },
-				{ "sk": "Dobrý deň. Som rezervovaná izba pre Martina.", "why": "You are a guest looking for your room, not the room itself: 'Hľadám moju izbu'." },
-				{ "sk": "Dobrý deň. Mám u vás rezervovanom izbe.", "why": "Direct object takes the accusative: 'moju izbu', not locative 'rezervovanom izbe'." }
+				{ "sk": "Dobrý deň. Hľadám svoju izbu, moje meno je Martin Kováč.", "correct": true, "lemmas": ["izba", "meno"] },
+				{ "sk": "Dobrý deň. Som rezervovaná izba pre Martina.", "why": "You are a guest looking for your room, not the room itself: 'Hľadám svoju izbu'." },
+				{ "sk": "Dobrý deň. Mám u vás rezervovanom izbe.", "why": "Direct object takes the accusative: 'rezervovanú izbu', not locative 'rezervovanom izbe'." }
 			]
 		},
 		{
@@ -34,6 +34,7 @@
 			]
 		},
 		{
+			"exam": false,
 			"tutor": { "sk": "Tu je kľúč od izby. Je tam aj kód od hlavného vchodu, ak sa vrátite neskoro večer.", "en": "Here is the room key. There is also the code for the main entrance if you return late in the evening." },
 			"options": [
 				{ "sk": "Skvelé, to je dobré. Kedy máme odchod v posledný deň?", "correct": true, "lemmas": ["deň", "odchod"] },

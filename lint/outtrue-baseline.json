@@ -175,7 +175,6 @@
 		"components/artifacts/live-tool-card.tsx": 1,
 		"components/artifacts/tool-call-card.tsx": 3,
 		"components/catch/catch-player.tsx": 1,
-		"components/chapter-progress.tsx": 4,
 		"components/chat-board.tsx": 3,
 		"components/chat-draft.tsx": 4,
 		"components/chat-image-button.tsx": 1,
@@ -195,7 +194,7 @@
 		"components/delete-sessions-dialog.tsx": 1,
 		"components/diacritic-bar.tsx": 9,
 		"components/dictation.tsx": 1,
-		"components/exam/exam-player.tsx": 10,
+		"components/exam/exam-player.tsx": 1,
 		"components/fluency/fluency-player.tsx": 22,
 		"components/grammar/atlas.tsx": 7,
 		"components/grammar/case-table.tsx": 6,
@@ -349,8 +348,7 @@
 		"components/words/sheet-progress.tsx": 1,
 		"components/words/word-bank-page.tsx": 6,
 		"components/words/word-check.tsx": 33,
-		"components/words/word-estimate-panel.tsx": 3,
-		"components/writing/hard-words-writing.tsx": 1
+		"components/words/word-estimate-panel.tsx": 3
 	},
 	"outtrue/no-template-classname": {
 		"app/layout.tsx": 1,
@@ -467,7 +465,7 @@
 		"components/day-split.tsx": 1,
 		"components/declare-widget.tsx": 1,
 		"components/delete-session-dialog.tsx": 1,
-		"components/exam/exam-player.tsx": 2,
+		"components/exam/exam-player.tsx": 1,
 		"components/fluency/fluency-player.tsx": 13,
 		"components/grammar/atlas.tsx": 8,
 		"components/grammar/case-table.tsx": 8,
@@ -566,7 +564,6 @@
 		"components/words/common-words.tsx": 6,
 		"components/words/word-bank-page.tsx": 2,
 		"components/words/word-check.tsx": 7,
-		"components/words/word-estimate-panel.tsx": 3,
-		"components/writing/hard-words-writing.tsx": 6
+		"components/words/word-estimate-panel.tsx": 3
 	}
 }

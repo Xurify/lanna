@@ -13,6 +13,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
+import { foldDiacritics } from "../src/core/language.ts";
 import { exampleText, type LexiconEntry } from "../src/core/review.ts";
 import { formsOfEntry, twinSentences } from "../src/core/pairs.ts";
 import {
@@ -49,8 +50,10 @@ const E = (slug: string) => {
 const aspect = MIXUP_FAMILIES.find((f) => f.id === "aspect") as MixupFamily;
 const thisThat = MIXUP_FAMILIES.find((f) => f.id === "this-vs-that") as MixupFamily;
 const pairsFile = JSON.parse(fs.readFileSync("curriculum/slovak/pairs.json", "utf-8")) as {
+	pairs: Array<{ a: string; b: string }>;
 	excluded: Array<{ slug: string; sk: string; why: string }>;
 };
+const slugOf = (word: string) => foldDiacritics(word.toLowerCase());
 
 const rows = aspect.probes ?? [];
 /** The slugs the verifier accepted without a formsVerified flag (family data). */
@@ -378,8 +381,10 @@ test("the excluded sentences never reach their pair", () => {
 	assert.ok(pairsFile.excluded.length >= 4, "the four verifier exclusions are recorded");
 	for (const { slug, sk, why } of pairsFile.excluded) {
 		assert.ok(why.length > 0, `${slug}: a reason is recorded`);
-		const pair = aspect.pairs.find((p) => p.includes(slug));
-		assert.ok(pair, `${slug} is in an aspect pair`);
+		const pair =
+			aspect.pairs.find((p) => p.includes(slug)) ??
+			pairsFile.pairs.map((p): [string, string] => [slugOf(p.a), slugOf(p.b)]).find((p) => p.includes(slug));
+		assert.ok(pair, `${slug} is in a pair`);
 		const other = pair[0] === slug ? pair[1] : pair[0];
 		assert.ok(
 			entries.find((e) => e.slug === slug)!.examples.some((x) => exampleText(x) === sk),

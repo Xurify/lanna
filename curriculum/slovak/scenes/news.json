@@ -1,0 +1,61 @@
+{
+	"scene": "news",
+	"turns": [
+		{
+			"tutor": { "sk": "Dobrý deň! Počuli ste už dnešné správy?", "en": "Hello! Have you heard today's news yet?" },
+			"options": [
+				{ "sk": "Nie, ešte nie. Čo sa stalo?", "correct": true, "lemmas": ["ešte", "stať"] },
+				{ "sk": "Nie, už nie. Čo sa stalo?", "why": "'Ešte nie' is not yet; 'už nie' is not any more." },
+				{ "sk": "Nie, ešte nie. Čo sa stal?", "why": "'Čo' takes the neuter: 'čo sa stalo'." }
+			]
+		},
+		{
+			"tutor": { "sk": "V noci bola pri rieke silná búrka.", "en": "There was a strong storm by the river last night." },
+			"options": [
+				{ "sk": "To je hrozné. Stalo sa niekto niečo?", "why": "The person it happened to is in the dative: 'niekomu', not 'niekto'." },
+				{ "sk": "To je hrozné. Stalo sa niekomu niečo?", "correct": true, "lemmas": ["hrozný", "niekto", "niečo"] },
+				{ "sk": "To je hrozný. Stalo sa niekomu niečo?", "why": "'To' takes the neuter: 'to je hrozné'." }
+			]
+		},
+		{
+			"tutor": { "sk": "Našťastie nie. Ale vietor poškodil niekoľko domov.", "en": "Fortunately not. But the wind damaged several houses." },
+			"options": [
+				{ "sk": "A čo budú robiť ľudia, ktoré tam bývajú?", "why": "'Ľudia' is a masculine plural for people: 'ktorí', not 'ktoré'." },
+				{ "sk": "A čo budú robia ľudia, ktorí tam bývajú?", "why": "After 'budú' the infinitive follows: 'budú robiť'." },
+				{ "sk": "A čo budú robiť ľudia, ktorí tam bývajú?", "correct": true, "lemmas": ["robiť", "bývať"] }
+			]
+		},
+		{
+			"tutor": { "sk": "Mesto im pomáha a susedia zbierajú peniaze.", "en": "The town is helping them, and the neighbors are collecting money." },
+			"options": [
+				{ "sk": "To je dobrá správa. Aj ja im chcem pomôcť.", "correct": true, "lemmas": ["dobrý", "správa", "pomôcť"] },
+				{ "sk": "To je dobrá správa. Aj ja ich chcem pomôcť.", "why": "'Pomôcť' takes the dative: 'im', not 'ich'." },
+				{ "sk": "To je dobrá správa. Aj ja im chcem pomôžem.", "why": "After 'chcem' the infinitive follows: 'chcem pomôcť'." }
+			]
+		},
+		{
+			"tutor": { "sk": "Výborne. A kde zvyčajne čítate správy vy?", "en": "Great. And where do you usually read the news?" },
+			"options": [
+				{ "sk": "Čítam ich na internete, ale počujem aj rádio.", "why": "'Počúvam' is I listen; 'počujem' is I hear." },
+				{ "sk": "Čítam ich na internete, ale počúvam aj rádio.", "correct": true, "lemmas": ["čítať", "internet", "počúvať"] },
+				{ "sk": "Čítam ich na internet, ale počúvam aj rádio.", "why": "This says where, so 'na' takes the locative: 'na internete'." }
+			]
+		},
+		{
+			"tutor": { "sk": "A veríte všetkému, čo tam píšu?", "en": "And do you believe everything they write there?" },
+			"options": [
+				{ "sk": "Nie, vždy hľadám ešte druhého zdroja.", "why": "'Zdroj' is a thing, so its accusative looks like the dictionary form: 'druhý zdroj'." },
+				{ "sk": "Nie, vždy hľadáš ešte druhý zdroj.", "why": "'Hľadám' is I look for; 'hľadáš' is you look for." },
+				{ "sk": "Nie, vždy hľadám ešte druhý zdroj.", "correct": true, "lemmas": ["vždy", "hľadať", "zdroj"] }
+			]
+		},
+		{
+			"tutor": { "sk": "To je rozumné. Tak sa majte pekne!", "en": "That is sensible. Well, have a nice day!" },
+			"options": [
+				{ "sk": "Ďakujem, aj vy. Dovidenia!", "correct": true, "lemmas": ["ďakujem", "dovidenia"] },
+				{ "sk": "Ďakujem, aj ty. Dovidenia!", "why": "The neighbor uses 'vy' with you, so answer with 'vy' as well." },
+				{ "sk": "Prosím, aj vy. Dovidenia!", "why": "You thank someone for a good wish: 'ďakujem', not 'prosím'." }
+			]
+		}
+	]
+}

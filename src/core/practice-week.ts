@@ -90,10 +90,12 @@ function practiced(task: PlanTask, yesterday: StrandDay) {
 			return !!yesterday.watches;
 		case "speak":
 			return !!yesterday.speaks;
+		case "exam":
+			return false;
 		case "write":
 			return !!yesterday.writings;
 		case "fluency":
-			return !!(yesterday.fasts || yesterday.rereads);
+			return !!(yesterday.fasts || yesterday.rereads || yesterday.sounds);
 		default:
 			return !!yesterday.lessons;
 	}
@@ -133,5 +135,5 @@ export function practiceFocus(
 					: fresh.length && choices.some((t) => practiced(t, yesterday))
 						? "A change from yesterday’s practice."
 						: undefined;
-	return { ...focus, reason };
+	return { ...focus, reason: focus.reason ?? reason };
 }

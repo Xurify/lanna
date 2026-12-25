@@ -30,6 +30,7 @@ export default async function CurriculumRoute({
 			goal={summary?.goal ?? { level: "B2", minutesPerDay: 30 }}
 			weak={summary?.weakSpots ?? []}
 			exams={summary?.exams ?? {}}
+			arc={summary?.arc}
 		/>
 	);
 }
