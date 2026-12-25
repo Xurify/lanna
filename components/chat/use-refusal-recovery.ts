@@ -1,7 +1,6 @@
 import { useEffect } from "react";
-import type { LannaMessage } from "@/src/core";
+import { setupRefusal, type LannaMessage } from "@/src/core";
 import type { SessionError } from "@/components/session/state";
-import { parseModelsRefusal, parseProviderKeyRefusal } from "@/components/chat/refusals";
 
 interface RefusalRecoveryInput {
 	chatId: string;
@@ -23,9 +22,7 @@ export function useRefusalRecovery({
 	openSetup,
 }: RefusalRecoveryInput): void {
 	useEffect(() => {
-		if (!error) return;
-		const refused = parseModelsRefusal(error.message) !== null || parseProviderKeyRefusal(error.message);
-		if (!refused) return;
+		if (!setupRefusal(error?.message)) return;
 		let cancelled = false;
 		void (async () => {
 			const response = await fetch(`/api/chats/${encodeURIComponent(chatId)}`);

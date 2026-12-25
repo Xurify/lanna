@@ -1,4 +1,4 @@
-import { AUTH_PROVIDER_KEYS } from "../core/auth-keys.ts";
+import { PROVIDER_KEYS } from "../core/key-catalog.ts";
 import { lookupModelName } from "../agent/subscription-credentials-registry.ts";
 import { briefError } from "./tasks.ts";
 
@@ -48,9 +48,9 @@ function catalogName(provider: string, id: string): string | undefined {
 }
 
 function providerLabel(provider: string): string {
-	const known = AUTH_PROVIDER_KEYS.find((p) => p.id === provider);
+	const known = PROVIDER_KEYS.find((p) => p.id === provider);
 	if (known) return known.label;
-	const base = AUTH_PROVIDER_KEYS.find((p) => provider.startsWith(`${p.id}-`));
+	const base = PROVIDER_KEYS.find((p) => provider.startsWith(`${p.id}-`));
 	return base?.label ?? provider;
 }
 

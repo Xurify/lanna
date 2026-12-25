@@ -4,15 +4,7 @@ import { useEffect, useRef } from "react";
 
 const SETTINGS_SAVED_EVENT = "lanna:settings-saved";
 
-type SettingsSection =
-	| "general"
-	| "keys"
-	| "agent"
-	| "models"
-	| "appearance"
-	| "compaction"
-	| "notifications"
-	| "alarm";
+type SettingsSection = "general" | "keys" | "transcription" | "models" | "appearance" | "notifications" | "alarm";
 
 export function notifySettingsSaved(section: SettingsSection): void {
 	window.dispatchEvent(new CustomEvent(SETTINGS_SAVED_EVENT, { detail: { section } }));

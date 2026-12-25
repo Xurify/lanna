@@ -5,8 +5,7 @@ import * as path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, type Message } from "@earendil-works/pi-ai";
 import { researchWeb } from "../src/agent/web/researcher.ts";
-import { webTools } from "../src/agent/web/tools.ts";
-import type { SearchProvider } from "../src/core/search.ts";
+import { webTools, type WebSearch } from "../src/agent/web/tools.ts";
 import { pdfWith } from "./fixtures/pdf-with.ts";
 import { stubSafeFetch } from "./fixtures/stub-safe-fetch.ts";
 
@@ -23,8 +22,8 @@ describe("the researcher's tools", () => {
 	});
 	after(() => fs.rm(downloads, { recursive: true, force: true }));
 
-	function toolbox(search?: () => SearchProvider | null) {
-		const tools = webTools({ search, downloads });
+	function toolbox(webSearch?: () => WebSearch | null) {
+		const tools = webTools({ webSearch, downloads });
 		return async (name: string, input: object) => {
 			const { content } = await tools.find((tool) => tool.name === name)!.execute("call", input);
 			return content[0]!.type === "text" ? content[0]!.text : "";
@@ -32,16 +31,14 @@ describe("the researcher's tools", () => {
 	}
 
 	it("search uses the key that is set at that moment and says plainly when there is none", async () => {
-		let engine: SearchProvider | null = null;
+		let engine: WebSearch | null = null;
 		const asked: unknown[] = [];
 		const run = toolbox(() => engine);
 		assert.match(await run("web_search", { query: "dvaja" }), /Web search is not set up/);
-		engine = {
-			search: async (query: string, count: number) => {
-				asked.push([query, count]);
-				return [{ title: "Dvaja", url: "https://example.com/dvaja", snippet: "for men" }];
-			},
-		} as SearchProvider;
+		engine = async (query: string, count: number) => {
+			asked.push([query, count]);
+			return [{ title: "Dvaja", url: "https://example.com/dvaja", snippet: "for men" }];
+		};
 		assert.equal(await run("web_search", { query: "dvaja" }), "Dvaja\nhttps://example.com/dvaja\nfor men");
 		assert.deepEqual(asked, [["dvaja", 5]]);
 	});

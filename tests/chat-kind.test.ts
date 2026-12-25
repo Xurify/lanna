@@ -26,7 +26,9 @@ after(() => {
 	fs.rmSync(scratch, { recursive: true, force: true });
 });
 
-const { createChatAgent, composeInstructions, withLearnerNotes } = await import("../src/agent/teacher-agent.ts");
+const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
+const { tutorInstructions } = await import("../src/agent/instructions.ts");
+const { withLearnerNotes } = await import("../src/agent/own-reply.ts");
 const { chatTools } = await import("../src/agent/tools/chat.ts");
 const { appendChatAnswer, readChatAnswers } = await import("../src/store/chat-answers.ts");
 const { POST } = await import("../app/api/chats/route.ts");
@@ -55,7 +57,7 @@ function claudeEngine(): PiEngine {
 }
 
 describe("the chat agent's prompt", () => {
-	const prompt = composeInstructions("chat");
+	const prompt = tutorInstructions();
 
 	it("keeps comparisons on the requested pair and treats confusion as clarification", () => {
 		assert.match(prompt, /compare the exact expressions in context and stop unless the learner asks for practice/);
@@ -86,7 +88,7 @@ describe("the chat agent's prompt", () => {
 	});
 });
 
-const sources = { chatId: "c", engineFor: () => undefined, recordUsage: () => {} };
+const sources = { engineFor: () => null, recordUsage: () => {} };
 
 describe("the chat agent's tools", () => {
 	it("holds the commit and grade pair, the checks, the learner's files and the sources, and no learner-output tool even on a Claude model", () => {
@@ -102,7 +104,7 @@ describe("the chat agent's tools", () => {
 		for (const name of ["pose", "grade", "read", "pdf", "research", "add_to_review"])
 			assert.ok(names.includes(name), name);
 		assert.ok(!names.includes("visual"), "drawings are written in the reply");
-		assert.equal(agent.state.systemPrompt, composeInstructions("chat"));
+		assert.equal(agent.state.systemPrompt, tutorInstructions());
 	});
 
 	it("grade records what the learner answered through the seam", async () => {

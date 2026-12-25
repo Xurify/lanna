@@ -70,7 +70,7 @@ const COURSE: Course = {
 	],
 };
 
-const restoreCourse = patchGlobals({ __lhCourse: COURSE });
+const restoreCourse = patchGlobals({ __lannaCourse: COURSE });
 after(() => restoreCourse());
 const lesson = await import("../src/core/lesson.ts");
 const curriculum = await import("../src/core/curriculum.ts");

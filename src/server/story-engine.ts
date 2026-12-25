@@ -1,26 +1,12 @@
-import type { PiEngine } from "../agent/models.ts";
-import { readSettings } from "../store/settings.ts";
-
-interface StoryModelSpec {
-	provider: string;
-	id: string;
-	thinkingLevel: "off";
-}
-
-export function storyModelSpec(): StoryModelSpec | null {
-	const models = readSettings()?.models;
-	const slot = models?.cheap?.model ? models.cheap : models?.strong?.model ? models.strong : null;
-	if (!slot?.model) return null;
-	return { provider: slot.model.provider, id: slot.model.id, thinkingLevel: "off" };
-}
+import { aiSlot } from "./ai-status.ts";
+import type { NamedEngine } from "./engines.ts";
 
 export function hasStoryModel(): boolean {
-	return storyModelSpec() !== null;
+	return aiSlot("cheap") !== null;
 }
 
-export async function loadStoryEngine(): Promise<{ engine: PiEngine; model: string } | null> {
-	const spec = storyModelSpec();
-	if (!spec) return null;
-	const { piEngineForSpec } = await import("../agent/models.ts");
-	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
+export async function loadStoryEngine(): Promise<NamedEngine | null> {
+	if (!hasStoryModel()) return null;
+	const { slotEngine } = await import("./engines.ts");
+	return slotEngine("cheap", "off");
 }

@@ -6,6 +6,7 @@ import { GET as readChat } from "../app/api/chats/[id]/route.ts";
 import { GET as watchTurn } from "../app/api/chats/[id]/stream/route.ts";
 import { SessionModel } from "../components/session-core.ts";
 import { createChatAgent } from "../src/agent/teacher-agent.ts";
+import type { TurnRefusal } from "../src/core/refusals.ts";
 import { projectView } from "../src/core/view.ts";
 import { isTurnRunning } from "../src/server/turn/liveness.ts";
 import { abortTurn, runningTurn } from "../src/server/turn/registry.ts";
@@ -89,12 +90,11 @@ describe("what starts a turn", () => {
 		assert.deepEqual(rolesOf(chatId), ["user", "assistant"]);
 	});
 
-	it("says which model slot is missing and saves nothing", async () => {
+	it("says that no model is chosen and saves nothing", async () => {
 		const chatId = newChat(null);
 		const refused = await post(chatId, write("Ahoj"));
 		assert.equal(refused.status, 503);
-		const { code, missing } = (await refused.json()) as { code: string; missing: string[] };
-		assert.deepEqual([code, missing], ["models_not_configured", ["strong"]]);
+		assert.equal(((await refused.json()) as TurnRefusal).code, "no_model");
 		assert.deepEqual(messagesOf(chatId), []);
 	});
 
@@ -102,8 +102,9 @@ describe("what starts a turn", () => {
 		const chatId = newChat({ provider: "together", id: "any-model" });
 		const refused = await post(chatId, write("Ahoj"));
 		assert.equal(refused.status, 503);
-		const body = (await refused.json()) as Record<string, unknown>;
-		assert.deepEqual([body.code, body.provider], ["provider_key_missing", "together"]);
+		const { code, error } = (await refused.json()) as TurnRefusal;
+		assert.equal(code, "no_key");
+		assert.match(error, /no Together key/);
 		assert.equal(isTurnRunning(chatId), false);
 		assert.deepEqual(messagesOf(chatId), []);
 	});

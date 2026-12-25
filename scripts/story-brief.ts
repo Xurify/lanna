@@ -29,16 +29,16 @@ export function buildStoryBrief(language: string, storyId: string, root: string 
 	}
 
 	const globals = globalThis as Record<string, unknown>;
-	const previousCourse = globals.__lhCourse;
+	const previousCourse = globals.__lannaCourse;
 	const coursePath = path.join(root, "curriculum", language, "course.json");
 	let courseData: { units?: Array<{ id: string; lemmas?: string[] }> } | undefined;
 	if (language !== "slovak" && fs.existsSync(coursePath)) {
 		courseData = JSON.parse(fs.readFileSync(coursePath, "utf-8")) as {
 			units?: Array<{ id: string; lemmas?: string[] }>;
 		};
-		globals.__lhCourse = courseData;
+		globals.__lannaCourse = courseData;
 	} else {
-		globals.__lhCourse = undefined;
+		globals.__lannaCourse = undefined;
 	}
 
 	try {
@@ -75,7 +75,7 @@ export function buildStoryBrief(language: string, storyId: string, root: string 
 			exists: fs.existsSync(existingStoryPath),
 		};
 	} finally {
-		globals.__lhCourse = previousCourse;
+		globals.__lannaCourse = previousCourse;
 	}
 }
 

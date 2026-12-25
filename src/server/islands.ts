@@ -29,7 +29,7 @@ import { appendLessonLog } from "../store/corpus.ts";
 import { aiMissing, aiStatus } from "./ai-status.ts";
 import { activeLanguage } from "./active-language.ts";
 import { enqueueWords } from "./review.ts";
-import { storyEngine } from "./story-engine-sync.ts";
+import { slotEngine } from "./engines.ts";
 
 const CREATE_CANDIDATES = 24;
 
@@ -76,7 +76,6 @@ async function askForVault(
 	level: Cefr,
 ): Promise<ChunkCandidate[]> {
 	const { text } = await askModel({
-		role: "researcher",
 		engine: resolved.engine,
 		systemPrompt: vaultSystem(activeLanguage().english, level),
 		prompt: `Topic: ${topic}\nThe learner would talk about it like this: ${prompt}\nWrite ${CREATE_CANDIDATES} chunks.`,
@@ -103,7 +102,9 @@ export async function createIsland(input: CreateIslandInput = {}, now = new Date
 	const prompt = topicDef?.prompt ?? `Tell me about ${topic.toLowerCase()}.`;
 	const lexicon = loadLexicon();
 	if (!lexicon) throw new Error("This language has no dictionary yet, so the chunks could not be checked against it.");
-	const resolved = input.engine ? { engine: input.engine, model: input.model ?? "faux:faux" } : storyEngine();
+	const resolved = input.engine
+		? { engine: input.engine, model: input.model ?? "faux:faux" }
+		: slotEngine("cheap", "off");
 	if (!resolved) throw new Error(aiMissing(aiStatus("cheap")));
 	const candidates = await askForVault(resolved, topic, prompt, learnerLevel());
 	const { chunks } = confirmedChunks(candidates, lookupIn(lexicon), {

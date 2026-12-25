@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Agent, AgentMessage } from "@earendil-works/pi-agent-core";
-import type { ChatStore } from "../src/core/ports.ts";
+import type { ChatStore } from "../src/store/chats.ts";
 import { runPiTurn } from "../src/server/turn/stream.ts";
 import { persistTurn } from "../src/server/turn/persist.ts";
 

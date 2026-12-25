@@ -3,11 +3,18 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
-import type { SearchProvider } from "../../core/search.ts";
 import { defineTool } from "../define-tool.ts";
 import { withPdf } from "../pdf/document.ts";
 import { outlineText, pdfTools } from "../pdf/tools.ts";
 import { downloadPdf, readPage } from "./page.ts";
+
+export interface SearchHit {
+	title: string;
+	url: string;
+	snippet: string;
+}
+
+export type WebSearch = (query: string, count: number) => Promise<SearchHit[]>;
 
 const DEFAULT_RESULTS = 5;
 const OPEN_PDF_LIMIT_MS = 75_000;
@@ -16,11 +23,11 @@ const NO_SEARCH =
 	"Web search is not set up: it needs a Context, Tavily or Brave key in Settings. Do not search again. Read addresses you already know, and say in your brief that search was missing.";
 
 export interface WebToolOptions {
-	search?: () => SearchProvider | null;
+	webSearch?: () => WebSearch | null;
 	downloads: string;
 }
 
-export function webTools({ search, downloads }: WebToolOptions): AgentTool<any>[] {
+export function webTools({ webSearch, downloads }: WebToolOptions): AgentTool<any>[] {
 	let openPdf: string | null = null;
 	return [
 		defineTool({
@@ -33,9 +40,9 @@ export function webTools({ search, downloads }: WebToolOptions): AgentTool<any>[
 				),
 			}),
 			run: async ({ query, count }) => {
-				const engine = search?.();
-				if (!engine) return NO_SEARCH;
-				const hits = await engine.search(query, count ?? DEFAULT_RESULTS);
+				const search = webSearch?.();
+				if (!search) return NO_SEARCH;
+				const hits = await search(query, count ?? DEFAULT_RESULTS);
 				if (hits.length === 0) return `Nothing was found for "${query}".`;
 				return hits.map((hit) => `${hit.title}\n${hit.url}\n${hit.snippet}`).join("\n\n");
 			},

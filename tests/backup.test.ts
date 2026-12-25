@@ -241,14 +241,14 @@ describe("backup sign-in", () => {
 	});
 
 	it("takes a token saved under API keys as its own way in, with no wrangler at all", async () => {
-		const { authStore } = await import("../src/store/auth.ts");
-		authStore.setAuthVar("CLOUDFLARE_API_TOKEN", "token-saved-under-api-keys");
+		const { savedKeys } = await import("../src/store/auth.ts");
+		savedKeys.set("CLOUDFLARE_API_TOKEN", "token-saved-under-api-keys");
 		try {
 			const shell = fakeShell({});
 			assert.deepEqual(await wranglerAuth(shell.run), { via: "settings", account: null });
 			assert.deepEqual(shell.ran, [], "a saved token asks wrangler nothing");
 		} finally {
-			authStore.deleteAuthVar("CLOUDFLARE_API_TOKEN");
+			savedKeys.delete("CLOUDFLARE_API_TOKEN");
 		}
 	});
 
@@ -262,18 +262,18 @@ describe("backup sign-in", () => {
 	});
 
 	it("shows a token saved while the app is running, without a restart", async () => {
-		const { authStore } = await import("../src/store/auth.ts");
+		const { savedKeys } = await import("../src/store/auth.ts");
 		places(null);
 		const shell = fakeShell({ whoami: WHOAMI });
 		assert.equal((await backupState(shell.run)).auth?.via, "wrangler");
 		await checkBackup({ buckets: { cloudflare: memoryBucket() } });
-		authStore.setAuthVar("CLOUDFLARE_API_TOKEN", "token-saved-while-running");
+		savedKeys.set("CLOUDFLARE_API_TOKEN", "token-saved-while-running");
 		try {
 			const next = await backupState(shell.run);
 			assert.deepEqual(next.auth, { via: "settings", account: null });
 			assert.equal(next.checks.cloudflare, null, "the check the login answered goes with the login");
 		} finally {
-			authStore.deleteAuthVar("CLOUDFLARE_API_TOKEN");
+			savedKeys.delete("CLOUDFLARE_API_TOKEN");
 		}
 		assert.equal((await backupState(shell.run)).auth?.via, "wrangler", "clearing it goes back to the login");
 	});
@@ -334,9 +334,9 @@ describe("backup sign-in", () => {
 	});
 
 	it("drops the token saved under API keys when the backup is disconnected, with no wrangler", async () => {
-		const { authStore } = await import("../src/store/auth.ts");
+		const { savedKeys } = await import("../src/store/auth.ts");
 		places(null);
-		authStore.setAuthVar("CLOUDFLARE_API_TOKEN", "token-saved-under-api-keys");
+		savedKeys.set("CLOUDFLARE_API_TOKEN", "token-saved-under-api-keys");
 		const shell = fakeShell({});
 		try {
 			assert.deepEqual((await backupState(shell.run)).auth, { via: "settings", account: null });
@@ -348,11 +348,11 @@ describe("backup sign-in", () => {
 				false,
 				"dropping a token is not a wrangler sign-out",
 			);
-			assert.equal(authStore.authVars().CLOUDFLARE_API_TOKEN, undefined);
+			assert.equal(savedKeys.all().CLOUDFLARE_API_TOKEN, undefined);
 			assert.equal(process.env.CLOUDFLARE_API_TOKEN, undefined, "and nothing left in the environment");
 			assert.equal((await backupState(shell.run)).auth, null, "the answer is kept for the next look");
 		} finally {
-			authStore.deleteAuthVar("CLOUDFLARE_API_TOKEN");
+			savedKeys.delete("CLOUDFLARE_API_TOKEN");
 			delete process.env.CLOUDFLARE_API_TOKEN;
 		}
 	});

@@ -45,7 +45,6 @@ let cachedAskModel: typeof import("../agent/ask-model.ts").askModel | null = nul
 export async function ask(engine: PiEngine, system: string, prompt: string, usage: StoryUsage): Promise<string> {
 	cachedAskModel ??= (await import("../agent/ask-model.ts")).askModel;
 	const { text } = await cachedAskModel({
-		role: "researcher",
 		engine,
 		systemPrompt: system,
 		prompt,

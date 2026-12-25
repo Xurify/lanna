@@ -1,7 +1,7 @@
 import { apiRoute, readJsonBody } from "@/src/server/api-route";
 import { createChat, listChats, titleFromPrompt } from "@/src/server/chats";
 import { compactionInFlight } from "@/src/server/compaction";
-import { readSettingsRecord } from "@/src/server/route-stores";
+import { readSettings } from "@/src/server/route-stores";
 import { stores } from "@/src/server/stores";
 import { isTurnRunning } from "@/src/server/turn/liveness";
 import type { ChatListItem } from "@/src/core";
@@ -32,7 +32,7 @@ export const POST = apiRoute(async function POST(req: Request) {
 	);
 	const tutorUnit = typeof body.tutorUnit === "string" ? body.tutorUnit.slice(0, 64) : "";
 	if (tutorUnit) stores.chatStore.setTutorUnit(chat.id, tutorUnit);
-	const models = readSettingsRecord()?.models;
+	const models = readSettings()?.models;
 	const opensOnCheap = (kind === "practice" || tutorUnit !== "") && !!models?.cheap?.model;
 	const slot =
 		(opensOnCheap

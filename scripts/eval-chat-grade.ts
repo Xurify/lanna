@@ -166,7 +166,6 @@ async function grade(batch: Result[]): Promise<void> {
 		}
 		try {
 			const { text } = await askModel({
-				role: "researcher",
 				engine,
 				systemPrompt: SYSTEM(first.expectedChapter),
 				prompt: USER(first, batch),

@@ -1,15 +1,15 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { activeProfile } from "../../../config.ts";
 import { resolveExplainTurn, type ExplainTurnDecision } from "../../agent/explain-turn.ts";
-import { routerEngineFor } from "../../agent/explanation-router.ts";
+import { withThinkingLevel, type PiEngine } from "../../agent/models.ts";
 import { learnerExplanationLanguages } from "../../agent/learner-profile.ts";
-import { providerEventNote } from "../../agent/provider-events.ts";
 import { splitAttachedPdfs } from "../../core/attached-pdf.ts";
 import { questionOpen } from "../../core/chat-answers.ts";
 import { userFacingTextOf, type LannaMessage } from "../../core/chat-messages.ts";
 import { messagesFor, type ChatInput } from "../../core/input-events.ts";
 import { projectView } from "../../core/view.ts";
-import { providerKeyPresent } from "../keys.ts";
+import { aiStatus } from "../ai-status.ts";
+import { slotEngine } from "../engines.ts";
 import { stores } from "../stores.ts";
 import { buildTurnAgent, type AgentFactory } from "./agent.ts";
 import { collectToolCallIds } from "./call-ids.ts";
@@ -24,7 +24,7 @@ interface SettlingTurn {
 	chatId: string;
 	baseCount: number;
 	usage: TurnUsageLedger;
-	modelId: string;
+	engine: PiEngine;
 }
 
 function settlementErrorText(error: unknown): string {
@@ -36,6 +36,11 @@ function updateFlushOverride(): { updateFlushMs?: number } {
 }
 
 const ROUTER_TIMEOUT_MS = 6000;
+
+function routerEngineFor(tutor: PiEngine): PiEngine {
+	const cheap = aiStatus("cheap").ready ? slotEngine("cheap", "off") : null;
+	return withThinkingLevel(cheap?.engine ?? tutor, "off");
+}
 
 function recentContextFor(messages: readonly LannaMessage[]): string {
 	return messages
@@ -67,10 +72,10 @@ function recordFirstAssistantUsage(
 
 function settleTurn(turn: SettlingTurn, finalMessages: AgentMessage[], isAborted: boolean): void {
 	const stamped = persistTurn(stores.chatStore, turn.chatId, turn.baseCount, finalMessages, isAborted);
-	recordFirstAssistantUsage(turn.chatId, stamped, turn.usage, turn.modelId);
+	recordFirstAssistantUsage(turn.chatId, stamped, turn.usage, modelIdOf(turn.engine));
 	endTurn(turn.chatId);
 	unregisterTurn(turn.chatId);
-	if (process.env.NODE_ENV !== "test") compactAfterReply(turn.chatId);
+	if (process.env.NODE_ENV !== "test") compactAfterReply(turn.chatId, turn.engine);
 }
 
 function failSettlement(chatId: string, error: unknown, reportedErrorText: string | undefined): void {
@@ -101,7 +106,7 @@ export async function runTurn(chatId: string, input: ChatInput, buildAgent?: Age
 	}
 
 	const usage = createTurnUsage();
-	const settling = { chatId, baseCount: merged.length, usage, modelId: modelIdOf(turn.engine) };
+	const settling = { chatId, baseCount: merged.length, usage, engine: turn.engine };
 	try {
 		const latestUserText = input.type === "text" ? input.text : undefined;
 		let explainDecision: ExplainTurnDecision | undefined;
@@ -115,7 +120,7 @@ export async function runTurn(chatId: string, input: ChatInput, buildAgent?: Age
 			explainDecision = await resolveExplainTurn({
 				profile: activeProfile(),
 				question: latestUserText,
-				routerEngine: routerEngineFor(turn.settings, turn.engine, providerKeyPresent),
+				routerEngine: routerEngineFor(turn.engine),
 				explanationLanguages: learnerExplanationLanguages(),
 				priorAssistantTexts,
 				recentContext: recentContextFor(turn.record.messages),
@@ -132,13 +137,11 @@ export async function runTurn(chatId: string, input: ChatInput, buildAgent?: Age
 				engine: turn.engine,
 				messages: merged,
 				usage,
-				settings: turn.settings,
 				explainDecision,
 				explainQuestionText: latestUserText,
 			},
 			buildAgent,
 		);
-		providerEventNote(chatId, "turn", `run start (base: ${merged.length} messages)`);
 		const handle = runPiTurn({
 			agent,
 			...updateFlushOverride(),

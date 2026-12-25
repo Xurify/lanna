@@ -19,9 +19,6 @@ const SCREEN_SHARE = 0.6;
 const LEAST_HEIGHT = 96;
 const LEAST_MATCHED_WIDTH = 200;
 
-export const MENU_OPEN_EVENT = "lanna:menu-open";
-export const MENU_CLOSE_EVENT = "lanna:menu-close";
-
 type MenuSide = "up" | "down";
 export type MenuAlign = "left" | "right";
 
@@ -70,8 +67,7 @@ const OPENS_FROM = {
 } as const;
 
 interface MenuShellProps {
-	anchorRef?: RefObject<HTMLElement | null>;
-	anchorTestid?: string;
+	anchorRef: RefObject<HTMLElement | null>;
 	testid: string;
 	preferredSide: MenuSide;
 	align?: MenuAlign;
@@ -83,7 +79,6 @@ interface MenuShellProps {
 
 export function MenuShell({
 	anchorRef,
-	anchorTestid,
 	testid,
 	preferredSide,
 	align = "right",
@@ -96,12 +91,9 @@ export function MenuShell({
 	const [placement, setPlacement] = useState<MenuPlacement | null>(null);
 	const placed = placement !== null;
 
-	const anchorElement = useEffectEvent(
-		() => anchorRef?.current ?? document.querySelector<HTMLElement>(`[data-testid="${anchorTestid}"]`),
-	);
 	const place = useEffectEvent(() => {
 		const menu = menuRef.current;
-		const anchor = anchorElement()?.getBoundingClientRect();
+		const anchor = anchorRef.current?.getBoundingClientRect();
 		if (!menu || !anchor) return;
 		const width = matchAnchorWidth ? Math.max(anchor.width, LEAST_MATCHED_WIDTH) : menu.offsetWidth;
 		const viewport = { width: window.innerWidth, height: window.innerHeight };
@@ -126,17 +118,12 @@ export function MenuShell({
 	}, []);
 
 	useEffect(() => {
-		window.dispatchEvent(new CustomEvent(MENU_OPEN_EVENT));
-		return () => void window.dispatchEvent(new CustomEvent(MENU_CLOSE_EVENT));
-	}, []);
-
-	useEffect(() => {
 		if (placed) (menuRef.current?.querySelector("input") ?? menuRef.current)?.focus();
 	}, [placed]);
 
 	const pressedOutside = useEffectEvent((event: PointerEvent) => {
 		const target = event.target as Node;
-		if (menuRef.current?.contains(target) || anchorElement()?.contains(target)) return;
+		if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
 		onDismiss?.();
 	});
 	const escaped = useEffectEvent((event: KeyboardEvent) => {
@@ -144,7 +131,7 @@ export function MenuShell({
 		event.preventDefault();
 		event.stopImmediatePropagation();
 		onDismiss?.();
-		anchorElement()?.focus();
+		anchorRef.current?.focus();
 	});
 	const dismissable = onDismiss !== undefined;
 	useEffect(() => {

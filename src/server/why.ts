@@ -1,7 +1,7 @@
 import { activeLanguage } from "./active-language.ts";
 import { chatStore } from "../store/chats.ts";
 import { countWhyReuse, findWhy, forgetWhy, listWhy, rememberWhy, whyKey } from "../store/corpus.ts";
-import { readSettings } from "../store/settings.ts";
+import { aiSlot } from "./ai-status.ts";
 import { lookupSelection } from "./word-bank.ts";
 import { titleFromPrompt } from "../core/title.ts";
 import type { AskedAbout } from "../core/asked-about.ts";
@@ -33,14 +33,8 @@ export function openWhy(req: WhyRequest, now = new Date()): WhyOutcome {
 		forgetWhy(key);
 	}
 	const chat = chatStore.createChat(titleFromPrompt(req.title || `Why ${req.answer}?`), "chat");
-	const models = readSettings()?.models;
-	const slot = (models?.cheap?.model ? models.cheap : models?.strong) ?? null;
-	if (slot?.model) {
-		chatStore.saveSettings(chat.id, {
-			model: { provider: slot.model.provider, id: slot.model.id },
-			...(slot.thinkingLevel && { thinkingLevel: slot.thinkingLevel }),
-		});
-	}
+	const choice = aiSlot("cheap");
+	if (choice) chatStore.saveSettings(chat.id, choice);
 	rememberWhy({
 		key,
 		lang,

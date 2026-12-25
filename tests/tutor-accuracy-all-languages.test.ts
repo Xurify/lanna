@@ -7,7 +7,7 @@ import { createFauxCore, fauxAssistantMessage, fauxText } from "@earendil-works/
 import { withProfile } from "../config.ts";
 import { resolveExplainTurn } from "../src/agent/explain-turn.ts";
 import { explanationContextFor, partialBankNoteForUsage } from "../src/agent/explanation-bank.ts";
-import { composeInstructions } from "../src/agent/teacher-agent.ts";
+import { tutorInstructions } from "../src/agent/instructions.ts";
 import { isExplanationQuestion } from "../src/core/explain-question.ts";
 import {
 	bankIntro,
@@ -29,7 +29,7 @@ const PROMPT_BASELINE_BYTES = { slovak: 36_328, russian: 30_341, estonian: 29_74
 describe("the base chat prompt per language", () => {
 	for (const profile of PROFILES) {
 		it(`${profile} stays at least 25% below its baseline`, () => {
-			const bytes = withProfile(profile, () => Buffer.byteLength(composeInstructions("chat"), "utf8"));
+			const bytes = withProfile(profile, () => Buffer.byteLength(tutorInstructions(), "utf8"));
 			const budget = Math.floor(PROMPT_BASELINE_BYTES[profile] * 0.75);
 			assert.ok(bytes <= budget, `${profile} prompt is ${bytes} bytes, over its ${budget}-byte budget`);
 		});

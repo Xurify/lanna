@@ -80,8 +80,6 @@ const calls: Call[] = [
 	{ route: "keys/[id]", method: "PUT", param: ["id", "id"], body: () => ({ value: "x" }) },
 	{ route: "keys/[id]", method: "DELETE", param: ["id", "id"] },
 	{ route: "settings/[section]", method: "PUT", param: ["section", "id"], body: () => ({}) },
-	{ route: "settings/prompts/[...segment]", method: "PUT", param: ["segment", "id"], body: () => ({ text: "x" }) },
-	{ route: "settings/prompts/[...segment]", method: "DELETE", param: ["segment", "id"] },
 	{ route: "read", method: "GET", query: "id" },
 	{ route: "watch", method: "GET", query: "id" },
 	{ route: "watch/prep", method: "GET", query: "id" },

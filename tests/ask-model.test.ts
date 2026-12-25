@@ -15,7 +15,7 @@ import { askModel } from "../src/agent/ask-model.ts";
 import { defineTool } from "../src/agent/define-tool.ts";
 import { APP_IDENTITY, piEngineForSpec, type PiEngine } from "../src/agent/models.ts";
 import { createChatAgent } from "../src/agent/teacher-agent.ts";
-import { AUTH_PROVIDER_KEYS } from "../src/core/auth-keys.ts";
+import { PROVIDER_KEYS } from "../src/core/key-catalog.ts";
 
 const again = defineTool({ name: "again", description: "Go on.", parameters: Type.Object({}), run: () => "ok" });
 
@@ -36,7 +36,7 @@ function twoTurnEngine() {
 	return { engine, requests };
 }
 
-const question = { role: "researcher" as const, systemPrompt: "Be brief.", prompt: "Go." };
+const question = { systemPrompt: "Be brief.", prompt: "Go." };
 
 describe("asking a model once", () => {
 	it("runs its tools, counts every turn's usage and returns the last text", async () => {
@@ -123,7 +123,7 @@ describe("which key a request carries", () => {
 	});
 
 	it("is read from the environment name Settings writes, for every provider it lists", async () => {
-		for (const { id, envVar } of AUTH_PROVIDER_KEYS) {
+		for (const { id, envVar } of PROVIDER_KEYS) {
 			const authContext = {
 				env: async (name: string) => (name === envVar ? `key-for-${id}` : undefined),
 				fileExists: async () => false,

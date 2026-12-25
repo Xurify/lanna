@@ -16,7 +16,7 @@ bun run desktop:dev   # the desktop window over the dev server
 
 `electron/` loads once, when the window opens. After changing it, close the window and run `desktop:dev` again; a window still running old code has no answer for a newer call.
 
-Keys go in Settings → API keys, or in `.env.local` under the provider's usual name (`ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `DEEPGRAM_API_KEY`; the whole list is in `src/core/auth-keys.ts`). A key saved in Settings lives in `auth.json`, readable only by your account and never tracked by git. Which model answers is a setting, never an environment variable.
+Keys go in Settings → API keys, or in `.env.local` under the provider's usual name (`ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `DEEPGRAM_API_KEY`; the whole list is in `src/core/key-catalog.ts`). A key saved in Settings lives in `auth.json`, readable only by your account and never tracked by git. Which model answers is a setting, never an environment variable.
 
 A ChatGPT, GitHub Copilot or Grok plan can stand in for a key (`src/agent/subscriptions.ts`). ChatGPT's sign-in returns to port 1455 on the machine that runs Lanna, so finish it in a browser there, or paste the code it shows. Copilot and Grok show a code to enter on their site. Signing in is off while `LANNA_PUBLIC_HOST` is set.
 

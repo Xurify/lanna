@@ -1,49 +1,36 @@
-// X-Accel-Buffering: no tells nginx not to buffer a response.
-import { subscribe, type ServerEvent } from "../core/events.ts";
+import { subscribe } from "../core/events.ts";
 
-export function eventsResponse(options: { initialPing?: boolean } = {}): Response {
+const KEEP_ALIVE_MS = 25_000;
+
+const HEADERS = {
+	"Content-Type": "text/event-stream",
+	"Cache-Control": "no-cache, no-transform",
+	// nginx holds a response back until it is complete unless this header says otherwise.
+	"X-Accel-Buffering": "no",
+};
+
+export function eventsResponse(): Response {
 	const encoder = new TextEncoder();
-	let teardown: (() => void) | undefined;
-	const stream = new ReadableStream<Uint8Array>({
+	let close = () => {};
+	const body = new ReadableStream<Uint8Array>({
 		start(controller) {
-			let closed = false;
-			let heartbeat: ReturnType<typeof setInterval> | undefined;
-			let unsubscribe: (() => void) | undefined;
-
-			const stop = () => {
-				if (closed) return;
-				closed = true;
-				unsubscribe?.();
-				if (heartbeat) clearInterval(heartbeat);
-			};
-			const frame = (chunk: string) => {
-				if (closed) return;
+			const send = (text: string) => {
 				try {
-					controller.enqueue(encoder.encode(chunk));
+					controller.enqueue(encoder.encode(`${text}\n\n`));
 				} catch {
-					stop();
+					close();
 				}
 			};
-
-			unsubscribe = subscribe((event: ServerEvent) => {
-				const { type, ...payload } = event;
-				frame(`event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`);
-			});
-			// Chromium delays EventSource.onopen until the first response body chunk flushes.
-			if (options.initialPing) frame(": connected\n\n");
-			heartbeat = setInterval(() => frame(": ping\n\n"), 25_000);
-
-			teardown = stop;
+			const unsubscribe = subscribe(({ type, ...payload }) => send(`event: ${type}\ndata: ${JSON.stringify(payload)}`));
+			const keepAlive = setInterval(send, KEEP_ALIVE_MS, ": still here");
+			close = () => {
+				unsubscribe();
+				clearInterval(keepAlive);
+			};
+			// Chromium opens an EventSource only after the first bytes of the body arrive.
+			send(": connected");
 		},
-		cancel() {
-			teardown?.();
-		},
+		cancel: () => close(),
 	});
-	return new Response(stream, {
-		headers: {
-			"Content-Type": "text/event-stream",
-			"Cache-Control": "no-cache, no-transform",
-			"X-Accel-Buffering": "no",
-		},
-	});
+	return new Response(body, { headers: HEADERS });
 }

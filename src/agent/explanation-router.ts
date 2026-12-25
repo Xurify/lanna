@@ -1,24 +1,9 @@
 import type { Usage } from "@earendil-works/pi-ai";
 import { findExplanationById, matchExplanations, type Explanation } from "../core/explanation-bank.ts";
 import { parseRouterOutput, routerSystemPrompt, type ExplanationRoute } from "../core/explanation-router.ts";
-import type { EffectiveSettings } from "../core/settings-resolution.ts";
 import { explanationBank } from "./explanation-bank.ts";
-import { piEngineForSpec, withThinkingLevel, type PiEngine } from "./models.ts";
+import { withThinkingLevel, type PiEngine } from "./models.ts";
 import { askModel } from "./ask-model.ts";
-
-export function routerEngineFor(
-	settings: EffectiveSettings,
-	fallbackEngine: PiEngine,
-	hasProviderKey: (provider: string) => boolean,
-): PiEngine {
-	const cheapSlot = settings.models.cheap;
-	if (cheapSlot && hasProviderKey(cheapSlot.provider)) {
-		try {
-			return piEngineForSpec({ ...cheapSlot, thinkingLevel: "off" });
-		} catch {}
-	}
-	return withThinkingLevel(fallbackEngine, "off");
-}
 
 function isAbortError(error: unknown): boolean {
 	return (error instanceof Error && error.name === "AbortError") || (error as { name?: string })?.name === "AbortError";
@@ -39,7 +24,6 @@ export async function routeExplanationQuestion(options: {
 		: options.question;
 	try {
 		const modelReply = await askModel({
-			role: "researcher",
 			engine: withThinkingLevel(options.engine, "off"),
 			systemPrompt: routerSystemPrompt(bank, options.profile),
 			prompt,

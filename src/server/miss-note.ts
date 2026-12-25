@@ -50,7 +50,6 @@ async function ask(engine: PiEngine, systemPrompt: string, prompt: string): Prom
 	let cost = 0;
 	const { askModel } = await import("../agent/ask-model.ts");
 	const { text } = await askModel({
-		role: "researcher",
 		engine,
 		systemPrompt,
 		prompt,

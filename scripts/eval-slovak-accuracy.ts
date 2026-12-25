@@ -178,7 +178,6 @@ async function ask(model: string, level: string, skill: boolean, check: boolean,
 	try {
 		const run = (prompt: string) =>
 			askModel({
-				role: "researcher",
 				engine,
 				systemPrompt: systemPrompt(item, skill),
 				prompt,

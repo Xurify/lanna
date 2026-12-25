@@ -195,7 +195,7 @@ async function channelUploads(
 
 const CREATOR_LIST_TTL_MS = 10 * 60_000;
 const listings = (): TtlMemo<FoundVideo[]> =>
-	((globalThis as { __lhListings?: TtlMemo<FoundVideo[]> }).__lhListings ??= new TtlMemo({
+	((globalThis as { __lannaListings?: TtlMemo<FoundVideo[]> }).__lannaListings ??= new TtlMemo({
 		ttlMs: CREATOR_LIST_TTL_MS,
 		max: 60,
 	}));
@@ -329,12 +329,12 @@ function rememberAvatars(found: Record<string, string>): void {
 	discoverStore.putAvatars({ ...discoverStore.avatars(), ...found });
 }
 
-const noAvatar = (): Set<string> => ((globalThis as { __lhNoAvatar?: Set<string> }).__lhNoAvatar ??= new Set());
+const noAvatar = (): Set<string> => ((globalThis as { __lannaNoAvatar?: Set<string> }).__lannaNoAvatar ??= new Set());
 
 export function fillAvatars(signal?: AbortSignal): Promise<void> {
-	const g = globalThis as { __lhFillAvatars?: Promise<void> };
-	return (g.__lhFillAvatars ??= fillAvatarsNow(signal).finally(() => {
-		g.__lhFillAvatars = undefined;
+	const g = globalThis as { __lannaFillAvatars?: Promise<void> };
+	return (g.__lannaFillAvatars ??= fillAvatarsNow(signal).finally(() => {
+		g.__lannaFillAvatars = undefined;
 	}));
 }
 
@@ -569,7 +569,6 @@ async function interestSearches(
 	const prompt = `Write ${SEARCH_COUNT} searches.\n\nWhat they watch and follow:\n${lines.map((l) => `- ${l}`).join("\n")}`;
 	const { askModel } = await import("../agent/ask-model.ts");
 	const { text } = await askModel({
-		role: "researcher",
 		engine: resolved.engine,
 		systemPrompt: searchSystem(),
 		prompt,
@@ -716,7 +715,7 @@ interface RefreshState extends RefreshStatus {
 	abort?: AbortController;
 }
 
-const KEY = "__lhDiscover";
+const KEY = "__lannaDiscover";
 function refreshState(): RefreshState {
 	const g = globalThis as unknown as Record<string, RefreshState | undefined>;
 	return (g[KEY] ??= { running: false, done: 0, total: 0 });

@@ -23,8 +23,7 @@ const { pickClozeExample, mintCard, clozeParts, ratingFor, ratingCeiling, dueCar
 	await import("../src/core/review.ts");
 const { LANGUAGE_PROFILES, activeProfile } = await import("../config.ts");
 const { lookupWord, loadLexicon, formatEntry } = await import("../src/agent/lexicon.ts");
-const { listSourceSegments } = await import("../src/agent/prompt-segments.ts");
-const { isValidSegmentPath } = await import("../src/core/prompt-segments.ts");
+const { instructionFiles } = await import("../src/agent/instructions.ts");
 const { spokenText, spokenInOther } = await import("../components/speech.tsx");
 
 describe("answer comparison", () => {
@@ -162,10 +161,9 @@ describe("cloze cards", () => {
 describe("language prompts", () => {
 	it("compose the active language into the chat agent", () => {
 		assert.equal(activeProfile(), "slovak");
-		const paths = listSourceSegments("chat").map((s) => s.path);
+		const paths = instructionFiles().map(({ name }) => name);
 		assert.ok(paths.includes("language/10-slovak.md"));
 		assert.ok(!paths.includes("language/10-russian.md"));
-		assert.ok(isValidSegmentPath("language/10-slovak.md"));
 	});
 	it("say: spans are recognized", () => {
 		assert.equal(spokenText("say: Dobrý deň!"), "Dobrý deň!");

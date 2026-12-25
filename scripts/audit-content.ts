@@ -411,12 +411,12 @@ export function auditLessons(
 	let lessonsChecked = 0;
 
 	const globals = globalThis as Record<string, unknown>;
-	const previousCourse = globals.__lhCourse;
+	const previousCourse = globals.__lannaCourse;
 	const coursePath = path.join(root, "curriculum", language, "course.json");
 	if (language !== "slovak" && fs.existsSync(coursePath)) {
-		globals.__lhCourse = JSON.parse(fs.readFileSync(coursePath, "utf-8"));
+		globals.__lannaCourse = JSON.parse(fs.readFileSync(coursePath, "utf-8"));
 	} else {
-		globals.__lhCourse = undefined;
+		globals.__lannaCourse = undefined;
 	}
 
 	try {
@@ -486,7 +486,7 @@ export function auditLessons(
 			}
 		}
 	} finally {
-		globals.__lhCourse = previousCourse;
+		globals.__lannaCourse = previousCourse;
 	}
 
 	return { issues, lessonsChecked };

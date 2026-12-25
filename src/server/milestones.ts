@@ -440,7 +440,6 @@ export async function addCustomMilestone(
 	try {
 		const { askModel } = await import("../agent/ask-model.ts");
 		({ text: answer } = await askModel({
-			role: "researcher",
 			engine: resolved.engine,
 			systemPrompt: customMilestoneSystem(),
 			prompt: `The learner wrote: "${text}"`,

@@ -364,7 +364,7 @@ export async function loadStoreCases(): Promise<StoreCase[]> {
 			kind: "json",
 			file: () => SETTINGS_FILE,
 			read: () => readSettings(),
-			write: (round) => void writeSettings({ thinking: round % 2 ? "low" : "high" }),
+			write: (round) => void writeSettings({ version: 1, appearance: { readingSize: 12 + (round % 12) } }),
 		},
 		{
 			name: "target ladders",

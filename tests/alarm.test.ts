@@ -14,12 +14,12 @@ import {
 	formatAlarmDays,
 	nextAlarmOccurrence,
 	sanitizeAlarmSettings,
-	sanitizeUserSettings,
+	readUserSettings,
 	sentenceWordCount,
 	type AlarmCandidateMeta,
 	type WakeAlarm,
 } from "../src/core/index.ts";
-import { parseAlarmSettingsBody } from "../src/server/settings-body.ts";
+import { parseAlarmSettingsBody } from "../src/server/settings-sections.ts";
 
 const require = createRequire(import.meta.url);
 const { registerAlarmIPC } = require("../electron/alarm-ipc.cjs");
@@ -131,7 +131,7 @@ describe("wake-up alarm core schedule", () => {
 
 describe("wake-up alarm settings sanitization and PUT parsing", () => {
 	it("clamps out-of-range settings and drops malformed alarms on read", () => {
-		const sanitized = sanitizeUserSettings({
+		const sanitized = readUserSettings({
 			version: 1,
 			alarm: {
 				alarms: [

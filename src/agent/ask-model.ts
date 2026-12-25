@@ -1,20 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { Agent, type AgentMessage, type AgentTool } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
-import type { ModelRole } from "../../config.ts";
-import { APP_IDENTITY, piEngineFor, type PiEngine } from "./models.ts";
-import { providerEventObserver } from "./provider-events.ts";
+import { APP_IDENTITY, type PiEngine } from "./models.ts";
 
 interface ModelRequest {
-	role: ModelRole;
-	engine?: PiEngine;
+	engine: PiEngine;
 	systemPrompt: string;
 	messages?: AgentMessage[];
 	prompt?: string;
 	tools?: AgentTool<any>[];
 	maxTurns: number;
 	abortSignal?: AbortSignal;
-	chatId?: string;
 	onUsage?: (usage: Usage) => void;
 	onToolStart?: (toolName: string, input: unknown) => void;
 	onPartialText?: (text: string) => void;
@@ -39,8 +35,7 @@ function stopped(): Error {
 }
 
 export async function askModel(request: ModelRequest): Promise<ModelReply> {
-	const engine = request.engine ?? piEngineFor(request.role);
-	const observer = request.chatId ? providerEventObserver(request.chatId, `ask:${request.role}`) : undefined;
+	const { engine } = request;
 	let turns = 0;
 	const agent = new Agent({
 		identity: APP_IDENTITY,
@@ -53,7 +48,6 @@ export async function askModel(request: ModelRequest): Promise<ModelReply> {
 			messages: request.messages ?? [],
 		},
 		streamFn: engine.streamFn,
-		...(observer ? { onProviderStreamEvent: observer } : {}),
 		finishTurn: () => (++turns >= request.maxTurns ? { action: "end" } : undefined),
 	});
 

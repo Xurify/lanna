@@ -25,7 +25,7 @@ fs.writeFileSync(path.join(added, "course.json"), JSON.stringify(czechCourse));
 
 type Config = typeof import("../config.ts");
 const load = async (tag: string) => (await import(new URL(`../config.ts?${tag}`, import.meta.url).href)) as Config;
-const course = () => (globalThis as Record<string, unknown>).__lhCourse as { language?: string } | undefined;
+const course = () => (globalThis as Record<string, unknown>).__lannaCourse as { language?: string } | undefined;
 
 describe("the running language", () => {
 	it("boots from profile.json, and every copy of config agrees on a switch", async () => {

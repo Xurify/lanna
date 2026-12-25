@@ -98,7 +98,6 @@ async function grade(r: Result): Promise<Claim[] | null> {
 	const text = engine
 		? (
 				await askModel({
-					role: "researcher",
 					engine,
 					systemPrompt,
 					prompt,

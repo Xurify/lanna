@@ -16,12 +16,7 @@ import {
 import { subscribe } from "../src/core/events.ts";
 import { toLlmMessages } from "../src/core/model-context.ts";
 import { projectView } from "../src/core/view.ts";
-import {
-	compactIfLong,
-	compactionInFlight,
-	thresholdTokensFor,
-	type CompactionPlan,
-} from "../src/server/compaction.ts";
+import { compactIfLong, compactionInFlight, longChatTokens, type CompactionPlan } from "../src/server/compaction.ts";
 import { chatStore } from "../src/store/chats.ts";
 import { asked, call, marker, replied, resultOf, usage } from "./helpers/chat-record.ts";
 import { scriptedTutor } from "./helpers/scripted-tutor.ts";
@@ -192,9 +187,8 @@ describe("summarizing a chat that has grown too long", () => {
 		assert.ok(summaryOf(id));
 	});
 
-	it("uses the learner's limit unless the model holds less", () => {
-		assert.equal(thresholdTokensFor(80_000, 1_000_000), 80_000);
-		assert.equal(thresholdTokensFor(80_000, 64_000), 64_000 - REPLY_ROOM_TOKENS);
-		assert.equal(thresholdTokensFor(80_000, undefined), 80_000);
+	it("starts at 150,000 tokens, or sooner for a model that holds less", () => {
+		assert.equal(longChatTokens(1_000_000), 150_000);
+		assert.equal(longChatTokens(64_000), 64_000 - REPLY_ROOM_TOKENS);
 	});
 });

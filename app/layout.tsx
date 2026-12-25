@@ -8,13 +8,12 @@ import { AppShell } from "@/components/app/app-shell";
 import { SidebarProvider } from "@/components/sidebar";
 import { NAV_GROUPS_COOKIE, parseNavGroups } from "@/lib/nav";
 import { CHATS_HEIGHT_COOKIE, SIDEBAR_FOLDED_COOKIE, SIDEBAR_MAX, SIDEBAR_WIDTH_COOKIE } from "@/lib/sidebar-size";
-import { appearanceVars, resolveAppearance } from "@/lib/appearance-vars";
-import { activeLanguage, activeProfile, profileStatus, readSettingsRecord } from "@/src/server";
-import { activeCourse, type AppearanceSettings } from "@/src/core";
+import { readingSizeStyle } from "@/lib/reading-size";
+import { activeLanguage, activeProfile, profileStatus, readSettings } from "@/src/server";
+import { activeCourse } from "@/src/core";
 import { ActivityProvider } from "@/components/activity-dock";
 import { TaskNotice } from "@/components/task-notice";
 import { ServerEventsProvider } from "@/components/server-events";
-import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import { ThemeSync } from "@/components/quiet/theme-sync";
 import { KeyboardFocusMode } from "@/components/keyboard-focus-mode";
@@ -81,16 +80,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	const sidebarWidth = Number(jar.get(SIDEBAR_WIDTH_COOKIE)?.value) || SIDEBAR_MAX;
 	const chatsHeight = Number(jar.get(CHATS_HEIGHT_COOKIE)?.value) || 0;
 	const navGroups = parseNavGroups(jar.get(NAV_GROUPS_COOKIE)?.value);
-	let appearance: AppearanceSettings | undefined;
+	let readingSize: number | undefined;
 	let initialAlarm: unknown = null;
 	try {
-		const record = readSettingsRecord();
-		const appearanceRecord = record?.appearance;
-		appearance =
-			appearanceRecord && typeof appearanceRecord === "object" ? (appearanceRecord as AppearanceSettings) : undefined;
+		const record = readSettings();
+		readingSize = record?.appearance?.readingSize;
 		initialAlarm = record?.alarm ?? null;
 	} catch {
-		appearance = undefined;
 		initialAlarm = null;
 	}
 	let initialProfile = null;
@@ -101,7 +97,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 		initialProfile = null;
 	}
 	const langCode = activeLanguage().code;
-	const vars = appearanceVars(resolveAppearance(appearance));
 	const course = activeCourse();
 	return (
 		<html
@@ -109,7 +104,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			className={`${geist.variable} ${mono.variable} ${read.variable}${theme === "night" ? " dark" : ""}`}
 			data-theme={theme === "system" ? undefined : theme}
 			data-lanna-language={activeProfile()}
-			style={vars as React.CSSProperties}
+			style={readingSizeStyle(readingSize)}
 			suppressHydrationWarning
 		>
 			<body className="min-h-dvh antialiased">
@@ -117,26 +112,24 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					<script
 						id="lanna-course"
 						dangerouslySetInnerHTML={{
-							__html: `globalThis.__lhCourse=${JSON.stringify(course).replace(/</g, "\\u003c")};`,
+							__html: `globalThis.__lannaCourse=${JSON.stringify(course).replace(/</g, "\\u003c")};`,
 						}}
 					/>
 				)}
 				<ServerEventsProvider>
-					<AppearanceProvider initialDelta={appearance} initialLoaded>
-						<SidebarProvider
-							defaultCollapsed={sidebarCollapsed}
-							defaultWidth={sidebarWidth}
-							defaultChatsHeight={chatsHeight}
-							defaultNavGroups={navGroups}
-							initialProfile={initialProfile}
-						>
-							<ActivityProvider>
-								<AppShell>{children}</AppShell>
-								<TaskNotice />
-								<LanguageGoneNotice />
-							</ActivityProvider>
-						</SidebarProvider>
-					</AppearanceProvider>
+					<SidebarProvider
+						defaultCollapsed={sidebarCollapsed}
+						defaultWidth={sidebarWidth}
+						defaultChatsHeight={chatsHeight}
+						defaultNavGroups={navGroups}
+						initialProfile={initialProfile}
+					>
+						<ActivityProvider>
+							<AppShell>{children}</AppShell>
+							<TaskNotice />
+							<LanguageGoneNotice />
+						</ActivityProvider>
+					</SidebarProvider>
 					<ReminderScheduler />
 				</ServerEventsProvider>
 				<ThemeSync />

@@ -1,8 +1,8 @@
-import { AUTH_PROVIDER_KEYS, type ModelCatalogEntry } from "@/src/core";
+import { PROVIDER_KEYS, type ModelCatalogEntry } from "@/src/core";
 import { prettyModel } from "@/components/usage-format";
 
 export function providerLabel(id: string): string {
-	return AUTH_PROVIDER_KEYS.find((p) => p.id === id)?.label ?? id;
+	return PROVIDER_KEYS.find((p) => p.id === id)?.label ?? id;
 }
 
 export function priceLabel(cost: ModelCatalogEntry["cost"]): string {

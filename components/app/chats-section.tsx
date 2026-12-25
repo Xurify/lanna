@@ -24,7 +24,7 @@ import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { rememberInCookie } from "@/lib/remember";
 import { CHATS_HEIGHT_COOKIE, CHATS_MIN_HEIGHT } from "@/lib/sidebar-size";
-import { belongsToLayoutAccent, fuzzyScore, kbdEventForAction, type ChatListItem, type KeyAction } from "@/src/core";
+import { belongsToLayoutAccent, findItems, kbdEventForAction, type ChatListItem, type KeyAction } from "@/src/core";
 
 const DeleteChatsDialog = dynamic(
 	() => import("@/components/delete-chats-dialog").then((module) => module.DeleteChatsDialog),
@@ -32,17 +32,6 @@ const DeleteChatsDialog = dynamic(
 );
 
 const LEAST_NAV_HEIGHT = 48;
-
-function matching(chats: readonly ChatListItem[], query: string): ChatListItem[] {
-	if (query === "") return [...chats];
-	return chats
-		.flatMap((chat) => {
-			const score = fuzzyScore(query, chat.title);
-			return score === null ? [] : [{ chat, score }];
-		})
-		.toSorted((left, right) => right.score - left.score)
-		.map(({ chat }) => chat);
-}
 
 export function ChatsSection({ visible, navRef }: { visible: boolean; navRef: RefObject<HTMLElement | null> }) {
 	const { chats, rename, archive, forget } = useChatList(visible);
@@ -63,9 +52,10 @@ export function ChatsSection({ visible, navRef }: { visible: boolean; navRef: Re
 	const search = query?.trim() ?? "";
 	const listed = useMemo(
 		() =>
-			matching(
+			findItems(
 				(chats ?? []).filter((chat) => chat.archived === inArchive),
 				search,
+				(chat) => [chat.title],
 			),
 		[chats, inArchive, search],
 	);

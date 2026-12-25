@@ -7,7 +7,7 @@ import type { StoryUsage } from "../core/reading.ts";
 import { plainMeaning } from "../core/word-estimate.ts";
 import { wordCheckStore } from "../store/word-check.ts";
 import { activeLanguage } from "./active-language.ts";
-import { storyEngine } from "./story-engine-sync.ts";
+import { slotEngine } from "./engines.ts";
 import { usageStep } from "./usage-step.ts";
 
 interface MeaningJudgement {
@@ -121,7 +121,7 @@ function scriptedEngine(): PiEngine | null {
 function marker(given?: PiEngine): { engine: PiEngine; model: string } | null {
 	if (given) return { engine: given, model: "given" };
 	const script = scriptedEngine();
-	return script ? { engine: script, model: "scripted" } : storyEngine();
+	return script ? { engine: script, model: "scripted" } : slotEngine("cheap", "off");
 }
 
 export function canJudgeMeanings(engine?: PiEngine): boolean {
@@ -144,7 +144,6 @@ export async function judgeMeaning(
 	if (!real) return null;
 	try {
 		const { text } = await askModel({
-			role: "researcher",
 			engine: real.engine,
 			systemPrompt: meaningJudgeSystem(),
 			prompt: meaningJudgePrompt(m),

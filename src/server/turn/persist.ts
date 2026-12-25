@@ -1,7 +1,7 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { LannaMessage } from "../../core/chat-messages.ts";
 import { newMessageId } from "../../core/chat-messages.ts";
-import type { ChatStore } from "../../core/ports.ts";
+import type { ChatStore } from "../../store/chats.ts";
 import { recordActivity } from "../lesson.ts";
 
 const OPENING_USER_MESSAGES = 1;

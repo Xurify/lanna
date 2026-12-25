@@ -221,7 +221,6 @@ export async function reviewSpokenPassage(input: ReviewPassageInput): Promise<Sp
 	try {
 		const { askModel } = await import("../agent/ask-model.ts");
 		const { text } = await askModel({
-			role: "researcher",
 			engine: engine.engine,
 			systemPrompt: debriefSystemPrompt(language.english),
 			prompt: promptLines.join("\n"),

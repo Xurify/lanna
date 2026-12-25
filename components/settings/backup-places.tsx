@@ -4,7 +4,7 @@ import { FolderIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CapLabel } from "@/components/ui/cap-label";
 import {
-	CLOUDFLARE_TOKEN_URL,
+	serviceKey,
 	backupOutcome,
 	formatBytes,
 	type BackupAuth,
@@ -313,7 +313,7 @@ export function PlaceRows({ p }: { p: PlaceRowsProps }) {
 							Sign in
 						</Button>
 						<a
-							href={CLOUDFLARE_TOKEN_URL}
+							href={serviceKey("CLOUDFLARE_API_TOKEN")?.docsUrl}
 							target="_blank"
 							rel="noreferrer"
 							onClick={p.onGetKey}

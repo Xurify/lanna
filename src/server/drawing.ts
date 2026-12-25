@@ -31,7 +31,6 @@ export async function drawForReply(opts: {
 	brief: string;
 	signal?: AbortSignal;
 	onUsage?: (usage: Usage) => void;
-	chatId?: string;
 	timeoutMs?: number;
 }): Promise<string | null> {
 	if (opts.signal?.aborted) {
@@ -43,14 +42,12 @@ export async function drawForReply(opts: {
 	const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
 	try {
 		const { text } = await askModel({
-			role: "teacher",
 			engine: opts.engine,
 			systemPrompt: fs.readFileSync(DRAWING_PROMPT, "utf-8"),
 			prompt: `The reply:\n\n${opts.reply}\n\nThe brief: ${opts.brief}`,
 			maxTurns: 1,
 			abortSignal: signal,
 			onUsage: opts.onUsage,
-			chatId: opts.chatId,
 		});
 		return svgOf(text);
 	} catch (err: any) {

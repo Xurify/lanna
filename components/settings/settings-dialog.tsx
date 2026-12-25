@@ -1,568 +1,237 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import {
-	CURRENT_SETTINGS_VERSION,
-	type AgentSettings,
-	type AppearanceSettings,
-	type CompactionSettings,
-	type UserSettings,
-	belongsToLayoutAccent,
-} from "@/src/core";
-import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
-import { useAppearance } from "./appearance.tsx";
-import { SettingsGroup, SettingsSection } from "./controls.tsx";
-import {
-	LessonSoundsRow,
-	PlaybackSpeedRow,
-	SpeechEngineSettingsRows,
-	VolumeRow,
-	WordLookupModeRow,
-} from "./device-prefs.tsx";
-import { SystemVoicesRow } from "./system-voices.tsx";
-import { SourcesSection } from "./sources-section.tsx";
-import { UpdateSettings } from "./update-settings.tsx";
-import { AiSection } from "./ai-section.tsx";
-import type { ModelsSettings } from "@/src/core";
-import { MENU_CLOSE_EVENT, MENU_OPEN_EVENT } from "@/components/menu-shell";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon, SearchIcon, XIcon } from "lucide-react";
 import { notifySettingsSaved } from "@/components/settings-signal";
-import { KeysSection } from "./keys-section.tsx";
-import { AppearanceSection } from "./appearance-section.tsx";
-import { NotificationsSection } from "./notifications-section.tsx";
-import {
-	BellIcon,
-	BookMarkedIcon,
-	BotIcon,
-	ChevronLeftIcon,
-	ChevronRightIcon,
-	CloudUploadIcon,
-	CoinsIcon,
-	DatabaseIcon,
-	GraduationCapIcon,
-	KeyboardIcon,
-	KeyRoundIcon,
-	PaletteIcon,
-	SearchIcon,
-	SmartphoneIcon,
-	SlidersHorizontalIcon,
-	SlidersIcon,
-	Volume2Icon,
-	XIcon,
-} from "lucide-react";
-import { KeyboardSection } from "./keyboard-section.tsx";
-import { DevicesSection } from "./devices-section.tsx";
-import { UsageSection } from "./usage-section.tsx";
-import { LearnerSection } from "./learner-section.tsx";
-import { ResetSection } from "./reset-section.tsx";
-import { StorageSection } from "./storage-section.tsx";
-import { BackupSection } from "./backup-section.tsx";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { sharedJson } from "@/lib/shared-fetch";
-import { SECONDARY, SMALL } from "@/components/ui/learn-buttons";
+import { cn } from "@/lib/utils";
+import { belongsToLayoutAccent, CURRENT_SETTINGS_VERSION, findItems, type UserSettings } from "@/src/core";
+import { SECTION_GROUPS, sectionById, type SectionContext, type SectionId } from "./sections.tsx";
 
-export const SETTINGS_SECTIONS = [
-	{ id: "learner", label: "Learning", group: "Lessons" },
-	{ id: "sound", label: "Sound", group: "Lessons" },
-	{ id: "notifications", label: "Notifications", group: "Lessons" },
-	{ id: "appearance", label: "Appearance", group: "Look and controls" },
-	{ id: "keyboard", label: "Keyboard", group: "Look and controls" },
-	{ id: "ai", label: "AI models", group: "AI" },
-	{ id: "keys", label: "API keys", group: "AI" },
-	{ id: "usage", label: "Spending", group: "AI" },
-	{ id: "general", label: "General", group: "App and data" },
-	{ id: "devices", label: "Devices", group: "App and data" },
-	{ id: "data", label: "Data", group: "App and data" },
-	{ id: "backup", label: "Backup", group: "App and data" },
-	{ id: "sources", label: "Sources", group: "App and data" },
-] as const;
-export type SectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
+const FIRST_SECTION: SectionId = "learner";
 
-const SECTION_KEYWORDS: Record<SectionId, string> = {
-	learner: "languages goals level explain parallels purpose minutes days",
-	sound: "volume speed voice voices playback lesson sounds audio elevenlabs deepgram groq nova scribe dictation speech",
-	notifications: "reminders alerts notify alarm wake bedside",
-	appearance: "theme day night dark light font colors text",
-	keyboard: "shortcuts keys rebind hotkeys",
-	ai: "models strong cheap vision tools web research pdf prompts instructions long chats",
-	keys: "api key subscription provider",
-	usage: "spending cost money usage tokens",
-	general: "updates version dictionary word lookup",
-	devices: "phone ipad tailscale remote access pair",
-	data: "storage cache reset start over delete",
-	backup: "backup cloudflare r2 bucket s3 cloud sync upload restore folder copy",
-	sources: "credits licenses attribution",
-};
+type Loaded = UserSettings | "loading" | "failed";
 
-function sectionMatches(section: { id: SectionId; label: string; group: string }, query: string): boolean {
-	const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-	const haystack = `${section.label} ${section.group} ${SECTION_KEYWORDS[section.id]}`.toLowerCase();
-	return words.every((word) => haystack.includes(word));
+function useSettings() {
+	const [settings, setSettings] = useState<Loaded>("loading");
+	const [problem, setProblem] = useState<string | null>(null);
+
+	const load = useCallback(() => {
+		setSettings("loading");
+		sharedJson<{ settings: UserSettings | null }>("/api/settings")
+			.then((body) => setSettings(body.settings ?? { version: CURRENT_SETTINGS_VERSION }))
+			.catch(() => setSettings("failed"));
+	}, []);
+	useEffect(load, [load]);
+
+	const save: SectionContext["save"] = async (name, next) => {
+		const response = await fetch(`/api/settings/${name}`, {
+			method: "PUT",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify(next),
+		}).catch(() => null);
+		const body = (await response?.json().catch(() => null)) as { settings?: UserSettings; error?: string } | null;
+		if (!body?.settings) {
+			setProblem(`That setting was not saved. ${body?.error ?? "Check that Lanna is running, then try again."}`);
+			return;
+		}
+		setProblem(null);
+		setSettings(body.settings);
+		notifySettingsSaved(name);
+	};
+
+	return { settings, problem, load, save };
 }
 
-const SECTION_ICONS: Record<SectionId, React.ComponentType<{ className?: string }>> = {
-	keys: KeyRoundIcon,
-	ai: BotIcon,
-	learner: GraduationCapIcon,
-	notifications: BellIcon,
-	appearance: PaletteIcon,
-	keyboard: KeyboardIcon,
-	devices: SmartphoneIcon,
-	usage: CoinsIcon,
-	general: SlidersHorizontalIcon,
-	sound: Volume2Icon,
-	data: DatabaseIcon,
-	backup: CloudUploadIcon,
-	sources: BookMarkedIcon,
-};
-
-export function SettingsDialogOpen({
-	onClose,
-	initialSection,
-	initialRow,
+function SectionList({
+	active,
+	onChoose,
+	className,
 }: {
-	onClose: () => void;
-	initialSection: SectionId | null;
-	initialRow: string | null;
+	active: SectionId;
+	onChoose: (id: SectionId) => void;
+	className: string;
 }) {
-	return <SettingsDialog onClose={onClose} initialSection={initialSection} initialRow={initialRow} />;
-}
+	const [query, setQuery] = useState("");
+	const searchRef = useRef<HTMLInputElement>(null);
+	useEffect(() => {
+		if (window.matchMedia("(width >= 48rem)").matches) searchRef.current?.focus();
+	}, []);
+	const groups = SECTION_GROUPS.map(({ label, sections }) => ({
+		label,
+		sections: query ? findItems(sections, query, (section) => [section.label, label, section.findBy]) : sections,
+	})).filter(({ sections }) => sections.length > 0);
 
-function SettingsDialog({
-	onClose,
-	initialSection,
-	initialRow,
-}: {
-	onClose: () => void;
-	initialSection: SectionId | null;
-	initialRow: string | null;
-}) {
 	return (
-		<Dialog open={true} onClose={onClose}>
+		<nav
+			aria-label="Settings sections"
+			data-testid="settings-nav"
+			className={cn("flex-col gap-5 overflow-y-auto", className)}
+		>
+			<div className="relative">
+				<SearchIcon
+					aria-hidden
+					className="pointer-events-none absolute inset-s-3 top-1/2 size-4 -translate-y-1/2 text-ink-3"
+				/>
+				<Input
+					ref={searchRef}
+					type="search"
+					aria-label="Search settings"
+					placeholder="Search"
+					value={query}
+					data-testid="settings-search"
+					className="ps-9 [&::-webkit-search-cancel-button]:appearance-none"
+					onChange={(event) => setQuery(event.target.value)}
+					onKeyDown={(event) => {
+						const best = groups[0]?.sections[0];
+						if (event.key === "Enter" && best) onChoose(best.id);
+						if (event.key !== "Escape" || !query) return;
+						event.stopPropagation();
+						setQuery("");
+					}}
+				/>
+			</div>
+			{groups.length === 0 && (
+				<p className="px-3 text-sm text-pretty text-ink-2" data-testid="settings-search-empty">
+					No setting matches “{query}”.
+				</p>
+			)}
+			{groups.map(({ label, sections }) => (
+				<div key={label} role="group" aria-label={label} className="flex flex-col gap-0.5">
+					<p aria-hidden className="px-3 pb-1 text-xs font-medium text-pretty text-ink-2">
+						{label}
+					</p>
+					{sections.map(({ id, label: name, icon: Icon }) => (
+						<button
+							key={id}
+							type="button"
+							aria-current={active === id}
+							data-testid={`settings-nav-${id}`}
+							onClick={() => onChoose(id)}
+							className={cn(
+								"flex items-center gap-2.5 rounded-md px-3 py-2 text-start font-ui text-sm text-ink-2 outline-none transition-colors hover:bg-well-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-teal max-md:min-h-12 max-md:text-base max-md:text-foreground",
+								active === id && "md:bg-card md:font-semibold md:text-teal-2 md:shadow-raise",
+							)}
+						>
+							<Icon className={cn("size-4 shrink-0 text-ink-3", active === id && "md:text-teal")} />
+							<span className="cap-center flex-1">{name}</span>
+							<ChevronRightIcon aria-hidden className="size-4 text-ink-4 md:hidden" />
+						</button>
+					))}
+				</div>
+			))}
+		</nav>
+	);
+}
+
+export function SettingsDialog({
+	onClose,
+	initialSection,
+	initialRow,
+}: {
+	onClose: () => void;
+	initialSection: SectionId | null;
+	initialRow: string | null;
+}) {
+	const { settings, problem, load, save } = useSettings();
+	const [active, setActive] = useState(initialSection);
+	const contentRef = useRef<HTMLDivElement>(null);
+	const section = sectionById(active ?? FIRST_SECTION);
+
+	useEffect(() => setActive(initialSection), [initialSection]);
+	useEffect(() => {
+		contentRef.current?.scrollTo(0, 0);
+	}, [active]);
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || belongsToLayoutAccent(event)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			onClose();
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	}, [onClose]);
+
+	return (
+		<Dialog onClose={onClose}>
 			<DialogPortal>
 				<DialogOverlay data-testid="settings-backdrop" className="max-md:p-0">
-					<SettingsDialogBody onClose={onClose} initialSection={initialSection} initialRow={initialRow} />
+					<div
+						role="dialog"
+						aria-modal="true"
+						aria-label="Settings"
+						data-testid="settings-dialog"
+						className="lanna-dialog-in relative flex h-[680px] max-h-[88dvh] w-full max-w-[960px] overflow-hidden rounded-xl bg-card shadow-raise-hi max-md:h-dvh max-md:max-h-none max-md:rounded-none"
+					>
+						<SectionList
+							active={section.id}
+							onChoose={setActive}
+							className={cn(
+								"w-56 shrink-0 bg-side p-3 max-md:w-full max-md:bg-card max-md:px-4 max-md:pt-16 max-md:pb-6",
+								active === null ? "flex" : "flex max-md:hidden",
+							)}
+						/>
+						<div className={cn("flex min-w-0 flex-1 flex-col max-md:pt-14", active === null && "max-md:hidden")}>
+							{problem && (
+								<p
+									role="alert"
+									data-testid="settings-error"
+									className="mx-8 mt-7 rounded-md bg-miss-soft px-3 py-2 text-sm text-pretty text-miss max-md:mx-4 max-md:mt-2"
+								>
+									{problem}
+								</p>
+							)}
+							<div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto" data-testid="settings-content">
+								{settings === "loading" && (
+									<p role="status" className="px-8 py-7 text-sm text-pretty text-ink-2">
+										Loading your settings…
+									</p>
+								)}
+								{settings === "failed" && (
+									<div className="flex flex-col items-start gap-3 px-8 py-7">
+										<p className="text-sm text-pretty text-ink-2">Lanna could not read your settings.</p>
+										<Button variant="outline" onClick={load} data-testid="settings-retry">
+											Try again
+										</Button>
+									</div>
+								)}
+								{typeof settings === "object" &&
+									section.render({ settings, save, close: onClose, show: setActive, row: initialRow })}
+							</div>
+						</div>
+						<div className="absolute inset-x-0 top-0 flex h-14 items-center gap-2 px-2 md:hidden">
+							{active === null ? (
+								<h1 className="flex-1 px-2 font-ui text-xl font-semibold tracking-[-0.02em] text-balance text-foreground">
+									Settings
+								</h1>
+							) : (
+								<button
+									type="button"
+									data-testid="settings-back"
+									onClick={() => setActive(null)}
+									className="flex h-11 items-center gap-1 rounded-md px-2 font-ui text-base text-ink-2 hover:bg-well"
+								>
+									<ChevronLeftIcon className="size-5" />
+									<span className="cap-center">Settings</span>
+								</button>
+							)}
+						</div>
+						<button
+							type="button"
+							aria-label="Close settings"
+							data-testid="settings-close"
+							onClick={onClose}
+							className="q-hit absolute inset-e-3 top-3 grid size-8 place-items-center rounded-md text-ink-3 outline-none transition-colors hover:bg-well hover:text-foreground focus-visible:ring-2 focus-visible:ring-teal"
+						>
+							<XIcon className="size-4" />
+						</button>
+					</div>
 				</DialogOverlay>
 			</DialogPortal>
 		</Dialog>
-	);
-}
-
-function SettingsDialogBody({
-	onClose,
-	initialSection = "learner",
-	initialRow = null,
-}: {
-	onClose: () => void;
-	initialSection?: SectionId | null;
-	initialRow?: string | null;
-}) {
-	const { onAppearanceChange } = useAppearance();
-	const [record, setRecord] = useState<UserSettings | null | undefined>(undefined);
-	const [error, setError] = useState<string | null>(null);
-	const [openMenus, setOpenMenus] = useState(0);
-	const contentRef = useRef<HTMLDivElement | null>(null);
-	// React attaches wheel and touch listeners as passive, so preventDefault needs a native listener.
-	useEffect(() => {
-		const el = contentRef.current;
-		if (!el || openMenus === 0) return;
-		const block = (e: Event) => e.preventDefault();
-		el.addEventListener("wheel", block, { passive: false });
-		el.addEventListener("touchmove", block, { passive: false });
-		return () => {
-			el.removeEventListener("wheel", block);
-			el.removeEventListener("touchmove", block);
-		};
-	}, [openMenus]);
-
-	useEffect(() => {
-		const onOpen = () => setOpenMenus((n) => n + 1);
-		const onClose = () => setOpenMenus((n) => Math.max(0, n - 1));
-		window.addEventListener(MENU_OPEN_EVENT, onOpen);
-		window.addEventListener(MENU_CLOSE_EVENT, onClose);
-		return () => {
-			window.removeEventListener(MENU_OPEN_EVENT, onOpen);
-			window.removeEventListener(MENU_CLOSE_EVENT, onClose);
-		};
-	}, []);
-	const [active, setActive] = useState<SectionId>(initialSection ?? "learner");
-	const [phoneShowsSection, setPhoneShowsSection] = useState(initialSection !== null);
-	const [query, setQuery] = useState("");
-	const searchRef = useRef<HTMLInputElement | null>(null);
-	useEffect(() => {
-		if (window.matchMedia("(min-width: 768px)").matches) searchRef.current?.focus();
-	}, []);
-	const visibleSections = SETTINGS_SECTIONS.filter((s) => sectionMatches(s, query));
-	useEffect(() => {
-		setActive(initialSection ?? "learner");
-		setPhoneShowsSection(initialSection !== null);
-	}, [initialSection]);
-
-	const loadSettings = useCallback(() => {
-		setRecord(undefined);
-		sharedJson<{ settings: UserSettings | null }>("/api/settings")
-			.then((body) => setRecord(body.settings ?? { version: CURRENT_SETTINGS_VERSION }))
-			.catch(() => setRecord(null));
-	}, []);
-
-	useEffect(() => {
-		loadSettings();
-	}, [loadSettings]);
-
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (belongsToLayoutAccent(event)) return;
-			if (event.key === "Escape") {
-				event.preventDefault();
-				event.stopPropagation();
-				onClose();
-			}
-		};
-		document.addEventListener("keydown", onKey);
-		return () => document.removeEventListener("keydown", onKey);
-	}, [onClose]);
-
-	const write = useCallback(
-		async (section: "general" | "agent" | "models" | "appearance" | "compaction" | "notifications", body: object) => {
-			setError(null);
-			try {
-				const response = await fetch(`/api/settings/${section}`, {
-					method: "PUT",
-					headers: { "content-type": "application/json" },
-					body: JSON.stringify(body),
-				});
-				if (!response.ok) {
-					const detail = (await response.json().catch(() => ({}))) as {
-						error?: string;
-					};
-					setError(`Couldn't save this setting: ${detail.error ?? `error ${response.status}`}`);
-					return;
-				}
-				const stored = ((await response.json().catch(() => null)) as { settings?: UserSettings } | null)?.settings;
-				setRecord((prev) => stored ?? ({ ...(prev ?? {}), [section]: body } as UserSettings));
-				notifySettingsSaved(section);
-				if (section === "appearance") onAppearanceChange(body as AppearanceSettings);
-			} catch (error) {
-				setError(
-					`Couldn't save this setting: ${error instanceof Error ? error.message : "check that Lanna is running"}`,
-				);
-			}
-		},
-		[onAppearanceChange],
-	);
-
-	return (
-		<div
-			role="dialog"
-			aria-modal="true"
-			aria-label="Settings"
-			data-testid="settings-dialog"
-			className="lanna-dialog-in flex h-[640px] max-h-[85vh] w-[940px] max-w-[92vw] flex-col overflow-hidden rounded-xl bg-card shadow-raise-hi max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none"
-			onClick={(e) => e.stopPropagation()}
-		>
-			<header className="flex h-16 shrink-0 items-center justify-between border-b border-border px-6 max-md:h-14 max-md:px-2">
-				<div className="flex min-w-0 items-center gap-3 max-md:gap-1">
-					{phoneShowsSection && (
-						<button
-							type="button"
-							aria-label="All settings"
-							data-testid="settings-back"
-							className="flex size-11 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-well md:hidden"
-							onClick={() => setPhoneShowsSection(false)}
-						>
-							<ChevronLeftIcon className="size-5" />
-						</button>
-					)}
-					<div
-						className={cn(
-							"flex size-9 items-center justify-center rounded-lg bg-teal-wash text-teal max-md:ml-2",
-							phoneShowsSection && "max-md:hidden",
-						)}
-					>
-						<SlidersIcon className="size-5" />
-					</div>
-					<div className="min-w-0">
-						<h2 className="truncate font-ui text-base font-semibold tracking-[-0.01em] text-foreground">Settings</h2>
-						<p className="text-xs text-muted-foreground max-md:hidden">How Lanna teaches, sounds and looks</p>
-					</div>
-				</div>
-				<button
-					type="button"
-					aria-label="Close settings"
-					data-testid="settings-close"
-					className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-well hover:text-ink-2 max-md:flex max-md:size-11 max-md:items-center max-md:justify-center"
-					onClick={onClose}
-				>
-					<XIcon className="size-4 max-md:size-5" />
-				</button>
-			</header>
-
-			<div className="flex min-h-0 flex-1">
-				<nav
-					aria-label="Settings sections"
-					data-testid="settings-nav"
-					className={cn(
-						"flex w-52 shrink-0 flex-col gap-1 overflow-y-auto bg-side p-3 shadow-[inset_-1px_0_0_var(--q-line)] max-md:w-full max-md:gap-0.5 max-md:bg-card max-md:p-2 max-md:shadow-none",
-						phoneShowsSection && "max-md:hidden",
-					)}
-				>
-					<div className="relative mb-2 max-md:px-1 max-md:pt-1">
-						<SearchIcon
-							aria-hidden
-							className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3 max-md:left-4"
-						/>
-						<Input
-							aria-label="Search settings"
-							className="bg-card pl-9 [&::-webkit-search-cancel-button]:appearance-none"
-							id="settings-search"
-							ref={searchRef}
-							type="search"
-							value={query}
-							placeholder="Search"
-							data-testid="settings-search"
-							onChange={(e) => setQuery(e.target.value)}
-							onKeyDown={(e) => {
-								if (e.key === "Escape" && query) {
-									e.stopPropagation();
-									setQuery("");
-									return;
-								}
-								const first = visibleSections[0];
-								if (e.key !== "Enter" || !first) return;
-								setActive(first.id);
-								setPhoneShowsSection(true);
-							}}
-						/>
-					</div>
-					{visibleSections.length === 0 && (
-						<p className="px-3 py-2 text-xs text-ink-2" data-testid="settings-search-empty">
-							No setting matches &ldquo;{query.trim()}&rdquo;.
-						</p>
-					)}
-					{visibleSections.map((s, index) => {
-						const Icon = SECTION_ICONS[s.id];
-						return (
-							<Fragment key={s.id}>
-								{(index === 0 || visibleSections[index - 1]?.group !== s.group) && (
-									<p
-										className={cn(
-											"px-3 pb-1 font-ui text-xs font-medium text-ink-2",
-											index === 0 ? "pt-1" : "pt-4 max-md:pt-5",
-										)}
-									>
-										{s.group}
-									</p>
-								)}
-								<button
-									type="button"
-									data-testid={`settings-nav-${s.id}`}
-									aria-current={active === s.id}
-									className={cn(
-										"flex items-center gap-2.5 rounded-lg px-3 py-2 text-left font-ui text-sm transition-colors max-md:min-h-12 max-md:gap-3 max-md:text-[15px] max-md:text-foreground max-md:hover:bg-well",
-										active === s.id
-											? "md:bg-card md:font-semibold md:text-teal-2 md:shadow-raise"
-											: "text-ink-2 hover:bg-well-2 hover:text-foreground",
-									)}
-									onClick={() => {
-										setActive(s.id);
-										setPhoneShowsSection(true);
-									}}
-								>
-									{Icon && (
-										<Icon
-											className={cn(
-												"size-4 shrink-0 transition-colors",
-												active === s.id ? "md:text-teal" : "text-ink-3",
-												"max-md:size-5 max-md:text-ink-2",
-											)}
-										/>
-									)}
-									<span className="cap-center flex-1">{s.label}</span>
-									<ChevronRightIcon className="size-4 text-ink-4 md:hidden" aria-hidden />
-								</button>
-							</Fragment>
-						);
-					})}
-				</nav>
-
-				<div className={cn("flex min-w-0 flex-1 flex-col", !phoneShowsSection && "max-md:hidden")}>
-					{error && (
-						<p
-							role="alert"
-							className="mx-4 mt-4 shrink-0 rounded-md border border-miss/40 bg-miss-soft px-3 py-2 text-xs text-miss"
-							data-testid="settings-error"
-						>
-							{error}
-						</p>
-					)}
-					<div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto" data-testid="settings-content">
-						{record === undefined ? (
-							<p className="px-6 py-5 text-xs text-muted-foreground">Loading settings…</p>
-						) : record === null ? (
-							<div className="flex flex-wrap items-center gap-3 px-6 py-5">
-								<p className="text-xs text-muted-foreground">Settings could not be loaded — refresh to retry.</p>
-								<button
-									type="button"
-									onClick={loadSettings}
-									className={cn(SECONDARY, SMALL)}
-									data-testid="settings-retry"
-								>
-									Try again
-								</button>
-							</div>
-						) : (
-							<div>
-								{active === "general" && (
-									<SettingsSection title="General" hint="App updates and word lookup." testid="section-general">
-										<SettingsGroup label="Updates" testid="group-updates">
-											<UpdateSettings
-												autoUpdate={record.general?.autoUpdate ?? true}
-												onAutoUpdateChange={(on) => void write("general", { ...record.general, autoUpdate: on })}
-											/>
-										</SettingsGroup>
-										<SettingsGroup label="Dictionary & word lookup" testid="group-word-lookup">
-											<WordLookupModeRow />
-										</SettingsGroup>
-									</SettingsSection>
-								)}
-								{active === "notifications" && (
-									<NotificationsSection
-										settings={record.notifications}
-										onSave={(next) => void write("notifications", next)}
-										onCloseDialog={onClose}
-									/>
-								)}
-								{active === "sound" && (
-									<SettingsSection
-										title="Sound"
-										hint="Volume, speech speed, providers and lesson sounds. Saved on this device."
-										testid="section-sound"
-									>
-										<SettingsGroup label="Audio & speech" testid="group-voice">
-											<VolumeRow />
-											<PlaybackSpeedRow />
-											<SpeechEngineSettingsRows />
-											<SystemVoicesRow />
-										</SettingsGroup>
-										<SettingsGroup label="Lessons" testid="group-sound">
-											<LessonSoundsRow />
-										</SettingsGroup>
-									</SettingsSection>
-								)}
-								{active === "keys" && (
-									<SettingsSection
-										title="API keys"
-										hint="The keys and subscriptions that let Lanna use AI models and AI voices."
-										testid="section-keys"
-									>
-										<KeysSection initialRow={initialRow ?? undefined} />
-									</SettingsSection>
-								)}
-								{active === "ai" && (
-									<SettingsSection
-										title="AI models"
-										hint="Which AI models Lanna uses, what they may look up, and their instructions. Needs an API key."
-										testid="section-ai"
-									>
-										<AiSection
-											agent={record.agent}
-											models={record.models}
-											compaction={record.compaction}
-											onModelsChange={(next: ModelsSettings) => void write("models", next)}
-											onSectionChange={(next: AgentSettings) => void write("agent", next)}
-											onCompactionChange={(next: CompactionSettings) => void write("compaction", next)}
-											onOpenKeys={() => {
-												setActive("keys");
-												setPhoneShowsSection(true);
-											}}
-										/>
-									</SettingsSection>
-								)}
-								{active === "appearance" && (
-									<SettingsSection
-										title="Appearance"
-										hint="Day or night, the reading font and text colors."
-										testid="section-appearance"
-									>
-										<AppearanceSection
-											appearance={record.appearance}
-											onSectionChange={(next: AppearanceSettings) => void write("appearance", next)}
-										/>
-									</SettingsSection>
-								)}
-								{active === "keyboard" && (
-									<SettingsSection
-										title="Keyboard"
-										hint="Click Rebind, then press the new keys."
-										testid="section-keyboard"
-									>
-										<KeyboardSection />
-									</SettingsSection>
-								)}
-								{active === "devices" && (
-									<SettingsSection
-										title="Devices"
-										hint="Use Lanna on a phone or iPad over your own Tailscale network. Off by default: until you turn it on, only this computer can open the app."
-										testid="section-devices"
-									>
-										<DevicesSection />
-									</SettingsSection>
-								)}
-								{active === "learner" && (
-									<SettingsSection
-										title="Learning"
-										hint="Your languages, your goals, and how the tutor explains and checks."
-										testid="section-learner"
-									>
-										<LearnerSection onClose={onClose} focusGoals={initialRow === "goals"} />
-									</SettingsSection>
-								)}
-								{active === "data" && (
-									<SettingsSection
-										title="Data"
-										hint="What the app keeps on this computer. The cache can be cleared; voice clips, progress and backups stay."
-										testid="section-storage"
-									>
-										<StorageSection />
-									</SettingsSection>
-								)}
-								{active === "data" && (
-									<SettingsSection title="Reset" hint="Start over from scratch" testid="section-reset">
-										<ResetSection />
-									</SettingsSection>
-								)}
-								{active === "backup" && (
-									<SettingsSection
-										title="Backup"
-										hint="Copies of everything the app keeps, in a folder on this computer, in your own Cloudflare R2 bucket, or in both. This computer stays the one Lanna reads and writes."
-										testid="section-backup"
-									>
-										<BackupSection />
-									</SettingsSection>
-								)}
-								{active === "sources" && (
-									<SettingsSection
-										title="Sources"
-										hint="Where the app's words, sentences, voices, scores and art come from, with the license where one is known."
-										testid="section-sources"
-									>
-										<SourcesSection onNavigate={onClose} />
-									</SettingsSection>
-								)}
-								{active === "usage" && (
-									<SettingsSection
-										title="Spending"
-										hint="What the AI and the voice services have cost so far, from the usage each session and call records."
-										testid="section-usage"
-									>
-										<UsageSection />
-									</SettingsSection>
-								)}
-							</div>
-						)}
-					</div>
-				</div>
-			</div>
-		</div>
 	);
 }

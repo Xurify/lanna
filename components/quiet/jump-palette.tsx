@@ -7,7 +7,7 @@ import { renderAhead } from "@/components/instant-navigation";
 import { insertAtCaret } from "@/components/diacritic-bar";
 import { useSidebar } from "@/components/sidebar";
 import { useSettingsDialog } from "@/components/settings/settings-context";
-import { belongsToLayoutAccent, fuzzyScore } from "@/src/core";
+import { belongsToLayoutAccent, findItems } from "@/src/core";
 import { cn } from "@/lib/utils";
 
 interface Place {
@@ -224,14 +224,7 @@ export function JumpPalette({ letters: lettersOpen, onClose }: { letters: boolea
 	}, [units, settings, sidebarOpen, toggle]);
 
 	const shown = useMemo(() => {
-		const query = queryText.trim();
-		if (!query) return places.slice(0, 12);
-		return places
-			.map((place) => ({ place, score: fuzzyScore(query, place.title, place.hint, place.words ?? "") }))
-			.filter((entry): entry is { place: Place; score: number } => entry.score !== null)
-			.sort((left, right) => right.score - left.score)
-			.slice(0, 12)
-			.map((entry) => entry.place);
+		return findItems(places, queryText, ({ title, hint, words }) => [title, hint, words ?? ""]).slice(0, 12);
 	}, [places, queryText]);
 
 	const aimedAt = shown[selectedIndex]?.id;

@@ -184,7 +184,7 @@ export function catalogLanguage(id: string): CatalogLanguage | undefined {
 
 // Added languages live on globalThis: `next dev` evaluates this module once
 // per route, and a language registered by one route must be known to all.
-const REGISTRY_KEY = "__lhLanguages";
+const REGISTRY_KEY = "__lannaLanguages";
 function registry(): Map<string, LanguageInfo> {
 	const g = globalThis as unknown as Record<string, Map<string, LanguageInfo> | undefined>;
 	return (g[REGISTRY_KEY] ??= new Map());

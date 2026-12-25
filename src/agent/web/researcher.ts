@@ -2,10 +2,9 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
-import type { SearchProvider } from "../../core/search.ts";
 import { askModel } from "../ask-model.ts";
 import type { PiEngine } from "../models.ts";
-import { webTools } from "./tools.ts";
+import { webTools, type WebSearch } from "./tools.ts";
 
 const RESEARCH_TURNS = 12;
 
@@ -31,24 +30,22 @@ Numbered, each with its source as [title](address). Quote words and forms exactl
 What stays unanswered, or "none".`;
 
 interface ResearchOptions {
-	engine?: PiEngine;
-	search?: () => SearchProvider | null;
+	engine: PiEngine;
+	webSearch?: () => WebSearch | null;
 	abortSignal?: AbortSignal;
-	chatId?: string;
 	onUsage?: (usage: Usage) => void;
 	onToolStart?: (toolName: string, input: unknown) => void;
 }
 
-export async function researchWeb(question: string, options: ResearchOptions = {}): Promise<string> {
-	const { search, ...request } = options;
+export async function researchWeb(question: string, options: ResearchOptions): Promise<string> {
+	const { webSearch, ...request } = options;
 	const downloads = await fs.mkdtemp(path.join(os.tmpdir(), "lanna-research-"));
 	try {
 		const { text } = await askModel({
 			...request,
-			role: "researcher",
 			systemPrompt: INSTRUCTIONS,
 			prompt: question,
-			tools: webTools({ search, downloads }),
+			tools: webTools({ webSearch, downloads }),
 			maxTurns: RESEARCH_TURNS,
 		});
 		return text.trim();

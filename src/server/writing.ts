@@ -91,7 +91,6 @@ export async function checkWriting(
 				throw new Error("Set up the Cheap model in Settings to get writing feedback. Your draft stays here.");
 			usage.model = `${model.provider}:${model.id}`;
 			const result = await askModel({
-				role: "researcher",
 				engine: piEngineForSpec({ ...model, thinkingLevel: "off" }),
 				systemPrompt: system,
 				prompt,

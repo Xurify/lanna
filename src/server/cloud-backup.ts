@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { mediaBackupPath } from "../core/media-path.ts";
 import { isStrictSubpath } from "../core/path-safety.ts";
 import type { BackupAuth } from "../core/backup.ts";
-import { authStore } from "../store/auth.ts";
+import { savedKeys } from "../store/auth.ts";
 import { isMissingFileError, isTempFileName, writeFileAtomicNew } from "../store/atomic-file.ts";
 import { BACKUP_PLACE_FILE } from "../store/backup-place.ts";
 import { deleteKey, keyValue } from "./keys.ts";
@@ -227,7 +227,7 @@ export function tokenPrint(): string {
 }
 
 function tokenSource(token: string): "settings" | "env" {
-	return authStore.authVars()[ENV_TOKEN]?.trim() === token ? "settings" : "env";
+	return savedKeys.all()[ENV_TOKEN]?.trim() === token ? "settings" : "env";
 }
 
 // `wrangler whoami` names the email it is signed in with, and closes the sentence with a full stop.

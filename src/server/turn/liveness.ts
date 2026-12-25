@@ -2,14 +2,14 @@ import { emit } from "../../core/events.ts";
 import { clearTurnFailure } from "./registry.ts";
 
 interface TurnLivenessGlobal {
-	__lhTurnRegistry?: Map<string, number>;
+	__lannaTurnRegistry?: Map<string, number>;
 }
 
 const STALE_TURN_MS = 30 * 60_000;
 
 function startedAtByChat(): Map<string, number> {
 	const g = globalThis as typeof globalThis & TurnLivenessGlobal;
-	return (g.__lhTurnRegistry ??= new Map<string, number>());
+	return (g.__lannaTurnRegistry ??= new Map<string, number>());
 }
 
 export function beginTurn(chatId: string): boolean {

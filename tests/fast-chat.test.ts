@@ -26,7 +26,8 @@ after(() => {
 	fs.rmSync(scratch, { recursive: true, force: true });
 });
 
-const { createChatAgent, composeInstructions } = await import("../src/agent/teacher-agent.ts");
+const { createChatAgent } = await import("../src/agent/teacher-agent.ts");
+const { tutorInstructions } = await import("../src/agent/instructions.ts");
 const {
 	closesChatReply,
 	replyOwed,
@@ -244,7 +245,7 @@ describe("what the app has, for the chat", () => {
 		const map = appContentNow();
 		assert.match(map, /^# What the app has/);
 		const agent = createChatAgent({}, { engine: scripted([]).engine, appContent: map });
-		assert.ok(agent.state.systemPrompt.startsWith(composeInstructions("chat")));
+		assert.ok(agent.state.systemPrompt.startsWith(tutorInstructions()));
 		assert.ok(agent.state.systemPrompt.includes(map));
 	});
 });

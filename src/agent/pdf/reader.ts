@@ -33,9 +33,8 @@ const READ_FIRST =
 	"You have not opened a single page, so that answer is a guess. Read or look at the pages that matter, then write the answer from them.";
 
 interface PdfReaderOptions {
-	engine?: PiEngine;
+	engine: PiEngine;
 	abortSignal?: AbortSignal;
-	chatId?: string;
 	onUsage?: (usage: Usage) => void;
 	onActivity?: (line: string) => void;
 	paint?: PagePainter;
@@ -47,7 +46,7 @@ function inOrder(pages: ReadonlySet<number>): number[] {
 
 export async function readPdf(
 	request: { path: string; question: string },
-	options: PdfReaderOptions = {},
+	options: PdfReaderOptions,
 ): Promise<PdfResult> {
 	const pages: PageLog = { read: new Set(), consulted: new Set() };
 	const result = (path: string, brief: string): PdfResult => ({
@@ -62,12 +61,10 @@ export async function readPdf(
 		file = await resolveSentFile(request.path);
 		await withPdf(file, async () => undefined);
 		const ask = {
-			role: "pdfReader" as const,
 			engine: options.engine,
 			systemPrompt: INSTRUCTIONS,
 			tools: pdfTools({ file: () => file, pages, paint: options.paint, onActivity: options.onActivity }),
 			abortSignal: options.abortSignal,
-			chatId: options.chatId,
 			onUsage: options.onUsage,
 		};
 		const question = request.question.trim() || "What is in this document? Give an overview.";

@@ -18,7 +18,7 @@ import { CapLabel } from "@/components/ui/cap-label";
 import { cn } from "@/lib/utils";
 import { useSettingsSaved } from "@/components/settings-signal";
 import {
-	type AuthKeyStatus,
+	type KeyStatus,
 	type VoiceMicLanguage,
 	type VoiceSttEngineChoice,
 	type VoiceTtsEngineChoice,
@@ -33,7 +33,7 @@ function useDeeplActive(): boolean {
 	const load = () =>
 		fetch("/api/keys")
 			.then((r) => r.json())
-			.then((body: { keys?: AuthKeyStatus[] }) =>
+			.then((body: { keys?: KeyStatus[] }) =>
 				setActive(Boolean(body.keys?.some((k) => k.id === "DEEPL_API_KEY" && k.present && !k.disabled))),
 			)
 			.catch(() => setActive(false));

@@ -2,7 +2,7 @@ import { Type } from "typebox";
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { PdfResult, ResearchResult } from "../../core/contracts/jobs.ts";
-import type { SearchProvider } from "../../core/search.ts";
+import type { WebSearch } from "../web/tools.ts";
 import type { PiEngine } from "../models.ts";
 import { readPdf } from "../pdf/reader.ts";
 import { researchWeb } from "../web/researcher.ts";
@@ -10,10 +10,9 @@ import { researchWeb } from "../web/researcher.ts";
 const READER_LIMIT_MS = 5 * 60_000;
 
 export interface SourceToolContext {
-	chatId: string;
-	engineFor: (reader: "research" | "pdf") => PiEngine | undefined;
+	engineFor: (reader: "research" | "pdf") => PiEngine | null;
 	cannotRun?: (engine: PiEngine) => string | null;
-	search?: () => SearchProvider | null;
+	webSearch?: () => WebSearch | null;
 	recordUsage: (model: string, usage: Usage[]) => void;
 }
 
@@ -131,9 +130,8 @@ export function sourceTools(ctx: SourceToolContext): Record<"research" | "pdf", 
 				const fetched: string[] = [];
 				const brief = await researchWeb(prompt, {
 					engine,
-					search: ctx.search,
+					webSearch: ctx.webSearch,
 					abortSignal: readerSignal,
-					chatId: ctx.chatId,
 					onUsage,
 					onToolStart: (toolName, toolInput) => {
 						const { url, query } = (toolInput ?? {}) as { url?: string; query?: string };
@@ -166,7 +164,6 @@ export function sourceTools(ctx: SourceToolContext): Record<"research" | "pdf", 
 					{
 						engine,
 						abortSignal: readerSignal,
-						chatId: ctx.chatId,
 						onUsage,
 						onActivity: (line) => onUpdate?.(progress(line)),
 					},

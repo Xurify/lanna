@@ -1,73 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
 import { BrailleSpinner } from "@/components/braille-spinner";
+import { Button } from "@/components/ui/button";
+import { useDesktopUpdate, type UpdateState } from "@/components/use-desktop-update";
 import { SettingsRow, Toggle } from "./controls.tsx";
 
-export type UpdateState = {
-	status: "idle" | "checking" | "downloading" | "up-to-date" | "downloaded" | "error" | "disabled";
-	version: string | null;
-	revision: number;
-};
-
-const APP_VERSION = process.env.LANNA_VERSION ?? "";
+const VERSION = process.env.LANNA_VERSION ?? "";
 const HOMEPAGE = process.env.LANNA_HOMEPAGE ?? "";
-const MANUAL_UPDATE_HINT = "Checking downloads available updates. Downloaded updates install when you quit the app.";
-const AUTO_UPDATE_HINT =
-	"Check at startup and every 24 hours. Turning this off does not stop updates already in progress or ready to install.";
-const UPDATE_ERROR = "Couldn’t check for updates. Try again later.";
+const CHECK_FAILED = "Couldn’t check for updates. Try again later.";
 
-function useUpdateState() {
-	const [state, setState] = useState<UpdateState | null>(null);
-	const [failed, setFailed] = useState(false);
-	useEffect(() => {
-		const lanna = window.lanna;
-		if (!lanna) return;
-		let live = true;
-		let revision = -1;
-		const accept = (next: UpdateState) => {
-			if (!live || next.revision < revision) return;
-			revision = next.revision;
-			setState(next);
-			setFailed(false);
-		};
-		const off = lanna.onUpdateStatus?.(accept);
-		void lanna
-			.getUpdateState?.()
-			.then(accept)
-			.catch(() => {
-				if (live && revision === -1) setFailed(true);
-			});
-		return () => {
-			live = false;
-			off?.();
-		};
-	}, []);
-	return { state, failed };
-}
-
-function updateStatusText(state: UpdateState | null): string | null {
-	switch (state?.status) {
-		case "checking":
-			return "Checking for updates…";
-		case "downloading":
-			return state.version ? `Downloading version ${state.version}…` : "Downloading an update…";
-		case "up-to-date":
-			return "No newer version was found at the last check.";
-		case "downloaded":
-			return `${state.version ? `Version ${state.version}` : "An update"} is ready. It will install when you quit the app.`;
-		case "error":
-			return UPDATE_ERROR;
-		default:
-			return null;
-	}
+function progressLine({ status, version }: UpdateState): string | null {
+	const named = version ? `Version ${version}` : "An update";
+	const lines: Partial<Record<UpdateState["status"], string>> = {
+		checking: "Checking for updates…",
+		downloading: `${named} is downloading…`,
+		"up-to-date": "This was the newest version at the last check.",
+		downloaded: `${named} is ready. It installs when you quit Lanna.`,
+		error: CHECK_FAILED,
+	};
+	return lines[status] ?? null;
 }
 
 export function UpdateSettings({
 	autoUpdate,
 	onAutoUpdateChange,
-	version = APP_VERSION,
+	version = VERSION,
 	homepage = HOMEPAGE,
 }: {
 	autoUpdate: boolean;
@@ -75,21 +33,16 @@ export function UpdateSettings({
 	version?: string;
 	homepage?: string;
 }) {
-	const { state, failed } = useUpdateState();
-	const [checkFailed, setCheckFailed] = useState(false);
-	useEffect(() => setCheckFailed(false), [state]);
-	const active = state !== null && state.status !== "disabled";
-	const busy = state?.status === "checking" || state?.status === "downloading";
-	const status =
-		state?.status === "downloaded"
-			? updateStatusText(state)
-			: failed || checkFailed
-				? UPDATE_ERROR
-				: updateStatusText(state);
-	const releaseNotes = version && homepage ? `${homepage}/releases/tag/v${version}` : null;
+	const { update, unreachable } = useDesktopUpdate();
+	const [failedAt, setFailedAt] = useState<number | null>(null);
+	const updatable = update !== null && update.status !== "disabled";
+	const working = update?.status === "checking" || update?.status === "downloading";
+	const checkFailed = unreachable || (update !== null && failedAt === update.revision);
+	const line = checkFailed && update?.status !== "downloaded" ? CHECK_FAILED : update && progressLine(update);
+
 	const check = () => {
-		setCheckFailed(false);
-		void window.lanna?.checkForUpdates?.().catch(() => setCheckFailed(true));
+		setFailedAt(null);
+		window.lanna?.checkForUpdates?.().catch(() => setFailedAt(update?.revision ?? null));
 	};
 
 	return (
@@ -99,59 +52,46 @@ export function UpdateSettings({
 				testid="row-version"
 				hint={
 					<>
-						{status && (
+						{line && (
 							<span className="block" role="status" data-testid="update-status">
-								{status}
+								{line}
 							</span>
 						)}
-						{active && <span className="block">{MANUAL_UPDATE_HINT}</span>}
-						{releaseNotes && (
+						{version && homepage && (
 							<a
-								href={releaseNotes}
+								href={`${homepage}/releases/tag/v${version}`}
 								target="_blank"
 								rel="noopener noreferrer"
 								className="underline-offset-2 hover:text-foreground hover:underline"
 								data-testid="release-notes"
 							>
-								Release notes
+								What changed in this version
 							</a>
 						)}
 					</>
 				}
 			>
-				{active &&
-					(state.status === "downloaded" ? (
-						<Button
-							type="button"
-							size="xs"
-							className="cursor-pointer"
-							data-testid="update-restart"
-							onClick={() => window.lanna?.installUpdate?.()}
-						>
-							Restart
-						</Button>
-					) : (
-						<Button
-							type="button"
-							size="xs"
-							variant="outline"
-							className="cursor-pointer disabled:cursor-not-allowed"
-							data-testid="update-check"
-							disabled={busy}
-							aria-busy={busy}
-							onClick={check}
-						>
-							{busy && (
-								<BrailleSpinner
-									label={state.status === "downloading" ? "Downloading update" : "Checking for updates"}
-								/>
-							)}
-							Check for updates
-						</Button>
-					))}
+				{updatable && update.status === "downloaded" && (
+					<Button size="sm" data-testid="update-restart" onClick={() => window.lanna?.installUpdate?.()}>
+						Restart
+					</Button>
+				)}
+				{updatable && update.status !== "downloaded" && (
+					<Button
+						size="sm"
+						variant="outline"
+						data-testid="update-check"
+						disabled={working}
+						aria-busy={working}
+						onClick={check}
+					>
+						{working && <BrailleSpinner label="Updating" />}
+						Check for updates
+					</Button>
+				)}
 			</SettingsRow>
-			{active && (
-				<SettingsRow label="Automatic updates" hint={AUTO_UPDATE_HINT} testid="row-auto-update">
+			{updatable && (
+				<SettingsRow label="Automatic updates" hint="Checks at startup and once a day." testid="row-auto-update">
 					<Toggle checked={autoUpdate} label="Automatic updates" onChange={onAutoUpdateChange} />
 				</SettingsRow>
 			)}

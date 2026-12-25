@@ -1,22 +1,19 @@
-import { piEngineForSpec, type PiEngine } from "../../agent/models.ts";
-import { composeInstructions } from "../../agent/teacher-agent.ts";
+import { tutorInstructions } from "../../agent/instructions.ts";
+import type { PiEngine } from "../../agent/models.ts";
 import type { ChatRecord } from "../../core/contracts/chat.ts";
-import { resolveConversationSpec, type EffectiveSettings } from "../../core/settings-resolution.ts";
-import { modelsNotConfigured, providerKeyMissing } from "../../core/settings.ts";
-import { compactIfLong, thresholdTokensFor, type CompactionPlan } from "../compaction.ts";
+import { noKeyRefusal, noModelRefusal } from "../../core/refusals.ts";
+import type { ModelChoice } from "../../core/settings.ts";
+import { readSettings } from "../../store/settings.ts";
+import { compactIfLong, longChatTokens, type CompactionPlan } from "../compaction.ts";
+import { engineOf } from "../engines.ts";
 import { providerKeyPresent } from "../keys.ts";
-import { catalogContextLimits } from "../model-catalog.ts";
-import { effectiveSettings, stores } from "../stores.ts";
+import { stores } from "../stores.ts";
 
-const CHARS_PER_TOKEN_ESTIMATE = 4;
-
-type ConversationSpec = NonNullable<ReturnType<typeof resolveConversationSpec>>;
-type RefusalEnvelope = ReturnType<typeof modelsNotConfigured> | ReturnType<typeof providerKeyMissing>;
+const CHARACTERS_PER_TOKEN = 4;
 
 interface OpenTurn {
 	record: ChatRecord;
 	engine: PiEngine;
-	settings: EffectiveSettings;
 }
 
 type TurnGateOutcome = { outcome: "open"; turn: OpenTurn } | { outcome: "refused"; response: Response };
@@ -29,53 +26,43 @@ export function modelIdOf(engine: PiEngine): string {
 	return `${engine.model.provider}:${engine.model.id}`;
 }
 
-function engineOf(spec: ConversationSpec): PiEngine | undefined {
-	try {
-		return piEngineForSpec(spec);
-	} catch {
-		return undefined;
-	}
+function modelFor(chat: ChatRecord): ModelChoice | null {
+	const strong = readSettings()?.models?.strong;
+	const model = chat.settings?.model ?? strong?.model;
+	return model ? { model, thinkingLevel: chat.settings?.thinkingLevel ?? strong?.thinkingLevel } : null;
 }
 
-function instructionTokens(): number {
-	return Math.ceil(composeInstructions("chat").length / CHARS_PER_TOKEN_ESTIMATE);
-}
-
-function compactionPlan(engine: PiEngine, thresholdSetting: number | undefined): CompactionPlan {
+function compactionPlan(engine: PiEngine): CompactionPlan {
 	return {
 		chatStore: stores.chatStore,
 		engine,
-		thresholdTokens: thresholdTokensFor(thresholdSetting, catalogContextLimits().get(modelIdOf(engine))),
-		instructionTokens: instructionTokens(),
+		thresholdTokens: longChatTokens(engine.model.contextWindow),
+		instructionTokens: Math.ceil(tutorInstructions().length / CHARACTERS_PER_TOKEN),
 	};
 }
 
-function refused(chatId: string, envelope: RefusalEnvelope): TurnGateOutcome {
-	console.info(`[chat ${chatId}] turn refused — ${JSON.stringify(envelope)}`);
-	return { outcome: "refused", response: Response.json(envelope, { status: 503 }) };
+function refused(chatId: string, body: object): TurnGateOutcome {
+	console.info(`[chat ${chatId}] turn refused: ${JSON.stringify(body)}`);
+	return { outcome: "refused", response: Response.json(body, { status: 503 }) };
 }
 
-export async function passTurnGates(chatId: string, record: ChatRecord): Promise<TurnGateOutcome> {
-	const settings = effectiveSettings();
-	const spec = resolveConversationSpec(record.settings, settings.models.strong);
-	if (!spec) return refused(chatId, modelsNotConfigured(["strong"]));
-	if (!providerKeyPresent(spec.provider)) return refused(chatId, providerKeyMissing(spec.provider, ["strong"]));
-	const engine = engineOf(spec);
-	if (!engine) {
-		return {
-			outcome: "refused",
-			response: Response.json({ error: "The selected model is unavailable." }, { status: 503 }),
-		};
+export async function passTurnGates(chatId: string, chat: ChatRecord): Promise<TurnGateOutcome> {
+	const choice = modelFor(chat);
+	if (!choice) return refused(chatId, noModelRefusal());
+	if (!providerKeyPresent(choice.model.provider)) return refused(chatId, noKeyRefusal(choice.model.provider));
+	let engine: PiEngine;
+	try {
+		engine = engineOf(choice);
+	} catch {
+		return refused(chatId, { error: "The chosen model is no longer offered. Pick another in Settings → AI models." });
 	}
-	await compactIfLong(chatId, compactionPlan(engine, settings.compaction?.thresholdTokens));
-	const compacted = stores.chatStore.getChat(chatId);
-	if (!compacted) return { outcome: "refused", response: unknownChatResponse() };
-	return { outcome: "open", turn: { record: compacted, engine, settings } };
+	await compactIfLong(chatId, compactionPlan(engine));
+	const record = stores.chatStore.getChat(chatId);
+	return record
+		? { outcome: "open", turn: { record, engine } }
+		: { outcome: "refused", response: unknownChatResponse() };
 }
 
-export function compactAfterReply(chatId: string): void {
-	const settings = effectiveSettings();
-	const spec = resolveConversationSpec(stores.chatStore.getChat(chatId)?.settings, settings.models.strong);
-	const engine = spec ? engineOf(spec) : undefined;
-	if (engine) void compactIfLong(chatId, compactionPlan(engine, settings.compaction?.thresholdTokens));
+export function compactAfterReply(chatId: string, engine: PiEngine): void {
+	void compactIfLong(chatId, compactionPlan(engine));
 }

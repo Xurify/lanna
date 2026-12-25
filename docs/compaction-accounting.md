@@ -4,7 +4,7 @@
 
 Every model call sends the whole chat, so a long one costs more and in the end does not fit. When the next request would pass the limit, Lanna writes notes on the start of the chat and sends those notes in its place (`src/core/compaction.ts` decides, `src/server/compaction.ts` runs it).
 
-- **The limit** is 150,000 tokens, or the number set in Settings → AI models. It never exceeds the model's own context window less 16,000 tokens kept free for the reply.
+- **The limit** is 150,000 tokens. For a model with a smaller context window it is that window less 16,000 tokens kept free for the reply.
 - **How the request is counted.** The provider's count for the last finished reply, plus an estimate for anything written since. Before the first reply everything is estimated: four characters to a token, and 1,200 tokens for a picture. The estimate decides when to act; nothing shows it to the learner as a measurement.
 - **Where the chat is cut.** The last 20,000 tokens or so stay word for word. The cut falls on the first question of the learner's that fits in that space. If one exchange alone is longer, it falls on a reply inside it; a tool's result never loses the call that asked for it.
 - **What the notes hold.** What the learner can and cannot do yet (with their own sentences), what was explained and what made it click, and what is still open. A second round carries over what still holds in the first.

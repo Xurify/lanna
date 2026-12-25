@@ -15,7 +15,8 @@ import {
 	type NotificationSettings,
 	type DayLog,
 	type PlanTaskItem,
-	sanitizeUserSettings,
+	readUserSettings,
+	readNotificationSettings,
 } from "../src/core/index.ts";
 
 test("time string validation and normalization", () => {
@@ -230,7 +231,7 @@ test("shouldTriggerNudge fires on match and prevents duplicate firing", () => {
 	assert.equal(goalMetNudge, null);
 });
 
-test("sanitizeUserSettings handles notifications section strictly", () => {
+test("readUserSettings handles notifications section strictly", () => {
 	const raw = {
 		version: 1,
 		notifications: {
@@ -247,7 +248,7 @@ test("sanitizeUserSettings handles notifications section strictly", () => {
 		},
 	};
 
-	const sanitized = sanitizeUserSettings(raw);
+	const sanitized = readUserSettings(raw);
 	assert.ok(sanitized?.notifications);
 	assert.equal(sanitized.notifications.enabled, true);
 	// Bad time dropped, valid times normalized
@@ -259,7 +260,7 @@ test("sanitizeUserSettings handles notifications section strictly", () => {
 	assert.equal(sanitized.notifications.aiAssisted, true);
 
 	// Invalid sound preset falls back to default "chime"
-	const badPreset = sanitizeUserSettings({
+	const badPreset = readUserSettings({
 		version: 1,
 		notifications: {
 			soundPreset: "invalid_horn",
@@ -269,7 +270,7 @@ test("sanitizeUserSettings handles notifications section strictly", () => {
 });
 
 test("parseNotificationSettingsBody accepts valid partial and full bodies", async () => {
-	const { parseNotificationSettingsBody } = await import("../src/server/settings-body.ts");
+	const { parseNotificationSettingsBody } = await import("../src/server/settings-sections.ts");
 
 	const partial = parseNotificationSettingsBody({ enabled: true });
 	assert.ok(partial.ok);
@@ -293,7 +294,7 @@ test("parseNotificationSettingsBody accepts valid partial and full bodies", asyn
 		assert.deepEqual(res.settings.times, ["07:30", "21:00"]);
 		assert.equal(res.settings.soundPreset, "harp");
 		assert.equal(res.settings.customSoundName, "harp.mp3");
-		assert.equal(sanitizeUserSettings({ notifications: res.settings })?.notifications?.smartAutoNudge, true);
+		assert.equal(readUserSettings({ notifications: res.settings })?.notifications?.smartAutoNudge, true);
 	}
 
 	// Invalid input format returns { ok: false, error: ... }
@@ -427,7 +428,7 @@ test("the schedule endpoint scopes history, totals and plans to the device and r
 			assert.equal(response.status, 200);
 			return response.json();
 		};
-		writeSettings({ notifications: { times: ["08:30"] } });
+		writeSettings({ version: 1, notifications: readNotificationSettings({ times: ["08:30"] }) });
 		assert.deepEqual((await fetchPlan()).schedule, []);
 		setGoal({ minutesPerDay: 5, onboarded: true }, 0);
 		const visible = await fetchPlan();

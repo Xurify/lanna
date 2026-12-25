@@ -45,7 +45,7 @@ import { proceduralCourse } from "../core/course-procedural.ts";
 import { PURPOSES } from "../core/onboarding.ts";
 import { SPEAK_SCENES } from "../core/speak.ts";
 import { countryOf } from "../core/language.ts";
-import { piEngineForSpec } from "../agent/models.ts";
+import { slotEngine } from "./engines.ts";
 import { aiSlot, aiStatus } from "./ai-status.ts";
 import { callCost } from "./pricing.ts";
 import { piModels } from "../agent/models.ts";
@@ -206,7 +206,7 @@ const sum = (usage: StoryUsage, key: "inputTokens" | "outputTokens") =>
 	usage.steps.reduce((n, st) => n + (st[key] ?? 0), 0);
 
 export function capPlan(kind: DraftKind, writer: WriterSlot = "strong"): { first: number; second: number } {
-	const resolved = courseEngine(writer);
+	const resolved = slotEngine(writer);
 	const level = resolved?.engine.level ?? "off";
 	const limit = resolved?.engine.model.maxTokens || Infinity;
 	const past = resolved
@@ -219,7 +219,7 @@ export function capPlan(kind: DraftKind, writer: WriterSlot = "strong"): { first
 }
 
 export function addEstimate(writer: WriterSlot = "strong"): AddEstimate | null {
-	const resolved = courseEngine(writer);
+	const resolved = slotEngine(writer);
 	if (!resolved) return null;
 	const { model, engine } = resolved;
 	const level = engine.level ?? "off";
@@ -254,8 +254,8 @@ export function addEstimate(writer: WriterSlot = "strong"): AddEstimate | null {
 }
 
 export function addEstimates(): AddEstimate[] {
-	const strong = aiSlot("strong")?.model ? addEstimate("strong") : null;
-	const cheap = aiSlot("cheap")?.model ? addEstimate("cheap") : null;
+	const strong = aiSlot("strong") ? addEstimate("strong") : null;
+	const cheap = aiSlot("cheap") ? addEstimate("cheap") : null;
 	const models =
 		strong && cheap && strong.model === cheap.model && strong.level === cheap.level
 			? [strong]
@@ -538,22 +538,10 @@ async function wiktionary(
 type WriterSlot = "strong" | "cheap";
 type CourseWriter = WriterSlot | "dictionary";
 
-function courseEngine(writer: WriterSlot = "strong") {
-	const other: WriterSlot = writer === "strong" ? "cheap" : "strong";
-	const slot = aiSlot(writer)?.model ? aiSlot(writer) : aiSlot(other);
-	if (!slot?.model) return null;
-	const spec = {
-		provider: slot.model.provider,
-		id: slot.model.id,
-		...(slot.thinkingLevel ? { thinkingLevel: slot.thinkingLevel } : {}),
-	};
-	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
-}
-
 const askOn =
 	(writer: WriterSlot): Ask =>
 	async (system, prompt, signal, cap) => {
-		const resolved = courseEngine(writer);
+		const resolved = slotEngine(writer);
 		if (!resolved)
 			throw new SourceError(
 				'No model is set. Pick one in Settings → AI models, or add the language again with "From the dictionary only".',
@@ -565,7 +553,6 @@ const askOn =
 			streamFn: ((m, c, o) => engine.streamFn(m, c, { ...o, maxTokens: cap })) as typeof engine.streamFn,
 		};
 		const { text, stopReason } = await askModel({
-			role: "researcher",
 			engine: capped,
 			systemPrompt: system,
 			prompt,

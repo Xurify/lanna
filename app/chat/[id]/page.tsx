@@ -1,12 +1,12 @@
 import { Chat } from "@/components/chat";
 import { SessionGone } from "@/components/session-gone";
-import { slotsConfigured } from "@/src/core";
+import { readyToChat } from "@/src/core";
 import {
 	askedAbout,
 	compactionInFlight,
 	getChat,
 	isTurnRunning,
-	readSettingsRecord,
+	readSettings,
 	trashedChat,
 	turnFailure,
 } from "@/src/server";
@@ -23,7 +23,7 @@ export default async function ChatPage({
 	const [{ id }, { prompt }] = await Promise.all([params, searchParams]);
 	const chat = getChat(id);
 	if (!chat) return <SessionGone id={id} trashed={trashedChat(id)} />;
-	const record = readSettingsRecord();
+	const record = readSettings();
 	return (
 		<Chat
 			key={chat.id}
@@ -31,7 +31,7 @@ export default async function ChatPage({
 			title={chat.title}
 			initialMessages={chat.messages}
 			initialError={turnFailure(chat.id)}
-			initialConfigured={slotsConfigured(record?.models)}
+			initialConfigured={readyToChat(record?.models)}
 			initialPrompt={prompt}
 			about={askedAbout(chat.id)}
 			initiallyInFlight={isTurnRunning(chat.id)}

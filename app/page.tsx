@@ -8,10 +8,10 @@ import {
 	outsideState,
 	prepareCorpus,
 	progressSummary,
-	readSettingsRecord,
+	readSettings,
 	skillProgress,
 } from "@/src/server";
-import { slotsConfigured } from "@/src/core";
+import { readyToChat } from "@/src/core";
 
 export const metadata = { title: { absolute: "Today · Lanna" } };
 
@@ -21,7 +21,7 @@ export default function HomePage() {
 	try {
 		prepareCorpus();
 	} catch {}
-	const record = readSettingsRecord();
+	const record = readSettings();
 	let summary = null;
 	try {
 		summary = progressSummary(new Date().getTimezoneOffset());
@@ -67,7 +67,7 @@ export default function HomePage() {
 	}
 	return (
 		<Today
-			initialConfigured={slotsConfigured(record?.models)}
+			initialConfigured={readyToChat(record?.models)}
 			initialSummary={summary}
 			skills={skills}
 			initialDay={day}

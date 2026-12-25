@@ -15,11 +15,11 @@ import type { LannaMessage } from "../core/chat-messages.ts";
 import type { CallUsage } from "../core/contracts/chat.ts";
 import { emit } from "../core/events.ts";
 import { toLlmMessages } from "../core/model-context.ts";
-import type { ChatStore } from "../core/ports.ts";
+import type { ChatStore } from "../store/chats.ts";
 import { processWide } from "../core/process-wide.ts";
 import { callUsageOf } from "./turn/usage.ts";
 
-const DEFAULT_THRESHOLD_TOKENS = 150_000;
+const LONG_CHAT_TOKENS = 150_000;
 
 const NOTE_TAKER = "You take notes for a language tutor. Reply with the notes the request describes and nothing else.";
 
@@ -39,9 +39,8 @@ export function compactionInFlight(chatId: string): boolean {
 	return running.has(chatId);
 }
 
-export function thresholdTokensFor(setting: number | undefined, contextWindow: number | undefined): number {
-	const wanted = setting ?? DEFAULT_THRESHOLD_TOKENS;
-	return contextWindow === undefined ? wanted : Math.min(wanted, Math.max(1, contextWindow - REPLY_ROOM_TOKENS));
+export function longChatTokens(contextWindow: number): number {
+	return Math.min(LONG_CHAT_TOKENS, Math.max(1, contextWindow - REPLY_ROOM_TOKENS));
 }
 
 export function nextRequestTokens(messages: readonly LannaMessage[], instructionTokens: number): number {
@@ -90,7 +89,6 @@ async function summarizeStart(
 const askForSummary: Summarize = async (prompt, engine) => {
 	const steps: CallUsage[] = [];
 	const { text } = await askModel({
-		role: "teacher",
 		engine,
 		systemPrompt: NOTE_TAKER,
 		prompt,

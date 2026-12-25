@@ -113,11 +113,8 @@ html[data-keyboard] :focus-visible {
 	--border: var(--q-line);
 	--input: var(--q-line-2);
 	--ring: var(--q-teal);
-	--lanna-ink-strong: var(--foreground);
-	--lanna-ink-italic: var(--foreground);
 	--lanna-prose-size: 16px;
 	--lanna-prose-leading: 1.5;
-	--lanna-heading-weight: 600;
 	--dur-press: 100ms;
 	--dur-fast: 160ms;
 	--dur-base: 220ms;
@@ -181,8 +178,6 @@ html[data-keyboard] :focus-visible {
 	--q-raise: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 16px -8px rgb(0 0 0 / 0.5);
 	--q-raise-hi: 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 36px -14px rgb(0 0 0 / 0.6);
 	--q-seg-on: #3c4247;
-	--lanna-ink-strong: var(--foreground);
-	--lanna-ink-italic: var(--foreground);
 }
 
 /* CSS media queries cannot share a declaration block with class selectors; mirrors Night tokens above for prefers-color-scheme: dark. */
@@ -243,8 +238,6 @@ html[data-keyboard] :focus-visible {
 		--q-raise: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 16px -8px rgb(0 0 0 / 0.5);
 		--q-raise-hi: 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 36px -14px rgb(0 0 0 / 0.6);
 		--q-seg-on: #3c4247;
-		--lanna-ink-strong: var(--foreground);
-		--lanna-ink-italic: var(--foreground);
 	}
 }
 
@@ -499,12 +492,12 @@ body {
 }
 
 .lanna-prose :where(strong, b) {
-	color: var(--lanna-ink-strong);
+	color: var(--foreground);
 	font-weight: 700;
 }
 
 .lanna-prose :where(em, i) {
-	color: var(--lanna-ink-italic);
+	color: var(--foreground);
 }
 
 /* Streamdown ships list-inside with no container padding; unlayered :where overrides utility layer at zero specificity. */
@@ -513,7 +506,7 @@ body {
 }
 
 .lanna-prose :where(h1, h2, h3, h4, h5, h6) {
-	font-weight: var(--lanna-heading-weight, 600);
+	font-weight: 600;
 }
 
 .lanna-input {

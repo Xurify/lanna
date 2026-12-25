@@ -5,7 +5,6 @@ import type { LannaMessage } from "../core/chat-messages.ts";
 import { CURRENT_CHAT_VERSION } from "../core/contracts.ts";
 import type { ChatRecord, ChatSettings, ChatSummary, TurnUsage } from "../core/contracts.ts";
 import { emit } from "../core/events.ts";
-import type { ChatStore } from "../core/ports.ts";
 import { processWide } from "../core/process-wide.ts";
 import { preserveCorrupt, readTextIfPresent, writeFileAtomic } from "./atomic-file.ts";
 import { sameStat, statFile, type FileStatSignature } from "./file-cache.ts";
@@ -271,7 +270,9 @@ export function restoreChat(id: string): boolean {
 	}
 }
 
-export const chatStore: ChatStore = {
+export type ChatStore = typeof chatStore;
+
+export const chatStore = {
 	createChat,
 	getChat,
 	listChats,

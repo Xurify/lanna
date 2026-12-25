@@ -26,7 +26,7 @@ import { settleGapReps, type GapOutcome } from "./watch-sections.ts";
 import { videoStore } from "../store/videos.ts";
 import { activeLanguage } from "./active-language.ts";
 import { glossSentence, knownWords, storyNames, type KnownWords } from "./reading.ts";
-import { storyEngine } from "./story-engine-sync.ts";
+import { slotEngine } from "./engines.ts";
 import { rethrowModelError } from "./model-error.ts";
 import { glossSegments } from "./watch-gloss.ts";
 import { renderInLanguage } from "./watch-translate.ts";
@@ -104,13 +104,12 @@ export async function makePrep(id: string, opts: PrepOptions = {}): Promise<Prep
 	const video = videoFor(id);
 	const kept = videoStore.prep(id);
 	if (kept && !opts.force) return kept;
-	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : storyEngine();
+	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "test" } : slotEngine("cheap", "off");
 	if (!resolved) throw new Error("No model is configured. Pick one in Settings → AI models.");
 	const name = activeLanguage().english;
 	const usage: StoryUsage = { model: resolved.model, steps: [] };
 	const ask = async (system: string, prompt: string) => {
 		const { text } = await askModel({
-			role: "researcher",
 			engine: resolved.engine,
 			systemPrompt: system,
 			prompt,

@@ -130,7 +130,11 @@ describe("the day across languages", () => {
 		const cz = languageDay().languages.find((l) => l.id === "czech")!;
 		assert.ok(cz.setUp && cz.tasks.some((t) => t.id === "lesson"), "the Czech plan has a lesson");
 		assert.equal(config.activeProfile(), "slovak", "nothing switched");
-		assert.equal((globalThis as Record<string, unknown>).__lhCourse, undefined, "the Slovak course is running again");
+		assert.equal(
+			(globalThis as Record<string, unknown>).__lannaCourse,
+			undefined,
+			"the Slovak course is running again",
+		);
 		assert.ok(
 			fs.existsSync(path.join(dir, "profiles", "czech", "progress.json")),
 			"the Czech plan was kept in the Czech folder",

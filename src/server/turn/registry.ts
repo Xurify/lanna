@@ -1,20 +1,20 @@
 import { TURN_DONE_FRAME, TURN_STREAM_HEADERS, turnFrame, type PiTurnHandle } from "./stream.ts";
 
 interface TurnRegistryGlobal {
-	__lhTurnRuns?: Map<string, PiTurnHandle>;
-	__lhTurnFailures?: Map<string, string>;
+	__lannaTurnRuns?: Map<string, PiTurnHandle>;
+	__lannaTurnFailures?: Map<string, string>;
 }
 
 type AbortTurnOutcome = { ok: true } | { ok: false; reason: "not_running" };
 
 function runs(): Map<string, PiTurnHandle> {
 	const g = globalThis as typeof globalThis & TurnRegistryGlobal;
-	return (g.__lhTurnRuns ??= new Map<string, PiTurnHandle>());
+	return (g.__lannaTurnRuns ??= new Map<string, PiTurnHandle>());
 }
 
 function failures(): Map<string, string> {
 	const g = globalThis as typeof globalThis & TurnRegistryGlobal;
-	return (g.__lhTurnFailures ??= new Map<string, string>());
+	return (g.__lannaTurnFailures ??= new Map<string, string>());
 }
 
 export function rememberTurnFailure(chatId: string, errorText: string): void {

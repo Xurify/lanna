@@ -24,7 +24,7 @@ interface TaskState {
 	aborts: Map<string, AbortController>;
 }
 
-const KEY = "__lhTasks";
+const KEY = "__lannaTasks";
 function state(): TaskState {
 	const g = globalThis as unknown as Record<string, TaskState | undefined>;
 	return (g[KEY] ??= { tasks: new Map(), aborts: new Map() });

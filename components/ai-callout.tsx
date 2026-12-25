@@ -4,7 +4,7 @@ import { SparklesIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SECONDARY, SMALL } from "@/components/ui/learn-buttons";
 import { SettingsLink } from "@/components/settings/settings-link";
-import { AUTH_PROVIDER_KEYS, type AiStatus } from "@/src/core";
+import { PROVIDER_KEYS, type AiStatus } from "@/src/core";
 
 export function AiCallout({
 	status,
@@ -18,7 +18,7 @@ export function AiCallout({
 	className?: string;
 }) {
 	if (status.ready) return null;
-	const provider = AUTH_PROVIDER_KEYS.find((p) => p.id === status.provider)?.label ?? status.provider;
+	const provider = PROVIDER_KEYS.find((p) => p.id === status.provider)?.label ?? status.provider;
 	const missing = status.reason === "no-model" ? "AI is not set up yet." : `The ${provider} key is missing.`;
 	return (
 		<div className={cn("q-well", className)} data-testid="ai-callout">

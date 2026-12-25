@@ -17,7 +17,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "lanna-auth-fence-"));
 process.env.LANNA_DATA_DIR = TMP;
 
 const { AUTH_FILE, ROOT } = await import("../config.ts");
-const { authStore } = await import("../src/store/auth.ts");
+const { savedKeys } = await import("../src/store/auth.ts");
 const route = await import("../app/api/keys/[id]/route.ts");
 
 after(() => {
@@ -39,7 +39,7 @@ describe("auth file test fence", () => {
 		fs.writeFileSync(AUTH_FILE, JSON.stringify({ B: "2", KEEP_ME: "x" }));
 		const res = await call("B");
 		assert.equal(res.status, 200);
-		assert.deepEqual(authStore.authVars(), { KEEP_ME: "x" });
+		assert.deepEqual(savedKeys.all(), { KEEP_ME: "x" });
 	});
 
 	it("an unknown id that is not in the file is still a 404", async () => {

@@ -6,8 +6,8 @@ import { resolvePractice } from "../core/personal.ts";
 import { progressStore } from "../store/progress.ts";
 import { analysisStore, type GuideRecord } from "../store/analysis.ts";
 import { aspectFrames } from "./aspect-frames.ts";
-import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
-import { aiMissing, aiSlot, aiStatus, friendlyAiError } from "./ai-status.ts";
+import { slotEngine } from "./engines.ts";
+import { aiMissing, aiStatus, friendlyAiError } from "./ai-status.ts";
 import { analyzeNow, mistakesReportOf, type MistakesReport } from "./mistakes-snapshot.ts";
 import { activeLanguage } from "./active-language.ts";
 import { usageStep } from "./usage-step.ts";
@@ -30,17 +30,6 @@ Reply with one JSON object and nothing else:
 At most 4 patterns, 4 guesses and 4 steps.`;
 }
 
-function guideEngine(): { engine: PiEngine; model: string } | null {
-	const slot = aiSlot("strong");
-	if (!slot?.model) return null;
-	const spec = {
-		provider: slot.model.provider,
-		id: slot.model.id,
-		...(slot.thinkingLevel ? { thinkingLevel: slot.thinkingLevel } : {}),
-	};
-	return { engine: piEngineForSpec(spec), model: `${spec.provider}:${spec.id}` };
-}
-
 export async function writeGuide(
 	opts: { force?: boolean; now?: Date; engine?: Parameters<typeof askModel>[0]["engine"]; model?: string } = {},
 ): Promise<MistakesReport> {
@@ -59,13 +48,12 @@ export async function writeGuide(
 		const status = aiStatus("strong");
 		if (!status.ready) throw new Error(aiMissing(status));
 	}
-	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "faux:faux" } : guideEngine();
+	const resolved = opts.engine ? { engine: opts.engine, model: opts.model ?? "faux:faux" } : slotEngine("strong");
 	if (!resolved) throw new Error(aiMissing({ ready: false, reason: "no-model" }));
 	const steps: ReturnType<typeof usageStep>[] = [];
 	let text: string;
 	try {
 		({ text } = await askModel({
-			role: "researcher",
 			engine: resolved.engine,
 			systemPrompt: mistakesGuideSystem(),
 			prompt: `Facts:\n${facts}`,

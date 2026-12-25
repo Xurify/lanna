@@ -16,7 +16,7 @@ import { writeFileAtomic } from "../store/atomic-file.ts";
 import { progressStore } from "../store/progress.ts";
 import { activeLanguage } from "./active-language.ts";
 import { aiMissing, aiStatus } from "./ai-status.ts";
-import { storyEngine } from "./story-engine-sync.ts";
+import { slotEngine } from "./engines.ts";
 
 export interface GenerateInput {
 	prompt: string;
@@ -56,10 +56,9 @@ export async function generateCheatsheetDraft(input: GenerateInput): Promise<Che
 		if (cached) return cached;
 	}
 
-	const engine = input.engine ?? storyEngine()?.engine;
+	const engine = input.engine ?? slotEngine("cheap", "off")?.engine;
 	if (!engine) throw new Error(aiMissing(aiStatus("cheap")));
 	const { text } = await askModel({
-		role: "researcher",
 		engine,
 		systemPrompt: draftSystemPrompt({
 			language: language.english,

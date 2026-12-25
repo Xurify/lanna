@@ -1,6 +1,6 @@
 import { NewChat } from "@/components/new-chat";
-import { slotsConfigured } from "@/src/core";
-import { activeLanguage, listChats, readSettingsRecord, weakestTopics } from "@/src/server";
+import { readyToChat } from "@/src/core";
+import { activeLanguage, listChats, readSettings, weakestTopics } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export default function NewChatPage() {
 		.slice(0, 3);
 	return (
 		<NewChat
-			initialConfigured={slotsConfigured(readSettingsRecord()?.models)}
+			initialConfigured={readyToChat(readSettings()?.models)}
 			language={activeLanguage().english}
 			weakTopics={weakestTopics(3)}
 			recent={recent.map(({ id, title, updatedAt }) => ({ id, title, updatedAt }))}

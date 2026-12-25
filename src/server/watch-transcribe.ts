@@ -7,7 +7,7 @@ import { PATHS } from "../../config.ts";
 import { processWide } from "../core/process-wide.ts";
 import type { TranscriptionEngineId } from "../core/settings.ts";
 import { parseCaptions, cuesToJson3, videoUrl, type CaptionCue, type PrepareStage } from "../core/watch.ts";
-import { settingsStore } from "../store/settings.ts";
+import { readSettings } from "../store/settings.ts";
 import { recordVoiceUsage } from "./voice-usage.ts";
 import { keyValue, redactSecrets } from "./keys.ts";
 import { type VideoMeta, type FetchedCaptions, notThisLanguage } from "./watch-tracks.ts";
@@ -348,7 +348,7 @@ async function transcribeAudioFile(
 	videoTitle: string | undefined,
 	signal?: AbortSignal,
 ): Promise<(Transcript & { via: "whisper" | "elevenlabs" | "deepgram" }) | null> {
-	const preferred: TranscriptionEngineId | undefined = settingsStore.readSettings()?.agent?.transcription?.engine;
+	const preferred: TranscriptionEngineId | undefined = readSettings()?.transcription?.engine;
 	const errors: string[] = [];
 	const cloudLang = accepted[0]!;
 

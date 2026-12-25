@@ -1,4 +1,5 @@
-import type { UpdateState } from "@/components/settings/update-settings";
+import type { SectionId } from "@/components/settings/sections";
+import type { UpdateState } from "@/components/use-desktop-update";
 
 interface YoutubeConnection {
 	available: boolean;
@@ -15,12 +16,11 @@ export interface DesktopBridge {
 	getUpdateState?: () => Promise<UpdateState>;
 	checkForUpdates?: () => Promise<void>;
 	installUpdate?: () => void;
-	onOpenSettings?: (listener: (section: string) => void) => () => void;
+	onOpenSettings?: (listener: (section: SectionId) => void) => () => void;
 	storage?: {
 		cacheSize: () => Promise<number>;
 		clearCache: () => Promise<number>;
 	};
-	fonts?: { list: () => Promise<string[]> };
 	notifications?: {
 		notify: (payload: { id: string; title: string; body: string }) => Promise<boolean>;
 		onOpen?: (listener: (id: string) => void) => () => void;
