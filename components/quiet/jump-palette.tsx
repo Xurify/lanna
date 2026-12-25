@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { QIcon } from "@/components/quiet/icon";
 import { renderAhead } from "@/components/instant-navigation";
+import { Modal } from "@/components/ui/modal";
 import { insertAtCaret } from "@/components/diacritic-bar";
 import { useSidebar } from "@/components/sidebar";
 import { useSettingsDialog } from "@/components/settings/settings-context";
@@ -183,10 +184,6 @@ export function JumpPalette({ letters: lettersOpen, onClose }: { letters: boolea
 	const input = useRef<HTMLInputElement>(null);
 	const units = useUnits(true);
 
-	useEffect(() => {
-		input.current?.focus();
-	}, []);
-
 	const places = useMemo<Place[]>(() => {
 		const out: Place[] = ROUTES.map((route) => ({
 			id: route.href,
@@ -239,100 +236,95 @@ export function JumpPalette({ letters: lettersOpen, onClose }: { letters: boolea
 	};
 
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[14vh]"
-			data-testid="jump-palette"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Find a word, a unit, or a task"
+		<Modal
+			onClose={onClose}
+			label="Find a word, a unit, or a task"
+			testid="jump-palette"
+			backdropClass="items-start bg-black/40 pt-[14vh]"
+			className="q-card max-w-[640px] overflow-hidden shadow-raise-hi"
 		>
-			<div className="absolute inset-0 bg-foreground/25" onClick={onClose} aria-hidden="true" />
-			<div className="q-card relative w-full max-w-[640px] overflow-hidden" style={{ boxShadow: "var(--q-raise-hi)" }}>
-				<div className="flex items-center gap-2.5 border-b border-border px-3.5" style={{ height: 52 }}>
-					<QIcon name="search" className="size-[17px] text-ink-3" />
-					<input
-						ref={input}
-						value={queryText}
-						onChange={(event) => {
-							setQueryText(event.target.value);
-							setSelectedIndex(0);
-						}}
-						onKeyDown={(event) => {
-							if (belongsToLayoutAccent(event.nativeEvent)) return;
-							if (event.key === "Escape") onClose();
-							else if (event.key === "ArrowDown") {
-								event.preventDefault();
-								setSelectedIndex((index) => Math.min(shown.length - 1, index + 1));
-							} else if (event.key === "ArrowUp") {
-								event.preventDefault();
-								setSelectedIndex((index) => Math.max(0, index - 1));
-							} else if (event.key === "Enter") {
-								event.preventDefault();
-								run(shown[selectedIndex]);
-							}
-						}}
-						placeholder="Find a word, a unit, or a task…"
-						aria-label="Find a word, a unit, or a task"
-						className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-ink-3"
-						autoComplete="off"
-						spellCheck={false}
-					/>
-					<button
-						type="button"
-						className="q-letter"
-						aria-label="Special letters"
-						aria-pressed={letters}
-						onClick={() => setLetters((open) => !open)}
-					>
-						ä
-					</button>
-					<kbd className="q-kbd">Esc</kbd>
-				</div>
-				{letters && (
-					<div className="flex flex-wrap gap-1 border-b border-border bg-well px-3 py-2" data-testid="jump-letters">
-						{SLOVAK_LETTERS.map((letter) => (
-							<button
-								key={letter}
-								type="button"
-								className="q-letter bg-background shadow-[0_0_0_1px_var(--q-line-2)]"
-								onMouseDown={(event) => event.preventDefault()}
-								onClick={() => input.current && insertAtCaret(input.current, letter)}
-							>
-								{letter}
-							</button>
-						))}
-					</div>
-				)}
-				<ul className="max-h-[52vh] overflow-y-auto p-1.5" role="listbox">
-					{shown.length === 0 && (
-						<li className="px-3 py-6 text-center text-[13px] text-ink-3">Nothing here matches.</li>
-					)}
-					{shown.map((place, index) => (
-						<li key={place.id} role="option" aria-selected={index === selectedIndex}>
-							<button
-								type="button"
-								onMouseMove={() => setSelectedIndex(index)}
-								onClick={() => run(place)}
-								className={cn(
-									"flex w-full items-center gap-3 rounded-sm px-3 py-2 text-left",
-									index === selectedIndex && "bg-well",
-								)}
-							>
-								<span className="text-ink-3">{place.icon}</span>
-								<span className="min-w-0 flex-1">
-									<span className="block truncate text-[14px] text-foreground">{place.title}</span>
-									<span className="block truncate text-[12px] text-ink-3">{place.hint}</span>
-								</span>
-								{index === selectedIndex && (
-									<kbd className="q-kbd">
-										<QIcon name="enter" />
-									</kbd>
-								)}
-							</button>
-						</li>
-					))}
-				</ul>
+			<div className="flex items-center gap-2.5 border-b border-border px-3.5" style={{ height: 52 }}>
+				<QIcon name="search" className="size-[17px] text-ink-3" />
+				<input
+					ref={input}
+					data-first-focus
+					value={queryText}
+					onChange={(event) => {
+						setQueryText(event.target.value);
+						setSelectedIndex(0);
+					}}
+					onKeyDown={(event) => {
+						if (belongsToLayoutAccent(event.nativeEvent)) return;
+						if (event.key === "ArrowDown") {
+							event.preventDefault();
+							setSelectedIndex((index) => Math.min(shown.length - 1, index + 1));
+						} else if (event.key === "ArrowUp") {
+							event.preventDefault();
+							setSelectedIndex((index) => Math.max(0, index - 1));
+						} else if (event.key === "Enter") {
+							event.preventDefault();
+							run(shown[selectedIndex]);
+						}
+					}}
+					placeholder="Find a word, a unit, or a task…"
+					aria-label="Find a word, a unit, or a task"
+					className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-ink-3"
+					autoComplete="off"
+					spellCheck={false}
+				/>
+				<button
+					type="button"
+					className="q-letter"
+					aria-label="Special letters"
+					aria-pressed={letters}
+					onClick={() => setLetters((open) => !open)}
+				>
+					ä
+				</button>
+				<kbd className="q-kbd">Esc</kbd>
 			</div>
-		</div>
+			{letters && (
+				<div className="flex flex-wrap gap-1 border-b border-border bg-well px-3 py-2" data-testid="jump-letters">
+					{SLOVAK_LETTERS.map((letter) => (
+						<button
+							key={letter}
+							type="button"
+							className="q-letter bg-background shadow-[0_0_0_1px_var(--q-line-2)]"
+							onMouseDown={(event) => event.preventDefault()}
+							onClick={() => input.current && insertAtCaret(input.current, letter)}
+						>
+							{letter}
+						</button>
+					))}
+				</div>
+			)}
+			<ul className="max-h-[52vh] overflow-y-auto p-1.5" role="listbox">
+				{shown.length === 0 && <li className="px-3 py-6 text-center text-[13px] text-ink-3">Nothing here matches.</li>}
+				{shown.map((place, index) => (
+					<li key={place.id} role="option" aria-selected={index === selectedIndex}>
+						<button
+							type="button"
+							onMouseMove={() => setSelectedIndex(index)}
+							onClick={() => run(place)}
+							className={cn(
+								"flex w-full items-center gap-3 rounded-sm px-3 py-2 text-left",
+								index === selectedIndex && "bg-well",
+							)}
+						>
+							<span className="text-ink-3">{place.icon}</span>
+							<span className="min-w-0 flex-1">
+								<span className="block truncate text-[14px] text-foreground">{place.title}</span>
+								<span className="block truncate text-[12px] text-ink-3">{place.hint}</span>
+							</span>
+							{index === selectedIndex && (
+								<kbd className="q-kbd">
+									<QIcon name="enter" />
+								</kbd>
+							)}
+						</button>
+					</li>
+				))}
+			</ul>
+		</Modal>
 	);
 }

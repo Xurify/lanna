@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { PATHS } from "../../config.ts";
+import { retryWhileBusy, writeFileAtomic } from "../store/atomic-file.ts";
 import { emit } from "../core/events.ts";
 import {
 	DEVICE_COOKIE,
@@ -114,7 +115,7 @@ export function readAccess(): AccessFile {
 		const stat = fs.statSync(FILE);
 		stamp = `${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
 		if (cached?.stamp === stamp) return cached.access;
-		text = fs.readFileSync(FILE, "utf8");
+		text = retryWhileBusy(() => fs.readFileSync(FILE, "utf8"));
 	} catch (err) {
 		cached = null;
 		return (err as NodeJS.ErrnoException).code === "ENOENT" ? emptyAccess() : unreadableAccess();
@@ -124,11 +125,8 @@ export function readAccess(): AccessFile {
 	return access;
 }
 
-async function writeAccess(next: AccessFile): Promise<void> {
-	await fs.promises.mkdir(PATHS.base, { recursive: true });
-	const tmp = `${FILE}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-	await fs.promises.writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
-	await fs.promises.rename(tmp, FILE);
+function writeAccess(next: AccessFile): void {
+	writeFileAtomic(FILE, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
 	cached = null;
 	emit("access-changed", {});
 }
@@ -181,7 +179,7 @@ export function enableRemoteAccess(options: {
 			token = newToken();
 			next = { ...next, devices: [...next.devices, newDevice("This computer", token, at)] };
 		}
-		if (next !== current) await writeAccess(next);
+		if (next !== current) writeAccess(next);
 		return { token, access: next };
 	});
 }
@@ -189,7 +187,7 @@ export function enableRemoteAccess(options: {
 export function disableRemoteAccess(): Promise<AccessFile> {
 	return exclusive(async () => {
 		const next = emptyAccess();
-		await writeAccess(next);
+		writeAccess(next);
 		return next;
 	});
 }
@@ -201,7 +199,7 @@ export function createPairingCode(at: Date = new Date()): Promise<{ code: string
 		const code = String(randomInt(0, 10 ** PAIRING_CODE_DIGITS)).padStart(PAIRING_CODE_DIGITS, "0");
 		const salt = randomBytes(16).toString("hex");
 		const expiresAt = new Date(at.getTime() + PAIRING_CODE_MINUTES * 60_000).toISOString();
-		await writeAccess({
+		writeAccess({
 			...access,
 			pairing: { salt, codeHash: hashSecret(`${salt}:${code}`), expiresAt, failures: 0 },
 		});
@@ -217,18 +215,18 @@ export function redeemPairingCode(input: { code: string; name: string; at?: Date
 		const pairing = access.pairing;
 		if (!pairing) return { ok: false, reason: "no-code" };
 		if (Date.parse(pairing.expiresAt) <= at.getTime()) {
-			await writeAccess({ ...access, pairing: null });
+			writeAccess({ ...access, pairing: null });
 			return { ok: false, reason: "expired" };
 		}
 		if (!sameHash(hashSecret(`${pairing.salt}:${input.code}`), pairing.codeHash)) {
 			const failures = pairing.failures + 1;
 			const attemptsLeft = Math.max(0, PAIRING_MAX_FAILURES - failures);
-			await writeAccess({ ...access, pairing: attemptsLeft > 0 ? { ...pairing, failures } : null });
+			writeAccess({ ...access, pairing: attemptsLeft > 0 ? { ...pairing, failures } : null });
 			return { ok: false, reason: "wrong", attemptsLeft };
 		}
 		const token = newToken();
 		const device = newDevice(input.name, token, at);
-		await writeAccess({ ...access, pairing: null, devices: [...access.devices, device] });
+		writeAccess({ ...access, pairing: null, devices: [...access.devices, device] });
 		return { ok: true, token, device };
 	});
 }
@@ -241,12 +239,12 @@ export function resolveDevice(token: string, at: Date = new Date()): Promise<Dev
 		const tokenHash = hashSecret(token);
 		const expired = access.devices.find((entry) => sameHash(entry.tokenHash, tokenHash));
 		if (!device) {
-			if (expired) await writeAccess({ ...access, devices: access.devices.filter((entry) => entry !== expired) });
+			if (expired) writeAccess({ ...access, devices: access.devices.filter((entry) => entry !== expired) });
 			return null;
 		}
 		if (at.getTime() - Date.parse(device.lastSeenAt) < LAST_SEEN_EVERY_MS) return device;
 		const seen = { ...device, lastSeenAt: at.toISOString() };
-		await writeAccess({ ...access, devices: access.devices.map((entry) => (entry.id === device.id ? seen : entry)) });
+		writeAccess({ ...access, devices: access.devices.map((entry) => (entry.id === device.id ? seen : entry)) });
 		return seen;
 	});
 }
@@ -260,7 +258,7 @@ export function issueSession(
 		if (!access.enabled) return null;
 		const token = newToken();
 		const device: DeviceRecord = { ...newDevice(name, token, at), via: "password" };
-		await writeAccess({ ...access, devices: [...access.devices, device] });
+		writeAccess({ ...access, devices: [...access.devices, device] });
 		return { token, device };
 	});
 }
@@ -268,7 +266,7 @@ export function issueSession(
 export function signEveryoneOut(): Promise<void> {
 	return exclusive(async () => {
 		const access = readAccess();
-		if (access.devices.length > 0 || access.pairing) await writeAccess({ ...access, devices: [], pairing: null });
+		if (access.devices.length > 0 || access.pairing) writeAccess({ ...access, devices: [], pairing: null });
 	});
 }
 
@@ -278,7 +276,7 @@ export function revokeToken(token: string): Promise<boolean> {
 		const tokenHash = hashSecret(token);
 		const devices = access.devices.filter((entry) => !sameHash(entry.tokenHash, tokenHash));
 		if (devices.length === access.devices.length) return false;
-		await writeAccess({ ...access, devices });
+		writeAccess({ ...access, devices });
 		return true;
 	});
 }
@@ -288,7 +286,7 @@ export function revokeDevice(id: string): Promise<boolean> {
 		const access = readAccess();
 		const devices = access.devices.filter((entry) => entry.id !== id);
 		if (devices.length === access.devices.length) return false;
-		await writeAccess({ ...access, devices });
+		writeAccess({ ...access, devices });
 		return true;
 	});
 }

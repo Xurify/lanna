@@ -18,13 +18,7 @@ import {
 	Volume2Icon,
 	XIcon,
 } from "lucide-react";
-import {
-	FormDialogHeader,
-	FormDialogFooter,
-	formDialogBackdrop,
-	formDialogBody,
-	formDialogPanel,
-} from "@/components/ui/form-dialog";
+import { FormDialog } from "@/components/ui/form-dialog";
 import { EmptyState } from "@/components/quiet/empty-state";
 import { speak, unlockSpeechAudio, useActiveLanguage } from "@/components/speech";
 import { SheetProgressBar } from "@/components/words/sheet-progress";
@@ -526,7 +520,6 @@ function SheetDialog({
 	const [confirmClose, setConfirmClose] = useState(false);
 	const [jump, setJump] = useState("");
 	const fileRef = useRef<HTMLInputElement>(null);
-	const formRef = useRef<HTMLFormElement>(null);
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const pendingFocus = useRef<string | null>(null);
 
@@ -569,16 +562,6 @@ function SheetDialog({
 		if (dirty) setConfirmClose(true);
 		else onClose();
 	}, [dirty, onClose]);
-
-	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== "Escape") return;
-			if (confirmClose) setConfirmClose(false);
-			else requestClose();
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [confirmClose, requestClose]);
 
 	useEffect(() => {
 		const selector = pendingFocus.current;
@@ -676,8 +659,7 @@ function SheetDialog({
 		setView("text");
 	};
 
-	const submit = async (e: React.FormEvent) => {
-		e.preventDefault();
+	const submit = async () => {
 		if (!canSave) return;
 		setSaving(true);
 		setServerError(null);
@@ -714,177 +696,30 @@ function SheetDialog({
 		);
 
 	return (
-		<div className={formDialogBackdrop} onMouseDown={(e) => e.target === e.currentTarget && requestClose()}>
-			<form
-				ref={formRef}
-				onSubmit={submit}
-				onKeyDown={(e) => {
-					if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-						e.preventDefault();
-						formRef.current?.requestSubmit();
-					}
-				}}
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="cheatsheet-dialog-title"
-				className={cn(formDialogPanel, "max-w-3xl")}
-				data-testid="cheatsheet-dialog"
-			>
-				<FormDialogHeader id="cheatsheet-dialog-title" onClose={requestClose}>
-					{heading}
-				</FormDialogHeader>
-				<div ref={bodyRef} className={cn(formDialogBody, "space-y-4")} data-testid="cheatsheet-dialog-body">
-					{mode.kind !== "add" && (
-						<label className="block">
-							<span className="font-ui text-xs font-semibold text-muted-foreground">Title</span>
-							<input
-								type="text"
-								value={title}
-								onChange={(e) => setTitle(e.target.value)}
-								onKeyDown={(event) => {
-									if (
-										belongsToLayoutAccent(event.nativeEvent) ||
-										event.key !== "Enter" ||
-										event.metaKey ||
-										event.ctrlKey
-									)
-										return;
-									event.preventDefault();
-									if (view === "table") focusFirstPhrase();
-								}}
-								placeholder="Sample sheet"
-								maxLength={120}
-								className={cn(FIELD, "mt-1 h-10")}
-								data-testid="cheatsheet-title"
-							/>
-						</label>
-					)}
-
-					<div className="flex flex-wrap items-center gap-2">
-						<div className="q-segc" role="radiogroup" aria-label="Edit as">
-							<button
-								type="button"
-								role="radio"
-								aria-checked={view === "table"}
-								className={cn(view === "table" && "on")}
-								onClick={() => switchTo("table")}
-								data-testid="cheatsheet-view-table"
-							>
-								Table
-							</button>
-							<button
-								type="button"
-								role="radio"
-								aria-checked={view === "text"}
-								className={cn(view === "text" && "on")}
-								onClick={() => switchTo("text")}
-								data-testid="cheatsheet-view-text"
-							>
-								Text
-							</button>
-						</div>
-						{view === "text" && (
-							<button
-								type="button"
-								className="ml-auto font-ui text-xs font-medium text-teal-2 hover:underline"
-								onClick={() => fileRef.current?.click()}
-							>
-								<UploadIcon className="mr-1 inline size-3.5 align-[-2px]" />
-								{fileName ?? "From a text file"}
-							</button>
-						)}
-						{view === "table" && draft.length > 3 && (
-							<ChoiceMenu
-								value={jump}
-								onChange={(next) => {
-									setJump(next);
-									bodyRef.current?.querySelector(`[data-section-key="${next}"]`)?.scrollIntoView({ block: "start" });
-								}}
-								ariaLabel="Jump to a section"
-								className="w-full sm:ml-auto sm:w-64"
-								options={[
-									{ value: "", label: "Jump to a section" },
-									...draft.map((s) => ({ value: String(s.key), label: s.title.trim() || "Untitled section" })),
-								]}
-							/>
-						)}
-					</div>
-
-					{view === "table" ? (
-						<div className="space-y-6" data-testid="cheatsheet-table">
-							{draft.map((section, si) => (
-								<SectionEditor
-									key={section.key}
-									section={section}
-									first={si === 0}
-									confirming={confirmSection === section.key}
-									tag={lang?.tag}
-									onRename={renameSection}
-									onRemove={removeSection}
-									onKeep={keepSection}
-									onAddRow={addRow}
-									onFirstPhrase={focusFirstPhrase}
-									onChange={updateRow}
-									onRemoveRow={removeRow}
-									onEnter={onEnter}
-								/>
-							))}
-							<button type="button" onClick={addSection} className="q-btn sec" data-testid="cheatsheet-add-section">
-								<PlusIcon className="size-4" />
-								Add section
-							</button>
-						</div>
-					) : (
-						<div className="space-y-2">
-							<span className="block font-ui text-xs text-ink-3">
-								One phrase per line: phrase | say it | meaning | note. A line with no | is a section name.
-							</span>
-							<textarea
-								value={text}
-								onChange={(e) => {
-									setText(e.target.value);
-									setServerError(null);
-									setSwitchError(null);
-								}}
-								rows={14}
-								spellCheck={false}
-								autoFocus
-								placeholder={
-									"Desk\nПускаем? | poos-KA-yem? | Do we let it in?\nНе пускаем. | nye poos-KA-yem | We don't let it in."
-								}
-								className="q-field w-full resize-y rounded-md px-3 py-2 font-mono text-[13px] leading-relaxed"
-								data-testid="cheatsheet-text"
-							/>
-						</div>
-					)}
-
-					<input
-						ref={fileRef}
-						type="file"
-						accept=".txt,text/plain"
-						className="sr-only"
-						tabIndex={-1}
-						aria-hidden="true"
-						onChange={(e) => {
-							const file = e.target.files?.[0];
-							if (file) void readFile(file);
-							e.target.value = "";
-						}}
-					/>
-				</div>
-
-				<FormDialogFooter
-					testId="cheatsheet-dialog-footer"
-					status={
-						confirmClose ? (
-							<p>Discard your changes?</p>
-						) : (
-							<p aria-live="polite" data-testid="cheatsheet-preview">
-								{status}
-							</p>
-						)
-					}
-				>
+		<FormDialog
+			title={heading}
+			onClose={() => (confirmClose ? setConfirmClose(false) : requestClose())}
+			testid="cheatsheet-dialog"
+			className="max-w-3xl"
+			onSubmit={() => void submit()}
+			onKeyDown={(event) => {
+				if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+					event.preventDefault();
+					(event.currentTarget as HTMLFormElement).requestSubmit();
+				}
+			}}
+			status={
+				confirmClose ? (
+					<p>Discard your changes?</p>
+				) : (
+					<p aria-live="polite" data-testid="cheatsheet-preview">
+						{status}
+					</p>
+				)
+			}
+			actions={
+				<>
+					{" "}
 					{confirmClose ? (
 						<>
 							<button
@@ -909,9 +744,144 @@ function SheetDialog({
 							</button>
 						</>
 					)}
-				</FormDialogFooter>
-			</form>
-		</div>
+				</>
+			}
+		>
+			<div ref={bodyRef} className="space-y-4">
+				{mode.kind !== "add" && (
+					<label className="block">
+						<span className="font-ui text-xs font-semibold text-muted-foreground">Title</span>
+						<input
+							type="text"
+							value={title}
+							onChange={(e) => setTitle(e.target.value)}
+							onKeyDown={(event) => {
+								if (belongsToLayoutAccent(event.nativeEvent) || event.key !== "Enter" || event.metaKey || event.ctrlKey)
+									return;
+								event.preventDefault();
+								if (view === "table") focusFirstPhrase();
+							}}
+							placeholder="Sample sheet"
+							maxLength={120}
+							className={cn(FIELD, "mt-1 h-10")}
+							data-testid="cheatsheet-title"
+						/>
+					</label>
+				)}
+
+				<div className="flex flex-wrap items-center gap-2">
+					<div className="q-segc" role="radiogroup" aria-label="Edit as">
+						<button
+							type="button"
+							role="radio"
+							aria-checked={view === "table"}
+							className={cn(view === "table" && "on")}
+							onClick={() => switchTo("table")}
+							data-testid="cheatsheet-view-table"
+						>
+							Table
+						</button>
+						<button
+							type="button"
+							role="radio"
+							aria-checked={view === "text"}
+							className={cn(view === "text" && "on")}
+							onClick={() => switchTo("text")}
+							data-testid="cheatsheet-view-text"
+						>
+							Text
+						</button>
+					</div>
+					{view === "text" && (
+						<button
+							type="button"
+							className="ml-auto font-ui text-xs font-medium text-teal-2 hover:underline"
+							onClick={() => fileRef.current?.click()}
+						>
+							<UploadIcon className="mr-1 inline size-3.5 align-[-2px]" />
+							{fileName ?? "From a text file"}
+						</button>
+					)}
+					{view === "table" && draft.length > 3 && (
+						<ChoiceMenu
+							value={jump}
+							onChange={(next) => {
+								setJump(next);
+								bodyRef.current?.querySelector(`[data-section-key="${next}"]`)?.scrollIntoView({ block: "start" });
+							}}
+							ariaLabel="Jump to a section"
+							className="w-full sm:ml-auto sm:w-64"
+							options={[
+								{ value: "", label: "Jump to a section" },
+								...draft.map((s) => ({ value: String(s.key), label: s.title.trim() || "Untitled section" })),
+							]}
+						/>
+					)}
+				</div>
+
+				{view === "table" ? (
+					<div className="space-y-6" data-testid="cheatsheet-table">
+						{draft.map((section, si) => (
+							<SectionEditor
+								key={section.key}
+								section={section}
+								first={si === 0}
+								confirming={confirmSection === section.key}
+								tag={lang?.tag}
+								onRename={renameSection}
+								onRemove={removeSection}
+								onKeep={keepSection}
+								onAddRow={addRow}
+								onFirstPhrase={focusFirstPhrase}
+								onChange={updateRow}
+								onRemoveRow={removeRow}
+								onEnter={onEnter}
+							/>
+						))}
+						<button type="button" onClick={addSection} className="q-btn sec" data-testid="cheatsheet-add-section">
+							<PlusIcon className="size-4" />
+							Add section
+						</button>
+					</div>
+				) : (
+					<div className="space-y-2">
+						<span className="block font-ui text-xs text-ink-3">
+							One phrase per line: phrase | say it | meaning | note. A line with no | is a section name.
+						</span>
+						<textarea
+							value={text}
+							onChange={(e) => {
+								setText(e.target.value);
+								setServerError(null);
+								setSwitchError(null);
+							}}
+							rows={14}
+							spellCheck={false}
+							autoFocus
+							placeholder={
+								"Desk\nПускаем? | poos-KA-yem? | Do we let it in?\nНе пускаем. | nye poos-KA-yem | We don't let it in."
+							}
+							className="q-field w-full resize-y rounded-md px-3 py-2 font-mono text-[13px] leading-relaxed"
+							data-testid="cheatsheet-text"
+						/>
+					</div>
+				)}
+
+				<input
+					ref={fileRef}
+					type="file"
+					accept=".txt,text/plain"
+					className="sr-only"
+					tabIndex={-1}
+					aria-hidden="true"
+					onChange={(e) => {
+						const file = e.target.files?.[0];
+						if (file) void readFile(file);
+						e.target.value = "";
+					}}
+				/>
+			</div>
+		</FormDialog>
 	);
 }
 

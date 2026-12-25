@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { belongsToLayoutAccent, nudgeTarget, type LoggedNotification, type ScheduledNudge } from "@/src/core";
-import { Dialog, DialogContent, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
+import { nudgeTarget, type LoggedNotification } from "@/src/core";
+import { FormDialog } from "@/components/ui/form-dialog";
 import { Button } from "@/components/ui/button";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { QIcon } from "@/components/quiet/icon";
@@ -37,52 +37,28 @@ export function NotificationsDialog({ onClose, onOpenSettings }: { onClose: () =
 		markNotificationsSeen();
 	}, [newestFiredAt]);
 
-	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
-			event.preventDefault();
-			event.stopPropagation();
-			onClose();
-		};
-		document.addEventListener("keydown", onKeyDown);
-		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [onClose]);
-
-	return (
-		<Dialog open onClose={onClose}>
-			<DialogPortal>
-				<DialogOverlay data-testid="notifications-backdrop">
-					<NotificationsBody log={log} upcoming={upcoming} onClose={onClose} onOpenSettings={onOpenSettings} />
-				</DialogOverlay>
-			</DialogPortal>
-		</Dialog>
-	);
-}
-
-function NotificationsBody({
-	log,
-	upcoming,
-	onClose,
-	onOpenSettings,
-}: {
-	log: readonly LoggedNotification[];
-	upcoming: readonly ScheduledNudge[];
-	onClose: () => void;
-	onOpenSettings: () => void;
-}) {
 	const now = new Date();
 	return (
-		<DialogContent
-			showClose
-			aria-labelledby="notifications-title"
-			data-testid="notifications-dialog"
-			className="max-h-[min(40rem,calc(100dvh-2rem))] max-w-md"
+		<FormDialog
+			title="Notifications"
+			onClose={onClose}
+			testid="notifications-dialog"
+			className="max-h-[min(40rem,100%)]"
+			actions={
+				<Button
+					type="button"
+					variant="outline"
+					data-testid="notifications-settings"
+					onClick={() => {
+						onClose();
+						onOpenSettings();
+					}}
+				>
+					Reminder settings
+				</Button>
+			}
 		>
-			<h2 id="notifications-title" className="text-base font-semibold text-foreground">
-				Notifications
-			</h2>
-
-			<div className="-mx-2 mt-4 flex min-h-0 flex-col gap-5 overflow-y-auto px-2">
+			<div className="flex flex-col gap-5">
 				{upcoming.length > 0 && (
 					<section data-testid="notifications-upcoming">
 						<h3 className="text-xs font-semibold text-ink-3">Still to come today</h3>
@@ -113,22 +89,7 @@ function NotificationsBody({
 					)}
 				</section>
 			</div>
-
-			<div className="mt-5 flex justify-end">
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					data-testid="notifications-settings"
-					onClick={() => {
-						onClose();
-						onOpenSettings();
-					}}
-				>
-					Reminder settings
-				</Button>
-			</div>
-		</DialogContent>
+		</FormDialog>
 	);
 }
 

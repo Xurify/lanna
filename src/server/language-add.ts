@@ -1,3 +1,4 @@
+import { writeFileAtomic } from "../store/atomic-file.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -353,11 +354,8 @@ async function readJsonAsync<T>(file: string): Promise<T | null> {
 	}
 }
 
-async function writeJsonAsync(file: string, value: unknown): Promise<void> {
-	await fs.promises.mkdir(path.dirname(file), { recursive: true });
-	const tmp = `${file}.tmp`;
-	await fs.promises.writeFile(tmp, JSON.stringify(value), "utf-8");
-	await fs.promises.rename(tmp, file);
+function writeJson(file: string, value: unknown): void {
+	writeFileAtomic(file, JSON.stringify(value));
 }
 
 async function cached<T>(id: string, name: string, run: () => Promise<T>): Promise<T> {
@@ -365,7 +363,7 @@ async function cached<T>(id: string, name: string, run: () => Promise<T>): Promi
 	const kept = await readJsonAsync<{ value: T }>(file);
 	if (kept) return kept.value;
 	const value = await run();
-	await writeJsonAsync(file, { value });
+	writeJson(file, { value });
 	return value;
 }
 
@@ -613,7 +611,7 @@ async function drafted<T>(
 		}
 		const result = check(jsonOf(text));
 		if (result) {
-			await writeJsonAsync(file, {
+			writeJson(file, {
 				value: result.value,
 				problems: result.problems,
 				calls,
@@ -625,7 +623,7 @@ async function drafted<T>(
 		}
 		prompt = `${first.prompt}\n\nYour last answer could not be used: it was not valid JSON in the shape above, or too little of it held up against the dictionary. Write it again, complete.`;
 	}
-	await writeJsonAsync(file, {
+	writeJson(file, {
 		calls,
 		model: calls[0]!.model,
 		usage: mergeUsage(calls),
@@ -669,7 +667,7 @@ async function writeLexicon(
 		}
 	}
 	const entries = toLexiconEntries(ranked, collector.examples, lang.tag);
-	await writeJsonAsync(path.join(dirOf(lang.id), "lexicon.json"), {
+	writeJson(path.join(dirOf(lang.id), "lexicon.json"), {
 		source: "Wiktionary (kaikki.org), Tatoeba, FrequencyWords (OpenSubtitles 2018)",
 		license:
 			"Words and glosses: Wiktionary, CC BY-SA 4.0. Example sentences: Tatoeba, CC BY 2.0 FR. Frequency: FrequencyWords, CC BY-SA 4.0.",
@@ -699,7 +697,7 @@ export async function rebuildLexicon(id: string): Promise<{ words: number; examp
 	if (written) {
 		const sceneIds = SPEAK_SCENES.map((scene) => scene.id);
 		const built = checkCourse(written, id, entries, lang.tag, sceneIds);
-		if (built) await writeJsonAsync(path.join(dirOf(id), "course.json"), built.course);
+		if (built) writeJson(path.join(dirOf(id), "course.json"), built.course);
 	}
 	return { words: entries.length, examples: entries.reduce((total, entry) => total + entry.examples.length, 0) };
 }
@@ -764,7 +762,7 @@ async function addLanguage(lang: CatalogLanguage, signal: AbortSignal, deps: Add
 			},
 		);
 	}
-	await writeJsonAsync(path.join(dirOf(id), "course.json"), course);
+	writeJson(path.join(dirOf(id), "course.json"), course);
 
 	if (!written && writer !== "dictionary" && !(await shippedJson(id, "world.json"))) {
 		const ask = deps.ask ?? askOn(writer);
@@ -787,7 +785,7 @@ async function addLanguage(lang: CatalogLanguage, signal: AbortSignal, deps: Add
 				return checkedWorld ? { value: checkedWorld, problems: [] } : null;
 			},
 		);
-		await writeJsonAsync(path.join(dirOf(id), "world.json"), world);
+		writeJson(path.join(dirOf(id), "world.json"), world);
 	}
 	const note: string | undefined =
 		!written && writer === "dictionary"
@@ -796,7 +794,7 @@ async function addLanguage(lang: CatalogLanguage, signal: AbortSignal, deps: Add
 
 	const withExamples = entries.filter((entry) => entry.examples.length > 0).length;
 	step("Saving", true);
-	await writeJsonAsync(path.join(dirOf(id), "language.json"), {
+	writeJson(path.join(dirOf(id), "language.json"), {
 		id,
 		tag: lang.tag,
 		code: lang.code,

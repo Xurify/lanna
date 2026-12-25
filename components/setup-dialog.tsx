@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
-import { useBackdropDismiss } from "@/components/backdrop-dismiss";
+import { useEffect, useState } from "react";
 import { useModelCatalog } from "@/components/model-catalog-hook";
 import { KeyEditor } from "@/components/settings/key-editor";
 import { ModelChoiceRow } from "@/components/settings/model-choice";
@@ -10,18 +9,9 @@ import { SubscriptionsSection } from "@/components/settings/subscriptions-sectio
 import { saveKey } from "@/components/settings/use-keys";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { Button } from "@/components/ui/button";
-import { DialogPortal } from "@/components/ui/dialog";
-import {
-	formDialogBackdrop,
-	formDialogBody,
-	FormDialogFooter,
-	FormDialogHeader,
-	formDialogPanel,
-} from "@/components/ui/form-dialog";
+import { FormDialog } from "@/components/ui/form-dialog";
 import { Picker } from "@/components/ui/picker";
-import { cn } from "@/lib/utils";
 import {
-	belongsToLayoutAccent,
 	PROVIDER_KEYS,
 	readyToChat,
 	type ModelCatalogResponse,
@@ -98,25 +88,12 @@ function OpenSetupDialog({ onClose, onDone }: { onClose: () => void; onDone: () 
 	const [connecting, setConnecting] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
-	const titleId = useId();
-	const backdrop = useBackdropDismiss(onClose);
 	const models = { ...(catalog && stillOffered(catalog)), ...changed };
 	const connected = Boolean(catalog?.models.length);
 	const choosing = connected && !connecting;
 	const modelCount = catalog?.models.length;
 
 	useEffect(() => setConnecting(false), [modelCount]);
-
-	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || belongsToLayoutAccent(event)) return;
-			event.preventDefault();
-			event.stopPropagation();
-			onClose();
-		};
-		document.addEventListener("keydown", onKeyDown);
-		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [onClose]);
 
 	const save = async () => {
 		setSaving(true);
@@ -136,62 +113,53 @@ function OpenSetupDialog({ onClose, onDone }: { onClose: () => void; onDone: () 
 	};
 
 	return (
-		<DialogPortal>
-			<div className={formDialogBackdrop} {...backdrop}>
-				<div
-					role="dialog"
-					aria-modal="true"
-					aria-labelledby={titleId}
-					data-testid="setup-dialog"
-					className={cn(formDialogPanel, "max-w-xl")}
-				>
-					<FormDialogHeader id={titleId} onClose={onClose}>
-						{choosing ? "Choose your tutor’s models" : "Connect your tutor"}
-					</FormDialogHeader>
-					<div className={formDialogBody}>
-						<p className="mb-5 text-sm leading-relaxed text-pretty text-ink-2">
-							{choosing
-								? "Strong runs your tutor, so pick a good one. Cheap does the everyday work; a small, fast model is plenty."
-								: "Lanna teaches with an AI model you choose. The key stays on this computer."}
-						</p>
-						{choosing ? (
-							<div className="flex flex-col gap-2" data-testid="setup-models">
-								{NEEDED.map((slot) => (
-									<ModelChoiceRow
-										key={slot}
-										slot={slot}
-										choice={models[slot]}
-										catalog={catalog?.models}
-										onChange={(choice) => setChanged({ ...changed, [slot]: choice })}
-									/>
-								))}
-							</div>
-						) : (
-							<ConnectStep />
-						)}
-					</div>
-					{connected && (
-						<FormDialogFooter
-							status={
-								problem && (
-									<p role="alert" className="text-pretty text-miss">
-										{problem}
-									</p>
-								)
-							}
-						>
-							<Button variant="outline" onClick={() => setConnecting(!connecting)}>
-								{choosing ? "Add another key" : "Back to models"}
+		<FormDialog
+			title={choosing ? "Choose your tutor’s models" : "Connect your tutor"}
+			onClose={onClose}
+			testid="setup-dialog"
+			className="max-w-xl"
+			status={
+				problem && (
+					<p role="alert" className="text-pretty text-miss">
+						{problem}
+					</p>
+				)
+			}
+			actions={
+				connected && (
+					<>
+						<Button variant="outline" onClick={() => setConnecting(!connecting)}>
+							{choosing ? "Add another key" : "Back to models"}
+						</Button>
+						{choosing && (
+							<Button disabled={!readyToChat(models) || saving} onClick={save} data-testid="setup-save">
+								{saving ? "Saving…" : "Save models"}
 							</Button>
-							{choosing && (
-								<Button disabled={!readyToChat(models) || saving} onClick={save} data-testid="setup-save">
-									{saving ? "Saving…" : "Save models"}
-								</Button>
-							)}
-						</FormDialogFooter>
-					)}
+						)}
+					</>
+				)
+			}
+		>
+			<p className="mb-5 text-sm leading-relaxed text-pretty text-ink-2">
+				{choosing
+					? "Strong runs your tutor, so pick a good one. Cheap does the everyday work; a small, fast model is plenty."
+					: "Lanna teaches with an AI model you choose. The key stays on this computer."}
+			</p>
+			{choosing ? (
+				<div className="flex flex-col gap-2" data-testid="setup-models">
+					{NEEDED.map((slot) => (
+						<ModelChoiceRow
+							key={slot}
+							slot={slot}
+							choice={models[slot]}
+							catalog={catalog?.models}
+							onChange={(choice) => setChanged({ ...changed, [slot]: choice })}
+						/>
+					))}
 				</div>
-			</div>
-		</DialogPortal>
+			) : (
+				<ConnectStep />
+			)}
+		</FormDialog>
 	);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { LeaveDialog } from "@/components/leave-dialog";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -63,7 +64,7 @@ import { type Mode, type Rep, LESSON_COLUMN } from "./lesson-shared";
 import { EndScreen } from "./lesson-end-screen";
 import { FeedbackSheet } from "./lesson-feedback-sheet";
 import { hidesMeaning, RepView } from "./lesson-reps";
-import { LessonTrail, ActionBar, LeaveDialog, statusLine } from "./lesson-chrome";
+import { LessonTrail, ActionBar, statusLine } from "./lesson-chrome";
 
 interface SavedLesson {
 	plan: LessonPlan;
@@ -559,17 +560,6 @@ export function LessonPlayer({
 
 	useEffect(() => () => stopPageSpeech(), []);
 
-	// A capture listener on window runs before every other listener; stopPropagation leaves a button's default Enter click intact.
-	useEffect(() => {
-		if (!leaving) return;
-		const onKey = (e: KeyboardEvent) => {
-			e.stopImmediatePropagation();
-			if (e.key === "Escape") setLeaving(false);
-		};
-		window.addEventListener("keydown", onKey, true);
-		return () => window.removeEventListener("keydown", onKey, true);
-	}, [leaving]);
-
 	if (error) {
 		return (
 			<Frame>
@@ -811,7 +801,15 @@ export function LessonPlayer({
 				<p role="status" className="sr-only" data-testid="lesson-status">
 					{status}
 				</p>
-				{leaving && <LeaveDialog answered={answered} total={total} onStay={() => setLeaving(false)} onLeave={leave} />}
+				{leaving && (
+					<LeaveDialog
+						task="lesson"
+						answered={answered}
+						total={total}
+						onStay={() => setLeaving(false)}
+						onLeave={leave}
+					/>
+				)}
 			</Frame>
 		</BridgesContext.Provider>
 	);

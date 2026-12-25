@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon, XIcon } from "lucide-react";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { sharedJson } from "@/lib/shared-fetch";
 import { cn } from "@/lib/utils";
-import { belongsToLayoutAccent, CURRENT_SETTINGS_VERSION, findItems, type UserSettings } from "@/src/core";
+import { CURRENT_SETTINGS_VERSION, findItems, type UserSettings } from "@/src/core";
 import { SECTION_GROUPS, sectionById, type SectionContext, type SectionId } from "./sections.tsx";
 
 const FIRST_SECTION: SectionId = "learner";
@@ -145,93 +145,77 @@ export function SettingsDialog({
 	useEffect(() => {
 		contentRef.current?.scrollTo(0, 0);
 	}, [active]);
-	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || belongsToLayoutAccent(event)) return;
-			event.preventDefault();
-			event.stopPropagation();
-			onClose();
-		};
-		document.addEventListener("keydown", onKeyDown);
-		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [onClose]);
 
 	return (
-		<Dialog onClose={onClose}>
-			<DialogPortal>
-				<DialogOverlay data-testid="settings-backdrop" className="max-md:p-0">
-					<div
-						role="dialog"
-						aria-modal="true"
-						aria-label="Settings"
-						data-testid="settings-dialog"
-						className="lanna-dialog-in relative flex h-[680px] max-h-[88dvh] w-full max-w-[960px] overflow-hidden rounded-xl bg-card shadow-raise-hi max-md:h-dvh max-md:max-h-none max-md:rounded-none"
+		<Modal
+			onClose={onClose}
+			label="Settings"
+			testid="settings-dialog"
+			backdropClass="max-md:p-0"
+			className="relative flex h-[680px] max-h-[88dvh] max-w-[960px] overflow-hidden rounded-xl bg-card shadow-raise-hi max-md:h-dvh max-md:max-h-none max-md:rounded-none"
+		>
+			<SectionList
+				active={section.id}
+				onChoose={setActive}
+				className={cn(
+					"w-56 shrink-0 bg-side p-3 max-md:w-full max-md:bg-card max-md:px-4 max-md:pt-16 max-md:pb-6",
+					active === null ? "flex" : "flex max-md:hidden",
+				)}
+			/>
+			<div className={cn("flex min-w-0 flex-1 flex-col max-md:pt-14", active === null && "max-md:hidden")}>
+				{problem && (
+					<p
+						role="alert"
+						data-testid="settings-error"
+						className="mx-8 mt-7 rounded-md bg-miss-soft px-3 py-2 text-sm text-pretty text-miss max-md:mx-4 max-md:mt-2"
 					>
-						<SectionList
-							active={section.id}
-							onChoose={setActive}
-							className={cn(
-								"w-56 shrink-0 bg-side p-3 max-md:w-full max-md:bg-card max-md:px-4 max-md:pt-16 max-md:pb-6",
-								active === null ? "flex" : "flex max-md:hidden",
-							)}
-						/>
-						<div className={cn("flex min-w-0 flex-1 flex-col max-md:pt-14", active === null && "max-md:hidden")}>
-							{problem && (
-								<p
-									role="alert"
-									data-testid="settings-error"
-									className="mx-8 mt-7 rounded-md bg-miss-soft px-3 py-2 text-sm text-pretty text-miss max-md:mx-4 max-md:mt-2"
-								>
-									{problem}
-								</p>
-							)}
-							<div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto" data-testid="settings-content">
-								{settings === "loading" && (
-									<p role="status" className="px-8 py-7 text-sm text-pretty text-ink-2">
-										Loading your settings…
-									</p>
-								)}
-								{settings === "failed" && (
-									<div className="flex flex-col items-start gap-3 px-8 py-7">
-										<p className="text-sm text-pretty text-ink-2">Lanna could not read your settings.</p>
-										<Button variant="outline" onClick={load} data-testid="settings-retry">
-											Try again
-										</Button>
-									</div>
-								)}
-								{typeof settings === "object" &&
-									section.render({ settings, save, close: onClose, show: setActive, row: initialRow })}
-							</div>
+						{problem}
+					</p>
+				)}
+				<div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto" data-testid="settings-content">
+					{settings === "loading" && (
+						<p role="status" className="px-8 py-7 text-sm text-pretty text-ink-2">
+							Loading your settings…
+						</p>
+					)}
+					{settings === "failed" && (
+						<div className="flex flex-col items-start gap-3 px-8 py-7">
+							<p className="text-sm text-pretty text-ink-2">Lanna could not read your settings.</p>
+							<Button variant="outline" onClick={load} data-testid="settings-retry">
+								Try again
+							</Button>
 						</div>
-						<div className="absolute inset-x-0 top-0 flex h-14 items-center gap-2 px-2 md:hidden">
-							{active === null ? (
-								<h1 className="flex-1 px-2 font-ui text-xl font-semibold tracking-[-0.02em] text-balance text-foreground">
-									Settings
-								</h1>
-							) : (
-								<button
-									type="button"
-									data-testid="settings-back"
-									onClick={() => setActive(null)}
-									className="flex h-11 items-center gap-1 rounded-md px-2 font-ui text-base text-ink-2 hover:bg-well"
-								>
-									<ChevronLeftIcon className="size-5" />
-									<span className="cap-center">Settings</span>
-								</button>
-							)}
-						</div>
-						<button
-							type="button"
-							aria-label="Close settings"
-							data-testid="settings-close"
-							onClick={onClose}
-							className="q-hit absolute inset-e-3 top-3 grid size-8 place-items-center rounded-md text-ink-3 outline-none transition-colors hover:bg-well hover:text-foreground focus-visible:ring-2 focus-visible:ring-teal"
-						>
-							<XIcon className="size-4" />
-						</button>
-					</div>
-				</DialogOverlay>
-			</DialogPortal>
-		</Dialog>
+					)}
+					{typeof settings === "object" &&
+						section.render({ settings, save, close: onClose, show: setActive, row: initialRow })}
+				</div>
+			</div>
+			<div className="absolute inset-x-0 top-0 flex h-14 items-center gap-2 px-2 md:hidden">
+				{active === null ? (
+					<h1 className="flex-1 px-2 font-ui text-xl font-semibold tracking-[-0.02em] text-balance text-foreground">
+						Settings
+					</h1>
+				) : (
+					<button
+						type="button"
+						data-testid="settings-back"
+						onClick={() => setActive(null)}
+						className="flex h-11 items-center gap-1 rounded-md px-2 font-ui text-base text-ink-2 hover:bg-well"
+					>
+						<ChevronLeftIcon className="size-5" />
+						<span className="cap-center">Settings</span>
+					</button>
+				)}
+			</div>
+			<button
+				type="button"
+				aria-label="Close settings"
+				data-testid="settings-close"
+				onClick={onClose}
+				className="q-hit absolute inset-e-3 top-3 grid size-8 place-items-center rounded-md text-ink-3 outline-none transition-colors hover:bg-well hover:text-foreground focus-visible:ring-2 focus-visible:ring-teal"
+			>
+				<XIcon className="size-4" />
+			</button>
+		</Modal>
 	);
 }

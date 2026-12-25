@@ -743,7 +743,7 @@ interface CheckResult extends PlacementOutcome {
 }
 
 const RESULT_INK: Record<ProbeVerdict["result"], string> = {
-	held: "bg-teal-wash text-teal",
+	held: "bg-teal-wash text-teal-2",
 	slip: "bg-well-2 text-ink-2",
 	gap: "bg-miss-soft text-miss",
 };

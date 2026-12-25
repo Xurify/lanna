@@ -1,13 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Button } from "@/components/ui/button";
-import { CountryFlag } from "@/components/ui/country-flag";
-import { useBackdropDismiss } from "@/components/backdrop-dismiss";
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { landingAfterSwitch, switchLanguage } from "@/components/switch-language";
-import { belongsToLayoutAccent } from "@/src/core";
 
 const AddLanguageDialog = dynamic(
 	() => import("@/components/add-language-dialog").then((module) => module.AddLanguageDialog),
@@ -122,116 +118,16 @@ function RemoveDialog({
 	};
 	return (
 		<ConfirmDialog
-			testid="profile-remove-confirm"
-			confirmTestid="profile-remove-confirm-button"
+			testId="profile-remove"
 			title={`Remove ${entry.english}?`}
-			flag={entry.id}
-			lead="It leaves your list of languages."
-			body={`Any words downloaded for it are deleted. Your ${entry.english} progress stays: add ${entry.english} again and you pick up where you were.`}
 			error={error}
 			confirm={`Remove ${entry.english}`}
-			destructive
 			busy={busy}
 			onConfirm={() => void remove()}
 			onCancel={onCancel}
-		/>
-	);
-}
-
-function ConfirmDialog({
-	testid,
-	confirmTestid,
-	title,
-	flag,
-	lead,
-	body,
-	error,
-	confirm,
-	destructive,
-	busy,
-	onConfirm,
-	onCancel,
-}: {
-	testid: string;
-	confirmTestid: string;
-	title: string;
-	flag: string;
-	lead: string;
-	body: React.ReactNode;
-	error?: string | null;
-	confirm: string;
-	destructive?: boolean;
-	busy?: boolean;
-	onConfirm: () => void;
-	onCancel: () => void;
-}) {
-	const dismiss = useBackdropDismiss(onCancel);
-	const confirmRef = useRef<HTMLButtonElement>(null);
-	const cancelRef = useRef(onCancel);
-	cancelRef.current = onCancel;
-
-	useEffect(() => {
-		const previous = document.activeElement as HTMLElement | null;
-		confirmRef.current?.focus();
-		const onKey = (event: KeyboardEvent) => {
-			if (belongsToLayoutAccent(event) || event.key !== "Escape") return;
-			event.preventDefault();
-			event.stopImmediatePropagation();
-			cancelRef.current();
-		};
-		document.addEventListener("keydown", onKey, true);
-		return () => {
-			document.removeEventListener("keydown", onKey, true);
-			if (previous?.isConnected) previous.focus();
-		};
-	}, []);
-
-	if (typeof document === "undefined") return null;
-	return createPortal(
-		<div className="lanna-fade fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" {...dismiss}>
-			<div
-				role="alertdialog"
-				aria-modal="true"
-				aria-labelledby={`${testid}-title`}
-				data-testid={testid}
-				onClick={(e) => e.stopPropagation()}
-				className="lanna-dialog-in flex w-[28rem] max-w-full flex-col gap-4 rounded-xl bg-card p-6 shadow-raise-hi"
-			>
-				<div className="flex items-center gap-3">
-					<div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/40">
-						<CountryFlag lang={flag} className="h-[20px] w-[30px] rounded-[4px]" />
-					</div>
-					<div className="min-w-0 flex-1">
-						<h3 id={`${testid}-title`} className="text-base font-semibold text-foreground">
-							{title}
-						</h3>
-						<p className="text-sm text-muted-foreground">{lead}</p>
-					</div>
-				</div>
-				<p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
-				{error && (
-					<p className="rounded-lg bg-miss-soft px-3.5 py-2.5 text-sm text-foreground" role="alert">
-						{error}
-					</p>
-				)}
-				<div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-					<Button type="button" variant="outline" size="sm" onClick={onCancel}>
-						Cancel
-					</Button>
-					<Button
-						ref={confirmRef}
-						type="button"
-						variant={destructive ? "destructive" : "default"}
-						size="sm"
-						data-testid={confirmTestid}
-						disabled={busy}
-						onClick={onConfirm}
-					>
-						{confirm}
-					</Button>
-				</div>
-			</div>
-		</div>,
-		document.body,
+		>
+			It leaves your list of languages, and any words downloaded for it are deleted. Your {entry.english} progress
+			stays: add {entry.english} again and you pick up where you were.
+		</ConfirmDialog>
 	);
 }

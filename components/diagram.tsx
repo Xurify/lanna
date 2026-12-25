@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useMemo, useState } from "react";
 import { MaximizeIcon, MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { Hint } from "@/components/ui/hint";
-import { useDialogKeys } from "@/components/ui/use-dialog-keys";
+import { Modal } from "@/components/ui/modal";
 import { drawDiagram, type DrawnDiagram } from "@/lib/draw-diagram";
 import { cn } from "@/lib/utils";
 
@@ -54,18 +53,15 @@ export function Diagram({ source, incomplete }: { source: string; incomplete: bo
 }
 
 function DiagramViewer({ diagram, onClose }: { diagram: DrawnDiagram; onClose: () => void }) {
-	const panelRef = useRef<HTMLDivElement>(null);
 	const [zoom, setZoom] = useState(1);
-	useDialogKeys(panelRef, onClose);
 	const change = (factor: number) => setZoom((now) => Math.min(LARGEST, Math.max(SMALLEST, now * factor)));
-	return createPortal(
-		<div
-			ref={panelRef}
-			role="dialog"
-			aria-modal="true"
-			aria-label="Diagram"
-			data-testid="diagram-viewer"
-			className="fixed inset-0 z-50 flex flex-col bg-background text-foreground"
+	return (
+		<Modal
+			onClose={onClose}
+			label="Diagram"
+			testid="diagram-viewer"
+			backdropClass="p-0"
+			className="flex h-dvh max-w-none flex-col bg-background text-foreground"
 		>
 			<div className="flex items-center justify-end gap-1 px-4 py-3">
 				<Hint label="Smaller" side="bottom">
@@ -110,7 +106,6 @@ function DiagramViewer({ diagram, onClose }: { diagram: DrawnDiagram; onClose: (
 					dangerouslySetInnerHTML={{ __html: diagram.svg }}
 				/>
 			</div>
-		</div>,
-		document.body,
+		</Modal>
 	);
 }

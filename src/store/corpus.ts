@@ -5,7 +5,7 @@ import { PATHS } from "../../config.ts";
 import type { FirstAnswer } from "../core/first-try.ts";
 import type { FormSlip } from "../core/form-slip.ts";
 import { processWide } from "../core/process-wide.ts";
-import { writeFileAtomic } from "./atomic-file.ts";
+import { moveFile, writeFileAtomic } from "./atomic-file.ts";
 import { DATA_READMES } from "./corpus-readme.ts";
 import {
 	appendJsonlCached,
@@ -124,7 +124,7 @@ export function setAsideAudioClip(entry: { file: string }, now: Date = new Date(
 	if (!fs.existsSync(old)) return;
 	const moved = path.join(PATHS.audio, "replaced", now.toISOString().replace(/[:.]/g, "-"), entry.file);
 	fs.mkdirSync(path.dirname(moved), { recursive: true });
-	fs.renameSync(old, moved);
+	moveFile(old, moved);
 }
 
 export function storeAudioClip(input: {
@@ -228,7 +228,7 @@ export function migrateLegacyAudio(
 		const to = path.join(PATHS.audio, entry.file);
 		fs.mkdirSync(path.dirname(to), { recursive: true });
 		try {
-			fs.renameSync(from, to);
+			moveFile(from, to);
 		} catch {
 			fs.copyFileSync(from, to);
 			fs.rmSync(from, { force: true });

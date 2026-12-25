@@ -187,7 +187,7 @@ export function LadderStage({
 			? "text-miss bg-miss-soft"
 			: result.verdict === "accents"
 				? "text-ink-2 bg-well-2"
-				: "text-teal bg-teal-wash"
+				: "text-teal-2 bg-teal-wash"
 		: "";
 	const words = unitInfo(item.unit).kind === "words";
 	const share = Math.min(1, progress.asked / Math.max(10, Math.min(progress.max, 14)));
@@ -359,7 +359,7 @@ interface ProbeOut {
 }
 
 const RESULT_INK: Record<ProbeVerdict["result"], string> = {
-	held: "bg-teal-wash text-teal",
+	held: "bg-teal-wash text-teal-2",
 	slip: "bg-well-2 text-ink-2",
 	gap: "bg-miss-soft text-miss",
 };

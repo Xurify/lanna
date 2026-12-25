@@ -12,7 +12,7 @@ import {
 } from "../core/contracts/chat.ts";
 import { emit } from "../core/events.ts";
 import { processWide } from "../core/process-wide.ts";
-import { preserveCorrupt, readTextIfPresent, writeFileAtomic } from "./atomic-file.ts";
+import { moveFile, preserveCorrupt, readTextIfPresent, writeFileAtomic } from "./atomic-file.ts";
 import { sameStat, statFile, type FileStatSignature } from "./file-cache.ts";
 
 const UNTITLED = "Untitled chat";
@@ -170,7 +170,7 @@ export const chatStore = {
 		const plain = path.join(trashFolder(), `${id}.json`);
 		const taken = fs.existsSync(plain);
 		fs.mkdirSync(trashFolder(), { recursive: true });
-		fs.renameSync(file, taken ? path.join(trashFolder(), `${id}.${Date.now().toString(36)}.json`) : plain);
+		moveFile(file, taken ? path.join(trashFolder(), `${id}.${Date.now().toString(36)}.json`) : plain);
 		announce();
 		return true;
 	},
@@ -182,7 +182,7 @@ export const chatStore = {
 	restore(id: string): boolean {
 		const [from, to] = [newestInTrash(id), fileOf(id)];
 		if (!from || !to || fs.existsSync(to)) return false;
-		fs.renameSync(from, to);
+		moveFile(from, to);
 		announce();
 		return true;
 	},

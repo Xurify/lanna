@@ -38,3 +38,4 @@ transcripts/
 
 # Next.js dev server leftovers (not part of the app)
 next-env.d.ts
+lint/theme.generated.css

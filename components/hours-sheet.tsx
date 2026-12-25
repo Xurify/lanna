@@ -2,9 +2,9 @@
 
 // Guided-hour bands per CEFR level are Cambridge's figures for English; FSI yardsticks cover categories I and III.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { XIcon } from "lucide-react";
+import { FormDialog } from "@/components/ui/form-dialog";
 import { cn } from "@/lib/utils";
 import { SourcesNote } from "@/components/sources/sources-note";
 import { TrajectorySection } from "@/components/trajectory-section";
@@ -121,12 +121,6 @@ export function HoursSheet({
 	const [view, setView] = useState<"chart" | "table">("chart");
 	const lang = useActiveLanguage();
 	const [hover, setHover] = useState<{ level: Cefr; series: "app" | "en" } | null>(null);
-	useEffect(() => {
-		if (!open) return;
-		const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [open, onClose]);
 	if (!open) return null;
 
 	const recent = trajectoryInput
@@ -158,273 +152,239 @@ export function HoursSheet({
 	const ticks = [0, 300, 600, 900, 1200];
 
 	return (
-		<div
-			className="lanna-fade fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
-			onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-			role="dialog"
-			aria-modal="true"
-			aria-label="How long does it take?"
-			data-testid="hours-sheet"
-		>
-			<div className="lanna-rise max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-xl bg-card p-6 shadow-raise-hi">
-				<div className="flex items-start justify-between gap-4">
-					<div>
-						<h2 className="text-2xl font-semibold tracking-[-0.022em] text-foreground">How long does it take?</h2>
-						<p className="mt-1 font-prose text-base text-muted-foreground">
-							Guided hours to each level: this app&apos;s estimate next to the usual figures for English, and the FSI
-							yardsticks for language categories I and III.
-						</p>
-					</div>
-					<button
-						type="button"
-						onClick={onClose}
-						aria-label="Close"
-						className="rounded-lg p-1.5 text-muted-foreground hover:bg-well hover:text-ink-2"
-					>
-						<XIcon className="size-5" />
-					</button>
+		<FormDialog title="How long does it take?" onClose={onClose} testid="hours-sheet" className="max-w-2xl">
+			<p className="font-prose text-base text-pretty text-ink-2">
+				Guided hours to each level: this app’s estimate next to the usual figures for English, and the FSI yardsticks
+				for language categories I and III.
+			</p>
+
+			{trajectoryInput && <TrajectorySection input={trajectoryInput} target={target} />}
+
+			<div className="mt-4 flex items-center justify-between gap-3">
+				<div
+					className="flex flex-wrap items-center gap-x-4 gap-y-1 font-ui text-xs text-muted-foreground"
+					role="group"
+					aria-label="Legend"
+				>
+					<span className="flex items-center gap-1.5">
+						<span className="inline-block size-2.5 rounded-sm bg-teal" aria-hidden="true" />
+						This app
+					</span>
+					<span className="flex items-center gap-1.5">
+						<span className="inline-block size-2.5 rounded-sm bg-ink-4" aria-hidden="true" />
+						Cambridge · English
+					</span>
+					<span className="flex items-center gap-1.5">
+						<span className="inline-block h-3 w-0.5 bg-ink-3" aria-hidden="true" />
+						FSI · category III (1,100 h)
+					</span>
 				</div>
-
-				{trajectoryInput && <TrajectorySection input={trajectoryInput} target={target} />}
-
-				<div className="mt-4 flex items-center justify-between gap-3">
-					<div
-						className="flex flex-wrap items-center gap-x-4 gap-y-1 font-ui text-xs text-muted-foreground"
-						role="group"
-						aria-label="Legend"
-					>
-						<span className="flex items-center gap-1.5">
-							<span className="inline-block size-2.5 rounded-sm bg-teal" aria-hidden="true" />
-							This app
-						</span>
-						<span className="flex items-center gap-1.5">
-							<span className="inline-block size-2.5 rounded-sm bg-ink-4" aria-hidden="true" />
-							Cambridge · English
-						</span>
-						<span className="flex items-center gap-1.5">
-							<span className="inline-block h-3 w-0.5 bg-ink-3" aria-hidden="true" />
-							FSI · category III (1,100 h)
-						</span>
-					</div>
-					<div className="q-segc" role="group" aria-label="View">
-						{(["chart", "table"] as const).map((v) => (
-							<button
-								key={v}
-								type="button"
-								aria-pressed={view === v}
-								onClick={() => setView(v)}
-								className={cn("capitalize", view === v && "on")}
-							>
-								{v}
-							</button>
-						))}
-					</div>
-				</div>
-
-				{view === "chart" ? (
-					<div className="relative mt-3">
-						<svg
-							viewBox={`0 0 ${W} ${H}`}
-							className="w-full"
-							role="img"
-							aria-label="Guided hours to each CEFR level, this app's estimate against Cambridge's figures for English, with the FSI figure as a reference line"
+				<div className="q-segc shrink-0" role="group" aria-label="View">
+					{(["chart", "table"] as const).map((v) => (
+						<button
+							key={v}
+							type="button"
+							aria-pressed={view === v}
+							onClick={() => setView(v)}
+							className={cn("capitalize", view === v && "on")}
 						>
-							{ticks.map((t) => (
-								<g key={t}>
-									<line x1={x(t)} x2={x(t)} y1={top - 6} y2={H - 24} stroke="var(--q-line)" strokeWidth={1} />
-									<text x={x(t)} y={H - 8} textAnchor="middle" className="fill-muted-foreground font-ui" fontSize={11}>
-										{t === 0 ? "0" : `${t} h`}
-									</text>
-								</g>
-							))}
-							<line
-								x1={x(FSI_CAT3)}
-								x2={x(FSI_CAT3)}
-								y1={top - 6}
-								y2={H - 24}
-								stroke="var(--q-ink-3)"
-								strokeWidth={2}
-							/>
-							<line
-								x1={x(FSI_CAT1)}
-								x2={x(FSI_CAT1)}
-								y1={top - 6}
-								y2={H - 24}
-								stroke="var(--q-ink-3)"
-								strokeWidth={1}
-								strokeOpacity={0.45}
-							/>
-							<text
-								x={x(FSI_CAT1) - 4}
-								y={top - 8}
-								textAnchor="end"
-								className="fill-muted-foreground font-ui"
-								fontSize={10}
-							>
-								FSI cat. I
-							</text>
-							<text
-								x={x(FSI_CAT3) - 4}
-								y={top - 8}
-								textAnchor="end"
-								className="fill-muted-foreground font-ui"
-								fontSize={10}
-							>
-								FSI cat. III
-							</text>
-							{CEFR_ORDER.map((lv, i) => {
-								const y0 = top + i * rowH;
-								const app = GUIDED_HOURS[lv];
-								const en = CAMBRIDGE_ENGLISH[lv];
-								const dim = hover && hover.level !== lv;
-								return (
-									<g
-										key={lv}
-										opacity={dim ? 0.45 : 1}
-										className="transition-opacity"
-										onMouseLeave={() => setHover(null)}
-									>
-										<rect
-											x={0}
-											y={y0 - (rowH - bar * 2 - gap) / 2}
-											width={W}
-											height={rowH}
-											fill="transparent"
-											onMouseEnter={() => setHover((h) => (h?.level === lv ? h : { level: lv, series: "app" }))}
-										/>
-										<text
-											x={left - 10}
-											y={y0 + bar + gap + 4}
-											textAnchor="end"
-											className="fill-foreground font-ui"
-											fontSize={13}
-											fontWeight={600}
-										>
-											{lv}
-										</text>
-										<rect
-											x={left}
-											y={y0}
-											width={Math.max(0, x(app) - left)}
-											height={bar}
-											rx={0}
-											className="fill-teal"
-											style={{ clipPath: `inset(0 0 0 0 round 0 4px 4px 0)` }}
-											onMouseEnter={() => setHover({ level: lv, series: "app" })}
-										>
-											<title>{`${lv}: about ${app} guided hours (this app)`}</title>
-										</rect>
-										<text
-											x={x(app) + 6}
-											y={y0 + bar - 3}
-											className="fill-foreground font-ui"
-											fontSize={11}
-											fontWeight={600}
-										>
-											{app}
-										</text>
-										<rect
-											x={left}
-											y={y0 + bar + gap}
-											width={Math.max(0, x(en) - left)}
-											height={bar}
-											className="fill-ink-4"
-											style={{ clipPath: `inset(0 0 0 0 round 0 4px 4px 0)` }}
-											onMouseEnter={() => setHover({ level: lv, series: "en" })}
-										>
-											<title>{`${lv}: about ${en} guided hours (Cambridge, English)`}</title>
-										</rect>
-										{lv === target && (
-											<text
-												x={x(Math.max(app, en)) + 6}
-												y={y0 + bar * 2 + gap - 3}
-												className="fill-muted-foreground font-ui"
-												fontSize={10}
-											>
-												your target · {dateFor(app)} at your {paceWord} pace
-											</text>
-										)}
-									</g>
-								);
-							})}
-						</svg>
-						<p className="mt-1 min-h-10 font-ui text-xs text-muted-foreground" role="status" aria-live="polite">
-							{hover ? (
-								<>
-									<b className="text-foreground">{hover.level}</b> ·{" "}
-									{hover.series === "app"
-										? `about ${GUIDED_HOURS[hover.level]} h in this app`
-										: `about ${CAMBRIDGE_ENGLISH[hover.level]} h for English (Cambridge)`}{" "}
-									· {LEVEL_CAN_DO[hover.level]}
-								</>
-							) : (
-								"Hover a bar for what the level means."
-							)}
-						</p>
-					</div>
-				) : (
-					<table className="mt-3 w-full font-ui text-sm">
-						<thead>
-							<tr className="text-left text-xs text-muted-foreground">
-								<th className="py-1 font-semibold">Level</th>
-								<th className="py-1 font-semibold">This app</th>
-								<th className="py-1 font-semibold">Cambridge (English)</th>
-								<th className="py-1 font-semibold">At your {paceWord} pace</th>
-							</tr>
-						</thead>
-						<tbody>
-							{CEFR_ORDER.map((lv) => (
-								<tr key={lv} className={cn("border-t", lv === target && "text-foreground font-semibold")}>
-									<td className="py-1.5">
-										{lv}
-										<span className="block max-w-[22rem] font-normal text-muted-foreground">{LEVEL_CAN_DO[lv]}</span>
-									</td>
-									<td className="py-1.5 tabular-nums">{GUIDED_HOURS[lv]} h</td>
-									<td className="py-1.5 tabular-nums">{CAMBRIDGE_ENGLISH[lv]} h</td>
-									<td className="py-1.5 tabular-nums">{dateFor(GUIDED_HOURS[lv])}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				)}
-
-				<p className="mt-3 font-prose text-sm text-muted-foreground" data-testid="hours-head-start">
-					{headStartLine(languages, lang?.code)}
-				</p>
-
-				<p className="mt-3 rounded-xl bg-well px-4 py-3 font-prose text-sm text-foreground" data-testid="hours-pace">
-					At your {paceWord} pace, <b>{paceMinutes} min</b> × <b>{paceDays} days</b>, you cover about{" "}
-					<b>{Math.round(yearly)} guided hours a year</b>, so {target} ({GUIDED_HOURS[target]} h
-					{hoursDone > 0 ? `, ${Math.round(hoursDone)} done` : ""}) lands around <b>{dateFor(GUIDED_HOURS[target])}</b>.
-					Guided hours are credited as units are done, so your real date moves with the evidence, not with this table.
-				</p>
-
-				<h3 className="mt-5 font-ui text-xs font-semibold tracking-wide text-muted-foreground">
-					The studies behind the numbers
-				</h3>
-				<ol className="mt-2 flex flex-col gap-3">
-					{studies(lang).map((s) => (
-						<li key={s.who} className="font-prose text-sm leading-relaxed">
-							<span className="block font-ui text-sm font-semibold text-foreground">
-								{s.what} <span className="font-normal text-muted-foreground">· {s.who}</span>
-							</span>
-							<span className="text-muted-foreground">{s.line}</span>
-						</li>
+							{v}
+						</button>
 					))}
-				</ol>
-				<p className="mt-4 font-prose text-xs text-muted-foreground">
-					Guided hours mean lessons and tutoring with feedback; the bands assume about as much again in reading,
-					listening and review on your own. All of it is a planning estimate.
-				</p>
-				<p className="mt-2 font-prose text-xs text-muted-foreground">
-					Hours say when a level lands.{" "}
-					<Link href="/milestones" className="underline hover:text-foreground" data-testid="hours-milestones">
-						When can I…?
-					</Link>{" "}
-					says when real situations do: a vlog, the news, a film, the in-laws.
-				</p>
-				<SourcesNote feature="hours" className="mt-4" />
+				</div>
 			</div>
-		</div>
+
+			{view === "chart" ? (
+				<div className="relative mt-3">
+					<svg
+						viewBox={`0 0 ${W} ${H}`}
+						className="w-full"
+						role="img"
+						aria-label="Guided hours to each CEFR level, this app's estimate against Cambridge's figures for English, with the FSI figure as a reference line"
+					>
+						{ticks.map((t) => (
+							<g key={t}>
+								<line x1={x(t)} x2={x(t)} y1={top - 6} y2={H - 24} stroke="var(--q-line)" strokeWidth={1} />
+								<text x={x(t)} y={H - 8} textAnchor="middle" className="fill-muted-foreground font-ui" fontSize={11}>
+									{t === 0 ? "0" : `${t} h`}
+								</text>
+							</g>
+						))}
+						<line x1={x(FSI_CAT3)} x2={x(FSI_CAT3)} y1={top - 6} y2={H - 24} stroke="var(--q-ink-3)" strokeWidth={2} />
+						<line
+							x1={x(FSI_CAT1)}
+							x2={x(FSI_CAT1)}
+							y1={top - 6}
+							y2={H - 24}
+							stroke="var(--q-ink-3)"
+							strokeWidth={1}
+							strokeOpacity={0.45}
+						/>
+						<text
+							x={x(FSI_CAT1) - 4}
+							y={top - 8}
+							textAnchor="end"
+							className="fill-muted-foreground font-ui"
+							fontSize={10}
+						>
+							FSI cat. I
+						</text>
+						<text
+							x={x(FSI_CAT3) - 4}
+							y={top - 8}
+							textAnchor="end"
+							className="fill-muted-foreground font-ui"
+							fontSize={10}
+						>
+							FSI cat. III
+						</text>
+						{CEFR_ORDER.map((lv, i) => {
+							const y0 = top + i * rowH;
+							const app = GUIDED_HOURS[lv];
+							const en = CAMBRIDGE_ENGLISH[lv];
+							const dim = hover && hover.level !== lv;
+							return (
+								<g key={lv} opacity={dim ? 0.45 : 1} className="transition-opacity" onMouseLeave={() => setHover(null)}>
+									<rect
+										x={0}
+										y={y0 - (rowH - bar * 2 - gap) / 2}
+										width={W}
+										height={rowH}
+										fill="transparent"
+										onMouseEnter={() => setHover((h) => (h?.level === lv ? h : { level: lv, series: "app" }))}
+									/>
+									<text
+										x={left - 10}
+										y={y0 + bar + gap + 4}
+										textAnchor="end"
+										className="fill-foreground font-ui"
+										fontSize={13}
+										fontWeight={600}
+									>
+										{lv}
+									</text>
+									<rect
+										x={left}
+										y={y0}
+										width={Math.max(0, x(app) - left)}
+										height={bar}
+										rx={0}
+										className="fill-teal"
+										style={{ clipPath: `inset(0 0 0 0 round 0 4px 4px 0)` }}
+										onMouseEnter={() => setHover({ level: lv, series: "app" })}
+									>
+										<title>{`${lv}: about ${app} guided hours (this app)`}</title>
+									</rect>
+									<text
+										x={x(app) + 6}
+										y={y0 + bar - 3}
+										className="fill-foreground font-ui"
+										fontSize={11}
+										fontWeight={600}
+									>
+										{app}
+									</text>
+									<rect
+										x={left}
+										y={y0 + bar + gap}
+										width={Math.max(0, x(en) - left)}
+										height={bar}
+										className="fill-ink-4"
+										style={{ clipPath: `inset(0 0 0 0 round 0 4px 4px 0)` }}
+										onMouseEnter={() => setHover({ level: lv, series: "en" })}
+									>
+										<title>{`${lv}: about ${en} guided hours (Cambridge, English)`}</title>
+									</rect>
+									{lv === target && (
+										<text
+											x={x(Math.max(app, en)) + 6}
+											y={y0 + bar * 2 + gap - 3}
+											className="fill-muted-foreground font-ui"
+											fontSize={10}
+										>
+											your target · {dateFor(app)} at your {paceWord} pace
+										</text>
+									)}
+								</g>
+							);
+						})}
+					</svg>
+					<p className="mt-1 min-h-10 font-ui text-xs text-muted-foreground" role="status" aria-live="polite">
+						{hover ? (
+							<>
+								<b className="text-foreground">{hover.level}</b> ·{" "}
+								{hover.series === "app"
+									? `about ${GUIDED_HOURS[hover.level]} h in this app`
+									: `about ${CAMBRIDGE_ENGLISH[hover.level]} h for English (Cambridge)`}{" "}
+								· {LEVEL_CAN_DO[hover.level]}
+							</>
+						) : (
+							"Hover a bar for what the level means."
+						)}
+					</p>
+				</div>
+			) : (
+				<table className="mt-3 w-full font-ui text-sm">
+					<thead>
+						<tr className="text-left text-xs text-muted-foreground">
+							<th className="py-1 font-semibold">Level</th>
+							<th className="py-1 font-semibold">This app</th>
+							<th className="py-1 font-semibold">Cambridge (English)</th>
+							<th className="py-1 font-semibold">At your {paceWord} pace</th>
+						</tr>
+					</thead>
+					<tbody>
+						{CEFR_ORDER.map((lv) => (
+							<tr key={lv} className={cn("border-t", lv === target && "text-foreground font-semibold")}>
+								<td className="py-1.5">
+									{lv}
+									<span className="block max-w-[22rem] font-normal text-muted-foreground">{LEVEL_CAN_DO[lv]}</span>
+								</td>
+								<td className="py-1.5 tabular-nums">{GUIDED_HOURS[lv]} h</td>
+								<td className="py-1.5 tabular-nums">{CAMBRIDGE_ENGLISH[lv]} h</td>
+								<td className="py-1.5 tabular-nums">{dateFor(GUIDED_HOURS[lv])}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
+
+			<p className="mt-3 font-prose text-sm text-muted-foreground" data-testid="hours-head-start">
+				{headStartLine(languages, lang?.code)}
+			</p>
+
+			<p className="mt-3 rounded-xl bg-well px-4 py-3 font-prose text-sm text-foreground" data-testid="hours-pace">
+				At your {paceWord} pace, <b>{paceMinutes} min</b> × <b>{paceDays} days</b>, you cover about{" "}
+				<b>{Math.round(yearly)} guided hours a year</b>, so {target} ({GUIDED_HOURS[target]} h
+				{hoursDone > 0 ? `, ${Math.round(hoursDone)} done` : ""}) lands around <b>{dateFor(GUIDED_HOURS[target])}</b>.
+				Guided hours are credited as units are done, so your real date moves with the evidence, not with this table.
+			</p>
+
+			<h3 className="mt-5 font-ui text-xs font-semibold tracking-wide text-muted-foreground">
+				The studies behind the numbers
+			</h3>
+			<ol className="mt-2 flex flex-col gap-3">
+				{studies(lang).map((s) => (
+					<li key={s.who} className="font-prose text-sm leading-relaxed">
+						<span className="block font-ui text-sm font-semibold text-foreground">
+							{s.what} <span className="font-normal text-muted-foreground">· {s.who}</span>
+						</span>
+						<span className="text-muted-foreground">{s.line}</span>
+					</li>
+				))}
+			</ol>
+			<p className="mt-4 font-prose text-xs text-muted-foreground">
+				Guided hours mean lessons and tutoring with feedback; the bands assume about as much again in reading, listening
+				and review on your own. All of it is a planning estimate.
+			</p>
+			<p className="mt-2 font-prose text-xs text-muted-foreground">
+				Hours say when a level lands.{" "}
+				<Link href="/milestones" className="underline hover:text-foreground" data-testid="hours-milestones">
+					When can I…?
+				</Link>{" "}
+				says when real situations do: a vlog, the news, a film, the in-laws.
+			</p>
+			<SourcesNote feature="hours" className="mt-4" />
+		</FormDialog>
 	);
 }

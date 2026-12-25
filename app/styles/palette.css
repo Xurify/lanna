@@ -17,8 +17,8 @@
 	/* WCAG 2.2 AA asks 4.5:1 for text (measured on bg, card, well and well-2) and 3:1 for the edge of a control (--q-box). */
 	--q-ink: light-dark(#16181b, #ecedee);
 	--q-ink-2: light-dark(#3f444a, #c3c7cb);
-	--q-ink-3: light-dark(#5e646b, #9ca2a9);
-	--q-ink-4: light-dark(#666b71, #8e949b);
+	--q-ink-3: light-dark(#5e646b, #aeb3b9);
+	--q-ink-4: light-dark(#666b71, #989ea5);
 	--q-box: light-dark(#868b91, #6d747b);
 
 	--q-teal: light-dark(#0d6764, #4cbdb7);
@@ -28,7 +28,7 @@
 	--q-on-teal: light-dark(#ffffff, #06201f);
 
 	/* White text on --q-danger measures 6.6:1 in Day and 4.8:1 in Night. */
-	--q-miss: light-dark(#b42318, #f0867b);
+	--q-miss: light-dark(#b42318, #f4998f);
 	--q-miss-wash: light-dark(#fbeceb, #40231f);
 	--q-danger: light-dark(#b42318, #d92d20);
 	--q-danger-hover: light-dark(#9a1b12, #c4321f);
